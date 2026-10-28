@@ -111,3 +111,39 @@ node_modules/
 # Local agent orchestration state (evidence, plans, scratch).
 .omo/
 /feed/
+
+# AI / editor dot directories (managed via sourcerepo)
+.*
+!.github/
+!.agents/
+.agents/*
+!.agents/STATE.md
+!.agents/JOURNAL.md
+!.agents/handoffs/
+!.agents/handoffs/**
+!.gitignore
+!.gitattributes
+!.gitmodules
+!.editorconfig
+!.nvmrc
+!.node-version
+!.python-version
+!.tool-versions
+!.prettierrc*
+!.eslintrc*
+!.stylelintrc*
+!.babelrc*
+!.browserslistrc
+!.dockerignore
+!.npmrc
+!.yarnrc
+!.yarnrc.yml
+!.env.example
+!.env.template
+!.env.sample
+!.sourcery.yml
+!.deepsource.toml
+skills/
+skills-lock.json
+docs/
+# End AI / editor dot directories (managed via sourcerepo)
