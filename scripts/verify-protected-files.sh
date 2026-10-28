@@ -22,7 +22,9 @@ while read -r expected path; do
     fail=1
     continue
   fi
-  actual=$(sha256sum "$path" | awk '{print $1}')
+  # Hash the staged blob, not the working file: a CRLF checkout on Windows would
+  # otherwise produce a different hash for identical committed content.
+  actual=$(git show ":$path" 2>/dev/null | sha256sum | awk '{print $1}')
   if [ "$actual" != "$expected" ]; then
     echo "protected: $path changed (expected $expected, got $actual)" >&2
     fail=1
