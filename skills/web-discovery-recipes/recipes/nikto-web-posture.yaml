@@ -1,0 +1,22 @@
+id: nikto-web-posture
+match:
+  goal_type: [recon, enum]
+  asset_type: service
+  prior_state:
+    - target-authorization-confirmed
+notes: "Runs a bounded nikto posture pass against authorized {url}: non-interactive, a 240 second ceiling and a narrow tuning set covering interesting files, misconfiguration, disclosure and software identification, then hands findings to the planner."
+steps:
+  - tool: bash
+    params:
+      command: 'nikto -h {url} -nointeractive -maxtime 240 -Tuning 123b -Display V 2>&1 | head -n 300'
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Compare the nikto findings for {url} with earlier exposure evidence and decide whether an approved confirmation step is needed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

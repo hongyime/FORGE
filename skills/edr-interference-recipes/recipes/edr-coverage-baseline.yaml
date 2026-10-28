@@ -1,0 +1,22 @@
+id: edr-coverage-inventory-baseline
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - in-scope-host-recorded
+notes: "Read-only endpoint-protection baseline for authorized {host}; never stops, disables, or reconfigures security tooling."
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -sV -Pn --top-ports 100 {host}'
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Classify EDR/HIDS/AV telemetry for {host} and decide whether the proposed technique is permitted; this step executes nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -1,0 +1,22 @@
+id: ssh-auth-methods
+match:
+  goal_type: [fingerprint, enum]
+  asset_type: [ip, host]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Reads the SSH banner, permitted authentication methods and algorithm set on authorized {host}:22 with nmap NSE, then hands any credential or lateral decision to the planner."
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -Pn -p 22 -sV --version-light --script ssh-auth-methods,ssh2-enum-algos {host}'
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the SSH auth-method and algorithm posture of {host} to decide whether an approved access test is warranted.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

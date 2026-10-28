@@ -1,0 +1,16 @@
+# Deterministic fingerprint rule: once the task scope holds a URL-bearing asset,
+# a fingerprint goal gets a read-only HTTP metadata pass (headers + bounded body)
+# without spending a planner LLM round.
+id: web-url-fingerprint
+match:
+  goal_type: fingerprint
+  prior_state: has_url
+action:
+  tool: WebFetch
+  params:
+    read_only: true
+    purpose: http-fingerprint
+    method: GET
+    capture_headers: ["server", "x-powered-by", "content-type"]
+    max_bytes: 65536
+priority: 90

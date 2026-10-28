@@ -1,0 +1,12 @@
+# Deterministic certificate read: SAN names and fingerprint from the served cert.
+id: tls-san-expansion
+match:
+  goal_type: fingerprint
+  asset_type: endpoint
+  prior_state: target-authorization-confirmed
+action:
+  skill: web-discovery-recipes
+  params:
+    read_only: true
+    purpose: tls-san-expansion
+priority: 84

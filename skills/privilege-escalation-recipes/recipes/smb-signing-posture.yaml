@@ -1,0 +1,21 @@
+id: smb-signing-posture
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+notes: "Deck-derived credential-based lateral-movement precheck for authorized {host}: reads SMB signing and dialect posture on 445, the precondition for pass-the-hash style movement, then hands the decision to the planner."
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -Pn -p 445 --script smb-security-mode,smb2-security-mode {host}'
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Judge from the SMB signing posture of {host} whether an authorized credential-based lateral-movement test is viable.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

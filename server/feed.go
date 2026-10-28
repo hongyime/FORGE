@@ -1,0 +1,296 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	feedEnv                = "FORGE_TARGET_FEED"
+	feedMaxPerCycleEnv     = "FORGE_FEED_MAX_PER_CYCLE"
+	feedSafeModeEnv        = "FORGE_SAFE_MODE"
+	feedHeader             = "# one domain or IP per line; lines are removed after intake"
+	defaultFeedMaxPerCycle = 25
+)
+
+var feedFileMu sync.Mutex
+
+// targetClaimFunc reports whether this caller won a lease for the target.
+type targetClaimFunc func(target, kind string) (bool, error)
+
+func targetFeedPath() string {
+	if p := strings.TrimSpace(os.Getenv(feedEnv)); p != "" {
+		return p
+	}
+	return filepath.Join("feed", "targets.txt")
+}
+
+func feedMaxPerCycle() int {
+	raw := strings.TrimSpace(os.Getenv(feedMaxPerCycleEnv))
+	if raw == "" {
+		return defaultFeedMaxPerCycle
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return defaultFeedMaxPerCycle
+	}
+	return n
+}
+
+func feedSafeMode() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(feedSafeModeEnv))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// feedLoop watches the target feed continuously. Lines are removed once they
+// have been turned into tasks; a task can append new lines to the same file to
+// extend the engagement. Comments and blank lines are preserved.
+func (s *Server) feedLoop(ctx context.Context) {
+	path := targetFeedPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		log.Printf("[feed] directory unavailable: %v", err)
+		return
+	}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		_ = os.WriteFile(path, []byte(feedHeader+"\n"), 0o600)
+	}
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.processFeedOnce(path)
+		}
+	}
+}
+
+func (s *Server) processFeedOnce(path string) {
+	feedFileMu.Lock()
+	defer feedFileMu.Unlock()
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	lines := strings.Split(string(raw), "\n")
+	var targets, keep []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case trimmed == "" || strings.HasPrefix(trimmed, "#"):
+			keep = append(keep, line)
+		default:
+			targets = append(targets, trimmed)
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+	start := true
+	req := intakeRequest{Targets: targets, Start: &start, Name: "feed", Goal: defaultIntakeGoal}
+	body, _ := json.Marshal(req)
+	rec := httptest.NewRecorder()
+	s.intake(rec, httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body)))
+	if rec.Code != 200 && rec.Code != 400 {
+		log.Printf("[feed] intake failed: status=%d", rec.Code)
+		return
+	}
+	rejected := 0
+	var out struct {
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	for _, t := range out.Targets {
+		if t.Status == "rejected" || t.Status == "error" {
+			rejected++
+		}
+	}
+	if rejected > 0 {
+		log.Printf("[feed] %d target(s) rejected; see feed/rejected.log", rejected)
+		logFile, _ := os.OpenFile(filepath.Join(filepath.Dir(path), "rejected.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if logFile != nil {
+			for _, t := range out.Targets {
+				if t.Status == "rejected" || t.Status == "error" {
+					_, _ = logFile.WriteString(t.Target + "\t" + t.Error + "\n")
+				}
+			}
+			_ = logFile.Close()
+		}
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
+		log.Printf("[feed] could not rewrite %s: %v", path, err)
+		return
+	}
+	if err := writeProcessedLog(filepath.Dir(path), time.Now(), processedEntries(targets, out.Targets)); err != nil {
+		log.Printf("[feed] processed log unavailable: %v", err)
+	}
+	log.Printf("[feed] processed %d target(s)", len(targets))
+}
+
+type feedProcessed struct {
+	Target string
+	TaskID string
+	Status string
+}
+
+func processedEntries(targets []string, results []intakeTargetResult) []feedProcessed {
+	byTarget := make(map[string]intakeTargetResult, len(results))
+	for _, r := range results {
+		byTarget[r.Target] = r
+	}
+	out := make([]feedProcessed, 0, len(targets))
+	for _, target := range targets {
+		r, ok := byTarget[target]
+		if !ok {
+			if canonical, _, err := normalizeIntakeTarget(target); err == nil {
+				r = byTarget[canonical]
+			}
+		}
+		status := r.Status
+		if status == "" {
+			status = "unknown"
+		}
+		out = append(out, feedProcessed{Target: target, TaskID: r.TaskID, Status: status})
+	}
+	return out
+}
+
+func writeProcessedLog(dir string, at time.Time, entries []feedProcessed) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "processed.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("open processed log: %w", err)
+	}
+	defer f.Close()
+	ts := at.UTC().Format(time.RFC3339)
+	for _, e := range entries {
+		if _, err := fmt.Fprintf(f, "%s\t%s\t%s\t%s\n", ts, e.Target, e.TaskID, e.Status); err != nil {
+			return fmt.Errorf("write processed log: %w", err)
+		}
+	}
+	return nil
+}
+
+// enqueueDiscoveredTargets writes newly discovered targets into the feed,
+// clamped to the per-cycle cap and deduped through target_leases.
+func (s *Server) enqueueDiscoveredTargets(targets []string, kind string) {
+	limit := feedMaxPerCycle()
+	if feedSafeMode() {
+		log.Printf("[feed] safe mode: skipped %d discovered target(s) (kind=%s)", len(targets), kind)
+		return
+	}
+	if s.m == nil || s.m.pg == nil {
+		log.Printf("[feed] enqueue skipped: database unavailable")
+		return
+	}
+	claim := targetClaimFunc(s.m.pg.ClaimTargetLease)
+	n, err := enqueueFeedTargets(targetFeedPath(), targets, kind, limit, claim)
+	if err != nil {
+		log.Printf("[feed] enqueue discovered targets failed: %v", err)
+		return
+	}
+	log.Printf("[feed] enqueued %d discovered target(s) (kind=%s cap=%d)", n, kind, limit)
+}
+
+func enqueueFeedTargets(path string, targets []string, kind string, max int, claim targetClaimFunc) (int, error) {
+	if len(targets) == 0 || max <= 0 {
+		return 0, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return 0, fmt.Errorf("create feed directory: %w", err)
+	}
+
+	feedFileMu.Lock()
+	defer feedFileMu.Unlock()
+
+	raw, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return 0, fmt.Errorf("read target feed: %w", err)
+	}
+	existing := map[string]bool{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
+			existing[strings.ToLower(trimmed)] = true
+		}
+	}
+
+	seen := make(map[string]bool, len(targets))
+	var added []string
+	for _, rawTarget := range targets {
+		if len(added) >= max {
+			break
+		}
+		target := strings.TrimSpace(rawTarget)
+		if target == "" || strings.HasPrefix(target, "#") {
+			continue
+		}
+		key := strings.ToLower(target)
+		if seen[key] || existing[key] {
+			continue
+		}
+		seen[key] = true
+		if claim != nil {
+			won, claimErr := claim(target, kind)
+			if claimErr != nil {
+				return len(added), fmt.Errorf("claim target lease %q: %w", target, claimErr)
+			}
+			if !won {
+				continue
+			}
+		}
+		added = append(added, target)
+	}
+	if len(added) == 0 {
+		return 0, nil
+	}
+
+	if len(raw) == 0 {
+		raw = []byte(feedHeader + "\n")
+	} else if raw[len(raw)-1] != '\n' {
+		raw = append(raw, '\n')
+	}
+	var b strings.Builder
+	b.Write(raw)
+	for _, target := range added {
+		b.WriteString(target)
+		b.WriteByte('\n')
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		return 0, fmt.Errorf("append target feed: %w", err)
+	}
+	return len(added), nil
+}
+
+// enqueueDiscoveredTarget appends one discovered target to the feed. Called from
+// the worker insert path through the enrichment sink, so a discovery anywhere in a
+// task extends the engagement (owner-accepted runaway scope, bounded per target by
+// the lease table).
+func (m *Manager) enqueueDiscoveredTarget(kind, target string) {
+	if m == nil || m.pg == nil {
+		return
+	}
+	if feedSafeMode() {
+		return
+	}
+	if _, err := enqueueFeedTargets(targetFeedPath(), []string{target}, kind, feedMaxPerCycle(), m.pg.ClaimTargetLease); err != nil {
+		log.Printf("[feed] enqueue discovered target failed: %v", err)
+	}
+}

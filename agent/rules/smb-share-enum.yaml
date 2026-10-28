@@ -1,0 +1,12 @@
+# Deterministic SMB enumeration: share and account names only, no credentials.
+id: smb-share-enum
+match:
+  goal_type: recon
+  asset_type: service
+  prior_state: target-authorization-confirmed
+action:
+  skill: service-enum-recipes
+  params:
+    read_only: true
+    purpose: smb-share-enum
+priority: 86

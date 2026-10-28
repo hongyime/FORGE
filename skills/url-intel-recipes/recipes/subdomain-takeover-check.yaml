@@ -1,0 +1,26 @@
+id: subdomain-takeover-check
+match:
+  goal_type: fingerprint
+  asset_type: subdomain
+  prior_state:
+    - target-authorization-confirmed
+notes: "Collects evidence for a potential dangling subdomain on {host}: the CNAME chain, current address records and one HTTP response. It reports only what was observed, never asserts a takeover, and leaves the judgement to a human-approved planner step."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        echo "== cname"; dig +short CNAME {host};
+        echo "== address"; dig +short {host};
+        echo "== http";
+        curl -sS -m 20 -o - -w '\nstatus=%{http_code} type=%{content_type}\n' https://{host}/ 2>/dev/null | head -c 2048
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Present the CNAME chain and HTTP fingerprint for {host} as evidence and decide whether an authorized provider-specific confirmation is warranted. Do not report a takeover without human review.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

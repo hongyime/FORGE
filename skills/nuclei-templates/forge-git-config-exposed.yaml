@@ -1,0 +1,35 @@
+id: forge-git-config-exposed
+
+info:
+  name: Exposed Git Configuration
+  author: forge
+  severity: medium
+  description: |
+    The .git/config file is publicly readable. It can disclose repository
+    remotes, branch names and deployment metadata. Detection is a single
+    read-only GET and makes no changes to the target.
+  tags: exposure,git,config
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/config"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "[core]"
+          - "repositoryformatversion"
+        condition: and
+      - type: word
+        part: body
+        words:
+          - "<html"
+          - "<!DOCTYPE"
+        negative: true

@@ -1,0 +1,25 @@
+id: tls-san-expansion
+match:
+  goal_type: fingerprint
+  asset_type: [endpoint, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Reads the TLS certificate served by authorized {host}:443 with SNI set to the same name, records the SHA-256 fingerprint, issuer, dates and subjectAltName entries, then hands any newly named hosts to the planner for scoping."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        echo | openssl s_client -connect {host}:443 -servername {host} 2>/dev/null
+        | openssl x509 -noout -fingerprint -sha256 -issuer -dates -ext subjectAltName
+        | head -n 60
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the SAN names and certificate metadata from {host} and confirm that any new names stay inside the approved scope.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

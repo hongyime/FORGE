@@ -1,0 +1,29 @@
+id: forge-directory-listing
+
+info:
+  name: Directory Listing Enabled
+  author: forge
+  severity: low
+  description: |
+    The web server returns an auto-generated directory index for the root
+    path. This exposes file names and can reveal backups or configuration
+    files. Only the root listing is requested and nothing is modified.
+  tags: exposure,listing,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "Index of /"
+          - "Parent Directory"
+        condition: and

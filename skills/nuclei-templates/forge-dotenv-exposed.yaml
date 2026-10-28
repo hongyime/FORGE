@@ -1,0 +1,38 @@
+id: forge-dotenv-exposed
+
+info:
+  name: Exposed Environment File
+  author: forge
+  severity: high
+  description: |
+    A .env file is publicly readable. It commonly contains application
+    secrets and database credentials. This check fetches the file once and
+    only reports its presence; values are never extracted or stored.
+  tags: exposure,env,secrets
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.env"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "APP_KEY="
+          - "APP_SECRET="
+          - "DB_PASSWORD="
+          - "SECRET_KEY="
+          - "AWS_SECRET_ACCESS_KEY="
+        condition: or
+      - type: word
+        part: body
+        words:
+          - "<html"
+          - "<!DOCTYPE"
+        negative: true

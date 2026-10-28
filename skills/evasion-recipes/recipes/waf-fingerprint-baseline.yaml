@@ -1,0 +1,30 @@
+id: evasion-waf-fingerprint-baseline
+match:
+  goal_type: recon
+  asset_type: web
+  prior_state:
+    - target-authorization-confirmed
+    - in-scope-url-recorded
+notes: "Read-only WAF/CDN fingerprint baseline for authorized {url} on {domain}; no bypass is executed."
+steps:
+  - tool: bash
+    params:
+      command: 'dig +short {domain}'
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: http
+    params:
+      method: GET
+      url: '{url}'
+      headers_only: true
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Classify the detection stack and decide whether any evasion technique is authorized; this step executes nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

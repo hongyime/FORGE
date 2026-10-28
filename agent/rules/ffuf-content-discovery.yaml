@@ -1,0 +1,12 @@
+# Deterministic content discovery: small built-in wordlist, capped request rate.
+id: ffuf-content-discovery
+match:
+  goal_type: recon
+  asset_type: app
+  prior_state: target-authorization-confirmed
+action:
+  skill: web-discovery-recipes
+  params:
+    read_only: true
+    purpose: ffuf-content-discovery
+priority: 86

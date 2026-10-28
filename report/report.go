@@ -1,0 +1,219 @@
+// Package report renders a deliverable Markdown report from the exploration
+// graph: confirmed findings (with severity/evidence) (docs §15 P5).
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"forge/db"
+)
+
+// Input bundles what the report needs.
+type Input struct {
+	Title       string
+	Goal        string
+	GeneratedAt time.Time
+	AssetCounts map[string]int
+	Findings    []*db.Node
+}
+
+// Report is the shared document model behind the HTML and Markdown renderers.
+// Every string field may carry target-controlled content and must be escaped by
+// the renderer.
+type Report struct {
+	TaskID      string
+	Title       string
+	Operator    string
+	GeneratedAt string
+	Findings    []Finding
+	Evidence    []EvidenceFile
+}
+
+// Finding is one confirmed issue in a Report.
+type Finding struct {
+	ID          string
+	Title       string
+	Severity    string
+	Asset       string
+	Summary     string
+	Evidence    string
+	Remediation string
+	Technique   string
+}
+
+// EvidenceFile is one file listed in the report appendix.
+type EvidenceFile struct {
+	Path   string
+	SHA256 string
+	Size   int64
+}
+
+type findingView struct {
+	VulnClass   string
+	Name        string
+	Severity    string
+	Summary     string
+	PoC         string
+	Remediation string
+	Technique   string
+}
+
+func parseFinding(n *db.Node) findingView {
+	var p struct {
+		VulnClass   string `json:"vulnclass"`
+		Name        string `json:"name"`
+		Severity    string `json:"severity"`
+		Summary     string `json:"summary"`
+		Remediation string `json:"remediation"`
+		Technique   string `json:"technique"`
+		Evidence    struct {
+			PoC string `json:"poc"`
+		} `json:"evidence"`
+	}
+	_ = json.Unmarshal(n.Payload, &p)
+	return findingView{p.VulnClass, p.Name, p.Severity, p.Summary, p.Evidence.PoC, p.Remediation, p.Technique}
+}
+
+var severityOrder = []string{"critical", "high", "medium", "low", "info"}
+
+// severityKey folds a free-form severity into a known bucket. Unknown or empty
+// values become "other" so they cannot influence the badge class.
+func severityKey(s string) string {
+	k := strings.ToLower(strings.TrimSpace(s))
+	switch k {
+	case "critical", "high", "medium", "low", "info":
+		return k
+	}
+	return "other"
+}
+
+func severityRank(s string) int {
+	switch severityKey(s) {
+	case "critical":
+		return 0
+	case "high":
+		return 1
+	case "medium":
+		return 2
+	case "low":
+		return 3
+	case "info":
+		return 4
+	}
+	return 5
+}
+
+func severityBadge(s string) string {
+	if severityKey(s) == "other" {
+		return "INFO"
+	}
+	return strings.ToUpper(severityKey(s))
+}
+
+type severityCount struct {
+	Key   string
+	Label string
+	Count int
+}
+
+func severityBuckets(doc *Report) []severityCount {
+	counts := map[string]int{}
+	for _, f := range doc.Findings {
+		counts[severityKey(f.Severity)]++
+	}
+	out := make([]severityCount, 0, len(severityOrder)+1)
+	for _, k := range severityOrder {
+		out = append(out, severityCount{Key: k, Label: strings.ToUpper(k), Count: counts[k]})
+	}
+	if n := counts["other"]; n > 0 {
+		out = append(out, severityCount{Key: "other", Label: "OTHER", Count: n})
+	}
+	return out
+}
+
+func orderedFindings(fs []Finding) []Finding {
+	out := append([]Finding(nil), fs...)
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := severityRank(out[i].Severity), severityRank(out[j].Severity)
+		if ri != rj {
+			return ri < rj
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+func orderedEvidence(fs []EvidenceFile) []EvidenceFile {
+	out := append([]EvidenceFile(nil), fs...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+func reportTitle(doc *Report) string {
+	return nz(doc.Title, "Penetration Test Report")
+}
+
+var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "": 4}
+
+// Markdown renders the report.
+func Markdown(in Input) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# 침투 테스트 보고서: %s\n\n", nz(in.Title, "이름 없는 작업"))
+	fmt.Fprintf(&b, "- **작업 목표**: %s\n", nz(in.Goal, "(지정되지 않음)"))
+	fmt.Fprintf(&b, "- **생성 시각**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
+
+	// summary
+	fmt.Fprintf(&b, "## 요약\n\n")
+	fmt.Fprintf(&b, "- 확인된 취약점: **%d**건\n", len(in.Findings))
+	fmt.Fprintf(&b, "- 자산: ")
+	var types []string
+	for t := range in.AssetCounts {
+		types = append(types, t)
+	}
+	sort.Strings(types)
+	for i, t := range types {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "%s %d", t, in.AssetCounts[t])
+	}
+	b.WriteString("\n\n")
+
+	// findings
+	fmt.Fprintf(&b, "## 취약점\n\n")
+	if len(in.Findings) == 0 {
+		b.WriteString("_이번에 확인된 취약점이 없습니다._\n\n")
+	} else {
+		fs := make([]findingView, 0, len(in.Findings))
+		for _, n := range in.Findings {
+			fs = append(fs, parseFinding(n))
+		}
+		sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
+		for i, f := range fs {
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, "미분류")))
+			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
+			if f.PoC != "" {
+				fmt.Fprintf(&b, "**PoC / 증거:**\n\n```\n%s\n```\n\n", f.PoC)
+			}
+			if f.Technique != "" {
+				fmt.Fprintf(&b, "- **ATT&CK Technique**: %s\n", f.Technique)
+			}
+			if f.Remediation != "" {
+				fmt.Fprintf(&b, "**Remediation:** %s\n\n", f.Remediation)
+			}
+		}
+	}
+
+	return b.String()
+}
+
+func nz(s, d string) string {
+	if strings.TrimSpace(s) == "" {
+		return d
+	}
+	return s
+}

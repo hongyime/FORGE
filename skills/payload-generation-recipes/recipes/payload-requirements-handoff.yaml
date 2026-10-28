@@ -1,0 +1,18 @@
+id: payload-requirements-handoff
+match:
+  goal_type:
+    - exploit
+    - post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - technique-objective-recorded
+notes: "Payload requirements hand-off for {host}; the executable payload-elf-stager-build recipe builds the artifact under the guard, while this baseline records delivery requirements."
+steps:
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Authorize a separate payload work package for {host} and {objective}; this recipe builds no artifact and runs no command.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -1,0 +1,29 @@
+id: forge-adminer-login-exposed
+
+info:
+  name: Exposed Adminer Login Page
+  author: forge
+  severity: medium
+  description: |
+    An Adminer database management login page is publicly reachable. It
+    invites credential attacks against database servers. Detection is a
+    single read-only GET of the login page; no login is attempted.
+  tags: exposure,adminer,database,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/adminer.php"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "Adminer"
+          - "auth[username]"
+        condition: and

@@ -1,0 +1,18 @@
+id: nuclei-exposure-pack
+match:
+  goal_type: [recon, enum]
+  asset_type: [web, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Runs nuclei against the authorized targets in {targets_file}. The image ships the official nuclei-templates collection at /opt/nuclei-templates plus the self-authored forge-* pack; set FORGE_NUCLEI_TEMPLATES to use a different root. Fuzz and DoS templates are excluded to keep the run bounded."
+vars: [targets_file]
+steps:
+  - tool: bash
+    params:
+      command: >-
+        nuclei -silent -t "${FORGE_NUCLEI_TEMPLATES:-/app/skills/nuclei-templates}"
+        -etags fuzz,fuzzing,dos -rate-limit 150 -timeout 10 -retries 1
+        -l {targets_file} | head -n 400
+    needs_llm: false
+    timeout_seconds: 600
+    continue_on_error: true

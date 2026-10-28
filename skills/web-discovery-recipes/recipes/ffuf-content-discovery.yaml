@@ -1,0 +1,28 @@
+id: ffuf-content-discovery
+match:
+  goal_type: [recon, enum]
+  asset_type: [app, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Maps paths on authorized {url} with a small built-in wordlist: ffuf is capped at 2000 requests by rate 50 and maxtime 40, matching only the listed status codes, then reports path, status and size before handoff."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        ffuf -s -u {url}/FUZZ
+        -w /app/skills/web-discovery-recipes/wordlists/common.txt
+        -mc 200,204,301,302,307,401,403 -rate 50 -t 10 -timeout 10 -maxtime 40
+        -of json -o /tmp/ffuf-{task_id}.json &&
+        jq -r '.results[]? | "\(.status) \(.length) \(.url)"' /tmp/ffuf-{task_id}.json | head -n 200;
+        rm -f /tmp/ffuf-{task_id}.json
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the discovered paths and status codes for {url} and decide which authorized follow-up checks belong on the frontier.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

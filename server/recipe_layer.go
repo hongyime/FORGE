@@ -1,0 +1,244 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"forge/agent"
+	"forge/agent/recipes"
+	"forge/agent/rules"
+	"forge/config"
+	"forge/db"
+	actool "forge/internal/norma/tool"
+)
+
+// skillsDirEnv overrides the seeded skills root (tests and packaged installs).
+const skillsDirEnv = "FORGE_SKILLS_DIR"
+
+// recipeStepOutputCap is the per-step output budget recorded on an activity row.
+// The recipes runner already bounds its Result; this is the same bound for the
+// activity detail copy.
+const recipeStepOutputCap = recipes.MaxOutputBytes
+
+// skillsDir resolves the repository/packaged skills root. Precedence:
+//
+//	FORGE_SKILLS_DIR (tests / explicit operator override)
+//	<executable dir>/skills                (packaged install)
+//	<module root>/skills                   (repo / go test)
+//	<working dir>/skills                   (go run from the repo)
+func skillsDir() string {
+	if d := strings.TrimSpace(os.Getenv(skillsDirEnv)); d != "" {
+		return d
+	}
+	var candidates []string
+	if base := config.BaseDir(); base != "" && base != "." {
+		candidates = append(candidates, filepath.Join(base, "skills"))
+	}
+	if dir, err := os.Getwd(); err == nil {
+		for i := 0; i < 6; i++ {
+			if st, statErr := os.Stat(filepath.Join(dir, "go.mod")); statErr == nil && !st.IsDir() {
+				candidates = append(candidates, filepath.Join(dir, "skills"))
+				break
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	candidates = append(candidates, filepath.Join("skills"))
+	for _, c := range candidates {
+		if st, statErr := os.Stat(c); statErr == nil && st.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
+// recipeSet loads one skill's recipes. Tests replace it with a fixture loader.
+func (e *Engine) recipeSet(skill string) (*recipes.Set, error) {
+	if e.recipeSetFn != nil {
+		return e.recipeSetFn(skill)
+	}
+	root := skillsDir()
+	if root == "" {
+		return nil, fmt.Errorf("skills root not found")
+	}
+	return recipes.LoadSkill(root, skill)
+}
+
+// recipeInvoker builds the tool invoker for one task. Tests replace it with a
+// fake; production uses the same assembly agents use, behind the task's guard.
+func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoker, func()) {
+	if e.recipeInvokerFn != nil {
+		return e.recipeInvokerFn(ctx, t)
+	}
+	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+	workDir := filepath.Join(e.m.dir, "recipes", t.ID)
+	if err := os.MkdirAll(workDir, 0o755); err != nil {
+		log.Printf("[recipe] task %s: run dir: %v", t.ID, err)
+	}
+	tsx := agent.NewToolSet(t.Store, "recipe")
+	tsx.SetTaskID(taskID)
+	tsx.SetCoverageEnabled(false)
+	if as := e.assets(); as != nil {
+		tsx.SetAssetStore(as, as.Companies())
+	}
+	base := append(tsx.WorkerTools(), actool.DefaultTools()...)
+	cfg := actool.WebFetchConfig{}
+	if e.m != nil {
+		cfg.Proxy = e.m.ProxyAddr()
+		cfg.CACert = e.m.ProxyCACert()
+	}
+	base = append(base, actool.NewWebFetch(cfg))
+	tools, _, cleanup := agent.AugmentTools(ctx, "worker", base)
+	byName := make(map[string]actool.CoreTool, len(tools))
+	for _, tool := range tools {
+		byName[strings.ToLower(tool.Name())] = tool
+	}
+	for alias, target := range map[string]string{"http": "WebFetch", "https": "WebFetch", "bash": "Bash"} {
+		if tool, ok := byName[strings.ToLower(target)]; ok {
+			byName[alias] = tool
+		}
+	}
+	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap}, cleanup
+}
+
+// tryRuleRecipe executes a skill action's matching recipe deterministically.
+// It returns handled=true when the recipe layer took ownership of the rule
+// (completed, handed off, aborted, or already applied). handled=false means the
+// caller should fall back to the pre-existing skill-intent path.
+func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st rules.State, assets []*db.Asset) (bool, error) {
+	set, err := e.recipeSet(rule.Action.Skill)
+	if err != nil {
+		log.Printf("[recipe] task %s skill %s: %v (falling back to intent)", t.ID, rule.Action.Skill, err)
+		return false, nil
+	}
+	rec, score, ok := set.MatchBest(recipes.State{GoalType: st.GoalType, AssetTypes: st.AssetTypes, PriorState: st.PriorState})
+	if !ok {
+		return false, nil
+	}
+	log.Printf("[recipe] task %s: %s score=%d", t.ID, rec.ID, score)
+	if e.recipeAlreadyApplied(t, rule.ID, rec.ID) {
+		return true, nil
+	}
+	inv, cleanup := e.recipeInvoker(ctx, t)
+	defer cleanup()
+	vars := recipeVars(t, rule, assets)
+	if recipeDeclaresVar(rec, "targets_file") {
+		path, terr := e.recipeTargetsFile(t, assets)
+		if terr != nil {
+			log.Printf("[recipe] task %s targets file: %v", t.ID, terr)
+		} else if path != "" {
+			vars["targets_file"] = path
+		}
+	}
+	res, runErr := recipes.Run(ctx, inv, rec, vars)
+	for _, step := range res.Steps {
+		e.recordRecipeStep(t, rule, rec, step)
+	}
+	status := "completed"
+	var intentID int64
+	if runErr != nil {
+		status = "aborted"
+	}
+	if res.Handoff {
+		status = "handoff"
+		id, err := e.enqueueRecipeHandoff(t, rule, rec, res, assets)
+		if err != nil {
+			status, runErr = "aborted", err
+		} else {
+			intentID = id
+		}
+	}
+	e.recordRecipeDecision(t, rule, rec, res, runErr, status, intentID, score)
+	if runErr != nil {
+		log.Printf("[recipe] task %s skill %s recipe %s aborted: %v", t.ID, rule.Action.Skill, rec.ID, runErr)
+	}
+	return true, nil
+}
+
+func recipeDeclaresVar(r recipes.Recipe, name string) bool {
+	for _, v := range r.Vars {
+		if v == name {
+			return true
+		}
+	}
+	return false
+}
+
+// recipeTargetsFile writes the task's URL-bearing assets, one per line, into the
+// task's recipe working directory. Paths are absolute so the recipe step does not
+// depend on the invoker's working directory.
+func (e *Engine) recipeTargetsFile(t *Task, assets []*db.Asset) (string, error) {
+	if e == nil || e.m == nil || t == nil {
+		return "", nil
+	}
+	seen := map[string]bool{}
+	var lines []string
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		target := strings.TrimSpace(a.URL)
+		if target == "" {
+			target = recipeAssetHost(a)
+		}
+		if target == "" || seen[target] {
+			continue
+		}
+		seen[target] = true
+		lines = append(lines, target)
+	}
+	if len(lines) == 0 {
+		return "", nil
+	}
+	dir := filepath.Join(e.m.dir, "recipes", t.ID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("targets dir: %w", err)
+	}
+	path := filepath.Join(dir, "targets.txt")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		return "", fmt.Errorf("targets file: %w", err)
+	}
+	return path, nil
+}
+
+func (e *Engine) enqueueRecipeHandoff(t *Task, rule rules.Rule, rec recipes.Recipe, res recipes.Result, assets []*db.Asset) (int64, error) {
+	taskID, err := strconv.ParseInt(t.ID, 10, 64)
+	if err != nil || taskID <= 0 {
+		return 0, fmt.Errorf("invalid task id %q", t.ID)
+	}
+	extra := map[string]any{
+		"decision_source":    "rule",
+		"rule_id":            rule.ID,
+		"recipe_id":          rec.ID,
+		"recipe_status":      "handoff",
+		"handoff":            true,
+		"handoff_step_index": res.StepIndex,
+		"handoff_reason":     res.HandoffReason,
+		"llm_calls":          0,
+		"action": map[string]any{
+			"kind":   "skill",
+			"name":   rule.Action.Skill,
+			"params": rule.Action.Params,
+		},
+	}
+	summary := boundRecipeText(fmt.Sprintf("Recipe %s handed off at step %d: %s", rec.ID, res.StepIndex+1, res.HandoffReason), 400)
+	id, err := agent.EnqueueIntent(agent.IntentRequest{
+		Store: t.Store, Assets: e.assets(), TaskID: taskID,
+		Summary: summary, AssetIDs: ruleAnchors(rule, assets),
+		Priority: ruleIntentPriority, Extra: extra, Origin: "rule",
+	})
+	if err != nil {
+		return 0, err
+	}
+	log.Printf("[recipe] task %s rule %s recipe %s handoff -> intent #%d (LLM allowed from here)", t.ID, rule.ID, rec.ID, id)
+	return id, nil
+}

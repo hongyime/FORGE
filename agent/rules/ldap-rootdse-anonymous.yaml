@@ -1,0 +1,12 @@
+# Deterministic LDAP rootDSE read: anonymous, no bind, names and controls only.
+id: ldap-rootdse-anonymous
+match:
+  goal_type: fingerprint
+  asset_type: service
+  prior_state: target-authorization-confirmed
+action:
+  skill: service-enum-recipes
+  params:
+    read_only: true
+    purpose: ldap-rootdse-anonymous
+priority: 84

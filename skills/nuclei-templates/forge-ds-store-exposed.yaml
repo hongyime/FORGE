@@ -1,0 +1,33 @@
+id: forge-ds-store-exposed
+
+info:
+  name: Exposed macOS DS_Store File
+  author: forge
+  severity: low
+  description: |
+    A .DS_Store file is publicly readable. It leaks directory and file names
+    that were present on the authoring workstation. Detection is a single
+    read-only GET matched on the binary magic bytes.
+  tags: exposure,ds-store,files
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.DS_Store"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "Bud1"
+      - type: word
+        part: body
+        words:
+          - "<html"
+          - "<!DOCTYPE"
+        negative: true

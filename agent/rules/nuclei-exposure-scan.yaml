@@ -1,0 +1,15 @@
+# Deterministic exposure scan: once the operator has explicitly granted
+# target_authorization for the task, dispatch the shipped read-only nuclei
+# template pack against the seeded web services. Without the approval record the
+# rule does not match and no recipe is invoked.
+id: nuclei-exposure-scan
+match:
+  goal_type: recon
+  asset_type: service
+  prior_state: target-authorization-confirmed
+action:
+  skill: nuclei-templates
+  params:
+    read_only: true
+    purpose: nuclei-exposure-scan
+priority: 95

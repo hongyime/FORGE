@@ -1,0 +1,78 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestPostgresDSNPrecedence(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	os.WriteFile(cfgPath, []byte(`{"database":{"host":"10.1.2.3","port":6000,"user":"u","password":"p","dbname":"d","sslmode":"require"}}`), 0o644)
+	t.Setenv("FORGE_CONFIG", cfgPath)
+
+	// no env DSN → built from config file fields
+	t.Setenv("FORGE_PG_DSN", "")
+	got, _, err := PostgresDSN()
+	want := "postgres://u:p@10.1.2.3:6000/d?sslmode=require"
+	if err != nil || got != want {
+		t.Fatalf("from file: got %q err %v want %q", got, err, want)
+	}
+
+	// env wins over config file
+	t.Setenv("FORGE_PG_DSN", "postgres://envwins/x")
+	if got, _, err := PostgresDSN(); err != nil || got != "postgres://envwins/x" {
+		t.Fatalf("env should win, got %q err %v", got, err)
+	}
+
+	// no env, no file → error (no built-in default)
+	t.Setenv("FORGE_PG_DSN", "")
+	t.Setenv("FORGE_CONFIG", filepath.Join(dir, "nope.json"))
+	if got, _, err := PostgresDSN(); err == nil {
+		t.Fatalf("missing config should error, got %q", got)
+	}
+
+	// full dsn in config file is used verbatim
+	os.WriteFile(cfgPath, []byte(`{"database":{"dsn":"postgres://full/dsn"}}`), 0o644)
+	t.Setenv("FORGE_CONFIG", cfgPath)
+	if got, _, err := PostgresDSN(); err != nil || got != "postgres://full/dsn" {
+		t.Fatalf("file dsn verbatim, got %q err %v", got, err)
+	}
+}
+
+func TestLLMBudgetPerTaskDefaultAndParsing(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	t.Setenv("FORGE_CONFIG", cfgPath)
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(cfgPath, []byte(body), 0o644); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+	}
+
+	if got := LLMBudgetPerTask(); got != DefaultLLMBudgetPerTask {
+		t.Fatalf("missing config: budget=%d, want default %d", got, DefaultLLMBudgetPerTask)
+	}
+
+	write(`{}`)
+	if got := LLMBudgetPerTask(); got != DefaultLLMBudgetPerTask {
+		t.Fatalf("absent field: budget=%d, want default %d", got, DefaultLLMBudgetPerTask)
+	}
+
+	write(`{"llm_budget_per_task": -1}`)
+	if got := LLMBudgetPerTask(); got != -1 {
+		t.Fatalf("explicit -1: budget=%d, want -1", got)
+	}
+
+	write(`{"llm_budget_per_task": 0}`)
+	if got := LLMBudgetPerTask(); got != 0 {
+		t.Fatalf("explicit 0: budget=%d, want 0 (no LLM calls)", got)
+	}
+
+	write(`{"llm_budget_per_task": 7}`)
+	if got := LLMBudgetPerTask(); got != 7 {
+		t.Fatalf("explicit 7: budget=%d, want 7", got)
+	}
+}

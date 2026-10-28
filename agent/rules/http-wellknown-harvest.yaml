@@ -1,0 +1,12 @@
+# Deterministic well-known document harvest: one bounded GET per document.
+id: http-wellknown-harvest
+match:
+  goal_type: recon
+  asset_type: endpoint
+  prior_state: target-authorization-confirmed
+action:
+  skill: web-discovery-recipes
+  params:
+    read_only: true
+    purpose: http-wellknown-harvest
+priority: 85

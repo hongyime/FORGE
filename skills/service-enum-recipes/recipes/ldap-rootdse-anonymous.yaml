@@ -1,0 +1,22 @@
+id: ldap-rootdse-anonymous
+match:
+  goal_type: [fingerprint, enum]
+  asset_type: service
+  prior_state:
+    - target-authorization-confirmed
+notes: "Reads the LDAP rootDSE on authorized {host}:389 and 636 through nmap NSE, exposing naming contexts, supported controls and vendor hints without a bind, then hands the directory decision to the planner."
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -Pn -p 389,636 --script ldap-rootdse {host}'
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the LDAP rootDSE attributes from {host} to decide whether an approved directory enumeration step is in scope.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

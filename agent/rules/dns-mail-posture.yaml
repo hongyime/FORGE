@@ -1,0 +1,12 @@
+# Deterministic mail posture read: SPF, DMARC and DKIM TXT records only.
+id: dns-mail-posture
+match:
+  goal_type: fingerprint
+  asset_type: root_domain
+  prior_state: target-authorization-confirmed
+action:
+  skill: dns-intel-recipes
+  params:
+    read_only: true
+    purpose: dns-mail-posture
+priority: 84

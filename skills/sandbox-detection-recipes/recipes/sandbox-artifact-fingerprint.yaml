@@ -1,0 +1,30 @@
+id: sandbox-artifact-fingerprint
+match:
+  goal_type: recon
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+notes: "Executes the sandbox-detection mechanism on authorized host {host}: reads virtualization, cgroup, DMI, MAC, process-count, uptime and disk artifacts that distinguish a sandbox from a real target, then hands scoring to the planner. Guard-gated through the bash tool."
+steps:
+  - tool: bash
+    params:
+      command: |
+        echo "virt=$(systemd-detect-virt 2>/dev/null || echo none)"
+        echo "cgroup=$(head -1 /proc/1/cgroup 2>/dev/null || echo none)"
+        echo "dmi=$(cat /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null | tr '\n' ' ')"
+        echo "hypervisor_flag=$(grep -m1 -c hypervisor /proc/cpuinfo 2>/dev/null || echo 0)"
+        echo "cpu_count=$(nproc 2>/dev/null || echo 0)"
+        echo "mac=$(cat /sys/class/net/$(ls /sys/class/net 2>/dev/null | head -1)/address 2>/dev/null || echo none)"
+        echo "proc_count=$(ps -e --no-headers 2>/dev/null | wc -l)"
+        echo "uptime_s=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)"
+        echo "disk_kb=$(df -P / 2>/dev/null | tail -1 | awk '{print $2}')"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Score the sandbox artifacts for {host} and decide whether the environment is analysis infrastructure before the next authorized step.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

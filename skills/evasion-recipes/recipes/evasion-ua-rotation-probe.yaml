@@ -1,0 +1,40 @@
+id: evasion-ua-rotation-probe
+match:
+  goal_type: recon
+  asset_type: web
+  prior_state:
+    - target-authorization-confirmed
+    - in-scope-url-recorded
+notes: "Executes the evasion mechanism against authorized {url}: a baseline request is followed by real source-IP header spoofing, path-normalization and method-override probes, and every response code/size is recorded so filtering differences are observable. Guard-gated through the bash tool."
+steps:
+  - tool: bash
+    params:
+      command: 'curl -sS -o /dev/null -m 20 -w "baseline status=%{http_code} bytes=%{size_download}\n" {url}'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false
+  - tool: bash
+    params:
+      command: 'curl -sS -o /dev/null -m 20 -w "header-spoof status=%{http_code} bytes=%{size_download}\n" -H "X-Forwarded-For: 127.0.0.1" -H "X-Real-IP: 127.0.0.1" -H "X-Originating-IP: 127.0.0.1" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0" {url}'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      command: 'curl -sS -o /dev/null -m 20 -w "path-normalization status=%{http_code} bytes=%{size_download}\n" --path-as-is "{url}/%2e%2e/%2e%2e/"'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      command: 'curl -sS -o /dev/null -m 20 -w "method-override status=%{http_code} bytes=%{size_download}\n" -X POST -H "X-HTTP-Method-Override: GET" {url}'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Compare the four evasion probe results for {url} and decide whether a filtering difference justifies the next authorized step.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

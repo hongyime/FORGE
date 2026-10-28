@@ -1,0 +1,13 @@
+# Deterministic service sweep: after an explicit target_authorization record,
+# one bounded nmap pass over the fixed common-port list for an IP asset.
+id: nmap-service-enum
+match:
+  goal_type: recon
+  asset_type: ip
+  prior_state: target-authorization-confirmed
+action:
+  skill: service-enum-recipes
+  params:
+    read_only: true
+    purpose: nmap-service-enum
+priority: 86

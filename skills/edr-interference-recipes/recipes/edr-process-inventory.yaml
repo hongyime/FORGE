@@ -1,0 +1,36 @@
+id: edr-process-inventory
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+notes: "Executes the endpoint-protection inventory on authorized host {host} through a target transport: lists security processes, systemd service activity, protection install directories and loaded kernel drivers. It only observes; it never stops, disables, uninstalls, or reconfigures security tooling, and hands the interference decision to the planner."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "--- security processes ---"
+        ps -eo pid,comm,args 2>/dev/null | grep -Ei 'falcon|crowdstrike|sentinel|mdatp|defender|osquery|wazuh|splunkd|elastic-agent|clamav' | grep -v grep || echo none
+        echo "--- service state ---"
+        for s in falcon-sensor sentinelone mdatp osqueryd wazuh-agent clamav-daemon; do
+          if command -v systemctl >/dev/null 2>&1; then
+            echo "$s=$(systemctl is-active "$s" 2>/dev/null || true)"
+          else
+            echo "$s=unknown (systemctl absent)"
+          fi
+        done
+        echo "--- install dirs ---"
+        ls -1d /opt/* 2>/dev/null | head -40 || echo none
+        echo "--- kernel driver modules ---"
+        lsmod 2>/dev/null | grep -Ei 'falcon|crowdstrike|sentinel|mdatp|defender|wazuh|osquery|clamav' || echo none
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the read-only process, service, install-dir and kernel-driver inventory for {host} to judge whether the proposed technique is detectable or prohibited under the rules of engagement. No interference action was taken.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

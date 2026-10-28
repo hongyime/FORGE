@@ -1,0 +1,14 @@
+# Deterministic evidence collection for a possible dangling subdomain. The
+# recipe records the CNAME chain and one HTTP response; it never decides that a
+# takeover happened, so the finding stays a planner/human judgement.
+id: subdomain-takeover-check
+match:
+  goal_type: fingerprint
+  asset_type: subdomain
+  prior_state: target-authorization-confirmed
+action:
+  skill: url-intel-recipes
+  params:
+    read_only: true
+    purpose: subdomain-takeover-check
+priority: 84

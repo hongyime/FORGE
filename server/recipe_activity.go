@@ -1,0 +1,172 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"forge/agent/recipes"
+	"forge/agent/rules"
+	"forge/db"
+)
+
+func (e *Engine) recordRecipeDecision(t *Task, rule rules.Rule, rec recipes.Recipe, res recipes.Result, runErr error, status string, intentID int64, score int) {
+	meta := map[string]any{
+		"decision_source": "rule",
+		"rule_id":         rule.ID,
+		"recipe_id":       rec.ID,
+		"recipe_status":   status,
+		"step_count":      len(res.Steps),
+		"llm_calls":       0,
+		"match_score":     score,
+	}
+	if res.Handoff {
+		meta["handoff"] = true
+		meta["handoff_step_index"] = res.StepIndex
+		meta["handoff_reason"] = res.HandoffReason
+	}
+	if runErr != nil {
+		meta["error"] = boundRecipeText(runErr.Error(), 500)
+		if res.Err != nil && len(res.Steps) > 0 {
+			meta["failed_step_index"] = res.Steps[len(res.Steps)-1].Index
+		}
+	}
+	terminal := status != "aborted" || (!errors.Is(runErr, context.Canceled) && !errors.Is(runErr, context.DeadlineExceeded))
+	meta["recipe_terminal"] = terminal
+	raw, _ := json.Marshal(meta)
+	summary := fmt.Sprintf("Deterministic recipe %s (%s): %s in %d step(s), llm_calls=0", rec.ID, rule.Action.Skill, status, len(res.Steps))
+	act := db.Activity{Worker: "planner", Kind: "decision", Summary: summary, Metadata: raw}
+	if intentID > 0 {
+		act.NodeID = &intentID
+	}
+	e.emitActivity(t, act)
+}
+
+func (e *Engine) recordRecipeStep(t *Task, rule rules.Rule, rec recipes.Recipe, step recipes.StepRecord) {
+	meta := map[string]any{
+		"decision_source": "rule",
+		"rule_id":         rule.ID,
+		"recipe_id":       rec.ID,
+		"step_index":      step.Index,
+		"step_count":      len(rec.Steps),
+		"ok":              step.OK,
+		"duration_ms":     step.DurationMS,
+		"llm_calls":       0,
+	}
+	if step.Error != "" {
+		meta["error"] = boundRecipeText(redactRecipeOutput(step.Error), 300)
+	}
+	raw, _ := json.Marshal(meta)
+	summary := fmt.Sprintf("Recipe %s step %d/%d: %s ok", rec.ID, step.Index+1, len(rec.Steps), step.Tool)
+	if !step.OK {
+		summary = fmt.Sprintf("Recipe %s step %d/%d: %s failed: %s", rec.ID, step.Index+1, len(rec.Steps), step.Tool, boundRecipeText(redactRecipeOutput(step.Error), 200))
+	}
+	e.emitActivity(t, db.Activity{
+		Worker: "recipe", Kind: "tool", Tool: step.Tool, IsError: !step.OK,
+		Summary: summary, Detail: boundRecipeText(redactRecipeOutput(step.Output), recipeStepOutputCap), Metadata: raw,
+	})
+}
+
+func (e *Engine) recipeAlreadyApplied(t *Task, ruleID, recipeID string) bool {
+	if t == nil || t.Store == nil {
+		return false
+	}
+	acts, _, err := t.Store.ActivityList(nil, 0, 1000)
+	if err != nil {
+		return false
+	}
+	for _, a := range acts {
+		var meta struct {
+			RuleID         string `json:"rule_id"`
+			RecipeID       string `json:"recipe_id"`
+			RecipeTerminal bool   `json:"recipe_terminal"`
+		}
+		if len(a.Metadata) == 0 || json.Unmarshal(a.Metadata, &meta) != nil {
+			continue
+		}
+		if meta.RuleID == ruleID && meta.RecipeID == recipeID && meta.RecipeTerminal {
+			return true
+		}
+	}
+	return false
+}
+
+func recipeVars(t *Task, rule rules.Rule, assets []*db.Asset) map[string]any {
+	vars := map[string]any{"goal": t.Goal, "objective": t.Goal, "task_id": t.ID}
+	for k, v := range rule.Action.Params {
+		if k == "read_only" || k == "purpose" || v == nil {
+			continue
+		}
+		vars[k] = v
+	}
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		if _, ok := vars["host"]; !ok {
+			if h := recipeAssetHost(a); h != "" {
+				vars["host"] = h
+			}
+		}
+		if _, ok := vars["url"]; !ok && a.URL != "" {
+			vars["url"] = a.URL
+		}
+		if _, ok := vars["domain"]; !ok {
+			if a.Domain != "" {
+				vars["domain"] = a.Domain
+			} else if a.RootDomain != "" {
+				vars["domain"] = a.RootDomain
+			}
+		}
+		if _, ok := vars["ip"]; !ok && a.IP != "" {
+			vars["ip"] = a.IP
+		}
+	}
+	return vars
+}
+
+func recipeAssetHost(a *db.Asset) string {
+	if a.Domain != "" {
+		return a.Domain
+	}
+	if a.URL != "" {
+		if u, err := url.Parse(a.URL); err == nil && u.Hostname() != "" {
+			return u.Hostname()
+		}
+	}
+	if a.RootDomain != "" {
+		return a.RootDomain
+	}
+	return a.IP
+}
+
+func boundRecipeText(s string, max int) string {
+	if max <= 0 || len(s) <= max {
+		return s
+	}
+	return s[:max] + "..."
+}
+
+var sensitiveRecipeHeader = regexp.MustCompile(`(?im)^\s*(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token)\s*:`)
+
+// redactRecipeOutput removes credential-bearing header values before tool
+// output is persisted on an activity row. It is deliberately narrow: only a
+// known header line is rewritten, so ordinary recon output is untouched.
+func redactRecipeOutput(s string) string {
+	if s == "" || !sensitiveRecipeHeader.MatchString(s) {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		if sensitiveRecipeHeader.MatchString(line) {
+			if colon := strings.IndexByte(line, ':'); colon >= 0 {
+				lines[i] = line[:colon+1] + " [redacted]"
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}

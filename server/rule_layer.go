@@ -1,0 +1,273 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"forge/agent"
+	"forge/agent/rules"
+	"forge/config"
+	"forge/db"
+)
+
+// rulesDirEnv overrides the seeded rule directory (tests and packaged installs).
+const rulesDirEnv = "FORGE_RULES_DIR"
+
+// ruleIntentPriority is the frontier priority of a deterministic recon intent.
+// Rule priority orders rules against each other; it is not an intent priority.
+const ruleIntentPriority = 8
+
+// rulesDir resolves the seeded rule directory. Precedence:
+//
+//	FORGE_RULES_DIR (tests / explicit operator override)
+//	<executable dir>/rules, <executable dir>/agent/rules  (packaged install)
+//	<module root>/agent/rules                            (repo / go test)
+//	<working dir>/agent/rules                            (go run from the repo)
+func rulesDir() string {
+	if d := strings.TrimSpace(os.Getenv(rulesDirEnv)); d != "" {
+		return d
+	}
+	var candidates []string
+	if base := config.BaseDir(); base != "" && base != "." {
+		candidates = append(candidates,
+			filepath.Join(base, "rules"),
+			filepath.Join(base, "agent", "rules"))
+	}
+	dir, err := os.Getwd()
+	if err == nil {
+		for i := 0; i < 6; i++ {
+			if st, statErr := os.Stat(filepath.Join(dir, "go.mod")); statErr == nil && !st.IsDir() {
+				candidates = append(candidates, filepath.Join(dir, "agent", "rules"))
+				break
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	candidates = append(candidates, filepath.Join("agent", "rules"))
+	for _, c := range candidates {
+		if st, statErr := os.Stat(c); statErr == nil && st.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
+// tryRuleIntent evaluates the deterministic rule layer for one planner round.
+// It only runs on an idle frontier and on rounds with no trigger event: a
+// reactive round (worker done / finding) belongs to the planner, which can also
+// judge goal completion. Each rule is applied at most once per task (deduped by
+// the intent payload's rule_id), so the planner takes over after that intent
+// finishes.
+func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.TriggerEvent) (bool, error) {
+	if e.ruleSet == nil || t == nil || t.Store == nil || len(triggers) > 0 {
+		return false, nil
+	}
+	taskID, err := strconv.ParseInt(t.ID, 10, 64)
+	if err != nil || taskID <= 0 {
+		return false, nil
+	}
+	active, err := t.Store.HasActiveIntent()
+	if err != nil {
+		return false, err
+	}
+	if active {
+		return false, nil
+	}
+	assets, err := e.taskAssets(taskID)
+	if err != nil {
+		return false, err
+	}
+	authorized := false
+	if e.m != nil && e.m.pg != nil {
+		authorized, err = e.m.pg.HasApproval(taskID, db.ApprovalTargetAuthorization)
+		if err != nil {
+			return false, fmt.Errorf("rule layer: %w", err)
+		}
+	}
+	st := ruleState(t.Goal, assets, authorized)
+	rule, score, ok := e.ruleSet.MatchBest(st)
+	if !ok {
+		return false, nil
+	}
+	log.Printf("[rules] task %s matched %s score=%d", t.ID, rule.ID, score)
+	// A skill action is executed as a deterministic recipe when that skill
+	// declares one matching the same state. No recipe match (or a load error)
+	// falls through to the pre-existing intent path unchanged.
+	if rule.Action.Kind() == "skill" {
+		handled, rerr := e.tryRuleRecipe(ctx, t, rule, st, assets)
+		if rerr != nil {
+			log.Printf("[rules] task %s recipe %s: %v", t.ID, rule.Action.Skill, rerr)
+		}
+		if handled {
+			return true, nil
+		}
+	}
+	intents, err := t.Store.ListByKind(db.KindIntent, 1000)
+	if err != nil {
+		return false, err
+	}
+	if ruleAlreadyApplied(intents, rule.ID) {
+		return false, nil
+	}
+	extra := map[string]any{
+		"decision_source": "rule",
+		"rule_id":         rule.ID,
+		"action": map[string]any{
+			"kind":   rule.Action.Kind(),
+			"name":   rule.Action.Name(),
+			"params": rule.Action.Params,
+		},
+	}
+	id, err := agent.EnqueueIntent(agent.IntentRequest{
+		Store: t.Store, Assets: e.assets(), TaskID: taskID,
+		Summary: rule.IntentSummary(), AssetIDs: ruleAnchors(rule, assets),
+		Priority: ruleIntentPriority, Extra: extra, Origin: "rule",
+	})
+	if err != nil {
+		return false, err
+	}
+	log.Printf("[rules] task %s rule %s matched -> intent #%d (no planner LLM call)", t.ID, rule.ID, id)
+	e.recordDecision(t, planDecision{Source: "rule", RuleID: rule.ID, IntentID: id, Score: score})
+	return true, nil
+}
+
+func (e *Engine) assets() *db.AssetStore {
+	if e.m == nil {
+		return nil
+	}
+	return e.m.Assets()
+}
+
+func (e *Engine) taskAssets(taskID int64) ([]*db.Asset, error) {
+	as := e.assets()
+	if as == nil {
+		return nil, nil
+	}
+	return as.QueryByTask(taskID, "", 500, 0)
+}
+
+func ruleAlreadyApplied(intents []*db.Node, ruleID string) bool {
+	for _, n := range intents {
+		if n == nil {
+			continue
+		}
+		var payload struct {
+			RuleID string `json:"rule_id"`
+		}
+		if json.Unmarshal(n.Payload, &payload) == nil && payload.RuleID == ruleID {
+			return true
+		}
+	}
+	return false
+}
+
+// ruleState derives the machine-checkable match state for a task. Prior-state
+// tokens are the observations the graph already holds, plus the authorization
+// token only when the operator has explicitly granted it. goal_type comes from
+// the pure keyword classifier in the rules package.
+func ruleState(goal string, assets []*db.Asset, authorized bool) rules.State {
+	st := rules.State{GoalType: rules.ClassifyGoal(goal)}
+	types := map[string]bool{}
+	prior := map[string]bool{}
+	if authorized {
+		prior["target-authorization-confirmed"] = true
+	}
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		typ := strings.ToLower(strings.TrimSpace(a.Type))
+		if typ != "" {
+			types[typ] = true
+			prior["has_"+typ] = true
+		}
+		switch typ {
+		case "service":
+			if a.URL != "" {
+				prior["has_url"] = true
+			}
+		case "endpoint":
+			prior["has_url"] = true
+		}
+	}
+	if len(assets) > 0 {
+		prior["has_assets"] = true
+	}
+	for typ := range types {
+		st.AssetTypes = append(st.AssetTypes, typ)
+	}
+	for state := range prior {
+		st.PriorState = append(st.PriorState, state)
+	}
+	sort.Strings(st.AssetTypes)
+	sort.Strings(st.PriorState)
+	return st
+}
+
+// ruleAnchors limits the intent's asset anchors to the scope the rule matched
+// on, so a web rule never anchors an unrelated IP and vice versa. A wildcard
+// asset_type prefers URL-bearing assets when the state has any.
+func ruleAnchors(rule rules.Rule, assets []*db.Asset) []int64 {
+	want := strings.ToLower(strings.TrimSpace(rule.Match.AssetType))
+	wildcard := want == "" || want == rules.Wildcard
+	collect := func(requireURL bool) []int64 {
+		var ids []int64
+		for _, a := range assets {
+			if a == nil || a.ID <= 0 {
+				continue
+			}
+			if !wildcard && !strings.EqualFold(a.Type, want) {
+				continue
+			}
+			if requireURL && a.URL == "" {
+				continue
+			}
+			ids = append(ids, a.ID)
+			if len(ids) >= 50 {
+				break
+			}
+		}
+		return ids
+	}
+	if ids := collect(wildcard); len(ids) > 0 {
+		return ids
+	}
+	return collect(false)
+}
+
+// planDecision is one planner-round provenance record.
+type planDecision struct {
+	Source   string
+	RuleID   string
+	IntentID int64
+	Score    int
+}
+
+// recordDecision writes one machine-readable decision row. The metadata is the
+// stable contract (decision_source / rule_id); the summary is for humans.
+func (e *Engine) recordDecision(t *Task, d planDecision) {
+	meta := map[string]any{"decision_source": d.Source}
+	summary := "No deterministic rule matched; the planner decides"
+	if d.RuleID != "" {
+		meta["rule_id"] = d.RuleID
+		meta["decision_score"] = d.Score
+		summary = fmt.Sprintf("Deterministic rule %s matched; intent #%d queued without an LLM call", d.RuleID, d.IntentID)
+	}
+	raw, _ := json.Marshal(meta)
+	act := db.Activity{Worker: "planner", Kind: "decision", Summary: summary, Metadata: raw}
+	if d.IntentID > 0 {
+		act.NodeID = &d.IntentID
+	}
+	e.emitActivity(t, act)
+}

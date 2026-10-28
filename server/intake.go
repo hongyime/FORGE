@@ -1,0 +1,204 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"forge/db"
+)
+
+const (
+	maxIntakeTargets   = 200
+	maxIntakeBodyBytes = 1 << 20
+	defaultIntakeGoal  = "Recon and enumerate the authorized target, record its assets and services, and report findings with evidence."
+)
+
+type intakeRequest struct {
+	Targets       []string `json:"targets"`
+	Name          string   `json:"name,omitempty"`
+	Goal          string   `json:"goal,omitempty"`
+	Start         *bool    `json:"start,omitempty"`
+	LLMProfileIDs []int64  `json:"llm_profile_ids,omitempty"`
+}
+
+type intakeTargetResult struct {
+	Target  string `json:"target"`
+	Kind    string `json:"kind,omitempty"`
+	AssetID int64  `json:"asset_id,omitempty"`
+	TaskID  string `json:"task_id,omitempty"`
+	Status  string `json:"status"`
+	Error   string `json:"error,omitempty"`
+}
+
+// normalizeIntakeTarget accepts a bare domain, URL, host:port or IP and returns
+// the canonical value plus the asset kind.
+func normalizeIntakeTarget(raw string) (string, string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", "", fmt.Errorf("empty target")
+	}
+	if strings.Contains(value, "://") {
+		u, err := url.Parse(value)
+		if err != nil || u.Hostname() == "" {
+			return "", "", fmt.Errorf("invalid URL")
+		}
+		value = u.Hostname()
+	}
+	if host, _, err := net.SplitHostPort(value); err == nil {
+		value = host
+	}
+	value = strings.TrimSuffix(strings.TrimSpace(value), ".")
+	if value == "" {
+		return "", "", fmt.Errorf("empty target")
+	}
+	if ip := net.ParseIP(value); ip != nil {
+		return ip.String(), "ip", nil
+	}
+	if len(value) > 253 || !strings.Contains(value, ".") {
+		return "", "", fmt.Errorf("not a domain or IP")
+	}
+	for _, label := range strings.Split(value, ".") {
+		if label == "" || len(label) > 63 {
+			return "", "", fmt.Errorf("invalid domain")
+		}
+		for _, r := range label {
+			ok := r == '-' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+			if !ok {
+				return "", "", fmt.Errorf("invalid domain")
+			}
+		}
+	}
+	return strings.ToLower(value), "root_domain", nil
+}
+
+func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
+	as := s.assetStore()
+	if as == nil {
+		writeErr(w, http.StatusServiceUnavailable, "database unavailable")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxIntakeBodyBytes)
+	var req intakeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return
+	}
+	if len(req.Targets) == 0 {
+		writeErr(w, http.StatusBadRequest, "targets required")
+		return
+	}
+	if len(req.Targets) > maxIntakeTargets {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("too many targets: max %d", maxIntakeTargets))
+		return
+	}
+	if err := s.validateTaskProfileIDs(req.LLMProfileIDs); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	goal := strings.TrimSpace(req.Goal)
+	if goal == "" {
+		goal = defaultIntakeGoal
+	}
+	start := true
+	if req.Start != nil {
+		start = *req.Start
+	}
+	runID := fmt.Sprintf("intake-%d", time.Now().UnixNano())
+	startedAt := time.Now().UTC()
+	results := make([]intakeTargetResult, 0, len(req.Targets))
+	created, failed := 0, 0
+	seen := map[string]bool{}
+	for _, raw := range req.Targets {
+		value, kind, err := normalizeIntakeTarget(raw)
+		if err != nil {
+			failed++
+			results = append(results, intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: err.Error()})
+			continue
+		}
+		key := kind + ":" + value
+		if seen[key] {
+			results = append(results, intakeTargetResult{Target: value, Kind: kind, Status: "duplicate"})
+			continue
+		}
+		seen[key] = true
+
+		assetID, err := s.upsertIntakeAsset(as, value, kind)
+		if err != nil {
+			failed++
+			results = append(results, intakeTargetResult{Target: value, Kind: kind, Status: "error", Error: err.Error()})
+			continue
+		}
+		name := strings.TrimSpace(req.Name)
+		if name == "" {
+			name = value
+		}
+		desc := fmt.Sprintf("Intake target %s (%s)", value, kind)
+		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs}
+		t, err := s.m.CreateTaskWithOptions(desc, goal, opts)
+		if err != nil {
+			failed++
+			results = append(results, intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()})
+			continue
+		}
+		taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+		scopeDomain, scopeIP := "", ""
+		if kind == "ip" {
+			scopeIP = value
+		} else {
+			scopeDomain = value
+		}
+		_ = as.AddAutoScope(taskID, kind, scopeDomain, "", scopeIP)
+		_, _ = as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake")
+		if start {
+			s.launchTask(t, desc+" "+goal, false)
+		}
+		created++
+		results = append(results, intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: t.ID, Status: "created"})
+	}
+	status := http.StatusOK
+	if created == 0 {
+		status = http.StatusBadRequest
+	}
+	manifest := map[string]any{
+		"run_id":      runID,
+		"started_at":  startedAt.Format(time.RFC3339Nano),
+		"finished_at": time.Now().UTC().Format(time.RFC3339Nano),
+		"version":     BuildVersion,
+		"request":     req,
+		"goal":        goal,
+		"start":       start,
+		"results":     results,
+	}
+	manifestErr := ""
+	if s.m != nil && s.m.dir != "" {
+		dir := filepath.Join(s.m.dir, "runs")
+		if err := os.MkdirAll(dir, 0o755); err == nil {
+			raw, _ := json.MarshalIndent(manifest, "", "  ")
+			if err := os.WriteFile(filepath.Join(dir, runID+".json"), raw, 0o600); err != nil {
+				manifestErr = "run manifest not written"
+			}
+		} else {
+			manifestErr = "run directory unavailable"
+		}
+	}
+	out := map[string]any{"run_id": runID, "created": created, "failed": failed, "targets": results}
+	if manifestErr != "" {
+		out["warning"] = manifestErr
+	}
+	writeJSON(w, status, out)
+}
+
+func (s *Server) upsertIntakeAsset(as *db.AssetStore, value, kind string) (int64, error) {
+	if kind == "ip" {
+		return as.UpsertIP(db.UpsertIPReq{IP: value})
+	}
+	return as.UpsertRootDomain(db.UpsertRootDomainReq{Domain: value})
+}

@@ -1,0 +1,53 @@
+id: forge-backup-file-exposed
+
+info:
+  name: Exposed Backup File
+  author: forge
+  severity: high
+  description: |
+    A common backup artifact is publicly readable. Source backups disclose
+    application code and archives may contain credentials or configuration.
+    Two read-only GETs are issued; nothing is downloaded for storage.
+  tags: exposure,backup,files
+  metadata:
+    max-request: 2
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/index.php.bak"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "<?php"
+      - type: word
+        part: body
+        words:
+          - "<html"
+          - "<!DOCTYPE"
+        negative: true
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/www.zip"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: header
+        words:
+          - "application/zip"
+          - "application/x-zip-compressed"
+          - "application/octet-stream"
+        condition: or
+      - type: word
+        part: body
+        words:
+          - "PK"

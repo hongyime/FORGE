@@ -1,0 +1,29 @@
+id: forge-phpinfo-exposed
+
+info:
+  name: Exposed phpinfo Page
+  author: forge
+  severity: medium
+  description: |
+    A phpinfo() page is publicly reachable. It discloses PHP version,
+    extensions, environment variables and server paths. Detection is a
+    single read-only GET matched on the generated page markers.
+  tags: exposure,php,phpinfo,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/phpinfo.php"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "<title>phpinfo()"
+          - "PHP Version"
+        condition: and

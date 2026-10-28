@@ -1,0 +1,225 @@
+package config
+
+import (
+	"os"
+	"strconv"
+	"strings"
+)
+
+// Env is the typed operator environment contract for FORGE.
+type Env struct {
+	// RedisURL is the Redis connection URL (empty means unused).
+	RedisURL string
+	// DistributedEnabled turns on distributed coordination.
+	DistributedEnabled bool
+	// DistributedRole selects the node role: standalone, control or worker.
+	DistributedRole string
+	// StateDBURL is the application state database URL.
+	StateDBURL string
+	// AuditDBURL is the audit log database URL.
+	AuditDBURL string
+	// ShodanAPIKey is the Shodan API credential.
+	ShodanAPIKey string
+	// HIBPAPIKey is the Have I Been Pwned API credential.
+	HIBPAPIKey string
+	// DehashedAPIKey is the DeHashed API credential.
+	DehashedAPIKey string
+	// URLScanAPIKey is the urlscan.io API credential.
+	URLScanAPIKey string
+	// GitHubToken is the GitHub API credential.
+	GitHubToken string
+	// GitLabToken is the GitLab API credential.
+	GitLabToken string
+	// CRTShBaseURL is the crt.sh base URL.
+	CRTShBaseURL string
+	// WaybackBaseURL is the Wayback Machine base URL.
+	WaybackBaseURL string
+	// CommonCrawlBaseURL is the Common Crawl index base URL.
+	CommonCrawlBaseURL string
+	// SafeMode enables safe-by-default execution.
+	SafeMode bool
+	// ScopeManifest is the path to the authorized scope manifest.
+	ScopeManifest string
+	// RequireScopeManifest requires the scope manifest before any action.
+	RequireScopeManifest bool
+	// ROEID identifies the rules-of-engagement record.
+	ROEID string
+	// EngagementKey identifies the engagement.
+	EngagementKey string
+	// Operator identifies the human operator.
+	Operator string
+	// OfflineStrict forbids all outbound network access.
+	OfflineStrict bool
+	// NoTor prevents Tor egress.
+	NoTor bool
+	// WebUserAgent is the User-Agent sent by the web fetcher.
+	WebUserAgent string
+	// WebTimeoutSeconds is the web request timeout in seconds.
+	WebTimeoutSeconds int
+	// WebMaxBytes is the maximum web response body size in bytes.
+	WebMaxBytes int
+	// SecurityHeadersStrict requires strict security headers.
+	SecurityHeadersStrict bool
+	// SecurityHeadersHSTSMaxAge is the HSTS max-age in seconds.
+	SecurityHeadersHSTSMaxAge int
+	// ConnectorPluginDirs lists extra connector plugin directories.
+	ConnectorPluginDirs []string
+
+	warnings []string
+}
+
+// LoadEnv reads the FORGE operator environment, applying defaults and clamping invalid values into Warnings.
+func LoadEnv() Env {
+	var w []string
+	var e Env
+	e.RedisURL = envString("FORGE_REDIS_URL", "")
+	e.DistributedEnabled = envBool("FORGE_DISTRIBUTED_ENABLED", false, &w)
+	e.DistributedRole = envString("FORGE_DISTRIBUTED_ROLE", "standalone")
+	e.StateDBURL = envString("FORGE_STATE_DB_URL", "")
+	e.AuditDBURL = envString("FORGE_AUDIT_DB_URL", "")
+	e.ShodanAPIKey = envString("FORGE_SHODAN_API_KEY", "")
+	e.HIBPAPIKey = envString("FORGE_HIBP_API_KEY", "")
+	e.DehashedAPIKey = envString("FORGE_DEHASHED_API_KEY", "")
+	e.URLScanAPIKey = envString("FORGE_URLSCAN_API_KEY", "")
+	e.GitHubToken = envString("FORGE_GITHUB_TOKEN", "")
+	e.GitLabToken = envString("FORGE_GITLAB_TOKEN", "")
+	e.CRTShBaseURL = envString("FORGE_CRTSH_BASE_URL", "https://crt.sh")
+	e.WaybackBaseURL = envString("FORGE_WAYBACK_BASE_URL", "http://web.archive.org")
+	e.CommonCrawlBaseURL = envString("FORGE_COMMONCRAWL_BASE_URL", "https://index.commoncrawl.org")
+	e.SafeMode = envBool("FORGE_SAFE_MODE", true, &w)
+	e.ScopeManifest = envString("FORGE_SCOPE_MANIFEST", "scope.txt")
+	e.RequireScopeManifest = envBool("FORGE_REQUIRE_SCOPE_MANIFEST", false, &w)
+	e.ROEID = envString("FORGE_ROE_ID", "")
+	e.EngagementKey = envString("FORGE_ENGAGEMENT_KEY", "")
+	e.Operator = envString("FORGE_OPERATOR", "")
+	e.OfflineStrict = envBool("FORGE_OFFLINE_STRICT", false, &w)
+	e.NoTor = envBool("FORGE_NO_TOR", true, &w)
+	e.WebUserAgent = envString("FORGE_WEB_USER_AGENT", "forge/1.0")
+	e.WebTimeoutSeconds = envInt("FORGE_WEB_TIMEOUT_SECONDS", 20, 1, 300, &w)
+	e.WebMaxBytes = envInt("FORGE_WEB_MAX_BYTES", 2_000_000, 1024, 20_000_000, &w)
+	e.SecurityHeadersStrict = envBool("FORGE_SECURITY_HEADERS_STRICT", false, &w)
+	e.SecurityHeadersHSTSMaxAge = envInt("FORGE_SECURITY_HEADERS_HSTS_MAX_AGE", 0, 0, int(^uint(0)>>1), &w)
+	e.ConnectorPluginDirs = envList("FORGE_CONNECTOR_PLUGIN_DIRS")
+	e.warnings = w
+	return e
+}
+
+// Redacted returns the environment keyed by variable name with every secret masked.
+func (e Env) Redacted() map[string]string {
+	m := map[string]string{
+		"FORGE_REDIS_URL":                     e.RedisURL,
+		"FORGE_DISTRIBUTED_ENABLED":           strconv.FormatBool(e.DistributedEnabled),
+		"FORGE_STATE_DB_URL":                  e.StateDBURL,
+		"FORGE_AUDIT_DB_URL":                  e.AuditDBURL,
+		"FORGE_CRTSH_BASE_URL":                e.CRTShBaseURL,
+		"FORGE_WAYBACK_BASE_URL":              e.WaybackBaseURL,
+		"FORGE_COMMONCRAWL_BASE_URL":          e.CommonCrawlBaseURL,
+		"FORGE_SAFE_MODE":                     strconv.FormatBool(e.SafeMode),
+		"FORGE_SCOPE_MANIFEST":                e.ScopeManifest,
+		"FORGE_REQUIRE_SCOPE_MANIFEST":        strconv.FormatBool(e.RequireScopeManifest),
+		"FORGE_ROE_ID":                        e.ROEID,
+		"FORGE_ENGAGEMENT_KEY":                e.EngagementKey,
+		"FORGE_OPERATOR":                      e.Operator,
+		"FORGE_OFFLINE_STRICT":                strconv.FormatBool(e.OfflineStrict),
+		"FORGE_NO_TOR":                        strconv.FormatBool(e.NoTor),
+		"FORGE_WEB_USER_AGENT":                e.WebUserAgent,
+		"FORGE_WEB_TIMEOUT_SECONDS":           strconv.Itoa(e.WebTimeoutSeconds),
+		"FORGE_WEB_MAX_BYTES":                 strconv.Itoa(e.WebMaxBytes),
+		"FORGE_SECURITY_HEADERS_STRICT":       strconv.FormatBool(e.SecurityHeadersStrict),
+		"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE": strconv.Itoa(e.SecurityHeadersHSTSMaxAge),
+		"FORGE_CONNECTOR_PLUGIN_DIRS":         strings.Join(e.ConnectorPluginDirs, ","),
+		"FORGE_DISTRIBUTED_ROLE":              e.DistributedRole,
+	}
+	secrets := map[string]string{
+		"FORGE_SHODAN_API_KEY":   e.ShodanAPIKey,
+		"FORGE_HIBP_API_KEY":     e.HIBPAPIKey,
+		"FORGE_DEHASHED_API_KEY": e.DehashedAPIKey,
+		"FORGE_URLSCAN_API_KEY":  e.URLScanAPIKey,
+		"FORGE_GITHUB_TOKEN":     e.GitHubToken,
+		"FORGE_GITLAB_TOKEN":     e.GitLabToken,
+	}
+	for k, v := range secrets {
+		m[k] = redactSecret(v)
+	}
+	return m
+}
+
+// Warnings returns the non-fatal invalid-value diagnostics collected by LoadEnv.
+func (e Env) Warnings() []string {
+	return append([]string(nil), e.warnings...)
+}
+
+func redactSecret(v string) string {
+	if v == "" {
+		return "unset"
+	}
+	if len(v) <= 6 {
+		return "set"
+	}
+	return v[:4] + "..." + v[len(v)-2:]
+}
+
+func envString(key, def string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+func envBool(key string, def bool, w *[]string) bool {
+	raw, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return def
+	}
+	v, ok := parseBool(strings.TrimSpace(raw))
+	if !ok {
+		*w = append(*w, key+": invalid boolean "+strconv.Quote(raw)+", using default "+strconv.FormatBool(def))
+		return def
+	}
+	return v
+}
+
+func parseBool(s string) (bool, bool) {
+	switch strings.ToLower(s) {
+	case "true", "1", "yes", "on":
+		return true, true
+	case "false", "0", "no", "off":
+		return false, true
+	}
+	return false, false
+}
+
+func envInt(key string, def, min, max int, w *[]string) int {
+	raw, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return def
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		*w = append(*w, key+": invalid integer "+strconv.Quote(raw)+", using default "+strconv.Itoa(def))
+		return def
+	}
+	if n < min {
+		*w = append(*w, key+": "+strconv.Itoa(n)+" below minimum "+strconv.Itoa(min)+", clamped")
+		return min
+	}
+	if n > max {
+		*w = append(*w, key+": "+strconv.Itoa(n)+" above maximum "+strconv.Itoa(max)+", clamped")
+		return max
+	}
+	return n
+}
+
+func envList(key string) []string {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}

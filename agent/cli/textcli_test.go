@@ -1,0 +1,146 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	"forge/internal/norma/llm"
+)
+
+func textOpts(t *testing.T, adapter, model string) Options {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Options{Adapter: adapter, Model: model, ExePath: exe, CodexHome: t.TempDir()}
+}
+
+func textReq() llm.CompletionRequest {
+	return llm.CompletionRequest{
+		System:   []string{"sys"},
+		Messages: []llm.Message{{Role: llm.RoleUser, Content: []llm.ContentBlock{llm.TextBlock("hello world")}}},
+	}
+}
+
+// TestTextAdaptersRoundTrip pins each adapter's argv contract: the fake echoes
+// its argv and prompt, so a drifting flag order or a lost prompt fails here.
+func TestTextAdaptersRoundTrip(t *testing.T) {
+	cases := []struct {
+		adapter string
+		want    []string
+	}{
+		{"claude", []string{"--print", "--model fake-ok"}},
+		{"gemini", []string{"-p", "-m fake-ok"}},
+		{"copilot", []string{"-p", "--model fake-ok"}},
+		{"pi", []string{"--print", "--mode text", "-t", "--model fake-ok"}},
+		{"opencode", []string{"run", "-m fake-ok"}},
+		{"agy", []string{"--output-format text", "--model fake-ok", "-p"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.adapter, func(t *testing.T) {
+			p, err := NewText(textOpts(t, tc.adapter, "fake-ok"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			msg, stop, _, err := p.Complete(context.Background(), textReq())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stop != "stop" {
+				t.Fatalf("stop=%q", stop)
+			}
+			out := msg.Content[0].Text
+			for _, want := range append(tc.want, "ECHO|model|fake-ok", "hello world") {
+				if !strings.Contains(out, want) {
+					t.Fatalf("%s output missing %q: %s", tc.adapter, want, out)
+				}
+			}
+		})
+	}
+}
+
+func TestTextAdaptersFailureClasses(t *testing.T) {
+	cases := []struct {
+		model string
+		want  error
+	}{
+		{"fake-auth", ErrAuthFailed},
+		{"fake-quota", ErrQuotaExhausted},
+		{"fake-empty", ErrEmptyResponse},
+	}
+	for _, tc := range cases {
+		t.Run(tc.model, func(t *testing.T) {
+			p, err := NewText(textOpts(t, "claude", tc.model))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, _, err := p.Complete(context.Background(), textReq()); !errors.Is(err, tc.want) {
+				t.Fatalf("err=%v want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestTextAdapterRejectsCodexAndUnknown(t *testing.T) {
+	for _, name := range []string{AdapterCodex, "nope"} {
+		if _, err := NewText(textOpts(t, name, "m")); !errors.Is(err, ErrAdapterIncompatible) {
+			t.Fatalf("%s: err=%v want ErrAdapterIncompatible", name, err)
+		}
+	}
+	if _, err := NewText(Options{Adapter: "claude"}); err == nil {
+		t.Fatal("empty model must be rejected")
+	}
+}
+
+func TestTextAdapterRefusesTools(t *testing.T) {
+	p, err := NewText(textOpts(t, "claude", "fake-ok"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := textReq()
+	req.Tools = []llm.ToolSchema{{}}
+	if _, _, _, err := p.Complete(context.Background(), req); !errors.Is(err, ErrCapabilityUnsupported) {
+		t.Fatalf("err=%v want ErrCapabilityUnsupported", err)
+	}
+}
+
+func TestProbeTextAdapters(t *testing.T) {
+	want := map[string]string{
+		"claude":   "2.0.14",
+		"gemini":   "0.21.1",
+		"opencode": "1.1.0",
+		"pi":       "0.9.3",
+		"agy":      "1.0.0",
+		"copilot":  "0.0.330",
+	}
+	for adapter, version := range want {
+		t.Run(adapter, func(t *testing.T) {
+			res := Probe(context.Background(), textOpts(t, adapter, "fake-ok"))
+			if !res.Present || !res.Supported || !res.Ready {
+				t.Fatalf("%s probe: %+v", adapter, res)
+			}
+			if !strings.Contains(res.Version, version) {
+				t.Fatalf("%s version=%q want %q", adapter, res.Version, version)
+			}
+		})
+	}
+}
+
+func TestProbeUnsupportedCLIs(t *testing.T) {
+	for _, name := range []string{"gh", "ollama"} {
+		res := Probe(context.Background(), Options{Adapter: name})
+		if !res.Present || res.Supported || res.Hint == "" {
+			t.Fatalf("%s probe: %+v", name, res)
+		}
+	}
+}
+
+func TestProbeUnknownAdapter(t *testing.T) {
+	if res := Probe(context.Background(), Options{Adapter: "nope"}); res.Hint == "" {
+		t.Fatalf("unknown adapter must carry a hint: %+v", res)
+	}
+}

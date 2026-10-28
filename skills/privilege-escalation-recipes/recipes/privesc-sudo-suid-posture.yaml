@@ -1,0 +1,33 @@
+id: privesc-sudo-suid-posture
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+notes: "Executes the privilege-escalation mechanism on authorized host {host}: collects the current identity, kernel/OS, non-interactive sudo grants, SUID/SGID binaries and user-namespace posture as the concrete escalation surface, then hands ranking to the planner."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "id=$(id 2>/dev/null)"
+        echo "kernel=$(uname -a 2>/dev/null)"
+        echo "os=$(head -2 /etc/os-release 2>/dev/null | tr '\n' ' ')"
+        echo "--- sudo ---"
+        if command -v sudo >/dev/null 2>&1; then sudo -n -l 2>&1 | head -20; else echo "sudo not installed"; fi
+        echo "--- suid ---"
+        find /usr/bin /usr/local/bin -maxdepth 1 -perm -4000 -type f 2>/dev/null | head -20
+        echo "--- sgid ---"
+        find /usr/bin /usr/local/bin -maxdepth 1 -perm -2000 -type f 2>/dev/null | head -20
+        echo "--- userns ---"
+        cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo unknown
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Rank the sudo/SUID/SGID and kernel findings for {host} and decide whether an authorized escalation attempt is warranted.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

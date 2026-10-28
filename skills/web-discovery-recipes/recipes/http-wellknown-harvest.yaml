@@ -1,0 +1,26 @@
+id: http-wellknown-harvest
+match:
+  goal_type: [recon, enum]
+  asset_type: [endpoint, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Fetches the well-known documents under authorized {url} - robots.txt, sitemap.xml, security.txt and OpenID configuration - with one bounded GET each, then hands the discovered paths and contacts to the planner."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        for p in robots.txt sitemap.xml .well-known/security.txt .well-known/openid-configuration; do
+        echo "== $p";
+        curl -sS -m 20 -w '\nstatus=%{http_code} bytes=%{size_download}\n' "{url}/$p" | head -c 4096;
+        echo; done
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the robots, sitemap, security.txt and OpenID paths found on {url} to decide the next authorized discovery step.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

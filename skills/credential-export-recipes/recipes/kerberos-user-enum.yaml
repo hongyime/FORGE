@@ -1,0 +1,21 @@
+id: kerberos-user-enum
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+notes: "Deck-derived Kerberoasting precheck for authorized {host}: enumerates Kerberos principals on port 88 with nmap's krb5-enum-users script, then hands ticket-request planning to the planner."
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -Pn -p 88 --script krb5-enum-users --script-args krb5-enum-users.realm={domain} {host}'
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the Kerberos principal list for {host} to decide whether an authorized Kerberoasting ticket request is warranted.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

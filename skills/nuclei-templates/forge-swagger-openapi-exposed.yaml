@@ -1,0 +1,48 @@
+id: forge-swagger-openapi-exposed
+
+info:
+  name: Exposed Swagger or OpenAPI Definition
+  author: forge
+  severity: low
+  description: |
+    An API definition document is publicly readable. It discloses routes,
+    parameters and models that widen the attack surface. Two read-only GETs
+    are issued, one for Swagger 2.0 and one for OpenAPI 3.
+  tags: exposure,swagger,openapi,api
+  metadata:
+    max-request: 2
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/v2/api-docs"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        part: body
+        regex:
+          - '"swagger"\s*:\s*"2\.0"'
+      - type: word
+        part: body
+        words:
+          - '"paths"'
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/openapi.json"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        part: body
+        regex:
+          - '"openapi"\s*:\s*"3\.'
+      - type: word
+        part: body
+        words:
+          - '"paths"'

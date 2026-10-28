@@ -1,0 +1,30 @@
+id: forge-cors-origin-reflected
+
+info:
+  name: CORS Origin Reflected in Access-Control-Allow-Origin
+  author: forge
+  severity: medium
+  description: |
+    The server echoes an arbitrary Origin value back in the
+    Access-Control-Allow-Origin header. This lets any site read
+    authenticated responses cross-origin. One read-only GET is sent with a
+    fixed, non-routable probe Origin; the target is not modified.
+  tags: cors,misconfig,exposure
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    headers:
+      Origin: "https://forge-cors-probe.example"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        part: header
+        regex:
+          - '(?i)access-control-allow-origin:\s*https://forge-cors-probe\.example'

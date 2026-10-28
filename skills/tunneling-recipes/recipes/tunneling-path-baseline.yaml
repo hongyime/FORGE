@@ -1,0 +1,30 @@
+id: tunneling-path-baseline
+match:
+  goal_type: post
+  asset_type: network
+  prior_state:
+    - target-authorization-confirmed
+    - path-assets-recorded
+notes: "Read-only reachability baseline for authorized {domain} and {url}; starts no listener and forwards no port."
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: 'dig +short {domain}'
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: 'curl -sS -I {url}'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Design an authorized path for {host} from the reachability evidence; this step starts no listener and moves no traffic.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

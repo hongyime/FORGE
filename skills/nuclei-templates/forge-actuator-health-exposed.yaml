@@ -1,0 +1,33 @@
+id: forge-actuator-health-exposed
+
+info:
+  name: Spring Boot Actuator Health Exposed
+  author: forge
+  severity: info
+  description: |
+    The Spring Boot Actuator health endpoint is publicly readable. It
+    discloses component status and, when details are enabled, dependency
+    topology. Detection is a read-only GET against the health endpoint.
+  tags: exposure,spring,actuator
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/actuator/health"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - '"status":"UP"'
+      - type: word
+        part: header
+        words:
+          - "application/vnd.spring-boot.actuator"
+          - "application/json"
+        condition: or

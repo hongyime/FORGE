@@ -1,0 +1,25 @@
+id: dns-bruteforce
+match:
+  goal_type: [recon, enum]
+  asset_type: subdomain
+  prior_state:
+    - target-authorization-confirmed
+notes: "Probes a small built-in label list under {domain} with bounded dig queries, capped well below 500 lookups, and reports each label with the A and CNAME values it resolves to before handoff."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        for n in $(cat /app/skills/dns-intel-recipes/wordlists/names.txt); do
+        printf '%s ' "$n"; dig +short +time=2 +tries=1 "$n.{domain}" | tr '\n' ' ';
+        echo; done | head -n 500
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Filter the brute-force answers for {domain} against the wildcard baseline and decide which new hostnames to add to scope.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

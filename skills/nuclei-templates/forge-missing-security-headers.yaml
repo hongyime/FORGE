@@ -1,0 +1,38 @@
+id: forge-missing-security-headers
+
+info:
+  name: Missing HSTS and X-Frame-Options Headers
+  author: forge
+  severity: low
+  description: |
+    An HTML response is served over HTTP without the
+    Strict-Transport-Security or X-Frame-Options headers. This weakens
+    transport and framing protections. Detection is a single read-only GET
+    and only reports absence of headers.
+  tags: misconfig,headers,hsts
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: header
+        words:
+          - "text/html"
+      - type: word
+        part: header
+        words:
+          - "strict-transport-security"
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "x-frame-options"
+        negative: true

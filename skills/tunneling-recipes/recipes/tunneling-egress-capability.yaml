@@ -1,0 +1,45 @@
+id: tunneling-egress-capability
+match:
+  goal_type: post
+  asset_type: network
+  prior_state:
+    - target-authorization-confirmed
+    - path-assets-recorded
+notes: "Executes the tunneling mechanism for authorized {domain}: checks available transports, then builds a real TCP relay from local port 11080 to {domain}:80 with netcat, proves traffic flows through it, and tears it down. Guard-gated through the bash tool."
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        for t in ssh socat chisel nc ncat; do
+          if command -v "$t" >/dev/null 2>&1; then echo "present $t"; else echo "absent $t"; fi
+        done
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        port=11080
+        fifo=/tmp/forge-relay-$$
+        mkfifo "$fifo"
+        (nc -l 127.0.0.1 "$port" < "$fifo" | nc -w 5 {domain} 80 > "$fifo") &
+        relay=$!
+        sleep 1
+        code=$(curl -s -o /dev/null -m 8 -w "%{http_code}" "http://127.0.0.1:$port/" || echo 000)
+        kill "$relay" 2>/dev/null || true
+        wait "$relay" 2>/dev/null || true
+        rm -f "$fifo"
+        echo "relay=127.0.0.1:$port -> {domain}:80"
+        echo "relay_http_status=$code"
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the transport inventory and the relay result in front of {domain} to decide whether a persistent authorized tunnel is warranted.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

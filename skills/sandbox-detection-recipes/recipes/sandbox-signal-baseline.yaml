@@ -1,0 +1,28 @@
+id: sandbox-signal-baseline
+match:
+  goal_type: recon
+  asset_type: web
+  prior_state:
+    - target-authorization-confirmed
+    - in-scope-url-recorded
+notes: "Read-only sandbox/risk-control signal baseline for authorized {url} on {domain}; no evasion is attempted."
+steps:
+  - tool: bash
+    params:
+      command: 'dig +short {domain}'
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: bash
+    params:
+      command: 'curl -sS -I {url}'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Assess whether a sandbox or risk-control layer is present for {url} and decide next authorized action; this step executes nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

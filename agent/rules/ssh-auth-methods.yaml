@@ -1,0 +1,12 @@
+# Deterministic SSH posture read: banner, auth methods and algorithms only.
+id: ssh-auth-methods
+match:
+  goal_type: fingerprint
+  asset_type: ip
+  prior_state: target-authorization-confirmed
+action:
+  skill: service-enum-recipes
+  params:
+    read_only: true
+    purpose: ssh-auth-methods
+priority: 84

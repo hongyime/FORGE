@@ -1,0 +1,1 @@
+# Ratchet baseline: non-ASCII log lines per file. Lower is better; never raise.

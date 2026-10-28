@@ -1,0 +1,22 @@
+id: smb-share-enum
+match:
+  goal_type: [recon, enum]
+  asset_type: service
+  prior_state:
+    - target-authorization-confirmed
+notes: "Enumerates SMB shares and account names on authorized {host}:445 with nmap NSE and no supplied credentials, so only guest or null-session data is returned, then hands the access decision to the planner."
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -Pn -p 445 --script smb-enum-shares,smb-enum-users,smb2-security-mode {host}'
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the SMB share names, account names and signing posture from {host} to decide whether an approved authenticated enumeration is warranted.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -1,0 +1,16 @@
+# Deterministic recon rule: read-only enumeration of the task's seeded HTTP
+# service. WebFetch issues a plain GET, follows no redirect off-scope, and only
+# reads a bounded prefix of the response.
+id: web-service-enumeration
+match:
+  goal_type: recon
+  asset_type: service
+action:
+  tool: WebFetch
+  params:
+    read_only: true
+    purpose: http-enumeration
+    method: GET
+    follow_redirects: false
+    max_bytes: 65536
+priority: 90

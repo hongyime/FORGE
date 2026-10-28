@@ -1,0 +1,30 @@
+id: forge-actuator-env-exposed
+
+info:
+  name: Spring Boot Actuator Environment Exposed
+  author: forge
+  severity: high
+  description: |
+    The Spring Boot Actuator environment endpoint is publicly readable. It
+    can disclose configuration properties, including credentials and service
+    URLs. Detection is a read-only GET and does not invoke any actuator
+    write or shutdown operation.
+  tags: exposure,spring,actuator,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/actuator/env"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "propertySources"
+          - '"activeProfiles"'
+        condition: and

@@ -1,0 +1,24 @@
+id: dns-zone-transfer-check
+match:
+  goal_type: [recon, enum]
+  asset_type: root_domain
+  prior_state:
+    - target-authorization-confirmed
+notes: "Resolves the apex NS for {domain} and asks the first one for a bounded AXFR, recording whether the transfer succeeds and at most 200 record lines, then hands the result to the planner."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        ns=$(dig +short NS {domain} | head -n 1); echo "nameserver=$ns";
+        dig +time=5 +tries=1 AXFR @$ns {domain} | head -n 200
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Judge from the AXFR response for {domain} whether the zone data exposes additional in-scope hosts.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

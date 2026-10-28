@@ -1,0 +1,26 @@
+id: dns-mail-posture
+match:
+  goal_type: fingerprint
+  asset_type: root_domain
+  prior_state:
+    - target-authorization-confirmed
+notes: "Reads the SPF and DMARC TXT records for {domain} and probes a short fixed list of DKIM selectors, reporting mechanism strings and policy values only, then hands the mail posture to the planner."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        echo "== spf"; dig +short TXT {domain};
+        echo "== dmarc"; dig +short TXT _dmarc.{domain};
+        for s in default google selector1 selector2 k1 mail; do
+        echo "== dkim $s"; dig +short TXT "$s._domainkey.{domain}"; done | head -n 100
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Summarise the SPF, DMARC and DKIM posture of {domain} and decide whether an approved mail-domain review is in scope.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

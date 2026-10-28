@@ -1,0 +1,15 @@
+# Deterministic recon rule: resolve the task's root domain through the worker's
+# local resolver. argv is an argument vector (never shell-interpolated) and the
+# lookup is read-only; it cannot modify the target or the local host.
+id: domain-dns-recon
+match:
+  goal_type: recon
+  asset_type: root_domain
+action:
+  tool: Bash
+  params:
+    read_only: true
+    purpose: dns-record-enumeration
+    argv: ["nslookup", "-type=A", "{domain}"]
+    record_types: ["A", "AAAA", "MX", "TXT", "NS"]
+priority: 80

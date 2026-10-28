@@ -1,0 +1,28 @@
+id: pivot-reachability
+match:
+  goal_type: post
+  asset_type: network
+  prior_state:
+    - target-authorization-confirmed
+    - path-assets-recorded
+notes: "Deck-derived pivoting precheck for authorized {host}: tests the usual pivot ports and the local routing table so a tunnel design starts from measured reachability, then hands the path design to the planner."
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        for p in 22 445 3389 5985 1080; do
+          if nc -z -w 2 {host} "$p" 2>/dev/null; then echo "open {host}:$p"; else echo "closed {host}:$p"; fi
+        done
+        echo "--- local routes ---"
+        ip route 2>/dev/null | head -20 || echo "ip route unavailable"
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the measured pivot reachability for {host} to design an authorized tunnel path.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

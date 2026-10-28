@@ -1,0 +1,257 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// statusTimeout is a hard bound: a status probe must never hang discovery
+// (opencode auth list blocks forever without a TTY). stdin is always closed by
+// the runner, and the child gets a non-interactive environment.
+const statusTimeout = 3 * time.Second
+
+// cliConfigPaths mirrors the credential-discovery path knowledge in
+// agent/creds: only file presence is inspected, never a file's contents.
+var cliConfigPaths = map[string][]string{
+	AdapterCodex: {".codex/auth.json"},
+	"claude":     {".claude/.credentials.json", ".claude.json"},
+	"gemini":     {".gemini/oauth_creds.json"},
+	"opencode":   {".local/share/opencode/auth.json", ".config/opencode/auth.json"},
+	"agy":        {".gemini/antigravity-cli", ".antigravity-agent/cloud_accounts.db"},
+	"pi":         {".pi/agent"},
+	"copilot":    {".config/gh/hosts.yml"},
+}
+
+// cliConfigAppData covers Windows-only stores (APPDATA/LOCALAPPDATA).
+var cliConfigAppData = map[string][]string{
+	"opencode": {"opencode/auth.json"},
+	"copilot":  {"GitHub CLI/hosts.yml"},
+}
+
+var cliRemediation = map[string]string{
+	AdapterCodex: "run: codex login",
+	"claude":     "run: claude",
+	"gemini":     "run: gemini",
+	"opencode":   "run: opencode auth login",
+	"agy":        "run: agy",
+	"copilot":    "run: gh auth login",
+	"pi":         "run: pi",
+}
+
+var (
+	reClaudeLoggedInTrue  = regexp.MustCompile(`(?i)"loggedIn"\s*:\s*true`)
+	reClaudeLoggedInFalse = regexp.MustCompile(`(?i)"loggedIn"\s*:\s*false`)
+)
+
+type statusOutcome struct {
+	definitive bool
+	loggedIn   bool
+	note       string
+}
+
+func discoveryHome(seam discoverySeam) (string, bool) {
+	if seam.homeDir != "" {
+		return seam.homeDir, false
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+	return home, true
+}
+
+func configPresent(name, home string, withAppData bool) bool {
+	for _, rel := range cliConfigPaths[name] {
+		if pathExists(filepath.Join(home, filepath.FromSlash(rel))) {
+			return true
+		}
+	}
+	if !withAppData {
+		return false
+	}
+	for _, rel := range cliConfigAppData[name] {
+		for _, root := range []string{os.Getenv("APPDATA"), os.Getenv("LOCALAPPDATA")} {
+			if root != "" && pathExists(filepath.Join(root, filepath.FromSlash(rel))) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func pathExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func remediationFor(name string) string {
+	if name == "copilot" {
+		if _, err := exec.LookPath("gh"); err != nil {
+			return "install gh, then run: gh auth login"
+		}
+	}
+	return cliRemediation[name]
+}
+
+func checkStatus(ctx context.Context, name, exe string, lead []string, seam discoverySeam) statusOutcome {
+	switch name {
+	case AdapterCodex:
+		return codexStatus(ctx, exe, lead, seam.codexHome)
+	case "claude":
+		return claudeStatus(ctx, exe, lead, seam.codexHome)
+	case "opencode":
+		return opencodeStatus(ctx, exe, lead, seam.codexHome)
+	case "copilot":
+		gh := seam.ghPath
+		if gh == "" {
+			if p, err := exec.LookPath("gh"); err == nil {
+				gh = p
+			}
+		}
+		if gh == "" {
+			return statusOutcome{note: "gh not found; copilot auth cannot be verified"}
+		}
+		return ghStatus(ctx, gh, seam.codexHome)
+	}
+	return statusOutcome{}
+}
+
+func codexStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "login", "status"), codexHome)
+	if timedOut {
+		return statusOutcome{note: "codex login status timed out after 3s; not verified"}
+	}
+	low := strings.ToLower(out)
+	switch {
+	case ok && strings.Contains(low, "logged in"):
+		return statusOutcome{definitive: true, loggedIn: true}
+	case !ok:
+		return statusOutcome{definitive: true, note: "codex reports it is not logged in"}
+	case strings.Contains(low, "not logged in"):
+		return statusOutcome{definitive: true, note: "codex reports it is not logged in"}
+	}
+	return statusOutcome{note: "codex login status gave no definitive answer"}
+}
+
+func claudeStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "status"), codexHome)
+	if timedOut {
+		return statusOutcome{note: "claude auth status timed out after 3s; not verified"}
+	}
+	low := strings.ToLower(out)
+	switch {
+	case reClaudeLoggedInTrue.MatchString(out):
+		return statusOutcome{definitive: true, loggedIn: true}
+	case reClaudeLoggedInFalse.MatchString(out):
+		return statusOutcome{definitive: true, note: "claude reports it is not logged in"}
+	case !ok && containsAny(low, "unknown command", "unexpected argument", "unrecognized", "usage:"):
+		return statusOutcome{note: "claude auth status is unavailable on this version"}
+	case ok && strings.Contains(low, "logged in"):
+		return statusOutcome{definitive: true, loggedIn: true}
+	}
+	return statusOutcome{note: "claude auth status gave no definitive answer"}
+}
+
+func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "list"), codexHome)
+	if timedOut {
+		return statusOutcome{note: "opencode auth list hung; bounded at 3s; not verified, needs_probe"}
+	}
+	low := strings.ToLower(out)
+	switch {
+	case !ok:
+		return statusOutcome{definitive: true, note: "opencode auth list reported no usable auth"}
+	case containsAny(low, "no credentials", "not logged in", "no auth"):
+		return statusOutcome{definitive: true, note: "opencode reports no credentials"}
+	case containsAny(low, "oauth", "api key", "token", "logged in", "github", "anthropic", "openai", "google"):
+		return statusOutcome{definitive: true, loggedIn: true}
+	}
+	return statusOutcome{note: "opencode auth list gave no definitive answer"}
+}
+
+func ghStatus(ctx context.Context, gh, codexHome string) statusOutcome {
+	_, ok, timedOut := runStatusCmd(ctx, gh, []string{"auth", "status"}, codexHome)
+	if timedOut {
+		return statusOutcome{note: "gh auth status timed out after 3s; not verified"}
+	}
+	if ok {
+		return statusOutcome{definitive: true, loggedIn: true}
+	}
+	return statusOutcome{definitive: true, note: "gh reports it is not logged in"}
+}
+
+func runStatusCmd(ctx context.Context, exe string, argv []string, codexHome string) (out string, ok, timedOut bool) {
+	var b strings.Builder
+	sctx, cancel := context.WithTimeout(ctx, statusTimeout)
+	defer cancel()
+	rr := runProcess(sctx, execCmd{
+		exe:       exe,
+		argv:      argv,
+		env:       statusEnv(codexHome),
+		maxPrompt: 1 << 20,
+		maxStdout: 1 << 16,
+		maxStderr: 1 << 16,
+		onLine: func(line string) error {
+			b.WriteString(line)
+			b.WriteByte('\n')
+			return nil
+		},
+	})
+	timedOut = errors.Is(sctx.Err(), context.DeadlineExceeded)
+	if rr.startErr != nil {
+		return "", false, timedOut
+	}
+	return b.String() + "\n" + rr.stderrTail, rr.exitErr == nil, timedOut
+}
+
+// statusEnv is the allowlisted child environment plus explicit non-interactive
+// markers. stdin stays closed (the runner feeds an empty prompt and EOF), so a
+// CLI that would prompt for a TTY fails fast instead of blocking.
+func statusEnv(codexHome string) []string {
+	base := buildChildEnv(Options{CodexHome: codexHome})
+	out := make([]string, 0, len(base)+3)
+	for _, kv := range base {
+		k, _, _ := strings.Cut(kv, "=")
+		switch k {
+		case "CI", "NO_COLOR", "TERM":
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "CI=1", "NO_COLOR=1", "TERM=dumb")
+}
+
+// Usable reports whether one adapter is dispatch-ready right now (configured
+// and verified through the cheap ladder; no model turn).
+func Usable(name string) (Discovery, bool) {
+	return CheckUsable(Options{Adapter: name})
+}
+
+// CheckUsable is the profile-aware form used by the provider selection path.
+func CheckUsable(opts Options) (Discovery, bool) {
+	return usableWith(opts, discoverySeam{})
+}
+
+func usableWith(opts Options, seam discoverySeam) (Discovery, bool) {
+	name := strings.ToLower(strings.TrimSpace(opts.Adapter))
+	if name == "" {
+		name = AdapterCodex
+	}
+	if opts.ExePath != "" {
+		if seam.exePaths == nil {
+			seam.exePaths = make(map[string]string, 1)
+		}
+		seam.exePaths[name] = opts.ExePath
+	}
+	if opts.CodexHome != "" && seam.codexHome == "" {
+		seam.codexHome = opts.CodexHome
+	}
+	d := discoverOne(context.Background(), name, DiscoverOptions{Deep: 1}, seam)
+	return d, d.Usable()
+}
