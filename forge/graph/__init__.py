@@ -1,2 +1,0 @@
-"""Canonical Forge graph primitives."""
-
