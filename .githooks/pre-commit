@@ -1,3 +1,3 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
 # Local guardrail. Enable once with: git config core.hooksPath .githooks
-exec sh "$(git rev-parse --show-toplevel)/scripts/verify-protected-files.sh"
+exec bash "$(git rev-parse --show-toplevel)/scripts/verify-protected-files.sh"
