@@ -287,6 +287,20 @@ func TestNewRejectsBadURL(t *testing.T) {
 	}
 }
 
+func TestNewBadURLNeverEchoesCredentials(t *testing.T) {
+	const raw = "redis://user:secret@host:notaport"
+	c, w, err := New(config.Env{DistributedEnabled: true, RedisURL: raw})
+	if err == nil {
+		t.Fatal("New accepted a malformed url")
+	}
+	if c != nil || w != nil {
+		t.Fatal("New returned handles with an error")
+	}
+	if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), raw) {
+		t.Fatalf("error leaked the url: %v", err)
+	}
+}
+
 func TestEnqueue(t *testing.T) {
 	q := newFakeQueue()
 	c := NewCoordinator(q, nil)

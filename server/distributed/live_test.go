@@ -2,6 +2,7 @@ package distributed
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"testing"
 	"time"
@@ -23,15 +24,19 @@ func (l *liveExecutor) RunTask(_ context.Context, job Job) error {
 // lease compare-and-delete release against a running Redis. It is skipped
 // unless FORGE_REDIS_URL points at a reachable instance.
 func TestRedisLive(t *testing.T) {
-	url := os.Getenv("FORGE_REDIS_URL")
-	if url == "" {
+	rawURL := os.Getenv("FORGE_REDIS_URL")
+	if rawURL == "" {
 		t.Skip("FORGE_REDIS_URL not set; skipping live Redis test")
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatalf("parse FORGE_REDIS_URL: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	conn, err := bus.Dial(ctx, url)
+	conn, err := bus.Dial(ctx, u)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}

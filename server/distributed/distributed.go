@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -156,17 +157,18 @@ func New(env config.Env) (*Coordinator, *Worker, error) {
 		log.Printf("[distributed] disabled: set FORGE_DISTRIBUTED_ENABLED=1 and FORGE_REDIS_URL=redis://host:6379 to enable")
 		return nil, nil, nil
 	}
-	if err := validateURL(env.RedisURL); err != nil {
+	u, err := parseRedisURL(env.RedisURL)
+	if err != nil {
 		return nil, nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	coordConn, err := bus.Dial(ctx, env.RedisURL)
+	coordConn, err := bus.Dial(ctx, u)
 	if err != nil {
 		return nil, nil, fmt.Errorf("distributed: connect coordinator: %w", err)
 	}
-	workerConn, err := bus.Dial(ctx, env.RedisURL)
+	workerConn, err := bus.Dial(ctx, u)
 	if err != nil {
 		coordConn.Close()
 		return nil, nil, fmt.Errorf("distributed: connect worker: %w", err)
@@ -174,44 +176,28 @@ func New(env config.Env) (*Coordinator, *Worker, error) {
 	return NewCoordinator(coordConn, nil), NewWorker(workerConn, nil), nil
 }
 
-func validateURL(raw string) error {
-	u, err := urlParse(raw)
+// parseRedisURL parses the operator's Redis URL exactly once and validates its
+// scheme, host and port. Every error is a fixed message: the URL may carry
+// credentials and must never be echoed.
+func parseRedisURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("distributed: invalid redis url")
+		return nil, fmt.Errorf("distributed: invalid redis url")
 	}
-	if u.scheme != "redis" && u.scheme != "rediss" {
-		return fmt.Errorf("distributed: unsupported redis scheme %q", u.scheme)
+	switch u.Scheme {
+	case "redis", "rediss":
+	default:
+		return nil, fmt.Errorf("distributed: unsupported redis scheme")
 	}
-	if u.host == "" {
-		return fmt.Errorf("distributed: redis url has no host")
+	if u.Hostname() == "" {
+		return nil, fmt.Errorf("distributed: redis url has no host")
 	}
-	return nil
-}
-
-type parsedURL struct {
-	scheme string
-	host   string
-}
-
-// urlParse extracts only scheme and host so the raw URL is never retained.
-func urlParse(raw string) (parsedURL, error) {
-	rest := raw
-	scheme := ""
-	if i := strings.Index(rest, "://"); i > 0 {
-		scheme = rest[:i]
-		rest = rest[i+3:]
+	if p := u.Port(); p != "" {
+		if _, err := strconv.ParseUint(p, 10, 16); err != nil {
+			return nil, fmt.Errorf("distributed: redis url has an invalid port")
+		}
 	}
-	host := rest
-	if i := strings.IndexAny(host, "/"); i >= 0 {
-		host = host[:i]
-	}
-	if i := strings.LastIndex(host, "@"); i >= 0 {
-		host = host[i+1:]
-	}
-	if scheme == "" || host == "" {
-		return parsedURL{}, fmt.Errorf("distributed: incomplete redis url")
-	}
-	return parsedURL{scheme: strings.ToLower(scheme), host: host}, nil
+	return u, nil
 }
 
 // NewCoordinator builds a coordinator over q.
