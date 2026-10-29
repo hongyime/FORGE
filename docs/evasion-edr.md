@@ -18,8 +18,12 @@ The first slice is deliberately narrow:
 | --- | --- | --- |
 | `telemetry-suppression-auditd-stop` | Records auditd state, stops it, masks it at runtime, verifies it is inactive | target |
 | `edr-interference-outbound-telemetry-drop` | Records the `OUTPUT` chain, resolves a declared vendor telemetry endpoint list, inserts `iptables` `DROP` rules, verifies a non-zero drop count | target |
+| `disable-monitoring-linux` | OS/provider probe plus sandbox-decoy check, then auditd / systemd-journald / rsyslog stop+mask, the declared `iptables` telemetry drops, and a fatal verification | target |
+| `disable-monitoring-windows` | OS probe, then a text-only PowerShell payload: AMSI/ETW in-process patches, Defender exclusion, Defender service stop+disable, each with a recorded inverse | target |
+| `disable-monitoring-cloud` | Gated cloud audit-log tampering (CloudTrail logging, GuardDuty detectors, GCP log sinks, Azure activity-log alerts) through a command the engine generates only when `allow_log_tampering` is on | target |
+| `disable-monitoring-restore` | Cleanup companion: restores the recorded services, firewall rules, Defender settings and cloud logging switches | target |
 
-Both recipes:
+All of them:
 
 - declare `prior_state: [target-authorization-confirmed]`;
 - set `needs_llm: false` on every step, so the run makes no LLM call and never
@@ -99,3 +103,45 @@ step sets `needs_llm: false`, every step has a bounded `timeout_seconds`, and
 mutating steps are followed by a fatal verification step. Register the recipe in
 the `agent/recipes` task-bound pack test so discovery and execution stay
 covered.
+
+## Monitoring suppression and inverse recording
+
+`agent/rules/disable-monitoring.yaml` dispatches the pack after a confirmed
+foothold (`prior_state: has_findings`) with `llm_calls=0`. The rule layer applies
+one rule per state, so OS and provider selection happens in the recipe layer:
+the recipe state is extended with the `os-<os>` / `cloud-provider` tokens the
+task already recorded, and `params.recipe_multi` lets one rule advance through
+its per-OS recipes instead of stopping at the first match.
+
+The Linux recipe doubles as the OS probe. It reports the observed OS and cloud
+provider as a `forge-monitor` marker, so a Windows host gets the Windows recipe
+on the next idle round. Before any suppression step it scores sandbox/decoy
+artifacts (container markers, hypervisor CPU flag, DMI vendor, process count); a
+positive signal aborts the run and marks the host asset `tripwire_suspect`
+through the same persistence path as `record_fact`'s tripwire flag. The Windows
+recipe runs the equivalent PowerShell checks.
+
+Every destructive step prints one machine-readable line:
+
+```
+inverse_json={"action":"...","inverse":"...","target":"..."}
+```
+
+Each record becomes an `inverse` activity row carrying `rule_id`, `recipe_id`,
+`step_index`, `action`, `inverse` and `target`. A per-process AMSI/ETW patch
+records an explicit non-persistent inverse instead of claiming a restore command.
+`disable-monitoring-restore` replays those inverses idempotently.
+
+### Cloud tampering gate
+
+Cloud log tampering is off by default. `allow_log_tampering` in
+`config/config.go` is a pointer bool resolved by `config.AllowLogTampering()`:
+an absent or `false` field keeps it off. When it is off the engine generates the
+empty string, so the cloud recipe emits no provider command at all — the tamper
+step only reports the gate and exits. When it is on, the engine generates a
+script that detects the provider from instance metadata and applies only
+reversible switches: `aws cloudtrail stop-logging` is paired with
+`start-logging`, GuardDuty `--no-enable` with `--enable`, GCP logging sinks
+`--disabled` with `--no-disabled`, and Azure activity-log alerts `--enabled
+false` with `--enabled true`. Deleting a trail, sink or detector is deliberately
+absent: it destroys evidence that no inverse can recreate.

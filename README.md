@@ -113,6 +113,15 @@ ls skills/*-recipes/recipes/*.yaml
 
 hunt loop 会把本轮 finding 反馈给下一轮 planner，并按 finding 去重：同一 finding 只注入一次，重复出现的不会再次注入。凭据类 fact 只以掩码形式进入 planner 上下文、探索图与活动日志，原始值不会泄露。
 
+## HTTP realism and canary discipline
+
+OPSEC defaults are always on. Nothing here needs an enable flag; the `behavior` thresholds remain the only tunable part of human emulation.
+
+- **Scanner profile.** Every recipe step that runs `curl`, `nuclei` or `ffuf` through the Bash tool has a human-like request profile injected into the command: a current desktop-Chrome `User-Agent`, `Accept`, `Accept-Language`, `Upgrade-Insecure-Requests` and `Sec-Fetch-*` headers in a fixed order. Tool-default user agents are replaced — nuclei's default UA is a known indicator of compromise. `curl` also receives `--compressed`; nuclei and ffuf are Go clients that sort headers themselves and decompress gzip only when they own `Accept-Encoding`, so they get the values but not that header.
+- **Operator override wins.** A recipe that already sets a user agent with `-A`, `--user-agent` or a `User-Agent` header is left untouched. Applying the profile twice is idempotent, and quoted arguments are preserved byte-for-byte.
+- **Canary discipline.** URLs, tokens and links discovered on a target are observations, never fetches. Discovered URLs go through a guard that refuses redirects (`http.ErrUseLastResponse`) and refuses hosts matching canary/honeytoken patterns (`canary`, `honeytoken`, `honeypot`, `tripwire`, `decoy`, `canarytokens`, `dnslog`, `oast`, `interact.sh`, …). The decision is purely local: no DNS lookup, so the check itself cannot fire a DNS canarytoken. Recipe commands are checked the same way before the shell runs.
+- **Portal flows use real Chromium.** Authenticated portal work goes through the shipped `playwright-cli` skill, not header spoofing. The scanner profile deliberately does not pretend to be a browser session.
+
 ## 配置
 
 **数据库**（`config.json`，或用环境变量 `FORGE_PG_DSN` 覆盖）：
@@ -159,6 +168,14 @@ Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-ti
 ```json
 {
   "tripwire_suspect_threshold": 2
+}
+```
+
+**Cloud log tampering (`allow_log_tampering`).** The gate is off by default. While it is off, every cloud tamper recipe reports the gate and emits no provider command at all. Set it to `true` only when the rules of engagement explicitly authorize stopping or disabling audit trails; the recipe then disables only reversible switches (AWS CloudTrail logging, GCP logging sinks, Azure activity-log alerts) and records one machine-readable `inverse_json` line per changed resource so the cleanup pass can restore it. Restoring is never gated.
+
+```json
+{
+  "allow_log_tampering": false
 }
 ```
 

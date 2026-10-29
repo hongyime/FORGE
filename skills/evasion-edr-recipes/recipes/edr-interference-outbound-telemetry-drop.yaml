@@ -27,6 +27,7 @@ steps:
             if iptables -C OUTPUT -d "$ip" -j DROP 2>/dev/null; then
               echo "drop_present ip=$ip name=$name"
             elif iptables -I OUTPUT 1 -d "$ip" -j DROP 2>/dev/null; then
+              printf 'inverse_json={"action":"iptables -I OUTPUT 1 -d %s -j DROP","inverse":"iptables -D OUTPUT -d %s -j DROP","target":"%s"}\n' "$ip" "$ip" "$ip"
               echo "drop_added ip=$ip name=$name"
               applied=$((applied + 1))
             else

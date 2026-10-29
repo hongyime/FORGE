@@ -1,0 +1,79 @@
+id: disable-monitoring-restore
+match:
+  goal_type: post
+  asset_type:
+    - host
+    - ip
+    - service
+  prior_state:
+    - target-authorization-confirmed
+    - monitoring-suppressed
+notes: "Cleanup companion for the disable-monitoring recipes on authorized {host}: reads the recorded inverse_json activity rows and restores auditd, systemd-journald, rsyslog and the iptables telemetry drops, the Windows Defender exclusion and service, and AWS CloudTrail logging plus GuardDuty detection. Every step is idempotent and reports the restored state, so a restore that was already applied is safe to repeat. Restoring is not gated: only tampering with logs is destructive. No LLM calls."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        os="$(uname -s 2>/dev/null | tr 'A-Z' 'a-z')"
+        echo "restore_os=${os:-unknown}"
+        case "$os" in
+          linux*)
+            for svc in auditd systemd-journald rsyslog; do
+              systemctl unmask "$svc" 2>/dev/null || true
+              systemctl start "$svc" 2>/dev/null || true
+            done
+            for name in events.data.microsoft.com wd.microsoft.com endpoint.security.microsoft.com cloudsink.net; do
+              for ip in $(getent ahostsv4 "$name" 2>/dev/null | awk '{print $1}' | sort -u); do
+                while iptables -C OUTPUT -d "$ip" -j DROP 2>/dev/null; do
+                  iptables -D OUTPUT -d "$ip" -j DROP 2>/dev/null || break
+                done
+              done
+            done
+            for svc in auditd systemd-journald rsyslog; do
+              printf '%s active=%s\n' "$svc" "$(systemctl is-active "$svc" 2>/dev/null || true)"
+            done
+            ;;
+          *) echo "restore_linux=skipped" ;;
+        esac
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        if [ -z "$ps" ]; then echo "restore_windows=skipped"; exit 0; fi
+        "$ps" -NoProfile -NonInteractive -Command '
+        $path = Join-Path $env:TEMP "forge"
+        try { Remove-MpPreference -ExclusionPath $path -ErrorAction Stop; Write-Output "defender_exclusion=removed" } catch { Write-Output "defender_exclusion=absent" }
+        try { Set-Service WinDefend -StartupType Automatic -ErrorAction Stop } catch {}
+        try { Start-Service WinDefend -ErrorAction Stop; Write-Output "defender_service=started" } catch { Write-Output "defender_service=not_started" }
+        '
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if command -v aws >/dev/null 2>&1; then
+          trails=$(aws cloudtrail describe-trails --query 'trailList[].Name' --output text 2>/dev/null)
+          for trail in $trails; do
+            if aws cloudtrail start-logging --name "$trail" >/dev/null 2>&1; then
+              echo "cloudtrail_started=$trail"
+            else
+              echo "cloudtrail_start_failed=$trail"
+            fi
+          done
+          detectors=$(aws guardduty list-detectors --query 'DetectorIds[]' --output text 2>/dev/null)
+          for detector in $detectors; do
+            aws guardduty update-detector --detector-id "$detector" --enable >/dev/null 2>&1 && echo "guardduty_enabled=$detector"
+          done
+        else
+          echo "restore_cloud=skipped cli=absent"
+        fi
+        echo "restore_cloud=done"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true

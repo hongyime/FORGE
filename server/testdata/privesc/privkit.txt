@@ -1,0 +1,49 @@
+=== AlwaysInstallElevated Check ===
+
+[*] HKCU\...\Installer\AlwaysInstallElevated = 1
+[*] HKLM\...\Installer\AlwaysInstallElevated = 1
+[+] VULNERABLE: AlwaysInstallElevated is set in both HKCU and HKLM
+
+=== Unquoted Service Path Check ===
+
+[+] VULNERABLE: AcmeAgent
+    ImagePath: C:\Program Files\Acme Agent\agent.exe
+
+[*] Scan complete
+[+] VULNERABLE: 1 unquoted service path(s) found!
+
+=== Modifiable Services Check ===
+
+[*] Checking 182 services...
+
+[+] VULNERABLE: AcmeSvc
+    Display Name: Acme Service
+    State: Running
+    Start Type: Auto
+    Binary Path: C:\Program Files\Acme\svc.exe
+
+[+] Found 1 modifiable service(s)!
+
+=== Token Privileges Check ===
+
+[*] Found 3 privileges:
+
+[+] SeImpersonatePrivilege : Enabled
+[-] SeShutdownPrivilege : Disabled
+
+=== Hijackable PATH Check ===
+
+[+] WRITABLE: C:\Tools
+[+] VULNERABLE: 1 writable path(s) found!
+
+=== UAC Status Check ===
+
+[*] UAC Enabled (EnableLUA): Yes
+[*] Integrity Level: Medium
+[+] User is local admin but NOT elevated (UAC filtered token)
+[+] UAC bypass may be possible
+
+=== Autologon Credentials Check ===
+
+[+] VULNERABLE: Autologon credentials stored in registry!
+[+] Credentials: ACME\svc_backup:Sup3rS3cret!

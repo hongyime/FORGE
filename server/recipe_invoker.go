@@ -74,6 +74,15 @@ func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[st
 			return "", err
 		}
 	}
+	// Human-emulation HTTP realism: rewrite scanner commands and refuse canary
+	// URLs before the shell can resolve them. Default-on, no approval gate.
+	if strings.EqualFold(tool.Name(), "bash") {
+		hardened, err := hardenRecipeBashInput(input)
+		if err != nil {
+			return "", err
+		}
+		input = hardened
+	}
 	res, err := tool.Call(ctx, input, tc)
 	if i.guard != nil {
 		raw, _ := json.Marshal(res.Flatten())

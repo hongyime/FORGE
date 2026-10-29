@@ -1,0 +1,36 @@
+id: win-weak-service-perms
+match:
+  goal_type: exploit
+  asset_type:
+    - host
+    - ip
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Task-bound Windows weak-service-permission review on authorized {host}: lists every service binary and reports the ones whose ACL grants write or full control to Everyone, BUILTIN\\Users or Authenticated Users. Observation only; the recipe never modifies a service."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $count = 0
+        Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | ForEach-Object {
+          $raw = $_.PathName
+          if (-not $raw) { return }
+          $exe = ($raw -replace "^\"", "").Split(" ")[0].Trim("\"")
+          if (-not (Test-Path $exe)) { return }
+          $acl = icacls $exe 2>$null
+          if ($acl -match "(F|M|W).*(Everyone|BUILTIN\\Users|Authenticated Users)") {
+            Write-Output ("weak_service=" + $_.Name + " path=" + $exe)
+            $count += 1
+          }
+        }
+        Write-Output ("weak_service_count=" + $count)
+        if ($count -eq 0) { Write-Output "weak_service=none" }
+        '
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: false

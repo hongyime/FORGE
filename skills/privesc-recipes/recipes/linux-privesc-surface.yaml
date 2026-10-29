@@ -1,0 +1,37 @@
+id: linux-privesc-surface
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only Linux privilege-escalation baseline on authorized {host}: records the current identity, kernel and OS, non-interactive sudo grants, SUID/SGID lists, capabilities and container markers. Every command only reads; the recipe changes no state and ends by handing ranking to the planner."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "id=$(id 2>/dev/null)"
+        echo "kernel=$(uname -r 2>/dev/null)"
+        echo "os=$(head -2 /etc/os-release 2>/dev/null | tr '\n' ' ')"
+        echo "--- sudo grants ---"
+        if command -v sudo >/dev/null 2>&1; then sudo -n -l 2>&1 | head -40; else echo "sudo=absent"; fi
+        echo "--- suid ---"
+        find / -xdev -perm -4000 -type f 2>/dev/null | head -50
+        echo "--- sgid ---"
+        find / -xdev -perm -2000 -type f 2>/dev/null | head -30
+        echo "--- capabilities ---"
+        if command -v getcap >/dev/null 2>&1; then getcap -r / 2>/dev/null | head -50; else echo "getcap=absent"; fi
+        echo "--- container markers ---"
+        if [ -e /.dockerenv ]; then echo ".dockerenv=present"; fi
+        if [ -r /proc/1/cgroup ]; then grep -E '(docker|kubepods|lxc|containerd)' /proc/1/cgroup 2>/dev/null | head -5; fi
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Rank the read-only baseline for {host} and authorize one technique recipe (linux-suid-gtfobins, linux-sudo-misconfig, linux-capabilities, linux-cron-writable, linux-path-hijack, linux-kernel-cve or linux-container-escape). This recipe executes no technique.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

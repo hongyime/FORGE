@@ -1,0 +1,108 @@
+id: win-privesc-enumerate
+match:
+  goal_type: [exploit, post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Deterministic Windows privilege-escalation enumeration on authorized {host}. It consumes the already-uploaded winPEAS, PrivescCheck.ps1, privesc.ps1 and PrivKit artifacts under C:/Windows/Temp/forge (the recipe never downloads or bundles a binary), writes bounded reports there, and hands the collected files to the parser and planner. Missing payloads are reported, not fetched."
+vars:
+  - winpeas_path
+  - privesccheck_path
+  - privesc_ps1_path
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        mkdir -p "C:/Windows/Temp/forge" || { echo "workdir=unwritable"; exit 4; }
+        echo "workdir=C:/Windows/Temp/forge"
+        for p in "{winpeas_path}" "{privesccheck_path}" "{privesc_ps1_path}"; do
+          if [ -f "$p" ]; then
+            echo "payload_present path=$p"
+          else
+            echo "payload_absent path=$p"
+          fi
+        done
+        if [ -d "C:/Windows/Temp/forge/privkit" ]; then
+          for bof in "C:/Windows/Temp/forge/privkit"/*.o; do
+            [ -f "$bof" ] && echo "privkit_bof_present path=$bof"
+          done
+        else
+          echo "privkit_bofs=absent path=C:/Windows/Temp/forge/privkit"
+        fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        p="{winpeas_path}"
+        if [ ! -f "$p" ]; then echo "winpeas=absent path=$p"; exit 0; fi
+        out="C:/Windows/Temp/forge/winpeas.txt"
+        "$p" quiet 2>&1 | tee "$out" | head -c 4000
+        echo
+        echo "winpeas=collected path=$out"
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        p="{privesccheck_path}"
+        if [ ! -f "$p" ]; then echo "privesccheck=absent path=$p"; exit 0; fi
+        "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ". '$p'; Invoke-PrivescCheck -Report TXT -FilePath 'C:/Windows/Temp/forge/privesccheck' -Silent" 2>&1 | tail -c 4000
+        if [ -f "C:/Windows/Temp/forge/privesccheck.txt" ]; then
+          echo "privesccheck=collected path=C:/Windows/Temp/forge/privesccheck.txt"
+        else
+          echo "privesccheck=missing_report"
+        fi
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        p="{privesc_ps1_path}"
+        if [ ! -f "$p" ]; then echo "privesc_ps1=absent path=$p"; exit 0; fi
+        "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ". '$p'; Invoke-Privesc -Groups 'Users,Everyone,Authenticated Users,Interactive' -Whoami -Extended | Out-File -Encoding ASCII 'C:/Windows/Temp/forge/privesc-ps1.txt'" 2>&1 | tail -c 2000
+        if [ -f "C:/Windows/Temp/forge/privesc-ps1.txt" ]; then
+          head -c 4000 "C:/Windows/Temp/forge/privesc-ps1.txt"
+          echo
+          echo "privesc_ps1=collected path=C:/Windows/Temp/forge/privesc-ps1.txt"
+        else
+          echo "privesc_ps1=missing_report"
+        fi
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for f in "C:/Windows/Temp/forge/winpeas.txt" "C:/Windows/Temp/forge/privesccheck.txt" "C:/Windows/Temp/forge/privesc-ps1.txt"; do
+          if [ -f "$f" ]; then
+            echo "report_present path=$f bytes=$(wc -c < "$f" | tr -d ' ')"
+          else
+            echo "report_absent path=$f"
+          fi
+        done
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Parse the winPEAS, PrivescCheck and privesc.ps1 reports under C:/Windows/Temp/forge with the Windows privesc parser (source winpeas, privesccheck or privesc-ps1) and record only confirmed findings with severity and evidence. If an artifact is absent, schedule its upload; do not download it automatically.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

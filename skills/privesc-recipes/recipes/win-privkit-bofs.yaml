@@ -1,0 +1,46 @@
+id: win-privkit-bofs
+match:
+  goal_type: exploit
+  asset_type:
+    - host
+    - ip
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Task-bound PrivKit BOF readiness check on authorized {host}: verifies the operator-uploaded PrivKit directory at {privkit_dir} contains the expected BOFs and that the operator's in-memory loader exists at {privkit_loader}. The recipe never bundles a BOF, never downloads one, and hands the chosen BOF execution to the planner because a BOF must run inside the operator's Beacon."
+vars:
+  - privkit_dir
+  - privkit_loader
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $dir = "{privkit_dir}"
+        $loader = "{privkit_loader}"
+        $missing = 0
+        if (Test-Path $dir) {
+          foreach ($n in @("whoami", "netuser", "netgroup", "reg", "scquery", "schtask")) {
+            $hit = Get-ChildItem -Path $dir -Recurse -File -Filter ($n + ".*") -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($hit) { Write-Output ("privkit_bof=" + $n + " present path=" + $hit.FullName) } else { Write-Output ("privkit_bof=" + $n + " missing"); $missing += 1 }
+          }
+        } else {
+          Write-Output ("privkit_dir=missing path=" + $dir)
+          $missing += 1
+        }
+        if (Test-Path $loader) { Write-Output ("privkit_loader=present path=" + $loader) } else { Write-Output ("privkit_loader=missing path=" + $loader) }
+        Write-Output ("privkit_missing=" + $missing)
+        '
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Choose an available PrivKit BOF for {host}, execute it through the operator-supplied in-memory loader, and record the confirmed result.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

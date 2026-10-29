@@ -1,0 +1,35 @@
+id: win-alwaysinstallelevated
+match:
+  goal_type: exploit
+  asset_type:
+    - host
+    - ip
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Task-bound Windows AlwaysInstallElevated review on authorized {host}: reads the HKCU and HKLM Installer policy values and reports the elevated combination. Observation only; the recipe never changes an installer policy."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $paths = @(
+          "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer",
+          "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Installer"
+        )
+        $hklm = 0
+        $hkcu = 0
+        foreach ($p in $paths) {
+          $v = (Get-ItemProperty $p -Name AlwaysInstallElevated -ErrorAction SilentlyContinue).AlwaysInstallElevated
+          if ($null -eq $v) { continue }
+          if ($p -like "HKLM*") { $hklm = [int]$v } else { $hkcu = [int]$v }
+          Write-Output ("always_install_elevated=" + $p + ":" + $v)
+        }
+        if (($hklm -eq 1) -and ($hkcu -eq 1)) { Write-Output "always_install_elevated=exploitable" } else { Write-Output "always_install_elevated=not_set" }
+        '
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false

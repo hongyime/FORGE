@@ -23,6 +23,9 @@ steps:
     transport: target
     params:
       command: |
+        if systemctl is-active --quiet auditd 2>/dev/null; then
+          echo 'inverse_json={"action":"systemctl stop auditd","inverse":"systemctl start auditd","target":"auditd"}'
+        fi
         systemctl stop auditd 2>/dev/null || true
         echo "auditd_stop=attempted"
     needs_llm: false
@@ -32,6 +35,9 @@ steps:
     transport: target
     params:
       command: |
+        if ! systemctl show -p UnitFileState --value auditd 2>/dev/null | grep -q '^masked'; then
+          echo 'inverse_json={"action":"systemctl mask --runtime auditd","inverse":"systemctl unmask auditd","target":"auditd"}'
+        fi
         systemctl mask --runtime auditd 2>/dev/null || true
         echo "auditd_mask=attempted"
     needs_llm: false

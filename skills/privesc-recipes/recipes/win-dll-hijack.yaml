@@ -1,0 +1,64 @@
+id: win-dll-hijack
+match:
+  goal_type: [exploit, post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "DLL-hijack discovery on authorized {host}: finds PATH directories and service binary directories writable by the current user or by BUILTIN\\Users, and reports missing-DLL candidates from the loaded service inventory. Discovery only; planting a DLL is a separate planner-authorized step."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "SilentlyContinue"
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $dirs = @()
+        $dirs += ($env:Path -split ";")
+        Get-CimInstance Win32_Service | ForEach-Object {
+          if ($_.PathName) {
+            $p = $_.PathName.Trim().Trim('"')
+            if ($p -match '^(.*\\[^\\]+\.exe)') { $dirs += (Split-Path $matches[1] -Parent) }
+          }
+        }
+        $dirs | Where-Object { $_ } | Sort-Object -Unique | ForEach-Object {
+          $acl = Get-Acl $_ 2>$null
+          if (-not $acl) { return }
+          $write = $acl.Access | Where-Object {
+            ($_.IdentityReference.Value -eq $me) -or ($_.IdentityReference.Value -like '*\Users') -or ($_.IdentityReference.Value -eq "Everyone")
+          } | Where-Object { $_.FileSystemRights -match "Write|Modify|FullControl|CreateFiles|AppendData" }
+          if ($write) { Write-Output ("writable_path=" + $_) }
+        }
+        '
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "SilentlyContinue"
+        Get-CimInstance Win32_Service | ForEach-Object {
+          if ($_.PathName -match '^(.*\\[^\\]+\.exe)') {
+            $exe = $matches[1]
+            $dir = Split-Path $exe -Parent
+            if ((Test-Path $dir) -and -not (Test-Path $exe)) { Write-Output ("missing_service_binary=" + $exe) }
+          }
+        }
+        '
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Turn the writable_path and missing_service_binary lines for {host} into DLL-hijack findings (medium unless the directory is already on the service search path, then high). Planting a DLL or restarting a service is a separate planner-authorized step.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

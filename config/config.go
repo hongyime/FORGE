@@ -53,6 +53,10 @@ type Config struct {
 	// TripwireSuspectThreshold is the number of suspect facts after which an
 	// asset is excluded terminally. Unset/zero/negative -> the built-in default 2.
 	TripwireSuspectThreshold int `json:"tripwire_suspect_threshold"`
+	// AllowLogTampering gates cloud log tampering (CloudTrail stop-logging and
+	// equivalent provider actions). The zero value is false: cloud tamper
+	// recipes emit no command until an operator explicitly opts in.
+	AllowLogTampering *bool `json:"allow_log_tampering"`
 }
 
 // SupportedLanguages lists the user-facing output languages forge-global can
@@ -179,6 +183,16 @@ func TripwireSuspectThreshold() int {
 		return DefaultTripwireSuspectThreshold
 	}
 	return n
+}
+
+// DefaultAllowLogTampering is the out-of-box cloud log tampering gate. It is
+// false: wiping or stopping audit trails is destructive and never the default.
+const DefaultAllowLogTampering = false
+
+// AllowLogTampering reports whether cloud log tampering is enabled. An absent
+// or malformed config field resolves to false.
+func AllowLogTampering() bool {
+	return boolDefault(Load().AllowLogTampering, DefaultAllowLogTampering)
 }
 
 // BehaviorThresholds resolves the operator-tunable human-emulation pacing

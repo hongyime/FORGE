@@ -1,0 +1,33 @@
+id: linux-cron-writable
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only cron discovery on authorized {host}: lists scheduled files and flags crontab paths writable by the current user. No cron line is written; the handoff records the exact inverse for any authorized injection."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "id=$(id 2>/dev/null)"
+        for path in /etc/crontab /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /var/spool/cron /var/spool/cron/crontabs; do
+          if [ -e "$path" ]; then
+            if [ -w "$path" ]; then echo "writable=$path"; else echo "present=$path"; fi
+            ls -ld "$path" 2>/dev/null
+          fi
+        done
+        if command -v crontab >/dev/null 2>&1; then crontab -l 2>&1 | head -40; fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'cron line injection'
+      inverse: 'delete the exact injected line from <cron-file>'
+      objective: 'Authorize at most one cron technique from the printed writable paths on {host}. If authorized, record the exact cron line added and the inverse that deletes it before writing; this recipe writes nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

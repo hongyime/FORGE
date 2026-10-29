@@ -269,6 +269,8 @@ func ruleStateWithFacts(goal string, assets []*db.Asset, authorized, hasFindings
 	st := rules.State{GoalType: rules.ClassifyGoal(goal)}
 	types := map[string]bool{}
 	prior := map[string]bool{}
+	services := map[string]bool{}
+	ports := map[string]bool{}
 	if authorized {
 		prior["target-authorization-confirmed"] = true
 	}
@@ -283,6 +285,12 @@ func ruleStateWithFacts(goal string, assets []*db.Asset, authorized, hasFindings
 		if typ != "" {
 			types[typ] = true
 			prior["has_"+typ] = true
+		}
+		for _, s := range assetServices(a) {
+			services[s] = true
+		}
+		for _, p := range assetPorts(a) {
+			ports[p] = true
 		}
 		switch typ {
 		case "service":
@@ -305,15 +313,81 @@ func ruleStateWithFacts(goal string, assets []*db.Asset, authorized, hasFindings
 		prior["has_assets"] = true
 	}
 	egressPriorState(facts, prior)
+	osPriorState(facts, assets, prior)
 	for typ := range types {
 		st.AssetTypes = append(st.AssetTypes, typ)
+	}
+	for s := range services {
+		st.Services = append(st.Services, s)
+	}
+	for p := range ports {
+		st.Ports = append(st.Ports, p)
 	}
 	for state := range prior {
 		st.PriorState = append(st.PriorState, state)
 	}
 	sort.Strings(st.AssetTypes)
+	sort.Strings(st.Services)
+	sort.Strings(st.Ports)
 	sort.Strings(st.PriorState)
 	return st
+}
+
+// assetServices lists the service names an asset records: a service asset names
+// its service directly, an IP asset carries one service per scanned open port.
+func assetServices(a *db.Asset) []string {
+	var out []string
+	add := func(v string) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(a.Type)) {
+	case "service":
+		add(a.ServiceName)
+		add(a.ServiceType)
+	case "ip":
+		for _, row := range a.OpenPorts {
+			if name, ok := row["service"].(string); ok {
+				add(name)
+			}
+		}
+	}
+	return out
+}
+
+// assetPorts lists the ports an asset records as decimal text, so a rule's
+// `port` selector compares exactly and a rule for one port never fires on
+// another.
+func assetPorts(a *db.Asset) []string {
+	var out []string
+	add := func(n int) {
+		if n > 0 && n <= 65535 {
+			out = append(out, strconv.Itoa(n))
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(a.Type)) {
+	case "service":
+		if a.Port != nil {
+			add(*a.Port)
+		}
+	case "ip":
+		for _, row := range a.OpenPorts {
+			switch p := row["port"].(type) {
+			case float64:
+				add(int(p))
+			case int:
+				add(p)
+			case int64:
+				add(int(p))
+			case string:
+				if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil {
+					add(n)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // egressPriorState derives the egress and shell-mode tokens from the newest
@@ -360,6 +434,129 @@ func egressPriorState(facts []*db.Node, prior map[string]bool) {
 	}
 	prior[priorEgressUnknown] = true
 	prior[priorShellModeNone] = true
+}
+
+// Platform tokens the privesc dispatch rule matches on. They are derived here
+// (not in the rules package) so the rule schema stays unchanged.
+const (
+	priorOSWindows = "os-windows"
+	priorOSLinux   = "os-linux"
+)
+
+// osPriorState derives the platform token from the evidence a task already
+// holds. An explicit os/os_family/platform/operating_system/kernel fact or
+// asset field wins; asset technologies and Windows-only service ports are the
+// fallback. A Linux token is never inferred from SSH alone: port 22 does not
+// identify the platform. Windows wins a conflicting signal because a
+// Windows-only service (SMB/RDP/WinRM) is stronger evidence than a vendor hint.
+func osPriorState(facts []*db.Node, assets []*db.Asset, prior map[string]bool) {
+	windows, linux := false, false
+	consider := func(text string) {
+		switch osTokenFromText(text) {
+		case priorOSWindows:
+			windows = true
+		case priorOSLinux:
+			linux = true
+		}
+	}
+	for _, n := range facts {
+		if n == nil {
+			continue
+		}
+		var p map[string]any
+		if json.Unmarshal(n.Payload, &p) != nil {
+			continue
+		}
+		for _, key := range []string{"os", "os_family", "platform", "operating_system", "kernel"} {
+			if v, ok := p[key].(string); ok {
+				consider(v)
+			}
+		}
+	}
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		for _, key := range []string{"os", "os_family", "platform", "operating_system"} {
+			if v, ok := a.Extra[key].(string); ok {
+				consider(v)
+			}
+		}
+		for _, tech := range a.Technologies {
+			consider(tech)
+		}
+		switch strings.ToLower(strings.TrimSpace(a.Type)) {
+		case "service":
+			if windowsServices[strings.ToLower(strings.TrimSpace(a.ServiceName))] ||
+				windowsServices[strings.ToLower(strings.TrimSpace(a.ServiceType))] {
+				windows = true
+			}
+			if a.Port != nil && windowsPorts[strconv.Itoa(*a.Port)] {
+				windows = true
+			}
+		case "ip":
+			for _, row := range a.OpenPorts {
+				if port, ok := privescAssetPort(row); ok && windowsPorts[port] {
+					windows = true
+				}
+				if name, ok := row["service"].(string); ok && windowsServices[strings.ToLower(strings.TrimSpace(name))] {
+					windows = true
+				}
+			}
+		}
+	}
+	if windows {
+		prior[priorOSWindows] = true
+		return
+	}
+	if linux {
+		prior[priorOSLinux] = true
+	}
+}
+
+// windowsPorts are the ports that only a Windows host normally exposes.
+var windowsPorts = map[string]bool{
+	"135": true, "139": true, "445": true, "3389": true, "5985": true, "5986": true,
+}
+
+// windowsServices are the service names nmap records for those ports.
+var windowsServices = map[string]bool{
+	"smb": true, "microsoft-ds": true, "netbios-ssn": true, "msrpc": true,
+	"ms-wbt-server": true, "rdp": true, "winrm": true, "wsman": true,
+}
+
+// privescAssetPort renders one open-port row's port as decimal text.
+func privescAssetPort(row map[string]any) (string, bool) {
+	switch p := row["port"].(type) {
+	case float64:
+		return strconv.Itoa(int(p)), true
+	case int:
+		return strconv.Itoa(p), true
+	case int64:
+		return strconv.Itoa(int(p)), true
+	case string:
+		if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil {
+			return strconv.Itoa(n), true
+		}
+	}
+	return "", false
+}
+
+// osTokenFromText maps a platform string to the dispatch token. Unknown text
+// yields "" rather than guessing.
+func osTokenFromText(text string) string {
+	v := strings.ToLower(strings.TrimSpace(text))
+	switch {
+	case v == "":
+		return ""
+	case strings.Contains(v, "windows"), strings.Contains(v, "win32"), strings.Contains(v, "win64"):
+		return priorOSWindows
+	case strings.Contains(v, "linux"), strings.Contains(v, "ubuntu"), strings.Contains(v, "debian"),
+		strings.Contains(v, "centos"), strings.Contains(v, "rhel"), strings.Contains(v, "red hat"),
+		strings.Contains(v, "alpine"), strings.Contains(v, "kali"):
+		return priorOSLinux
+	}
+	return ""
 }
 
 // assetHasAddress reports whether a domain asset already carries an address: a

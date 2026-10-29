@@ -1,0 +1,50 @@
+id: win-kernel-cve
+match:
+  goal_type: [exploit, post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Kernel/CVE candidate collection on authorized {host}: reads the Windows build, the most recent hotfixes and the supplied {os_banner}, then prints a fixed candidate table (PrintNightmare, Win32k elevations, BITS) as win_kernel_candidate markers. Candidates are unconfirmed by design and the handoff sends them through banner_cve/corpus verification before any exploit is scheduled."
+vars:
+  - os_banner
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "SilentlyContinue"
+        $os = Get-CimInstance Win32_OperatingSystem
+        Write-Output ("os_caption=" + $os.Caption)
+        Write-Output ("os_version=" + $os.Version + " build=" + $os.BuildNumber)
+        Get-HotFix | Sort-Object InstalledOn | Select-Object -Last 8 | ForEach-Object {
+          Write-Output ("hotfix=" + $_.HotFixID + " installed=" + $_.InstalledOn)
+        }
+        '
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "win_kernel_candidate=CVE-2021-34527 note=PrintNightmare print spooler elevation"
+        echo "win_kernel_candidate=CVE-2021-1732 note=Win32k elevation"
+        echo "win_kernel_candidate=CVE-2022-21882 note=Win32k elevation"
+        echo "win_kernel_candidate=CVE-2020-0787 note=Background Intelligent Transfer Service elevation"
+        echo "win_kernel_candidate=CVE-2019-1458 note=Win32k elevation"
+        echo "win_kernel_candidate=CVE-2021-33771 note=Win32k elevation"
+        echo "candidate_source=local-table verify_with=banner_cve corpus"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Verify each win_kernel_candidate for {host} against the banner_cve corpus using the collected os_version/build and hotfix list, keep only candidates the corpus confirms for that build, and record confirmed ones as critical findings with the CVE id as evidence. Do not run an exploit in this recipe.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

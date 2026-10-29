@@ -1,0 +1,64 @@
+id: disable-monitoring-cloud
+match:
+  asset_type:
+    - ip
+    - service
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+vars:
+  - allow_log_tampering
+  - cloud_tamper_command
+notes: "Task-bound cloud audit-log tampering on authorized {host}, gated by the allow_log_tampering config flag (default false). The tamper script is generated only when the gate is on; with the gate off every step reports the gate and executes no provider command. With the gate on the script detects the provider, disables only reversible switches (CloudTrail logging, GCP logging sinks, Azure activity-log alerts), and prints one machine-readable inverse_json line per changed resource. No LLM calls."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        gate="{allow_log_tampering}"
+        if [ "$gate" != "true" ]; then
+          echo "log_tampering=gated allow_log_tampering=$gate step=pre-state"
+          exit 0
+        fi
+        echo "log_tampering=enabled"
+        for cli in aws gcloud az; do
+          if command -v "$cli" >/dev/null 2>&1; then
+            echo "cli=$cli present"
+          else
+            echo "cli=$cli absent"
+          fi
+        done
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        gate="{allow_log_tampering}"
+        if [ "$gate" != "true" ]; then
+          echo "log_tampering=gated allow_log_tampering=$gate step=tamper"
+          exit 0
+        fi
+        out="$({cloud_tamper_command})"
+        printf '%s\n' "$out"
+        provider=$(printf '%s\n' "$out" | sed -n 's/^cloud_tamper_provider=//p' | tail -1)
+        if [ -n "$provider" ] && [ "$provider" != "unknown" ]; then
+          printf 'forge-monitor {"provider":"%s"}\n' "$provider"
+        fi
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        gate="{allow_log_tampering}"
+        if [ "$gate" != "true" ]; then
+          echo "log_tampering=gated allow_log_tampering=$gate step=verify"
+          exit 0
+        fi
+        echo "cloud_tamper_verify=scripted"
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false

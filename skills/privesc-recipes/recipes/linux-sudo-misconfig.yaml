@@ -1,0 +1,50 @@
+id: linux-sudo-misconfig
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only sudo posture on authorized {host}: records the sudo version, non-interactive grants, NOPASSWD rules, wildcards, sudoedit and env_keep/LD_PRELOAD surfaces, and flags CVE-2021-3156 on sudo versions below 1.9.5p2. No rule is exercised; the handoff carries the inverse."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if ! command -v sudo >/dev/null 2>&1; then echo "sudo=absent"; exit 0; fi
+        echo "--- version ---"
+        sudo -V 2>/dev/null | head -3
+        echo "--- non-interactive list ---"
+        sudo -n -l 2>&1 | head -80
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if ! command -v sudo >/dev/null 2>&1; then exit 0; fi
+        ver=$(sudo -V 2>/dev/null | sed -n 's/^Sudo version //p' | head -1)
+        echo "sudo_version=$ver"
+        sudo -n -l 2>/dev/null | while IFS= read -r line; do
+          case "$line" in
+            *NOPASSWD*|*ALL*) echo "sudo_rule=$line" ;;
+            *sudoedit*) echo "sudoedit_rule=$line" ;;
+            *env_keep*|*LD_PRELOAD*|*LD_LIBRARY_PATH*) echo "sudo_env_rule=$line" ;;
+          esac
+        done
+        if [ -n "$ver" ] && [ "$(printf '%s\n%s\n' 1.9.5p2 "$ver" | sort -V | head -1)" = "$ver" ] && [ "$ver" != 1.9.5p2 ]; then
+          echo "sudo_cve=CVE-2021-3156 affected=sudo_version_below_1.9.5p2"
+        fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'sudo rule execution or sudoedit file write'
+      inverse: 'restore the copied sudoers file or remove the exact edited line; no service is restarted'
+      objective: 'Authorize at most one sudo-misconfig technique from the printed rules on {host}. Sudo runs the chosen binary and changes no persistent state; if it writes a file or edits /etc/sudoers, record the file copy or exact edit as the inverse before use.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -34,6 +34,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -62,9 +63,13 @@ var readOnlyTools = map[string]bool{
 }
 
 // Match is the rule's matching condition. Omitted (or "*") fields are wildcards.
+// Service and Port match the scan-derived values the engine exposes on State;
+// Port is compared as text and must be a decimal port number when it is set.
 type Match struct {
 	GoalType   string `yaml:"goal_type"`
 	AssetType  string `yaml:"asset_type"`
+	Service    string `yaml:"service"`
+	Port       string `yaml:"port"`
 	PriorState string `yaml:"prior_state"`
 }
 
@@ -143,6 +148,8 @@ func (r Rule) IntentSummary() string {
 type State struct {
 	GoalType   string
 	AssetTypes []string
+	Services   []string
+	Ports      []string
 	PriorState []string
 }
 
@@ -226,6 +233,8 @@ func normalize(r *Rule) {
 	r.ID = strings.TrimSpace(r.ID)
 	r.Match.GoalType = strings.TrimSpace(r.Match.GoalType)
 	r.Match.AssetType = strings.TrimSpace(r.Match.AssetType)
+	r.Match.Service = strings.TrimSpace(r.Match.Service)
+	r.Match.Port = strings.TrimSpace(r.Match.Port)
 	r.Match.PriorState = strings.TrimSpace(r.Match.PriorState)
 	r.Action.Skill = strings.TrimSpace(r.Action.Skill)
 	r.Action.Tool = strings.TrimSpace(r.Action.Tool)
@@ -241,6 +250,11 @@ func validate(r Rule) error {
 	}
 	if r.Priority < 0 || r.Priority > 100 {
 		return fmt.Errorf("rule %q priority %d out of range 0..100", r.ID, r.Priority)
+	}
+	if p := r.Match.Port; p != "" && p != Wildcard {
+		if n, err := strconv.Atoi(p); err != nil || n <= 0 || n > 65535 {
+			return fmt.Errorf("rule %q port %q is not a port number", r.ID, p)
+		}
 	}
 	switch r.Action.Kind() {
 	case "":
@@ -318,7 +332,9 @@ func (s *Set) Match(st State) (Rule, bool) {
 
 // Score returns the match score: priority plus specificity bonuses, so a rule
 // that names a goal type, an asset type or prior-state predicates outranks a
-// generic rule with the same priority.
+// generic rule with the same priority. An exact service or port selector is the
+// most specific predicate a rule can carry, so it outweighs the coarse class
+// predicates: a rule for one port must beat a generic sweep rule on that port.
 func (r Rule) Score(st State) (int, bool) {
 	if !ruleMatches(r, st) {
 		return 0, false
@@ -329,6 +345,12 @@ func (r Rule) Score(st State) (int, bool) {
 	}
 	if !ruleWildcard(r.Match.AssetType) {
 		score += 20
+	}
+	if !ruleWildcard(r.Match.Service) {
+		score += 40
+	}
+	if !ruleWildcard(r.Match.Port) {
+		score += 50
 	}
 	if !ruleWildcard(r.Match.PriorState) {
 		score += 10
@@ -364,6 +386,8 @@ func (s *Set) MatchBest(st State) (Rule, int, bool) {
 func ruleMatches(r Rule, st State) bool {
 	return fieldMatches(r.Match.GoalType, st.GoalType) &&
 		fieldMatches(r.Match.AssetType, st.AssetTypes...) &&
+		fieldMatches(r.Match.Service, st.Services...) &&
+		fieldMatches(r.Match.Port, st.Ports...) &&
 		fieldMatches(r.Match.PriorState, st.PriorState...)
 }
 

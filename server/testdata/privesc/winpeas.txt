@@ -1,0 +1,19 @@
+ winpeas.exe v20240514 - Windows Privilege Escalation Awesome Script
+  [+] Checking AlwaysInstallElevated
+   AlwaysInstallElevated set to 1 in HKLM
+   AlwaysInstallElevated set to 1 in HKCU
+  [+] Checking for unquoted service paths
+   C:\Program Files\Acme Agent\agent.exe
+  [+] Checking service permissions
+   AcmeService - MODIFIABLE by BUILTIN\Users
+  [+] Checking token privileges
+   SeImpersonatePrivilege        Impersonate a client after authentication  Enabled
+   SeShutdownPrivilege           Shut down the system                     Disabled
+  [+] Checking DLL hijacking
+   Missing version.dll in writable directory C:\Program Files\Acme Agent
+  [+] Checking UAC configuration
+   EnableLUA=1 ConsentPromptBehaviorAdmin=0 (Elevate without prompting)
+  [+] Checking kernel and driver vulnerabilities
+   CVE-2021-34527 PrintNightmare local privilege escalation in the print spooler
+  [+] Checking autologon credentials
+   DefaultPassword : Sup3rS3cret!

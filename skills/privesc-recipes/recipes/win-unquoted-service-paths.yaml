@@ -1,0 +1,33 @@
+id: win-unquoted-service-paths
+match:
+  goal_type: exploit
+  asset_type:
+    - host
+    - ip
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Task-bound Windows unquoted-service-path review on authorized {host}: reads each service ImagePath and reports unquoted paths that contain spaces, which is the precondition for a binary-planting escalation. Observation only; the recipe never writes a service path or a binary."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $count = 0
+        Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Services" -ErrorAction SilentlyContinue | ForEach-Object {
+          $ip = (Get-ItemProperty $_.PSPath -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+          if (-not $ip) { return }
+          if (($ip -notmatch "^\"") -and ($ip -match "\s") -and ($ip -match "\.exe")) {
+            Write-Output ("unquoted_service=" + $_.PSChildName + " image=" + $ip)
+            $count += 1
+          }
+        }
+        Write-Output ("unquoted_service_count=" + $count)
+        if ($count -eq 0) { Write-Output "unquoted_service=none" }
+        '
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: false

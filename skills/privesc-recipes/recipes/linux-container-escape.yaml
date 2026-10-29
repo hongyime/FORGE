@@ -1,0 +1,49 @@
+id: linux-container-escape
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only container-escape discovery on authorized {host}: records whether the workload is containerized and prints privileged, docker.sock, CAP_SYS_ADMIN and hostPath markers with the escape technique each enables. No mount, namespace or socket action is taken; the handoff records the inverse."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if [ -e /.dockerenv ]; then echo "container=docker .dockerenv=present"; fi
+        if [ -r /proc/1/cgroup ]; then grep -E '(docker|kubepods|lxc|containerd)' /proc/1/cgroup 2>/dev/null | head -5; fi
+        if [ -w /var/run/docker.sock ]; then echo "docker_sock=/var/run/docker.sock writable"; fi
+        if [ -r /proc/self/status ]; then
+          grep -E '^CapEff:' /proc/self/status 2>/dev/null
+          caps=$(awk '/^CapEff:/ {print $2}' /proc/self/status 2>/dev/null)
+          case "$caps" in
+            0000003fffffffff|000001ffffffffff) echo "privileged=true caps=$caps" ;;
+          esac
+        fi
+        if command -v capsh >/dev/null 2>&1; then capsh --print 2>/dev/null | grep -E 'Current:|Bounding set' | head -4; fi
+        awk '$0 ~ / \/host / {print "host_mount=/host"; exit}' /proc/self/mountinfo 2>/dev/null
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if [ -w /var/run/docker.sock ]; then echo "escape=docker-socket cmd=docker -H unix:///var/run/docker.sock run -v /:/host --privileged"; fi
+        if [ -r /proc/self/status ] && grep -qE '^CapEff:[[:space:]]*[0-9a-f]+' /proc/self/status; then echo "escape=capability-check CapEff=$(awk '/^CapEff:/ {print $2}' /proc/self/status)"; fi
+        if command -v capsh >/dev/null 2>&1; then capsh --print 2>/dev/null | grep -q cap_sys_admin && echo "escape=cap-sys-admin cmd=mount -t tmpfs none /mnt"; fi
+        grep -qE 'hostPath|/host' /proc/self/mountinfo 2>/dev/null && echo "escape=host-mount cmd=chroot /host /bin/sh"
+        echo "privileged_check=CapEff_bounding_set_must_match_host"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'container escape via docker socket, CAP_SYS_ADMIN or host mount'
+      inverse: 'kill the spawned container, unmount the tmpfs, rm -f the copied binary'
+      objective: 'Authorize at most one container-escape technique from the printed markers on {host}, or reject all. Record the inverse (kill the container, unmount the tmpfs, remove the copied binary) before use; this recipe mounts, copies and chroots nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

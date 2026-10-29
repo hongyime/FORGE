@@ -1,0 +1,7 @@
+{
+  "type": "authorized_user",
+  "client_id": "fake-client-id.apps.googleusercontent.com",
+  "client_secret": "FakeGcloudClientSecretSentinel012345",
+  "refresh_token": "1//FakeGcloudRefreshTokenSentinel0123456789",
+  "account": "deploy@example.test"
+}
