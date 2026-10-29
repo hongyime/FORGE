@@ -5,7 +5,7 @@ match:
   prior_state:
     - target-authorization-confirmed
     - cloud-provider
-notes: "Pointer to the cloud packs' persistence recipes for authorized {host}: lists the provider-specific recipe ids (aws-persist-access-key, aws-persist-oidc-provider, azure-persistence-backdoors, gcp-persistence-functions, gcp-workload-identity-backdoor, k8s-persistence) so the planner reuses their inverse-recording detail instead of re-implementing it here. This recipe executes no provider command, writes nothing on the target, and therefore records no inverse. No LLM calls until the handoff."
+notes: "Pointer to the cloud packs' persistence recipes for authorized {host}: lists the provider-specific recipe ids (aws-persist-access-key, aws-persist-oidc-provider, aws-persist-lambda, aws-persist-eventbridge, azure-persistence-backdoors, gcp-persistence-functions, gcp-workload-identity-backdoor, k8s-admission-webhook-persistence, k8s-workload-persistence) so the planner reuses their inverse-recording detail instead of re-implementing it here. This recipe executes no provider command, writes nothing on the target, and therefore records no inverse. No LLM calls until the handoff."
 noise: 3
 entry: none
 produces:
@@ -38,7 +38,7 @@ steps:
     transport: local
     params:
       command: |
-        echo "cloud_persist_recipes=aws-persist-access-key,aws-persist-oidc-provider,azure-persistence-backdoors,gcp-persistence-functions,gcp-workload-identity-backdoor,k8s-persistence"
+        echo "cloud_persist_recipes=aws-persist-access-key,aws-persist-oidc-provider,aws-persist-lambda,aws-persist-eventbridge,azure-persistence-backdoors,gcp-persistence-functions,gcp-workload-identity-backdoor,k8s-admission-webhook-persistence,k8s-workload-persistence"
         echo "cloud_persist_reference=use the cloud pack recipe for the recorded provider; each records its own inverse before the write and no provider command runs here"
     needs_llm: false
     timeout_seconds: 10

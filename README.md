@@ -122,6 +122,26 @@ OPSEC defaults are always on. Nothing here needs an enable flag; the `behavior` 
 - **Canary discipline.** URLs, tokens and links discovered on a target are observations, never fetches. Discovered URLs go through a guard that refuses redirects (`http.ErrUseLastResponse`) and refuses hosts matching canary/honeytoken patterns (`canary`, `honeytoken`, `honeypot`, `tripwire`, `decoy`, `canarytokens`, `dnslog`, `oast`, `interact.sh`, …). The decision is purely local: no DNS lookup, so the check itself cannot fire a DNS canarytoken. Recipe commands are checked the same way before the shell runs.
 - **Portal flows use real Chromium.** Authenticated portal work goes through the shipped `playwright-cli` skill, not header spoofing. The scanner profile deliberately does not pretend to be a browser session.
 
+## Capability program (toolset, metadata, objectives, containment)
+
+The full reference is [`docs/capability-program.md`](docs/capability-program.md). The short version:
+
+**Image toolset.** The runtime image ships cloud, directory, and network tools alongside the existing scanner set: `aws`, `gcloud`, `az`, `kubectl`, `cloudfox`, `cloud_enum`, `pacu`, `roadrecon`, `certipy`, `kube-hunter`, `interactsh-client`, `smbclient`, `ldap-utils`, `enum4linux-ng`, `netexec`, the impacket scripts, `xfreerdp`, `redis-cli`, `mongosh`, `snmpwalk`, `showmount`, `socat`, `swaks`, `onesixtyone`, `ssh-audit`, `chisel`, and `jwt_tool`. A build-time `RUN` loop checks `command -v` for every binary the shipped recipes invoke and fails the build if one is missing. Metasploit remains optional behind `WITH_METASPLOIT=1`.
+
+**Capability metadata.** Rules and recipes carry `noise` (0 silent to 5 loud, default 3), `entry` (`none`, `ssrf`, `code-exec`, `low-priv-creds`, `admin`), `produces` (`creds`, `foothold`, `data`, `persistence`), `reversible`, and `preconditions`. The frontier sorts passive work first: intents order by noise ascending, then priority descending, then id ascending, with `depends_on` respected. LLM intents carry no metadata, so they default to noise 3 and never outrank deterministic passive steps at noise 0 to 2.
+
+**Objectives.** Each task stores a machine-checkable stop condition. `GET /api/tasks/{id}/objective` returns the objective and its evaluation; `PUT` accepts `kind`, `min_severity`, and `per_asset`. The default predicate is one confirmed high-or-critical finding per asset, evaluated in Go with no LLM call. The engine stops only when the objective is met and no intent remains open, and it fails open. See also `diminishing_returns_rounds` in the configuration section.
+
+**Containment.** A credential fact requires an on-list `origin_target`. Recording one with a missing or off-list origin is refused, and only a masked hint is stored. Asset tripwire state moves forward only: `normal` -> `tripwire_suspect` -> `excluded`, and both halted states refuse autonomous action.
+
+**New tools.** `ptr_correlate` (bounded reverse and forward DNS), `banner_cve` (banner to nuclei CVE candidates, no network), `ssh_brute` (lockout-safe SSH spray with masked hints), `egress_probe` (outbound TCP verdict and tunnel mode), `aws_capabilities` / `gcp_capabilities` / `azure_capabilities` (CloudFox and CloudPEASS permission maps), `k8s_review` (kube-hunter plus `kubectl auth can-i`), and the cloud enumeration adapters `aws_enum` / `gcp_enum` / `azure_enum`. The Kubernetes capability tool is `k8s_review`; there is no `k8s_capabilities`.
+
+**Recipe packs.** The shipped packs are `recon-recipes`, `service-attack-recipes`, `web-attack-recipes`, `cloud-recipes-aws`, `cloud-recipes-gcp`, `cloud-recipes-azure`, `cloud-recipes-k8s`, `lateral-recipes-ad`, `persistence-recipes`, `privesc-recipes`, `credential-recipes`, `cleanup-recipes`, and `exfil-recipes`. Each is deterministic and LLM-free until its explicit planner handoff.
+
+**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Opt-in only: `allow_log_tampering` and `allow_destructive_data_ops`, both default `false`.
+
+**Boundary.** Per operator policy, the target list is an auditable record, not an enforcement boundary. Traffic to a target absent from the list is not blocked and does not require operator or guard approval, and FORGE adds discovered targets autonomously. Containment is enforced at credential facts and at the asset gates. See `docs/cairn-autonomy.md`.
+
 ## 配置
 
 **数据库**（`config.json`，或用环境变量 `FORGE_PG_DSN` 覆盖）：

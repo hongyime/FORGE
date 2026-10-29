@@ -46,7 +46,7 @@ steps:
     transport: target
     params:
       command: |
-        printf '%s\n' 'inverse_json={"action":"open bind listener {bind_addr}:{bind_port}","inverse":"close the tunnel session and verify ss -ltn has no {bind_addr}:{bind_port}","target":"{bind_addr}:{bind_port}"}'
+        printf '%s\n' 'inverse_json={"action":"open forge bind listener {bind_addr}:{bind_port}","inverse":"ss -ltn 2>/dev/null | grep -F {bind_addr}:{bind_port} >/dev/null && echo forge_listener_residual || echo forge_listener_closed","target":"{bind_addr}:{bind_port}"}'
         mode=bind
         if [ "${FORGE_EGRESS:-}" = "open" ]; then mode=reverse; fi
         echo "listener_mode=$mode addr={bind_addr}:{bind_port} target={bind_target}"

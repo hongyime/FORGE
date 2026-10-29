@@ -5,7 +5,7 @@ match:
     - target-authorization-confirmed
 notes: "Paired restore for every persistence recipe in this pack on authorized {host}: idempotently removes the forge-{task_id} scheduled task, service or systemd unit, crontab line, authorized_keys line, WMI subscription objects, webshell {web_root}/.forge-{task_id}.php and any bind listener on {bind_addr}:{bind_port}, and also deletes the planted remote key on {ssh_target}. Every removal is best-effort with a verification line, so a repeated run reports already-absent instead of failing; ticket-31 cleanup still replays the recorded inverse activity rows in reverse order. No provider command runs and no secret is printed."
 vars: [web_root, bind_addr, bind_port, ssh_target, ssh_key_dir]
-noise: 2
+noise: 3
 entry: none
 produces: []
 reversible: true
@@ -49,9 +49,10 @@ steps:
           echo "restore_cron=skipped crontab=absent"
         fi
         if command -v systemctl >/dev/null 2>&1; then
+          systemctl disable --now "$marker.service" >/dev/null 2>&1 || true
           systemctl --user disable --now "$marker.service" >/dev/null 2>&1 || true
           rm -f "/etc/systemd/system/$marker.service" "$HOME/.config/systemd/user/$marker.service" 2>/dev/null || true
-          systemctl --user daemon-reload >/dev/null 2>&1 || true
+          systemctl daemon-reload >/dev/null 2>&1 || true
           echo "restore_service=removed"
         else
           echo "restore_service=skipped systemctl=absent"

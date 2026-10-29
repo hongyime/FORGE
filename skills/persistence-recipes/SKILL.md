@@ -1,6 +1,6 @@
 ---
 name: persistence-recipes
-description: "Phase 8 lateral-movement and persistence pack: deterministic, bounded recipes for SSH key planting, bounded credential reuse, service-to-service pivot reachability, Windows scheduled tasks and services, systemd units, user cron, authorized_keys persistence, WMI event subscriptions, web-shell placement, a bind listener built on the existing tunnel surface, and a pointer to the cloud packs' persistence recipes. Every mutating step prints one machine-readable inverse_json record for the cleanup pass, every recipe starts with a binary-presence guard that skips cleanly, output is masked, and no approval gate applies: the JWT-scoped API and the target list are the only boundary."
+description: "Phase 8 lateral-movement and persistence pack: deterministic, bounded recipes for SSH key planting, bounded credential reuse, service-to-service pivot reachability, Windows scheduled tasks and services, systemd units, user cron, authorized_keys persistence, WMI event subscriptions, web-shell placement, a bind listener through the managed tunnel tool, and a pointer to the cloud packs' persistence recipes. Every mutating step prints one machine-readable inverse_json record for the cleanup pass, every recipe starts with a binary-presence guard that skips cleanly, output is masked, and no approval gate applies: the JWT-scoped API and the target list are the only boundary."
 ---
 
 # Lateral Movement and Persistence Recipes
@@ -34,9 +34,9 @@ target list are the only admission boundary.
 | `persist-ssh-key` | foothold `authorized_keys` persistence | low-priv-creds | persistence | 3 | target |
 | `persist-wmi-subscription` | WMI event subscription persistence | admin | persistence | 5 | target |
 | `persist-webshell` | web-shell placement with an execution proof | low-priv-creds | persistence | 5 | target |
-| `persist-bind-listener` | bind listener on the existing tunnel surface | low-priv-creds | persistence | 4 | target |
+| `persist-bind-listener` | bind listener through the managed tunnel tool | low-priv-creds | persistence, foothold | 4 | target + local |
 | `persist-cloud-reference` | pointer to the cloud packs' persistence recipes | none | persistence | 3 | local |
-| `persist-restore` | companion restore for every persistence inverse | none | — | 2 | target |
+| `persist-restore` | companion restore for every persistence inverse | none | — | 3 | target |
 
 `lateral-service-pivot` declares `entry: none` because it only measures an
 internal segment already reachable from the foothold. `persist-cloud-reference`
@@ -93,18 +93,19 @@ because there is nothing to undo; an authentication attempt leaves an audit
 event, which the planner weighs before repeating it.
 
 `persist-bind-listener` both records the inverse and closes the listener in the
-same run: a listener step opens a bounded bind socket on the internal segment and
-the paired close step proves no forge listener remains, so a recipe run never
-leaves an orphan socket behind.
+same run: the managed `tunnel` tool (the in-process relay behind
+`server/tunneltool.go`, not a second tunnel and never a direct chisel call) opens
+a duration-bounded bind socket on the internal segment, and the paired close step
+proves no forge listener remains, so a recipe run never leaves an orphan socket
+behind.
 
 ## Tools and image gaps
 
-The pack targets `ssh`, `ssh-keygen`, `sshpass`, `socat`, `nc`, `ss`,
-`schtasks`, `sc.exe`, `systemctl`, `crontab`, `powershell`, `curl` and the
-existing `chisel` tunnel client surface. A binary that is absent from the image
-is reported by the guard and the recipe skips; the fix belongs in the image
-build, not in the recipe. The pack never bundles, downloads or executes a
-third-party payload.
+The pack targets `ssh`, `ssh-keygen`, `sshpass`, `nc`, `ss`, `schtasks`,
+`sc.exe`, `systemctl`, `crontab`, `powershell`, `curl` and the in-process
+`tunnel` tool. A binary that is absent from the image is reported by the guard
+and the recipe skips; the fix belongs in the image build, not in the recipe. The
+pack never bundles, downloads or executes a third-party payload.
 
 ## Placeholders
 
@@ -117,12 +118,13 @@ third-party payload.
   (`ssh`, `smb`, `winrm`).
 - `{internal_host}` / `{internal_port}` — the internal segment the pivot probe
   measures.
-- `{cron_command}` — the command a cron entry schedules; `{service_bin}` — the
-  binary a service unit runs; `{wmi_payload}` — the command line a WMI consumer
-  runs.
-- `{web_root}` — the document root a web shell is written under.
+- `{task_command}` — the command a scheduled task runs; `{cron_command}` — the
+  command a cron entry schedules; `{service_bin}` — the binary a service unit
+  runs; `{wmi_payload}` — the command line a WMI consumer runs.
+- `{web_root}` — the document root a web shell is written under;
+  `{webshell_url}` — the URL the execution proof requests.
 - `{bind_addr}` / `{bind_port}` — the internal address and port of the bind
-  listener.
+  listener; `{bind_target}` — the `host:port` the managed tunnel relays it to.
 
 ## Provenance
 
