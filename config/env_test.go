@@ -10,6 +10,7 @@ import (
 var allEnvVars = []string{
 	"FORGE_REDIS_URL",
 	"FORGE_DISTRIBUTED_ENABLED",
+	"FORGE_TUNNEL_ENABLED",
 	"FORGE_STATE_DB_URL",
 	"FORGE_AUDIT_DB_URL",
 	"FORGE_SHODAN_API_KEY",
@@ -58,7 +59,7 @@ func TestLoadEnvDefaults(t *testing.T) {
 	unsetEnv(t, allEnvVars...)
 	e := LoadEnv()
 
-	if e.RedisURL != "" || e.DistributedEnabled || e.StateDBURL != "" || e.AuditDBURL != "" {
+	if e.RedisURL != "" || e.DistributedEnabled || e.TunnelEnabled || e.StateDBURL != "" || e.AuditDBURL != "" {
 		t.Fatalf("connection defaults wrong: %+v", e)
 	}
 	for name, v := range map[string]string{
@@ -128,6 +129,7 @@ func TestLoadEnvParsesSetValues(t *testing.T) {
 	}{
 		{"redis url", map[string]string{"FORGE_REDIS_URL": "redis://cache:6379/1"}, func(e Env) string { return e.RedisURL }, "redis://cache:6379/1"},
 		{"distributed yes", map[string]string{"FORGE_DISTRIBUTED_ENABLED": "YES"}, func(e Env) string { return strconv.FormatBool(e.DistributedEnabled) }, "true"},
+		{"tunnel on", map[string]string{"FORGE_TUNNEL_ENABLED": "yes"}, func(e Env) string { return strconv.FormatBool(e.TunnelEnabled) }, "true"},
 		{"state db url", map[string]string{"FORGE_STATE_DB_URL": "postgres://state"}, func(e Env) string { return e.StateDBURL }, "postgres://state"},
 		{"audit db url", map[string]string{"FORGE_AUDIT_DB_URL": "postgres://audit"}, func(e Env) string { return e.AuditDBURL }, "postgres://audit"},
 		{"shodan key", map[string]string{"FORGE_SHODAN_API_KEY": "shodan-key-123456"}, func(e Env) string { return e.ShodanAPIKey }, "shodan-key-123456"},

@@ -14,11 +14,12 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"forge/config"
 
 	"github.com/gorilla/websocket"
 )
@@ -76,14 +77,10 @@ func DefaultConfig() Config {
 	}
 }
 
-// ConfigFromEnv reads the feature gate. Todo 32 formalises configuration; for
-// now only FORGE_TUNNEL_ENABLED is consulted here.
+// ConfigFromEnv reads the feature gate from the shared config contract.
 func ConfigFromEnv() Config {
 	cfg := DefaultConfig()
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FORGE_TUNNEL_ENABLED"))) {
-	case "1", "true", "yes", "on":
-		cfg.Enabled = true
-	}
+	cfg.Enabled = config.LoadEnv().TunnelEnabled
 	return cfg
 }
 

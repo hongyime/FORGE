@@ -477,3 +477,14 @@ func TestTunnelZeroApprovalContract(t *testing.T) {
 		t.Fatalf("open/close not audited: %v", store.activity())
 	})
 }
+
+func TestConfigFromEnvReadsSharedFlag(t *testing.T) {
+	t.Setenv("FORGE_TUNNEL_ENABLED", "yes")
+	if !ConfigFromEnv().Enabled {
+		t.Fatal("ConfigFromEnv did not enable the tunnel for FORGE_TUNNEL_ENABLED=yes")
+	}
+	t.Setenv("FORGE_TUNNEL_ENABLED", "false")
+	if ConfigFromEnv().Enabled {
+		t.Fatal("ConfigFromEnv enabled the tunnel for FORGE_TUNNEL_ENABLED=false")
+	}
+}

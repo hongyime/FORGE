@@ -14,6 +14,8 @@ type Env struct {
 	DistributedEnabled bool
 	// DistributedRole selects the node role: standalone, control or worker.
 	DistributedRole string
+	// TunnelEnabled turns on the operator tunnel endpoint and tool.
+	TunnelEnabled bool
 	// StateDBURL is the application state database URL.
 	StateDBURL string
 	// AuditDBURL is the audit log database URL.
@@ -75,6 +77,7 @@ func LoadEnv() Env {
 	e.RedisURL = envString("FORGE_REDIS_URL", "")
 	e.DistributedEnabled = envBool("FORGE_DISTRIBUTED_ENABLED", false, &w)
 	e.DistributedRole = envString("FORGE_DISTRIBUTED_ROLE", "standalone")
+	e.TunnelEnabled = envBool("FORGE_TUNNEL_ENABLED", false, &w)
 	e.StateDBURL = envString("FORGE_STATE_DB_URL", "")
 	e.AuditDBURL = envString("FORGE_AUDIT_DB_URL", "")
 	e.ShodanAPIKey = envString("FORGE_SHODAN_API_KEY", "")
@@ -109,6 +112,7 @@ func (e Env) Redacted() map[string]string {
 	m := map[string]string{
 		"FORGE_REDIS_URL":                     e.RedisURL,
 		"FORGE_DISTRIBUTED_ENABLED":           strconv.FormatBool(e.DistributedEnabled),
+		"FORGE_TUNNEL_ENABLED":                strconv.FormatBool(e.TunnelEnabled),
 		"FORGE_STATE_DB_URL":                  e.StateDBURL,
 		"FORGE_AUDIT_DB_URL":                  e.AuditDBURL,
 		"FORGE_CRTSH_BASE_URL":                e.CRTShBaseURL,

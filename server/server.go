@@ -875,7 +875,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
 
 	mux.HandleFunc("GET /api/health", s.health)
-	mux.HandleFunc("GET /api/tunnel/ws", s.serveTunnelWS)
+	// Mount the tunnel only when enabled; an absent route answers 404, so a
+	// disabled deployment never exposes the endpoint.
+	if config.LoadEnv().TunnelEnabled {
+		mux.HandleFunc("GET /api/tunnel/ws", s.serveTunnelWS)
+	}
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("POST /api/distributed/enqueue", s.distributedEnqueue)
 	mux.HandleFunc("GET /api/distributed/status", s.distributedStatus)
