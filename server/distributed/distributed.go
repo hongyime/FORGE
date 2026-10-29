@@ -237,60 +237,6 @@ func (c *Coordinator) Enqueue(ctx context.Context, job Job) error {
 	return nil
 }
 
-// Start claims and runs tasks until ctx is canceled. It is the single-node loop;
-// multi-node deployments use Worker.RunLoop plus Coordinator.ReapLoop.
-func (c *Coordinator) Start(ctx context.Context) error {
-	if c == nil || c.Q == nil {
-		log.Printf("[distributed] coordinator skipped: task bus is not configured")
-		return nil
-	}
-	if c.Executor == nil {
-		return fmt.Errorf("distributed: coordinator has no executor")
-	}
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		value, ok, err := c.Q.BRPop(ctx, TaskQueueKey, ClaimTimeout)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			log.Printf("[distributed] coordinator claim failed: %v", err)
-			if !sleep(ctx, time.Second) {
-				return ctx.Err()
-			}
-			continue
-		}
-		if !ok {
-			continue
-		}
-		job, err := decodeJob(value)
-		if err != nil {
-			log.Printf("[distributed] dropped invalid task payload: %v", err)
-			continue
-		}
-
-		key := LeaseKey(job.ID)
-		won, err := c.Q.SetNXEX(ctx, key, c.token, LeaseTTL)
-		if err != nil {
-			log.Printf("[distributed] lease acquire failed for task %d: %v", job.ID, err)
-			continue
-		}
-		if !won {
-			log.Printf("[distributed] task %d already leased, skipping", job.ID)
-			continue
-		}
-
-		runErr := c.Executor.RunTask(ctx, job)
-		release(ctx, c.Q, key, c.token)
-		if runErr != nil {
-			log.Printf("[distributed] task %d failed: %v", job.ID, runErr)
-		}
-	}
-}
-
 // Workers lists the tokens whose heartbeat is still alive.
 func (c *Coordinator) Workers(ctx context.Context) ([]string, error) {
 	if c == nil || c.Q == nil {
@@ -473,27 +419,6 @@ func (w *Worker) RunLoop(ctx context.Context) error {
 	}
 }
 
-// Run claims and runs at most one job. An empty queue or a lease held by another
-// owner returns nil.
-func (w *Worker) Run(ctx context.Context) error {
-	if w == nil || w.Q == nil {
-		log.Printf("[distributed] worker skipped: task bus is not configured")
-		return nil
-	}
-	if w.Executor == nil {
-		log.Printf("[distributed] worker skipped: no executor wired")
-		return nil
-	}
-	value, ok, err := w.claim(ctx)
-	if err != nil {
-		return fmt.Errorf("distributed: worker claim: %w", err)
-	}
-	if !ok {
-		return nil
-	}
-	return w.execute(ctx, value)
-}
-
 func (w *Worker) claim(ctx context.Context) (string, bool, error) {
 	return w.Q.BRPopLPush(ctx, TaskQueueKey, inflightPrefix+w.token, ClaimTimeout)
 }
@@ -579,14 +504,6 @@ func (w *Worker) deregister() {
 	defer cancel()
 	_, _ = w.Q.SRem(ctx, WorkerSetKey, w.token)
 	_, _ = w.Q.Del(ctx, heartbeatPrefix+w.token)
-}
-
-// Counters reports completed tasks by outcome.
-func (w *Worker) Counters() (success, failure int64) {
-	if w == nil {
-		return 0, 0
-	}
-	return w.success.Load(), w.failure.Load()
 }
 
 // Close releases the coordinator's bus connection.

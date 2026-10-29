@@ -249,6 +249,51 @@ func waitFor(t *testing.T, cond func() bool) {
 	t.Fatal("condition not met before deadline")
 }
 
+// cancelAfter cancels the RunLoop once the wrapped executor returns, so a test
+// observes exactly one execution.
+type cancelAfter struct {
+	inner  Executor
+	cancel context.CancelFunc
+}
+
+func (c *cancelAfter) RunTask(ctx context.Context, job Job) error {
+	err := c.inner.RunTask(ctx, job)
+	c.cancel()
+	return err
+}
+
+// runLoopOnce runs w.RunLoop and stops it after the first execution.
+func runLoopOnce(t *testing.T, w *Worker) error {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w.Executor = &cancelAfter{inner: w.Executor, cancel: cancel}
+	return w.RunLoop(ctx)
+}
+
+// startLoop runs w.RunLoop in the background and stops it once cond holds.
+func startLoop(t *testing.T, w *Worker, cond func() bool) error {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- w.RunLoop(ctx) }()
+	waitFor(t, cond)
+	cancel()
+	return <-done
+}
+
+func (f *fakeQueue) deleted(key string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, k := range f.deletes {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
 func TestNewDisabledIsInert(t *testing.T) {
 	cases := []config.Env{
 		{},
@@ -266,11 +311,8 @@ func TestNewDisabledIsInert(t *testing.T) {
 		if err := c.Enqueue(context.Background(), Job{ID: 1, Mode: ModeResume}); err != nil {
 			t.Fatalf("nil coordinator Enqueue: %v", err)
 		}
-		if err := c.Start(context.Background()); err != nil {
-			t.Fatalf("nil coordinator Start: %v", err)
-		}
-		if err := w.Run(context.Background()); err != nil {
-			t.Fatalf("nil worker Run: %v", err)
+		if err := w.RunLoop(context.Background()); err != nil {
+			t.Fatalf("nil worker RunLoop: %v", err)
 		}
 	}
 }
@@ -321,20 +363,15 @@ func TestEnqueue(t *testing.T) {
 	}
 }
 
-func TestCoordinatorRunsLeasedTask(t *testing.T) {
+func TestRunLoopRunsLeasedTask(t *testing.T) {
 	q := newFakeQueue()
 	q.tasks = []string{"5"}
 	rec := &recorder{}
-	c := NewCoordinator(q, rec)
+	w := NewWorker(q, rec)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- c.Start(ctx) }()
-
-	waitFor(t, func() bool { return len(rec.tasks()) == 1 })
-	cancel()
-	<-done
-
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
+	}
 	if got := rec.tasks(); len(got) != 1 || got[0] != 5 {
 		t.Fatalf("ran = %#v", got)
 	}
@@ -343,26 +380,25 @@ func TestCoordinatorRunsLeasedTask(t *testing.T) {
 	}
 }
 
-func TestCoordinatorLeasePreventsDoubleRun(t *testing.T) {
+func TestRunLoopLeasePreventsDoubleRun(t *testing.T) {
 	q := newFakeQueue()
 	q.tasks = []string{"7"}
 	q.hold(7)
 	rec := &recorder{}
-	c := NewCoordinator(q, rec)
+	w := NewWorker(q, rec)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- c.Start(ctx) }()
-
-	waitFor(t, func() bool { return q.remaining() == 0 })
-	cancel()
-	<-done
-
+	err := startLoop(t, w, func() bool { return q.remaining() == 0 })
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
+	}
 	if got := rec.tasks(); len(got) != 0 {
 		t.Fatalf("leased task ran: %#v", got)
 	}
-	if len(q.deletes) != 0 {
-		t.Fatalf("coordinator released a lease it did not own: %#v", q.deletes)
+	if q.deleted(LeaseKey(7)) {
+		t.Fatal("worker released a lease it did not own")
+	}
+	if got := q.owner(LeaseKey(7)); got != "other-owner" {
+		t.Fatalf("lease owner = %q, want other-owner", got)
 	}
 }
 
@@ -372,14 +408,13 @@ func TestWorkerCallsExecutor(t *testing.T) {
 	rec := &recorder{}
 	w := NewWorker(q, rec)
 
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	if got := rec.tasks(); len(got) != 1 || got[0] != 9 {
 		t.Fatalf("ran = %#v", got)
 	}
-	success, failure := w.Counters()
-	if success != 1 || failure != 0 {
+	if success, failure := w.success.Load(), w.failure.Load(); success != 1 || failure != 0 {
 		t.Fatalf("counters = %d/%d", success, failure)
 	}
 	if q.held(9) {
@@ -393,12 +428,13 @@ func TestWorkerRecordsFailure(t *testing.T) {
 	rec := &recorder{err: errors.New("executor boom")}
 	w := NewWorker(q, rec)
 
-	err := w.Run(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "executor boom") {
-		t.Fatalf("err = %v", err)
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
-	success, failure := w.Counters()
-	if success != 0 || failure != 1 {
+	if got := w.lastErrorText(); !strings.Contains(got, "executor boom") {
+		t.Fatalf("last error = %q", got)
+	}
+	if success, failure := w.success.Load(), w.failure.Load(); success != 0 || failure != 1 {
 		t.Fatalf("counters = %d/%d", success, failure)
 	}
 	if q.held(11) {
@@ -427,8 +463,8 @@ func TestWorkerHeartbeatCarriesJobState(t *testing.T) {
 	q.tasks = []string{"9"}
 	w := NewWorker(q, &recorder{})
 
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	hb := heartbeatOf(t, q, w)
 	if hb.Status != "idle" || hb.LastTask != 9 {
@@ -447,8 +483,8 @@ func TestWorkerHeartbeatRecordsFailure(t *testing.T) {
 	q.tasks = []string{"11"}
 	w := NewWorker(q, &recorder{err: errors.New("executor boom")})
 
-	if err := w.Run(context.Background()); err == nil {
-		t.Fatal("expected failure")
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	hb := heartbeatOf(t, q, w)
 	if hb.Status != "idle" || hb.LastTask != 11 {
@@ -487,12 +523,14 @@ func TestWorkerBoundsAdoptionTimeoutAndRequeues(t *testing.T) {
 	w := NewWorker(q, blockingExecutor{})
 
 	start := time.Now()
-	err := w.Run(context.Background())
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want deadline exceeded", err)
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Fatalf("adoption was not bounded: %v", elapsed)
+	}
+	if got := w.lastErrorText(); !strings.Contains(got, "deadline exceeded") {
+		t.Fatalf("last error = %q, want deadline exceeded", got)
 	}
 	if got := q.tasks; len(got) != 1 || got[0] != "12:resume:1" {
 		t.Fatalf("requeued = %#v, want one with Attempt 1", got)
@@ -500,7 +538,7 @@ func TestWorkerBoundsAdoptionTimeoutAndRequeues(t *testing.T) {
 	if q.held(12) {
 		t.Fatal("lease was not released after timeout")
 	}
-	if success, failure := w.Counters(); success != 0 || failure != 1 {
+	if success, failure := w.success.Load(), w.failure.Load(); success != 0 || failure != 1 {
 		t.Fatalf("counters = %d/%d", success, failure)
 	}
 }
@@ -539,8 +577,8 @@ func TestWorkerCarriesMode(t *testing.T) {
 	}
 	rec := &jobRecorder{}
 	w := NewWorker(q, rec)
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	if len(rec.jobs) != 1 || rec.jobs[0] != (Job{ID: 9, Mode: ModeBootstrap}) {
 		t.Fatalf("jobs = %#v", rec.jobs)
@@ -638,14 +676,14 @@ func TestWorkerCannotReleaseReacquiredLease(t *testing.T) {
 	q.tasks = []string{"21"}
 	w := NewWorker(q, &stealingExecutor{q: q})
 
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := runLoopOnce(t, w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	if got := q.owner(LeaseKey(21)); got != "new-owner" {
 		t.Fatalf("lease owner = %q, want new-owner", got)
 	}
-	if len(q.deletes) != 0 {
-		t.Fatalf("stale owner deleted the new owner's lease: %#v", q.deletes)
+	if q.deleted(LeaseKey(21)) {
+		t.Fatal("stale owner deleted the new owner's lease")
 	}
 }
 
@@ -656,23 +694,33 @@ func TestWorkerSkipsHeldLease(t *testing.T) {
 	rec := &recorder{}
 	w := NewWorker(q, rec)
 
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	err := startLoop(t, w, func() bool { return q.remaining() == 0 })
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	if got := rec.tasks(); len(got) != 0 {
 		t.Fatalf("ran = %#v", got)
 	}
-	if success, failure := w.Counters(); success != 0 || failure != 0 {
+	if success, failure := w.success.Load(), w.failure.Load(); success != 0 || failure != 0 {
 		t.Fatalf("counters = %d/%d", success, failure)
+	}
+	if got := q.owner(LeaseKey(13)); got != "other-owner" {
+		t.Fatalf("lease owner = %q, want other-owner", got)
 	}
 }
 
 func TestWorkerEmptyQueueIsNoop(t *testing.T) {
-	w := NewWorker(newFakeQueue(), &recorder{})
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	q := newFakeQueue()
+	w := NewWorker(q, &recorder{})
+
+	err := startLoop(t, w, func() bool {
+		_, ok, _ := q.Get(context.Background(), heartbeatPrefix+w.Token())
+		return ok
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
-	if success, failure := w.Counters(); success != 0 || failure != 0 {
+	if success, failure := w.success.Load(), w.failure.Load(); success != 0 || failure != 0 {
 		t.Fatalf("counters = %d/%d", success, failure)
 	}
 }
@@ -683,8 +731,9 @@ func TestWorkerDropsInvalidPayload(t *testing.T) {
 	rec := &recorder{}
 	w := NewWorker(q, rec)
 
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	err := startLoop(t, w, func() bool { return q.remaining() == 0 })
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 	if got := rec.tasks(); len(got) != 0 {
 		t.Fatalf("ran = %#v", got)
@@ -696,18 +745,11 @@ func TestWorkerWithoutExecutorIsNoop(t *testing.T) {
 	q.tasks = []string{"17"}
 	w := NewWorker(q, nil)
 
-	if err := w.Run(context.Background()); err != nil {
-		t.Fatal(err)
+	if err := w.RunLoop(context.Background()); err == nil {
+		t.Fatal("RunLoop accepted a worker with no executor")
 	}
 	if q.remaining() != 1 {
 		t.Fatalf("task consumed without an executor: %d left", q.remaining())
-	}
-}
-
-func TestCoordinatorWithoutExecutorErrors(t *testing.T) {
-	c := NewCoordinator(newFakeQueue(), nil)
-	if err := c.Start(context.Background()); err == nil {
-		t.Fatal("expected missing executor error")
 	}
 }
 
