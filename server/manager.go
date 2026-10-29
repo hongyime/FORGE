@@ -65,6 +65,8 @@ type Task struct {
 	Store                *pgdb.ExplorationStore `json:"-"`
 	Guard                *guard.Guard           `json:"-"`
 	notify               chan struct{}
+	workerWakeMu         sync.Mutex
+	workerWake           chan struct{}
 	lifecycleMu          sync.RWMutex
 	llmMu                sync.RWMutex
 
@@ -1856,12 +1858,36 @@ func (m *Manager) List() []*Task {
 }
 
 // Notify signals that the asset/exploration graph changed (debounced consumer
-// wakes the planner). Non-blocking.
+// wakes the planner). Non-blocking. It also releases every parked worker: the
+// planner edge is single-slot (one consumer), so workers get a broadcast channel
+// instead of racing the planner for the edge.
 func (t *Task) Notify() {
 	select {
 	case t.notify <- struct{}{}:
 	default:
 	}
+	t.notifyWorkers()
+}
+
+// WorkerWake returns the channel the next Notify closes. Workers wait on it while
+// the frontier is empty.
+func (t *Task) WorkerWake() <-chan struct{} {
+	t.workerWakeMu.Lock()
+	defer t.workerWakeMu.Unlock()
+	if t.workerWake == nil {
+		t.workerWake = make(chan struct{})
+	}
+	return t.workerWake
+}
+
+// notifyWorkers releases all workers parked on the current wake channel.
+func (t *Task) notifyWorkers() {
+	t.workerWakeMu.Lock()
+	defer t.workerWakeMu.Unlock()
+	if t.workerWake != nil {
+		close(t.workerWake)
+	}
+	t.workerWake = make(chan struct{})
 }
 
 // NotifyDone is Notify plus a hint: a worker just finished intentID and that is

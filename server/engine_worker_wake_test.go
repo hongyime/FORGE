@@ -12,7 +12,7 @@ import (
 )
 
 // idleWorkerFixture starts one workerLoop parked on the task wake channel.
-func idleWorkerFixture(t *testing.T) (*Engine, *Task, context.CancelFunc, <-chan struct{}) {
+func idleWorkerFixture(t *testing.T) (*Task, context.CancelFunc, <-chan struct{}) {
 	t.Helper()
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
@@ -37,19 +37,19 @@ func idleWorkerFixture(t *testing.T) (*Engine, *Task, context.CancelFunc, <-chan
 		e.workerLoop(ctx, task, "work#1")
 	}()
 	time.Sleep(150 * time.Millisecond) // first empty claim, then parked
-	return e, task, cancel, stopped
+	return task, cancel, stopped
 }
 
 // TestWorkerLoopParksUntilWoken proves a parked worker claims an intent pushed
 // after the wake, well below the old 800ms polling floor.
 func TestWorkerLoopParksUntilWoken(t *testing.T) {
-	e, task, cancel, stopped := idleWorkerFixture(t)
+	task, cancel, stopped := idleWorkerFixture(t)
 	iid, err := task.Store.AddNode(db.KindIntent, map[string]any{"summary": "Read referenced records only"}, 1, "open", "test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	e.wakeWorkers(task.ID)
+	task.Notify()
 	var state string
 	for time.Since(start) < 2*time.Second {
 		n, gerr := task.Store.GetNode(iid)
@@ -78,7 +78,7 @@ func TestWorkerLoopParksUntilWoken(t *testing.T) {
 // TestWorkerLoopExitsPromptlyWhenParked proves cancel wakes the park immediately
 // instead of waiting out the fallback tick.
 func TestWorkerLoopExitsPromptlyWhenParked(t *testing.T) {
-	_, _, cancel, stopped := idleWorkerFixture(t)
+	_, cancel, stopped := idleWorkerFixture(t)
 	start := time.Now()
 	cancel()
 	select {
