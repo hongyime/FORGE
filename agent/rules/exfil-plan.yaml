@@ -1,0 +1,26 @@
+# Exfiltration planning is deterministic: once a task holds confirmed
+# discoveries and its goal is the collection/exfiltration class (the keyword
+# classifier calls that "generic"), the rule mints one goal without an LLM call.
+# The goal names the pure channel doctrine implemented by
+# server/exfil_channel.go so the planner does not re-decide it:
+#   egress open                       -> https, or cloud staging when enabled
+#   egress filtered + internal reach  -> chunked over the bind tunnel
+#   egress filtered                   -> dns, icmp fallback
+# Transfer is always encrypted with the per-engagement key, paced with
+# rate-limit plus jitter, and landed in the evidence store only. It never
+# writes artefacts into planner context, activity summaries or reports.
+id: exfil-plan
+match:
+  goal_type: generic
+  prior_state: has_findings
+action:
+  goal: "Plan collection of already-discovered in-scope data only: read the recorded egress fact, select the exfil channel (open -> https or cloud staging; filtered + internal reachable -> chunked over the bind tunnel; filtered -> dns with icmp fallback), transfer with the per-engagement AES-GCM key, rate limiting and jitter, and land sealed artefacts in the evidence store recording only the SHA-256 and key id"
+priority: 18
+noise: 2
+entry: none
+produces:
+  - data
+reversible: true
+preconditions:
+  - egress-probed
+  - has-findings

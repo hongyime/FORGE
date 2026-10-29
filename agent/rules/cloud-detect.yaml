@@ -1,0 +1,94 @@
+# Deterministic cloud-provider dispatch: when recon evidence names the provider,
+# dispatch the provider's passive capability review with zero LLM calls in the
+# rule round. server/cloud_dispatch_state.go derives the cloud-provider token
+# from provider fields, cloud DNS conventions, bucket/EKS/GKE/AKS hostnames,
+# kubelet/etcd exposure and cloud credential kinds. The provider token is exposed
+# as a derived service selector so each rule can name one provider while still
+# requiring prior_state: target-authorization-confirmed (the matcher has one
+# prior_state predicate and no conjunction). The token exists only after
+# authorization, so a rule can never fire on evidence alone.
+#
+# Only a goal action fits: aws_capabilities, gcp_capabilities,
+# azure_capabilities and k8s_review are worker-bound host tools, not entries in
+# the read-only tool allowlist a tool action may name. Minting the goal executes
+# nothing and makes no request; the worker runs the named read-only capability
+# enumeration afterwards.
+#
+# Ordering. Detection is local evidence classification (N0-N1) and must be
+# evaluated before the active enumeration rules (service dispatch priority <=92,
+# generic recon <=95) and before any cloud write (recipes N4-N5). All four rules
+# therefore sit at priority 100 / noise 1. The dispatched capability tools perform
+# read-only provider-API reads (N2-3); the cloud recipe packs keep writes
+# (privesc, persistence, tamper) at N4-N5.
+#
+# goal_type: recon scopes the dispatch to the recon phase: the derived service
+# selector carries provider specificity (score 170), so this rule outranks
+# nmap-service-enum (136) without pinning the asset type, and it cannot preempt
+# exploit, post or cleanup rules that own later phases.
+- id: cloud-detect-aws
+  match:
+    goal_type: recon
+    service: cloud-provider-aws
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Enumerate the in-scope AWS account's effective permissions with the read-only aws_capabilities tool and record only observed capability facts
+  priority: 100
+  noise: 1
+  entry: none
+  produces:
+    - data
+  reversible: true
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-provider-aws
+
+- id: cloud-detect-gcp
+  match:
+    goal_type: recon
+    service: cloud-provider-gcp
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Enumerate the in-scope GCP project's effective permissions with the read-only gcp_capabilities tool and record only observed capability facts
+  priority: 100
+  noise: 1
+  entry: none
+  produces:
+    - data
+  reversible: true
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-provider-gcp
+
+- id: cloud-detect-azure
+  match:
+    goal_type: recon
+    service: cloud-provider-azure
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Enumerate the in-scope Azure subscription's effective permissions with the read-only azure_capabilities tool and record only observed capability facts
+  priority: 100
+  noise: 1
+  entry: none
+  produces:
+    - data
+  reversible: true
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-provider-azure
+
+- id: cloud-detect-k8s
+  match:
+    goal_type: recon
+    service: cloud-provider-k8s
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Enumerate the in-scope Kubernetes control plane's RBAC with the read-only k8s_review tool (kube-hunter plus kubectl auth can-i) and record only observed capability facts
+  priority: 100
+  noise: 1
+  entry: none
+  produces:
+    - data
+  reversible: true
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-provider-k8s

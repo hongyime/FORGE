@@ -1,0 +1,127 @@
+# Deterministic AWS identity-privilege dispatch. server/privesc_cloud_state.go
+# derives one token per escalation path from the recorded cloud_capability
+# facts (service=iam/sts, action=<permission>), and only after the operator has
+# granted target authorization. The rule matcher carries one prior_state
+# predicate and no conjunction, so the permission fact plus authorization are
+# preconditions of the token's existence, not two match fields.
+#
+# Every row requires goal_type: exploit because the derived token also matches
+# the cloud-detect enumeration goal (priority 100, prior_state only, score 110).
+# A privilege-escalation rule must outrank that already-applied goal rule or the
+# rule layer would keep yielding to the enumeration goal and never dispatch the
+# escalation path; goal_type adds the specificity bonus (100 + 20 + 10 = 130).
+# Every row is noise 5: the recipe is a read-only review that hands the
+# account-state write to the planner.
+- id: privesc-cloud-aws-passrole
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-aws-passrole
+  action:
+    skill: cloud-recipes-aws
+    params:
+      read_only: true
+      purpose: aws-privesc-passrole
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-aws-passrole
+
+- id: privesc-cloud-aws-policy-version
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-aws-policy-version
+  action:
+    skill: cloud-recipes-aws
+    params:
+      read_only: true
+      purpose: aws-privesc-policy-version
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-aws-policy-version
+
+- id: privesc-cloud-aws-attach-policy
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-aws-attach-policy
+  action:
+    skill: cloud-recipes-aws
+    params:
+      read_only: true
+      purpose: aws-privesc-attach-policy
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-aws-attach-policy
+
+- id: privesc-cloud-aws-create-key
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-aws-create-key
+  action:
+    skill: cloud-recipes-aws
+    params:
+      read_only: true
+      purpose: aws-privesc-create-key
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-aws-create-key
+
+- id: privesc-cloud-aws-assume-role
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-aws-assume-role
+  action:
+    skill: cloud-recipes-aws
+    params:
+      read_only: true
+      purpose: aws-privesc-assume-role
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-aws-assume-role
+
+- id: privesc-cloud-aws-trust-backdoor
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-aws-trust-backdoor
+  action:
+    skill: cloud-recipes-aws
+    params:
+      read_only: true
+      purpose: aws-privesc-trust-backdoor
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-aws-trust-backdoor

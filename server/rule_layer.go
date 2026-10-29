@@ -314,6 +314,8 @@ func ruleStateWithFacts(goal string, assets []*db.Asset, authorized, hasFindings
 	}
 	egressPriorState(facts, prior)
 	osPriorState(facts, assets, prior)
+	cloudProviderPriorState(facts, assets, authorized, prior, services)
+	cloudPrivescPriorState(facts, authorized, prior)
 	for typ := range types {
 		st.AssetTypes = append(st.AssetTypes, typ)
 	}
