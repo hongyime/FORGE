@@ -298,6 +298,14 @@ func (s *Server) reconcileConcurrency() {
 		}
 	}
 
+	// Only a standalone node admits locally queued tasks. Control and worker
+	// nodes get their work from the distributed queue; admitting here would run
+	// every queued task locally, which is the silent-local-fallback this gate
+	// exists to prevent. The LLM-unavailable parking above stays active.
+	if !s.isStandalone() {
+		return
+	}
+
 	type queuedTask struct {
 		task      *Task
 		lifecycle taskLifecycleState

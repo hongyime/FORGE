@@ -110,17 +110,21 @@ func run() int {
 		skillDir = abs
 	}
 	log.Printf("[config] skills directory: %s", filepath.Base(skillDir))
-	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir())
+	// The role decides whether this node restores and admits local task runtimes,
+	// so it must be known before server.New (restore runs synchronously inside it).
+	// An invalid role degrades to standalone rather than silently idling.
+	env := config.LoadEnv()
+	role, rerr := distributed.ParseRole(env.DistributedRole)
+	if rerr != nil {
+		log.Printf("[distributed] %v; using %s", rerr, distributed.RoleStandalone)
+		role = distributed.RoleStandalone
+	}
+	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir(), string(role))
 	go srv.AutoProvisionProviders()
 
 	// Optional distributed queue: standalone claims and reaps on one node,
 	// control enqueues and reaps, worker only claims.
-	if env := config.LoadEnv(); env.DistributedEnabled {
-		role, rerr := distributed.ParseRole(env.DistributedRole)
-		if rerr != nil {
-			log.Printf("[distributed] %v; using %s", rerr, distributed.RoleStandalone)
-			role = distributed.RoleStandalone
-		}
+	if env.DistributedEnabled {
 		coord, worker, derr := distributed.New(env)
 		if derr != nil {
 			log.Printf("[distributed] not started: %v", derr)

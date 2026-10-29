@@ -144,6 +144,10 @@ type Server struct {
 	distMu    sync.Mutex
 	distCoord *distributed.Coordinator
 	distRole  string
+	// role is the configured node role (standalone, control or worker). Only a
+	// standalone node restores task runtimes and admits locally queued tasks;
+	// control/worker nodes get their work through the distributed queue.
+	role string
 	// llmProv is the fully-decorated global provider (recorder + failover chain)
 	// installed by applyLLM. Task routers use it after an explicit chain is cleared.
 	llmProv   llm.Provider
@@ -243,12 +247,12 @@ type triggeredRun struct {
 	mergeable bool   // true for finding/goal event triggers (merge by taskID)
 }
 
-func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string) *Server {
+func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, role string) *Server {
 	key, err := loadOrCreateJWTKey(keyDir, dataDir)
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, chatBusy: map[string]bool{},
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, role: role, chatBusy: map[string]bool{},
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
@@ -434,6 +438,9 @@ func (s *Server) restoreTaskRuntimes() {
 	if os.Getenv(testDisableEngineRestoreEnv) != "" {
 		return
 	}
+	if !s.isStandalone() {
+		return
+	}
 	// Restore every task that had already been admitted before shutdown. Starting
 	// only the active UI task left other non-queued tasks counted as concurrency
 	// occupants without live loops, which could permanently block the persistent
@@ -450,6 +457,12 @@ func (s *Server) restoreTaskRuntimes() {
 // engine.Run 루프)을 끄는 환경 변수다. 테스트가 작업을 공유 DB 에 남기면 다음 서버 기동이
 // 그 작업을 다시 실행해 flaky 함을 유발하므로, 서버 테스트 TestMain 에서 켠다.
 const testDisableEngineRestoreEnv = "FORGE_TEST_DISABLE_ENGINE_RESTORE"
+
+// isStandalone reports whether this node owns local task execution. An empty
+// role (directly constructed Servers in tests) keeps the historical behavior.
+func (s *Server) isStandalone() bool {
+	return s.role == "" || s.role == string(distributed.RoleStandalone)
+}
 
 // agentMaxTurns returns the configured max_turns for an agent key (0 = unlimited,
 // also the fallback when no DB or no row).
