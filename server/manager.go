@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -232,8 +233,11 @@ type Manager struct {
 	mu          sync.RWMutex
 	tasks       map[string]*Task
 	active      string
-	trafficOn   bool // 流量捕获开关（默认关；settings.traffic_capture）
-	llmRecOn    bool // LLM 录制开关（默认关；settings.llm_record）
+	// adoptStarter launches the engine for a task claimed from the distributed
+	// queue. The Engine lives on Server, so Server installs this at construction.
+	adoptStarter func(*Task, string)
+	trafficOn    bool // 流量捕获开关（默认关；settings.traffic_capture）
+	llmRecOn     bool // LLM 录制开关（默认关；settings.llm_record）
 	// 联网搜索开关与来源（默认关；settings.web_search_*）。brave-free 需要 braveKey；tavily 需要 tavilyKey。
 	// webSearchProxy 是独立出口代理(http/https/socks5)，与记录流量的 MITM 代理无关。
 	webSearchOn      bool
@@ -1261,6 +1265,63 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 		})
 	}
 	m.mu.Unlock()
+	return nil
+}
+
+// AdoptTask claims a task from the distributed queue on this node: it loads the
+// row into memory (a worker may never have seen it), commits the owner-gated
+// admission, and starts the engine without waiting for the run to finish.
+func (m *Manager) AdoptTask(ctx context.Context, id int64, mode string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if mode != distributed.ModeBootstrap && mode != distributed.ModeResume {
+		return fmt.Errorf("invalid queue mode %q", mode)
+	}
+	pt, err := m.pg.GetTask(id)
+	if err != nil {
+		return err
+	}
+	if pt == nil {
+		return fmt.Errorf("task %d not found", id)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	taskID := strconv.FormatInt(id, 10)
+	m.mu.Lock()
+	task, existed := m.tasks[taskID]
+	if !existed {
+		task = taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		m.tasks[taskID] = task
+	}
+	m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		if !existed {
+			m.mu.Lock()
+			delete(m.tasks, taskID)
+			m.mu.Unlock()
+		}
+		return err
+	}
+
+	lifecycle := task.lifecycleSnapshot()
+	status := lifecycle.Status
+	if isTerminalStatus(status) {
+		status = "running"
+	}
+	if err := m.ApplyTaskAdmission(taskID, lifecycle.Status, status, false, mode, false); err != nil {
+		if !existed {
+			m.mu.Lock()
+			delete(m.tasks, taskID)
+			m.mu.Unlock()
+		}
+		return err
+	}
+	if m.adoptStarter != nil {
+		m.adoptStarter(task, mode)
+	}
 	return nil
 }
 

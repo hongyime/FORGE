@@ -264,6 +264,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
 		credsVault: creds.NewVault(),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
+	m.adoptStarter = s.startAdmittedTask
 	if pg := m.PG(); pg != nil {
 		s.healthDB = pg
 	}

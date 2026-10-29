@@ -13,7 +13,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -130,7 +129,7 @@ func run() int {
 			log.Printf("[distributed] not started: %v", derr)
 		} else if coord != nil {
 			exec := distributed.ExecutorFunc(func(ctx context.Context, job distributed.Job) error {
-				return mgr.EnqueueTask(strconv.FormatInt(job.ID, 10), job.Mode)
+				return mgr.AdoptTask(ctx, job.ID, job.Mode)
 			})
 			coord.Executor = exec
 			worker.Executor = exec
