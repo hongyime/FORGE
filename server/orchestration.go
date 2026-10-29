@@ -319,7 +319,6 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			s.enqueueCreatedTask(ctx, t)
 			if a.ParentRef != "" {
 				t.ParentRef = a.ParentRef
 				if id, e := strconv.ParseInt(t.ID, 10, 64); e == nil {

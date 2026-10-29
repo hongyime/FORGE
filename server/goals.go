@@ -10,6 +10,7 @@ import (
 
 	"forge/agent"
 	"forge/db"
+	"forge/server/distributed"
 )
 
 // admitPausedTask 재개 경로(requirePaused)의 사전 조건 검증 오류 문구다. 두 문구는
@@ -133,6 +134,19 @@ func (s *Server) admitTaskWhen(t *Task, mode string, requirePaused bool) (queued
 	}
 	if mode != "bootstrap" {
 		mode = "resume"
+	}
+	// A control node never owns task execution: hand the work to a worker
+	// instead of claiming the owner or starting local engine loops.
+	if s.role == string(distributed.RoleControl) {
+		if coord, _ := s.distributedProducer(); coord == nil {
+			log.Printf("[distributed] control node has no producer; task %s not admitted locally", t.ID)
+			return false, nil
+		}
+		if err := s.enqueueTaskJob(s.ctx, t.ID, mode); err != nil {
+			log.Printf("[distributed] control enqueue for task %s failed: %v", t.ID, err)
+			return false, err
+		}
+		return true, nil
 	}
 	s.concMu.Lock()
 	defer s.concMu.Unlock()

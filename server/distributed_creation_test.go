@@ -35,19 +35,31 @@ func (e *enqueueSpy) pushed() []string {
 	return append([]string(nil), e.payload...)
 }
 
-func (e *enqueueSpy) taskIDs(t *testing.T) []int64 {
+func (e *enqueueSpy) jobList(t *testing.T) []distributed.Job {
 	t.Helper()
-	var ids []int64
+	var jobs []distributed.Job
 	for _, payload := range e.pushed() {
 		raw := strings.SplitN(payload, ":", 2)
-		if len(raw) != 2 || raw[1] != distributed.ModeBootstrap {
-			t.Fatalf("payload %q is not a bootstrap job", payload)
+		if len(raw) != 2 {
+			t.Fatalf("payload %q has no mode", payload)
 		}
 		id, err := strconv.ParseInt(raw[0], 10, 64)
 		if err != nil {
 			t.Fatalf("payload %q has no task id: %v", payload, err)
 		}
-		ids = append(ids, id)
+		jobs = append(jobs, distributed.Job{ID: id, Mode: raw[1]})
+	}
+	return jobs
+}
+
+func (e *enqueueSpy) taskIDs(t *testing.T) []int64 {
+	t.Helper()
+	var ids []int64
+	for _, job := range e.jobList(t) {
+		if job.Mode != distributed.ModeBootstrap {
+			t.Fatalf("job %d mode = %q, want bootstrap", job.ID, job.Mode)
+		}
+		ids = append(ids, job.ID)
 	}
 	return ids
 }
@@ -65,6 +77,7 @@ func newCreationTestServer(t *testing.T) (*Server, *Manager) {
 func attachSpy(s *Server, role string) (*distributed.Coordinator, *enqueueSpy) {
 	spy := &enqueueSpy{}
 	coord := distributed.NewCoordinator(spy, nil)
+	s.role = role
 	s.SetDistributed(coord, role)
 	return coord, spy
 }
@@ -130,6 +143,7 @@ func TestCreateTaskWithoutProducerDoesNotEnqueue(t *testing.T) {
 		t.Run("role="+role, func(t *testing.T) {
 			s, m := newCreationTestServer(t)
 			spy := &enqueueSpy{}
+			s.role = role
 			if role == "" {
 				s.SetDistributed(nil, "")
 			} else {

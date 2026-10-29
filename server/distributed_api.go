@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -25,20 +25,21 @@ func (s *Server) distributedProducer() (*distributed.Coordinator, string) {
 	return s.distCoord, s.distRole
 }
 
-// enqueueCreatedTask pushes a bootstrap job for a task this node just created.
-// Worker nodes have no producer and keep their local-only creation behavior.
-func (s *Server) enqueueCreatedTask(ctx context.Context, t *Task) {
-	coord, role := s.distributedProducer()
-	if coord == nil || role == string(distributed.RoleWorker) || t == nil {
-		return
+// enqueueTaskJob pushes one job for a task. Worker and standalone nodes have no
+// producer, so this is a no-op there and their local behavior stays unchanged.
+func (s *Server) enqueueTaskJob(ctx context.Context, id, mode string) error {
+	coord, _ := s.distributedProducer()
+	if coord == nil {
+		return nil
 	}
-	id, err := strconv.ParseInt(t.ID, 10, 64)
-	if err != nil || id <= 0 {
-		return
+	taskID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || taskID <= 0 {
+		return nil
 	}
-	if err := coord.Enqueue(ctx, distributed.Job{ID: id, Mode: distributed.ModeBootstrap}); err != nil {
-		log.Printf("[distributed] bootstrap enqueue for task %s failed: %v", t.ID, err)
+	if err := coord.Enqueue(ctx, distributed.Job{ID: taskID, Mode: mode}); err != nil {
+		return fmt.Errorf("distributed: enqueue task %s: %w", id, err)
 	}
+	return nil
 }
 
 // distributedEnqueue is the HTTP producer for the shared task queue.
