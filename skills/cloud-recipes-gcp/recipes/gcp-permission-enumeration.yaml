@@ -1,0 +1,58 @@
+id: gcp-permission-enumeration
+match:
+  asset_type:
+    - service
+    - ip
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+vars:
+  - gcp_project
+notes: "Read-only permission and policy enumeration for {gcp_project}: caller identity, testIamPermissions over a fixed high-value permission set, project getIamPolicy binding/role counts, the effective org policy for service-account key creation, and the enabled API list. Prints granted permission names and counts only, never policy contents. No LLM calls."
+noise: 1
+entry: none
+produces:
+  - data
+reversible: true
+preconditions:
+  - caller-holds-access-token
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null | head -5 | sed 's/^/active_account=/'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        token=$(gcloud auth print-access-token 2>/dev/null)
+        if [ -z "$token" ]; then echo "test_iam_permissions=unavailable"; exit 0; fi
+        resp=$(curl -sS -m 15 -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+          "https://cloudresourcemanager.googleapis.com/v1/projects/{gcp_project}:testIamPermissions" \
+          -d '{"permissions":["iam.serviceAccounts.getAccessToken","iam.serviceAccounts.signJwt","iam.serviceAccountKeys.create","storage.objects.list","compute.instances.list","resourcemanager.projects.getIamPolicy","resourcemanager.projects.setIamPolicy"]}')
+        granted=$(printf '%s' "$resp" | tr ',' '\n' | sed -n 's/.*"\([a-z][a-z0-9.]*\)".*/\1/p' | grep '\.' | sort -u)
+        if [ -n "$granted" ]; then printf '%s\n' "$granted" | sed 's/^/granted_permission=/'; else echo "granted_permission=none"; fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        policy=$(gcloud projects get-iam-policy {gcp_project} --format=json 2>/dev/null)
+        if [ -z "$policy" ]; then echo "project_iam_policy=unavailable"; exit 0; fi
+        echo "project_iam_bindings=$(printf '%s' "$policy" | grep -c '\"role\"')"
+        printf '%s' "$policy" | sed -n 's/.*"role": "\([^"]*\)".*/\1/p' | sort -u | head -20 | sed 's/^/bound_role=/'
+        audit=$(gcloud resource-manager org-policies describe constraints/iam.disableServiceAccountKeyCreation --project={gcp_project} --effective --format='value(enforced)' 2>/dev/null)
+        echo "org_policy_disable_sa_key_creation=$audit"
+        gcloud services list --enabled --project={gcp_project} --format='value(config.name)' 2>/dev/null | head -30 | sed 's/^/enabled_api=/'
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true

@@ -1,0 +1,77 @@
+id: ad-rdp-hijack
+match:
+  goal_type: [post]
+  asset_type: [host]
+  prior_state:
+    - target-authorization-confirmed
+notes: "RDP session hijack readiness on authorized Windows host {host}. The recipe runs on the target transport, enumerates sessions with qwinsta/query and reports the local privilege context; it never runs tscon. Taking over session {session_id} and redirecting it to {console_session} requires SYSTEM or an equivalent right and forcibly disconnects the logged-on user, so the takeover is deferred to a planner decision that records the disconnect as irreversible. No credential handle, hash or ticket is read or printed, and every line is masked."
+vars:
+  - session_id
+  - console_session
+noise: 5
+entry: admin
+produces:
+  - foothold
+  - persistence
+reversible: false
+preconditions:
+  - target-authorization-confirmed
+  - windows-foothold
+  - system-or-console-right
+steps:
+  - tool: bash
+    params:
+      command: |
+        for b in bash qwinsta qwinsta.exe query query.exe tscon tscon.exe whoami; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v qwinsta >/dev/null 2>&1 && ! command -v qwinsta.exe >/dev/null 2>&1 && ! command -v query >/dev/null 2>&1 && ! command -v query.exe >/dev/null 2>&1; then
+          echo "skip=ad-rdp-hijack missing=session-enumeration"
+          exit 0
+        fi
+      guard_tools: "bash qwinsta qwinsta.exe query query.exe tscon tscon.exe whoami"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+    transport: target
+  - tool: bash
+    params:
+      command: |
+        mask_secret() {
+          sed -E 's/(\$krb5(tgs|asrep)\$)[^[:space:]]+/\1***masked***/g; s/([0-9A-Fa-f]{32,64})/***masked***/g; s/([Pp]assword[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1***masked***/g'
+        }
+        lookup=""
+        for c in qwinsta.exe qwinsta query.exe query; do
+          command -v "$c" >/dev/null 2>&1 && { lookup=$c; break; }
+        done
+        [ -n "$lookup" ] || { echo "session_tool=absent rdp_hijack=skipped"; exit 0; }
+        out=$(timeout 30 "$lookup" 2>&1)
+        printf '%s\n' "$out" | mask_secret | head -n 40
+        if command -v whoami.exe >/dev/null 2>&1 || command -v whoami >/dev/null 2>&1; then
+          whoami /priv 2>&1 | mask_secret | grep -iE 'SeTcbPrivilege|SeTakeOwnershipPrivilege|SeDebugPrivilege' | head -n 10
+        fi
+        if command -v tscon.exe >/dev/null 2>&1 || command -v tscon >/dev/null 2>&1; then
+          echo "tscon=present hijack=deferred"
+        else
+          echo "tscon=absent hijack=skipped"
+        fi
+        echo "session_enum=done max_attempts=1 delay_seconds=2"
+      max_attempts: 1
+      delay_seconds: 2
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: target
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the enumerated RDP sessions on {host} and decide whether taking over {session_id} and redirecting it to {console_session} is in scope. If yes, require the SYSTEM right first, record the forced disconnect/reboot as the inverse, run at most one `tscon {session_id} /dest:{console_session}`, and treat the session takeover as irreversible evidence. If no, record the session list and stop.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

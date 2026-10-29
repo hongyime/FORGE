@@ -1,0 +1,23 @@
+# Deterministic web follow-up: a confirmed finding on a web application changes
+# the next exploitation step. The rule mints one objective naming the targeted
+# web-attack-recipes advanced recipes instead of executing anything itself, so
+# the decision round spends no LLM call and no mutating recipe is dispatched
+# without the planner. It outranks the generic findings-followup-goal rule on an
+# app asset and never matches a service asset, leaving credential-reuse and
+# credential-first at their existing precedence.
+id: web-vuln-followup
+match:
+  goal_type: exploit
+  asset_type: app
+  prior_state: has_findings
+action:
+  goal: "Run the web-attack-recipes advanced follow-up against the confirmed web finding on the in-scope application: ssrf-oast-check for SSRF, ssti-xxe-deser-jwt-cors for SSTI/XXE/deserialization/JWT/CORS, and api-idor-bola for API object access; keep every run bounded and record only confirmed evidence"
+priority: 26
+noise: 3
+entry: none
+produces:
+  - data
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - has_findings

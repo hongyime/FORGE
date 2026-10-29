@@ -31,6 +31,9 @@ output and deliberately avoids repeating what they already cover:
 | `domain-surface-sweep` | vhost candidates → portal-path status → login-form fingerprint | ffuf `-rate 50 -maxtime 40`, curl `-m 15`, named paths only | N2 |
 | `sqli-check` | sqlmap over the parameters already recorded on the URL | first 2 parameters, level 1, risk 1, one thread, `--timeout 10`, no crawl/forms | N3 |
 | `default-cred-spray` | hydra http-post-form against a confirmed login portal | 8 fixed default pairs, `-t 1 -W 3 -c 3 -f`, lockout preflight, 240s cap | N4 |
+| `ssrf-oast-check` | SSRF with an interactsh correlation callback, including cloud metadata targets | 6 fixed parameters, one interaction, `-timeout 30`, curl `-m 15` | N3 |
+| `ssti-xxe-deser-jwt-cors` | nuclei tags, XXE correlation callback, fixed deserialization marker, argv-shaped `jwt_tool`, CORS headers | nuclei `-rl 20 -c 5 -timeout 10` in 150s, five requests, `jwt_tool -M at` in 60s | N4 |
+| `api-idor-bola` | OpenAPI/Swagger discovery, then capped IDOR/BOLA parameter probes | five spec paths, one spec, five parameters × two identifiers, curl `-m 15` | N3 |
 
 ### `domain-surface-sweep`
 
@@ -86,6 +89,41 @@ The three shipped recipes above plus these four ids are the pack's stable
 public surface. Adding an advanced recipe must keep the guard, timeout,
 handoff and metadata rules below.
 
+### `ssrf-oast-check`
+
+The recipe starts one `interactsh-client` session with `-json`, `-n 1` and a
+30-second cap, reads the generated correlation domain from the client log, and
+injects it into a fixed six-parameter list (`url`, `uri`, `dest`, `redirect`,
+`next`, `image`). Two cloud-metadata targets (`169.254.169.254` and the GCP
+metadata host) are sent through the same `url` parameter. Every request is
+capped at 15 seconds. `oast_callback=confirmed` is printed only when the
+interaction log holds a matching record; a missing callback prints
+`oast_callback=none` and is a negative fact, never a finding.
+
+### `ssti-xxe-deser-jwt-cors`
+
+One bounded nuclei run covers the `ssti`, `xxe`, `deserialization`, `jwt` and
+`cors` tags at `-rl 20 -c 5 -timeout 10` inside a 150-second cap and disables
+nuclei's own interactsh client. A second interactsh session supplies the XXE
+entity host so a blind callback is observable; the recipe sends one SSTI probe
+(`q`, `name`, `template` with `{{7*7}}`), one XXE entity probe and one fixed
+deserialization marker. `jwt_tool` runs from the `FORGE_JWT` environment token
+as a direct argv invocation (`-M at -t <url> -rh "Authorization: Bearer ..."`)
+with no shell interpolation of the token. Two CORS checks inspect
+`Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials`. Missing
+`FORGE_JWT` prints `jwt_skipped=no-token`; missing binaries print a clean skip.
+
+### `api-idor-bola`
+
+Discovery fetches one of five named spec paths (`/openapi.json`,
+`/swagger.json`, `/api-docs`, `/v3/api-docs`, `/swagger/v1/swagger.json`) and
+stops at the first 200 with a body. When `jq` is present the recipe reads at
+most 25 paths and uses the first path as the probe base; otherwise the recorded
+URL is the base. IDOR/BOLA probing then covers exactly five parameters (`id`,
+`user_id`, `account_id`, `tenant_id`, `object_id`) with two identifiers each
+and prints the status/length pair plus `verdict=length-diff` when a 200/200 pair
+differs in length. The delta is a candidate for the planner, not a finding.
+
 ## Dispatch
 
 `agent/rules/login-portal-found.yaml` matches an exploit goal on a service asset
@@ -95,6 +133,11 @@ field names. `domain-surface-sweep` and `sqli-check` are selected by their recip
 `match` state when the planner or a rule dispatches the pack. `sqli-check`
 requires a recorded query string and a confirmed finding is recorded only when
 sqlmap reports a recorded parameter injectable.
+
+`agent/rules/web-vuln-followup.yaml` matches an exploit goal on an `app` asset
+whose task already holds a confirmed finding. It mints one objective that names
+`ssrf-oast-check`, `ssti-xxe-deser-jwt-cors` and `api-idor-bola`; the decision
+round spends no LLM call, and the rule executes no recipe itself.
 
 ## Safety
 

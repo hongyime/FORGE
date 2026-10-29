@@ -1,0 +1,320 @@
+- id: aws-data-s3-object
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "S3 data-plane read on authorized {host}: lists buckets, prints ACL grant URIs and a bounded object listing (names only, first five) for each of the first five buckets. Object bodies are never fetched; content reads are planner-owned. No mutation and no secret is printed."
+  noise: 2
+  entry: low-priv-creds
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-s3-object missing=aws"; exit 0; }
+          echo "guard=aws-data-s3-object tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-s3-object missing=aws"; exit 0; }
+          buckets=$(timeout 20 env AWS_PAGER= aws s3api list-buckets --query 'Buckets[].Name' --output text 2>/dev/null | tr '\t' '\n' | head -5)
+          if [ -z "$buckets" ]; then echo "s3_buckets=none"; exit 0; fi
+          for b in $buckets; do
+            echo "bucket=$b"
+            timeout 15 env AWS_PAGER= aws s3api get-bucket-acl --bucket "$b" --query 'Grants[].Grantee.URI' --output text 2>/dev/null | head -3
+            timeout 15 env AWS_PAGER= aws s3 ls "s3://$b" --max-items 5 2>/dev/null | head -5
+          done
+      needs_llm: false
+      timeout_seconds: 180
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Use the bucket, ACL and object-name inventory from {host} to choose one bounded object read if the rules of engagement allow it. Fetch only named keys with a fixed byte range, never list the whole bucket, and keep object content out of the activity log.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-data-secrets
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "Secrets inventory on authorized {host}: lists Secrets Manager secret names and SSM parameter names only, never secret values, versions or decrypted content. A value read is planner-owned and masked. Read-only discovery; no mutation."
+  noise: 2
+  entry: low-priv-creds
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-secrets missing=aws"; exit 0; }
+          echo "guard=aws-data-secrets tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-secrets missing=aws"; exit 0; }
+          timeout 20 env AWS_PAGER= aws secretsmanager list-secrets --max-results 10 --query 'SecretList[].Name' --output text 2>/dev/null | sed 's/^/secret_name=/' | head -10
+          timeout 20 env AWS_PAGER= aws ssm describe-parameters --max-results 10 --query 'Parameters[].Name' --output text 2>/dev/null | sed 's/^/ssm_param=/' | head -10
+      needs_llm: false
+      timeout_seconds: 50
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether any secret or parameter name observed on {host} needs a value read. Read only the named value, keep it in the vault, and never print or log it. Names alone are safe to record as data findings.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-data-s3-public
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "Public S3 bucket exposure on authorized {host}, gated by allow_destructive_data_ops (default false). While the gate is off every step prints destructive_data=gated and exits before any AWS call. With the gate on the step records the private-restore inverse and applies a public-read ACL to the first discovered bucket. No secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  vars: [allow_destructive_data_ops]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=guard"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-s3-public missing=aws"; exit 0; }
+          echo "guard=aws-data-s3-public tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=apply"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-s3-public missing=aws"; exit 0; }
+          b=$(timeout 20 env AWS_PAGER= aws s3api list-buckets --query 'Buckets[0].Name' --output text 2>/dev/null)
+          if [ -z "$b" ] || [ "$b" = "None" ]; then echo "s3_bucket=none"; exit 0; fi
+          printf 'inverse_json={"action":"aws s3api put-bucket-acl --bucket %s --acl public-read","inverse":"aws s3api put-bucket-acl --bucket %s --acl private","target":"%s"}\n' "$b" "$b" "$b"
+          timeout 20 env AWS_PAGER= aws s3api put-bucket-acl --bucket "$b" --acl public-read 2>&1 | head -3
+          echo "s3_public_acl=applied bucket=$b"
+      needs_llm: false
+      timeout_seconds: 50
+      continue_on_error: true
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=verify"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-s3-public missing=aws"; exit 0; }
+          b=$(timeout 20 env AWS_PAGER= aws s3api list-buckets --query 'Buckets[0].Name' --output text 2>/dev/null)
+          if [ -z "$b" ] || [ "$b" = "None" ]; then echo "s3_bucket=none"; exit 0; fi
+          timeout 15 env AWS_PAGER= aws s3api get-bucket-acl --bucket "$b" --query 'Grants[?Grantee.URI==`http://acs.amazonaws.com/groups/global/AllUsers`].Permission' --output text 2>/dev/null | head -3
+          echo "s3_public_acl_verified bucket=$b"
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Confirm the public S3 grant on {host} is required by the rules of engagement, capture proof, and schedule the recorded private-ACL inverse for cleanup. The action is high-signal and must not be repeated on other buckets without a new decision.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-data-rds-snapshot-share
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "RDS snapshot public share on authorized {host}, gated by allow_destructive_data_ops (default false). Off: every step prints destructive_data=gated and makes no AWS call. On: records the remove-all inverse, shares the first manual snapshot with all accounts, and verifies the attribute. No secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  vars: [allow_destructive_data_ops]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=guard"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-rds-snapshot-share missing=aws"; exit 0; }
+          echo "guard=aws-data-rds-snapshot-share tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=apply"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-rds-snapshot-share missing=aws"; exit 0; }
+          snap=$(timeout 20 env AWS_PAGER= aws rds describe-db-snapshots --snapshot-type manual --max-records 20 --query 'DBSnapshots[0].DBSnapshotIdentifier' --output text 2>/dev/null)
+          if [ -z "$snap" ] || [ "$snap" = "None" ]; then echo "rds_snapshot=none"; exit 0; fi
+          printf 'inverse_json={"action":"aws rds modify-db-snapshot-attribute --db-snapshot-identifier %s --attribute-name restore --values-to-add all","inverse":"aws rds modify-db-snapshot-attribute --db-snapshot-identifier %s --attribute-name restore --values-to-remove all","target":"%s"}\n' "$snap" "$snap" "$snap"
+          timeout 20 env AWS_PAGER= aws rds modify-db-snapshot-attribute --db-snapshot-identifier "$snap" --attribute-name restore --values-to-add all 2>&1 | head -3
+          echo "rds_snapshot_shared=all snapshot=$snap"
+      needs_llm: false
+      timeout_seconds: 50
+      continue_on_error: true
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=verify"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-rds-snapshot-share missing=aws"; exit 0; }
+          snap=$(timeout 20 env AWS_PAGER= aws rds describe-db-snapshots --snapshot-type manual --max-records 20 --query 'DBSnapshots[0].DBSnapshotIdentifier' --output text 2>/dev/null)
+          if [ -z "$snap" ] || [ "$snap" = "None" ]; then echo "rds_snapshot=none"; exit 0; fi
+          timeout 15 env AWS_PAGER= aws rds describe-db-snapshot-attributes --db-snapshot-identifier "$snap" --query 'DBSnapshotAttributesResult.DBSnapshotAttributes[?AttributeName==`restore`].AttributeValues' --output text 2>/dev/null | head -3
+          echo "rds_snapshot_share_verified snapshot=$snap"
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Confirm the RDS snapshot share on {host} is authorized, capture proof, and schedule the recorded remove-all inverse before leaving the engagement. Do not share additional snapshots without a new decision.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-data-ebs-snapshot-share
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "EBS snapshot public share on authorized {host}, gated by allow_destructive_data_ops (default false). Off: every step prints destructive_data=gated and makes no AWS call. On: records the remove-all inverse, adds createVolumePermission group=all for the first self-owned snapshot, and verifies it. No secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  vars: [allow_destructive_data_ops]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=guard"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-ebs-snapshot-share missing=aws"; exit 0; }
+          echo "guard=aws-data-ebs-snapshot-share tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=apply"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-ebs-snapshot-share missing=aws"; exit 0; }
+          snap=$(timeout 20 env AWS_PAGER= aws ec2 describe-snapshots --owner-ids self --max-results 10 --query 'Snapshots[0].SnapshotId' --output text 2>/dev/null)
+          if [ -z "$snap" ] || [ "$snap" = "None" ]; then echo "ebs_snapshot=none"; exit 0; fi
+          printf 'inverse_json={"action":"aws ec2 modify-snapshot-attribute --snapshot-id %s --attribute createVolumePermission --operation-type add --group-names all","inverse":"aws ec2 modify-snapshot-attribute --snapshot-id %s --attribute createVolumePermission --operation-type remove --group-names all","target":"%s"}\n' "$snap" "$snap" "$snap"
+          timeout 20 env AWS_PAGER= aws ec2 modify-snapshot-attribute --snapshot-id "$snap" --attribute createVolumePermission --operation-type add --group-names all 2>&1 | head -3
+          echo "ebs_snapshot_shared=all snapshot=$snap"
+      needs_llm: false
+      timeout_seconds: 50
+      continue_on_error: true
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=verify"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-ebs-snapshot-share missing=aws"; exit 0; }
+          snap=$(timeout 20 env AWS_PAGER= aws ec2 describe-snapshots --owner-ids self --max-results 10 --query 'Snapshots[0].SnapshotId' --output text 2>/dev/null)
+          if [ -z "$snap" ] || [ "$snap" = "None" ]; then echo "ebs_snapshot=none"; exit 0; fi
+          timeout 15 env AWS_PAGER= aws ec2 describe-snapshot-attribute --snapshot-id "$snap" --attribute createVolumePermission --query 'CreateVolumePermissions[].Group' --output text 2>/dev/null | head -3
+          echo "ebs_snapshot_share_verified snapshot=$snap"
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Confirm the EBS snapshot share on {host} is authorized, capture proof, and schedule the recorded remove-all inverse. Do not share additional snapshots without a new decision.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-data-rds-public
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "RDS public-endpoint exposure on authorized {host}, gated by allow_destructive_data_ops (default false). Off: every step prints destructive_data=gated and makes no AWS call. On: records the no-publicly-accessible inverse, marks the first DB instance publicly accessible and verifies it. No secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  vars: [allow_destructive_data_ops]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=guard"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-rds-public missing=aws"; exit 0; }
+          echo "guard=aws-data-rds-public tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=apply"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-rds-public missing=aws"; exit 0; }
+          db=$(timeout 20 env AWS_PAGER= aws rds describe-db-instances --max-records 20 --query 'DBInstances[0].DBInstanceIdentifier' --output text 2>/dev/null)
+          if [ -z "$db" ] || [ "$db" = "None" ]; then echo "rds_instance=none"; exit 0; fi
+          printf 'inverse_json={"action":"aws rds modify-db-instance --db-instance-identifier %s --publicly-accessible --apply-immediately","inverse":"aws rds modify-db-instance --db-instance-identifier %s --no-publicly-accessible --apply-immediately","target":"%s"}\n' "$db" "$db" "$db"
+          timeout 30 env AWS_PAGER= aws rds modify-db-instance --db-instance-identifier "$db" --publicly-accessible --apply-immediately 2>&1 | head -3
+          echo "rds_public_endpoint=applied instance=$db"
+      needs_llm: false
+      timeout_seconds: 60
+      continue_on_error: true
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          gate="{allow_destructive_data_ops}"
+          if [ "$gate" != "true" ]; then echo "destructive_data=gated allow_destructive_data_ops=$gate step=verify"; exit 0; fi
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-data-rds-public missing=aws"; exit 0; }
+          db=$(timeout 20 env AWS_PAGER= aws rds describe-db-instances --max-records 20 --query 'DBInstances[0].DBInstanceIdentifier' --output text 2>/dev/null)
+          if [ -z "$db" ] || [ "$db" = "None" ]; then echo "rds_instance=none"; exit 0; fi
+          timeout 15 env AWS_PAGER= aws rds describe-db-instances --db-instance-identifier "$db" --query 'DBInstances[0].PubliclyAccessible' --output text 2>/dev/null | head -1
+          echo "rds_public_endpoint_verified instance=$db"
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Confirm the public RDS endpoint on {host} is required, capture proof, and schedule the recorded no-publicly-accessible inverse. Irreversible data exposure is a high-signal event; do not repeat it on other instances without a new decision.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

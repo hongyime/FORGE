@@ -1,0 +1,103 @@
+id: api-idor-bola
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, app, web, endpoint]
+  prior_state:
+    - target-authorization-confirmed
+    - has_url
+notes: "API surface and IDOR/BOLA probe for authorized {url}: discovery fetches one of five named spec paths and stops at the first 200 with a body. When jq is present the recipe keeps the first documented path as the probe base, then tests exactly five object-identifier parameters (id, user_id, account_id, tenant_id, object_id) with two fixed identifiers each. Only GET is used, every request has a 15-second cap, and verdict=length-diff marks a candidate for the planner, never confirmed access."
+steps:
+  - tool: bash
+    params:
+      command: |
+        missing=""
+        for b in curl jq; do
+          if command -v "$b" >/dev/null 2>&1; then echo "tool_$b=present"; else echo "tool_$b=absent"; missing=1; fi
+        done
+        if [ -n "$missing" ]; then echo 'api_idor_skipped=binary-absent'; fi
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+    transport: local
+  - tool: bash
+    params:
+      command: |
+        set -- '{url}' '{task_id}'
+        url="$1"
+        tid="$2"
+        if ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+          echo 'api_idor_skipped=binary-absent'
+          exit 0
+        fi
+        spec="/tmp/forge-openapi-$tid.json"
+        found=""
+        for p in /openapi.json /swagger.json /api-docs /v3/api-docs /swagger/v1/swagger.json; do
+          code=$(curl -sS -m 15 -o "$spec" -w '%{http_code}' "$url$p" 2>/dev/null || echo 000)
+          if [ "$code" = "200" ] && [ -s "$spec" ]; then
+            echo "api_spec=$p status=$code"
+            found="$p"
+            break
+          fi
+        done
+        if [ -z "$found" ]; then
+          echo 'api_idor_skipped=no-openapi'
+          rm -f "$spec"
+          exit 0
+        fi
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      command: |
+        set -- '{url}' '{task_id}'
+        url="$1"
+        tid="$2"
+        if ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+          echo 'api_idor_skipped=binary-absent'
+          exit 0
+        fi
+        spec="/tmp/forge-openapi-$tid.json"
+        if [ ! -s "$spec" ]; then
+          echo 'api_idor_skipped=no-openapi'
+          exit 0
+        fi
+        paths=$(jq -r '.paths | keys[]?' "$spec" 2>/dev/null | head -n 25)
+        first=$(printf '%s\n' "$paths" | head -n 1)
+        base="$url$first"
+        echo "idor_base=${first:-none}"
+        body="/tmp/forge-idor-$tid.body"
+        count=0
+        verdict="no-length-diff"
+        for p in id user_id account_id tenant_id object_id; do
+          count=$((count+1))
+          status1=$(curl -sS -m 15 -o "$body" -w '%{http_code}' "$base?$p=1" 2>/dev/null || echo 000)
+          len1=$(wc -c < "$body" 2>/dev/null || echo 0)
+          status2=$(curl -sS -m 15 -o "$body" -w '%{http_code}' "$base?$p=2" 2>/dev/null || echo 000)
+          len2=$(wc -c < "$body" 2>/dev/null || echo 0)
+          echo "idor_probe=$p id1_status=$status1 id1_bytes=$len1 id2_status=$status2 id2_bytes=$len2"
+          if [ "$status1" = "200" ] && [ "$status2" = "200" ] && [ "$len1" != "$len2" ]; then
+            verdict="length-diff"
+          fi
+        done
+        echo "idor_probed_params=$count"
+        echo "verdict=$verdict"
+        rm -f "$spec" "$body"
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Read the OpenAPI path and IDOR/BOLA probe results for {url}. A 200/200 length difference is a candidate only; confirm IDOR/BOLA with an authorized second identity and record the two responses, not the object data. Do not enumerate ids beyond the fixed 1/2 probes and do not use a non-GET method.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
+    transport: local
+noise: 3
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]

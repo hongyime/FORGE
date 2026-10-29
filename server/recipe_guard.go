@@ -4,13 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
-	"strconv"
 	"strings"
 
 	"forge/agent/recipes"
 	"forge/agent/rules"
-	"forge/config"
 	"forge/db"
 )
 
@@ -81,66 +78,20 @@ func (e *Engine) recordRecipeInverses(t *Task, rule rules.Rule, rec recipes.Reci
 	}
 }
 
-// recordRecipeTripwire turns a positive sandbox/decoy signal from a recipe run
-// into a tripwire fact and a halted asset, using the same persistence path as
-// record_fact's tripwire_suspect flag.
+// recordRecipeTripwire turns every positive OPSEC signal from a recipe run into
+// a tripwire fact and a halted asset, using the same persistence path as
+// record_fact's tripwire_suspect flag. Honeytoken, honeypot, sandbox and
+// too-clean markers all feed the one containment flow.
 func (e *Engine) recordRecipeTripwire(t *Task, rec recipes.Recipe, res recipes.Result, assets []*db.Asset) {
-	if e == nil || e.m == nil || e.m.pg == nil || t == nil || t.Store == nil {
-		return
-	}
-	signal := ""
-	for _, step := range res.Steps {
-		if strings.Contains(step.Output, "sandbox_detected=yes") {
-			signal = "sandbox_detected=yes"
-			break
-		}
-	}
-	if signal == "" {
+	signals := recipeOpsecSignals(res)
+	if len(signals) == 0 {
 		return
 	}
 	asset := tripwireAsset(assets)
 	if asset == nil {
 		return
 	}
-	taskID, err := strconv.ParseInt(t.ID, 10, 64)
-	if err != nil || taskID <= 0 {
-		return
-	}
-	reason := fmt.Sprintf("Sandbox/decoy signal during %s: %s", rec.ID, signal)
-	nodeID, err := t.Store.AddNode(db.KindFact, map[string]any{
-		"summary":          reason,
-		"kind":             "observation",
-		"tripwire_suspect": true,
-		"recipe_id":        rec.ID,
-	}, 5, "confirmed", "recipe", []int64{asset.ID})
-	if err != nil {
-		log.Printf("[recipe] task %s: record tripwire fact: %v", t.ID, err)
-	}
-	result, err := e.m.pg.RecordTripwireSuspect(db.TripwireSuspectRequest{
-		TaskID: taskID, AssetID: asset.ID, NodeID: nodeID, Reason: reason,
-		Config: db.TripwireConfig{SuspectThreshold: config.TripwireSuspectThreshold()},
-	})
-	if err != nil {
-		log.Printf("[recipe] task %s: tripwire asset %d: %v", t.ID, asset.ID, err)
-		return
-	}
-	meta, _ := json.Marshal(map[string]any{
-		"decision_source": "rule",
-		"recipe_id":       rec.ID,
-		"kind":            "tripwire",
-		"asset_id":        asset.ID,
-		"asset_state":     result.State,
-		"hits":            result.Hits,
-		"changed":         result.Changed,
-		"finding_id":      result.FindingID,
-		"signal":          signal,
-	})
-	e.emitActivity(t, db.Activity{
-		Worker:   "recipe",
-		Kind:     "tripwire",
-		Summary:  fmt.Sprintf("Sandbox signal in %s: asset %d now %s", rec.ID, asset.ID, result.State),
-		Metadata: meta,
-	})
+	e.containOpsecSignals(t, asset, rec.ID, signals)
 }
 
 // tripwireAsset picks the host-like asset the recipe ran against.

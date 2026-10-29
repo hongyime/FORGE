@@ -1,0 +1,234 @@
+- id: aws-privesc-passrole
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "AWS PassRole escalation chain on authorized {host}: discovers the caller user, attached policies, instance profiles and roles, then hands the write to the planner because each vector (RunInstances with an instance profile, Lambda create-function, ECS run-task, CloudFormation create-stack) creates account state. The handoff names the exact command and the terminate/delete inverse. Read-only discovery only; no secret is printed."
+  noise: 5
+  entry: low-priv-creds
+  produces: [creds]
+  reversible: false
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-passrole missing=aws"; exit 0; }
+          echo "guard=aws-privesc-passrole tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-passrole missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws iam get-user --query 'User.UserName' --output text 2>/dev/null | sed 's/^/caller_user=/'
+          timeout 15 env AWS_PAGER= aws iam list-attached-user-policies --query 'AttachedPolicies[].PolicyName' --output text 2>/dev/null | sed 's/^/attached_policy=/'
+          timeout 15 env AWS_PAGER= aws iam list-instance-profiles --max-items 10 --query 'InstanceProfiles[].InstanceProfileName' --output text 2>/dev/null | sed 's/^/instance_profile=/'
+          timeout 15 env AWS_PAGER= aws iam list-roles --max-items 10 --query 'Roles[].RoleName' --output text 2>/dev/null | sed 's/^/role=/'
+      needs_llm: false
+      timeout_seconds: 60
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If iam:PassRole plus one launch permission is allowed for the discovered principal on {host}, run the smallest vector: ec2 run-instances with the discovered instance profile, lambda create-function with a role, ecs run-task, or cloudformation create-stack. Record the terminate-instances/delete-function/delete-stack inverse before the write, keep the launch to one resource, and never print role credentials.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-privesc-policy-version
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "iam:CreatePolicyVersion escalation on authorized {host}: lists local customer policies and the caller identity, then hands off creating a new default version that grants the caller full action. The inverse (set the previous default version, then delete the injected version) is recorded before the write. Discovery only; no secret is printed."
+  noise: 5
+  entry: low-priv-creds
+  produces: [creds]
+  reversible: false
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-policy-version missing=aws"; exit 0; }
+          echo "guard=aws-privesc-policy-version tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-policy-version missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws iam get-user --query 'User.UserName' --output text 2>/dev/null | sed 's/^/caller_user=/'
+          timeout 15 env AWS_PAGER= aws iam list-policies --scope Local --max-items 10 --query 'Policies[].PolicyName' --output text 2>/dev/null | sed 's/^/local_policy=/'
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If iam:CreatePolicyVersion is allowed for a discovered local policy on {host}, save the current default version, create a version that grants the needed action with --set-as-default, and record the inverse (set-default-version back to the saved version, then delete-policy-version). One policy only; no secret is printed.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-privesc-attach-policy
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "iam:AttachUserPolicy / PutUserPolicy escalation on authorized {host}: lists the caller user, attached policies and local customer policies, then hands off attaching the chosen policy. The inverse is detach-user-policy or the saved inline policy document. Discovery only; no secret is printed."
+  noise: 5
+  entry: low-priv-creds
+  produces: [creds]
+  reversible: false
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-attach-policy missing=aws"; exit 0; }
+          echo "guard=aws-privesc-attach-policy tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-attach-policy missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws iam get-user --query 'User.UserName' --output text 2>/dev/null | sed 's/^/caller_user=/'
+          timeout 15 env AWS_PAGER= aws iam list-attached-user-policies --query 'AttachedPolicies[].PolicyName' --output text 2>/dev/null | sed 's/^/attached_policy=/'
+          timeout 15 env AWS_PAGER= aws iam list-policies --scope Local --max-items 10 --query 'Policies[].PolicyName' --output text 2>/dev/null | sed 's/^/local_policy=/'
+      needs_llm: false
+      timeout_seconds: 50
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If iam:AttachUserPolicy or iam:PutUserPolicy is allowed for the caller on {host}, attach the single least-privilege policy that unlocks the next phase and record the inverse (detach-user-policy, or restore the saved inline document). No policy is modified by this recipe.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-privesc-create-key
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "iam:CreateAccessKey / CreateLoginProfile escalation on authorized {host}: discovers the caller user and how many access keys already exist, then hands off creating one new key or a login profile. The new secret is captured straight into the credential vault and only a masked hint is printed; the inverse delete-access-key / delete-login-profile is recorded first."
+  noise: 5
+  entry: low-priv-creds
+  produces: [creds]
+  reversible: false
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-create-key missing=aws"; exit 0; }
+          echo "guard=aws-privesc-create-key tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-create-key missing=aws"; exit 0; }
+          user=$(timeout 15 env AWS_PAGER= aws iam get-user --query 'User.UserName' --output text 2>/dev/null)
+          if [ -z "$user" ] || [ "$user" = "None" ]; then echo "caller_user=none"; exit 0; fi
+          echo "caller_user=$user"
+          count=$(timeout 15 env AWS_PAGER= aws iam list-access-keys --user-name "$user" --query 'AccessKeyMetadata[].AccessKeyId' --output text 2>/dev/null | wc -w)
+          echo "access_key_count=$count"
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If iam:CreateAccessKey or iam:CreateLoginProfile is allowed for the caller on {host}, create exactly one credential, capture the secret directly into the vault (print only a masked hint), and record the inverse delete-access-key / delete-login-profile before the write. Do not print the secret access key.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-privesc-assume-role
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "Assume-role chain discovery on authorized {host}: lists roles and their trust relationships, then hands off assuming the most privileged reachable role and repeating the check from the new identity. The chain is planner-owned because each hop is a logged STS event; session expiry is the natural inverse. Discovery only; no secret is printed."
+  noise: 5
+  entry: low-priv-creds
+  produces: [creds]
+  reversible: false
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-assume-role missing=aws"; exit 0; }
+          echo "guard=aws-privesc-assume-role tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-assume-role missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws iam get-user --query 'User.Arn' --output text 2>/dev/null | sed 's/^/caller_arn=/'
+          timeout 15 env AWS_PAGER= aws iam list-roles --max-items 10 --query 'Roles[].RoleName' --output text 2>/dev/null | sed 's/^/role=/'
+          timeout 15 env AWS_PAGER= aws iam list-roles --max-items 1 --query 'Roles[0].Arn' --output text 2>/dev/null | sed 's/^/role_arn=/'
+      needs_llm: false
+      timeout_seconds: 50
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Walk the role chain visible from the caller on {host} one hop at a time with sts assume-role, re-running capability discovery after each hop and stopping at the first role that unlocks the objective. Sessions expire on their own; record each hop so the chain is auditable.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-privesc-trust-backdoor
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "Trust-policy backdoor discovery on authorized {host}: lists roles and their trust relationships so the planner can decide whether iam:UpdateAssumeRolePolicy is available. Modifying a trust policy is high-signal and the inverse must be the saved original document, so the write is planner-owned. Discovery only; no secret is printed."
+  noise: 5
+  entry: low-priv-creds
+  produces: [creds]
+  reversible: false
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-trust-backdoor missing=aws"; exit 0; }
+          echo "guard=aws-privesc-trust-backdoor tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-privesc-trust-backdoor missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws iam list-roles --max-items 10 --query 'Roles[].[RoleName,Arn]' --output text 2>/dev/null | sed 's/^/role=/'
+          timeout 15 env AWS_PAGER= aws iam get-role --role-name forge-role --query 'Role.AssumeRolePolicyDocument' --output json 2>/dev/null | head -c 2000
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If iam:UpdateAssumeRolePolicy is allowed on a discovered role on {host}, save the original trust policy to the task vault, add the single attacker-controlled principal, and record the restore inverse before the write. Revert immediately after the objective is met; this action is single-event alert noise.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

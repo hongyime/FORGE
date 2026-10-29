@@ -21,3 +21,14 @@ Invocation model:
   AWSPEAS stage with a note; it never fails the whole tool run.
 - Do not edit these files in place. Re-copy from the reference corpus if upstream
   changes and record the new provenance here.
+
+## GCP addition (ticket 17, 2026-10-30)
+
+- Copied: `GCPPEASS.py`, `src/gcp/{client,definitions}.py`,
+  `src/sensitive_permissions/gcp.py`, and
+  `src/CloudPEASS/risk_rules/gcp.yaml` from the same read-only corpus.
+- `GCPPEASS.py` is run as a separate Python process by
+  `server/cloudenum_gcp_capabilities.go`; it is never imported or compiled into
+  the Go binary. `requirements.txt` already lists `google-auth`, the only
+  dependency the vendored GCP modules add.
+- No GCP credential, access token or service-account key is ever stored here.

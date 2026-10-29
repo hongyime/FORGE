@@ -1,0 +1,68 @@
+id: cleanup-undo
+match:
+  goal_type: post
+  prior_state:
+    - cleanup-pending
+vars:
+  - cleanup_undo_script
+notes: "Reverse-order cleanup on authorized {host} before task end: runs the engine-rendered {cleanup_undo_script}, which executes every recorded inverse action from last to first (auditd/systemd-journald/rsyslog, iptables telemetry drops, Defender exclusion and service, cloud logging switches) and follows each undo with a verification probe; then performs the silent exit by deleting this task's forge payload artifacts, stopping forge sessions/processes and proving no forge listener or process remains. Logs are preserved unless allow_log_tampering is true. No LLM calls."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "cleanup_start=ok task={task_id} order=reverse"
+        os="$(uname -s 2>/dev/null | tr 'A-Z' 'a-z')"
+        echo "cleanup_os=${os:-unknown}"
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        {cleanup_undo_script}
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        os="$(uname -s 2>/dev/null | tr 'A-Z' 'a-z')"
+        removed=0
+        case "$os" in
+          linux*)
+            for pat in 'forge[-]shell' 'forge[-]agent' 'forge[_]session'; do
+              if pkill -f "$pat" >/dev/null 2>&1; then removed=$((removed+1)); fi
+            done
+            rm -rf /tmp/forge-*{task_id}* /tmp/forge-{task_id}* 2>/dev/null || true
+            rm -f "$HOME"/.ssh/forge-* 2>/dev/null || true
+            remaining="$(pgrep -f 'forge[-]shell|forge[-]agent|forge[_]session' 2>/dev/null | wc -l)"
+            listeners="$(ss -ltnp 2>/dev/null | grep -E 'forge[-]_?|/(payload|shell)( |$)' | wc -l)"
+            unscoped="$(ls -d /tmp/forge-* 2>/dev/null | wc -l)"
+            echo "cleanup_sessions_removed=$removed"
+            echo "cleanup_forge_processes=$remaining"
+            echo "cleanup_forge_listeners=$listeners"
+            echo "cleanup_unscoped_payload_paths=$unscoped"
+            if [ "$remaining" -ne 0 ] || [ "$listeners" -ne 0 ]; then
+              echo "cleanup_exit=residual processes=$remaining listeners=$listeners"
+              exit 1
+            fi
+            ;;
+          *)
+            echo "cleanup_sessions=skipped os=${os:-unknown}"
+            ;;
+        esac
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null || true)"
+        if [ -n "$ps" ]; then
+          "$ps" -NoProfile -NonInteractive -Command '
+          Get-Process | Where-Object { $_.ProcessName -match "^(forge|payload)" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:TEMP "forge*") -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Output "cleanup_windows_payloads=removed"
+          ' >/dev/null 2>&1 || true
+        fi
+        echo "cleanup_exit=ok"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: false

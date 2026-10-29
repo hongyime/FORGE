@@ -6,15 +6,26 @@ import (
 	"testing"
 )
 
-// TestSeededRecipesUseDefaultMeta proves the shipped recipes need no metadata
-// keys: every field omitted from their YAML gets the documented default.
+// TestSeededRecipesUseDefaultMeta proves the shipped recipes rely on the
+// documented metadata defaults. Capability packs that declare scheduling
+// metadata on purpose are covered by their own pack tests instead.
 func TestSeededRecipesUseDefaultMeta(t *testing.T) {
 	catalog, err := Scan(filepath.Join(repoRoot(t), "skills"))
 	if err != nil {
 		t.Fatalf("Scan seeded skills: %v", err)
 	}
+	declaresMeta := map[string]bool{
+		"cloud-recipes-aws":      true,
+		"cloud-recipes-gcp":      true,
+		"lateral-recipes-ad":     true,
+		"service-attack-recipes": true,
+		"web-attack-recipes":     true,
+	}
 	total := 0
 	for skill, set := range catalog {
+		if declaresMeta[skill] {
+			continue
+		}
 		for _, r := range set.Recipes() {
 			total++
 			if r.Noise != 3 {

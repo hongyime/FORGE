@@ -981,6 +981,7 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		log.Printf("[planner] task %s objective met: %s", t.ID, reason)
 		e.emitActivity(t, db.Activity{Worker: "system", Kind: "decision",
 			Summary: "objective satisfied: " + reason})
+		e.runCleanupForTask(ectx, t, cleanupReasonObjectiveMet)
 		if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 			log.Printf("[planner] task %s objective status update failed: %v", t.ID, err)
 		}
@@ -1010,6 +1011,8 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		return
 	}
 	if budgetBlocked {
+		// Budget exhaustion stops LLM escalation only; the task is not ending, so
+		// no cleanup runs here.
 		return // planner skipped; deterministic work above already had its chance
 	}
 	e.recordDecision(t, planDecision{Source: "llm"})
@@ -1026,6 +1029,7 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		log.Printf("[planner] task %s planner error: %v", t.ID, err)
 	case met:
 		log.Printf("[planner] task %s goal met: %s", t.ID, reason)
+		e.runCleanupForTask(ectx, t, cleanupReasonObjectiveMet)
 		if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 			log.Printf("[planner] task %s status update failed: %v", t.ID, err)
 		}

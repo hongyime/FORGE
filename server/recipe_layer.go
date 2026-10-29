@@ -142,6 +142,12 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 	defer cleanup()
 	vars := recipeVars(t, rule, assets)
 	vars["allow_log_tampering"] = config.AllowLogTampering()
+	if recipeDeclaresVar(rec, cleanupUndoScriptVar) {
+		vars[cleanupUndoScriptVar] = e.cleanupUndoScriptFor(t)
+	}
+	if recipeDeclaresVar(rec, "allow_destructive_data_ops") {
+		vars["allow_destructive_data_ops"] = config.AllowDestructiveDataOps()
+	}
 	if recipeDeclaresVar(rec, "cloud_tamper_command") {
 		vars["cloud_tamper_command"] = CloudTamperScript(logTamperingGate())
 	}
@@ -159,6 +165,7 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 		e.recordRecipeInverses(t, rule, rec, step)
 	}
 	e.recordRecipeTripwire(t, rec, res, assets)
+	e.recordCleanupResidual(t, rec, res)
 	e.recordMonitorObservation(t, rec, res.Steps)
 	status := "completed"
 	var intentID int64
