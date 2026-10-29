@@ -43,34 +43,24 @@ func (s *Server) taskEvidenceFile(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, full)
 }
 
-// resolveEvidenceFile turns a manifest-relative path into an absolute path and
-// refuses anything that escapes the task directory. Absolute paths, drive
-// letters, backslashes and ".." segments are all rejected before the join so the
-// guard does not rely on the platform's path handling alone.
+// resolveEvidenceFile turns a manifest-relative path into an absolute path inside
+// the task directory. It keeps the evidence rule that backslashes, absolute paths,
+// empty/"."/".." segments are refused, and confined additionally stops an escaping
+// symlink.
 func resolveEvidenceFile(root, rel string) (string, error) {
 	if rel == "" {
 		return "", fmt.Errorf("path is required")
-	}
-	if strings.ContainsAny(rel, "\\\x00") || strings.HasPrefix(rel, "/") || filepath.IsAbs(rel) {
-		return "", fmt.Errorf("invalid evidence path")
 	}
 	for _, part := range strings.Split(rel, "/") {
 		if part == "" || part == "." || part == ".." {
 			return "", fmt.Errorf("invalid evidence path")
 		}
 	}
-	absRoot, err := filepath.Abs(root)
+	abs, err := confined(root, rel, nil)
 	if err != nil {
 		return "", fmt.Errorf("invalid evidence path")
 	}
-	absFull, err := filepath.Abs(filepath.Join(absRoot, filepath.FromSlash(rel)))
-	if err != nil {
-		return "", fmt.Errorf("invalid evidence path")
-	}
-	if absFull != absRoot && !strings.HasPrefix(absFull, absRoot+string(os.PathSeparator)) {
-		return "", fmt.Errorf("invalid evidence path")
-	}
-	return absFull, nil
+	return abs, nil
 }
 
 func contentTypeByExt(ext string) string {

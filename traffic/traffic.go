@@ -1615,7 +1615,22 @@ func pathWithin(root, candidate string) bool {
 		return false
 	}
 	relative, err := filepath.Rel(rootAbs, candidateAbs)
-	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return false
+	}
+	// filepath.Rel settles the lexical boundary; os.Root then refuses a path that
+	// resolves outside root through a symlink. The server helper is package-local
+	// and traffic cannot import server (server imports traffic), hence the local
+	// resolve.
+	r, err := os.OpenRoot(rootAbs)
+	if err != nil {
+		return false
+	}
+	defer r.Close() //nolint:errcheck
+	if _, err := r.Stat(filepath.ToSlash(relative)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	return true
 }
 
 // Rollback discards the staged deletion, leaving the traffic store untouched.

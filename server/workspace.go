@@ -39,14 +39,12 @@ const (
 )
 
 // wsResolve maps a user-supplied relative path to an absolute path INSIDE the work
-// dir. It returns ok=false if the path would escape the root. filepath.Clean on a
-// rooted copy collapses any ".." so nothing can climb above the root.
+// dir. It returns ok=false if the path would escape the root. The leading-slash
+// trim keeps the workspace's historical "absolute-looking means workspace-relative"
+// rule; confined then neutralises ".." and refuses escaping symlinks via os.Root.
 func (s *Server) wsResolve(rel string) (string, bool) {
-	base := filepath.Clean(s.m.dir)
-	rel = strings.TrimPrefix(strings.TrimSpace(rel), "/")
-	clean := filepath.Clean("/" + rel) // e.g. "/a/../../etc" → "/etc" (still rooted at "/")
-	abs := filepath.Clean(filepath.Join(base, clean))
-	if abs != base && !strings.HasPrefix(abs, base+string(os.PathSeparator)) {
+	abs, err := confined(s.m.dir, strings.TrimPrefix(strings.TrimSpace(rel), "/"), nil)
+	if err != nil {
 		return "", false
 	}
 	return abs, true

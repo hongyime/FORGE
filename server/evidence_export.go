@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -52,7 +53,8 @@ var (
 
 type evidenceZipFile struct {
 	name string
-	path string
+	root string
+	rel  string
 }
 
 func (s *Server) taskEvidenceManifest(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +105,7 @@ func (s *Server) taskEvidenceExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, f := range files {
-		if err := addZipFile(zw, f.name, f.path); err != nil {
+		if err := addZipFile(zw, f); err != nil {
 			return
 		}
 	}
@@ -128,19 +130,21 @@ func (s *Server) scanEvidence(t *Task) (evidenceManifest, []evidenceZipFile, err
 	evidenceCacheMu.Unlock()
 	next := make(map[string]evidenceCacheEntry, len(prev))
 	var files []evidenceZipFile
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := rootWalk(root, func(rel string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
+			return nil
+		}
+		// A symlink is dropped instead of followed; reopening it through os.Root at
+		// ZIP time would refuse an escape anyway, and hashing must not read it.
+		if d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		info, err := d.Info()
 		if err != nil {
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return nil
-		}
 		name := filepath.ToSlash(rel)
+		path := filepath.Join(root, filepath.FromSlash(name))
 		entry := evidenceCacheEntry{size: info.Size(), mtime: info.ModTime().UnixNano()}
 		if old, ok := prev[name]; ok && old.size == entry.size && old.mtime == entry.mtime {
 			entry.sha = old.sha
@@ -154,7 +158,7 @@ func (s *Server) scanEvidence(t *Task) (evidenceManifest, []evidenceZipFile, err
 		next[name] = entry
 		man.Files = append(man.Files, evidenceFile{Path: name, Size: entry.size, SHA256: entry.sha})
 		man.TotalBytes += entry.size
-		files = append(files, evidenceZipFile{name: "files/" + name, path: path})
+		files = append(files, evidenceZipFile{name: "files/" + name, root: root, rel: name})
 		return nil
 	})
 	evidenceCacheMu.Lock()
@@ -198,13 +202,13 @@ func writeZipBytes(zw *zip.Writer, name string, data []byte) error {
 	return err
 }
 
-func addZipFile(zw *zip.Writer, name, path string) error {
-	src, err := os.Open(path)
+func addZipFile(zw *zip.Writer, f evidenceZipFile) error {
+	src, err := rootOpen(f.root, f.rel)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
-	dst, err := zw.Create(name)
+	dst, err := zw.Create(f.name)
 	if err != nil {
 		return err
 	}
