@@ -1,7 +1,8 @@
 // Package bus is FORGE's minimal RESP client. It speaks just enough of the
 // Redis protocol for the distributed task queue and adds no dependency beyond
 // the standard library. Every reply and command is size-bounded, every call
-// honors its context, and connection errors never echo the connection URL.
+// honors its context, and the dial URL is parsed once and never echoed in
+// errors.
 package bus
 
 import (

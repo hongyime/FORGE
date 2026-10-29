@@ -1,6 +1,6 @@
-// Command forge runs the FORGE backend: the dual SQLite graph stores,
-// the event-driven exploration engine, and the JSON HTTP API consumed by the
-// shadcn/ui frontend.
+// Command forge runs the FORGE backend: the PostgreSQL-backed asset and
+// exploration graph stores, the event-driven exploration engine, and the JSON
+// HTTP API consumed by the shadcn/ui frontend.
 package main
 
 import (
