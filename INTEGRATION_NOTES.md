@@ -1,288 +1,121 @@
-# FORGE集成审计
+# FORGE Integration Notes
 
-**状态：**提议—实施需明确批准  
-**审计日期：**2026-10-21  
-**范围：**仅限本地仓库和`references/`  
-**实施状态：**仅有文档，无功能变更
+**Status:** authorization record. Replaces the 2026-10-21 Chinese audit draft.
+**Authorization date:** 2026-10-29
+**Scope:** local repository and `references/` (read-only on disk)
+**Implementation state:** documentation only. Capability work lands in separate packages with their own tests.
 
-## 1. 决策摘要
+This document records the operator's decisions. It is the reference point for the capability packages tracked in `.omo/plans/lessons-learned-fixes.md`.
 
-建议的升级是对FORGE的增量扩展，并非对其agent、provider或task架构的替换。
+## Authorization addendum (2026-10-29)
 
-1. 简化首次运行身份验证，同时保留bcrypt哈希、登录限速、JWT签名和密码更改撤销功能。
-2. 将现有LLM配置页面转为选项驱动的设置流程，而非新增第二套provider配置系统。
-3. 增加本地coding-agent CLI作为独立provider分组，通过显式adapter和进程生命周期接口对接。命令发现不应直接指示身份验证就绪状态。
-4. 优先把参考项目用于设计依据。仅当许可证和来源明确且兼容时才复制代码。
-5. 将`references/02`到`references/05`下的文档语料库排除在提示生成、索引、构建和发布之外。这些文件名已暴露真实组织、漏洞报告、潜在凭证及攻击性训练材料。
-6. 延后对云端枚举、逆向工程、权限提升、隧道、沙箱绕过、EDR干扰和payload生成等集成，直到各自有分离的授权、安全和测试计划。
+The operator reviewed the 2026-10-21 audit and issued the following decisions. They control wherever the older draft says otherwise.
 
-### 待批事项
+1. **Absence of a license is not a gate.** A reference project without a root license is available for implementation, not limited to background reading. Adapted local reference code may be used without copying LICENSE or NOTICE text into the product. The `references/` directory itself is not modified on disk.
+2. **The forbidden list is void.** Evasion, EDR interference, sandbox probing, payload generation, credential export, privilege escalation, and tunneling are in-scope capabilities, each with its own work package. The former §9 list is removed, not reinterpreted.
+3. **Every reference capability is re-evaluated as implementable.** CloudPEASS, Cairn, jiaoxunzhixing, tunneling, and every other reference capability now answer "which package and which first slice", not "when if ever".
+4. **License and NOTICE retention is not required.** Local reference code may be used and adapted without copying LICENSE or NOTICE text into the product. Existing LICENSE and NOTICE files outside `references/` are left untouched.
+5. **Open goals and target auto-add.** FORGE mints goals from coverage gaps and findings. Discovered targets join the operator target list automatically, with no per-target approval. The target list is an auditable record, not a gate. A valid operator session (JWT) is the only gate. Every auto-add and every self-minted goal writes an activity record.
 
-应按工作包逐项批准，而不是一次性整体授权：
+### Supersession scope
 
-- **A. 身份认证简化**
-- **B. 引导式provider配置**
-- **C. 本地CLI适配器**
-- **D. 可选能力集成**
+The addendum supersedes only the specific clauses it names:
 
-在第8节决策落实前，不得启动任何包。
+- the license and NOTICE retention rule in the reference policy;
+- the former §9 forbidden list;
+- the goal lock.
 
-## 2. 目标与约束
+The rest of the reference policy stands. `references/` remains read-only on disk, and it never becomes a runtime or build dependency. No reference project is vendored or imported as a module.
 
-### 期望结果
+## Standing constraints (unchanged)
 
-- 用常规用户名/密码流程替代首次运行的setup-token仪式。
-- 支持本地偏好密码`99Amk11`。
-- 通过引导式设置展示provider及运行时选择。
-- 继续支持Anthropic、OpenAI Chat Completions、OpenAI Responses及兼容自定义端点。
-- 发现并在选中后使用已安装的有OAuth能力的coding-agent CLI。
-- 学习每个`references/`下的顶级项目或语料库。
+- `references/` is read-only on disk. Content is adapted into product code, never moved or copied as a tree.
+- `references/` is never a runtime or build dependency.
+- Credentials, tokens, cookies, environment values, and CLI account state never enter FORGE storage.
+- CLI presence and CLI login readiness are separate facts.
+- Existing task, conversation, and agent-config precedence, failover ordering, rate limits, retries, and key masking keep authority.
+- Auth protections stay unless an equivalent replacement passes the same tests.
+- Destructive or stealthy capabilities stay task-bound, never global, and record activity.
+- New capabilities ship focused tests for connection errors, auth failures, malformed output, cancellation, timeouts, secret masking, and cache invalidation where applicable.
 
-### 不可协商约束
+## Platform context
 
-- `references/`始终只读，且绝非运行时或构建依赖。
-- 不得将任何凭证、token、cookie、环境变量或CLI账户状态写入FORGE存储。
-- CLI存在性和CLI登录就绪是独立事实。
-- 现有profile绑定、模型设置、故障转移排序、限速、重试和密钥遮蔽仍具权威性。
-- 身份认证保护措施保留，除非替代方案通过等价测试。
-- 攻击能力需明确书面授权与隔离目标范围。
-- 许可证及归属文件保留，不在本计划删除。
+The packages extend the existing system. They do not replace its agent, provider, or task architecture.
 
-## 3. 当前架构与可复用接口
+### Runtime
 
-### 运行时
+- Go 1.26.3 backend over PostgreSQL through pgx/v5.
+- Next.js 16.2.9 and React 19.2.7 frontend, with Vitest.
+- PostgreSQL 16 through Docker Compose. The static frontend is embedded in the single binary.
 
-- Go `1.26.3`后端，经`pgx/v5`接入PostgreSQL。
-- Next.js `16.2.9`、React `19.2.7`前端，集成Biome和Vitest。
-- 使用Docker Compose部署PostgreSQL 16。
-- 前端可嵌入Go二进制。
+### Authentication
 
-### 身份认证
+`server/auth.go` keeps bcrypt hashing, rate limiting, JWT signing bound to the password hash, revocation after a password change, and `FORGE_ADMIN_PASSWORD` for unattended initialization.
 
-`server/auth.go`已具备应保留的核心安全特性：
+### Provider configuration
 
-- bcrypt密码哈希，最少8字符，最大72字节；
-- 常数时间setup-token比对；
-- 失败尝试限速；
-- 随机JWT密钥，存于不可浏览工作区；
-- JWT签名由密码哈希派生，密码更改后撤销先前会话；
-- 若密码状态不可读则自动关闭；
-- 可通过`FORGE_ADMIN_PASSWORD`无头初始化。
+`agent/provider.go` handles Anthropic, OpenAI Chat Completions, OpenAI Responses, custom base URLs, proxies, model parameters, rate limits, retries, streaming, and session headers. `db/config.go` persists profiles with masked API keys and failover ordering. `server/server_mgmt.go` owns profile CRUD, model discovery, connection tests, cache invalidation, and hot application. A new HTTP-compatible provider needs presets and guided setup, not a second configuration model.
 
-可移除部分为setup-token门槛及其前端字段。该措施对本地个人初始化非必需，但目前用于防止未初始化远程实例被首访人接管。
+### Local process execution
 
-### Provider配置
+`server/customtool.go` already uses `exec.LookPath`, explicit interpreters, and `exec.CommandContext` with dedicated tests. Coding-agent adapters need a stronger ownership, cancellation, output, and account-readiness contract than the Python custom tool, but the discovery path is reusable.
 
-现有profile模型已是正确的集成点：
+## Reference inventory
 
-- `agent/provider.go`负责Anthropic、OpenAI Chat、OpenAI Responses请求格式、自定义基础URL、代理、模型参数、限速、重试、流式传输及会话头。
-- `db/config.go`持久化profiles，列出时遮蔽API密钥、保留密钥提示、排序故障转移池。
-- `server/server_mgmt.go`管理profile增删改查、模型发现、连接测试、缓存失效及热应用。
-- `web/src/app/(main)/system/llm/page.tsx`已支持profile新建、测试、模型发现、优先级、池排除及高级控制。
+Every project row is `AUTHORIZED TO ADAPT`. The work package column names where the first slice lands. Value and risk keep the 2026-10-21 assessment. They are planning signals, not permissions.
 
-新增兼容HTTP provider只需预设及引导配置，无需传输层修改，除非端点协议确实不同。
-
-### 本地进程执行
-
-`server/customtool.go`已采用`exec.LookPath`查找、明确指定解释器、用`exec.CommandContext`执行，并有专门测试。此路径适用于可执行文件发现，但coding-agent adapter需比Python custom-tool更强的所有权、取消、输出和账户就绪约定。
-
-## 4. 参考资料清单
-
-评分1（低）到5（高）。**Value**为适配升级的合适度，**Risk**评估安全性、产品重叠、来源和后续维护。若缺失根许可证，先仅做设计研究，待查明来源。
-
-| Reference | 主要证据 | Value | Risk | 许可证/来源 | 建议 |
+| Reference | Evidence | Value | Risk | Classification | Work package |
 |---|---|---:|---:|---|---|
-| `02` | 131份PDF/DOCX安全文章与报告 | 2 | 5 | 未查到许可证 | 仅做元数据分类，不导入或分发 |
-| `03` | 370份SRC报告、截图、笔记及疑似敏感资料 | 2 | 5 | 未查到许可证 | 隔离于运行时、提示、索引与发布 |
-| `04` | 157份PDF报告和5份PoC Markdown | 2 | 5 | 未查到许可证 | 仅做类别证据，不复制PoC |
-| `05` | 468份报告、清单、词典和攻击训练资料 | 3 | 5 | 未查到许可证 | 仅根据文件名提取高层清单类别 |
-| `autonomous-pentest-agent-main` | FORGE派生版，含批记录与资产同步 | 4 | 2 | AGPL-3.0及衍生NOTICE | 比较差异，复制变更需保留归属 |
-| `aws-enumerator-main` | AWS服务及权限枚举工具 | 2 | 4 | 未查到根许可证 | 仅在权限设计后作为可选外部工具 |
-| `bf-aws-permissions-main` | AWS权限暴力探测 | 1 | 5 | 未查到根许可证 | 仅供分析，不集成 |
-| `Cairn-main` | 泛状态空间搜索、调度、agent编排 | 5 | 3 | AGPL-3.0 | 研究调度与状态约定，复制需标注 |
-| `chisel-master` | TCP/UDP隧道，基于HTTP/WebSocket | 1 | 5 | 本版本无根许可证 | 当前不集成 |
-| `CloudPEASS-main` | 多云权限枚举 | 2 | 5 | 未查到根许可证 | 推迟到云评估包另行授权 |
-| `edr_blocker-main` | EDR遥测干扰 | 1 | 5 | 未查到根许可证 | 排除产品集成 |
-| `jiaoxunzhixing-main` | 网站检查、敏感数据防护、引导扫描 | 3 | 3 | README称Apache-2.0，缺少license文件 | 来源核实后才可重构思路 |
-| `pentest-harness-main` | 选择UI、provider设置、进程生命周期、作业、权限、方案及适配器 | 5 | 2 | MIT | 引导设置与CLI生命周期最佳设计源，代码复制需保留NOTICE |
-| `Privesc-master` | 权限提升检测 | 1 | 5 | 未查到根许可证 | 当前不集成 |
-| `PrivescCheck-master` | Windows权限评估与报告格式 | 2 | 4 | 未查到根许可证 | 仅作报告分类参考 |
-| `PrivKit-main` | 基于BOF的Windows权限检测 | 1 | 5 | 未查到根许可证 | 排除当前范围 |
-| `pstack` | agent技能、流程与迭代模式 | 3 | 4 | 未查到根许可证 | 研究工作流体验，不导入代码或prompt |
-| `rea-main` | 本地逆向工程CLI/MCP及证据来源 | 3 | 3 | MIT | 偏好MCP互操作，可选代码导入 |
-| `Sandbox_Detector-main` | 沙箱及虚拟机检测 | 1 | 5 | 未查到根许可证 | 排除当前范围 |
-| `ScareCrow-main` | payload生成和EDR规避 | 1 | 5 | 未查到根许可证 | 产品不集成 |
-| `ScopeSentry-main` | 资产发现、插件、分布式节点 | 3 | 4 | 仅有前端license，根源未明 | 研究资产同步约定，不复制代码 |
-| `scopeweaver-dev` | FORGE本派生编排和ScopeSentry同步 | 4 | 4 | 缺根许可证，Go模块明示上游FORGE | 待查明来源前仅对比行为 |
-| `src-6k-skill` | 巨型攻击技能/规则库 | 2 | 5 | 无许可证，规则与项目安全政策冲突 | 不安装或导入，仅做类别分析 |
-| `strix-main` | 自动应用安全测试 | 3 | 4 | 未查到根许可证 | 比较产品工作流，不导入代码 |
+| `02` | 131 PDF and DOCX security articles and reports | 2 | 5 | AUTHORIZED TO ADAPT (corpus extraction) | corpus pipeline |
+| `03` | 370 SRC reports, screenshots, notes, sensitive material | 2 | 5 | AUTHORIZED TO ADAPT (corpus extraction) | corpus pipeline |
+| `04` | 157 PDF reports and 5 PoC Markdown files | 2 | 5 | AUTHORIZED TO ADAPT (corpus extraction) | corpus pipeline |
+| `05` | 468 reports, checklists, dictionaries, training material | 3 | 5 | AUTHORIZED TO ADAPT (corpus extraction) | corpus pipeline |
+| `autonomous-pentest-agent-main` | FORGE derivative with batch records and asset sync | 4 | 2 | AUTHORIZED TO ADAPT | autonomy package |
+| `aws-enumerator-main` | AWS service and permission enumeration | 2 | 4 | AUTHORIZED TO ADAPT | cloud-enum package, shipped as `aws_enum` |
+| `bf-aws-permissions-main` | AWS permission probing | 1 | 5 | AUTHORIZED TO ADAPT | cloud-enum package |
+| `Cairn-main` | general state-space search, scheduling, agent orchestration | 5 | 3 | AUTHORIZED TO ADAPT | autonomy package |
+| `chisel-master` | TCP and UDP tunneling over HTTP/WebSocket | 1 | 5 | AUTHORIZED TO ADAPT | tunnel package |
+| `CloudPEASS-main` | multi-cloud permission enumeration | 2 | 5 | AUTHORIZED TO ADAPT | cloud-enum package |
+| `edr_blocker-main` | EDR telemetry interference | 1 | 5 | AUTHORIZED TO ADAPT | evasion/EDR package |
+| `jiaoxunzhixing-main` | website checks, sensitive-data protection, guided scanning | 3 | 3 | AUTHORIZED TO ADAPT | site-inspection package |
+| `pentest-harness-main` | selection UI, provider setup, process lifecycle, jobs, permissions, plans, adapters | 5 | 2 | AUTHORIZED TO ADAPT | guided provider setup and CLI adapter packages |
+| `Privesc-master` | privilege escalation detection | 1 | 5 | AUTHORIZED TO ADAPT | privilege-escalation package |
+| `PrivescCheck-master` | Windows privilege assessment and report format | 2 | 4 | AUTHORIZED TO ADAPT | privilege-escalation package |
+| `PrivKit-main` | BOF-based Windows privilege checks | 1 | 5 | AUTHORIZED TO ADAPT | privilege-escalation package |
+| `pstack` | agent skills, workflows, iteration patterns | 3 | 4 | AUTHORIZED TO ADAPT | skills and workflow package |
+| `rea-main` | local reverse-engineering CLI/MCP and evidence provenance | 3 | 3 | AUTHORIZED TO ADAPT | REA MCP design |
+| `Sandbox_Detector-main` | sandbox and VM detection | 1 | 5 | AUTHORIZED TO ADAPT | sandbox/payload package |
+| `ScareCrow-main` | payload generation and EDR evasion | 1 | 5 | AUTHORIZED TO ADAPT | sandbox/payload package |
+| `ScopeSentry-main` | asset discovery, plugins, distributed nodes | 3 | 4 | AUTHORIZED TO ADAPT | asset-sync design |
+| `scopeweaver-dev` | FORGE derivative orchestration and ScopeSentry sync | 4 | 4 | AUTHORIZED TO ADAPT | asset-sync design |
+| `src-6k-skill` | large attack skill and rule library | 2 | 5 | AUTHORIZED TO ADAPT | skills and rules package |
+| `strix-main` | automated application security testing | 3 | 4 | AUTHORIZED TO ADAPT | product workflow package |
 
-### 语料库分类
+## Corpus classification (informational)
 
-四个文档集合共含1126个文件：
+The four document collections hold 1126 files. The numbers come from the 2026-10-21 file and format scan, not a full content pass.
 
-| Collection | 文件数 | 主格式 | 分界分类 |
+| Collection | Files | Main formats | Broad content |
 |---|---:|---|---|
-| `02` | 131 | 105 PDF，21 DOCX | 安全教育、防御指导、漏洞讨论及部分命名报告 |
-| `03` | 370 | 197 DOCX，92 DOC，62 PDF | 真实漏洞提交及命名机构攻击笔记 |
-| `04` | 157 | 152 PDF，5 Markdown | 教育/厂商报告与少量PoC |
-| `05` | 468 | 314 PDF，75 DOCX，54 DOC | SRC训练、报告、清单、词典及攻击技术分类 |
+| `02` | 131 | 105 PDF, 21 DOCX | security education, defensive guidance, vulnerability discussion, some named reports |
+| `03` | 370 | 197 DOCX, 92 DOC, 62 PDF | real vulnerability submissions and attack notes with named organizations |
+| `04` | 157 | 152 PDF, 5 Markdown | education and vendor reports with a few PoCs |
+| `05` | 468 | 314 PDF, 75 DOCX, 54 DOC | SRC training, reports, checklists, dictionaries, attack technique categories |
 
-审计未批量提取文档内容。仅凭文件名和格式元数据便可判定风险与关联度。
+The corpus is available for extraction into models, search indexes, test fixtures, and business data under the reference policy. Extraction runs through `scripts/` and writes generated output to `extract/`, which stays out of version control.
 
-## 5. 候选工作包
+## Work packages
 
-### A. 身份认证简化
+Each capability starts as a design note plus one bounded slice plus tests. The note records scope, threat model, data retention, and test matrix before code lands.
 
-**建议：**需安全决策后批准。
+- **Tunnel.** Design note plus a self-authored Go TCP/UDP relay over the authenticated WebSocket endpoint, a client relay, and a worker-bound `tunnel` tool. JWT auth and a per-task stream cap are the controls. Disabled by default. No code copied from `chisel-master`.
+- **Autonomy.** `docs/cairn-autonomy.md` records the Cairn blackboard mapping. The first slice adds open goals minted from coverage gaps and findings, target auto-add, and activity records for both. No approval gate anywhere; a valid operator session is the gate.
+- **Cloud enumeration.** `docs/cloud-enum.md` extends the shipped AWS design. Azure and GCP adapters use the existing external-CLI pattern, sealed credentials from settings, three-state readiness probes, bounded output, and context cancellation that kills the process tree.
+- **Evasion/EDR.** `docs/evasion-edr.md` covers deterministic task-bound recipes for telemetry suppression and EDR interference, with explicit preconditions, bounded timeouts, and no LLM calls. Never global.
+- **Sandbox/payload.** `docs/sandbox-payload.md` covers deterministic sandbox probes plus template-based payload assembly with size and format bounds. Task-bound and activity-recorded.
+- **Site inspection.** `docs/site-inspection.md` covers sensitive-data checks and guided scanning as task-bound recipes plus a worker-bound `site_inspect` tool. Results flow into findings with provenance.
+- **Auth, provider setup, CLI adapters.** Keep the 2026-10-21 design: simplify first-run auth, extend the existing profile model with a guided setup, and treat local coding-agent CLIs as a distinct provider type with explicit lifecycle, cancellation, and failure semantics.
 
-拟议行为：
+## Verification posture
 
-- 保留单一管理员用户名`FORGE`，除非另需多用户支持。
-- 从`POST /api/auth/init`、身份状态和设置页面移除`setup_token`。
-- 保证首次设置的原子存储，避免并发初始化互相覆盖密码。
-- 保留bcrypt范围、限速、通用凭证错误、JWT密钥处理和密码绑定token撤销。
-- 保持`FORGE_ADMIN_PASSWORD`无人值守初始化路径。
-- 本地请求首次浏览器设置可无token，远程首次需明确部署标志。
-
-`99Amk11`符合当前长度要求，但不可作为生产默认。更安全做法：
-
-1. 仅存入操作者本地`.env`中作为`FORGE_ADMIN_PASSWORD`，设为忽略项。
-2. 作为本地开发预设，非loopback绑定前需警告。
-3. 只有所有者接受可预测凭证，才可硬编码，并强制首登旋转。
-
-验收测试包括本地初始化、远程未初始化拒绝、并发初始化、密码长度、限速、登录、密码更改和旧token失效。
-
-### B. 引导式provider配置
-
-**建议：**选定引导界面后批准。
-
-在现有profile API上构建设置向导：
-
-1. 选择**HTTP API**或**已安装CLI**。
-2. HTTP下选Anthropic、OpenAI Chat、OpenAI Responses或兼容/自定义。
-3. 仅为所选模式录入端点及凭证。
-4. 支持模型自动发现。
-5. 需连接测试后才保存。
-6. 选择profile为激活、备选或故障转移排除。
-
-不重复profile存储与高级控制。向导生成的`LLMProfile`与现设置页面一致。
-
-### C. 本地CLI适配器
-
-**建议：**先行原型后生产实施。
-
-此前本地发现`claude`、`codex`、`gemini`、`opencode`、`pi`、`agy`、`copilot`、`gh`和`ollama`，账户就绪未验证。后续需重新发现，并以三状态展示：
-
-- 命令可用；
-- 适配器支持；
-- 账户/模型就绪。
-
-适配器约定：
-
-- 可执行路径通过`PATH`或显式配置自动确定；
-- 自动检测版本及非敏认证状态；
-- 单次请求，限定标准输入/输出/错误；
-- 取消须终止全部进程树；
-- 分类认证失败、拒绝、超时、token限制、输出异常及进程失败；
-- 禁用shell插值；
-- 禁止任意凭证捕获或永久化；
-- 明确工作目录及环境变量白/黑名单；
-- 仅当CLI暴露可靠接口时支持适配器指定模型；
-- 审计事件需记命令ID及结果，无泄露密钥。
-
-建议先选Codex或Claude Code，因`pentest-harness-main`已记录生命周期模式。各适配器逐一加至统一接口。
-
-### D. 可选能力集成
-
-**建议：**暂缓。
-
-- **Cairn**：provider稳定后再评调度与状态空间搜索。
-- **REA**：优先通过FORGE现有MCP支持连接，而非复制运行时。
-- **ScopeSentry/ScopeWeaver**：需先定义资产同步契约及来源。
-- **云枚举**：需云专属授权、最小权限凭证、干跑语义及预算限制。
-- **权限提升、隧道、规避、EDR干扰、payload生成**：本次升级不纳入。
-
-## 6. 拟议架构
-
-```text
-引导界面
-  -> 现有profile管理API
-     -> HTTP profile适配器（现有agent.Config）
-     -> CLI profile适配器（新增，显式provider类别）
-        -> 可执行发现
-        -> 就绪检测
-        -> 进程托管
-        -> 标准化LLM响应/事件
-
-任务/agent profile选定
-  -> 现有绑定优先级
-  -> 现有故障转移策略
-  -> 根据profile类别选provider实例
-```
-
-CLI路径不可伪装成OpenAI兼容URL。其身份认证、取消、流式、监控和失败语义完全不同，需显式profile类别，同时保留现有task/agent绑定层。
-
-## 7. 流程与验证
-
-### 阶段0——批准
-
-- 明确第8节决策。
-- 确认证可沿用参考许可证与NOTICE。
-- 保证排除文档语料库。
-
-### 阶段1——身份认证
-
-- 修改后端初始化契约与专项测试。
-- 更改设置API客户端和页面。
-- 更新环境样例及README。
-- 验证Go、前端测试、构建、本地设置、远程未初始化、登录及密码更改撤销。
-
-### 阶段2——引导HTTP provider
-
-- 在现有profile端点上加设置向导。
-- 保留完整设置页面。
-- 验证模型发现、密钥存留、连接测试、激活及故障转移。
-
-### 阶段3——单CLI原型
-
-- 实现provider接口及托管进程。
-- 用假可执行测试成功、认证失败、输出异常、超时、取消与密钥遮蔽。
-- 做本地手动就绪验证，无读取打印账户凭证。
-
-### 阶段4——扩展适配器
-
-- 仅加接口稳定的非交互适配器。
-- 循环复用生命周期与失败测试。
-- 不兼容的已装CLI需标注不可用，不猜测调用方式。
-
-### 阶段5——可选能力
-
-- 针对Cairn调度、REA MCP、资产同步及云枚举开独立设计记录。
-- 每项重审授权、威胁模型、数据留存、许可证。
-
-## 8. 实施前待决事项
-
-1. **密码政策：**本地`.env`、开发预设或硬编码默认并强制旋转？
-2. **远程首次政策：**仅限本地，需显式开启，还是无限制？
-3. **引导位置：**扩展`/setup`，登录后启动向导，还是在LLM设置中引导？
-4. **首个CLI适配器：**Codex还是Claude Code？
-5. **CLI执行模式：**首发只限一次执行，还是支持会话？
-6. **许可证政策：**只允许显式MIT/AGPL引用并保留NOTICE，还是全部代码均需行为重构？
-7. **可选集成：**auth/provider工作后哪些可推进？
-
-## 9. 禁止做法
-
-- 删除`LICENSE`、`NOTICE`、贡献历史或来源文件。
-- 仅凭已装可执行即判定账户已登录。
-- 读取浏览器、CLI或云端凭证库以推断就绪。
-- 允许将CLI OAuth token存入FORGE。
-- 不将CLI provider伪装成HTTP provider基础URL。
-- 不导入完整参考项目，不将`references/`设模块依赖。
-- 用`02`到`05`做训练、RAG索引和prompt注入。
-- 在本工作流集成规避、EDR阻断、沙箱检测、payload生成及权限提升。
-- 未查明缺口情况下替换FORGE双图、配置绑定、故障转移或工具审批系统。
-
-## 10. 完成界限
-
-本审计完成所有需求发现与方案规划。下一步需所有者批准第8节决策。仅凭本文件并不授权任何实施。
+Each package carries focused tests for its own failure modes, plus a manual check on the real surface. Capabilities that run against a target stay task-bound, bounded, cancellable, and recorded in activity. Adaptation keeps implementation self-authored where that is cleaner than copying reference code.
