@@ -158,6 +158,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		_ = as.AddAutoScope(taskID, kind, scopeDomain, "", scopeIP)
 		_, _ = as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake")
 		if start {
+			s.enqueueCreatedTask(r.Context(), t)
 			s.launchTask(t, desc+" "+goal, false)
 		}
 		created++

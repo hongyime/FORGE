@@ -1,7 +1,10 @@
 package server
 
 import (
+	"context"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"forge/server/distributed"
@@ -20,6 +23,22 @@ func (s *Server) distributedProducer() (*distributed.Coordinator, string) {
 	s.distMu.Lock()
 	defer s.distMu.Unlock()
 	return s.distCoord, s.distRole
+}
+
+// enqueueCreatedTask pushes a bootstrap job for a task this node just created.
+// Worker nodes have no producer and keep their local-only creation behavior.
+func (s *Server) enqueueCreatedTask(ctx context.Context, t *Task) {
+	coord, role := s.distributedProducer()
+	if coord == nil || role == string(distributed.RoleWorker) || t == nil {
+		return
+	}
+	id, err := strconv.ParseInt(t.ID, 10, 64)
+	if err != nil || id <= 0 {
+		return
+	}
+	if err := coord.Enqueue(ctx, distributed.Job{ID: id, Mode: distributed.ModeBootstrap}); err != nil {
+		log.Printf("[distributed] bootstrap enqueue for task %s failed: %v", t.ID, err)
+	}
 }
 
 // distributedEnqueue is the HTTP producer for the shared task queue.
