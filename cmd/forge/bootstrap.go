@@ -19,8 +19,8 @@ import (
 )
 
 type bootOptions struct {
-	DryRun, SkipWeb, SkipBuild, NoStart bool
-	Addr, Proxy                         string
+	DryRun, SkipWeb, SkipBuild, NoStart, Verbose bool
+	Addr, Proxy                                  string
 }
 
 type bootStep struct {
@@ -298,12 +298,18 @@ func runBootPlan(ctx context.Context, root string, opts bootOptions, stages []bo
 			fmt.Fprintf(env.stdout, "stage %s: skipped (%s)\n", st.ID, st.SkipReason)
 			continue
 		}
+		if opts.Verbose {
+			fmt.Fprintf(env.stdout, "stage %s: %s\n", st.ID, st.Name)
+		}
 		for _, step := range st.Steps {
 			if step.Skipped {
 				if st.ID == "preflight" {
 					return fmt.Errorf("%s: %s", st.ID, step.SkipReason)
 				}
 				continue
+			}
+			if opts.Verbose {
+				fmt.Fprintf(env.stdout, "  step: %s\n", step.Desc)
 			}
 			if len(step.Argv) > 0 && strings.HasPrefix(step.Argv[0], "action:") {
 				if err := bootRunAction(ctx, root, step, env); err != nil {
@@ -404,6 +410,7 @@ func runBootstrap(args []string) int {
 	skipWeb := fs.Bool("skip-web", false, "skip building the web UI")
 	skipBuild := fs.Bool("skip-build", false, "skip building the server binary")
 	noStart := fs.Bool("no-start", false, "do not start the server after building")
+	verbose := fs.Bool("verbose", false, "log each stage as it starts")
 	addr := fs.String("addr", "127.0.0.1:8787", "HTTP listen address passed to forge")
 	proxy := fs.String("proxy", "127.0.0.1:8788", "traffic proxy address passed to forge")
 	if err := fs.Parse(args); err != nil {
@@ -415,6 +422,7 @@ func runBootstrap(args []string) int {
 		SkipWeb:   *skipWeb,
 		SkipBuild: *skipBuild,
 		NoStart:   *noStart,
+		Verbose:   *verbose,
 		Addr:      *addr,
 		Proxy:     *proxy,
 	}

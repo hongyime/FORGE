@@ -210,6 +210,40 @@ func TestBootstrapAcceptsConfigFileDatabase(t *testing.T) {
 	}
 }
 
+func TestBootstrapVerboseLogsStagesAndSteps(t *testing.T) {
+	clearBootDBEnv(t)
+	root := seedBootRoot(t)
+	cfg := []byte(`{"database":{"host":"127.0.0.1","user":"forge","dbname":"forge"}}`)
+	if err := os.WriteFile(filepath.Join(root, "config.json"), cfg, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := &bootRecorder{}
+	env := newFakeBootEnv(rec, nil)
+	var out bytes.Buffer
+	env.stdout = &out
+
+	opts := bootOptions{Verbose: true, NoStart: true, Addr: "127.0.0.1:8787", Proxy: "127.0.0.1:8788"}
+	stages := buildBootPlan(root, opts, env)
+	if err := runBootPlan(context.Background(), root, opts, stages, env); err != nil {
+		t.Fatalf("runBootPlan: %v", err)
+	}
+	for _, want := range []string{"stage preflight:", "stage web:", "  step: "} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("verbose output missing %q:\n%s", want, out.String())
+		}
+	}
+
+	out.Reset()
+	opts.Verbose = false
+	stages = buildBootPlan(root, opts, env)
+	if err := runBootPlan(context.Background(), root, opts, stages, env); err != nil {
+		t.Fatalf("runBootPlan: %v", err)
+	}
+	if strings.Contains(out.String(), "  step: ") || strings.Contains(out.String(), "stage web:") {
+		t.Fatalf("non-verbose output leaked verbose lines:\n%s", out.String())
+	}
+}
+
 func TestBootstrapSkips(t *testing.T) {
 	t.Setenv("FORGE_PG_DSN", "")
 	root := seedBootRoot(t)
