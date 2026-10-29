@@ -125,6 +125,10 @@ RUN python3 -m venv /opt/pentest-venv \
     && apt-get purge -y build-essential python3-dev libssl-dev libffi-dev \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/* /root/.cache
+# Kali's /etc/profile rebuilds PATH for login shells (sh -lc / bash -l), dropping
+# the ENV entries above; re-append the venv and gcloud bins for that surface.
+RUN printf '%s\n' 'export PATH="/opt/pentest-venv/bin:/opt/google-cloud-sdk/bin:$PATH"' > /etc/profile.d/forge-path.sh \
+    && chmod 0644 /etc/profile.d/forge-path.sh
 # Script-only upstream tools: no PyPI release (cloud_enum) or no package metadata
 # (jwt_tool), so vendor the pinned tags and expose the expected command names.
 RUN git clone --depth 1 --branch 0.9 https://github.com/initstring/cloud_enum /opt/cloud_enum \
