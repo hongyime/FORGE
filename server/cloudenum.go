@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"runtime"
@@ -20,9 +21,10 @@ import (
 // 二进制(600+ Get/List/Describe API,不含写入)。FORGE 以 host 工具方式把它包成
 // `aws_enum`,遵循与 Phase 3 CLI 工作包相同的进程纪律:exec.LookPath 发现、参数数组
 // 禁 shell、有界 stdout/stderr、ctx 取消 kills 进程树、env 严格白名单(不转发任何
-// FORGE 机密)。凭证由拥有者在系统设置中提供,只在启动子进程时一次性注入;FORGE 存储
-// 只保留密钥(且从不回显/落日志)。三态就绪:可执行存在(present)→ 适配器支持
-// (supported)→ 凭证已配置(ready)。
+// FORGE 机密)。Credentials are supplied by the owner in system settings and are
+// injected into the child process env only when it is started; at rest they are
+// encrypted with AES-256-GCM (key in data/vault.key) and are never echoed to logs
+// or model records. 三态就绪:可执行存在(present)→ 适配器支持(supported)→ 凭证已配置(ready)。
 
 // 设置键:云枚举 AWS 凭证(JSON,含 access_key_id / secret_access_key / region /
 // session_token)与可选的二进制路径覆盖。凭证只在子进程 env 白名单里注入,绝不
@@ -178,20 +180,42 @@ func makeCloudEnumProbe(exeFound, credsReady bool) cloudEnumProbeResult {
 	return res
 }
 
-// awsCreds 读取操作者配置的 AWS 凭证。ok=false 表示未配置或不完整。
-func (s *Server) awsCreds() (awsCreds, bool) {
-	v, ok, _ := s.m.pg.GetSetting(settingAWSCreds)
+// awsCreds 读取操作者配置的 AWS 凭证。ok=false 表示未配置或不完整。A legacy
+// plaintext row is re-saved sealed in this same call; decryption or key failures
+// are returned (not folded into "unset") so the operator sees the real cause.
+func (s *Server) awsCreds() (awsCreds, bool, error) {
+	v, ok, err := s.m.pg.GetSetting(settingAWSCreds)
+	if err != nil {
+		return awsCreds{}, false, fmt.Errorf("setting %s: %w", settingAWSCreds, err)
+	}
 	if !ok || strings.TrimSpace(v) == "" {
-		return awsCreds{}, false
+		return awsCreds{}, false, nil
+	}
+	plain := v
+	switch {
+	case strings.HasPrefix(v, sealedValuePrefix):
+		plain, err = s.openSetting(settingAWSCreds, v)
+		if err != nil {
+			return awsCreds{}, false, err
+		}
+	case json.Valid([]byte(v)):
+		sealed, err := s.sealSetting(settingAWSCreds, v)
+		if err != nil {
+			return awsCreds{}, false, err
+		}
+		if err := s.m.pg.SetSetting(settingAWSCreds, sealed); err != nil {
+			return awsCreds{}, false, fmt.Errorf("setting %s: migrate plaintext: %w", settingAWSCreds, err)
+		}
+		log.Printf("[cloud-enum] setting %s was stored in plaintext; migrated to encrypted at rest", settingAWSCreds)
 	}
 	var c awsCreds
-	if err := json.Unmarshal([]byte(v), &c); err != nil {
-		return awsCreds{}, false
+	if err := json.Unmarshal([]byte(plain), &c); err != nil {
+		return awsCreds{}, false, nil
 	}
 	if strings.TrimSpace(c.AccessKeyID) == "" || strings.TrimSpace(c.SecretAccessKey) == "" {
-		return awsCreds{}, false
+		return awsCreds{}, false, nil
 	}
-	return c, true
+	return c, true, nil
 }
 
 // cloudEnumExe 解析 aws-enumerator 二进制:显式路径覆盖 > PATH 查找。
@@ -212,9 +236,12 @@ func (s *Server) runCloudEnum(ctx context.Context, services, speed string) (stri
 	if err != nil {
 		return "", fmt.Errorf("aws-enumerator unavailable: %w", err)
 	}
-	creds, ok := s.awsCreds()
+	creds, ok, err := s.awsCreds()
+	if err != nil {
+		return "", err
+	}
 	if !ok {
-		return "", fmt.Errorf("AWS credentials not configured; set aws_enum_creds in system settings (keys stay server-side, only hints are shown)")
+		return "", fmt.Errorf("AWS credentials not configured; set aws_enum_creds in system settings (credentials are encrypted at rest; only hints are shown)")
 	}
 	services = strings.TrimSpace(services)
 	if services == "" {
@@ -236,14 +263,17 @@ func (s *Server) runCloudEnum(ctx context.Context, services, speed string) (stri
 // cloudEnumProbe 报告 aws-enumerator 的三态就绪(present/supported/ready)。
 func (s *Server) cloudEnumProbe() cloudEnumProbeResult {
 	_, err := s.cloudEnumExe()
-	_, credsReady := s.awsCreds()
+	_, credsReady, credsErr := s.awsCreds()
+	if credsErr != nil {
+		log.Printf("[cloud-enum] %v", credsErr)
+	}
 	return makeCloudEnumProbe(err == nil, credsReady)
 }
 
 // cloudEnumTool 返回 `aws_enum` 内置工具(host 工具,经 tools 表按 agent 绑定)。
 func (s *Server) cloudEnumTool() actool.CoreTool {
 	return wrTool("aws_enum",
-		"枚举目标 AWS 账号的云资源(只读 Get/List/Describe API,600+ 调用,不执行写入)。先在系统设置中配置 AWS 凭证(access_key_id / secret_access_key / region,可选 session_token)——凭证仅存服务器端、只显示提示,绝不进入本工具的参数或日志。结果以 JSON 落盘于工作区;把关键结论用 record_fact / report_finding 记入探索图并标注 provenance=aws-enumerator。services 传逗号分隔服务名(如 iam,s3,sts,ec2)或 all;speed 控制并发节奏(slow/normal/fast,默认 normal)。",
+		"枚举目标 AWS 账号的云资源(只读 Get/List/Describe API,600+ 调用,不执行写入)。Configure AWS credentials (access_key_id / secret_access_key / region, optional session_token) in system settings first — they are encrypted at rest on the server (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs.结果以 JSON 落盘于工作区;把关键结论用 record_fact / report_finding 记入探索图并标注 provenance=aws-enumerator。services 传逗号分隔服务名(如 iam,s3,sts,ec2)或 all;speed 控制并发节奏(slow/normal/fast,默认 normal)。",
 		objSchema(map[string]any{
 			"services": strParam("逗号分隔的 AWS 服务名(如 iam,s3,sts,ec2)或 all"),
 			"speed":    map[string]any{"type": "string", "enum": []string{"slow", "normal", "fast"}, "description": "枚举速度(默认 normal)"},

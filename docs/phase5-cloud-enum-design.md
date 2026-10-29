@@ -15,7 +15,7 @@
 ## 3. 集成设计
 
 - 外部工具包装,遵循与 Phase 3 CLI 工作包相同的进程纪律(`server/customtool.go` 先例):`exec.LookPath` 发现、`exec.CommandContext`、参数数组禁 shell、有界 stdout/stderr、ctx 取消 kills 进程树、env 严格白名单。
-- 云凭证:由拥有者在设置中提供,启动时一次性注入子进程 env;FORGE 存储只保留密钥提示,凭证绝不进入 agent 工具面或 llmrec。
+- 云凭证:由拥有者在设置中提供,启动时一次性注入子进程 env;at rest they are encrypted with AES-256-GCM (key in `data/vault.key`, mode 0600), only hints are shown, and credentials never enter the agent tool surface or llmrec.
 - 运行模式:按拥有者授权范围生成扫描参数(无干跑门、无速率上限参数封顶);结果 JSON 走 FORGE evidence 管道,并提炼为 fact/finding(provenance=aws-enumerator)。
 
 ## 4. 威胁模型
