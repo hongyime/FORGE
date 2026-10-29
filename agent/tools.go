@@ -137,7 +137,7 @@ type EnrichTrigger interface {
 	ProbeTLS(taskID int64, host string)
 	ProbeASN(taskID int64, ip string)
 	ProbeRegistrar(taskID int64, domain string)
-	EnqueueTarget(kind, target string)
+	EnqueueTarget(taskID int64, kind, target string)
 }
 
 // WriteCounts breaks down what a worker persisted this run, by node kind, so the
@@ -1521,6 +1521,10 @@ type goalItem struct {
 // origin 取 t.worker(缺省 system):goals 拆解器写入的记 "goals"、主 agent 运行时记
 // "human"。唤醒 planner 由 setGoals 在整批写完后统一做(见下),这里只负责落库。
 func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
+	return t.addOneGoalMeta(it, nil, "")
+}
+
+func (t *ToolSet) addOneGoalMeta(it goalItem, extra map[string]any, origin string) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
 		return 0, fmt.Errorf("text 不能为空")
@@ -1529,7 +1533,12 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	if vc := strings.TrimSpace(it.VulnClass); vc != "" {
 		payload["vulnclass"] = vc
 	}
-	origin := t.worker
+	for k, v := range extra {
+		payload[k] = v
+	}
+	if origin == "" {
+		origin = t.worker
+	}
 	if origin == "" {
 		origin = "system"
 	}
@@ -1541,6 +1550,76 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 		_ = t.ts.Link(of, db.RelSpawns, id) // goals descend from the task root (origin fact)
 	}
 	return id, nil
+}
+
+// proposeGoal lets the planner mint an open goal from a coverage gap or a
+// confirmed finding inside the task scope, with a decision_source audit stamp.
+func (t *ToolSet) proposeGoal() actool.CoreTool {
+	return t.writeExpTool("propose_goal",
+		"Propose a new open goal when a confirmed finding or an uncovered area inside this task's scope justifies a new independently verifiable objective. Goals are results to achieve, not attack steps. The proposal is recorded with decision_source=planner for audit; it is not an approval request and does not block. Prefer one clear goal; duplicates of existing goal text are skipped.",
+		obj(map[string]any{
+			"goals":     map[string]any{"type": "array", "description": "Optional batch of goals. Each item: text (required) + vulnclass (optional).", "items": map[string]any{"type": "object"}},
+			"text":      str("[single] one independently verifiable goal"),
+			"vulnclass": str("[single] vulnerability class when known, e.g. SQLi/IDOR"),
+			"reason":    str("why this goal follows from a finding/coverage gap (recorded in activity)"),
+		}),
+		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+			var a struct {
+				Goals []goalItem `json:"goals"`
+				goalItem
+				Reason string `json:"reason"`
+			}
+			_ = json.Unmarshal(in, &a)
+			items := a.Goals
+			if len(items) == 0 {
+				items = []goalItem{a.goalItem}
+			}
+			existing := map[string]bool{}
+			if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil {
+				for _, n := range goals {
+					var p struct {
+						Text string `json:"text"`
+					}
+					if n != nil && json.Unmarshal(n.Payload, &p) == nil {
+						existing[strings.ToLower(strings.TrimSpace(p.Text))] = true
+					}
+				}
+			}
+			ids := make([]int64, len(items))
+			errs := map[string]string{}
+			for i, it := range items {
+				text := strings.ToLower(strings.TrimSpace(it.Text))
+				if text == "" {
+					errs[strconv.Itoa(i)] = "text 不能为空"
+					continue
+				}
+				if existing[text] {
+					continue
+				}
+				id, err := t.addOneGoalMeta(it, map[string]any{
+					"decision_source": "planner",
+					"proposal_reason": strings.TrimSpace(a.Reason),
+				}, "planner")
+				if err != nil {
+					errs[strconv.Itoa(i)] = err.Error()
+					continue
+				}
+				existing[text] = true
+				ids[i] = id
+				meta, _ := json.Marshal(map[string]any{
+					"decision_source": "planner",
+					"goal_id":         id,
+					"reason":          strings.TrimSpace(a.Reason),
+				})
+				_, _ = t.ts.AppendActivity(db.Activity{Worker: "planner", Kind: "goal_proposed",
+					NodeID: &id, Summary: "Planner proposed goal: " + strings.TrimSpace(it.Text), Metadata: meta})
+			}
+			out := map[string]any{"ids": ids}
+			if len(errs) > 0 {
+				out["errors"] = errs
+			}
+			return jsonResult(out)
+		})
 }
 
 // setGoals 给【本任务】新增探索目标(goal 节点)。既是目标拆解器的提交工具,也是主
@@ -2109,7 +2188,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
 		t.expandDigest(),
-		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proveGoal(), t.goalMet(),
+		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proposeGoal(), t.proveGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
 		// report_finding：规划态势研判时若自身已确证漏洞，可直接登记（与 worker 同工具）。
 		t.addFinding(),

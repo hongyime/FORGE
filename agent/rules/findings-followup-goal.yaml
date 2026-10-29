@@ -1,0 +1,9 @@
+# Open-goal rule: a confirmed finding implies a follow-up objective — verify and
+# document its real impact inside this task's scope. The rule mints one open goal
+# per task and executes nothing, so no read_only flag is required.
+id: findings-followup-goal
+match:
+  prior_state: has_findings
+action:
+  goal: Verify and document the exploitability of each confirmed finding within the task scope
+priority: 25

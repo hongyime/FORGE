@@ -95,12 +95,36 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 			return false, fmt.Errorf("rule layer: %w", err)
 		}
 	}
-	st := ruleState(t.Goal, assets, authorized)
+	hasFindings := false
+	if findings, ferr := t.Store.ListByKind(db.KindFinding, 1); ferr == nil {
+		hasFindings = len(findings) > 0
+	}
+	st := ruleState(t.Goal, assets, authorized, hasFindings)
 	rule, score, ok := e.ruleSet.MatchBest(st)
 	if !ok {
 		return false, nil
 	}
 	log.Printf("[rules] task %s matched %s score=%d", t.ID, rule.ID, score)
+	if rule.Action.Kind() == "goal" {
+		id, gerr := e.mintRuleGoal(t, rule)
+		if gerr != nil {
+			return false, gerr
+		}
+		if id == 0 {
+			return false, nil // this goal rule already minted its goal for the task
+		}
+		meta, _ := json.Marshal(map[string]any{
+			"decision_source": "rule",
+			"rule_id":         rule.ID,
+			"node_kind":       db.KindGoal,
+		})
+		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "decision", NodeID: &id,
+			Summary:  fmt.Sprintf("Deterministic goal rule %s matched; goal #%d minted without an LLM call", rule.ID, id),
+			Metadata: meta})
+		log.Printf("[rules] task %s rule %s matched -> goal #%d (no planner LLM call)", t.ID, rule.ID, id)
+		t.Notify()
+		return true, nil
+	}
 	// A skill action is executed as a deterministic recipe when that skill
 	// declares one matching the same state. No recipe match (or a load error)
 	// falls through to the pre-existing intent path unchanged.
@@ -142,6 +166,45 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 	return true, nil
 }
 
+// mintRuleGoal creates the open goal a goal rule declares, linked to the task
+// root. Returns 0 when this rule already minted its goal for the task, so the
+// rule fires at most once per task.
+func (e *Engine) mintRuleGoal(t *Task, rule rules.Rule) (int64, error) {
+	text := strings.TrimSpace(rule.Action.Goal)
+	if text == "" {
+		return 0, fmt.Errorf("rule %s: empty goal text", rule.ID)
+	}
+	goals, err := t.Store.ListByKind(db.KindGoal, 1000)
+	if err != nil {
+		return 0, err
+	}
+	for _, n := range goals {
+		if n == nil {
+			continue
+		}
+		var payload struct {
+			RuleID string `json:"rule_id"`
+		}
+		if json.Unmarshal(n.Payload, &payload) == nil && payload.RuleID == rule.ID {
+			return 0, nil
+		}
+	}
+	id, err := t.Store.AddNode(db.KindGoal, map[string]any{
+		"text":            text,
+		"decision_source": "rule",
+		"rule_id":         rule.ID,
+	}, 0, "open", "rule", nil)
+	if err != nil {
+		return 0, err
+	}
+	if origin, _ := t.Store.OriginFactID(); origin > 0 && id > 0 {
+		if err := t.Store.Link(origin, db.RelSpawns, id); err != nil {
+			log.Printf("[rules] task %s: link goal #%d to root: %v", t.ID, id, err)
+		}
+	}
+	return id, nil
+}
+
 func (e *Engine) assets() *db.AssetStore {
 	if e.m == nil {
 		return nil
@@ -176,12 +239,15 @@ func ruleAlreadyApplied(intents []*db.Node, ruleID string) bool {
 // tokens are the observations the graph already holds, plus the authorization
 // token only when the operator has explicitly granted it. goal_type comes from
 // the pure keyword classifier in the rules package.
-func ruleState(goal string, assets []*db.Asset, authorized bool) rules.State {
+func ruleState(goal string, assets []*db.Asset, authorized, hasFindings bool) rules.State {
 	st := rules.State{GoalType: rules.ClassifyGoal(goal)}
 	types := map[string]bool{}
 	prior := map[string]bool{}
 	if authorized {
 		prior["target-authorization-confirmed"] = true
+	}
+	if hasFindings {
+		prior["has_findings"] = true
 	}
 	for _, a := range assets {
 		if a == nil {

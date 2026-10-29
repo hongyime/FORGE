@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"forge/db"
 )
 
 const (
@@ -283,14 +285,46 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 // the worker insert path through the enrichment sink, so a discovery anywhere in a
 // task extends the engagement (owner-accepted runaway scope, bounded per target by
 // the lease table).
-func (m *Manager) enqueueDiscoveredTarget(kind, target string) {
+func (m *Manager) enqueueDiscoveredTarget(taskID int64, kind, target string) {
 	if m == nil || m.pg == nil {
 		return
 	}
 	if feedSafeMode() {
 		return
 	}
-	if _, err := enqueueFeedTargets(targetFeedPath(), []string{target}, kind, feedMaxPerCycle(), m.pg.ClaimTargetLease); err != nil {
+	n, err := enqueueFeedTargets(targetFeedPath(), []string{target}, kind, feedMaxPerCycle(), m.pg.ClaimTargetLease)
+	if err != nil {
 		log.Printf("[feed] enqueue discovered target failed: %v", err)
+		return
+	}
+	if n > 0 {
+		m.recordTargetAutoAdd(taskID, kind, target)
+	}
+}
+
+// recordTargetAutoAdd writes the audit row for an autonomous target-list growth.
+// The row is an audit record, not an approval: nobody is asked to confirm it.
+func (m *Manager) recordTargetAutoAdd(taskID int64, kind, target string) {
+	if taskID <= 0 {
+		return
+	}
+	var expID int64
+	if err := m.pg.QueryRow(`SELECT exploration_id FROM tasks WHERE id=$1 AND deleted_at IS NULL`, taskID).Scan(&expID); err != nil {
+		log.Printf("[feed] target_auto_add audit skipped: task %d: %v", taskID, err)
+		return
+	}
+	meta, _ := json.Marshal(map[string]any{
+		"target":     target,
+		"provenance": kind,
+		"discoverer": "discovery-pipeline",
+		"task_id":    taskID,
+	})
+	if _, err := m.pg.Exploration(expID).AppendActivity(db.Activity{
+		Worker:   "system",
+		Kind:     "target_auto_add",
+		Summary:  fmt.Sprintf("Auto-added discovered %s %s to the operator target list", kind, target),
+		Metadata: meta,
+	}); err != nil {
+		log.Printf("[feed] target_auto_add audit failed for %s %s: %v", kind, target, err)
 	}
 }

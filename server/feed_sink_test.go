@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,7 +48,7 @@ func TestEnqueueDiscoveredTargetExtendsFeed(t *testing.T) {
 		_, _ = d.Exec(`DELETE FROM target_leases WHERE target = $1`, target)
 	})
 
-	m.enqueueDiscoveredTarget("subdomain", target)
+	m.enqueueDiscoveredTarget(0, "subdomain", target)
 	first := readFeedFile(t, path)
 	if !strings.Contains(first, feedHeader) {
 		t.Fatalf("feed header missing:\n%s", first)
@@ -56,7 +57,7 @@ func TestEnqueueDiscoveredTargetExtendsFeed(t *testing.T) {
 		t.Fatalf("target should appear once, got:\n%s", first)
 	}
 
-	m.enqueueDiscoveredTarget("subdomain", target)
+	m.enqueueDiscoveredTarget(0, "subdomain", target)
 	second := readFeedFile(t, path)
 	if strings.Count(second, target) != 1 {
 		t.Fatalf("lease dedupe failed, target duplicated:\n%s", second)
@@ -67,9 +68,55 @@ func TestEnqueueDiscoveredTargetRespectsSafeMode(t *testing.T) {
 	m, _, path := feedSinkTestManager(t)
 	t.Setenv("FORGE_SAFE_MODE", "1")
 
-	m.enqueueDiscoveredTarget("root_domain", "safe-mode.example.com")
+	m.enqueueDiscoveredTarget(0, "root_domain", "safe-mode.example.com")
 
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("safe mode must not create the feed file (stat err=%v)", err)
+	}
+}
+
+// TestEnqueueDiscoveredRootDomainRecordsActivity proves autonomous list growth is
+// auditable: the discovery is written to the feed and one target_auto_add row
+// records its provenance and discoverer. No approval row is involved.
+func TestEnqueueDiscoveredRootDomainRecordsActivity(t *testing.T) {
+	m, d, path := feedSinkTestManager(t)
+	const target = "auto-add-probe.example.com"
+	task, err := d.CreateTaskWithOptions("target auto-add fixture", "recon", db.TaskCreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = d.DeleteTask(task.ID)
+		_, _ = d.Exec(`DELETE FROM target_leases WHERE target = $1`, target)
+	})
+
+	m.enqueueDiscoveredTarget(task.ID, "root_domain", target)
+	if feed := readFeedFile(t, path); !strings.Contains(feed, target) {
+		t.Fatalf("target not auto-added to the feed:\n%s", feed)
+	}
+
+	acts, _, err := d.Exploration(task.ExplorationID).ActivityList(nil, 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, a := range acts {
+		if a.Kind != "target_auto_add" {
+			continue
+		}
+		var meta struct {
+			Target     string `json:"target"`
+			Provenance string `json:"provenance"`
+			Discoverer string `json:"discoverer"`
+		}
+		if json.Unmarshal(a.Metadata, &meta) != nil {
+			continue
+		}
+		if meta.Target == target && meta.Provenance == "root_domain" && meta.Discoverer == "discovery-pipeline" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no target_auto_add activity for %s: %+v", target, acts)
 	}
 }

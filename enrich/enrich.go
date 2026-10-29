@@ -58,7 +58,7 @@ type Engine struct {
 
 	// targetSink receives targets discovered by workers so the server can extend
 	// the target feed. Set once at construction (before any worker runs); nil in tests.
-	targetSink func(kind, target string)
+	targetSink func(taskID int64, kind, target string)
 	once       sync.Once
 	closed     chan struct{}
 }
@@ -136,7 +136,7 @@ func (e *Engine) ResolveDomain(id int64, host string) { e.enqueue(job{jobDNS, id
 func (e *Engine) ProbeSite(id int64, rawURL string) { e.enqueue(job{jobHTTP, id, rawURL}) }
 
 // SetTargetSink wires the callback that extends the target feed with discoveries.
-func (e *Engine) SetTargetSink(fn func(kind, target string)) {
+func (e *Engine) SetTargetSink(fn func(taskID int64, kind, target string)) {
 	if e == nil {
 		return
 	}
@@ -144,14 +144,14 @@ func (e *Engine) SetTargetSink(fn func(kind, target string)) {
 }
 
 // EnqueueTarget reports one discovered target (kind: root_domain|subdomain|ip).
-func (e *Engine) EnqueueTarget(kind, target string) {
+func (e *Engine) EnqueueTarget(taskID int64, kind, target string) {
 	if e == nil || e.targetSink == nil {
 		return
 	}
 	if strings.TrimSpace(target) == "" {
 		return
 	}
-	e.targetSink(kind, target)
+	e.targetSink(taskID, kind, target)
 }
 
 // ProbeTLS enqueues a direct TLS handshake against host:443 and records the

@@ -14,15 +14,16 @@
 //	  goal_type: recon
 //	  asset_type: service
 //	  prior_state: has_url
-//	action:                              # exactly one of skill|tool
+//	action:                              # exactly one of skill|tool|goal
 //	  tool: WebFetch
 //	  params: {read_only: true}
 //	priority: 80                         # higher wins; ties break on lexical id
 //
 // Action params are advisory hints recorded verbatim on the emitted intent: the
-// rule layer never executes a tool itself. Every action must declare
+// rule layer never executes a tool itself. Every skill/tool action must declare
 // read_only: true and tool actions must name a known read-only runtime tool, so
-// a seeded rule can never encode a destructive intent.
+// a seeded rule can never encode a destructive intent. A goal action mints an
+// open goal instead of an intent and executes nothing.
 package rules
 
 import (
@@ -64,34 +65,45 @@ type Match struct {
 	PriorState string `yaml:"prior_state"`
 }
 
-// Action is what the emitted intent asks the worker to do. Exactly one of Skill
-// or Tool must be set; Params is recorded verbatim on the intent payload.
+// Action is what the emitted intent asks the worker to do, or a goal to mint.
+// Exactly one of Skill, Tool or Goal must be set; Params is recorded verbatim on
+// the intent payload.
 type Action struct {
 	Skill  string         `yaml:"skill,omitempty"`
 	Tool   string         `yaml:"tool,omitempty"`
+	Goal   string         `yaml:"goal,omitempty"`
 	Params map[string]any `yaml:"params,omitempty"`
 }
 
-// Kind reports which action key is set: "skill", "tool", or "" when the action
-// is invalid (both or neither set).
+// Kind reports which action key is set: "skill", "tool", "goal", or "" when the
+// action is invalid (more than one, or none, set).
 func (a Action) Kind() string {
-	switch {
-	case a.Skill != "" && a.Tool != "":
-		return ""
-	case a.Skill != "":
-		return "skill"
-	case a.Tool != "":
-		return "tool"
+	set := 0
+	kind := ""
+	if a.Skill != "" {
+		set++
+		kind = "skill"
 	}
-	return ""
+	if a.Tool != "" {
+		set++
+		kind = "tool"
+	}
+	if a.Goal != "" {
+		set++
+		kind = "goal"
+	}
+	if set != 1 {
+		return ""
+	}
+	return kind
 }
 
-// Name returns the selected skill or tool name ("" for an invalid action).
+// Name returns the selected skill or tool name ("" for a goal or invalid action).
 func (a Action) Name() string {
-	if a.Kind() == "skill" {
+	switch a.Kind() {
+	case "skill":
 		return a.Skill
-	}
-	if a.Kind() == "tool" {
+	case "tool":
 		return a.Tool
 	}
 	return ""
@@ -115,6 +127,9 @@ type Rule struct {
 // IntentSummary is the human-readable summary written on the intent the engine
 // creates for this rule.
 func (r Rule) IntentSummary() string {
+	if r.Action.Kind() == "goal" {
+		return strings.TrimSpace(r.Action.Goal)
+	}
 	return fmt.Sprintf("Deterministic rule %s: read-only %s %s", r.ID, r.Action.Kind(), r.Action.Name())
 }
 
@@ -210,6 +225,7 @@ func normalize(r *Rule) {
 	r.Match.PriorState = strings.TrimSpace(r.Match.PriorState)
 	r.Action.Skill = strings.TrimSpace(r.Action.Skill)
 	r.Action.Tool = strings.TrimSpace(r.Action.Tool)
+	r.Action.Goal = strings.TrimSpace(r.Action.Goal)
 }
 
 func validate(r Rule) error {
@@ -224,7 +240,7 @@ func validate(r Rule) error {
 	}
 	switch r.Action.Kind() {
 	case "":
-		return fmt.Errorf("rule %q action must set exactly one of skill|tool", r.ID)
+		return fmt.Errorf("rule %q action must set exactly one of skill|tool|goal", r.ID)
 	case "skill":
 		if !kebabID.MatchString(r.Action.Skill) {
 			return fmt.Errorf("rule %q skill %q must be kebab-case", r.ID, r.Action.Skill)
@@ -234,7 +250,7 @@ func validate(r Rule) error {
 			return fmt.Errorf("rule %q tool %q is not a known read-only tool", r.ID, r.Action.Tool)
 		}
 	}
-	if !r.Action.ReadOnly() {
+	if r.Action.Kind() != "goal" && !r.Action.ReadOnly() {
 		return fmt.Errorf("rule %q must declare params.read_only: true", r.ID)
 	}
 	return nil

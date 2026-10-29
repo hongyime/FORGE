@@ -276,3 +276,22 @@ func TestRuleClassifyGoal(t *testing.T) {
 		}
 	}
 }
+func TestGoalActionLoadsWithoutReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeRule(t, dir, "goal.yaml", `id: finding-followup
+match: {prior_state: has_findings}
+action: {goal: Verify the confirmed finding}
+priority: 25
+`)
+	set, err := LoadDir(dir)
+	if err != nil {
+		t.Fatalf("LoadDir: %v", err)
+	}
+	rule, ok := set.Match(State{PriorState: []string{"has_findings"}})
+	if !ok || rule.Action.Kind() != "goal" || rule.Action.Goal != "Verify the confirmed finding" {
+		t.Fatalf("goal rule = %+v ok=%v", rule, ok)
+	}
+	if rule.IntentSummary() != "Verify the confirmed finding" {
+		t.Fatalf("goal summary = %q", rule.IntentSummary())
+	}
+}

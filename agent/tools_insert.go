@@ -341,7 +341,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 				t.writes.Assets++
 				t.anchorOwner(id)
 				t.enrichIOCHints(taskID, typ, item.Domain, item.IP)
-				t.enqueueDiscoveredTarget(typ, item)
+				t.enqueueDiscoveredTarget(taskID, typ, item)
 				if taskID > 0 {
 					var sourceNodeID *int64
 					if t.ownerNode > 0 {
@@ -394,18 +394,18 @@ func (t *ToolSet) enrichIOCHints(taskID int64, typ, domain, ip string) {
 }
 
 // enqueueDiscoveredTarget extends the target feed with a newly inserted target.
-func (t *ToolSet) enqueueDiscoveredTarget(typ string, item assetInputItem) {
+func (t *ToolSet) enqueueDiscoveredTarget(taskID int64, typ string, item assetInputItem) {
 	if t.enrich == nil {
 		return
 	}
 	switch typ {
 	case "root_domain", "subdomain":
 		if d := strings.TrimSpace(item.Domain); d != "" {
-			t.enrich.EnqueueTarget(typ, d)
+			t.enrich.EnqueueTarget(taskID, typ, d)
 		}
 	case "ip":
 		if v := strings.TrimSpace(item.IP); v != "" {
-			t.enrich.EnqueueTarget("ip", v)
+			t.enrich.EnqueueTarget(taskID, "ip", v)
 		}
 	}
 }
