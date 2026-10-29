@@ -231,16 +231,23 @@ func (s *AssetStore) CheckAssetsIntercept(taskID int64, ids []int64) ([]AssetInt
 		blockRules = append(blockRules, tb...)
 		allowRules = ta
 	}
-	// 既无拦截规则、也无启用的允许规则 → 无需判定，全部放行。
-	if len(blockRules) == 0 && !hasEnabledRule(allowRules) {
-		return nil, nil
-	}
 	assets, err := s.GetByIDs(ids)
 	if err != nil {
 		return nil, err
 	}
+	rulesActive := len(blockRules) > 0 || hasEnabledRule(allowRules)
 	var hits []AssetInterceptHit
 	for _, a := range assets {
+		if !AssetAllowsAutonomousAction(a.TripwireState) {
+			hits = append(hits, AssetInterceptHit{
+				Asset:  a,
+				Reason: fmt.Sprintf("asset is tripwire-halted (%s); autonomous actions stopped", a.TripwireState),
+			})
+			continue
+		}
+		if !rulesActive {
+			continue
+		}
 		domains, ips, urls := a.interceptCandidates()
 		if d := EvaluateAssetGate(blockRules, allowRules, domains, ips, urls); !d.Allowed {
 			hits = append(hits, AssetInterceptHit{Asset: a, Reason: d.Reason})

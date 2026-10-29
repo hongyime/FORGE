@@ -133,6 +133,36 @@ hunt loop 会把本轮 finding 反馈给下一轮 planner，并按 finding 去�
 
 **并发度：** 每个任务启动的 worker 智能体数量可在“系统设置”中调整（默认 3）。
 
+**Human-emulation pacing (`behavior`).** Recipe steps and tool invocations are paced by the default-on `agent/behavior` profile so traffic resembles a person rather than a bot: sampled dwell/think/type delays with jitter, a local-time work-hours window, a bounded concurrency level, inter-host pauses, and randomised port/target order. Only thresholds are configurable. There is no off switch, and any field you omit keeps its built-in default.
+
+```json
+{
+  "behavior": {
+    "dwell_min_ms": 400,
+    "dwell_max_ms": 1800,
+    "think_min_ms": 900,
+    "think_max_ms": 3500,
+    "type_min_ms": 120,
+    "type_max_ms": 650,
+    "inter_host_pause_min_ms": 3000,
+    "inter_host_pause_max_ms": 10000,
+    "work_hours_start": 9,
+    "work_hours_end": 18,
+    "max_concurrency": 2
+  }
+}
+```
+
+Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-time hours (`0`–`23`): a start greater than the end crosses midnight (for example `22`–`6`), equal non-zero values mean activity is allowed all day, and an all-zero or omitted pair uses the default `9`–`18` window. `max_concurrency` caps simultaneous target operations (default `2`); a `min` greater than its `max` is clamped so no negative delay can be sampled. Outside the work-hours window the profile throttles activity (an extra inter-host pause per step) instead of blocking the task, so a long engagement is never stalled for hours. The window is checked against the process-local clock; there is no timezone setting.
+**Tripwire threshold (`tripwire_suspect_threshold`).** The tripwire is always on; only its escalation threshold is configurable. Unset, zero or negative keeps the built-in default of `2`, where the first suspect fact halts the asset (`tripwire_suspect`) and the second excludes it terminally. Set it to `1` to exclude an asset on the first suspect fact.
+
+```json
+{
+  "tripwire_suspect_threshold": 2
+}
+```
+
+
 **IOC 图 CDN 排除：** IOC 图默认不展开 CDN / 共享托管节点（cloudflare、akamai、fastly、cloudfront、github.io、vercel、herokuapp、alicdn、qiniu 等），被排除的节点会作为 rejected pivot 记录并说明原因。若目标本身确实部署在这些平台上，用逗号分隔的域名白名单强制保留：`export FORGE_IOC_CDN_ALLOW=www.mysite.cloudflare.com,assets.example.github.io`（子域自动匹配）。
 
 **IOC 富化（TLS 证书 / RDAP）：** 任务登记域名时会异步抓取目标 443 端口真实证书（直连，不经记录代理，因此拿到的是目标证书而不是 MITM CA），并对其 IP 做 RDAP 查询（ASN/机构、注册商）。RDAP 为公开协议，限速 1 rps、超时 6s，失败只记 rejected pivot，不重试风暴。需要镜像或替换端点时：`export FORGE_IOC_RDAP_IP_BASE=https://rdap.example/registry`、`export FORGE_IOC_RDAP_DOMAIN_BASE=https://rdap.example`。

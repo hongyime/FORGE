@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"forge/agent/behavior"
 	"forge/guard"
 	"forge/internal/norma/permission"
 	actool "forge/internal/norma/tool"
@@ -20,6 +21,7 @@ type recipeToolInvoker struct {
 	guard     *guard.Guard
 	workDir   string
 	maxOutput int
+	behavior  *behavior.Profile
 }
 
 func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[string]any) (string, error) {
@@ -65,6 +67,12 @@ func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[st
 		AgentID:        "recipe",
 		ToolUseID:      fmt.Sprintf("recipe-%d", time.Now().UnixNano()),
 		MaxOutputChars: i.maxOutput,
+	}
+	// Pace the action, not the decision: the step has already passed every gate.
+	if i.behavior != nil {
+		if _, err := i.behavior.BeforeInvocation(ctx); err != nil {
+			return "", err
+		}
 	}
 	res, err := tool.Call(ctx, input, tc)
 	if i.guard != nil {

@@ -76,3 +76,36 @@ func TestLLMBudgetPerTaskDefaultAndParsing(t *testing.T) {
 		t.Fatalf("explicit 7: budget=%d, want 7", got)
 	}
 }
+
+func TestTripwireSuspectThresholdDefaultAndOverride(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	t.Setenv("FORGE_CONFIG", cfgPath)
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(cfgPath, []byte(body), 0o644); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+	}
+
+	if got := TripwireSuspectThreshold(); got != DefaultTripwireSuspectThreshold {
+		t.Fatalf("missing config: threshold=%d, want %d", got, DefaultTripwireSuspectThreshold)
+	}
+
+	write(`{}`)
+	if got := TripwireSuspectThreshold(); got != DefaultTripwireSuspectThreshold {
+		t.Fatalf("absent field: threshold=%d, want %d", got, DefaultTripwireSuspectThreshold)
+	}
+
+	write(`{"tripwire_suspect_threshold": 1}`)
+	if got := TripwireSuspectThreshold(); got != 1 {
+		t.Fatalf("explicit 1: threshold=%d, want 1", got)
+	}
+
+	for _, body := range []string{`{"tripwire_suspect_threshold": 0}`, `{"tripwire_suspect_threshold": -3}`} {
+		write(body)
+		if got := TripwireSuspectThreshold(); got != DefaultTripwireSuspectThreshold {
+			t.Fatalf("%s: threshold=%d, want default %d", body, got, DefaultTripwireSuspectThreshold)
+		}
+	}
+}

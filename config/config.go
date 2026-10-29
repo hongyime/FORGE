@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"forge/agent/behavior"
 )
 
 // Database is the PostgreSQL connection config. Either set DSN directly, or set
@@ -44,6 +46,13 @@ type Config struct {
 	// pointer so an explicit 0 ("no LLM calls at all") is distinguishable from an
 	// absent field ("unlimited"): absent/nil means DefaultLLMBudgetPerTask (-1).
 	LLMBudget *int `json:"llm_budget_per_task"`
+	// Behavior overrides the human-emulation pacing thresholds. It has no off
+	// switch: an absent field or any unset threshold falls back to the built-in
+	// defaults in agent/behavior.
+	Behavior *behavior.Thresholds `json:"behavior"`
+	// TripwireSuspectThreshold is the number of suspect facts after which an
+	// asset is excluded terminally. Unset/zero/negative -> the built-in default 2.
+	TripwireSuspectThreshold int `json:"tripwire_suspect_threshold"`
 }
 
 // SupportedLanguages lists the user-facing output languages forge-global can
@@ -156,6 +165,30 @@ func LLMBudgetPerTask() int {
 		return DefaultLLMBudgetPerTask
 	}
 	return *c.LLMBudget
+}
+
+// DefaultTripwireSuspectThreshold is the built-in tripwire escalation threshold,
+// matching db.DefaultTripwireConfig().SuspectThreshold.
+const DefaultTripwireSuspectThreshold = 2
+
+// TripwireSuspectThreshold resolves the tripwire escalation threshold from the
+// config file. Unset, zero and negative values fall back to the built-in default.
+func TripwireSuspectThreshold() int {
+	n := Load().TripwireSuspectThreshold
+	if n <= 0 {
+		return DefaultTripwireSuspectThreshold
+	}
+	return n
+}
+
+// BehaviorThresholds resolves the operator-tunable human-emulation pacing
+// thresholds. An absent behavior block yields the zero Thresholds, which
+// agent/behavior resolves to its built-in human-like defaults.
+func BehaviorThresholds() behavior.Thresholds {
+	if b := Load().Behavior; b != nil {
+		return *b
+	}
+	return behavior.Thresholds{}
 }
 
 // BaseDir is the directory that anchors all runtime artifacts (config.json and

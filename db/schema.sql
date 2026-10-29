@@ -108,6 +108,23 @@ ALTER TABLE assets ALTER COLUMN company_source SET NOT NULL;
 ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_company_source_check;
 ALTER TABLE assets ADD CONSTRAINT assets_company_source_check
     CHECK (company_source IN ('explicit','scope'));
+-- Tripwire autonomy state. normal=eligible for autonomous action;
+-- tripwire_suspect=halted (suspected analysis infrastructure) and excluded from
+-- further autonomous actions; excluded=terminal halt. State only moves forward.
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS tripwire_state TEXT NOT NULL DEFAULT 'normal';
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS tripwire_hits INTEGER NOT NULL DEFAULT 0;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid='assets'::regclass AND conname='assets_tripwire_state_check'
+    ) THEN
+        ALTER TABLE assets ADD CONSTRAINT assets_tripwire_state_check
+            CHECK (tripwire_state IN ('normal','tripwire_suspect','excluded'));
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_av2_tripwire_state ON assets(tripwire_state)
+    WHERE tripwire_state <> 'normal';
 DROP TRIGGER IF EXISTS trg_av2_upd ON assets;
 CREATE TRIGGER trg_av2_upd BEFORE UPDATE ON assets
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -586,6 +603,10 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS active_llm_profile_id BIGINT REFERENCES llm_profiles(id) ON DELETE SET NULL;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS llm_chain_revision BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+-- Per-engagement objective / stop condition. Empty object = default:
+-- one confirmed high-or-critical finding per asset, or risk budget exhausted.
+-- Evaluated in Go (db/objective.go); no LLM call is involved.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS objective JSONB NOT NULL DEFAULT '{}'::jsonb;
 -- owner is the cross-node admission claim (hostname:pid). It makes the admission
 -- UPDATE a CAS: only the node that holds the claim may move the task to running.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS owner TEXT;

@@ -973,6 +973,16 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	if ectx.Err() != nil || e.IsDeleting(t.ID) {
 		return
 	}
+	if met, reason := e.objectiveSatisfied(t); met {
+		log.Printf("[planner] task %s objective met: %s", t.ID, reason)
+		e.emitActivity(t, db.Activity{Worker: "system", Kind: "decision",
+			Summary: "objective satisfied: " + reason})
+		if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
+			log.Printf("[planner] task %s objective status update failed: %v", t.ID, err)
+		}
+		e.cancelExec(t.ID, agent.AbortGoalMet)
+		return
+	}
 	log.Printf("[planner] task %s round (%s)", t.ID, src)
 	// round marker: each decision is one planner round; emit a boundary so the
 	// UI can separate rounds in the transcript (kind='round').

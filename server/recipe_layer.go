@@ -107,7 +107,7 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 			byName[alias] = tool
 		}
 	}
-	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap}, cleanup
+	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile()}, cleanup
 }
 
 // tryRuleRecipe executes a skill action's matching recipe deterministically.
