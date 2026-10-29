@@ -456,6 +456,12 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 
 // GET /api/auth/status — reports whether the admin password has been initialised.
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
+	// Only local callers may learn whether setup is complete; a remote caller must
+	// not learn that the first-run claim window is still open.
+	if !isLoopbackAddr(r.RemoteAddr) {
+		writeErr(w, 503, authErrDataSourceUnavailable)
+		return
+	}
 	pg := s.pg(w)
 	if pg == nil {
 		return
