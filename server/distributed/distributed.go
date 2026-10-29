@@ -6,6 +6,7 @@ package distributed
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -130,8 +131,22 @@ type Worker struct {
 	Executor Executor
 	token    string
 
-	success atomic.Int64
-	failure atomic.Int64
+	success    atomic.Int64
+	failure    atomic.Int64
+	lastTask   atomic.Int64
+	lastStatus atomic.Value // string: idle or busy
+	lastError  atomic.Value // string: last task error, empty until first failure
+}
+
+// WorkerHeartbeat is the per-worker state published with each heartbeat.
+type WorkerHeartbeat struct {
+	Worker         string `json:"worker,omitempty"`
+	TS             int64  `json:"ts"`
+	Status         string `json:"status"`
+	LastTask       int64  `json:"last_task"`
+	LastError      string `json:"last_error"`
+	TasksCompleted int64  `json:"tasks_completed"`
+	TasksFailed    int64  `json:"tasks_failed"`
 }
 
 // New builds the distributed handles from the operator environment. It returns
@@ -309,6 +324,33 @@ func (c *Coordinator) Workers(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
+// Heartbeats lists the payload each live worker published with its heartbeat.
+func (c *Coordinator) Heartbeats(ctx context.Context) ([]WorkerHeartbeat, error) {
+	if c == nil || c.Q == nil {
+		return nil, nil
+	}
+	members, err := c.Q.SMembers(ctx, WorkerSetKey)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]WorkerHeartbeat, 0, len(members))
+	for _, token := range members {
+		raw, alive, err := c.Q.Get(ctx, heartbeatPrefix+token)
+		if err != nil || !alive {
+			continue
+		}
+		var hb WorkerHeartbeat
+		// A pre-upgrade heartbeat is a bare timestamp; report it as unknown state.
+		if json.Unmarshal([]byte(raw), &hb) != nil {
+			hb = WorkerHeartbeat{}
+		}
+		hb.Worker = token
+		out = append(out, hb)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Worker < out[j].Worker })
+	return out, nil
+}
+
 // ReapLoop periodically recovers jobs from workers whose heartbeat expired.
 func (c *Coordinator) ReapLoop(ctx context.Context) error {
 	if c == nil || c.Q == nil {
@@ -369,16 +411,39 @@ func (c *Coordinator) reapOnce(ctx context.Context) error {
 	return nil
 }
 
-// Heartbeat registers this worker and refreshes its liveness key.
+// Heartbeat publishes this worker's liveness and job state.
 func (w *Worker) Heartbeat(ctx context.Context) error {
 	if w == nil || w.Q == nil {
 		return nil
 	}
-	if err := w.Q.SetEX(ctx, heartbeatPrefix+w.token, strconv.FormatInt(time.Now().Unix(), 10), HeartbeatTTL); err != nil {
+	payload, err := json.Marshal(WorkerHeartbeat{
+		TS:             time.Now().Unix(),
+		Status:         w.status(),
+		LastTask:       w.lastTask.Load(),
+		LastError:      w.lastErrorText(),
+		TasksCompleted: w.success.Load(),
+		TasksFailed:    w.failure.Load(),
+	})
+	if err != nil {
 		return err
 	}
-	_, err := w.Q.SAdd(ctx, WorkerSetKey, w.token)
+	if err := w.Q.SetEX(ctx, heartbeatPrefix+w.token, string(payload), HeartbeatTTL); err != nil {
+		return err
+	}
+	_, err = w.Q.SAdd(ctx, WorkerSetKey, w.token)
 	return err
+}
+
+func (w *Worker) status() string {
+	if s, _ := w.lastStatus.Load().(string); s != "" {
+		return s
+	}
+	return "idle"
+}
+
+func (w *Worker) lastErrorText() string {
+	s, _ := w.lastError.Load().(string)
+	return s
 }
 
 // RunLoop heartbeats and claims jobs until ctx is canceled. Each claim atomically
@@ -468,16 +533,21 @@ func (w *Worker) execute(ctx context.Context, value string) error {
 	}
 
 	runCtx, cancel := context.WithTimeout(ctx, JobAdoptTimeout)
+	w.lastTask.Store(job.ID)
+	w.lastStatus.Store("busy")
 	runErr := w.Executor.RunTask(runCtx, job)
 	cancel()
 	w.drop(ctx, value)
 	release(ctx, w.Q, LeaseKey(job.ID), w.token)
 	if runErr != nil {
+		w.lastError.Store(runErr.Error())
 		w.failure.Add(1)
+		w.lastStatus.Store("idle")
 		w.requeue(ctx, job)
 		return fmt.Errorf("distributed: task %d: %w", job.ID, runErr)
 	}
 	w.success.Add(1)
+	w.lastStatus.Store("idle")
 	return nil
 }
 

@@ -2,6 +2,7 @@ package distributed
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -407,6 +408,61 @@ func (blockingExecutor) RunTask(ctx context.Context, _ Job) error {
 	return ctx.Err()
 }
 
+func TestWorkerHeartbeatCarriesJobState(t *testing.T) {
+	q := newFakeQueue()
+	q.tasks = []string{"9"}
+	w := NewWorker(q, &recorder{})
+
+	if err := w.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	hb := heartbeatOf(t, q, w)
+	if hb.Status != "idle" || hb.LastTask != 9 {
+		t.Fatalf("heartbeat = %#v", hb)
+	}
+	if hb.TasksCompleted != 1 || hb.TasksFailed != 0 {
+		t.Fatalf("heartbeat counters = %d/%d", hb.TasksCompleted, hb.TasksFailed)
+	}
+	if hb.TS == 0 {
+		t.Fatal("heartbeat has no timestamp")
+	}
+}
+
+func TestWorkerHeartbeatRecordsFailure(t *testing.T) {
+	q := newFakeQueue()
+	q.tasks = []string{"11"}
+	w := NewWorker(q, &recorder{err: errors.New("executor boom")})
+
+	if err := w.Run(context.Background()); err == nil {
+		t.Fatal("expected failure")
+	}
+	hb := heartbeatOf(t, q, w)
+	if hb.Status != "idle" || hb.LastTask != 11 {
+		t.Fatalf("heartbeat = %#v", hb)
+	}
+	if !strings.Contains(hb.LastError, "executor boom") {
+		t.Fatalf("last_error = %q", hb.LastError)
+	}
+	if hb.TasksFailed != 1 || hb.TasksCompleted != 0 {
+		t.Fatalf("heartbeat counters = %d/%d", hb.TasksCompleted, hb.TasksFailed)
+	}
+}
+
+func heartbeatOf(t *testing.T, q *fakeQueue, w *Worker) WorkerHeartbeat {
+	t.Helper()
+	if err := w.Heartbeat(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	q.mu.Lock()
+	raw := q.kv[heartbeatPrefix+w.Token()]
+	q.mu.Unlock()
+	var hb WorkerHeartbeat
+	if err := json.Unmarshal([]byte(raw), &hb); err != nil {
+		t.Fatalf("heartbeat payload %q: %v", raw, err)
+	}
+	return hb
+}
+
 func TestWorkerBoundsAdoptionTimeoutAndRequeues(t *testing.T) {
 	old := JobAdoptTimeout
 	JobAdoptTimeout = 20 * time.Millisecond
@@ -490,6 +546,13 @@ func TestWorkerHeartbeatAndWorkers(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != w.Token() {
 		t.Fatalf("workers = %#v", got)
+	}
+	beats, err := c.Heartbeats(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(beats) != 1 || beats[0].Worker != w.Token() || beats[0].TS == 0 || beats[0].Status != "idle" {
+		t.Fatalf("heartbeats = %#v", beats)
 	}
 	q.mu.Lock()
 	delete(q.kv, heartbeatPrefix+w.Token())

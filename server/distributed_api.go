@@ -78,7 +78,13 @@ func (s *Server) distributedStatus(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		heartbeats, err := coord.Heartbeats(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		out["workers"] = workers
+		out["heartbeats"] = heartbeats
 	}
 	writeJSON(w, http.StatusOK, out)
 }
