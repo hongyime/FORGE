@@ -33,6 +33,7 @@ import (
 	"forge/notify"
 	"forge/report"
 	"forge/server/distributed"
+	"forge/server/tunnel"
 	"forge/traffic"
 )
 
@@ -121,6 +122,11 @@ type Server struct {
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
 	healthDB healthPinger // live DB probe for /api/health; nil when no database is configured
+
+	// tunnelSrv is the lazily built WebSocket tunnel endpoint. Built on first
+	// request so FORGE_TUNNEL_ENABLED is read once per process.
+	tunnelOnce sync.Once
+	tunnelSrv  *tunnel.Server
 
 	// vault seals sensitive settings at rest (data/vault.key); built on first use
 	// so zero-value Servers in tests still work.
@@ -863,6 +869,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
 
 	mux.HandleFunc("GET /api/health", s.health)
+	mux.HandleFunc("GET /api/tunnel/ws", s.serveTunnelWS)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("POST /api/distributed/enqueue", s.distributedEnqueue)
 	mux.HandleFunc("GET /api/distributed/status", s.distributedStatus)
