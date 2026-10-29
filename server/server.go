@@ -374,6 +374,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedPayloadTools(); err != nil { // todo 36 载荷模板生成(默认绑定 worker)
 			log.Printf("[payload] seed: %v", err)
 		}
+		if err := s.seedTunnelTool(); err != nil { // todo 30 tunnel relay (默认绑定 worker)
+			log.Printf("[tunnel] seed: %v", err)
+		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
 		go newScheduler(s).Run(s.ctx) // P3 触发器调度(定时/finding/目标事件),仅自定义 agent
