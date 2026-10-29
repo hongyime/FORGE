@@ -31,6 +31,9 @@ var taskBoundPacks = map[string][]string{
 		"telemetry-suppression-auditd-stop",
 		"edr-interference-outbound-telemetry-drop",
 	},
+	"sandbox-payload-recipes": {
+		"sandbox-probe",
+	},
 }
 
 func packSets(t *testing.T) map[string]*Set {
