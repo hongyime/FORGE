@@ -400,6 +400,41 @@ func (s *stealingExecutor) RunTask(_ context.Context, job Job) error {
 	return nil
 }
 
+type blockingExecutor struct{}
+
+func (blockingExecutor) RunTask(ctx context.Context, _ Job) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestWorkerBoundsAdoptionTimeoutAndRequeues(t *testing.T) {
+	old := JobAdoptTimeout
+	JobAdoptTimeout = 20 * time.Millisecond
+	defer func() { JobAdoptTimeout = old }()
+
+	q := newFakeQueue()
+	q.tasks = []string{"12"}
+	w := NewWorker(q, blockingExecutor{})
+
+	start := time.Now()
+	err := w.Run(context.Background())
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want deadline exceeded", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("adoption was not bounded: %v", elapsed)
+	}
+	if got := q.tasks; len(got) != 1 || got[0] != "12:resume:1" {
+		t.Fatalf("requeued = %#v, want one with Attempt 1", got)
+	}
+	if q.held(12) {
+		t.Fatal("lease was not released after timeout")
+	}
+	if success, failure := w.Counters(); success != 0 || failure != 1 {
+		t.Fatalf("counters = %d/%d", success, failure)
+	}
+}
+
 type jobRecorder struct {
 	jobs []Job
 }

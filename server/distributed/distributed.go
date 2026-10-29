@@ -46,6 +46,12 @@ const (
 	maxAttempts     = 3
 )
 
+// JobAdoptTimeout bounds the executor's adoption/startup step, not the long-lived
+// engine loops that RunTask may leave running. It stays well below LeaseTTL so a
+// hung job fails and requeues before its lease would expire. A var so tests can
+// shrink it.
+var JobAdoptTimeout = 60 * time.Second
+
 // Role selects what a node does with the shared queue.
 type Role string
 
@@ -461,7 +467,9 @@ func (w *Worker) execute(ctx context.Context, value string) error {
 		return nil
 	}
 
-	runErr := w.Executor.RunTask(ctx, job)
+	runCtx, cancel := context.WithTimeout(ctx, JobAdoptTimeout)
+	runErr := w.Executor.RunTask(runCtx, job)
+	cancel()
 	w.drop(ctx, value)
 	release(ctx, w.Q, LeaseKey(job.ID), w.token)
 	if runErr != nil {
