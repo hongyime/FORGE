@@ -69,7 +69,7 @@ func TestSmartPS1ShimResolvesToNodeTarget(t *testing.T) {
 	shim := filepath.Join(dir, "claude.ps1")
 	body := `$basedir=Split-Path $MyInvocation.MyCommand.Definition -Parent` + "\n" +
 		`& "$basedir/node$exe" "$basedir/entry.js" $args` + "\n"
-	if err := os.WriteFile(shim, []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(shim, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	seam := discoverySeam{exePaths: map[string]string{"claude": shim}, codexHome: t.TempDir(), homeDir: t.TempDir()}
@@ -95,7 +95,7 @@ func TestSmartCmdShimResolvesToNodeTarget(t *testing.T) {
 	}
 	shim := filepath.Join(dir, "gemini.cmd")
 	body := "@ECHO off\r\n\"%dp0%\\entry.js\" %*\r\n"
-	if err := os.WriteFile(shim, []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(shim, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	seam := discoverySeam{exePaths: map[string]string{"gemini": shim}, codexHome: t.TempDir(), homeDir: t.TempDir()}
