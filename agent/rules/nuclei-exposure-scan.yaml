@@ -8,7 +8,7 @@ match:
   asset_type: service
   prior_state: target-authorization-confirmed
 action:
-  skill: nuclei-templates
+  skill: nuclei-recipes
   params:
     read_only: true
     purpose: nuclei-exposure-scan

@@ -260,7 +260,7 @@ func hasRecipeDecision(t *testing.T, task *Task) bool {
 // TestRecipeRuleDispatchRequiresApproval proves both halves of the authorization
 // gate end-to-end: without an approval record the seeded nuclei skill rule does
 // not match and no recipe runs; after GrantApproval the same rule dispatches the
-// real nuclei-templates recipe through the (fake) invoker, with zero LLM calls.
+// real nuclei-recipes recipe through the (fake) invoker, with zero LLM calls.
 func TestRecipeRuleDispatchRequiresApproval(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
@@ -342,11 +342,11 @@ func TestSeededNucleiSkillRuleAndRecipeLoad(t *testing.T) {
 	if !found {
 		t.Fatal("seeded nuclei-exposure-scan rule missing")
 	}
-	if rule.Action.Kind() != "skill" || rule.Action.Skill != "nuclei-templates" {
-		t.Fatalf("rule action=%s/%s, want skill/nuclei-templates", rule.Action.Kind(), rule.Action.Skill)
+	if rule.Action.Kind() != "skill" || rule.Action.Skill != "nuclei-recipes" {
+		t.Fatalf("rule action=%s/%s, want skill/nuclei-recipes", rule.Action.Kind(), rule.Action.Skill)
 	}
 
-	recs, err := recipes.LoadSkill(skillsDir(), "nuclei-templates")
+	recs, err := recipes.LoadSkill(skillsDir(), "nuclei-recipes")
 	if err != nil {
 		t.Fatalf("load nuclei recipes: %v", err)
 	}
