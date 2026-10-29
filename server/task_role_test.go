@@ -72,3 +72,35 @@ func TestWorkerAndControlRolesDoNotAdmitQueuedTasks(t *testing.T) {
 		t.Fatalf("standalone node did not admit queued task %s", task.ID)
 	}
 }
+
+// The standalone role keeps the historical boot behavior: every non-terminal,
+// non-queued task gets its runtimes restored.
+func TestStandaloneRoleRestoresTaskRuntimes(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	defer restoreConcurrencySetting(t, m)()
+	if err := m.SetConcurrency(false, defaultConcurrencyLimit); err != nil {
+		t.Fatal(err)
+	}
+
+	task, err := m.CreateTask("standalone restore", "still runs locally", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
+
+	t.Setenv(testDisableEngineRestoreEnv, "")
+	t.Setenv("FORGE_NO_FEED", "1")
+	t.Setenv("FORGE_NO_INGEST", "1")
+	// A cancelled root context observes the synchronous engine.Run and lets the
+	// restored loops exit immediately.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir(), "standalone")
+	if _, started := s.engine.started.Load(task.ID); !started {
+		t.Fatalf("standalone node did not restore task %s", task.ID)
+	}
+}
