@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -28,13 +29,39 @@ type evidenceManifest struct {
 	ActivityCount int            `json:"activity_count"`
 }
 
+// maxEvidenceZipBytes caps one ZIP export. Above it the export is refused
+// rather than streaming an unbounded archive.
+var maxEvidenceZipBytes int64 = 2 << 30
+
+// evidenceHashFile is a seam so tests can count re-hashing without fixtures
+// large enough to make the cost observable.
+var evidenceHashFile = fileSHA256
+
+type evidenceCacheEntry struct {
+	size  int64
+	mtime int64
+	sha   string
+}
+
+// evidenceCache is keyed by task root directory; each scan replaces the whole
+// per-task map so deleted files drop out. Maps are replaced, never mutated.
+var (
+	evidenceCacheMu sync.Mutex
+	evidenceCache   = map[string]map[string]evidenceCacheEntry{}
+)
+
+type evidenceZipFile struct {
+	name string
+	path string
+}
+
 func (s *Server) taskEvidenceManifest(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
 		writeErr(w, http.StatusNotFound, "task not found")
 		return
 	}
-	man, err := s.buildEvidenceManifest(t)
+	man, _, err := s.scanEvidence(t)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -48,9 +75,13 @@ func (s *Server) taskEvidenceExport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "task not found")
 		return
 	}
-	man, err := s.buildEvidenceManifest(t)
+	man, files, err := s.scanEvidence(t)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if man.TotalBytes > maxEvidenceZipBytes {
+		writeErr(w, http.StatusRequestEntityTooLarge, "evidence export exceeds size limit")
 		return
 	}
 	activities := []byte("[]")
@@ -71,22 +102,32 @@ func (s *Server) taskEvidenceExport(w http.ResponseWriter, r *http.Request) {
 	if err := writeZipBytes(zw, "activity.json", activities); err != nil {
 		return
 	}
-	root := filepath.Join(s.m.dir, "tasks", t.ID)
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
+	for _, f := range files {
+		if err := addZipFile(zw, f.name, f.path); err != nil {
+			return
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return nil
-		}
-		return addZipFile(zw, filepath.ToSlash(filepath.Join("files", rel)), path)
-	})
+	}
 }
 
 func (s *Server) buildEvidenceManifest(t *Task) (evidenceManifest, error) {
+	man, _, err := s.scanEvidence(t)
+	return man, err
+}
+
+// scanEvidence walks the task directory once, returning both the manifest and
+// the files to stream into the ZIP. A file's previous SHA256 is reused when
+// size and mtime are unchanged; only new or changed files are hashed.
+//
+// shortcut: a same-size rewrite that also preserves mtime is not detected;
+// upgrade to content sampling if that becomes a real threat model.
+func (s *Server) scanEvidence(t *Task) (evidenceManifest, []evidenceZipFile, error) {
 	man := evidenceManifest{TaskID: t.ID, GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 	root := filepath.Join(s.m.dir, "tasks", t.ID)
+	evidenceCacheMu.Lock()
+	prev := evidenceCache[root]
+	evidenceCacheMu.Unlock()
+	next := make(map[string]evidenceCacheEntry, len(prev))
+	var files []evidenceZipFile
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
@@ -99,16 +140,32 @@ func (s *Server) buildEvidenceManifest(t *Task) (evidenceManifest, error) {
 		if err != nil {
 			return nil
 		}
-		sum, err := fileSHA256(path)
-		if err != nil {
-			return nil
+		name := filepath.ToSlash(rel)
+		entry := evidenceCacheEntry{size: info.Size(), mtime: info.ModTime().UnixNano()}
+		if old, ok := prev[name]; ok && old.size == entry.size && old.mtime == entry.mtime {
+			entry.sha = old.sha
+		} else {
+			sum, err := evidenceHashFile(path)
+			if err != nil {
+				return nil
+			}
+			entry.sha = sum
 		}
-		man.Files = append(man.Files, evidenceFile{Path: filepath.ToSlash(rel), Size: info.Size(), SHA256: sum})
-		man.TotalBytes += info.Size()
+		next[name] = entry
+		man.Files = append(man.Files, evidenceFile{Path: name, Size: entry.size, SHA256: entry.sha})
+		man.TotalBytes += entry.size
+		files = append(files, evidenceZipFile{name: "files/" + name, path: path})
 		return nil
 	})
+	evidenceCacheMu.Lock()
+	if len(next) == 0 {
+		delete(evidenceCache, root)
+	} else {
+		evidenceCache[root] = next
+	}
+	evidenceCacheMu.Unlock()
 	if err != nil && !os.IsNotExist(err) {
-		return man, err
+		return man, nil, err
 	}
 	sort.Slice(man.Files, func(i, j int) bool { return man.Files[i].Path < man.Files[j].Path })
 	if t.Store != nil {
@@ -116,7 +173,7 @@ func (s *Server) buildEvidenceManifest(t *Task) (evidenceManifest, error) {
 			man.ActivityCount = len(acts)
 		}
 	}
-	return man, nil
+	return man, files, nil
 }
 
 func fileSHA256(path string) (string, error) {
