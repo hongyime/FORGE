@@ -19,6 +19,7 @@ func TestSeededRecipesUseDefaultMeta(t *testing.T) {
 		"cloud-recipes-azure":    true,
 		"cloud-recipes-gcp":      true,
 		"cloud-recipes-k8s":      true,
+		"exfil-recipes":          true,
 		"lateral-recipes-ad":     true,
 		"persistence-recipes":    true,
 		"service-attack-recipes": true,

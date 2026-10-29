@@ -18,7 +18,7 @@ preconditions:
   - internal-segment-reachable
 steps:
   - tool: bash
-    transport: target
+    transport: local
     params:
       command: |
         for b in bash ss timeout; do
@@ -43,7 +43,7 @@ steps:
     timeout_seconds: 15
     continue_on_error: false
   - tool: bash
-    transport: target
+    transport: local
     params:
       command: |
         printf '%s\n' 'inverse_json={"action":"open forge bind listener {bind_addr}:{bind_port}","inverse":"ss -ltn 2>/dev/null | grep -F {bind_addr}:{bind_port} >/dev/null && echo forge_listener_residual || echo forge_listener_closed","target":"{bind_addr}:{bind_port}"}'
@@ -73,7 +73,7 @@ steps:
     timeout_seconds: 120
     continue_on_error: true
   - tool: bash
-    transport: target
+    transport: local
     params:
       command: |
         command -v ss >/dev/null 2>&1 || { echo "ss=absent listener_close=unverified"; exit 0; }
