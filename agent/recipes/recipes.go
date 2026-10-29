@@ -36,6 +36,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"forge/agent/capability"
 )
 
 // Wildcard matches any value for a recipe field. An empty field means the same.
@@ -136,11 +138,12 @@ type Step struct {
 
 // Recipe is one skill-declared deterministic plan.
 type Recipe struct {
-	ID    string   `yaml:"id"`
-	Match Match    `yaml:"match"`
-	Notes string   `yaml:"notes"`
-	Vars  []string `yaml:"vars"`
-	Steps []Step   `yaml:"steps"`
+	ID              string   `yaml:"id"`
+	Match           Match    `yaml:"match"`
+	Notes           string   `yaml:"notes"`
+	Vars            []string `yaml:"vars"`
+	Steps           []Step   `yaml:"steps"`
+	capability.Meta `yaml:",inline"`
 }
 
 // State is the engine-derived view used for recipe matching. It mirrors

@@ -37,6 +37,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"forge/agent/capability"
 )
 
 // Wildcard matches any value for a rule field. An empty field means the same.
@@ -118,10 +120,11 @@ func (a Action) ReadOnly() bool {
 
 // Rule is one seeded deterministic rule.
 type Rule struct {
-	ID       string `yaml:"id"`
-	Match    Match  `yaml:"match"`
-	Action   Action `yaml:"action"`
-	Priority int    `yaml:"priority"`
+	ID              string `yaml:"id"`
+	Match           Match  `yaml:"match"`
+	Action          Action `yaml:"action"`
+	Priority        int    `yaml:"priority"`
+	capability.Meta `yaml:",inline"`
 }
 
 // IntentSummary is the human-readable summary written on the intent the engine
@@ -253,6 +256,9 @@ func validate(r Rule) error {
 	if r.Action.Kind() != "goal" && !r.Action.ReadOnly() {
 		return fmt.Errorf("rule %q must declare params.read_only: true", r.ID)
 	}
+	if err := r.Meta.Validate(); err != nil {
+		return fmt.Errorf("rule %q: %w", r.ID, err)
+	}
 	return nil
 }
 
@@ -280,12 +286,16 @@ func loadFile(path string) ([]Rule, error) {
 		if err := dec.Decode(&list); err != nil {
 			return nil, fmt.Errorf("rules: %s: %w", filepath.Base(path), err)
 		}
+		for i := range list {
+			list[i].Meta.ApplyDefaults(node.Content[i])
+		}
 		return list, nil
 	case yaml.MappingNode:
 		var one Rule
 		if err := dec.Decode(&one); err != nil {
 			return nil, fmt.Errorf("rules: %s: %w", filepath.Base(path), err)
 		}
+		one.Meta.ApplyDefaults(node)
 		return []Rule{one}, nil
 	}
 	return nil, fmt.Errorf("rules: %s: expected a rule mapping or list", filepath.Base(path))

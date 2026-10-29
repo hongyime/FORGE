@@ -177,6 +177,9 @@ func validate(r Recipe) error {
 			}
 		}
 	}
+	if err := r.Meta.Validate(); err != nil {
+		return fmt.Errorf("recipe %q: %w", r.ID, err)
+	}
 	return nil
 }
 
@@ -253,12 +256,16 @@ func loadFile(path string) ([]Recipe, error) {
 		if err := dec.Decode(&list); err != nil {
 			return nil, fmt.Errorf("recipes: %s: %w", filepath.Base(path), err)
 		}
+		for i := range list {
+			list[i].Meta.ApplyDefaults(node.Content[i])
+		}
 		return list, nil
 	case yaml.MappingNode:
 		var one Recipe
 		if err := dec.Decode(&one); err != nil {
 			return nil, fmt.Errorf("recipes: %s: %w", filepath.Base(path), err)
 		}
+		one.Meta.ApplyDefaults(node)
 		return []Recipe{one}, nil
 	}
 	return nil, fmt.Errorf("recipes: %s: expected a recipe mapping or list", filepath.Base(path))
