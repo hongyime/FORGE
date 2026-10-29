@@ -39,7 +39,9 @@ func newCredsTestServer(t *testing.T) (*Manager, *Server, http.Handler, string) 
 		t.Skip("postgres unavailable - skipping credential profile test")
 	}
 	td := t.TempDir()
-	s := New(context.Background(), m, td, td, td, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s := New(ctx, m, td, td, td, "")
 	tok, err := signJWT(s.jwtKey)
 	if err != nil {
 		t.Fatalf("sign jwt: %v", err)
