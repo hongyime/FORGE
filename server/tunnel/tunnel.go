@@ -1,9 +1,11 @@
 // Package tunnel implements the FORGE side of the operator tunnel: a
 // JWT-authenticated WebSocket endpoint that multiplexes TCP and UDP streams to
 // pre-authorized targets. Authentication is the only gate — there is no
-// approval lookup before a dial. The package is inert unless
-// FORGE_TUNNEL_ENABLED is set, and it reuses the existing HTTP server (no extra
-// listen port).
+// approval lookup before a dial. That is deliberate: the operator decided
+// tunnels never require approval, so the only controls are authentication, the
+// per-task stream cap and the activity record. Do not add an approval lookup,
+// table or kind here. The package is inert unless FORGE_TUNNEL_ENABLED is set,
+// and it reuses the existing HTTP server (no extra listen port).
 package tunnel
 
 import (

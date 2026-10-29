@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -403,4 +405,75 @@ func TestTunnelDisconnectCancelsDial(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("disconnect did not cancel the in-flight dial")
 	}
+}
+
+// TestTunnelZeroApprovalContract locks the operator's decision that tunnel
+// streams never consult an approval store. Authentication, the per-task cap and
+// the activity record are the only controls, so the Store surface must stay
+// free of approval methods and no production source may grow approval plumbing.
+func TestTunnelZeroApprovalContract(t *testing.T) {
+	t.Run("store surface", func(t *testing.T) {
+		st := reflect.TypeOf((*Store)(nil)).Elem()
+		var got []string
+		for i := 0; i < st.NumMethod(); i++ {
+			got = append(got, st.Method(i).Name)
+		}
+		want := []string{"RecordActivity", "TaskRunnable"}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("Store methods = %v, want exactly %v (no approval lookup)", got, want)
+		}
+	})
+
+	t.Run("no approval code", func(t *testing.T) {
+		entries, err := os.ReadDir(".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		forbidden := []string{
+			"tunnel_approvals", "tunnel_approval", "TunnelApproval",
+			"tunnelApproval", "RequireApproval", "ApprovalKind", "approvalReq",
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+				continue
+			}
+			src, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, bad := range forbidden {
+				if strings.Contains(string(src), bad) {
+					t.Errorf("%s contains %q: tunnels must stay approval-free", name, bad)
+				}
+			}
+		}
+	})
+
+	t.Run("open below cap accepted", func(t *testing.T) {
+		_, store, ts := newTunnel(t, enabledConfig())
+		c := dial(t, ts)
+		addr := echoTCP(t)
+
+		if err := c.WriteJSON(Frame{Stream: 1, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.WriteJSON(Frame{Stream: 1, Kind: KindData, Payload: []byte("hi")}); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFrame(t, c); got.Kind != KindData || string(got.Payload) != "hi" {
+			t.Fatalf("open below cap rejected: %+v", got)
+		}
+		if err := c.WriteJSON(Frame{Stream: 1, Kind: KindClose}); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if len(store.activity()) >= 2 {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("open/close not audited: %v", store.activity())
+	})
 }
