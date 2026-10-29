@@ -45,6 +45,7 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools = append(tools, corpusSearchTool())      // Wave6/T17 本地蒸馏参考语料检索(只读，默认绑定 worker)
 	tools = append(tools, s.payloadTools()...)     // 任务内载荷模板生成(仅 worker 绑定，无审批)
 	tools = append(tools, s.tunnelTools()...)      // in-process tunnel relay (worker-bound, no approval)
+	tools = append(tools, s.siteInspectTools()...) // 站点巡检与敏感数据保护(仅 worker 绑定，无审批)
 	custom, err := s.customTools()
 	if err != nil {
 		log.Printf("[custom-tool] load failed: %v", err)

@@ -1,0 +1,17 @@
+id: sensitive-data-protection
+match:
+  goal_type:
+    - recon
+    - exploit
+  asset_type: web
+  prior_state:
+    - target-authorization-confirmed
+notes: "Task-bound sensitive-data protection check for authorized {url}: the site_inspect tool probes only the declared backup/config/credential path list with bounded HTTP GETs (no redirects, 5s per request, 64KiB body cap) and returns finding records with provenance=site-inspect:sensitive-data-protection. No shell, no approval gate, no crawling. Record each finding with report_finding and negative coverage with record_fact, passing the returned provenance through."
+steps:
+  - tool: site_inspect
+    params:
+      url: "{url}"
+      check: sensitive-data
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: false
