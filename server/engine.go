@@ -179,6 +179,13 @@ type Engine struct {
 	inflight     sync.Map // taskID -> *int64, 在跑的 planner.Plan + worker.Execute 计数(用于 drain)
 	coordStarted sync.Map // taskID -> bool, deadline 协调器是否已启动(Run/reload 去重)
 
+	// worker wake broadcast: parked workers wait on a per-task channel that
+	// wakeWorkers closes and replaces, so one admission releases every idle worker
+	// at once. Task.notify is a single-slot edge owned by the planner — sharing it
+	// here would let a worker steal a planning wake.
+	wakeMu sync.Mutex
+	wakes  map[string]chan struct{}
+
 	// resolve returns a task's dedicated planner/worker (wired by the server as the
 	// authoritative task-router). nil,nil means this task is deliberately unavailable
 	// (for example an exhausted failover chain) — there is no global-pair fallback.
@@ -322,6 +329,9 @@ func (e *Engine) StopTask(taskID string) {
 	e.stamped.Delete(taskID)
 	e.inflight.Delete(taskID)
 	e.coordStarted.Delete(taskID)
+	e.wakeMu.Lock()
+	delete(e.wakes, taskID)
+	e.wakeMu.Unlock()
 	e.deleteMu.Lock()
 	e.deleting.Delete(taskID)
 	e.deleteMu.Unlock()
@@ -439,7 +449,7 @@ func NewEngine(m *Manager) *Engine {
 	e := &Engine{m: m, debounce: 800 * time.Millisecond, bc: NewBroadcaster(),
 		execCancel: map[string]context.CancelCauseFunc{}, execCtx: map[string]context.Context{},
 		work: map[int64]*workExecution{}, steerBox: map[int64][]string{},
-		runtimes: map[string]*taskRuntime{}}
+		runtimes: map[string]*taskRuntime{}, wakes: map[string]chan struct{}{}}
 	if dir := rulesDir(); dir != "" {
 		set, err := rules.LoadDir(dir)
 		if err != nil {
@@ -963,6 +973,7 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		return
 	}
 	defer e.decInflight(t.ID)
+	defer e.wakeWorkers(t.ID)
 	e.stampFirstRun(t)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
@@ -1020,6 +1031,10 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 }
 
 func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
+	// fallback is a safety net for intent admissions that do not broadcast (human /
+	// orchestrator paths); it is not the claim cadence.
+	fallback := time.NewTicker(workerWakeFallback)
+	defer fallback.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -1054,14 +1069,49 @@ func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
 			}
 			continue // 任务已终态(done/failed/timeout):停止领取遗留意图,别在完成后空跑 frontier
 		}
+		// register before claiming so an admission signalled mid-claim is not lost.
+		wake := e.workerWake(t.ID)
 		if !e.beginTaskOperation(t.ID) {
 			return
 		}
 		claimed := e.runWorkerStep(ctx, t, name, worker)
 		e.decInflight(t.ID)
-		if !claimed && sleepCtx(ctx, 800*time.Millisecond) {
-			return
+		if claimed {
+			continue
 		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-wake:
+		case <-fallback.C:
+		}
+	}
+}
+
+const workerWakeFallback = 30 * time.Second
+
+// workerWake returns the task's current broadcast channel.
+func (e *Engine) workerWake(taskID string) chan struct{} {
+	e.wakeMu.Lock()
+	defer e.wakeMu.Unlock()
+	if e.wakes == nil {
+		e.wakes = map[string]chan struct{}{}
+	}
+	ch := e.wakes[taskID]
+	if ch == nil {
+		ch = make(chan struct{})
+		e.wakes[taskID] = ch
+	}
+	return ch
+}
+
+// wakeWorkers releases every worker parked on the task's wake channel.
+func (e *Engine) wakeWorkers(taskID string) {
+	e.wakeMu.Lock()
+	defer e.wakeMu.Unlock()
+	if ch := e.wakes[taskID]; ch != nil {
+		close(ch)
+		delete(e.wakes, taskID)
 	}
 }
 

@@ -1196,6 +1196,9 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 			if createdAny && t.resumeTask != nil {
 				t.resumeTask()
 			}
+			if createdAny && t.notify != nil {
+				t.notify()
+			}
 
 			if !batch { // 单条：保持原返回
 				if e, bad := errs["0"]; bad {
