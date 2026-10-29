@@ -1,0 +1,78 @@
+id: azure-mi-token-harvest
+match:
+  asset_type:
+    - host
+  prior_state:
+    - target-authorization-confirmed
+vars:
+  - azure_subscription
+notes: "Reads managed-identity token endpoints on the authorized host {host}: the VM IMDS endpoint, App Service/Functions IDENTITY_ENDPOINT and the Container Apps managed-identity endpoint. Reports token presence, expiry window and endpoint reachability only; the bearer token, IDENTITY_HEADER and any response body are never printed. No LLM calls."
+noise: 0
+entry: none
+produces:
+  - creds
+reversible: true
+preconditions:
+  - on-target-execution
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        set +e
+        url="http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/"
+        body=$(curl -sS -m 5 -H "Metadata: true" "$url" 2>/dev/null)
+        if printf '%s' "$body" | grep -q '"access_token"'; then
+          exp=$(printf '%s' "$body" | sed -n 's/.*"expires_in": *"\{0,1\}\([0-9]*\).*/\1/p')
+          echo "vm_imds_token=present expires_in=$exp"
+        else
+          echo "vm_imds_token=absent"
+        fi
+        if curl -sS -m 5 -H "Metadata: true" "http://169.254.169.254/metadata/instance?api-version=2021-02-01" >/dev/null 2>&1; then
+          echo "vm_imds_server=reachable"
+        else
+          echo "vm_imds_server=blocked"
+        fi
+        unset body url exp
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        set +e
+        if [ -n "$IDENTITY_ENDPOINT" ] && [ -n "$IDENTITY_HEADER" ]; then
+          echo "app_service_identity=present"
+          body=$(curl -sS -m 5 -H "X-IDENTITY-HEADER: $IDENTITY_HEADER" "$IDENTITY_ENDPOINT?api-version=2019-08-01&resource=https://management.azure.com/" 2>/dev/null)
+          if printf '%s' "$body" | grep -q '"access_token"'; then
+            echo "app_service_token=present"
+          else
+            echo "app_service_token=absent"
+          fi
+        else
+          echo "app_service_identity=absent"
+        fi
+        unset body
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        set +e
+        if [ -n "$CONTAINER_APP_NAME" ] || [ -n "$CONTAINER_APP_REVISION" ]; then
+          echo "container_apps_environment=present"
+          if [ -n "$IDENTITY_ENDPOINT" ] && [ -n "$IDENTITY_HEADER" ]; then
+            echo "container_apps_identity=present"
+          else
+            echo "container_apps_identity=absent"
+          fi
+        else
+          echo "container_apps_environment=absent"
+        fi
+        echo "subscription_hint={azure_subscription}"
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true

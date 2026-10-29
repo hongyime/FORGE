@@ -1,0 +1,87 @@
+id: sandbox-probe
+match:
+  goal_type:
+    - recon
+    - post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+notes: "Task-bound sandbox probe for authorized {host}: reads only local artifacts (container markers, hypervisor CPU flag, DMI vendor/product, NIC MAC prefix, process count, CPU count, uptime), scores them against a fixed threshold, and prints one evidence line per check plus a deterministic yes/no verdict. No LLM calls, no network access, no state change. PROBE_ROOT may point the probe at a fixture tree for tests; production reads the live root. Zero approval: the run is task-bound and every step is recorded as an activity row."
+steps:
+  - tool: bash
+    params:
+      command: |
+        root="${PROBE_ROOT:-}"
+        score=0
+
+        container=none
+        if [ -e "$root/.dockerenv" ]; then container=dockerenv; fi
+        if [ -r "$root/proc/1/cgroup" ] && grep -qE '(docker|kubepods|lxc|containerd)' "$root/proc/1/cgroup" 2>/dev/null; then
+          container="$container,cgroup"
+        fi
+        if [ "$container" != none ]; then score=$((score + 2)); fi
+        echo "check=container value=$container score=$score"
+
+        hypervisor=0
+        if [ -r "$root/proc/cpuinfo" ] && grep -qm1 hypervisor "$root/proc/cpuinfo" 2>/dev/null; then hypervisor=1; fi
+        if [ "$hypervisor" = 1 ]; then score=$((score + 2)); fi
+        echo "check=hypervisor value=$hypervisor score=$score"
+
+        dmi=none
+        if [ -r "$root/sys/class/dmi/id/product_name" ] || [ -r "$root/sys/class/dmi/id/sys_vendor" ]; then
+          dmi="$(cat "$root/sys/class/dmi/id/product_name" "$root/sys/class/dmi/id/sys_vendor" 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //; s/ $//')"
+          [ -z "$dmi" ] && dmi=none
+        fi
+        dmi_vm=0
+        if [ "$dmi" != none ] && printf '%s' "$dmi" | grep -qiE 'virtualbox|vmware|qemu|kvm|xen|amazon ec2|google compute|microsoft corporation|bochs|parallels'; then
+          dmi_vm=1
+        fi
+        if [ "$dmi_vm" = 1 ]; then score=$((score + 2)); fi
+        echo "check=dmi value=$dmi vm_match=$dmi_vm score=$score"
+
+        mac=none
+        for f in "$root"/sys/class/net/*/address; do
+          [ -r "$f" ] || continue
+          mac="$(tr 'A-F' 'a-f' < "$f" | tr -d ' \n')"
+          break
+        done
+        mac_vm=0
+        case "$mac" in
+          08:00:27:*|00:0c:29:*|00:50:56:*|00:05:69:*|52:54:00:*|00:15:5d:*|02:42:*|00:16:3e:*) mac_vm=1 ;;
+        esac
+        if [ "$mac_vm" = 1 ]; then score=$((score + 1)); fi
+        echo "check=mac value=$mac vm_match=$mac_vm score=$score"
+
+        procs=$(ls -d "$root"/proc/[0-9]* 2>/dev/null | wc -l | tr -d ' ')
+        [ -z "$procs" ] && procs=0
+        low_procs=0
+        if [ "$procs" -lt 30 ]; then low_procs=1; score=$((score + 1)); fi
+        echo "check=process_count value=$procs low=$low_procs score=$score"
+
+        cpus=0
+        if [ -r "$root/proc/cpuinfo" ]; then
+          cpus=$(grep -c '^processor' "$root/proc/cpuinfo" 2>/dev/null || echo 0)
+        fi
+        low_cpu=0
+        if [ "$cpus" -lt 2 ]; then low_cpu=1; score=$((score + 1)); fi
+        echo "check=cpu_count value=$cpus low=$low_cpu score=$score"
+
+        uptime_s=none
+        low_uptime=0
+        if [ -r "$root/proc/uptime" ]; then
+          uptime_s="$(cut -d. -f1 "$root/proc/uptime" 2>/dev/null)"
+          case "$uptime_s" in
+            ''|*[!0-9]*) uptime_s=none ;;
+            *) if [ "$uptime_s" -lt 600 ]; then low_uptime=1; score=$((score + 1)); fi ;;
+          esac
+        fi
+        echo "check=uptime_seconds value=$uptime_s low=$low_uptime score=$score"
+
+        verdict=no
+        if [ "$score" -ge 3 ]; then verdict=yes; fi
+        echo "sandbox_threshold=3"
+        echo "sandbox_score=$score"
+        echo "sandbox_detected=$verdict"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false

@@ -1,0 +1,83 @@
+id: gcp-token-minting
+match:
+  asset_type:
+    - host
+    - service
+  prior_state:
+    - target-authorization-confirmed
+vars:
+  - gcp_project
+  - gcp_sa_email
+notes: "Proves token-minting paths for the declared service account {gcp_sa_email} in {gcp_project}: GenerateAccessToken, signJwt and signBlob through the IAM REST API using the caller's access token. Only the operation outcome is printed; a minted token, JWT or signature is never emitted. No LLM calls."
+noise: 1
+entry: low-priv-creds
+produces:
+  - creds
+reversible: true
+preconditions:
+  - caller-holds-access-token
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        token=$(gcloud auth print-access-token 2>/dev/null)
+        if [ -n "$token" ]; then echo "caller_token=present"; else echo "caller_token=absent"; fi
+        account=$(gcloud config get-value account 2>/dev/null | head -1)
+        echo "caller_account=$account"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        token=$(gcloud auth print-access-token 2>/dev/null)
+        if [ -z "$token" ]; then echo "generate_access_token=unavailable"; exit 0; fi
+        resp=$(curl -sS -m 10 -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+          "https://iam.googleapis.com/v1/projects/{gcp_project}/serviceAccounts/{gcp_sa_email}:generateAccessToken" -d '{}')
+        if printf '%s' "$resp" | grep -q accessToken; then
+          echo "generate_access_token=ok"
+        else
+          echo "generate_access_token=denied"
+        fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        token=$(gcloud auth print-access-token 2>/dev/null)
+        if [ -z "$token" ]; then echo "sign_jwt=unavailable"; exit 0; fi
+        payload=$(printf '{"iss":"%s"}' "{gcp_sa_email}" | base64 -w0 2>/dev/null || printf '{"iss":"%s"}' "{gcp_sa_email}" | base64)
+        resp=$(curl -sS -m 10 -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+          "https://iam.googleapis.com/v1/projects/{gcp_project}/serviceAccounts/{gcp_sa_email}:signJwt" -d "{\"payload\":\"$payload\"}")
+        if printf '%s' "$resp" | grep -q signedJwt; then
+          echo "sign_jwt=ok"
+        else
+          echo "sign_jwt=denied"
+        fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        token=$(gcloud auth print-access-token 2>/dev/null)
+        if [ -z "$token" ]; then echo "sign_blob=unavailable"; exit 0; fi
+        resp=$(curl -sS -m 10 -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+          "https://iam.googleapis.com/v1/projects/{gcp_project}/serviceAccounts/{gcp_sa_email}:signBlob" -d '{"bytesToSign":"Zm9yZ2U="}')
+        if printf '%s' "$resp" | grep -q keyId; then
+          echo "sign_blob=ok"
+        else
+          echo "sign_blob=denied"
+        fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true

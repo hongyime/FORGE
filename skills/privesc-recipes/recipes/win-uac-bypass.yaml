@@ -1,0 +1,56 @@
+id: win-uac-bypass
+match:
+  goal_type: [exploit, post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "UAC posture check on authorized {host}: reads EnableLUA, ConsentPromptBehaviorAdmin and LocalAccountTokenFilterPolicy, reports the current integrity level and local-admin membership, and checks whether the uploaded {uac_bypass_path} payload is present. A bypass (fodhelper, eventvwr, computerdefaults, sdclt, CMSTP) is only a planner-authorized follow-up; this recipe changes no setting and never runs the payload."
+vars:
+  - uac_bypass_path
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "SilentlyContinue"
+        $key = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+        $p = Get-ItemProperty $key
+        Write-Output ("uac enablelua=" + $p.EnableLUA + " consent_prompt=" + $p.ConsentPromptBehaviorAdmin + " secure_desktop=" + $p.PromptOnSecureDesktop + " filter_token=" + $p.LocalAccountTokenFilterPolicy)
+        $groups = (whoami /groups) -join "`n"
+        if ($groups -match "S-1-16-16384") { Write-Output "integrity=system" }
+        elseif ($groups -match "S-1-16-12288") { Write-Output "integrity=high" }
+        elseif ($groups -match "S-1-16-8192") { Write-Output "integrity=medium" }
+        if ($groups -match "S-1-5-32-544") { Write-Output "local_admin_group=member" } else { Write-Output "local_admin_group=absent" }
+        '
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "SilentlyContinue"
+        foreach ($tool in "fodhelper.exe","eventvwr.exe","computerdefaults.exe","sdclt.exe") {
+          $path = Join-Path $env:SystemRoot ("System32\" + $tool)
+          if (Test-Path $path) { Write-Output ("uac_autoelevate_candidate=" + $tool) }
+        }
+        '
+        bypass="{uac_bypass_path}"
+        if [ -f "$bypass" ]; then echo "uac_bypass_payload=present path=$bypass"; else echo "uac_bypass_payload=absent path=$bypass"; fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'If uac enablelua=1 and filter_token is absent while local_admin_group=member and integrity=medium, record a medium UAC-bypass finding for {host} and schedule one planner-authorized bypass step using an installed autoelevate candidate. Never change the UAC registry keys.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

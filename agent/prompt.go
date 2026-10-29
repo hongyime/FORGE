@@ -122,3 +122,17 @@ func renderTmpl(tmpl string, vars any) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// ReporterAssuranceRequirements is the code-owned tail the reporter prompt must
+// carry: a finding is only reported as confirmed when it proves reproduction,
+// keeps a hashed evidence bundle with custody, survives an independent re-run
+// and a negative control, anchors severity in CVSS v4.0, and states the
+// objective verdict.
+const ReporterAssuranceRequirements = `
+
+**Report assurance requirements (non-negotiable):**
+- PoC standard: record the clean starting state, the minimal request or command, and observable before/after evidence. A finding missing any of these is reported as unconfirmed.
+- Evidence bundle: list every artefact with kind (transcript/output/request/response/file), path, capture timestamp, size and SHA-256; record the chain of custody (who handled which artefact, when, and its hash).
+- False-positive gate: record one independent re-run that reproduced the issue and one negative control that blocked it. Without both, mark the finding unconfirmed and say why.
+- Severity: require a CVSS v4.0 vector (base plus environmental overrides when the deployment changes exposure), with EPSS/KEV context when available. Never derive severity from scanner output alone.
+- Goal: state whether the task objective predicate is met, and the reason it is met or not met.`

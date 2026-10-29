@@ -1,0 +1,75 @@
+id: ldap-anonymous-bind
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Anonymous LDAP bind and bounded attribute harvest against authorized {host}:389 and 636 (LDAPS). ldapsearch reads the rootDSE without credentials, then performs one shallow subtree read of the first naming context only when the anonymous bind was accepted. Bind attempts are capped at two (389 then 636), spaced by a delay and stopped after the first repeated refusal, so a directory with a bind-failure lockout policy sees at most one attempt per endpoint. TLS verification is relaxed only to let the anonymous probe negotiate a self-signed lab certificate; no credential is sent."
+vars: [host]
+steps:
+  - tool: bash
+    params:
+      command: |
+        for b in bash ldapsearch; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v ldapsearch >/dev/null 2>&1; then
+          echo "ldap_anonymous_bind=skipped"
+          exit 0
+        fi
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+    transport: proxy
+  - tool: bash
+    params:
+      command: |
+        command -v ldapsearch >/dev/null 2>&1 || { echo "ldapsearch=absent anonymous_bind=skipped"; exit 0; }
+        host='{host}'
+        attempts=0
+        failures=0
+        max_attempts=2
+        delay_seconds=2
+        stop_after_failures=2
+        for uri in "ldap://$host:389" "ldaps://$host:636"; do
+          [ "$attempts" -ge "$max_attempts" ] && break
+          attempts=$((attempts + 1))
+          out=$(LDAPTLS_REQCERT=never timeout 25 ldapsearch -x -LLL -H "$uri" -s base -b "" namingContexts supportedLDAPVersion supportedControl defaultNamingContext 2>&1)
+          rc=$?
+          printf '%s\n' "$out" | head -n 120
+          if [ "$rc" -eq 0 ]; then
+            echo "anonymous_bind=accepted uri=$uri"
+            base=$(printf '%s\n' "$out" | sed -n 's/^namingContexts:[[:space:]]*//p' | head -n 1)
+            if [ -n "$base" ]; then
+              LDAPTLS_REQCERT=never timeout 40 ldapsearch -x -LLL -H "$uri" -b "$base" -s one -z 50 -l 20 '(objectClass=*)' cn sAMAccountName userPrincipalName mail 2>&1 | head -n 200
+            fi
+            break
+          fi
+          failures=$((failures + 1))
+          echo "anonymous_bind=denied uri=$uri"
+          if [ "$failures" -ge "$stop_after_failures" ]; then
+            echo "ldap_stopped=repeated_failures failures=$failures attempts=$attempts"
+            break
+          fi
+          sleep "$delay_seconds"
+        done
+        echo "ldap_anonymous_done=attempts=$attempts failures=$failures"
+      attempts: 2
+      delay_seconds: 2
+      max_attempts: 2
+      stop_after_failures: 2
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the anonymous LDAP rootDSE and attribute-harvest result for {host} to decide whether an approved authenticated directory read is in scope; treat any accepted anonymous bind as an exposure finding, not as a foothold.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

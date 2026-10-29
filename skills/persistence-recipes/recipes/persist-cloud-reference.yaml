@@ -1,0 +1,52 @@
+id: persist-cloud-reference
+match:
+  goal_type: [post]
+  asset_type: [ip, service, domain]
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+notes: "Pointer to the cloud packs' persistence recipes for authorized {host}: lists the provider-specific recipe ids (aws-persist-access-key, aws-persist-oidc-provider, aws-persist-lambda, aws-persist-eventbridge, azure-persistence-backdoors, gcp-persistence-functions, gcp-workload-identity-backdoor, k8s-admission-webhook-persistence, k8s-workload-persistence) so the planner reuses their inverse-recording detail instead of re-implementing it here. This recipe executes no provider command, writes nothing on the target, and therefore records no inverse. No LLM calls until the handoff."
+noise: 3
+entry: none
+produces:
+  - persistence
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - cloud-provider
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        for b in bash ls; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v ls >/dev/null 2>&1; then
+          echo "skip=persist-cloud-reference missing=ls"
+          exit 0
+        fi
+      guard_tools: "bash ls"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        echo "cloud_persist_recipes=aws-persist-access-key,aws-persist-oidc-provider,aws-persist-lambda,aws-persist-eventbridge,azure-persistence-backdoors,gcp-persistence-functions,gcp-workload-identity-backdoor,k8s-admission-webhook-persistence,k8s-workload-persistence"
+        echo "cloud_persist_reference=use the cloud pack recipe for the recorded provider; each records its own inverse before the write and no provider command runs here"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Select the cloud persistence recipe that matches the recorded cloud-provider fact for {host} and run it through the cloud pack; do not implement the provider technique here and keep its recorded inverse for cleanup.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

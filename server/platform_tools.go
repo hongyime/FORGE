@@ -146,7 +146,10 @@ func (s *Server) toolUpdateSkillFile() actool.CoreTool {
 			if msg != "" {
 				return actool.Errorf("非法路径: " + msg), nil
 			}
-			full := filepath.Join(skillPath, clean)
+			full, msg := skillConfine(skillPath, clean)
+			if msg != "" {
+				return actool.Errorf("非法路径: " + msg), nil
+			}
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}

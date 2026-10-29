@@ -1,0 +1,62 @@
+id: gcp-storage-data-access
+match:
+  asset_type:
+    - service
+    - ip
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+vars:
+  - gcp_project
+  - gcp_bucket
+  - gcp_object
+notes: "GCS data access for the declared bucket {gcp_bucket} in {gcp_project}: public XML endpoint probe (public reads are not covered by Data Access audit logs), authenticated listing for gs://{gcp_bucket}/, a short-lived signed URL mint for {gcp_object}, and the project HMAC access-id list. Prints status codes and counts; signed URLs and HMAC secrets are never emitted. No LLM calls."
+noise: 2
+entry: none
+produces:
+  - data
+reversible: true
+preconditions:
+  - caller-holds-access-token
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        set +e
+        code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "https://storage.googleapis.com/{gcp_bucket}/" 2>/dev/null)
+        echo "public_bucket_http=$code"
+        if [ "$code" = "200" ]; then
+          count=$(curl -sS -m 15 "https://storage.googleapis.com/{gcp_bucket}/" 2>/dev/null | grep -c '<Key>')
+          echo "public_bucket_objects=$count"
+        fi
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        list=$(gcloud storage ls "gs://{gcp_bucket}/" --project={gcp_project} 2>/dev/null | head -20)
+        if [ -n "$list" ]; then
+          printf '%s\n' "$list" | sed 's/^/authenticated_object=/'
+          echo "authenticated_read=ok"
+        else
+          echo "authenticated_read=denied"
+        fi
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        signed=$(gcloud storage sign-url "gs://{gcp_bucket}/{gcp_object}" --duration=15m --project={gcp_project} 2>/dev/null)
+        if [ -n "$signed" ]; then echo "signed_url=minted duration_seconds=900"; else echo "signed_url=denied"; fi
+        hmac=$(gcloud storage hmac list --project={gcp_project} --format='value(accessId)' 2>/dev/null | head -5)
+        if [ -n "$hmac" ]; then printf '%s\n' "$hmac" | sed 's/^/hmac_access_id=/'; else echo "hmac_access_id=none"; fi
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true

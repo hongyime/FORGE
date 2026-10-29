@@ -1,0 +1,42 @@
+id: exfil-cloud-staging
+match:
+  goal_type: generic
+  asset_type: host
+  prior_state:
+    - has_findings
+notes: "Stages chunk metadata for a cloud-storage channel on {host} without uploading: the manifest records object name, size and SHA-256 only. Object storage is only a valid channel when the recorded egress fact is open and cloud staging is enabled; the sealed artefacts still land in the evidence store, and the final step hands the upload decision to the planner."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        umask 077
+        d=/tmp/forge-exfil-chunks-{task_id}
+        if [ ! -d "$d" ]; then
+          echo "staged=0 reason=no-chunks"
+          exit 0
+        fi
+        m=$d/manifest.jsonl
+        : > "$m"
+        for c in "$d"/chunk-*; do
+          echo "{\"object\":\"$(basename "$c")\",\"size\":$(wc -c < "$c"),\"sha256\":\"$(sha256sum "$c" | cut -d' ' -f1)\"}" >> "$m"
+        done
+        echo "staged=1 manifest=$m chunks=$(wc -l < "$m") max_chunks=4096"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: "echo staging-complete; echo handoff=cloud-upload-plan"
+    needs_llm: true
+    timeout_seconds: 5
+    continue_on_error: false
+noise: 3
+entry: none
+produces:
+  - data
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - egress-probed

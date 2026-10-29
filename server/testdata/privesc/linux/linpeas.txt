@@ -1,0 +1,33 @@
+# linpeas fixture (synthetic, no real host data)
+[1;34m╔══════════╣ Operative system[0m
+Linux version 5.15.0-91-generic (buildd@lcy02) (gcc 11.4.0)
+Sudo version 1.8.31
+polkitd 0.105
+
+[1;34m╔══════════╣ SUID - Check easy privesc, exploits and write perms[0m
+-rwsr-xr-x 1 root root 16712 Feb  6  2023 /usr/bin/passwd
+-rwsr-xr-x 1 root root 31576 Mar 23  2023 /usr/bin/pkexec
+-rwsr-xr-x 1 root root 23912 May 12  2023 /usr/bin/find
+-rwsr-xr-x 1 root root 17432 Jun  1  2023 /usr/bin/vim
+-rwsr-xr-x 1 root root 30800 Aug  3  2023 /usr/bin/mount
+
+[1;34m╔══════════╣ Capabilities[0m
+/usr/bin/python3.8 = cap_setuid+ep
+/usr/bin/ping cap_net_raw=ep
+
+[1;34m╔══════════╣ Sudo[0m
+(root) NOPASSWD: /usr/bin/systemctl
+(ALL : ALL) ALL
+
+[1;34m╔══════════╣ Cron[0m
+/etc/cron.d/backup writable by current user
+/var/spool/cron/crontabs/root not writable
+
+[1;34m╔══════════╣ PATH[0m
+PATH=/usr/local/bin:/usr/bin writable=/usr/local/bin
+
+[1;34m╔══════════╣ Container[0m
+container=docker
+.dockerenv present
+/var/run/docker.sock writable
+CAP_SYS_ADMIN present

@@ -4,9 +4,12 @@
 # End-to-end test for the export -> bootstrap -> serve -> auth -> tasks flow.
 #
 # Deviations from a strictly "pristine" run, documented here on purpose:
-#  * web/node_modules is copied from the live checkout instead of running `npm ci`
-#    (dependency cache only; no build output is copied - web/out and dist/ are
-#    produced from scratch inside the temp export).
+#  * web dependencies normally come from `npm ci` in the export. Only when npm ci
+#    fails (offline with a cold cache) does it fall back to copying the live
+#    checkout's web/node_modules, which skips exercising the install. No build
+#    output is ever copied - web/out and dist/ are produced from scratch.
+#    shortcut: offline fallback copies the dev dependency cache; revisit (drop the
+#    fallback) when e2e must gate on fresh-lockfile resolution, e.g. in CI.
 #  * the negative case uses an unreachable DSN (127.0.0.1:1) instead of a bad
 #    config.example.json, because that example points at port 5433 - the
 #    operator's live cluster. The unreachable DSN cannot touch it.
@@ -199,8 +202,11 @@ while IFS= read -r rel; do
 done <<<"$files"
 [ ! -e "$export_dir/web/node_modules" ] || die 'export unexpectedly contains web/node_modules'
 [ ! -e "$export_dir/dist" ] || die 'export unexpectedly contains dist'
-# documented shortcut: dependency cache only
-cp -Rf "$repo/web/node_modules" "$export_dir/web/node_modules"
+if ! ( cd "$export_dir/web" && npm ci --prefer-offline ); then
+	# shortcut: offline fallback copies the dev dependency cache; revisit (drop the fallback) when e2e must gate on fresh-lockfile resolution, e.g. in CI
+	printf 'WARNING: npm ci failed in the e2e fixture; falling back to copying the dev dependency cache - a broken dependency install is NOT exercised\n' >&2
+	cp -Rf "$repo/web/node_modules" "$export_dir/web/node_modules"
+fi
 
 happy_status='FAIL'
 happy_health_status=''

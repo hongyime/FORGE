@@ -1,0 +1,37 @@
+# Deterministic monitoring suppression after a confirmed foothold.
+#
+# The rule layer applies one rule per state and the recipe layer runs one recipe
+# per state, so OS/provider selection is not done by three competing rules: this
+# single rule dispatches the pack, and server/recipe_layer.go appends the
+# os-<os> / cloud-provider tokens derived from earlier monitoring observations
+# (os-<os> is also derived from os facts by the rule layer; the recipe layer adds
+# the provider token the rule layer does not know about)
+# before it picks a recipe. params.recipe_multi therefore means "this rule owns
+# more than one recipe for the same state": each matching recipe runs once, in
+# score order, and the run stops handing the rule back to the planner.
+#
+# The Linux recipe is the OS probe as well as the Linux payload: it reports the
+# observed OS (forge-monitor marker) and aborts without a change on a non-Linux
+# host, so the next idle round can select the Windows recipe. The cloud recipe
+# is a no-op unless the allow_log_tampering config gate is on.
+#
+# params.read_only is required by the rule loader for every skill action. It
+# describes the emitted intent, not the task-bound recipe: monitoring suppression
+# is task-bound, runs after the authorization token, and records an inverse for
+# every destructive step.
+id: disable-monitoring
+match:
+  asset_type: ip
+  prior_state: has_findings
+action:
+  skill: evasion-edr-recipes
+  params:
+    read_only: true
+    purpose: disable-monitoring
+    recipe_multi: true
+priority: 24
+noise: 5
+entry: admin
+reversible: true
+preconditions:
+  - foothold-confirmed

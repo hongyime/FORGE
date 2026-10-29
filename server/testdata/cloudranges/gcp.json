@@ -1,0 +1,9 @@
+{
+  "syncToken": "1700000000000",
+  "creationTime": "2024-01-01T00:00:00.000000",
+  "prefixes": [
+    {"ipv4Prefix": "34.80.0.0/15", "service": "Google Cloud", "scope": "asia-east1"},
+    {"ipv4Prefix": "35.190.0.0/17", "service": "Google Cloud", "scope": "global"},
+    {"ipv6Prefix": "2600:1900:4000::/44", "service": "Google Cloud", "scope": "global"}
+  ]
+}

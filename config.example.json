@@ -24,10 +24,37 @@
   "_comment_language": "사용자에게 보이는 출력 언어의 기본값입니다(en·ko·zh·es·ja 중 하나). 에이전트가 생성하는 리포트·요약·대화 응답과 백엔드 메시지가 이 언어를 따릅니다. 우선순위: 환경 변수 FORGE_LANG > 이 필드 > 기본값(en). 실행 중에는 설정 화면에서 고른 값이 이 기본값을 덮습니다. 비워 두거나 이 필드를 지우면 기본값(en)을 씁니다.",
   "language": "en",
 
-  "_comment_credentials": "Local credential discovery (agent/creds). Both default to true for autonomous installs. Set credentials_discovery_enabled=false to disable discovery entirely, or credentials_browser_consent=false to keep browser stores closed. Only masked hints are ever stored or returned; raw values are never written or logged."
+  "_comment_credentials": "Local credential discovery (agent/creds). Both default to true for autonomous installs. Set credentials_discovery_enabled=false to disable discovery entirely, or credentials_browser_consent=false to keep browser stores closed. Only masked hints are ever stored or returned; raw values are never written or logged.",
   "credentials_discovery_enabled": true,
   "credentials_browser_consent": true,
 
   "_comment_llm_budget": "작업당 LLM 호출 예산입니다. -1(또는 필드 생략) = 무제한(기존 동작), 0 = LLM 호출 금지, N>0 = 작업당 최대 N회. 예산이 소진되면 planner(LLM 확장)만 건너뛰고 결정적 규칙/레시피 및 worker 실행은 계속됩니다. 소진 사유(decision_source=budget, reason=llm budget exhausted)는 활동 기록에 남습니다.",
-  "llm_budget_per_task": -1
+  "llm_budget_per_task": -1,
+
+  "_comment_behavior": "Human-emulation pacing (agent/behavior). Default-on: only thresholds are configurable, and every unset field keeps its built-in default. Durations are milliseconds. work_hours_start/work_hours_end are local-time hours 0-23; a start greater than end crosses midnight, and equal non-zero values mean all day. max_concurrency bounds simultaneous target operations. Off-hours activity is throttled, never blocked.",
+  "behavior": {
+    "dwell_min_ms": 400,
+    "dwell_max_ms": 1800,
+    "think_min_ms": 900,
+    "think_max_ms": 3500,
+    "type_min_ms": 120,
+    "type_max_ms": 650,
+    "inter_host_pause_min_ms": 3000,
+    "inter_host_pause_max_ms": 10000,
+    "work_hours_start": 9,
+    "work_hours_end": 18,
+    "max_concurrency": 2
+  },
+
+  "_comment_tripwire": "Tripwire escalation threshold. The feature is always on; only the threshold is configurable. Unset, zero or negative keeps the built-in default of 2: the first suspect fact halts the asset (tripwire_suspect) and the second excludes it terminally. Set it to 1 to exclude an asset on the first suspect fact.",
+  "tripwire_suspect_threshold": 2,
+
+  "_comment_log_tampering": "Cloud log tampering gate. Default false: cloud tamper recipes (for example CloudTrail stop-logging) emit no command at all until you set this to true. Enabling it is a destructive action that destroys evidence and is normally an alert in its own right; leave it off unless the rules of engagement explicitly authorize log tampering.",
+  "allow_log_tampering": false,
+
+  "_comment_destructive_data_ops": "Public data-exposure gate. Default false: public snapshot share, public bucket ACL and RDS public endpoint operations emit no command at all until you set this to true. Exposing data to the public is destructive; leave it off unless the rules of engagement explicitly authorize it.",
+  "allow_destructive_data_ops": false,
+
+  "_comment_diminishing_returns": "Planner stop condition. N consecutive rounds with no new fact, finding or asset may stop the run (default off: unset or 0 disables it).",
+  "diminishing_returns_rounds": 0
 }

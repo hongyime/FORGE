@@ -1,0 +1,46 @@
+id: linux-linpeas-enumerate
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only linpeas enumeration on authorized {host}: uploads the text-only wrapper (the linpeas binary is provided by the task and is never bundled in the repository), verifies an optional pinned SHA-256, runs linpeas read-only for at most 240 seconds, prints only the parser-relevant lines bounded to 64 KiB, records the inverse, and removes the wrapper. No LLM calls until the handoff."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        mkdir -p /tmp/forge
+        printf '%s' 'IyEvYmluL3NoCiMgRk9SR0UgTGludXggcHJpdmVzYyBkaXNjb3Zlcnkgd3JhcHBlci4gVGV4dC1vbmx5OiBsaW5wZWFzIGl0c2VsZiBpcyB1cGxvYWRlZCBieQojIHRoZSB0YXNrIGFuZCBpcyBuZXZlciBidW5kbGVkIGluIHRoZSByZXBvc2l0b3J5LiBUaGUgd3JhcHBlciB2ZXJpZmllcyB0aGUKIyBvcHRpb25hbCBwaW5uZWQgY2hlY2tzdW0sIHJ1bnMgbGlucGVhcyByZWFkLW9ubHksIGFuZCBwcmludHMgb25seSB0aGUgbGluZXMgdGhlCiMgTGludXggcHJpdmVzYyBwYXJzZXIgY29uc3VtZXMsIGJvdW5kZWQgdG8gNjQgS2lCLgpzZXQgLXUKYnVuZGxlPSIke0xJTlBFQVNfUEFUSDotL3RtcC9mb3JnZS9saW5wZWFzLnNofSIKY29tbWFuZCAtdiB0aW1lb3V0ID4vZGV2L251bGwgMj4mMSB8fCB7IGVjaG8gInRpbWVvdXQ9YWJzZW50IjsgZXhpdCAzOyB9ClsgLXIgIiRidW5kbGUiIF0gfHwgeyBlY2hvICJsaW5wZWFzPWFic2VudCBwYXRoPSRidW5kbGUiOyBleGl0IDQ7IH0KaWYgWyAtbiAiJHtMSU5QRUFTX1NIQTI1NjotfSIgXTsgdGhlbgogIGFjdHVhbD0kKHNoYTI1NnN1bSAiJGJ1bmRsZSIgfCBhd2sgJ3twcmludCAkMX0nKQogIFsgIiRhY3R1YWwiID0gIiRMSU5QRUFTX1NIQTI1NiIgXSB8fCB7IGVjaG8gImxpbnBlYXM9Y2hlY2tzdW1fbWlzbWF0Y2giOyBleGl0IDU7IH0KZmkKb3V0PSQobWt0ZW1wIDI+L2Rldi9udWxsKSB8fCB7IGVjaG8gIm1rdGVtcD1mYWlsZWQiOyBleGl0IDY7IH0KdGltZW91dCAyNDAgc2ggIiRidW5kbGUiIC1hIC1xID4iJG91dCIgMj4vZGV2L251bGwgfHwgZWNobyAibGlucGVhc19leGl0PSQ/IgplY2hvICJsaW5wZWFzX291dHB1dF9zaGEyNTY9JChzaGEyNTZzdW0gIiRvdXQiIHwgYXdrICd7cHJpbnQgJDF9JykiCmVjaG8gImxpbnBlYXNfb3V0cHV0X2J5dGVzPSQod2MgLWMgPCIkb3V0IiB8IHRyIC1kICcgJykiCmdyZXAgLUVpICdsaW51eCB2ZXJzaW9ufGtlcm5lbHxzdWRvIHZlcnNpb258Xi1bcnd4cy1dezl9fGNhcF9bYS16X10rfG5vcGFzc3dkfC9ldGMvY3JvbnwvZXRjL2Nyb250YWJ8d3JpdGFibGV8cHJpdmlsZWdlZHxkb2NrZXJcLnNvY2t8aG9zdHBhdGh8XC5kb2NrZXJlbnZ8a3ViZXBvZHN8Y2FwX3N5c19hZG1pbicgIiRvdXQiIHwgaGVhZCAtYyA2NTUzNgpybSAtZiAiJG91dCIK' | base64 -d > /tmp/forge/linpeas-run.sh
+        chmod 0700 /tmp/forge/linpeas-run.sh
+        echo 'inverse_json={"action":"write /tmp/forge/linpeas-run.sh","inverse":"rm -f /tmp/forge/linpeas-run.sh","target":"/tmp/forge/linpeas-run.sh"}'
+        echo "wrapper_bytes=$(wc -c </tmp/forge/linpeas-run.sh | tr -d ' ')"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        [ -x /tmp/forge/linpeas-run.sh ] || { echo "wrapper=absent"; exit 1; }
+        sh /tmp/forge/linpeas-run.sh
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        rm -f /tmp/forge/linpeas-run.sh
+        [ -e /tmp/forge/linpeas-run.sh ] && echo "wrapper_cleanup=failed" || echo "wrapper_cleanup=done"
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Parse the bounded linpeas evidence for {host}, rank the findings, and authorize at most one technique recipe. No technique is executed by this recipe.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

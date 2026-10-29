@@ -41,8 +41,8 @@ func TestSeededRecipesLoad(t *testing.T) {
 		t.Fatalf("Scan seeded skills: %v", err)
 	}
 	want := []string{
-		"credential-export-recipes", "edr-interference-recipes", "evasion-recipes",
-		"payload-generation-recipes", "privilege-escalation-recipes",
+		"credential-export-recipes", "edr-interference-recipes", "evasion-edr-recipes",
+		"evasion-recipes", "payload-generation-recipes", "privilege-escalation-recipes",
 		"sandbox-detection-recipes", "tunneling-recipes",
 	}
 	total := 0

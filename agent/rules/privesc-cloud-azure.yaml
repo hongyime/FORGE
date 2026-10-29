@@ -1,0 +1,66 @@
+# Deterministic Azure identity-privilege dispatch. server/privesc_cloud_state.go
+# derives the tokens from ARM, Graph and Entra capability facts, only after the
+# operator grants target authorization. Contributor/Owner/User Access
+# Administrator role facts combined with a Key Vault vaults/* action cover the
+# Contributor-to-Key-Vault path; a data-plane secrets action alone does too.
+#
+# goal_type: exploit outranks the cloud-detect enumeration goal (score 110) so a
+# derived escalation path is not starved by the already-applied provider goal.
+# Distinct priorities keep a role-assignment fact ahead of the lesser identity
+# writes when more than one token is derived from the same enumeration.
+- id: privesc-cloud-azure-keyvault
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-azure-keyvault
+  action:
+    skill: cloud-recipes-azure
+    params:
+      read_only: true
+      purpose: azure-keyvault-data-plane
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-azure-keyvault
+
+- id: privesc-cloud-azure-role-assignment
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-azure-role-assignment
+  action:
+    skill: cloud-recipes-azure
+    params:
+      read_only: true
+      purpose: azure-directory-role-escalation
+  priority: 99
+  noise: 5
+  entry: admin
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-azure-role-assignment
+
+- id: privesc-cloud-azure-app-credentials
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-azure-app-credentials
+  action:
+    skill: cloud-recipes-azure
+    params:
+      read_only: true
+      purpose: azure-app-registration-credentials
+  priority: 98
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-azure-app-credentials

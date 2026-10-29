@@ -1,0 +1,32 @@
+id: bucket-exposure-probe
+match:
+  goal_type: [recon, enum]
+  asset_type: [root_domain, subdomain]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Checks whether public object-storage buckets exist for names derived from {domain}. It runs cloud_enum only when the binary is installed (that step prints a skip line otherwise) and always pairs it with a plain HTTPS probe of the fixed AWS S3 and Google Cloud Storage endpoints. Bucket names are derived locally; no name or URL discovered in a target response is requested, and redirects are not followed."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        if command -v cloud_enum >/dev/null 2>&1; then
+        timeout 180 cloud_enum -k "$(printf '%s' '{domain}' | cut -d. -f1)" 2>&1 | head -n 200;
+        else echo 'cloud_enum not installed; using the plain HTTPS probe'; fi
+    needs_llm: false
+    timeout_seconds: 200
+    continue_on_error: true
+    transport: proxy
+  - tool: bucket_exposure_probe
+    params:
+      host: "{host}"
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+    transport: local
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Record each bucket candidate and its public/private/not-found verdict for {domain} as an observation. A public listing is only a lead; do not download objects without an authorized objective.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

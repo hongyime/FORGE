@@ -179,6 +179,26 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	rig.expect(200, code, body, "")
 }
 
+// authStatus must not tell a remote caller whether the first-run claim window is
+// open; only loopback callers get the initialized flag.
+func TestAuthStatusOnlyRevealsSetupStateToLoopbackDB(t *testing.T) {
+	rig := newAuthTestRig(t)
+	s := rig.s
+	s.bootstrapAuth()
+
+	code, body := rig.doFrom("127.0.0.1:40000", http.MethodGet, "/api/auth/status", "", nil)
+	rig.expect(200, code, body, "")
+	if _, ok := body["initialized"]; !ok {
+		t.Fatalf("loopback status must report initialized: %v", body)
+	}
+
+	code, body = rig.doFrom("198.51.100.7:40000", http.MethodGet, "/api/auth/status", "", nil)
+	rig.expect(503, code, body, trMsg(authErrDataSourceUnavailable))
+	if _, ok := body["initialized"]; ok {
+		t.Fatalf("remote status must not report initialized: %v", body)
+	}
+}
+
 func TestAuthInitRejectsInvalidPasswordsBeforeFirstWriteDB(t *testing.T) {
 	rig := newAuthTestRig(t)
 	for _, tc := range []struct {

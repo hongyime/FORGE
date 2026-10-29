@@ -113,6 +113,35 @@ ls skills/*-recipes/recipes/*.yaml
 
 hunt loop 会把本轮 finding 反馈给下一轮 planner，并按 finding 去重：同一 finding 只注入一次，重复出现的不会再次注入。凭据类 fact 只以掩码形式进入 planner 上下文、探索图与活动日志，原始值不会泄露。
 
+## HTTP realism and canary discipline
+
+OPSEC defaults are always on. Nothing here needs an enable flag; the `behavior` thresholds remain the only tunable part of human emulation.
+
+- **Scanner profile.** Every recipe step that runs `curl`, `nuclei` or `ffuf` through the Bash tool has a human-like request profile injected into the command: a current desktop-Chrome `User-Agent`, `Accept`, `Accept-Language`, `Upgrade-Insecure-Requests` and `Sec-Fetch-*` headers in a fixed order. Tool-default user agents are replaced — nuclei's default UA is a known indicator of compromise. `curl` also receives `--compressed`; nuclei and ffuf are Go clients that sort headers themselves and decompress gzip only when they own `Accept-Encoding`, so they get the values but not that header.
+- **Operator override wins.** A recipe that already sets a user agent with `-A`, `--user-agent` or a `User-Agent` header is left untouched. Applying the profile twice is idempotent, and quoted arguments are preserved byte-for-byte.
+- **Canary discipline.** URLs, tokens and links discovered on a target are observations, never fetches. Discovered URLs go through a guard that refuses redirects (`http.ErrUseLastResponse`) and refuses hosts matching canary/honeytoken patterns (`canary`, `honeytoken`, `honeypot`, `tripwire`, `decoy`, `canarytokens`, `dnslog`, `oast`, `interact.sh`, …). The decision is purely local: no DNS lookup, so the check itself cannot fire a DNS canarytoken. Recipe commands are checked the same way before the shell runs.
+- **Portal flows use real Chromium.** Authenticated portal work goes through the shipped `playwright-cli` skill, not header spoofing. The scanner profile deliberately does not pretend to be a browser session.
+
+## Capability program (toolset, metadata, objectives, containment)
+
+The full reference is [`docs/capability-program.md`](docs/capability-program.md). The short version:
+
+**Image toolset.** The runtime image ships cloud, directory, and network tools alongside the existing scanner set: `aws`, `gcloud`, `az`, `kubectl`, `cloudfox`, `cloud_enum`, `pacu`, `roadrecon`, `certipy`, `kube-hunter`, `interactsh-client`, `smbclient`, `ldap-utils`, `enum4linux-ng`, `netexec`, the impacket scripts, `xfreerdp`, `redis-cli`, `mongosh`, `snmpwalk`, `showmount`, `socat`, `swaks`, `onesixtyone`, `ssh-audit`, `chisel`, and `jwt_tool`. A build-time `RUN` loop checks `command -v` for every binary the shipped recipes invoke and fails the build if one is missing. Metasploit remains optional behind `WITH_METASPLOIT=1`.
+
+**Capability metadata.** Rules and recipes carry `noise` (0 silent to 5 loud, default 3), `entry` (`none`, `ssrf`, `code-exec`, `low-priv-creds`, `admin`), `produces` (`creds`, `foothold`, `data`, `persistence`), `reversible`, and `preconditions`. The frontier sorts passive work first: intents order by noise ascending, then priority descending, then id ascending, with `depends_on` respected. LLM intents carry no metadata, so they default to noise 3 and never outrank deterministic passive steps at noise 0 to 2.
+
+**Objectives.** Each task stores a machine-checkable stop condition. `GET /api/tasks/{id}/objective` returns the objective and its evaluation; `PUT` accepts `kind`, `min_severity`, and `per_asset`. The default predicate is one confirmed high-or-critical finding per asset, evaluated in Go with no LLM call. The engine stops only when the objective is met and no intent remains open, and it fails open. See also `diminishing_returns_rounds` in the configuration section.
+
+**Containment.** A credential fact requires an on-list `origin_target`. Recording one with a missing or off-list origin is refused, and only a masked hint is stored. Asset tripwire state moves forward only: `normal` -> `tripwire_suspect` -> `excluded`, and both halted states refuse autonomous action.
+
+**New tools.** `ptr_correlate` (bounded reverse and forward DNS), `banner_cve` (banner to nuclei CVE candidates, no network), `ssh_brute` (lockout-safe SSH spray with masked hints), `egress_probe` (outbound TCP verdict and tunnel mode), `aws_capabilities` / `gcp_capabilities` / `azure_capabilities` (CloudFox and CloudPEASS permission maps), `k8s_review` (kube-hunter plus `kubectl auth can-i`), and the cloud enumeration adapters `aws_enum` / `gcp_enum` / `azure_enum`. The Kubernetes capability tool is `k8s_review`; there is no `k8s_capabilities`.
+
+**Recipe packs.** The shipped packs are `recon-recipes`, `service-attack-recipes`, `web-attack-recipes`, `cloud-recipes-aws`, `cloud-recipes-gcp`, `cloud-recipes-azure`, `cloud-recipes-k8s`, `lateral-recipes-ad`, `persistence-recipes`, `privesc-recipes`, `credential-recipes`, `cleanup-recipes`, and `exfil-recipes`. Each is deterministic and LLM-free until its explicit planner handoff.
+
+**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Opt-in only: `allow_log_tampering` and `allow_destructive_data_ops`, both default `false`.
+
+**Boundary.** Per operator policy, the target list is an auditable record, not an enforcement boundary. Traffic to a target absent from the list is not blocked and does not require operator or guard approval, and FORGE adds discovered targets autonomously. Containment is enforced at credential facts and at the asset gates. See `docs/cairn-autonomy.md`.
+
 ## 配置
 
 **数据库**（`config.json`，或用环境变量 `FORGE_PG_DSN` 覆盖）：
@@ -132,6 +161,60 @@ hunt loop 会把本轮 finding 反馈给下一轮 planner，并按 finding 去�
 **输出语言：** 本版本会把面向用户的输出强制为所选语言（默认英语），做法是在每个角色的 system prompt 后追加一段由代码固定的小指令（它不会翻译推理主体）。可在“设置”中切换语言，或改写 `agent/prompt.go` 中的该指令（`langDirective`）。
 
 **并发度：** 每个任务启动的 worker 智能体数量可在“系统设置”中调整（默认 3）。
+
+**Human-emulation pacing (`behavior`).** Recipe steps and tool invocations are paced by the default-on `agent/behavior` profile so traffic resembles a person rather than a bot: sampled dwell/think/type delays with jitter, a local-time work-hours window, a bounded concurrency level, inter-host pauses, and randomised port/target order. Only thresholds are configurable. There is no off switch, and any field you omit keeps its built-in default.
+
+```json
+{
+  "behavior": {
+    "dwell_min_ms": 400,
+    "dwell_max_ms": 1800,
+    "think_min_ms": 900,
+    "think_max_ms": 3500,
+    "type_min_ms": 120,
+    "type_max_ms": 650,
+    "inter_host_pause_min_ms": 3000,
+    "inter_host_pause_max_ms": 10000,
+    "work_hours_start": 9,
+    "work_hours_end": 18,
+    "max_concurrency": 2
+  }
+}
+```
+
+Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-time hours (`0`–`23`): a start greater than the end crosses midnight (for example `22`–`6`), equal non-zero values mean activity is allowed all day, and an all-zero or omitted pair uses the default `9`–`18` window. `max_concurrency` caps simultaneous target operations (default `2`); a `min` greater than its `max` is clamped so no negative delay can be sampled. Outside the work-hours window the profile throttles activity (an extra inter-host pause per step) instead of blocking the task, so a long engagement is never stalled for hours. The window is checked against the process-local clock; there is no timezone setting.
+**Tripwire threshold (`tripwire_suspect_threshold`).** The tripwire is always on; only its escalation threshold is configurable. Unset, zero or negative keeps the built-in default of `2`, where the first suspect fact halts the asset (`tripwire_suspect`) and the second excludes it terminally. Set it to `1` to exclude an asset on the first suspect fact.
+
+```json
+{
+  "tripwire_suspect_threshold": 2
+}
+```
+
+**Cloud log tampering (`allow_log_tampering`).** The gate is off by default. While it is off, every cloud tamper recipe reports the gate and emits no provider command at all. Set it to `true` only when the rules of engagement explicitly authorize stopping or disabling audit trails; the recipe then disables only reversible switches (AWS CloudTrail logging, GCP logging sinks, Azure activity-log alerts) and records one machine-readable `inverse_json` line per changed resource so the cleanup pass can restore it. Restoring is never gated.
+
+```json
+{
+  "allow_log_tampering": false
+}
+```
+
+**Destructive data operations (`allow_destructive_data_ops`).** Exposing target data to the public is off by default. While the gate is off, the public snapshot share, public bucket ACL and RDS public endpoint helpers emit no command at all and return a typed refusal; the default is a verified no-op, not a config read with no effect. Set it to `true` only when the rules of engagement explicitly authorize publishing data.
+
+```json
+{
+  "allow_destructive_data_ops": false
+}
+```
+
+**Diminishing returns (`diminishing_returns_rounds`).** An optional planner stop condition: after N consecutive rounds with no new fact, finding or asset the run may stop on diminishing returns. Unset or `0` disables it, which is the default.
+
+```json
+{
+  "diminishing_returns_rounds": 0
+}
+```
+
 
 **IOC 图 CDN 排除：** IOC 图默认不展开 CDN / 共享托管节点（cloudflare、akamai、fastly、cloudfront、github.io、vercel、herokuapp、alicdn、qiniu 等），被排除的节点会作为 rejected pivot 记录并说明原因。若目标本身确实部署在这些平台上，用逗号分隔的域名白名单强制保留：`export FORGE_IOC_CDN_ALLOW=www.mysite.cloudflare.com,assets.example.github.io`（子域自动匹配）。
 

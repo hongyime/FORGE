@@ -1,0 +1,51 @@
+id: mongodb-unauth-dump
+match:
+  goal_type: [recon, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Read-only MongoDB exposure check on authorized {host}:27017. The guard step names every binary and each later step re-checks its own before use, so a missing client skips cleanly instead of failing; nmap runs the mongodb-info script, then one mongosh call with a fixed timeout lists database names only and prints no documents. Bulk collection dumps and credential extraction are handed to the planner because they pull target data at volume, and the planner records the bounded object list before reading it."
+vars: [host]
+noise: 3
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        missing=""
+        for t in nmap mongosh; do
+          command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
+        done
+        if [ -n "$missing" ]; then echo "skip=mongodb-unauth-dump missing=${missing# }"; exit 0; fi
+        echo "guard=mongodb-unauth-dump tools=nmap,mongosh"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=mongodb-unauth-dump missing=nmap"; exit 0; }
+        timeout 120 nmap -Pn -p 27017 -sV --version-light --script mongodb-info {host} 2>&1 | head -60
+    needs_llm: false
+    timeout_seconds: 150
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v mongosh >/dev/null 2>&1 || { echo "skip=mongodb-unauth-dump missing=mongosh"; exit 0; }
+        timeout 60 mongosh --quiet --host {host} --port 27017 --eval 'JSON.stringify(db.adminCommand({listDatabases:1,nameOnly:true}))' 2>&1 | head -10
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the database-name list from {host} to decide whether an approved bounded dump of named collections is warranted. Prefer metadata over document content, bound every collection read, and record the planner-owned data pull before running it.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

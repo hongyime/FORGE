@@ -1,0 +1,87 @@
+id: domain-surface-sweep
+match:
+  goal_type: [recon, enum, exploit]
+  asset_type: [service, app, web, endpoint]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded surface chain for authorized {url} and {domain}: vhost candidates from the pack wordlist, targeted portal-path status checks, then a login-form fingerprint over the same paths. It deliberately does not repeat crtsh/dns subdomain discovery, the generic ffuf content wordlist, or nuclei exposure scans that existing rules already dispatch; the final handoff names those follow-ups for the confirmed hosts only."
+vars: [domain]
+steps:
+  - tool: bash
+    params:
+      command: |
+        for b in ffuf curl jq; do
+          if command -v "$b" >/dev/null 2>&1; then echo "tool_$b=present"; else echo "tool_$b=absent"; fi
+        done
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+    transport: local
+  - tool: bash
+    params:
+      command: |
+        set -- '{url}' '{domain}'
+        url="$1"
+        domain="$2"
+        if ! command -v ffuf >/dev/null 2>&1; then
+          echo 'vhost_skipped=binary-absent'
+        else
+          ffuf -s -u "$url/" -H "Host: FUZZ.$domain" \
+            -w /app/skills/web-attack-recipes/wordlists/vhosts.txt \
+            -mc 200,204,301,302,307,401,403 -rate 50 -t 10 -timeout 10 -maxtime 40 \
+            -of json -o "/tmp/forge-vhost-{task_id}.json" >/dev/null 2>&1 || true
+          jq -r '.results[]? | "vhost=\(.input.FUZZ) status=\(.status) len=\(.length)"' \
+            "/tmp/forge-vhost-{task_id}.json" 2>/dev/null | head -n 100
+          rm -f "/tmp/forge-vhost-{task_id}.json"
+        fi
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      command: |
+        set -- '{url}'
+        url="$1"
+        for p in / /login /signin /admin /portal /wp-login.php /api; do
+          code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "$url$p" 2>/dev/null || echo 000)
+          echo "path=$p status=$code"
+        done
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      command: |
+        set -- '{url}'
+        url="$1"
+        page="/tmp/forge-portal-{task_id}.html"
+        for p in / /login /signin /admin /portal /wp-login.php; do
+          code=$(curl -sS -m 15 -o "$page" -w '%{http_code}' "$url$p" 2>/dev/null || echo 000)
+          form=no
+          password=no
+          if [ -s "$page" ]; then
+            grep -qi '<form' "$page" && form=yes
+            grep -qi 'type=.password' "$page" && password=yes
+          fi
+          echo "portal_path=$p status=$code form=$form password=$password"
+        done
+        rm -f "$page"
+    needs_llm: false
+    timeout_seconds: 150
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Treat a portal_path with password=yes as the confirmed login portal for {url}. Queue the existing ffuf-content-discovery, web-url-fingerprint and nuclei-exposure-scan rules for the confirmed in-scope hosts only, and run default-cred-spray only after the login form is confirmed; do not re-enumerate vhosts or fetch a host discovered in this sweep.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
+    transport: local
+noise: 2
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]

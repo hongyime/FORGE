@@ -1,0 +1,52 @@
+id: telnet-default-creds
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded cleartext Telnet probe on authorized {host}:{port} using netcat only: the telnet client is deliberately absent from the image for CVE reasons, so nc grabs the banner and then submits one default root/root login attempt non-interactively. No session is kept, output is capped, and the handoff carries the decision. Missing nc skips cleanly."
+noise: 4
+entry: none
+produces: [creds]
+reversible: true
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nc >/dev/null 2>&1 || { echo "skip=telnet-default-creds missing=nc"; exit 0; }
+        echo "guard=telnet-default-creds tools=nc"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nc >/dev/null 2>&1 || { echo "skip=telnet-default-creds missing=nc"; exit 0; }
+        timeout 15 sh -c "printf '\r\n' | nc -w 8 {host} {port}" 2>&1 \
+          | sed -n '1,40p' || echo "telnet_banner=unavailable"
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nc >/dev/null 2>&1 || { echo "skip=telnet-default-creds missing=nc"; exit 0; }
+        out=$(timeout 20 sh -c "printf 'root\nroot\n' | nc -w 8 {host} {port}" 2>&1 || true)
+        printf '%s\n' "$out" | tail -20
+        case "$out" in
+          *'# '*|*'$ '*) echo "telnet_default_creds=possible" ;;
+          *) echo "telnet_default_creds=not-confirmed" ;;
+        esac
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the Telnet banner and the single default root/root attempt against {host}:{port} to decide whether a weaker default-credential set or a finding is warranted. No session was retained.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

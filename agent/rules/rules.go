@@ -14,15 +14,16 @@
 //	  goal_type: recon
 //	  asset_type: service
 //	  prior_state: has_url
-//	action:                              # exactly one of skill|tool
+//	action:                              # exactly one of skill|tool|goal
 //	  tool: WebFetch
 //	  params: {read_only: true}
 //	priority: 80                         # higher wins; ties break on lexical id
 //
 // Action params are advisory hints recorded verbatim on the emitted intent: the
-// rule layer never executes a tool itself. Every action must declare
+// rule layer never executes a tool itself. Every skill/tool action must declare
 // read_only: true and tool actions must name a known read-only runtime tool, so
-// a seeded rule can never encode a destructive intent.
+// a seeded rule can never encode a destructive intent. A goal action mints an
+// open goal instead of an intent and executes nothing.
 package rules
 
 import (
@@ -33,9 +34,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"forge/agent/capability"
 )
 
 // Wildcard matches any value for a rule field. An empty field means the same.
@@ -48,50 +52,66 @@ var kebabID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // Bash is included for resolver lookups (dig/nslookup) and is constrained by the
 // rule's mandatory read_only flag.
 var readOnlyTools = map[string]bool{
-	"Bash":       true,
-	"Read":       true,
-	"LS":         true,
-	"Glob":       true,
-	"Grep":       true,
-	"WebFetch":   true,
-	"web_search": true,
+	"Bash":          true,
+	"Read":          true,
+	"LS":            true,
+	"Glob":          true,
+	"Grep":          true,
+	"WebFetch":      true,
+	"web_search":    true,
+	"ptr_correlate": true, // worker-bound host tool: DNS lookups plus an idempotent asset-graph upsert; no destructive action against the target
 }
 
 // Match is the rule's matching condition. Omitted (or "*") fields are wildcards.
+// Service and Port match the scan-derived values the engine exposes on State;
+// Port is compared as text and must be a decimal port number when it is set.
 type Match struct {
 	GoalType   string `yaml:"goal_type"`
 	AssetType  string `yaml:"asset_type"`
+	Service    string `yaml:"service"`
+	Port       string `yaml:"port"`
 	PriorState string `yaml:"prior_state"`
 }
 
-// Action is what the emitted intent asks the worker to do. Exactly one of Skill
-// or Tool must be set; Params is recorded verbatim on the intent payload.
+// Action is what the emitted intent asks the worker to do, or a goal to mint.
+// Exactly one of Skill, Tool or Goal must be set; Params is recorded verbatim on
+// the intent payload.
 type Action struct {
 	Skill  string         `yaml:"skill,omitempty"`
 	Tool   string         `yaml:"tool,omitempty"`
+	Goal   string         `yaml:"goal,omitempty"`
 	Params map[string]any `yaml:"params,omitempty"`
 }
 
-// Kind reports which action key is set: "skill", "tool", or "" when the action
-// is invalid (both or neither set).
+// Kind reports which action key is set: "skill", "tool", "goal", or "" when the
+// action is invalid (more than one, or none, set).
 func (a Action) Kind() string {
-	switch {
-	case a.Skill != "" && a.Tool != "":
-		return ""
-	case a.Skill != "":
-		return "skill"
-	case a.Tool != "":
-		return "tool"
+	set := 0
+	kind := ""
+	if a.Skill != "" {
+		set++
+		kind = "skill"
 	}
-	return ""
+	if a.Tool != "" {
+		set++
+		kind = "tool"
+	}
+	if a.Goal != "" {
+		set++
+		kind = "goal"
+	}
+	if set != 1 {
+		return ""
+	}
+	return kind
 }
 
-// Name returns the selected skill or tool name ("" for an invalid action).
+// Name returns the selected skill or tool name ("" for a goal or invalid action).
 func (a Action) Name() string {
-	if a.Kind() == "skill" {
+	switch a.Kind() {
+	case "skill":
 		return a.Skill
-	}
-	if a.Kind() == "tool" {
+	case "tool":
 		return a.Tool
 	}
 	return ""
@@ -106,15 +126,19 @@ func (a Action) ReadOnly() bool {
 
 // Rule is one seeded deterministic rule.
 type Rule struct {
-	ID       string `yaml:"id"`
-	Match    Match  `yaml:"match"`
-	Action   Action `yaml:"action"`
-	Priority int    `yaml:"priority"`
+	ID              string `yaml:"id"`
+	Match           Match  `yaml:"match"`
+	Action          Action `yaml:"action"`
+	Priority        int    `yaml:"priority"`
+	capability.Meta `yaml:",inline"`
 }
 
 // IntentSummary is the human-readable summary written on the intent the engine
 // creates for this rule.
 func (r Rule) IntentSummary() string {
+	if r.Action.Kind() == "goal" {
+		return strings.TrimSpace(r.Action.Goal)
+	}
 	return fmt.Sprintf("Deterministic rule %s: read-only %s %s", r.ID, r.Action.Kind(), r.Action.Name())
 }
 
@@ -124,6 +148,8 @@ func (r Rule) IntentSummary() string {
 type State struct {
 	GoalType   string
 	AssetTypes []string
+	Services   []string
+	Ports      []string
 	PriorState []string
 }
 
@@ -147,6 +173,21 @@ func (s *Set) Len() int {
 		return 0
 	}
 	return len(s.rules)
+}
+
+// NoiseFor returns the noise label of the rule with this id. The second result
+// is false when the set is empty or the id is unknown, so the caller can fall
+// back to the default noise.
+func (s *Set) NoiseFor(id string) (int, bool) {
+	if s == nil {
+		return 0, false
+	}
+	for _, r := range s.rules {
+		if r.ID == id {
+			return r.Noise, true
+		}
+	}
+	return 0, false
 }
 
 // LoadDir loads every *.yaml / *.yml file in dir, validates each rule, rejects
@@ -207,9 +248,12 @@ func normalize(r *Rule) {
 	r.ID = strings.TrimSpace(r.ID)
 	r.Match.GoalType = strings.TrimSpace(r.Match.GoalType)
 	r.Match.AssetType = strings.TrimSpace(r.Match.AssetType)
+	r.Match.Service = strings.TrimSpace(r.Match.Service)
+	r.Match.Port = strings.TrimSpace(r.Match.Port)
 	r.Match.PriorState = strings.TrimSpace(r.Match.PriorState)
 	r.Action.Skill = strings.TrimSpace(r.Action.Skill)
 	r.Action.Tool = strings.TrimSpace(r.Action.Tool)
+	r.Action.Goal = strings.TrimSpace(r.Action.Goal)
 }
 
 func validate(r Rule) error {
@@ -222,9 +266,14 @@ func validate(r Rule) error {
 	if r.Priority < 0 || r.Priority > 100 {
 		return fmt.Errorf("rule %q priority %d out of range 0..100", r.ID, r.Priority)
 	}
+	if p := r.Match.Port; p != "" && p != Wildcard {
+		if n, err := strconv.Atoi(p); err != nil || n <= 0 || n > 65535 {
+			return fmt.Errorf("rule %q port %q is not a port number", r.ID, p)
+		}
+	}
 	switch r.Action.Kind() {
 	case "":
-		return fmt.Errorf("rule %q action must set exactly one of skill|tool", r.ID)
+		return fmt.Errorf("rule %q action must set exactly one of skill|tool|goal", r.ID)
 	case "skill":
 		if !kebabID.MatchString(r.Action.Skill) {
 			return fmt.Errorf("rule %q skill %q must be kebab-case", r.ID, r.Action.Skill)
@@ -234,8 +283,11 @@ func validate(r Rule) error {
 			return fmt.Errorf("rule %q tool %q is not a known read-only tool", r.ID, r.Action.Tool)
 		}
 	}
-	if !r.Action.ReadOnly() {
+	if r.Action.Kind() != "goal" && !r.Action.ReadOnly() {
 		return fmt.Errorf("rule %q must declare params.read_only: true", r.ID)
+	}
+	if err := r.Meta.Validate(); err != nil {
+		return fmt.Errorf("rule %q: %w", r.ID, err)
 	}
 	return nil
 }
@@ -264,12 +316,16 @@ func loadFile(path string) ([]Rule, error) {
 		if err := dec.Decode(&list); err != nil {
 			return nil, fmt.Errorf("rules: %s: %w", filepath.Base(path), err)
 		}
+		for i := range list {
+			list[i].Meta.ApplyDefaults(node.Content[i])
+		}
 		return list, nil
 	case yaml.MappingNode:
 		var one Rule
 		if err := dec.Decode(&one); err != nil {
 			return nil, fmt.Errorf("rules: %s: %w", filepath.Base(path), err)
 		}
+		one.Meta.ApplyDefaults(node)
 		return []Rule{one}, nil
 	}
 	return nil, fmt.Errorf("rules: %s: expected a rule mapping or list", filepath.Base(path))
@@ -291,7 +347,9 @@ func (s *Set) Match(st State) (Rule, bool) {
 
 // Score returns the match score: priority plus specificity bonuses, so a rule
 // that names a goal type, an asset type or prior-state predicates outranks a
-// generic rule with the same priority.
+// generic rule with the same priority. An exact service or port selector is the
+// most specific predicate a rule can carry, so it outweighs the coarse class
+// predicates: a rule for one port must beat a generic sweep rule on that port.
 func (r Rule) Score(st State) (int, bool) {
 	if !ruleMatches(r, st) {
 		return 0, false
@@ -302,6 +360,12 @@ func (r Rule) Score(st State) (int, bool) {
 	}
 	if !ruleWildcard(r.Match.AssetType) {
 		score += 20
+	}
+	if !ruleWildcard(r.Match.Service) {
+		score += 40
+	}
+	if !ruleWildcard(r.Match.Port) {
+		score += 50
 	}
 	if !ruleWildcard(r.Match.PriorState) {
 		score += 10
@@ -337,6 +401,8 @@ func (s *Set) MatchBest(st State) (Rule, int, bool) {
 func ruleMatches(r Rule, st State) bool {
 	return fieldMatches(r.Match.GoalType, st.GoalType) &&
 		fieldMatches(r.Match.AssetType, st.AssetTypes...) &&
+		fieldMatches(r.Match.Service, st.Services...) &&
+		fieldMatches(r.Match.Port, st.Ports...) &&
 		fieldMatches(r.Match.PriorState, st.PriorState...)
 }
 

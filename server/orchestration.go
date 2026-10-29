@@ -40,9 +40,18 @@ func jsonResult(v any) (actool.Result, error) {
 func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools := append(s.m.HostTools(), s.orchestrationTools()...)
 	tools = append(tools, s.findingRetestTools()...)
-	tools = append(tools, s.platformTools()...)  // 平台操作工具(建改 skill/工具/MCP，给 Auto 用)
-	tools = append(tools, s.cloudEnumTools()...) // Phase 5 云枚举器(aws-enumerator 外部工具包装)
-	tools = append(tools, corpusSearchTool())    // Wave6/T17 本地蒸馏参考语料检索(只读，默认绑定 worker)
+	tools = append(tools, s.platformTools()...)       // 平台操作工具(建改 skill/工具/MCP，给 Auto 用)
+	tools = append(tools, s.cloudEnumTools()...)      // Phase 5 云枚举器(aws-enumerator 外部工具包装)
+	tools = append(tools, corpusSearchTool())         // Wave6/T17 本地蒸馏参考语料检索(只读，默认绑定 worker)
+	tools = append(tools, s.payloadTools()...)        // 任务内载荷模板生成(仅 worker 绑定，无审批)
+	tools = append(tools, s.tunnelTools()...)         // in-process tunnel relay (worker-bound, no approval)
+	tools = append(tools, s.egressProbeTools()...)    // outbound reachability probe (worker-bound, no approval)
+	tools = append(tools, s.siteInspectTools()...)    // 站点巡检与敏感数据保护(仅 worker 绑定，无审批)
+	tools = append(tools, s.ptrCorrelateTools()...)   // PTR/A/AAAA correlation into the asset graph (worker-bound)
+	tools = append(tools, cloudReconTools()...)       // cloud range map / DNS conventions / bucket probe / code leaks (worker-bound)
+	tools = append(tools, s.bannerCVETools()...)      // banner→corpus→nuclei candidates + confirmed-only persistence (worker-bound)
+	tools = append(tools, s.sshBruteTool())           // credentialed SSH spray, argv-only (worker-bound)
+	tools = append(tools, cloudCapabilityTools(s)...) // cloud capability maps (AWS CloudFox/AWSPEAS, GCP CloudFox/GCPPEAS; worker-bound)
 	custom, err := s.customTools()
 	if err != nil {
 		log.Printf("[custom-tool] load failed: %v", err)
@@ -253,7 +262,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			"plan_heartbeat_seconds": map[string]any{"type": "integer", "description": "可选：planner 心跳触发间隔(秒)。距上轮规划结束/任务开始满该值且期间无触发 → 触发一轮规划(兜底死锁 + 唤醒去监督飞行中的 worker)。留空或 0 = 默认 600(10min)；"},
 			"seed_first_intent":      map[string]any{"type": "boolean", "description": "可选：对于简单任务可开启，创建时直接下发一条种子意图(内容=描述+目标)让 worker 免等首轮 planner 直接开跑测试；默认 false(走标准先规划再执行)。"},
 		}, "description", "goal"),
-		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				Description          string          `json:"description"`
 				Goal                 string          `json:"goal"`

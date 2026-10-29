@@ -1,0 +1,55 @@
+id: exfil-channel-transfer
+match:
+  goal_type: generic
+  asset_type: host
+  prior_state:
+    - has_findings
+notes: "Packages one tagged artefact into bounded chunks on {host} and records per-chunk SHA-256; it performs no network send. The Go engine (server/exfil.go) selects the channel from the recorded egress fact: open -> https or cloud staging, filtered with an internal segment -> chunked over the bind tunnel, filtered -> dns with icmp fallback. AES-256-GCM uses a per-engagement key, delivery is rate limited with jitter, and the sealed artefact lands in the evidence store only. Set EXFIL_ARTEFACT to the selected path; the final step hands execution to the planner."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        umask 077
+        art=$EXFIL_ARTEFACT
+        if [ -z "$art" ] || [ ! -f "$art" ]; then
+          echo "ready=0 reason=no-artefact"
+          exit 0
+        fi
+        sz=$(wc -c < "$art")
+        if [ "$sz" -gt 16777216 ]; then
+          echo "bounded=0 reason=artefact-too-large size=$sz max_bytes=16777216"
+          exit 1
+        fi
+        d=/tmp/forge-exfil-chunks-{task_id}
+        rm -rf "$d"
+        mkdir -p "$d"
+        chmod 700 "$d"
+        split -b 65536 -d -a 4 "$art" "$d/chunk-"
+        n=$(ls -1 "$d" | wc -l)
+        if [ "$n" -gt 4096 ]; then
+          echo "bounded=0 reason=too-many-chunks chunks=$n max_chunks=4096"
+          exit 1
+        fi
+        for c in "$d"/chunk-*; do
+          echo "chunk=$(basename "$c") size=$(wc -c < "$c") sha256=$(sha256sum "$c" | cut -d' ' -f1)"
+        done
+        echo "ready=1 artefact=$art chunks=$n chunk_bytes=65536"
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: "echo packaging-complete; echo handoff=exfil-channel-select"
+    needs_llm: true
+    timeout_seconds: 5
+    continue_on_error: false
+noise: 3
+entry: none
+produces:
+  - data
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - egress-probed

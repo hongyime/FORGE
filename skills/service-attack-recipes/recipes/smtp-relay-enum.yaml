@@ -1,0 +1,59 @@
+id: smtp-relay-enum
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded, non-interactive SMTP probe against authorized {host}:{port}: swaks sends EHLO and a single RCPT for postmaster@forge.invalid to see whether recipient probing is answered, then a second RCPT to an external domain to classify relay behaviour. STARTTLS is requested implicitly on 465/587. Missing swaks skips cleanly; no mail is sent because both probes stop after RCPT."
+noise: 4
+entry: none
+produces: [data]
+reversible: true
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v swaks >/dev/null 2>&1 || { echo "skip=smtp-relay-enum missing=swaks"; exit 0; }
+        echo "guard=smtp-relay-enum tools=swaks"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v swaks >/dev/null 2>&1 || { echo "skip=smtp-relay-enum missing=swaks"; exit 0; }
+        case "{port}" in 465|587) tls="--tls" ;; *) tls="" ;; esac
+        timeout 60 swaks --server {host}:{port} $tls --ehlo forge.invalid \
+          --from probe@forge.invalid --to postmaster@forge.invalid \
+          --quit-after RCPT --timeout 10 2>&1 | sed -n '1,120p' \
+          || echo "smtp_rcpt_probe=failed"
+    needs_llm: false
+    timeout_seconds: 75
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v swaks >/dev/null 2>&1 || { echo "skip=smtp-relay-enum missing=swaks"; exit 0; }
+        case "{port}" in 465|587) tls="--tls" ;; *) tls="" ;; esac
+        out=$(timeout 60 swaks --server {host}:{port} $tls --ehlo forge.invalid \
+          --from probe@forge.invalid --to relay-probe@example.com \
+          --quit-after RCPT --timeout 10 2>&1 || true)
+        rcpt=$(printf '%s\n' "$out" | awk '/RCPT TO:<relay-probe@example.com>/{seen=1;next} seen && /^<~/ {print; exit}')
+        echo "smtp_relay_rcpt=${rcpt:-no-response}"
+        case "$rcpt" in
+          *250*) echo "smtp_relay=possibly-open" ;;
+          *) echo "smtp_relay=not-confirmed" ;;
+        esac
+    needs_llm: false
+    timeout_seconds: 75
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the SMTP recipient and relay classification for {host}:{port} to decide whether an approved relay test or account enumeration is warranted. No message was sent and no credential was used.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

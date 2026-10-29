@@ -145,6 +145,105 @@ func TestBootstrapDryRunPlan(t *testing.T) {
 	}
 }
 
+func clearBootDBEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{
+		"FORGE_PG_DSN", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB",
+		"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_SSLMODE",
+	} {
+		t.Setenv(k, "")
+	}
+}
+
+func TestBootstrapFailsWithoutDatabaseConfig(t *testing.T) {
+	clearBootDBEnv(t)
+	root := seedBootRoot(t)
+	rec := &bootRecorder{}
+	env := newFakeBootEnv(rec, nil)
+
+	opts := bootOptions{Addr: "127.0.0.1:8787", Proxy: "127.0.0.1:8788"}
+	stages := buildBootPlan(root, opts, env)
+	err := runBootPlan(context.Background(), root, opts, stages, env)
+	if err == nil {
+		t.Fatal("expected preflight failure without database configuration")
+	}
+	if !strings.Contains(err.Error(), "database configuration not found") {
+		t.Fatalf("error = %q, want the missing database configuration hint", err)
+	}
+	for _, call := range rec.runCalls {
+		if strings.Contains(call, "build:static") {
+			t.Fatalf("web build ran despite missing database configuration: %s", call)
+		}
+	}
+}
+
+func TestBootstrapAcceptsDotEnvPostgresPassword(t *testing.T) {
+	clearBootDBEnv(t)
+	root := seedBootRoot(t)
+	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("POSTGRES_PASSWORD=pw\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := &bootRecorder{}
+	env := newFakeBootEnv(rec, nil)
+
+	opts := bootOptions{Addr: "127.0.0.1:8787", Proxy: "127.0.0.1:8788"}
+	stages := buildBootPlan(root, opts, env)
+	if err := runBootPlan(context.Background(), root, opts, stages, env); err != nil {
+		t.Fatalf("runBootPlan: %v", err)
+	}
+}
+
+func TestBootstrapAcceptsConfigFileDatabase(t *testing.T) {
+	clearBootDBEnv(t)
+	root := seedBootRoot(t)
+	cfg := []byte(`{"database":{"host":"127.0.0.1","user":"forge","dbname":"forge"}}`)
+	if err := os.WriteFile(filepath.Join(root, "config.json"), cfg, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := &bootRecorder{}
+	env := newFakeBootEnv(rec, nil)
+
+	opts := bootOptions{Addr: "127.0.0.1:8787", Proxy: "127.0.0.1:8788"}
+	stages := buildBootPlan(root, opts, env)
+	if err := runBootPlan(context.Background(), root, opts, stages, env); err != nil {
+		t.Fatalf("runBootPlan: %v", err)
+	}
+}
+
+func TestBootstrapVerboseLogsStagesAndSteps(t *testing.T) {
+	clearBootDBEnv(t)
+	root := seedBootRoot(t)
+	cfg := []byte(`{"database":{"host":"127.0.0.1","user":"forge","dbname":"forge"}}`)
+	if err := os.WriteFile(filepath.Join(root, "config.json"), cfg, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := &bootRecorder{}
+	env := newFakeBootEnv(rec, nil)
+	var out bytes.Buffer
+	env.stdout = &out
+
+	opts := bootOptions{Verbose: true, NoStart: true, Addr: "127.0.0.1:8787", Proxy: "127.0.0.1:8788"}
+	stages := buildBootPlan(root, opts, env)
+	if err := runBootPlan(context.Background(), root, opts, stages, env); err != nil {
+		t.Fatalf("runBootPlan: %v", err)
+	}
+	for _, want := range []string{"stage preflight:", "stage web:", "  step: "} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("verbose output missing %q:\n%s", want, out.String())
+		}
+	}
+
+	out.Reset()
+	opts.Verbose = false
+	stages = buildBootPlan(root, opts, env)
+	if err := runBootPlan(context.Background(), root, opts, stages, env); err != nil {
+		t.Fatalf("runBootPlan: %v", err)
+	}
+	if strings.Contains(out.String(), "  step: ") || strings.Contains(out.String(), "stage web:") {
+		t.Fatalf("non-verbose output leaked verbose lines:\n%s", out.String())
+	}
+}
+
 func TestBootstrapSkips(t *testing.T) {
 	t.Setenv("FORGE_PG_DSN", "")
 	root := seedBootRoot(t)

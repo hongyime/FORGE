@@ -137,7 +137,7 @@ type EnrichTrigger interface {
 	ProbeTLS(taskID int64, host string)
 	ProbeASN(taskID int64, ip string)
 	ProbeRegistrar(taskID int64, domain string)
-	EnqueueTarget(kind, target string)
+	EnqueueTarget(taskID int64, kind, target string)
 }
 
 // WriteCounts breaks down what a worker persisted this run, by node kind, so the
@@ -421,8 +421,8 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	}
 	hidden := func(id int64) bool { _, c := covered[id]; return c && !hotAtRender[id] }
 	const openIntentsCap = 30
-	fr, _ := t.ts.Frontier(openIntentsCap) // priority DESC, id ASC —— 优先级最高的前 N 条；真实总数见 frontier_open
-	out["open_intents"] = compactIntents(fr, parentsOf, yieldsOf)
+	fr, _ := t.ts.Frontier(openIntentsCap) // noise ASC, priority DESC, id ASC — top N open intents; real total in frontier_open
+	out["open_intents"] = compactIntents(OrderIntents(fr), parentsOf, yieldsOf)
 	all, _ := t.ts.ListByKind(db.KindIntent, 300)
 	var running, recentDone []*db.Node
 	for _, n := range all {
@@ -1134,6 +1134,13 @@ func (t *ToolSet) addOneIntentWithMeta(it intentItem, extra map[string]any, orig
 	if origin == "" {
 		origin = "planner"
 	}
+	if _, labeled := payload["noise"]; !labeled && origin == "rule" {
+		if ruleID, _ := extra["rule_id"].(string); ruleID != "" {
+			if n, ok := resolveRuleNoise(ruleID); ok {
+				payload["noise"] = clampIntentNoise(n)
+			}
+		}
+	}
 	id, err := t.ts.AddIntent(payload, priority, anchors, origin)
 	if err != nil {
 		return 0, err
@@ -1195,6 +1202,9 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 			// no-op，不影响其正常产意图。意图节点已在上面建好(open)，复活时不会被误判抽干。
 			if createdAny && t.resumeTask != nil {
 				t.resumeTask()
+			}
+			if createdAny && t.notify != nil {
+				t.notify()
 			}
 
 			if !batch { // 单条：保持原返回
@@ -1381,6 +1391,21 @@ type factItem struct {
 	Confidence string            `json:"confidence"` // observed（直接看到）| inferred（据现象推断）
 	IntentID   json.RawMessage   `json:"intent_id"`
 	AssetIDs   []json.RawMessage `json:"asset_ids"`
+	// Kind labels the fact (for example credential or session). Credential and
+	// session facts must carry OriginTarget so containment is machine-checkable.
+	Kind string `json:"kind"`
+	// OriginTarget is the on-list target the fact was obtained from.
+	OriginTarget string `json:"origin_target"`
+	// TripwireSuspect marks evidence that the asset is analysis infrastructure.
+	TripwireSuspect bool `json:"tripwire_suspect"`
+}
+
+func isCredentialOrSessionFact(kind string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "credential", "credentials", "secret", "session", "session_token", "cookie":
+		return true
+	}
+	return false
 }
 
 // recordOneFact 写一条 fact 节点并连到意图（intent→yields→fact）。defaultIntent 为
@@ -1399,6 +1424,26 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if c := strings.TrimSpace(it.Confidence); c != "" {
 		payload["confidence"] = c
 	}
+	kind := strings.TrimSpace(it.Kind)
+	originTarget := strings.TrimSpace(it.OriginTarget)
+	if isCredentialOrSessionFact(kind) && originTarget == "" {
+		return 0, fmt.Errorf("credential/session fact requires origin_target")
+	}
+	if kind != "" {
+		payload["kind"] = kind
+	}
+	if originTarget != "" {
+		if t.as != nil && t.taskID > 0 {
+			ok, err := t.as.TargetContained(t.taskID, originTarget)
+			if err != nil {
+				return 0, fmt.Errorf("containment check failed: %w", err)
+			}
+			if !ok {
+				return 0, fmt.Errorf("origin_target %q is not on this task's target list", originTarget)
+			}
+		}
+		payload["origin_target"] = originTarget
+	}
 	intent := pid(it.IntentID)
 	if intent <= 0 {
 		intent = defaultIntent
@@ -1409,13 +1454,21 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 			return 0, fmt.Errorf("intent_id 必须是本任务的意图（关联任务意图只读）")
 		}
 	}
+	anchors := pidList(it.AssetIDs)
 	// a fact is its OWN node kind (distinct from a vuln finding).
-	id, err := t.ts.AddNode(db.KindFact, payload, 5, "confirmed", t.worker, pidList(it.AssetIDs))
+	id, err := t.ts.AddNode(db.KindFact, payload, 5, "confirmed", t.worker, anchors)
 	if err != nil {
 		return 0, err
 	}
 	if intent > 0 {
 		_ = t.ts.Link(intent, db.RelYields, id) // chain: intent -> fact
+	}
+	if it.TripwireSuspect && t.as != nil && t.taskID > 0 {
+		for _, assetID := range anchors {
+			if _, err := t.as.RecordTripwireSuspect(t.taskID, assetID, id, it.Summary); err != nil {
+				return id, fmt.Errorf("fact recorded but tripwire update failed: %w", err)
+			}
+		}
 	}
 	t.writes.Facts++
 	return id, nil
@@ -1430,13 +1483,16 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 		"  · confidence=observed（输出里直接看到）| inferred（据现象推断）。\n"+
 		"  · **否定类结论**（不可注入/端口关闭/未发现入口等）只写\"观察 + 试探性读法\"——陈述你实际看到什么，方向是否放弃由规划者综合全局定；务必给 evidence，手段没穷尽或证据弱（含只探一次、看起来像）标 inferred，确已穷尽且直接看到才标 observed。",
 		obj(map[string]any{
-			"facts":      map[string]any{"type": "array", "description": "【有多条不同结论时用】事实数组，元素字段同下方顶层字段（summary/detail/evidence/confidence/intent_id/asset_ids）；省略 intent_id 则用顶层 intent_id。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
-			"summary":    str("对本次探索结论的【总结性一句话】（是对 detail 的概括）"),
-			"intent_id":  idp("产生本事实的意图 id（你领到的意图；批量时作为各条默认）"),
-			"detail":     str("本事实的相关细节：把这次探索的多个观察事实都写进这里"),
-			"evidence":   str("【一行】关键证据：命令 + 最能证明结论的那一两行输出。务必简洁，不要粘大段输出（细节放 detail）。"),
-			"confidence": str("observed（输出里直接看到）| inferred（据现象推断）。否定结论务必如实标注。"),
-			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "相关资产 id（可选，0/1/多个）：该事实涉及哪些资产"},
+			"facts":            map[string]any{"type": "array", "description": "【有多条不同结论时用】事实数组，元素字段同下方顶层字段（summary/detail/evidence/confidence/intent_id/asset_ids）；省略 intent_id 则用顶层 intent_id。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
+			"summary":          str("对本次探索结论的【总结性一句话】（是对 detail 的概括）"),
+			"intent_id":        idp("产生本事实的意图 id（你领到的意图；批量时作为各条默认）"),
+			"detail":           str("本事实的相关细节：把这次探索的多个观察事实都写进这里"),
+			"evidence":         str("【一行】关键证据：命令 + 最能证明结论的那一两行输出。务必简洁，不要粘大段输出（细节放 detail）。"),
+			"confidence":       str("observed（输出里直接看到）| inferred（据现象推断）。否定结论务必如实标注。"),
+			"asset_ids":        map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "相关资产 id（可选，0/1/多个）：该事实涉及哪些资产"},
+			"kind":             str("Optional fact kind: credential | session | secret | observation. Credential, secret and session facts require origin_target."),
+			"origin_target":    str("Required for credential/session facts: the on-list target (asset host/URL) this fact was obtained from. Off-list targets are rejected."),
+			"tripwire_suspect": map[string]any{"type": "boolean", "description": "Set true when this observation suggests the asset is analysis infrastructure (honeypot/IDS). The asset is halted and excluded from further autonomous actions."},
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -1518,6 +1574,10 @@ type goalItem struct {
 // origin 取 t.worker(缺省 system):goals 拆解器写入的记 "goals"、主 agent 运行时记
 // "human"。唤醒 planner 由 setGoals 在整批写完后统一做(见下),这里只负责落库。
 func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
+	return t.addOneGoalMeta(it, nil, "")
+}
+
+func (t *ToolSet) addOneGoalMeta(it goalItem, extra map[string]any, origin string) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
 		return 0, fmt.Errorf("text 不能为空")
@@ -1526,7 +1586,12 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	if vc := strings.TrimSpace(it.VulnClass); vc != "" {
 		payload["vulnclass"] = vc
 	}
-	origin := t.worker
+	for k, v := range extra {
+		payload[k] = v
+	}
+	if origin == "" {
+		origin = t.worker
+	}
 	if origin == "" {
 		origin = "system"
 	}
@@ -1538,6 +1603,76 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 		_ = t.ts.Link(of, db.RelSpawns, id) // goals descend from the task root (origin fact)
 	}
 	return id, nil
+}
+
+// proposeGoal lets the planner mint an open goal from a coverage gap or a
+// confirmed finding inside the task scope, with a decision_source audit stamp.
+func (t *ToolSet) proposeGoal() actool.CoreTool {
+	return t.writeExpTool("propose_goal",
+		"Propose a new open goal when a confirmed finding or an uncovered area inside this task's scope justifies a new independently verifiable objective. Goals are results to achieve, not attack steps. The proposal is recorded with decision_source=planner for audit; it is not an approval request and does not block. Prefer one clear goal; duplicates of existing goal text are skipped.",
+		obj(map[string]any{
+			"goals":     map[string]any{"type": "array", "description": "Optional batch of goals. Each item: text (required) + vulnclass (optional).", "items": map[string]any{"type": "object"}},
+			"text":      str("[single] one independently verifiable goal"),
+			"vulnclass": str("[single] vulnerability class when known, e.g. SQLi/IDOR"),
+			"reason":    str("why this goal follows from a finding/coverage gap (recorded in activity)"),
+		}),
+		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+			var a struct {
+				Goals []goalItem `json:"goals"`
+				goalItem
+				Reason string `json:"reason"`
+			}
+			_ = json.Unmarshal(in, &a)
+			items := a.Goals
+			if len(items) == 0 {
+				items = []goalItem{a.goalItem}
+			}
+			existing := map[string]bool{}
+			if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil {
+				for _, n := range goals {
+					var p struct {
+						Text string `json:"text"`
+					}
+					if n != nil && json.Unmarshal(n.Payload, &p) == nil {
+						existing[strings.ToLower(strings.TrimSpace(p.Text))] = true
+					}
+				}
+			}
+			ids := make([]int64, len(items))
+			errs := map[string]string{}
+			for i, it := range items {
+				text := strings.ToLower(strings.TrimSpace(it.Text))
+				if text == "" {
+					errs[strconv.Itoa(i)] = "text 不能为空"
+					continue
+				}
+				if existing[text] {
+					continue
+				}
+				id, err := t.addOneGoalMeta(it, map[string]any{
+					"decision_source": "planner",
+					"proposal_reason": strings.TrimSpace(a.Reason),
+				}, "planner")
+				if err != nil {
+					errs[strconv.Itoa(i)] = err.Error()
+					continue
+				}
+				existing[text] = true
+				ids[i] = id
+				meta, _ := json.Marshal(map[string]any{
+					"decision_source": "planner",
+					"goal_id":         id,
+					"reason":          strings.TrimSpace(a.Reason),
+				})
+				_, _ = t.ts.AppendActivity(db.Activity{Worker: "planner", Kind: "goal_proposed",
+					NodeID: &id, Summary: "Planner proposed goal: " + strings.TrimSpace(it.Text), Metadata: meta})
+			}
+			out := map[string]any{"ids": ids}
+			if len(errs) > 0 {
+				out["errors"] = errs
+			}
+			return jsonResult(out)
+		})
 }
 
 // setGoals 给【本任务】新增探索目标(goal 节点)。既是目标拆解器的提交工具,也是主
@@ -2106,7 +2241,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
 		t.expandDigest(),
-		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proveGoal(), t.goalMet(),
+		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proposeGoal(), t.proveGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
 		// report_finding：规划态势研判时若自身已确证漏洞，可直接登记（与 worker 同工具）。
 		t.addFinding(),

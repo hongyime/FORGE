@@ -76,3 +76,92 @@ func TestLLMBudgetPerTaskDefaultAndParsing(t *testing.T) {
 		t.Fatalf("explicit 7: budget=%d, want 7", got)
 	}
 }
+
+func TestTripwireSuspectThresholdDefaultAndOverride(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	t.Setenv("FORGE_CONFIG", cfgPath)
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(cfgPath, []byte(body), 0o644); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+	}
+
+	if got := TripwireSuspectThreshold(); got != DefaultTripwireSuspectThreshold {
+		t.Fatalf("missing config: threshold=%d, want %d", got, DefaultTripwireSuspectThreshold)
+	}
+
+	write(`{}`)
+	if got := TripwireSuspectThreshold(); got != DefaultTripwireSuspectThreshold {
+		t.Fatalf("absent field: threshold=%d, want %d", got, DefaultTripwireSuspectThreshold)
+	}
+
+	write(`{"tripwire_suspect_threshold": 1}`)
+	if got := TripwireSuspectThreshold(); got != 1 {
+		t.Fatalf("explicit 1: threshold=%d, want 1", got)
+	}
+
+	for _, body := range []string{`{"tripwire_suspect_threshold": 0}`, `{"tripwire_suspect_threshold": -3}`} {
+		write(body)
+		if got := TripwireSuspectThreshold(); got != DefaultTripwireSuspectThreshold {
+			t.Fatalf("%s: threshold=%d, want default %d", body, got, DefaultTripwireSuspectThreshold)
+		}
+	}
+}
+
+func TestAllowLogTamperingDefaultsOffAndOverride(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	t.Setenv("FORGE_CONFIG", cfgPath)
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(cfgPath, []byte(body), 0o644); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+	}
+
+	if AllowLogTampering() {
+		t.Fatal("missing config: cloud log tampering must be off by default")
+	}
+	write(`{}`)
+	if AllowLogTampering() {
+		t.Fatal("absent field: cloud log tampering must stay off")
+	}
+	write(`{"allow_log_tampering": false}`)
+	if AllowLogTampering() {
+		t.Fatal("explicit false: cloud log tampering must stay off")
+	}
+	write(`{"allow_log_tampering": true}`)
+	if !AllowLogTampering() {
+		t.Fatal("explicit true: cloud log tampering must be enabled")
+	}
+}
+
+func TestAllowLogTamperingDefaultAndOverride(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	t.Setenv("FORGE_CONFIG", cfgPath)
+	write := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(cfgPath, []byte(body), 0o644); err != nil {
+			t.Fatalf("write config: %v", err)
+		}
+	}
+
+	if got := AllowLogTampering(); got != false {
+		t.Fatalf("missing config: allow_log_tampering=%v, want false", got)
+	}
+	write(`{}`)
+	if got := AllowLogTampering(); got != false {
+		t.Fatalf("absent field: allow_log_tampering=%v, want false", got)
+	}
+	write(`{"allow_log_tampering": true}`)
+	if got := AllowLogTampering(); got != true {
+		t.Fatalf("explicit true: allow_log_tampering=%v, want true", got)
+	}
+	write(`{"allow_log_tampering": false}`)
+	if got := AllowLogTampering(); got != false {
+		t.Fatalf("explicit false: allow_log_tampering=%v, want false", got)
+	}
+}

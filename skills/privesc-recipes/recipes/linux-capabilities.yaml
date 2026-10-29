@@ -1,0 +1,46 @@
+id: linux-capabilities
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only Linux capability discovery on authorized {host}: lists file capabilities, flags the dangerous set (cap_setuid, cap_setgid, cap_sys_admin, cap_dac_read_search, cap_dac_override, cap_sys_ptrace) and hands the exploit decision to the planner with the inverse."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if command -v getcap >/dev/null 2>&1; then
+          echo "--- file capabilities ---"
+          getcap -r / 2>/dev/null | head -100
+        else
+          echo "getcap=absent"
+          if command -v capsh >/dev/null 2>&1; then capsh --print 2>/dev/null | head -20; fi
+        fi
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if ! command -v getcap >/dev/null 2>&1; then exit 0; fi
+        getcap -r / 2>/dev/null | head -100 | while IFS= read -r line; do
+          case "$line" in
+            *cap_setuid*|*cap_setgid*|*cap_sys_admin*|*cap_dac_read_search*|*cap_dac_override*|*cap_sys_ptrace*)
+              echo "dangerous_capability=$line" ;;
+          esac
+        done
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'capability-bearing binary execution'
+      inverse: 'setcap -r <path> and rm -f <path> for any copied binary'
+      objective: 'Authorize at most one capability technique from the printed binaries on {host}. Capability use changes no persistent state; if it copies a binary or sets a capability, record setcap -r <path> and rm -f <path> as the inverse before use.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

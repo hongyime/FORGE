@@ -107,7 +107,7 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 			byName[alias] = tool
 		}
 	}
-	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap}, cleanup
+	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile()}, cleanup
 }
 
 // tryRuleRecipe executes a skill action's matching recipe deterministically.
@@ -120,9 +120,19 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 		log.Printf("[recipe] task %s skill %s: %v (falling back to intent)", t.ID, rule.Action.Skill, err)
 		return false, nil
 	}
-	rec, score, ok := set.MatchBest(recipes.State{GoalType: st.GoalType, AssetTypes: st.AssetTypes, PriorState: st.PriorState})
+	multi := recipeMulti(rule)
+	recipeState := recipes.State{GoalType: st.GoalType, AssetTypes: st.AssetTypes, PriorState: st.PriorState}
+	if multi {
+		recipeState.PriorState = append(recipeState.PriorState, e.monitoringTokensForTask(t)...)
+	}
+	rec, score, ok := ruleRecipe(set, rule, recipeState)
 	if !ok {
 		return false, nil
+	}
+	if multi {
+		if next, nextScore, nextOK := e.nextUnappliedRecipe(t, rule.ID, set, recipeState); nextOK {
+			rec, score = next, nextScore
+		}
 	}
 	log.Printf("[recipe] task %s: %s score=%d", t.ID, rec.ID, score)
 	if e.recipeAlreadyApplied(t, rule.ID, rec.ID) {
@@ -131,6 +141,16 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 	inv, cleanup := e.recipeInvoker(ctx, t)
 	defer cleanup()
 	vars := recipeVars(t, rule, assets)
+	vars["allow_log_tampering"] = config.AllowLogTampering()
+	if recipeDeclaresVar(rec, cleanupUndoScriptVar) {
+		vars[cleanupUndoScriptVar] = e.cleanupUndoScriptFor(t)
+	}
+	if recipeDeclaresVar(rec, "allow_destructive_data_ops") {
+		vars["allow_destructive_data_ops"] = config.AllowDestructiveDataOps()
+	}
+	if recipeDeclaresVar(rec, "cloud_tamper_command") {
+		vars["cloud_tamper_command"] = CloudTamperScript(logTamperingGate())
+	}
 	if recipeDeclaresVar(rec, "targets_file") {
 		path, terr := e.recipeTargetsFile(t, assets)
 		if terr != nil {
@@ -139,10 +159,14 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 			vars["targets_file"] = path
 		}
 	}
-	res, runErr := recipes.Run(ctx, inv, rec, vars)
+	res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, vars)
 	for _, step := range res.Steps {
 		e.recordRecipeStep(t, rule, rec, step)
+		e.recordRecipeInverses(t, rule, rec, step)
 	}
+	e.recordRecipeTripwire(t, rec, res, assets)
+	e.recordCleanupResidual(t, rec, res)
+	e.recordMonitorObservation(t, rec, res.Steps)
 	status := "completed"
 	var intentID int64
 	if runErr != nil {
@@ -162,6 +186,22 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 		log.Printf("[recipe] task %s skill %s recipe %s aborted: %v", t.ID, rule.Action.Skill, rec.ID, runErr)
 	}
 	return true, nil
+}
+
+// ruleRecipe picks the recipe a skill rule dispatches. A rule that names a
+// recipe id in params.purpose gets exactly that recipe; otherwise the recipe
+// layer falls back to matching the derived state, as before.
+func ruleRecipe(set *recipes.Set, rule rules.Rule, st recipes.State) (recipes.Recipe, int, bool) {
+	purpose, _ := rule.Action.Params["purpose"].(string)
+	if purpose = strings.TrimSpace(purpose); purpose != "" {
+		for _, rec := range set.Recipes() {
+			if rec.ID == purpose {
+				score, _ := rec.Score(st)
+				return rec, score, true
+			}
+		}
+	}
+	return set.MatchBest(st)
 }
 
 func recipeDeclaresVar(r recipes.Recipe, name string) bool {

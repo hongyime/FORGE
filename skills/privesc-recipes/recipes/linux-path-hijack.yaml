@@ -1,0 +1,39 @@
+id: linux-path-hijack
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only PATH-hijack discovery on authorized {host}: records the effective PATH, flags writable PATH directories, and lists cron/systemd entries that call a command by relative name. No file is planted; the handoff records the inverse."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        echo "path=$PATH"
+        echo "--- writable path entries ---"
+        printf '%s' "$PATH" | tr ':' '\n' | while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          [ -d "$dir" ] || continue
+          if [ -w "$dir" ]; then echo "writable_path=$dir"; fi
+        done
+        echo "--- relative commands in scheduled jobs ---"
+        for f in /etc/crontab /etc/cron.d/*; do
+          [ -r "$f" ] || continue
+          grep -HEn '^[^#]' "$f" 2>/dev/null | head -20
+        done
+        echo "--- systemd exec lines ---"
+        grep -hE '^ExecStart=' /etc/systemd/system/*.service 2>/dev/null | head -20
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'binary planted in a writable PATH directory'
+      inverse: 'rm -f <planted-path>'
+      objective: 'Authorize at most one PATH-hijack technique from the printed writable directories on {host}. If authorized, record the planted file path and the inverse rm -f <path> before planting; this recipe plants nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -1458,7 +1458,11 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, errMgmtSkillFileTooLarge+rel)
 			return
 		}
-		dst := filepath.Join(tmp, clean)
+		dst, msg := skillConfine(tmp, clean)
+		if msg != "" {
+			writeErr(w, 400, errMgmtSkillZipBadPath+e.name+": "+msg)
+			return
+		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			writeErr(w, 500, err.Error())
 			return
@@ -1601,6 +1605,16 @@ func skillRelPath(file string) (string, string) {
 	return clean, ""
 }
 
+// skillConfine resolves a path already validated by skillRelPath inside root, so an
+// escaping symlink in the skill tree is refused by the OS rather than by string math.
+func skillConfine(root, clean string) (string, string) {
+	abs, err := confined(root, clean, nil)
+	if err != nil {
+		return "", err.Error()
+	}
+	return abs, ""
+}
+
 // walkSkillFiles returns all files under root (relative to root), sorted,
 // including files in subdirectories (scripts/, references/, assets/, etc.).
 // walkSkillFiles returns all entries under root relative to root.
@@ -1662,7 +1676,17 @@ func (s *Server) fsReadFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errMsg)
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(s.skillDir, name, file))
+	skillPath := filepath.Join(s.skillDir, name)
+	if _, err := os.Stat(skillPath); os.IsNotExist(err) {
+		writeErr(w, 404, "file not found")
+		return
+	}
+	full, errMsg := skillConfine(skillPath, file)
+	if errMsg != "" {
+		writeErr(w, 400, errMsg)
+		return
+	}
+	data, err := os.ReadFile(full)
 	if os.IsNotExist(err) {
 		writeErr(w, 404, "file not found")
 		return
@@ -1697,7 +1721,11 @@ func (s *Server) fsWriteFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "skill not found")
 		return
 	}
-	fullPath := filepath.Join(skillPath, file)
+	fullPath, errMsg := skillConfine(skillPath, file)
+	if errMsg != "" {
+		writeErr(w, 400, errMsg)
+		return
+	}
 	// create parent subdirectory if needed (e.g. scripts/, references/, assets/)
 	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
 		writeErr(w, 500, err.Error())
@@ -1733,7 +1761,12 @@ func (s *Server) fsCreateDir(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "skill not found")
 		return
 	}
-	if err := os.MkdirAll(filepath.Join(skillPath, dir), 0o755); err != nil {
+	full, errMsg := skillConfine(skillPath, dir)
+	if errMsg != "" {
+		writeErr(w, 400, errMsg)
+		return
+	}
+	if err := os.MkdirAll(full, 0o755); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -1751,7 +1784,16 @@ func (s *Server) fsDeletePath(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errMsg)
 		return
 	}
-	fullPath := filepath.Join(s.skillDir, name, file)
+	skillPath := filepath.Join(s.skillDir, name)
+	if _, err := os.Stat(skillPath); os.IsNotExist(err) {
+		writeErr(w, 404, "not found")
+		return
+	}
+	fullPath, errMsg := skillConfine(skillPath, file)
+	if errMsg != "" {
+		writeErr(w, 400, errMsg)
+		return
+	}
 	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
 		writeErr(w, 404, "not found")
 		return
@@ -1974,6 +2016,9 @@ func (s *Server) pgCliDiscover(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"count":      len(rows),
 		"discovered": rows,
+		// Optional cloud-enumerator binaries share this readiness surface so an
+		// operator sees present/supported/ready next to the agent CLIs.
+		"cloud_enumerators": s.cloudEnumProbes(),
 	})
 }
 

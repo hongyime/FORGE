@@ -37,6 +37,33 @@ func TestAuthStatusFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	}
 }
 
+// A remote caller must not learn whether the first-run claim window is open; the
+// response is the generic data-source error, not initialized:false.
+func TestAuthStatusHidesSetupStateFromRemoteCallers(t *testing.T) {
+	s := &Server{}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/api/auth/status", nil)
+	r.RemoteAddr = "198.51.100.7:40000"
+	s.authStatus(w, r)
+
+	if w.Code != 503 {
+		t.Fatalf("status=%d, want 503; body=%s", w.Code, w.Body.String())
+	}
+	var payload struct {
+		Initialized *bool  `json:"initialized"`
+		Error       string `json:"error"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("bad body: %v (%s)", err, w.Body.String())
+	}
+	if payload.Initialized != nil {
+		t.Fatalf("remote caller must not receive initialized: %v", *payload.Initialized)
+	}
+	if payload.Error != trMsg(authErrDataSourceUnavailable) {
+		t.Fatalf("error=%q, want generic data-source error", payload.Error)
+	}
+}
+
 func TestAuthInitFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {

@@ -1,0 +1,99 @@
+- id: k8s-dashboard-exposure
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only Kubernetes dashboard exposure probe for {dashboard_url}: fetches the root and the kubernetes-dashboard proxy path and prints only HTTP status. Missing curl skips cleanly; authentication or escalation is planner-owned."
+  noise: 1
+  entry: none
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [dashboard_url]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v curl >/dev/null 2>&1 || { echo "skip=k8s-dashboard-exposure missing=curl"; exit 0; }
+          root=$(timeout 20 curl -sk -m 10 -o /dev/null -w '%{http_code}' "{dashboard_url}/" || echo 000)
+          echo "dashboard_root_http=$root"
+          proxy=$(timeout 20 curl -sk -m 10 -o /dev/null -w '%{http_code}' "{dashboard_url}/api/v1/namespaces/kubernetes-dashboard/services/https:kubernetes-dashboard:/proxy/" || echo 000)
+          echo "dashboard_proxy_http=$proxy"
+          echo "dashboard_state_change=none"
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether the dashboard at {dashboard_url} is in scope for authentication testing. The probe only read status codes; any login, token use or workload action is planner-owned and recorded.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-admission-webhook-persistence
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Admission-webhook persistence review: lists mutating webhook names and prints a planned {webhook_name} webhook plus its inverse. The recipe records state_change=not-executed and never creates or patches a webhook. Missing kubectl skips cleanly."
+  noise: 5
+  entry: low-priv-creds
+  produces: [persistence]
+  reversible: false
+  preconditions: [target-authorization-confirmed, cluster-admin-or-webhook-write]
+  vars: [webhook_name]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-admission-webhook-persistence missing=kubectl"; exit 0; }
+          timeout 20 kubectl --request-timeout=15s get mutatingwebhookconfigurations -o name 2>/dev/null | head -20 | sed 's/^/mutating_webhook=/' || true
+          echo "planned_cmd=kubectl apply -f <mutating-webhook-{webhook_name}.yaml>"
+          echo "inverse=kubectl delete mutatingwebhookconfiguration {webhook_name} --ignore-not-found"
+          echo "persistence_bound=webhook fires on matching pod create/update"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to create the mutating webhook {webhook_name}. It intercepts future pod admission, survives task restart and is only reversible by deleting the webhook configuration; record the plan, inverse and scope before applying it.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-workload-persistence
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Workload persistence review: lists DaemonSets, CronJobs and current pods, then prints a planned {workload_name} DaemonSet/CronJob plus its inverse. The recipe records state_change=not-executed and never creates a workload. Missing kubectl skips cleanly."
+  noise: 5
+  entry: low-priv-creds
+  produces: [persistence]
+  reversible: false
+  preconditions: [target-authorization-confirmed, workload-create]
+  vars: [workload_name]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-workload-persistence missing=kubectl"; exit 0; }
+          timeout 20 kubectl --request-timeout=15s get daemonsets,cronjobs --all-namespaces -o name 2>/dev/null | head -20 | sed 's/^/existing_workload=/' || true
+          timeout 20 kubectl --request-timeout=15s get pods --all-namespaces -o name 2>/dev/null | head -10 | sed 's/^/pod=/' || true
+          echo "planned_cmd=kubectl --namespace default apply -f <daemonset-{workload_name}.yaml>"
+          echo "inverse=kubectl --namespace default delete daemonset {workload_name} --ignore-not-found"
+          echo "persistence_bound=DaemonSet/CronJob recreates pods after deletion"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 60
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to create the persistence workload {workload_name}. A DaemonSet or CronJob recreates pods after deletion; record the plan, inverse, namespace and runtime scope before applying it.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

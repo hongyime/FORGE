@@ -23,6 +23,7 @@ func (e *Engine) recordRecipeDecision(t *Task, rule rules.Rule, rec recipes.Reci
 		"step_count":      len(res.Steps),
 		"llm_calls":       0,
 		"match_score":     score,
+		"noise":           rec.Noise,
 	}
 	if res.Handoff {
 		meta["handoff"] = true
@@ -72,12 +73,20 @@ func (e *Engine) recordRecipeStep(t *Task, rule rules.Rule, rec recipes.Recipe, 
 }
 
 func (e *Engine) recipeAlreadyApplied(t *Task, ruleID, recipeID string) bool {
+	return e.appliedRecipeIDs(t, ruleID)[strings.ToLower(recipeID)]
+}
+
+// appliedRecipeIDs returns the recipes that already ran to a terminal state for
+// this rule, so a rule that owns several recipes can advance to the next one
+// instead of re-running the first match forever.
+func (e *Engine) appliedRecipeIDs(t *Task, ruleID string) map[string]bool {
+	applied := map[string]bool{}
 	if t == nil || t.Store == nil {
-		return false
+		return applied
 	}
 	acts, _, err := t.Store.ActivityList(nil, 0, 1000)
 	if err != nil {
-		return false
+		return applied
 	}
 	for _, a := range acts {
 		var meta struct {
@@ -88,11 +97,11 @@ func (e *Engine) recipeAlreadyApplied(t *Task, ruleID, recipeID string) bool {
 		if len(a.Metadata) == 0 || json.Unmarshal(a.Metadata, &meta) != nil {
 			continue
 		}
-		if meta.RuleID == ruleID && meta.RecipeID == recipeID && meta.RecipeTerminal {
-			return true
+		if meta.RuleID == ruleID && meta.RecipeID != "" && meta.RecipeTerminal {
+			applied[strings.ToLower(meta.RecipeID)] = true
 		}
 	}
-	return false
+	return applied
 }
 
 func recipeVars(t *Task, rule rules.Rule, assets []*db.Asset) map[string]any {
@@ -102,6 +111,9 @@ func recipeVars(t *Task, rule rules.Rule, assets []*db.Asset) map[string]any {
 			continue
 		}
 		vars[k] = v
+	}
+	if _, ok := vars["port"]; !ok && rule.Match.Port != "" {
+		vars["port"] = rule.Match.Port
 	}
 	for _, a := range assets {
 		if a == nil {

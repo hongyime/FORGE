@@ -17,17 +17,29 @@
 # Kali would have replaced the base C runtime. The Forge server itself stays a
 # prebuilt static Go binary, so the base swap does not change application behaviour.
 #
-# Toolset: nmap, dnsutils, iputils-ping, netcat-openbsd, sqlmap, hydra, john,
-# gobuster, nikto, wpscan; nuclei + ffuf (Go, built in a throwaway builder stage);
-# metasploit-framework behind --build-arg WITH_METASPLOIT=1.
+# Cloud / AD toolset: awscli v2, google-cloud-sdk, azure-cli and kubectl (official
+# arch-mapped installers); redis-tools, snmp, nfs-common, smbclient, ldap-utils,
+# enum4linux-ng, freerdp3-x11, socat, swaks, onesixtyone, ssh-audit and mongosh;
+# cloudfox, interactsh-client and chisel (Go, built in the gotools stage); the
+# Python tools (impacket, netexec, pacu, roadrecon, certipy-ad, kube-hunter,
+# cloud_enum, jwt_tool) live in a dedicated /opt/pentest-venv to avoid PEP 668.
 #
 # CVE mitigation: vim (CVE-2026-73078), telnet and whois stay uninstalled; `apt-get
 # upgrade -y` patches packaged CVEs such as expat (CVE-2026-115506).
 
 FROM golang:bookworm@sha256:972b4110ba0f47539a975c31e52c64765e1ff19f2d74469ae4a595c6676e80a5 AS gotools
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
-RUN go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest \
-    && go install github.com/ffuf/ffuf/v2@latest
+# Scanner versions are pinned so the image is reproducible; bump them deliberately.
+RUN go install -trimpath -ldflags="-s -w" \
+      github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.1 \
+    && go install -trimpath \
+      github.com/ffuf/ffuf/v2@v2.1.0 \
+    && go install -trimpath -ldflags="-s -w" \
+      github.com/BishopFox/cloudfox@v1.17.0 \
+    && go install -trimpath \
+      github.com/projectdiscovery/interactsh/cmd/interactsh-client@v1.4.1 \
+    && go install -trimpath -ldflags="-s -w" \
+      github.com/jpillora/chisel@v1.13.0
 
 FROM kalilinux/kali-rolling@sha256:4be87f78671419c13dcf4f207ead1cfc0de178ea281b3f69c0f49b69ba4e79b1
 ARG TARGETARCH
@@ -37,17 +49,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates openssl ripgrep curl wget git jq unzip \
       dnsutils iputils-ping netcat-openbsd nmap \
       sqlmap hydra john gobuster nikto wpscan \
-      python3 nodejs npm \
+      redis-tools snmp nfs-common smbclient ldap-utils enum4linux-ng \
+      freerdp3-x11 socat swaks onesixtyone ssh-audit azure-cli \
+      python3 nodejs npm python3-venv python3-dev \
+      build-essential libssl-dev libffi-dev docker-cli \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 # Playwright MCP/CLI and the Chromium runtime are preinstalled so the runtime never downloads them.
-RUN npm install -g @playwright/mcp@latest @playwright/cli@latest playwright@latest \
+# Versions pinned for reproducibility; browsers are installed explicitly below, so
+# install scripts are not needed. Bump them deliberately.
+RUN npm install -g --ignore-scripts \
+      @playwright/mcp@0.0.83 @playwright/cli@0.1.22 playwright@1.64.1 \
     && playwright-cli --help \
     && playwright install --with-deps chromium \
     && playwright-cli install-browser chrome-for-testing \
     && rm -rf /var/lib/apt/lists/*
 # Static Go tools from the builder stage.
-COPY --from=gotools /go/bin/nuclei /go/bin/ffuf /usr/local/bin/
+COPY --from=gotools /go/bin/nuclei /go/bin/ffuf /go/bin/cloudfox \
+     /go/bin/interactsh-client /go/bin/chisel /usr/local/bin/
 # Metasploit is opt-in so the default image stays lean and the failure mode stays testable.
 RUN if [ "$WITH_METASPLOIT" = "1" ]; then \
       set -eux; \
@@ -56,6 +75,70 @@ RUN if [ "$WITH_METASPLOIT" = "1" ]; then \
         -o Dpkg::Options::=--force-confold metasploit-framework; \
       rm -rf /var/lib/apt/lists/*; \
     fi
+# Official arch-mapped installers for the cloud CLIs. TARGETARCH is the Docker
+# build arg, so amd64 and arm64 resolve to their upstream names explicitly.
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+      amd64) AWS_ARCH=x86_64; GCLOUD_ARCH=x86_64; KUBECTL_ARCH=amd64; MONGO_ARCH=x64 ;; \
+      arm64) AWS_ARCH=aarch64; GCLOUD_ARCH=arm; KUBECTL_ARCH=arm64; MONGO_ARCH=arm64 ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    tmp="$(mktemp -d)"; cd "${tmp}"; \
+    curl -fsSLo awscli.zip "https://awscli.amazonaws.com/awscli-exe-linux-${AWS_ARCH}-2.39.1.zip"; \
+    unzip -q awscli.zip; \
+    ./aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli; \
+    curl -fsSLo gcloud.tar.gz "https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-591.0.0-linux-${GCLOUD_ARCH}.tar.gz"; \
+    tar -xzf gcloud.tar.gz -C /opt; \
+    /opt/google-cloud-sdk/install.sh --quiet --usage-reporting false --path-update false --command-completion false; \
+    curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.37.2/bin/linux/${KUBECTL_ARCH}/kubectl"; \
+    chmod +x /usr/local/bin/kubectl; \
+    curl -fsSLo mongosh.tgz "https://downloads.mongodb.com/compass/mongosh-2.14.0-linux-${MONGO_ARCH}.tgz"; \
+    mkdir -p /opt/mongosh; \
+    tar -xzf mongosh.tgz -C /opt/mongosh --strip-components=1; \
+    ln -s /opt/mongosh/bin/mongosh /usr/local/bin/mongosh; \
+    rm -rf "${tmp}"
+ENV PATH="/opt/google-cloud-sdk/bin:${PATH}"
+# Python toolset in a venv: Kali's system Python is PEP 668 managed and must
+# stay untouched for azure-cli. Versions are pinned; NetExec's own PyPI
+# distribution does not exist, so it is installed from the tagged upstream repo
+# without deps and its declared dependency set is pinned explicitly below.
+ENV PATH="/opt/pentest-venv/bin:${PATH}"
+RUN python3 -m venv /opt/pentest-venv \
+    && pip install --no-cache-dir --no-deps \
+         "netexec @ git+https://github.com/Pennyw0rth/NetExec@v1.5.1" \
+    && pip install --no-cache-dir \
+         'aardwolf==0.2.16' 'argcomplete==3.6.3' 'asyauth==0.0.23' 'beautifulsoup4==4.13.5' \
+         'bloodhound-ce==1.9.1' 'dploot==4.1.3' 'dsinternals==1.2.5' 'impacket==0.13.1' \
+         'jwt==1.4.0' 'lsassy==3.1.16' 'masky==0.2.1' 'minikerberos==0.4.9' 'neo4j==6.4.1' \
+         'paramiko==5.1.0' 'pefile==2024.8.26' 'pyasn1-modules==0.4.2' 'pylnk3==0.4.3' \
+         'pypsrp==0.9.1' 'pypykatz==0.6.13' 'python-dateutil==2.9.0.post0' \
+         'python-libnmap==0.7.3' 'pycryptodomex==3.24.1' 'ratelimit==2.2.1' \
+         'requests==2.32.5' 'rich==15.0.0' 'sqlalchemy==2.0.55' 'termcolor==3.3.0' \
+         'terminaltables==3.1.10' 'xmltodict==1.0.4' 'certipy-ad==5.1.0' \
+         'dnspython==2.7.0' 'requests-futures==1.1.0' \
+         "oscrypto @ git+https://github.com/wbond/oscrypto@76bfdcb7285d856c44f8d0fbafe0ecca1c6d2f8b" \
+         "pynfsclient @ git+https://github.com/Pennyw0rth/NfsClient@730650439f12eb8b7d9f61c0019840e29cba4b77" \
+         'pacu==1.7.0' 'roadrecon==2.0.0' 'kube-hunter==0.6.8' \
+    && ln -sf /opt/pentest-venv/bin/secretsdump.py /usr/local/bin/impacket-secretsdump \
+    && test -f /opt/pentest-venv/bin/secretsdump.py \
+    && rm -f /opt/pentest-venv/bin/aws \
+    && apt-get purge -y build-essential python3-dev libssl-dev libffi-dev \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* /root/.cache
+# Kali's /etc/profile rebuilds PATH for login shells (sh -lc / bash -l), dropping
+# the ENV entries above; re-append the venv and gcloud bins for that surface.
+RUN printf '%s\n' 'export PATH="/opt/pentest-venv/bin:/opt/google-cloud-sdk/bin:$PATH"' > /etc/profile.d/forge-path.sh \
+    && chmod 0644 /etc/profile.d/forge-path.sh
+# Script-only upstream tools: no PyPI release (cloud_enum) or no package metadata
+# (jwt_tool), so vendor the pinned tags and expose the expected command names.
+RUN git clone --depth 1 --branch 0.9 https://github.com/initstring/cloud_enum /opt/cloud_enum \
+    && git clone --depth 1 --branch v2.3.0 https://github.com/ticarpi/jwt_tool /opt/jwt_tool \
+    && rm -rf /opt/cloud_enum/.git /opt/jwt_tool/.git \
+    && printf '#!/bin/sh\nexec /opt/pentest-venv/bin/python /opt/cloud_enum/cloud_enum.py "$@"\n' > /opt/cloud_enum/cloud_enum \
+    && printf '#!/bin/sh\ncd /opt/jwt_tool\nexec /opt/pentest-venv/bin/python /opt/jwt_tool/jwt_tool.py "$@"\n' > /opt/jwt_tool/jwt_tool \
+    && chmod +x /opt/cloud_enum/cloud_enum /opt/jwt_tool/jwt_tool \
+    && ln -s /opt/cloud_enum/cloud_enum /usr/local/bin/cloud_enum \
+    && ln -s /opt/jwt_tool/jwt_tool /usr/local/bin/jwt_tool
 WORKDIR /app
 # Prebuilt binary for this architecture (dist/amd64/forge or dist/arm64/forge).
 COPY dist/${TARGETARCH}/forge /app/forge
@@ -77,7 +160,11 @@ ENV FORGE_NUCLEI_TEMPLATES=/opt/nuclei-templates
 # Every binary the shipped recipes invoke must exist in the image: fail the
 # build instead of shipping a release that cannot run its own recipes.
 RUN set -eux; \
-    for b in bash nmap dig openssl jq curl nikto ffuf nuclei; do \
+    for b in bash nmap dig openssl jq curl nikto ffuf nuclei \
+             aws gcloud az kubectl docker redis-cli mongosh snmpwalk showmount smbclient \
+             ldapsearch enum4linux-ng xfreerdp socat swaks onesixtyone ssh-audit \
+             cloudfox interactsh-client impacket-secretsdump netexec pacu roadrecon \
+             certipy kube-hunter cloud_enum jwt_tool chisel; do \
       command -v "$b" >/dev/null 2>&1 || { echo "missing required tool: $b"; exit 1; }; \
     done; \
     test -d /opt/nuclei-templates; \

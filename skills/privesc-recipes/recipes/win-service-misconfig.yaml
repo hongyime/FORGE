@@ -1,0 +1,47 @@
+id: win-service-misconfig
+match:
+  goal_type: [exploit, post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Deterministic Windows service-misconfiguration discovery on authorized {host}: AlwaysInstallElevated in both hives, unquoted service paths, and (when the operator uploaded C:/Windows/Temp/forge/accesschk64.exe) writable service DACLs. Discovery only; any service replacement is a separate planner-authorized step."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ps="$(command -v powershell.exe 2>/dev/null || command -v powershell 2>/dev/null)"
+        [ -n "$ps" ] || { echo "powershell=absent"; exit 4; }
+        "$ps" -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "SilentlyContinue"
+        $hkcu = (Get-ItemProperty "HKCU:\SOFTWARE\Policies\Microsoft\Windows\Installer" -Name AlwaysInstallElevated).AlwaysInstallElevated
+        $hklm = (Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer" -Name AlwaysInstallElevated).AlwaysInstallElevated
+        Write-Output ("alwaysinstallelevated hkcu=" + $hkcu + " hklm=" + $hklm)
+        Get-CimInstance Win32_Service | ForEach-Object {
+          $path = $_.PathName
+          if ($path -and ($path -notmatch '^\s*"') -and ($path -match "\s") -and ($path -match "\.exe")) {
+            Write-Output ("unquoted_service=" + $_.Name + " path=" + $path)
+          }
+        }
+        '
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        a="C:/Windows/Temp/forge/accesschk64.exe"
+        if [ ! -f "$a" ]; then echo "accesschk=absent path=$a"; exit 0; fi
+        "$a" -accepteula -uwcqv "Everyone" * 2>&1 | head -c 4000
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the AlwaysInstallElevated, unquoted_service and service-DACL lines for {host}. Record one finding per confirmed condition (high for AlwaysInstallElevated in both hives, an unquoted path or a writable service DACL) and schedule a separate planner-authorized service-permission or MSI step; do not modify a service in this recipe.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

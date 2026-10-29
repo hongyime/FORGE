@@ -33,6 +33,7 @@ import (
 	"forge/notify"
 	"forge/report"
 	"forge/server/distributed"
+	"forge/server/tunnel"
 	"forge/traffic"
 )
 
@@ -122,6 +123,16 @@ type Server struct {
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
 	healthDB healthPinger // live DB probe for /api/health; nil when no database is configured
 
+	// tunnelSrv is the lazily built WebSocket tunnel endpoint. Built on first
+	// request so FORGE_TUNNEL_ENABLED is read once per process.
+	tunnelOnce sync.Once
+	tunnelSrv  *tunnel.Server
+
+	// vault seals sensitive settings at rest (data/vault.key); built on first use
+	// so zero-value Servers in tests still work.
+	vaultOnce sync.Once
+	vaultInst *vault
+
 	// authMu guards the cached password hash (tokens are signed with a key derived
 	// from it — see auth.go signingKey) and the failed-attempt limiter. initMu
 	// serialises /api/auth/init check-then-set.
@@ -144,6 +155,10 @@ type Server struct {
 	distMu    sync.Mutex
 	distCoord *distributed.Coordinator
 	distRole  string
+	// role is the configured node role (standalone, control or worker). Only a
+	// standalone node restores task runtimes and admits locally queued tasks;
+	// control/worker nodes get their work through the distributed queue.
+	role string
 	// llmProv is the fully-decorated global provider (recorder + failover chain)
 	// installed by applyLLM. Task routers use it after an explicit chain is cleared.
 	llmProv   llm.Provider
@@ -243,18 +258,19 @@ type triggeredRun struct {
 	mergeable bool   // true for finding/goal event triggers (merge by taskID)
 }
 
-func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string) *Server {
+func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, role string) *Server {
 	key, err := loadOrCreateJWTKey(keyDir, dataDir)
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, chatBusy: map[string]bool{},
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, role: role, chatBusy: map[string]bool{},
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
 		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
 		credsVault: creds.NewVault(),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
+	m.adoptStarter = s.startAdmittedTask
 	if pg := m.PG(); pg != nil {
 		s.healthDB = pg
 	}
@@ -352,8 +368,32 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedCloudEnum(); err != nil { // Phase 5 云枚举器(默认绑定 worker)
 			log.Printf("[cloud-enum] seed: %v", err)
 		}
+		if err := s.seedCloudCapabilityTools(); err != nil { // cloud capability maps (tickets 15/17+; worker-bound)
+			log.Printf("[cloud-capabilities] seed: %v", err)
+		}
 		if err := s.seedCorpusSearchTool(); err != nil { // Wave6/T17 本地参考语料检索(默认绑定 worker)
 			log.Printf("[corpus-search] seed: %v", err)
+		}
+		if err := s.seedBannerCVETools(); err != nil { // P3.2 banner→corpus→nuclei + confirmed-only persistence (默认绑定 worker)
+			log.Printf("[banner-cve] seed: %v", err)
+		}
+		if err := s.seedSSHBruteTool(); err != nil { // P3.4 credentialed SSH spray (默认绑定 worker)
+			log.Printf("[ssh-brute] seed: %v", err)
+		}
+		if err := s.seedPayloadTools(); err != nil { // todo 36 载荷模板生成(默认绑定 worker)
+			log.Printf("[payload] seed: %v", err)
+		}
+		if err := s.seedTunnelTool(); err != nil { // todo 30 tunnel relay (默认绑定 worker)
+			log.Printf("[tunnel] seed: %v", err)
+		}
+		if err := s.seedEgressProbeTool(); err != nil { // ticket 26 egress reachability probe (worker-bound)
+			log.Printf("[egress-probe] seed: %v", err)
+		}
+		if err := s.seedSiteInspectTools(); err != nil { // todo 37 站点巡检(默认绑定 worker)
+			log.Printf("[site-inspect] seed: %v", err)
+		}
+		if err := s.seedPTRCorrelate(); err != nil { // PTR/A/AAAA 关联(默认绑定 worker)
+			log.Printf("[ptr-correlate] seed: %v", err)
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
@@ -434,6 +474,9 @@ func (s *Server) restoreTaskRuntimes() {
 	if os.Getenv(testDisableEngineRestoreEnv) != "" {
 		return
 	}
+	if !s.isStandalone() {
+		return
+	}
 	// Restore every task that had already been admitted before shutdown. Starting
 	// only the active UI task left other non-queued tasks counted as concurrency
 	// occupants without live loops, which could permanently block the persistent
@@ -450,6 +493,12 @@ func (s *Server) restoreTaskRuntimes() {
 // engine.Run 루프)을 끄는 환경 변수다. 테스트가 작업을 공유 DB 에 남기면 다음 서버 기동이
 // 그 작업을 다시 실행해 flaky 함을 유발하므로, 서버 테스트 TestMain 에서 켠다.
 const testDisableEngineRestoreEnv = "FORGE_TEST_DISABLE_ENGINE_RESTORE"
+
+// isStandalone reports whether this node owns local task execution. An empty
+// role (directly constructed Servers in tests) keeps the historical behavior.
+func (s *Server) isStandalone() bool {
+	return s.role == "" || s.role == string(distributed.RoleStandalone)
+}
 
 // agentMaxTurns returns the configured max_turns for an agent key (0 = unlimited,
 // also the fallback when no DB or no row).
@@ -841,6 +890,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
 
 	mux.HandleFunc("GET /api/health", s.health)
+	// Mount the tunnel only when enabled; an absent route answers 404, so a
+	// disabled deployment never exposes the endpoint.
+	if config.LoadEnv().TunnelEnabled {
+		mux.HandleFunc("GET /api/tunnel/ws", s.serveTunnelWS)
+	}
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("POST /api/distributed/enqueue", s.distributedEnqueue)
 	mux.HandleFunc("GET /api/distributed/status", s.distributedStatus)
@@ -867,6 +921,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/tasks/{id}/evidence/collect", s.taskEvidenceCollect)
 	mux.HandleFunc("POST /api/tasks/{id}/evidence/capture", s.taskEvidenceCapture)
 	mux.HandleFunc("POST /api/tasks/{id}/honeypot/check", s.taskHoneypotCheck)
+	mux.HandleFunc("GET /api/tasks/{id}/objective", s.taskObjective)
+	mux.HandleFunc("PUT /api/tasks/{id}/objective", s.setTaskObjective)
+	mux.HandleFunc("GET /api/tasks/{id}/tripwire", s.taskTripwireList)
+	mux.HandleFunc("POST /api/tasks/{id}/tripwire", s.taskTripwireMark)
 	mux.HandleFunc("GET /api/tasks/{id}/case", s.taskCase)
 	mux.HandleFunc("GET /api/tasks/{id}/checkpoint", s.taskCheckpoint)
 	mux.HandleFunc("GET /api/tasks/{id}/ioc-graph", s.taskIOCGraph)
@@ -3495,6 +3553,9 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) settingsPayload() map[string]any {
 	on, backend, braveKey, tavilyKey, proxy := s.m.WebSearch()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
+	_, awsCredsSet, _ := s.awsCreds()
+	_, azureCredsSet, _ := s.azureCreds()
+	_, gcpCredsSet, _ := s.gcpCreds()
 	concOn, concLimit := s.m.ConcurrencyLimit()
 	if concLimit == 0 {
 		concLimit = defaultConcurrencyLimit // 关闭时也回显一个合理默认值给 UI
@@ -3513,6 +3574,9 @@ func (s *Server) settingsPayload() map[string]any {
 		"web_search_proxy":         proxy,                       // 独立出口代理(http/https/socks5)，空=直连
 		"global_proxy":             s.m.GlobalProxy(),           // 全局出口代理(http/https/socks5)，所有目标流量走它，空=直连
 		"python_interpreter":       strings.TrimSpace(pyStored), // 用户/自动设的值(空=用运行时检测)
+		"aws_enum_creds_set":       awsCredsSet,                 // stored encrypted at rest; never echoed
+		"azure_enum_creds_set":     azureCredsSet,               // stored encrypted at rest; never echoed
+		"gcp_enum_creds_set":       gcpCredsSet,                 // stored encrypted at rest; never echoed
 		"workers":                  s.m.Workers(),               // 并发工作 agent 数(默认3)；对之后启动的任务生效
 		"task_concurrency_enabled": concOn,                      // 任务并发上限开关(默认关)
 		"task_concurrency_limit":   concLimit,                   // 同时运行任务上限(开启后默认5)
@@ -3585,7 +3649,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WebSearchProxy   *string `json:"web_search_proxy"`   // 独立出口代理(http/https/socks5)；null=不改，""=清空
 		GlobalProxy      *string `json:"global_proxy"`       // 全局出口代理(http/https/socks5)；null=不改，""=清空(直连)
 		PythonInterp     *string `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
-		Workers          *int    `json:"workers"`            // 并发工作 agent 数(>0)；对之后启动的任务生效
+		// AWS credentials for the cloud enumerator, as a JSON object. Stored
+		// encrypted at rest; an already-sealed value is stored verbatim. null =
+		// unchanged, "" = clear.
+		AWSCreds   *string `json:"aws_enum_creds"`
+		AzureCreds *string `json:"azure_enum_creds"`
+		GCPCreds   *string `json:"gcp_enum_creds"`
+		Workers    *int    `json:"workers"` // 并发工作 agent 数(>0)；对之后启动的任务生效
 		// 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
@@ -3706,6 +3776,31 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, err.Error())
 			return
 		}
+	}
+	storeCreds := func(reqValue *string, setting string, validate func([]byte) error) bool {
+		if reqValue == nil {
+			return true
+		}
+		stored, err := s.storeCredsSetting(setting, *reqValue, validate)
+		if err != nil {
+			var ve credsValidationError
+			if errors.As(err, &ve) {
+				writeErr(w, 400, ve.Error())
+			} else {
+				writeErr(w, 500, err.Error())
+			}
+			return false
+		}
+		if err := s.m.pg.SetSetting(setting, stored); err != nil {
+			writeErr(w, 500, err.Error())
+			return false
+		}
+		return true
+	}
+	if !storeCreds(req.AWSCreds, settingAWSCreds, validateAWSCreds) ||
+		!storeCreds(req.AzureCreds, settingAzureCreds, validateAzureCreds) ||
+		!storeCreds(req.GCPCreds, settingGCPCreds, validateGCPCreds) {
+		return
 	}
 	if req.LLMRecord != nil {
 		// 录制器每次调用读取该标志，切换即时生效，无需 applyLLM 重建。

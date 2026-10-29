@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -95,12 +96,40 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 			return false, fmt.Errorf("rule layer: %w", err)
 		}
 	}
-	st := ruleState(t.Goal, assets, authorized)
+	hasFindings := false
+	if findings, ferr := t.Store.ListByKind(db.KindFinding, 1); ferr == nil {
+		hasFindings = len(findings) > 0
+	}
+	facts, ferr := t.Store.ListByKind(db.KindFact, 500)
+	if ferr != nil {
+		return false, fmt.Errorf("rule layer: read facts: %w", ferr)
+	}
+	st := ruleStateWithFacts(t.Goal, assets, authorized, hasFindings, facts)
 	rule, score, ok := e.ruleSet.MatchBest(st)
 	if !ok {
 		return false, nil
 	}
 	log.Printf("[rules] task %s matched %s score=%d", t.ID, rule.ID, score)
+	if rule.Action.Kind() == "goal" {
+		id, gerr := e.mintRuleGoal(t, rule)
+		if gerr != nil {
+			return false, gerr
+		}
+		if id == 0 {
+			return false, nil // this goal rule already minted its goal for the task
+		}
+		meta, _ := json.Marshal(map[string]any{
+			"decision_source": "rule",
+			"rule_id":         rule.ID,
+			"node_kind":       db.KindGoal,
+		})
+		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "decision", NodeID: &id,
+			Summary:  fmt.Sprintf("Deterministic goal rule %s matched; goal #%d minted without an LLM call", rule.ID, id),
+			Metadata: meta})
+		log.Printf("[rules] task %s rule %s matched -> goal #%d (no planner LLM call)", t.ID, rule.ID, id)
+		t.Notify()
+		return true, nil
+	}
 	// A skill action is executed as a deterministic recipe when that skill
 	// declares one matching the same state. No recipe match (or a load error)
 	// falls through to the pre-existing intent path unchanged.
@@ -142,6 +171,45 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 	return true, nil
 }
 
+// mintRuleGoal creates the open goal a goal rule declares, linked to the task
+// root. Returns 0 when this rule already minted its goal for the task, so the
+// rule fires at most once per task.
+func (e *Engine) mintRuleGoal(t *Task, rule rules.Rule) (int64, error) {
+	text := strings.TrimSpace(rule.Action.Goal)
+	if text == "" {
+		return 0, fmt.Errorf("rule %s: empty goal text", rule.ID)
+	}
+	goals, err := t.Store.ListByKind(db.KindGoal, 1000)
+	if err != nil {
+		return 0, err
+	}
+	for _, n := range goals {
+		if n == nil {
+			continue
+		}
+		var payload struct {
+			RuleID string `json:"rule_id"`
+		}
+		if json.Unmarshal(n.Payload, &payload) == nil && payload.RuleID == rule.ID {
+			return 0, nil
+		}
+	}
+	id, err := t.Store.AddNode(db.KindGoal, map[string]any{
+		"text":            text,
+		"decision_source": "rule",
+		"rule_id":         rule.ID,
+	}, 0, "open", "rule", nil)
+	if err != nil {
+		return 0, err
+	}
+	if origin, _ := t.Store.OriginFactID(); origin > 0 && id > 0 {
+		if err := t.Store.Link(origin, db.RelSpawns, id); err != nil {
+			log.Printf("[rules] task %s: link goal #%d to root: %v", t.ID, id, err)
+		}
+	}
+	return id, nil
+}
+
 func (e *Engine) assets() *db.AssetStore {
 	if e.m == nil {
 		return nil
@@ -172,16 +240,42 @@ func ruleAlreadyApplied(intents []*db.Node, ruleID string) bool {
 	return false
 }
 
+// Egress-derived prior-state tokens. The egress_probe fact is the only source.
+// "unknown" is an explicit absence token because the matcher has no negation, so
+// a rule can tell "not probed yet" from "probed and filtered".
+const (
+	priorEgressProbed      = "egress-probed"
+	priorEgressOpen        = "egress-open"
+	priorEgressFiltered    = "egress-filtered"
+	priorEgressUnknown     = "egress-unknown"
+	priorInternalReachable = "internal-reachable"
+	priorShellModeReverse  = "shell-mode-reverse"
+	priorShellModeBind     = "shell-mode-bind"
+	priorShellModeNone     = "shell-mode-none"
+	priorShellModeActive   = "shell-mode-active"
+)
+
 // ruleState derives the machine-checkable match state for a task. Prior-state
 // tokens are the observations the graph already holds, plus the authorization
 // token only when the operator has explicitly granted it. goal_type comes from
 // the pure keyword classifier in the rules package.
-func ruleState(goal string, assets []*db.Asset, authorized bool) rules.State {
+func ruleState(goal string, assets []*db.Asset, authorized, hasFindings bool) rules.State {
+	return ruleStateWithFacts(goal, assets, authorized, hasFindings, nil)
+}
+
+// ruleStateWithFacts is ruleState plus the egress/shell-mode tokens derived from
+// the task's recorded facts.
+func ruleStateWithFacts(goal string, assets []*db.Asset, authorized, hasFindings bool, facts []*db.Node) rules.State {
 	st := rules.State{GoalType: rules.ClassifyGoal(goal)}
 	types := map[string]bool{}
 	prior := map[string]bool{}
+	services := map[string]bool{}
+	ports := map[string]bool{}
 	if authorized {
 		prior["target-authorization-confirmed"] = true
+	}
+	if hasFindings {
+		prior["has_findings"] = true
 	}
 	for _, a := range assets {
 		if a == nil {
@@ -192,6 +286,12 @@ func ruleState(goal string, assets []*db.Asset, authorized bool) rules.State {
 			types[typ] = true
 			prior["has_"+typ] = true
 		}
+		for _, s := range assetServices(a) {
+			services[s] = true
+		}
+		for _, p := range assetPorts(a) {
+			ports[p] = true
+		}
 		switch typ {
 		case "service":
 			if a.URL != "" {
@@ -199,20 +299,283 @@ func ruleState(goal string, assets []*db.Asset, authorized bool) rules.State {
 			}
 		case "endpoint":
 			prior["has_url"] = true
+		case "ip":
+			if len(a.BoundDomains) == 0 {
+				prior["ip_without_domain"] = true
+			}
+		case "subdomain":
+			if !assetHasAddress(a) {
+				prior["domain_without_ip"] = true
+			}
 		}
 	}
 	if len(assets) > 0 {
 		prior["has_assets"] = true
 	}
+	egressPriorState(facts, prior)
+	osPriorState(facts, assets, prior)
+	cloudProviderPriorState(facts, assets, authorized, prior, services)
+	cloudPrivescPriorState(facts, authorized, prior)
 	for typ := range types {
 		st.AssetTypes = append(st.AssetTypes, typ)
+	}
+	for s := range services {
+		st.Services = append(st.Services, s)
+	}
+	for p := range ports {
+		st.Ports = append(st.Ports, p)
 	}
 	for state := range prior {
 		st.PriorState = append(st.PriorState, state)
 	}
 	sort.Strings(st.AssetTypes)
+	sort.Strings(st.Services)
+	sort.Strings(st.Ports)
 	sort.Strings(st.PriorState)
 	return st
+}
+
+// assetServices lists the service names an asset records: a service asset names
+// its service directly, an IP asset carries one service per scanned open port.
+func assetServices(a *db.Asset) []string {
+	var out []string
+	add := func(v string) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(a.Type)) {
+	case "service":
+		add(a.ServiceName)
+		add(a.ServiceType)
+	case "ip":
+		for _, row := range a.OpenPorts {
+			if name, ok := row["service"].(string); ok {
+				add(name)
+			}
+		}
+	}
+	return out
+}
+
+// assetPorts lists the ports an asset records as decimal text, so a rule's
+// `port` selector compares exactly and a rule for one port never fires on
+// another.
+func assetPorts(a *db.Asset) []string {
+	var out []string
+	add := func(n int) {
+		if n > 0 && n <= 65535 {
+			out = append(out, strconv.Itoa(n))
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(a.Type)) {
+	case "service":
+		if a.Port != nil {
+			add(*a.Port)
+		}
+	case "ip":
+		for _, row := range a.OpenPorts {
+			switch p := row["port"].(type) {
+			case float64:
+				add(int(p))
+			case int:
+				add(p)
+			case int64:
+				add(int(p))
+			case string:
+				if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil {
+					add(n)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// egressPriorState derives the egress and shell-mode tokens from the newest
+// recorded egress fact. With no such fact the explicit "unknown" token is set,
+// so a rule can distinguish "not probed yet" from "probed and filtered" without
+// negation support in the matcher.
+func egressPriorState(facts []*db.Node, prior map[string]bool) {
+	for _, n := range facts {
+		if n == nil {
+			continue
+		}
+		var p struct {
+			Egress            string `json:"egress"`
+			Mode              string `json:"mode"`
+			InternalReachable bool   `json:"internal_reachable"`
+		}
+		if json.Unmarshal(n.Payload, &p) != nil {
+			continue
+		}
+		egress := strings.ToLower(strings.TrimSpace(p.Egress))
+		if egress != EgressOpen && egress != EgressFiltered {
+			continue
+		}
+		prior[priorEgressProbed] = true
+		prior["egress-"+egress] = true
+		if p.InternalReachable {
+			prior[priorInternalReachable] = true
+		}
+		mode := strings.ToLower(strings.TrimSpace(p.Mode))
+		if mode == "" {
+			mode = SelectTunnelMode(egress, p.InternalReachable)
+		}
+		switch mode {
+		case TunnelModeReverse:
+			prior[priorShellModeReverse] = true
+			prior[priorShellModeActive] = true
+		case TunnelModeBind:
+			prior[priorShellModeBind] = true
+			prior[priorShellModeActive] = true
+		default:
+			prior[priorShellModeNone] = true
+		}
+		return // newest first: the latest verdict wins
+	}
+	prior[priorEgressUnknown] = true
+	prior[priorShellModeNone] = true
+}
+
+// Platform tokens the privesc dispatch rule matches on. They are derived here
+// (not in the rules package) so the rule schema stays unchanged.
+const (
+	priorOSWindows = "os-windows"
+	priorOSLinux   = "os-linux"
+)
+
+// osPriorState derives the platform token from the evidence a task already
+// holds. An explicit os/os_family/platform/operating_system/kernel fact or
+// asset field wins; asset technologies and Windows-only service ports are the
+// fallback. A Linux token is never inferred from SSH alone: port 22 does not
+// identify the platform. Windows wins a conflicting signal because a
+// Windows-only service (SMB/RDP/WinRM) is stronger evidence than a vendor hint.
+func osPriorState(facts []*db.Node, assets []*db.Asset, prior map[string]bool) {
+	windows, linux := false, false
+	consider := func(text string) {
+		switch osTokenFromText(text) {
+		case priorOSWindows:
+			windows = true
+		case priorOSLinux:
+			linux = true
+		}
+	}
+	for _, n := range facts {
+		if n == nil {
+			continue
+		}
+		var p map[string]any
+		if json.Unmarshal(n.Payload, &p) != nil {
+			continue
+		}
+		for _, key := range []string{"os", "os_family", "platform", "operating_system", "kernel"} {
+			if v, ok := p[key].(string); ok {
+				consider(v)
+			}
+		}
+	}
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		for _, key := range []string{"os", "os_family", "platform", "operating_system"} {
+			if v, ok := a.Extra[key].(string); ok {
+				consider(v)
+			}
+		}
+		for _, tech := range a.Technologies {
+			consider(tech)
+		}
+		switch strings.ToLower(strings.TrimSpace(a.Type)) {
+		case "service":
+			if windowsServices[strings.ToLower(strings.TrimSpace(a.ServiceName))] ||
+				windowsServices[strings.ToLower(strings.TrimSpace(a.ServiceType))] {
+				windows = true
+			}
+			if a.Port != nil && windowsPorts[strconv.Itoa(*a.Port)] {
+				windows = true
+			}
+		case "ip":
+			for _, row := range a.OpenPorts {
+				if port, ok := privescAssetPort(row); ok && windowsPorts[port] {
+					windows = true
+				}
+				if name, ok := row["service"].(string); ok && windowsServices[strings.ToLower(strings.TrimSpace(name))] {
+					windows = true
+				}
+			}
+		}
+	}
+	if windows {
+		prior[priorOSWindows] = true
+		return
+	}
+	if linux {
+		prior[priorOSLinux] = true
+	}
+}
+
+// windowsPorts are the ports that only a Windows host normally exposes.
+var windowsPorts = map[string]bool{
+	"135": true, "139": true, "445": true, "3389": true, "5985": true, "5986": true,
+}
+
+// windowsServices are the service names nmap records for those ports.
+var windowsServices = map[string]bool{
+	"smb": true, "microsoft-ds": true, "netbios-ssn": true, "msrpc": true,
+	"ms-wbt-server": true, "rdp": true, "winrm": true, "wsman": true,
+}
+
+// privescAssetPort renders one open-port row's port as decimal text.
+func privescAssetPort(row map[string]any) (string, bool) {
+	switch p := row["port"].(type) {
+	case float64:
+		return strconv.Itoa(int(p)), true
+	case int:
+		return strconv.Itoa(p), true
+	case int64:
+		return strconv.Itoa(int(p)), true
+	case string:
+		if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil {
+			return strconv.Itoa(n), true
+		}
+	}
+	return "", false
+}
+
+// osTokenFromText maps a platform string to the dispatch token. Unknown text
+// yields "" rather than guessing.
+func osTokenFromText(text string) string {
+	v := strings.ToLower(strings.TrimSpace(text))
+	switch {
+	case v == "":
+		return ""
+	case strings.Contains(v, "windows"), strings.Contains(v, "win32"), strings.Contains(v, "win64"):
+		return priorOSWindows
+	case strings.Contains(v, "linux"), strings.Contains(v, "ubuntu"), strings.Contains(v, "debian"),
+		strings.Contains(v, "centos"), strings.Contains(v, "rhel"), strings.Contains(v, "red hat"),
+		strings.Contains(v, "alpine"), strings.Contains(v, "kali"):
+		return priorOSLinux
+	}
+	return ""
+}
+
+// assetHasAddress reports whether a domain asset already carries an address: a
+// populated ip field or an A/AAAA record value. Only subdomain assets are
+// consulted — a root_domain row never carries the address itself, so treating
+// it as "domain without IP" would fire the correlation rule on every domain
+// task even after its children resolved.
+func assetHasAddress(a *db.Asset) bool {
+	if a.IP != "" {
+		return true
+	}
+	for _, v := range a.RecordValue {
+		if net.ParseIP(strings.TrimSpace(v)) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // ruleAnchors limits the intent's asset anchors to the scope the rule matched

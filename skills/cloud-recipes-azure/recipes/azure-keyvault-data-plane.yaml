@@ -1,0 +1,72 @@
+id: azure-keyvault-data-plane
+match:
+  asset_type:
+    - service
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+vars:
+  - azure_keyvault
+  - azure_principal_id
+  - allow_destructive_data_ops
+notes: "Reads the Key Vault {azure_keyvault} data plane: secret count, one declared-secret presence probe (value never printed), then optionally grants the declared principal {azure_principal_id} get/list access through a vault access policy. The self-grant is gated by allow_destructive_data_ops (default false): with the gate off the step prints data_ops=gated and exits 0 without running the provider command. No LLM calls."
+noise: 2
+entry: low-priv-creds
+produces:
+  - data
+reversible: true
+preconditions:
+  - valid-credential
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        count=$(az keyvault secret list --vault-name {azure_keyvault} --query 'length(@)' -o tsv 2>/dev/null)
+        if [ -n "$count" ]; then
+          echo "keyvault_secret_count=$count"
+        else
+          echo "keyvault_secret_count=denied"
+        fi
+        unset count
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        name=$(az keyvault secret list --vault-name {azure_keyvault} --query '[0].name' -o tsv 2>/dev/null)
+        if [ -n "$name" ]; then
+          value=$(az keyvault secret show --vault-name {azure_keyvault} --name "$name" --query value -o tsv 2>/dev/null)
+          if [ -n "$value" ]; then
+            echo "keyvault_secret_read=present name=$name"
+          else
+            echo "keyvault_secret_read=absent name=$name"
+          fi
+        else
+          echo "keyvault_secret_read=no-secret"
+        fi
+        unset name value
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        gate="{allow_destructive_data_ops}"
+        if [ "$gate" != "true" ]; then
+          echo "data_ops=gated allow_destructive_data_ops=$gate step=access-policy"
+          exit 0
+        fi
+        if az keyvault set-policy --name {azure_keyvault} --object-id {azure_principal_id} --secret-permissions get list -o none >/dev/null 2>&1; then
+          echo "keyvault_access_policy=granted"
+        else
+          echo "keyvault_access_policy=denied"
+        fi
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true

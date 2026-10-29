@@ -1,0 +1,56 @@
+# Deterministic privilege-escalation dispatch: once the platform of a host is
+# recorded, the matching OS branch selects the privesc-recipes enumeration
+# recipe with zero LLM calls. Two rules, because the rule schema carries one
+# prior_state token per rule and the matcher has no negation.
+#
+# The OS token is derived additively in server/rule_layer.go from an explicit
+# `os`/`os_family`/`platform` fact or asset field, a kernel/banner fact, a
+# hypervisor/technologies hint, or a Windows-only service port (445, 135, 139,
+# 3389, 5985, 5986). A Linux token is never inferred from SSH alone, because SSH
+# does not identify the platform.
+#
+# Priority 100 plus goal/asset specificity keeps the dispatch above the generic
+# recon and per-port service rules (the highest of which scores 142) so a host
+# whose platform is already known does not re-run discovery first.
+- id: privesc-dispatch-windows
+  match:
+    goal_type: exploit
+    asset_type: host
+    prior_state: os-windows
+  action:
+    skill: privesc-recipes
+    params:
+      read_only: true
+      purpose: win-privesc-enumerate
+      winpeas_path: C:/Windows/Temp/forge/winpeasx64.exe
+      privesccheck_path: C:/Windows/Temp/forge/PrivescCheck.ps1
+      privesc_ps1_path: C:/Windows/Temp/forge/privesc.ps1
+  priority: 100
+  noise: 3
+  entry: code-exec
+  produces:
+    - data
+  reversible: true
+  preconditions:
+    - target-authorization-confirmed
+    - os-windows
+
+- id: privesc-dispatch-linux
+  match:
+    goal_type: exploit
+    asset_type: host
+    prior_state: os-linux
+  action:
+    skill: privesc-recipes
+    params:
+      read_only: true
+      purpose: linux-linpeas-enumerate
+  priority: 100
+  noise: 3
+  entry: code-exec
+  produces:
+    - data
+  reversible: true
+  preconditions:
+    - target-authorization-confirmed
+    - os-linux

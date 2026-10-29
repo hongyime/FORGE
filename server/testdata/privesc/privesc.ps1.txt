@@ -1,0 +1,6 @@
+Technique,Token Abuse,SeImpersonatePrivilege present
+Technique,DLL Hijacking,Missing DLL in C:\Program Files\App\svc.exe
+Technique,UAC Bypass,VULNERABLE: EnableLUA=0
+Technique,Kernel Exploit,CVE-2022-21882 kernel elevation unpatched
+Technique,Weak Service Permissions,service binary is writable
+Technique,Unquoted Path,No unquoted service path found

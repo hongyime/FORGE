@@ -446,6 +446,7 @@ func NewEngine(m *Manager) *Engine {
 			log.Printf("[rules] deterministic layer disabled: %v", err)
 		} else {
 			e.ruleSet = set
+			agent.SetRuleNoiseResolver(set.NoiseFor)
 			log.Printf("[rules] loaded %d deterministic rules from %s", set.Len(), dir)
 		}
 	}
@@ -453,7 +454,10 @@ func NewEngine(m *Manager) *Engine {
 }
 
 // SetRuleSet installs a loaded rule set (startup wiring and tests).
-func (e *Engine) SetRuleSet(set *rules.Set) { e.ruleSet = set }
+func (e *Engine) SetRuleSet(set *rules.Set) {
+	e.ruleSet = set
+	agent.SetRuleNoiseResolver(set.NoiseFor)
+}
 
 // registerWork records the cancel for the work currently running intentID.
 func (e *Engine) registerWork(intentID int64, cancel context.CancelCauseFunc) {
@@ -963,11 +967,25 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		return
 	}
 	defer e.decInflight(t.ID)
+	// planner / rule-layer admissions do not go through Task.Notify, so release
+	// parked workers once the round has written its intents.
+	defer t.notifyWorkers()
 	e.stampFirstRun(t)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
 	ectx := e.clockCtx(e.execContextFor(ctx, t.ID), t, false)
 	if ectx.Err() != nil || e.IsDeleting(t.ID) {
+		return
+	}
+	if met, reason := e.objectiveSatisfied(t); met {
+		log.Printf("[planner] task %s objective met: %s", t.ID, reason)
+		e.emitActivity(t, db.Activity{Worker: "system", Kind: "decision",
+			Summary: "objective satisfied: " + reason})
+		e.runCleanupForTask(ectx, t, cleanupReasonObjectiveMet)
+		if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
+			log.Printf("[planner] task %s objective status update failed: %v", t.ID, err)
+		}
+		e.cancelExec(t.ID, agent.AbortGoalMet)
 		return
 	}
 	log.Printf("[planner] task %s round (%s)", t.ID, src)
@@ -993,6 +1011,8 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		return
 	}
 	if budgetBlocked {
+		// Budget exhaustion stops LLM escalation only; the task is not ending, so
+		// no cleanup runs here.
 		return // planner skipped; deterministic work above already had its chance
 	}
 	e.recordDecision(t, planDecision{Source: "llm"})
@@ -1009,6 +1029,7 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		log.Printf("[planner] task %s planner error: %v", t.ID, err)
 	case met:
 		log.Printf("[planner] task %s goal met: %s", t.ID, reason)
+		e.runCleanupForTask(ectx, t, cleanupReasonObjectiveMet)
 		if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 			log.Printf("[planner] task %s status update failed: %v", t.ID, err)
 		}
@@ -1020,6 +1041,10 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 }
 
 func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
+	// fallback is a safety net for admissions that never emit a wake (e.g. a graph
+	// write that bypasses Task.Notify); it is not the claim cadence.
+	fallback := time.NewTicker(workerWakeFallback)
+	defer fallback.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -1054,16 +1079,26 @@ func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
 			}
 			continue // 任务已终态(done/failed/timeout):停止领取遗留意图,别在完成后空跑 frontier
 		}
+		// register before claiming so an admission signalled mid-claim is not lost.
+		wake := t.WorkerWake()
 		if !e.beginTaskOperation(t.ID) {
 			return
 		}
 		claimed := e.runWorkerStep(ctx, t, name, worker)
 		e.decInflight(t.ID)
-		if !claimed && sleepCtx(ctx, 800*time.Millisecond) {
+		if claimed {
+			continue
+		}
+		select {
+		case <-ctx.Done():
 			return
+		case <-wake:
+		case <-fallback.C:
 		}
 	}
 }
+
+const workerWakeFallback = 30 * time.Second
 
 // runWorkerStep claims one intent from the frontier and fully settles it via
 // runIntent. Returns false when nothing was claimable. The pool worker loop is its

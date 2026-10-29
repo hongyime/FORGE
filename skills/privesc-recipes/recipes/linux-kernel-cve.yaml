@@ -1,0 +1,47 @@
+id: linux-kernel-cve
+match:
+  goal_type: post
+  asset_type: host
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Read-only kernel CVE triage on authorized {host}: records the kernel banner, setuid pkexec and sudo version, and prints deterministic DirtyPipe/OverlayFS/PwnKit candidates from the declared version table. The corpus-backed parser can filter the same banners; no exploit is compiled or run, and the handoff records that a kernel exploit is not reversible."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        kernel=$(uname -r 2>/dev/null)
+        echo "kernel=$kernel"
+        head -1 /proc/version 2>/dev/null
+        if [ -u /usr/bin/pkexec ]; then echo "pwnkit=CVE-2021-4034 pkexec=setuid"; fi
+        if command -v sudo >/dev/null 2>&1; then sudo -V 2>/dev/null | head -1; fi
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        kernel=$(uname -r 2>/dev/null | sed 's/[^0-9.].*$//')
+        echo "kernel_base=$kernel"
+        ge() { [ "$(printf '%s\n%s\n' "$1" "$kernel" | sort -V | head -1)" = "$1" ]; }
+        lt() { [ "$(printf '%s\n%s\n' "$1" "$kernel" | sort -V | head -1)" = "$kernel" ] && [ "$kernel" != "$1" ]; }
+        emit() { if ge "$2" && { [ -z "$3" ] || lt "$3"; }; then echo "kernel_cve=$1 name=$4 kernel=$kernel"; fi; }
+        emit CVE-2022-0847 5.8.0 5.10.102 DirtyPipe
+        emit CVE-2022-0847 5.11.0 5.15.25 DirtyPipe
+        emit CVE-2022-0847 5.16.0 5.16.11 DirtyPipe
+        emit CVE-2023-0386 5.11.0 6.2.0 OverlayFS
+        emit CVE-2021-3493 4.4.0 5.11.0 OverlayFS
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'kernel exploit binary'
+      inverse: 'not reversible; require an external snapshot or rollback path before use'
+      objective: 'Authorize at most one kernel CVE candidate from the printed list on {host}, or reject all. A kernel exploit is not reversible: require an external snapshot or rollback path before use; this recipe compiles and runs nothing.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

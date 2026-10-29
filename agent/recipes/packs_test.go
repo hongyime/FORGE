@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 var executablePacks = map[string]string{
@@ -20,6 +21,19 @@ var executablePacks = map[string]string{
 	"web-discovery-recipes":        "ffuf-content-discovery",
 	"dns-intel-recipes":            "crtsh-subdomain-discovery",
 	"url-intel-recipes":            "wayback-url-harvest",
+}
+
+// taskBoundPacks are the packs that must run every step to completion without
+// a planner handoff and without an approval step. The task's invoker is the
+// only gate; the recipes themselves are deterministic and LLM-free.
+var taskBoundPacks = map[string][]string{
+	"evasion-edr-recipes": {
+		"telemetry-suppression-auditd-stop",
+		"edr-interference-outbound-telemetry-drop",
+	},
+	"sandbox-payload-recipes": {
+		"sandbox-probe",
+	},
 }
 
 func packSets(t *testing.T) map[string]*Set {
@@ -165,5 +179,87 @@ func TestExecutableRecipeGuardDenialAborts(t *testing.T) {
 	}
 	if res.Handoff {
 		t.Fatal("a denied step must not hand off")
+	}
+}
+
+func TestTaskBoundRecipesRunWithoutApprovalGate(t *testing.T) {
+	sets := packSets(t)
+	vars := map[string]any{"host": "host.example.test"}
+	for pack, ids := range taskBoundPacks {
+		set := sets[pack]
+		if set == nil {
+			t.Fatalf("%s: no recipes loaded", pack)
+		}
+		for _, id := range ids {
+			r := mustRecipe(t, set, id)
+			authorized := false
+			for _, state := range r.Match.PriorState {
+				if state == "target-authorization-confirmed" {
+					authorized = true
+				}
+			}
+			if !authorized {
+				t.Errorf("%s: prior_state must require target-authorization-confirmed", id)
+			}
+			for i, step := range r.Steps {
+				if step.NeedsLLM == nil {
+					t.Fatalf("%s: step %d must set needs_llm explicitly", id, i+1)
+				}
+				if *step.NeedsLLM {
+					t.Errorf("%s: step %d sets needs_llm; the pack is deterministic", id, i+1)
+				}
+				if step.TimeoutSeconds < MinTimeoutSeconds || step.TimeoutSeconds > MaxTimeoutSeconds {
+					t.Errorf("%s: step %d timeout %d out of range", id, i+1, step.TimeoutSeconds)
+				}
+				if strings.ToLower(strings.TrimSpace(step.Tool)) != "bash" {
+					t.Errorf("%s: step %d tool=%q, want bash", id, i+1, step.Tool)
+				}
+			}
+			inv := &recordingInvoker{}
+			res, err := RunWithTransport(context.Background(), inv, passthroughTransport{inv}, r, vars)
+			if err != nil {
+				t.Errorf("%s: Run: %v", id, err)
+				continue
+			}
+			if res.LLMCalls != 0 || res.Handoff {
+				t.Errorf("%s: llm_calls=%d handoff=%v, want 0/false", id, res.LLMCalls, res.Handoff)
+			}
+			if len(res.Steps) != len(r.Steps) || len(inv.calls) != len(r.Steps) {
+				t.Errorf("%s: %d step records / %d calls, want %d", id, len(res.Steps), len(inv.calls), len(r.Steps))
+			}
+			for i, rec := range res.Steps {
+				if !rec.OK || rec.Tool != "bash" {
+					t.Errorf("%s: step %d = %+v, want an ok bash call", id, i, rec)
+				}
+			}
+		}
+	}
+}
+
+type blockingInvoker struct{}
+
+func (blockingInvoker) Call(ctx context.Context, _ string, _ map[string]any) (string, error) {
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+func TestTaskBoundRecipeTimeoutsBoundExecution(t *testing.T) {
+	sets := packSets(t)
+	r := mustRecipe(t, sets["evasion-edr-recipes"], "telemetry-suppression-auditd-stop")
+	// Shorten the declared bounds so the test runs in seconds; the runner's
+	// per-step deadline mechanism is the same one production uses.
+	for i := range r.Steps {
+		r.Steps[i].TimeoutSeconds = 1
+		r.Steps[i].ContinueOnError = false
+	}
+	block := blockingInvoker{}
+	start := time.Now()
+	_, err := RunWithTransport(context.Background(), block, passthroughTransport{block}, r, map[string]any{"host": "host.example.test"})
+	elapsed := time.Since(start)
+	if err == nil {
+		t.Fatal("want the step timeout to abort the run")
+	}
+	if elapsed > 5*time.Second {
+		t.Fatalf("run took %s; a 1s step timeout must bound it", elapsed)
 	}
 }

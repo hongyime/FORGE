@@ -1,0 +1,66 @@
+# Deterministic GCP identity-privilege dispatch. server/privesc_cloud_state.go
+# derives the tokens from cloud_capability facts whose service is iam; GCP
+# actions keep their resource.verb form, which is how the derivation separates
+# them from AWS iam actions. A token exists only after target authorization.
+#
+# goal_type: exploit outranks the cloud-detect enumeration goal (score 110) so a
+# derived escalation path is not starved by the already-applied provider goal.
+# Service-account key creation and workload-identity binding share the
+# workload-identity-backdoor recipe because that recipe performs both writes
+# (key file plus roles/iam.workloadIdentityUser binding).
+- id: privesc-cloud-gcp-token-mint
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-gcp-token-mint
+  action:
+    skill: cloud-recipes-gcp
+    params:
+      read_only: true
+      purpose: gcp-token-minting
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-gcp-token-mint
+
+- id: privesc-cloud-gcp-sa-key
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-gcp-sa-key
+  action:
+    skill: cloud-recipes-gcp
+    params:
+      read_only: true
+      purpose: gcp-workload-identity-backdoor
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-gcp-sa-key
+
+- id: privesc-cloud-gcp-workload-identity
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-gcp-workload-identity
+  action:
+    skill: cloud-recipes-gcp
+    params:
+      read_only: true
+      purpose: gcp-workload-identity-backdoor
+  priority: 100
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-gcp-workload-identity

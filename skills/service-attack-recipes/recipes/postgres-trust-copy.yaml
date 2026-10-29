@@ -1,0 +1,51 @@
+id: postgres-trust-copy
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded PostgreSQL trust-auth check on authorized {host}:5432. The guard step names every binary and each later step re-checks its own before use, so a missing client skips cleanly instead of failing; nmap reads the server version, then one psql session with --no-password (never prompting) asks for version() over TCP so a trust or empty-password path shows up. COPY ... PROGRAM is code execution and is handed to the planner: it is never executed by this recipe, and its inverse (the process it starts and any file it writes) must be recorded before use."
+vars: [host]
+noise: 4
+entry: low-priv-creds
+produces: [creds]
+reversible: false
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        missing=""
+        for t in nmap psql; do
+          command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
+        done
+        if [ -n "$missing" ]; then echo "skip=postgres-trust-copy missing=${missing# }"; exit 0; fi
+        echo "guard=postgres-trust-copy tools=nmap,psql"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=postgres-trust-copy missing=nmap"; exit 0; }
+        timeout 120 nmap -Pn -p 5432 -sV --version-light {host} 2>&1 | head -40
+    needs_llm: false
+    timeout_seconds: 150
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v psql >/dev/null 2>&1 || { echo "skip=postgres-trust-copy missing=psql"; exit 0; }
+        timeout 30 psql 'host={host} port=5432 dbname=postgres user=postgres connect_timeout=5' -w -tAc 'select version()' 2>&1 | head -5
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the PostgreSQL version and the single trust-auth probe on {host} to decide whether an approved COPY ... PROGRAM command execution is warranted. COPY ... PROGRAM runs host commands and is not reversible: record the exact statement and its inverse file state before running it.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

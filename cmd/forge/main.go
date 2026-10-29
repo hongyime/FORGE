@@ -1,6 +1,6 @@
-// Command forge runs the FORGE backend: the dual SQLite graph stores,
-// the event-driven exploration engine, and the JSON HTTP API consumed by the
-// shadcn/ui frontend.
+// Command forge runs the FORGE backend: the PostgreSQL-backed asset and
+// exploration graph stores, the event-driven exploration engine, and the JSON
+// HTTP API consumed by the shadcn/ui frontend.
 package main
 
 import (
@@ -13,7 +13,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -110,26 +109,33 @@ func run() int {
 		skillDir = abs
 	}
 	log.Printf("[config] skills directory: %s", filepath.Base(skillDir))
-	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir())
+	// The role decides whether this node restores and admits local task runtimes,
+	// so it must be known before server.New (restore runs synchronously inside it).
+	// An invalid role degrades to standalone rather than silently idling.
+	env := config.LoadEnv()
+	role, rerr := distributed.ParseRole(env.DistributedRole)
+	if rerr != nil {
+		log.Printf("[distributed] %v; using %s", rerr, distributed.RoleStandalone)
+		role = distributed.RoleStandalone
+	}
+	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir(), string(role))
 	go srv.AutoProvisionProviders()
 
 	// Optional distributed queue: standalone claims and reaps on one node,
 	// control enqueues and reaps, worker only claims.
-	if env := config.LoadEnv(); env.DistributedEnabled {
-		role, rerr := distributed.ParseRole(env.DistributedRole)
-		if rerr != nil {
-			log.Printf("[distributed] %v; using %s", rerr, distributed.RoleStandalone)
-			role = distributed.RoleStandalone
-		}
+	if env.DistributedEnabled {
 		coord, worker, derr := distributed.New(env)
 		if derr != nil {
 			log.Printf("[distributed] not started: %v", derr)
 		} else if coord != nil {
 			exec := distributed.ExecutorFunc(func(ctx context.Context, job distributed.Job) error {
-				return mgr.EnqueueTask(strconv.FormatInt(job.ID, 10), job.Mode)
+				return mgr.AdoptTask(ctx, job.ID, job.Mode)
 			})
 			coord.Executor = exec
 			worker.Executor = exec
+			coord.ResetOwner = func(_ context.Context, token string) error {
+				return mgr.ResetTaskOwner(token)
+			}
 			defer coord.Close()
 			defer worker.Close()
 

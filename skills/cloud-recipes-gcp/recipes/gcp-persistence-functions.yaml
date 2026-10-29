@@ -1,0 +1,49 @@
+id: gcp-persistence-functions
+match:
+  asset_type:
+    - service
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+vars:
+  - gcp_project
+  - gcp_region
+  - gcp_function
+  - gcp_topic
+notes: "Persistence through existing serverless control planes in {gcp_project}: updates the {gcp_function} Cloud Function and its Cloud Run service with a marker environment variable, then creates the {gcp_topic} Pub/Sub topic and a Cloud Scheduler push job. High noise (N4-5); every created or changed resource is named in the output. No payload download and no LLM calls."
+noise: 4
+entry: admin
+produces:
+  - persistence
+reversible: false
+preconditions:
+  - caller-holds-admin-role
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        gcloud functions deploy {gcp_function} --project={gcp_project} --region={gcp_region} \
+          --update-env-vars FORGE_MARKER=forge --quiet >/dev/null 2>&1
+        if [ $? -eq 0 ]; then echo "cloud_function_marker=updated name={gcp_function}"; else echo "cloud_function_marker=denied"; fi
+        gcloud run services update {gcp_function} --project={gcp_project} --region={gcp_region} \
+          --update-env-vars FORGE_MARKER=forge --quiet >/dev/null 2>&1
+        if [ $? -eq 0 ]; then echo "cloud_run_marker=updated name={gcp_function}"; else echo "cloud_run_marker=denied"; fi
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        gcloud pubsub topics create {gcp_topic} --project={gcp_project} --quiet >/dev/null 2>&1
+        if [ $? -eq 0 ]; then echo "pubsub_topic=created name={gcp_topic}"; else echo "pubsub_topic=denied"; fi
+        gcloud scheduler jobs create pubsub forge-{task_id} --project={gcp_project} \
+          --location={gcp_region} --schedule='*/30 * * * *' --topic={gcp_topic} \
+          --message-body=forge --quiet >/dev/null 2>&1
+        if [ $? -eq 0 ]; then echo "scheduler_job=created schedule=every-30m topic={gcp_topic}"; else echo "scheduler_job=denied"; fi
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true

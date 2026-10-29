@@ -1,0 +1,58 @@
+id: smb-null-ms17-010
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Null/guest SMB enumeration plus the non-exploiting MS17-010 (EternalBlue) presence check against authorized {host}:445. enum4linux-ng performs one unauthenticated full enumeration bounded by timeout; the nmap smb-vuln-ms17-010 script only reports VULNERABLE/NOT VULNERABLE and never exploits, writes or executes anything on the target. Each step self-guards on its binary and prints a skip line when it is absent. No credential is supplied, so the attempt count is a single null/guest session rather than a spray."
+vars: [host]
+steps:
+  - tool: bash
+    params:
+      command: |
+        for b in bash enum4linux-ng nmap; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v enum4linux-ng >/dev/null 2>&1 && ! command -v nmap >/dev/null 2>&1; then
+          echo "smb_tools=all_absent skip"
+          exit 0
+        fi
+        command -v enum4linux-ng >/dev/null 2>&1 || echo "enum4linux-ng=absent null_session=skipped"
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+    transport: proxy
+  - tool: bash
+    params:
+      command: |
+        command -v enum4linux-ng >/dev/null 2>&1 || { echo "enum4linux-ng=absent null_session=skipped"; exit 0; }
+        host='{host}'
+        timeout 180 enum4linux-ng -A "$host" 2>&1 | head -n 250
+        echo "smb_null_session=attempted attempts=1 max_attempts=1"
+      max_attempts: 1
+    needs_llm: false
+    timeout_seconds: 200
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "nmap=absent ms17_010=skipped"; exit 0; }
+        host='{host}'
+        timeout 180 nmap -Pn -p 445 --script smb-vuln-ms17-010 "$host" 2>&1 | head -n 120
+        echo "ms17_010_check=non_exploiting"
+    needs_llm: false
+    timeout_seconds: 200
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the SMB null/guest enumeration and the MS17-010 presence verdict for {host} to decide whether an approved authenticated enumeration or patch-gap validation is warranted; the script result is a lead, not a confirmed exploit.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -232,6 +232,14 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 			log.Printf("[tools] seed %s failed: %v", t.Name(), err)
 		}
 	}
+	// Seed the cloud-recon host tools so they are bindable per-agent like the rest.
+	cloudReconAgents, _ := json.Marshal([]string{"worker"})
+	for _, t := range cloudReconTools() {
+		schema, _ := json.Marshal(t.InputSchema())
+		if err := pg.SeedTool(t.Name(), t.Description(), schema, cloudReconAgents); err != nil {
+			log.Printf("[tools] seed %s failed: %v", t.Name(), err)
+		}
+	}
 	// bashInteractiveShellNote is appended to Bash's description ONLY for agents whose
 	// interactive_shell is on, so Bash points at shell_open for interactive programs
 	// without ever referencing a tool that isn't injected (§14.1/§14.2).

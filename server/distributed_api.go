@@ -1,7 +1,10 @@
 package server
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"forge/server/distributed"
@@ -20,6 +23,23 @@ func (s *Server) distributedProducer() (*distributed.Coordinator, string) {
 	s.distMu.Lock()
 	defer s.distMu.Unlock()
 	return s.distCoord, s.distRole
+}
+
+// enqueueTaskJob pushes one job for a task. Worker and standalone nodes have no
+// producer, so this is a no-op there and their local behavior stays unchanged.
+func (s *Server) enqueueTaskJob(ctx context.Context, id, mode string) error {
+	coord, _ := s.distributedProducer()
+	if coord == nil {
+		return nil
+	}
+	taskID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || taskID <= 0 {
+		return nil
+	}
+	if err := coord.Enqueue(ctx, distributed.Job{ID: taskID, Mode: mode}); err != nil {
+		return fmt.Errorf("distributed: enqueue task %s: %w", id, err)
+	}
+	return nil
 }
 
 // distributedEnqueue is the HTTP producer for the shared task queue.
@@ -59,7 +79,13 @@ func (s *Server) distributedStatus(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		heartbeats, err := coord.Heartbeats(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		out["workers"] = workers
+		out["heartbeats"] = heartbeats
 	}
 	writeJSON(w, http.StatusOK, out)
 }

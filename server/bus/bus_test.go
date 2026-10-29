@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -241,7 +242,11 @@ func TestCompareAndDelete(t *testing.T) {
 func TestDialErrorRedactsPassword(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	_, err := Dial(ctx, "redis://user:supersecret@127.0.0.1:1")
+	u, err := url.Parse("redis://user:supersecret@127.0.0.1:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Dial(ctx, u)
 	if err == nil {
 		t.Fatal("expected dial error")
 	}
@@ -251,8 +256,33 @@ func TestDialErrorRedactsPassword(t *testing.T) {
 }
 
 func TestDialRejectsBadScheme(t *testing.T) {
-	_, err := Dial(context.Background(), "http://127.0.0.1:6379")
+	u, err := url.Parse("http://127.0.0.1:6379")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Dial(context.Background(), u)
 	if err == nil || !strings.Contains(err.Error(), "scheme") {
 		t.Fatalf("err = %v", err)
+	}
+	if strings.Contains(err.Error(), "127.0.0.1") {
+		t.Fatalf("dial error echoed the URL: %v", err)
+	}
+}
+
+func TestDialRejectsNilURL(t *testing.T) {
+	_, err := Dial(context.Background(), nil)
+	if err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestDialAcceptsRediss(t *testing.T) {
+	u, err := url.Parse("rediss://127.0.0.1:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Dial(context.Background(), u)
+	if err == nil || strings.Contains(err.Error(), "scheme") {
+		t.Fatalf("rediss should reach the dialer, err = %v", err)
 	}
 }

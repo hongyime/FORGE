@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	"forge/guard"
 	"forge/intercept"
 	actool "forge/internal/norma/tool"
+	"forge/server/distributed"
 	"forge/traffic"
 )
 
@@ -63,6 +65,8 @@ type Task struct {
 	Store                *pgdb.ExplorationStore `json:"-"`
 	Guard                *guard.Guard           `json:"-"`
 	notify               chan struct{}
+	workerWakeMu         sync.Mutex
+	workerWake           chan struct{}
 	lifecycleMu          sync.RWMutex
 	llmMu                sync.RWMutex
 
@@ -231,8 +235,11 @@ type Manager struct {
 	mu          sync.RWMutex
 	tasks       map[string]*Task
 	active      string
-	trafficOn   bool // 流量捕获开关（默认关；settings.traffic_capture）
-	llmRecOn    bool // LLM 录制开关（默认关；settings.llm_record）
+	// adoptStarter launches the engine for a task claimed from the distributed
+	// queue. The Engine lives on Server, so Server installs this at construction.
+	adoptStarter func(*Task, string)
+	trafficOn    bool // 流量捕获开关（默认关；settings.traffic_capture）
+	llmRecOn     bool // LLM 录制开关（默认关；settings.llm_record）
 	// 联网搜索开关与来源（默认关；settings.web_search_*）。brave-free 需要 braveKey；tavily 需要 tavilyKey。
 	// webSearchProxy 是独立出口代理(http/https/socks5)，与记录流量的 MITM 代理无关。
 	webSearchOn      bool
@@ -383,6 +390,18 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	}
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
+	}
+	// A previous process on this host may have died holding admission claims.
+	// Clear them on boot, otherwise the owner CAS would block every resume.
+	// Only this host is cleared: a remote node's stale claims are released by
+	// the distributed reaper (its worker token carries its own hostname).
+	host, herr := os.Hostname()
+	if herr != nil || host == "" {
+		host = "forge"
+	}
+	if _, err := pg.Exec(`UPDATE tasks SET owner=NULL WHERE owner LIKE $1`, host+":%"); err != nil {
+		pg.Close()
+		return nil, fmt.Errorf("reset stale task owners: %w", err)
 	}
 	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg)}
 	if proxyAddr != "" {
@@ -1206,9 +1225,14 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 	    deadline_at=CASE
 	        WHEN $6='timeout' AND $2 NOT IN ('done','failed','timeout') THEN NULL
 	        ELSE deadline_at
+	    END,
+	    owner=CASE
+	        WHEN $3 THEN NULL
+	        WHEN $2 IN ('done','failed','timeout') THEN NULL
+	        ELSE $7
 	    END
-	WHERE id=$1 AND deleted_at IS NULL AND status=$6
-	RETURNING queued_at, queue_mode, completed_at, first_run_at, deadline_at`, n, status, queued, mode, preservePosition, expectedStatus).
+	WHERE id=$1 AND deleted_at IS NULL AND status=$6 AND (owner IS NULL OR owner=$7)
+	RETURNING queued_at, queue_mode, completed_at, first_run_at, deadline_at`, n, status, queued, mode, preservePosition, expectedStatus, distributed.NodeToken()).
 		Scan(&queuedAt, &committedMode, &completedAt, &firstRunAt, &deadlineAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("task %s lifecycle changed before admission (expected status %q)", id, expectedStatus)
@@ -1246,6 +1270,63 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 	return nil
 }
 
+// AdoptTask claims a task from the distributed queue on this node: it loads the
+// row into memory (a worker may never have seen it), commits the owner-gated
+// admission, and starts the engine without waiting for the run to finish.
+func (m *Manager) AdoptTask(ctx context.Context, id int64, mode string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if mode != distributed.ModeBootstrap && mode != distributed.ModeResume {
+		return fmt.Errorf("invalid queue mode %q", mode)
+	}
+	pt, err := m.pg.GetTask(id)
+	if err != nil {
+		return err
+	}
+	if pt == nil {
+		return fmt.Errorf("task %d not found", id)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	taskID := strconv.FormatInt(id, 10)
+	m.mu.Lock()
+	task, existed := m.tasks[taskID]
+	if !existed {
+		task = taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		m.tasks[taskID] = task
+	}
+	m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		if !existed {
+			m.mu.Lock()
+			delete(m.tasks, taskID)
+			m.mu.Unlock()
+		}
+		return err
+	}
+
+	lifecycle := task.lifecycleSnapshot()
+	status := lifecycle.Status
+	if isTerminalStatus(status) {
+		status = "running"
+	}
+	if err := m.ApplyTaskAdmission(taskID, lifecycle.Status, status, false, mode, false); err != nil {
+		if !existed {
+			m.mu.Lock()
+			delete(m.tasks, taskID)
+			m.mu.Unlock()
+		}
+		return err
+	}
+	if m.adoptStarter != nil {
+		m.adoptStarter(task, mode)
+	}
+	return nil
+}
+
 // ApplyTaskPause atomically removes a task from the admission queue and records
 // the user pause. queue_mode is intentionally retained so resuming a never-run
 // bootstrap task still performs goal decomposition, but the next enqueue receives
@@ -1259,7 +1340,7 @@ func (m *Manager) ApplyTaskPause(id string) error {
 	}
 	var mode string
 	err = m.pg.QueryRow(`UPDATE tasks
-		SET paused=true, queued=false, queued_at=NULL
+		SET paused=true, queued=false, queued_at=NULL, owner=NULL
 		WHERE id=$1 AND deleted_at IS NULL AND paused=false
 		  AND status NOT IN ('done','failed','timeout')
 		RETURNING COALESCE(queue_mode,'')`, n).Scan(&mode)
@@ -1297,6 +1378,7 @@ func (m *Manager) EnqueueTask(id, mode string) error {
 	var committedMode string
 	err = m.pg.QueryRow(`UPDATE tasks
 		SET queued=true,
+		    owner=NULL,
 		    queued_at=CASE WHEN queued THEN COALESCE(queued_at, now()) ELSE now() END,
 		    queue_mode=CASE
 		        WHEN queue_mode='bootstrap' OR $2='bootstrap' THEN 'bootstrap'
@@ -1392,6 +1474,17 @@ func (m *Manager) StampTaskFirstRun(id string) (int64, error) {
 	}
 	m.mu.Unlock()
 	return dlUnix, nil
+}
+
+// ResetTaskOwner releases the non-terminal tasks a crashed worker claimed and
+// makes them runnable again.
+func (m *Manager) ResetTaskOwner(token string) error {
+	if token == "" {
+		return nil
+	}
+	_, err := m.pg.Exec(`UPDATE tasks SET owner=NULL, queued=true
+WHERE owner=$1 AND status NOT IN ('done','failed','timeout')`, token)
+	return err
 }
 
 // SetTaskStatusGuarded sets a TERMINAL status only if the task isn't already terminal
@@ -1765,12 +1858,36 @@ func (m *Manager) List() []*Task {
 }
 
 // Notify signals that the asset/exploration graph changed (debounced consumer
-// wakes the planner). Non-blocking.
+// wakes the planner). Non-blocking. It also releases every parked worker: the
+// planner edge is single-slot (one consumer), so workers get a broadcast channel
+// instead of racing the planner for the edge.
 func (t *Task) Notify() {
 	select {
 	case t.notify <- struct{}{}:
 	default:
 	}
+	t.notifyWorkers()
+}
+
+// WorkerWake returns the channel the next Notify closes. Workers wait on it while
+// the frontier is empty.
+func (t *Task) WorkerWake() <-chan struct{} {
+	t.workerWakeMu.Lock()
+	defer t.workerWakeMu.Unlock()
+	if t.workerWake == nil {
+		t.workerWake = make(chan struct{})
+	}
+	return t.workerWake
+}
+
+// notifyWorkers releases all workers parked on the current wake channel.
+func (t *Task) notifyWorkers() {
+	t.workerWakeMu.Lock()
+	defer t.workerWakeMu.Unlock()
+	if t.workerWake != nil {
+		close(t.workerWake)
+	}
+	t.workerWake = make(chan struct{})
 }
 
 // NotifyDone is Notify plus a hint: a worker just finished intentID and that is

@@ -1,0 +1,303 @@
+# Deterministic service dispatch: a known service port selects the
+# service-attack-recipes recipe for that service, without an LLM call. The port
+# is the dispatch key because the scan records it for every asset; the matcher
+# also supports `service:` for assets that only name a service.
+#
+# Two action shapes, because the rule validator only lets a non-goal action
+# declare params.read_only: true, and a rule may never encode a destructive or
+# credentialed intent:
+#
+#   * Unauthenticated, non-mutating discovery (smb null/guest + MS17-010 check,
+#     ldap anonymous bind, mongodb no-auth dump, elasticsearch open API, snmp
+#     default communities, nfs showmount) dispatches the recipe directly
+#     (`action.skill` + `params.purpose` = recipe id), which is executed by the
+#     recipe layer with zero LLM calls.
+#   * Credentialed or mutating attacks (credential sprays, RCE, config/object
+#     writes, relay, exec) mint one objective naming the recipe id instead
+#     (`action.goal`). Minting executes nothing; the credentialed action stays
+#     planner-owned, matching the credential-reuse rule's precedent.
+#
+# Skill rows outrank the generic recon/enum rules (score 92 + the exact-port
+# bonus), so a known port dispatches its recipe before a broad sweep. Goal rows
+# stay below the generic recon rules (60) so a port that a sweep surfaced does
+# not preempt the sweep that discovers the remaining ports. Every row also
+# requires the operator's recorded target authorization, so a port alone never
+# dispatches a service attack.
+
+- id: service-dispatch-ssh
+  match:
+    port: "22"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe ssh-brute against the in-scope ssh service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-rdp
+  match:
+    port: "3389"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe rdp-spray against the in-scope rdp service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-smb
+  match:
+    port: "445"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: smb-null-ms17-010
+  priority: 92
+  noise: 4
+  produces:
+    - data
+
+- id: service-dispatch-ldap-rootdse
+  match:
+    port: "389"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: ldap-anonymous-bind
+  priority: 92
+  noise: 3
+  produces:
+    - data
+
+- id: service-dispatch-ldaps-rootdse
+  match:
+    port: "636"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: ldap-anonymous-bind
+  priority: 92
+  noise: 3
+  produces:
+    - data
+
+- id: service-dispatch-mssql
+  match:
+    port: "1433"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe mssql-xp-cmdshell against the in-scope mssql service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - foothold
+  reversible: false
+
+- id: service-dispatch-mysql
+  match:
+    port: "3306"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe mysql-weak-creds against the in-scope mysql service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-postgres
+  match:
+    port: "5432"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe postgres-trust-copy against the in-scope postgres service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-oracle
+  match:
+    port: "1521"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe oracle-default-accounts against the in-scope oracle service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-redis
+  match:
+    port: "6379"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe redis-unauth-config against the in-scope redis service and record only confirmed access
+  priority: 60
+  noise: 3
+  produces:
+    - foothold
+  reversible: false
+
+- id: service-dispatch-mongodb
+  match:
+    port: "27017"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: mongodb-unauth-dump
+  priority: 92
+  noise: 3
+  produces:
+    - data
+
+- id: service-dispatch-elasticsearch
+  match:
+    port: "9200"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: elasticsearch-open-api
+  priority: 92
+  noise: 2
+  produces:
+    - data
+
+- id: service-dispatch-ftp
+  match:
+    port: "21"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe ftp-anonymous-spray against the in-scope ftp service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-smtp
+  match:
+    port: "25"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe smtp-relay-enum against the in-scope smtp service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - foothold
+  reversible: false
+
+- id: service-dispatch-smtps
+  match:
+    port: "587"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe smtp-relay-enum against the in-scope smtp submission service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - foothold
+  reversible: false
+
+- id: service-dispatch-vnc
+  match:
+    port: "5900"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe vnc-weak-auth against the in-scope vnc service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-telnet
+  match:
+    port: "23"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe telnet-default-creds against the in-scope telnet service and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - creds
+  reversible: false
+
+- id: service-dispatch-snmp
+  match:
+    port: "161"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: snmp-default-communities
+  priority: 92
+  noise: 3
+  produces:
+    - data
+
+- id: service-dispatch-nfs
+  match:
+    port: "2049"
+    prior_state: target-authorization-confirmed
+  action:
+    skill: service-attack-recipes
+    params:
+      read_only: true
+      purpose: nfs-showmount
+  priority: 92
+  noise: 3
+  produces:
+    - data
+
+- id: service-dispatch-docker-api
+  match:
+    port: "2375"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe docker-api-privileged against the in-scope docker api and record only confirmed access
+  priority: 60
+  noise: 5
+  produces:
+    - foothold
+  reversible: false
+
+- id: service-dispatch-k8s-api
+  match:
+    port: "6443"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe k8s-anon-auth against the in-scope kubernetes api and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - foothold
+  reversible: false
+
+- id: service-dispatch-kubelet
+  match:
+    port: "10250"
+    prior_state: target-authorization-confirmed
+  action:
+    goal: Run the service-attack-recipes recipe kubelet-anon-exec against the in-scope kubelet and record only confirmed access
+  priority: 60
+  noise: 4
+  produces:
+    - foothold
+  reversible: false

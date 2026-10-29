@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -18,8 +19,8 @@ import (
 )
 
 type bootOptions struct {
-	DryRun, SkipWeb, SkipBuild, NoStart bool
-	Addr, Proxy                         string
+	DryRun, SkipWeb, SkipBuild, NoStart, Verbose bool
+	Addr, Proxy                                  string
 }
 
 type bootStep struct {
@@ -111,6 +112,7 @@ func buildBootPlan(root string, opts bootOptions, env *bootEnv) []bootStage {
 	var pre []bootStep
 	pre = append(pre, bootToolStep(env, "go toolchain", []string{"go", "version"}, 30*time.Second))
 	pre = append(pre, bootToolStep(env, "npm", []string{"npm", "--version"}, 30*time.Second))
+	pre = append(pre, bootStep{Desc: "database configuration", Argv: []string{"action:dbconfig"}})
 	if !opts.NoStart {
 		if dsn := strings.TrimSpace(os.Getenv("FORGE_PG_DSN")); dsn != "" {
 			pre = append(pre, bootStep{
@@ -168,6 +170,69 @@ func bootBinaryName() string {
 		return "forge.exe"
 	}
 	return "forge"
+}
+
+// bootDBConfigHint names every place a database config may come from. All
+// user-facing output is English.
+const bootDBConfigHint = "database configuration not found: set FORGE_PG_DSN, or POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB, or database.* in config.json"
+
+// bootValidateDBConfig mirrors config.PostgresDSN precedence: FORGE_PG_DSN,
+// then config.json database.dsn / host+user+dbname, then the compose-style
+// POSTGRES_* environment. When no DSN resolves, the docker-compose path also
+// accepts POSTGRES_PASSWORD declared in .env. It is READ-ONLY.
+func bootValidateDBConfig(root string) error {
+	if strings.TrimSpace(os.Getenv("FORGE_PG_DSN")) != "" {
+		return nil
+	}
+	if bootConfigHasDatabase(filepath.Join(root, "config.json")) {
+		return nil
+	}
+	if strings.TrimSpace(os.Getenv("POSTGRES_USER")) != "" || strings.TrimSpace(os.Getenv("POSTGRES_DB")) != "" {
+		return nil
+	}
+	if bootDotEnvHasKey(filepath.Join(root, ".env"), "POSTGRES_PASSWORD") {
+		return nil
+	}
+	return fmt.Errorf("%s", bootDBConfigHint)
+}
+
+func bootConfigHasDatabase(path string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var cfg struct {
+		Database struct {
+			DSN    string `json:"dsn"`
+			Host   string `json:"host"`
+			User   string `json:"user"`
+			DBName string `json:"dbname"`
+		} `json:"database"`
+	}
+	if json.Unmarshal(raw, &cfg) != nil {
+		return false
+	}
+	db := cfg.Database
+	return strings.TrimSpace(db.DSN) != "" || db.Host != "" || db.DBName != "" || db.User != ""
+}
+
+func bootDotEnvHasKey(path, key string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		line = strings.TrimPrefix(line, "export ")
+		k, v, ok := strings.Cut(line, "=")
+		if !ok || strings.TrimSpace(k) != key {
+			continue
+		}
+		if strings.Trim(strings.TrimSpace(v), `"'`) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func bootToolStep(env *bootEnv, desc string, argv []string, timeout time.Duration) bootStep {
@@ -233,12 +298,18 @@ func runBootPlan(ctx context.Context, root string, opts bootOptions, stages []bo
 			fmt.Fprintf(env.stdout, "stage %s: skipped (%s)\n", st.ID, st.SkipReason)
 			continue
 		}
+		if opts.Verbose {
+			fmt.Fprintf(env.stdout, "stage %s: %s\n", st.ID, st.Name)
+		}
 		for _, step := range st.Steps {
 			if step.Skipped {
 				if st.ID == "preflight" {
 					return fmt.Errorf("%s: %s", st.ID, step.SkipReason)
 				}
 				continue
+			}
+			if opts.Verbose {
+				fmt.Fprintf(env.stdout, "  step: %s\n", step.Desc)
 			}
 			if len(step.Argv) > 0 && strings.HasPrefix(step.Argv[0], "action:") {
 				if err := bootRunAction(ctx, root, step, env); err != nil {
@@ -258,6 +329,8 @@ func runBootPlan(ctx context.Context, root string, opts bootOptions, stages []bo
 func bootRunAction(ctx context.Context, root string, step bootStep, env *bootEnv) error {
 	action := strings.TrimPrefix(step.Argv[0], "action:")
 	switch action {
+	case "dbconfig":
+		return bootValidateDBConfig(root)
 	case "postgres":
 		target := "127.0.0.1:5432"
 		if len(step.Argv) > 1 {
@@ -337,6 +410,7 @@ func runBootstrap(args []string) int {
 	skipWeb := fs.Bool("skip-web", false, "skip building the web UI")
 	skipBuild := fs.Bool("skip-build", false, "skip building the server binary")
 	noStart := fs.Bool("no-start", false, "do not start the server after building")
+	verbose := fs.Bool("verbose", false, "log each stage as it starts")
 	addr := fs.String("addr", "127.0.0.1:8787", "HTTP listen address passed to forge")
 	proxy := fs.String("proxy", "127.0.0.1:8788", "traffic proxy address passed to forge")
 	if err := fs.Parse(args); err != nil {
@@ -348,6 +422,7 @@ func runBootstrap(args []string) int {
 		SkipWeb:   *skipWeb,
 		SkipBuild: *skipBuild,
 		NoStart:   *noStart,
+		Verbose:   *verbose,
 		Addr:      *addr,
 		Proxy:     *proxy,
 	}
@@ -355,6 +430,10 @@ func runBootstrap(args []string) int {
 	env := realBootEnv()
 	stages := buildBootPlan(root, opts, env)
 	if opts.DryRun {
+		if err := bootValidateDBConfig(root); err != nil {
+			fmt.Fprintf(os.Stderr, "bootstrap: preflight: %v\n", err)
+			return 1
+		}
 		printBootPlan(os.Stdout, stages)
 		return 0
 	}

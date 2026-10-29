@@ -1,0 +1,29 @@
+Checking AlwaysInstallElevated - install *.msi files as NT AUTHORITY\SYSTEM - exploit/windows/local/always_install_elevated:
+AlwaysInstallElevated : 1
+
+----------------------------------------------------------------------
+
+Checking user privileges:
+SeImpersonatePrivilege        Impersonate a client after authentication Enabled
+SeDebugPrivilege              Debug programs                            Enabled
+SeShutdownPrivilege           Shut down the system                      Disabled
+
+----------------------------------------------------------------------
+
+Services with space in path and not enclosed with quotes - if you have permissions run executable from different directory - exploit/windows/local/trusted_service_path:
+C:\Program Files\Acme Update\update.exe
+
+----------------------------------------------------------------------
+
+PATH variable entries permissions - place binary or DLL to execute before legitimate
+Group: Users, Permissions: WriteData on C:\Tools
+
+----------------------------------------------------------------------
+
+Windows Temp directory read permissions - DLL Sideloading each created directory:
+Group: Users, Permissions: FullControl on C:\Windows\Temp
+
+----------------------------------------------------------------------
+
+Check for Windows Autologin credentials:
+DefaultPassword : Sup3rS3cret!

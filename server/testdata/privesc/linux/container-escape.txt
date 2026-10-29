@@ -1,0 +1,6 @@
+# container escape probe fixture
+privileged=true
+host_mount=/host
+docker_sock=/var/run/docker.sock
+cap_sys_admin=present
+container=docker

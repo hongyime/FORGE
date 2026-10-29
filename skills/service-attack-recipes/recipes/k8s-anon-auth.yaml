@@ -1,0 +1,51 @@
+id: k8s-anon-auth
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Read-only anonymous Kubernetes API posture check on authorized {host}:{port}: kubectl against the API server with certificate verification disabled reads /version, the effective RBAC verbs and the visible namespace/secret names. Nothing is created, patched or deleted; missing kubectl skips cleanly and the handoff decides any escalation."
+noise: 4
+entry: none
+produces: [data]
+reversible: true
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-anon-auth missing=kubectl"; exit 0; }
+        echo "guard=k8s-anon-auth tools=kubectl"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-anon-auth missing=kubectl"; exit 0; }
+        k() { timeout 30 kubectl --server="https://{host}:{port}" --insecure-skip-tls-verify --request-timeout=15s "$@"; }
+        k get --raw /version 2>&1 | sed -n '1,10p' || echo "k8s_version=unavailable"
+        k auth can-i --list --namespace default 2>&1 | sed -n '1,60p' || echo "k8s_rbac=unavailable"
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-anon-auth missing=kubectl"; exit 0; }
+        k() { timeout 30 kubectl --server="https://{host}:{port}" --insecure-skip-tls-verify --request-timeout=15s "$@"; }
+        k get namespaces -o name 2>&1 | head -10 || true
+        k get secrets --all-namespaces -o name 2>&1 | head -10 || true
+        echo "k8s_state_change=none"
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Using the anonymous Kubernetes API access observed on {host}:{port}, decide whether a read-only secret or workload collection step is in scope. Nothing was modified and secret names only were printed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

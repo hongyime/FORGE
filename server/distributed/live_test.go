@@ -2,6 +2,8 @@ package distributed
 
 import (
 	"context"
+	"errors"
+	"net/url"
 	"os"
 	"testing"
 	"time"
@@ -23,15 +25,19 @@ func (l *liveExecutor) RunTask(_ context.Context, job Job) error {
 // lease compare-and-delete release against a running Redis. It is skipped
 // unless FORGE_REDIS_URL points at a reachable instance.
 func TestRedisLive(t *testing.T) {
-	url := os.Getenv("FORGE_REDIS_URL")
-	if url == "" {
+	rawURL := os.Getenv("FORGE_REDIS_URL")
+	if rawURL == "" {
 		t.Skip("FORGE_REDIS_URL not set; skipping live Redis test")
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatalf("parse FORGE_REDIS_URL: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	conn, err := bus.Dial(ctx, url)
+	conn, err := bus.Dial(ctx, u)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -48,9 +54,10 @@ func TestRedisLive(t *testing.T) {
 
 	ran := make(chan int64, 1)
 	w := NewWorker(conn, &liveExecutor{ran: ran})
-	if err := w.Run(ctx); err != nil {
-		t.Fatalf("run: %v", err)
-	}
+	loopCtx, stopLoop := context.WithCancel(ctx)
+	defer stopLoop()
+	done := make(chan error, 1)
+	go func() { done <- w.RunLoop(loopCtx) }()
 
 	select {
 	case id := <-ran:
@@ -61,13 +68,18 @@ func TestRedisLive(t *testing.T) {
 		t.Fatal("executor did not run")
 	}
 
-	if success, failure := w.Counters(); success != 1 || failure != 0 {
-		t.Fatalf("counters = %d/%d, want 1/0", success, failure)
+	// The compare-and-delete release must have freed the lease.
+	waitFor(t, func() bool {
+		_, ok, err := conn.Get(ctx, key)
+		return err == nil && !ok
+	})
+	stopLoop()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunLoop = %v, want context.Canceled", err)
 	}
 
-	// The compare-and-delete release must have freed the lease.
-	if _, ok, err := conn.Get(ctx, key); err != nil || ok {
-		t.Fatalf("lease still present after release (ok=%v err=%v)", ok, err)
+	if success, failure := w.success.Load(), w.failure.Load(); success != 1 || failure != 0 {
+		t.Fatalf("counters = %d/%d, want 1/0", success, failure)
 	}
 
 	// Heartbeat registration must make the worker visible to a coordinator.

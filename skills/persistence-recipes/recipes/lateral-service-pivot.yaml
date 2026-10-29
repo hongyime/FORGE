@@ -1,0 +1,65 @@
+id: lateral-service-pivot
+match:
+  goal_type: [post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Service-to-service pivot reachability from the foothold on authorized {host}: measures {internal_host}:{internal_port} with one timeout-bounded connect per target, prints the local route table so the planner sees which segment the foothold already reaches, and selects the transport mode without opening a socket of its own. A reachable segment is a direct pivot; a filtered one is handed to the existing tunneling-recipes pack and the shell-mode-select doctrine instead of a second tunnel implementation. No state is written, so no inverse is recorded. No LLM calls until the handoff."
+vars: [internal_host, internal_port]
+noise: 3
+entry: none
+produces: [foothold]
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - foothold-established
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for b in bash nc ip timeout; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v nc >/dev/null 2>&1; then
+          echo "skip=lateral-service-pivot missing=nc"
+          exit 0
+        fi
+      guard_tools: "bash nc ip timeout"
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        command -v nc >/dev/null 2>&1 || { echo "nc=absent pivot=skipped"; exit 0; }
+        reached=0
+        if timeout 8 nc -z -w 3 "{internal_host}" "{internal_port}" 2>/dev/null; then
+          echo "internal_reachable=yes {internal_host}:{internal_port}"
+          reached=1
+        else
+          echo "internal_reachable=no {internal_host}:{internal_port}"
+        fi
+        if command -v ip >/dev/null 2>&1; then
+          ip route 2>/dev/null | sed -E 's/([0-9A-Fa-f]{32,64})/***masked***/g' | head -n 5
+        fi
+        if [ "$reached" -eq 1 ]; then
+          echo "pivot_mode=direct"
+        else
+          echo "pivot_mode=handoff_tunneling"
+        fi
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the measured {internal_host}:{internal_port} reachability and the foothold route table to choose the pivot: a direct pivot when the segment is reachable, otherwise the existing tunneling-recipes pack with the shell-mode-select doctrine (reverse when egress is open, bind on an internal segment when egress is filtered). Do not create a second tunnel implementation.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

@@ -1,0 +1,22 @@
+id: code-leak-search
+match:
+  goal_type: [recon, enum]
+  asset_type: root_domain
+  prior_state:
+    - target-authorization-confirmed
+notes: "Searches GitHub code for leaked artefacts tied to {domain}: Terraform state, .env files and hard-coded AWS access keys. Uses the operator's FORGE_GITHUB_TOKEN and records skipped=true when it is unset instead of failing; three bounded queries return repository paths only, with no clone or file download."
+steps:
+  - tool: code_leak_search
+    params:
+      target: "{domain}"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: local
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Record the code-leak search outcome for {domain}. Treat a repository path as a lead only; never open or use a credential found in a leak without independent proof that it is live.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

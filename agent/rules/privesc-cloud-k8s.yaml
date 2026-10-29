@@ -1,0 +1,73 @@
+# Deterministic Kubernetes identity-privilege dispatch. server/privesc_cloud_state.go
+# derives the tokens from cloud_capability facts that carry verb+resource (the
+# kubectl auth can-i rows) or kube-hunter "reported" findings, only after target
+# authorization. The rule matcher carries one prior_state predicate, so the
+# grant and the authorization are preconditions of the token's existence.
+#
+# goal_type: exploit outranks the cloud-detect enumeration goal (score 110) so a
+# derived escalation path is not starved by the already-applied k8s_review goal.
+# Distinct priorities order overlapping grants: RBAC-to-cluster-admin first,
+# then the pod-escape posture check, then service-account token theft.
+# Every row is noise 5: the recipes review or hand off identity writes.
+- id: privesc-cloud-k8s-cluster-admin
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-k8s-cluster-admin
+  action:
+    skill: cloud-recipes-k8s
+    params:
+      read_only: true
+      purpose: k8s-token-request
+      namespace: default
+      service_account: default
+  priority: 100
+  noise: 5
+  entry: admin
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-k8s-cluster-admin
+
+- id: privesc-cloud-k8s-pod-escape
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-k8s-pod-escape
+  action:
+    skill: cloud-recipes-k8s
+    params:
+      read_only: true
+      purpose: k8s-escape-privileged
+      namespace: default
+      pod: forge-probe
+  priority: 99
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - foothold
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-k8s-pod-escape
+
+- id: privesc-cloud-k8s-sa-token
+  match:
+    goal_type: exploit
+    prior_state: cloud-privesc-k8s-sa-token
+  action:
+    skill: cloud-recipes-k8s
+    params:
+      read_only: true
+      purpose: k8s-sa-token-theft
+      namespace: default
+      service_account: default
+  priority: 98
+  noise: 5
+  entry: low-priv-creds
+  produces:
+    - creds
+  reversible: false
+  preconditions:
+    - target-authorization-confirmed
+    - cloud-privesc-k8s-sa-token

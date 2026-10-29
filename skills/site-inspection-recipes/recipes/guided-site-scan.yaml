@@ -1,0 +1,24 @@
+id: guided-site-scan
+match:
+  goal_type:
+    - recon
+    - exploit
+  asset_type: web
+  prior_state:
+    - target-authorization-confirmed
+notes: "Task-bound guided site scan for authorized {url}: first fetches the site root once for a reachability baseline and returns the ordered declared check plan, then runs the sensitive-data sweep. Every request stays inside the declared check list; no shell, no redirects, no approval gate."
+steps:
+  - tool: site_inspect
+    params:
+      url: "{url}"
+      check: guided
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false
+  - tool: site_inspect
+    params:
+      url: "{url}"
+      check: sensitive-data
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: false

@@ -1,0 +1,155 @@
+- id: aws-persist-access-key
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "IAM access-key persistence on authorized {host}: discovers the caller user and counts existing keys, then hands off creating one durable key. The secret is captured straight into the vault and only a masked hint is printed; the inverse delete-access-key is recorded before the write. Discovery only in this recipe; no secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [persistence]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-access-key missing=aws"; exit 0; }
+          echo "guard=aws-persist-access-key tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-access-key missing=aws"; exit 0; }
+          user=$(timeout 15 env AWS_PAGER= aws iam get-user --query 'User.UserName' --output text 2>/dev/null)
+          if [ -z "$user" ] || [ "$user" = "None" ]; then echo "caller_user=none"; exit 0; fi
+          echo "caller_user=$user"
+          count=$(timeout 15 env AWS_PAGER= aws iam list-access-keys --user-name "$user" --query 'AccessKeyMetadata[].AccessKeyId' --output text 2>/dev/null | wc -w)
+          echo "access_key_count=$count"
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If the rules of engagement require durable access on {host}, create one IAM access key for the discovered user, write the secret directly into the vault, print only the masked key hint, and record the delete-access-key inverse first. Prefer a short session over a durable key when the objective does not need one.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-persist-oidc-provider
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "OIDC trust persistence on authorized {host}: lists existing OpenID Connect providers and hands off creating a GitHub Actions provider with the standard sts.amazonaws.com audience for a federated identity. The inverse delete-open-id-connect-provider is recorded before the write. Discovery only; no secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [persistence]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-oidc-provider missing=aws"; exit 0; }
+          echo "guard=aws-persist-oidc-provider tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-oidc-provider missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[].Arn' --output text 2>/dev/null | sed 's/^/oidc_provider=/' | head -10
+      needs_llm: false
+      timeout_seconds: 30
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If iam:CreateOpenIDConnectProvider is allowed on {host}, register https://token.actions.githubusercontent.com with audience sts.amazonaws.com, attach it to one role whose trust allows the intended repository, and record the delete-open-id-connect-provider plus trust-restore inverse before the write. Keep it to one provider and one role.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-persist-lambda
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "Lambda resource-policy persistence on authorized {host}: lists functions and reads the first function policy, then hands off adding one lambda:InvokeFunction permission. The inverse remove-permission with the same statement id is recorded before the write. Discovery only; no secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [persistence]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-lambda missing=aws"; exit 0; }
+          echo "guard=aws-persist-lambda tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-lambda missing=aws"; exit 0; }
+          fn=$(timeout 15 env AWS_PAGER= aws lambda list-functions --max-items 10 --query 'Functions[0].FunctionName' --output text 2>/dev/null)
+          if [ -z "$fn" ] || [ "$fn" = "None" ]; then echo "lambda_function=none"; exit 0; fi
+          echo "lambda_function=$fn"
+          timeout 15 env AWS_PAGER= aws lambda get-policy --function-name "$fn" --query 'Policy' --output text 2>/dev/null | head -c 2000
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If lambda:AddPermission is allowed on the discovered function for {host}, add one InvokeFunction statement for the narrowest principal that satisfies the objective, and record the remove-permission inverse with the same statement id before the write. Do not publish the function or change its code.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: aws-persist-eventbridge
+  match:
+    asset_type: [ip, service, domain]
+    prior_state: [target-authorization-confirmed, cloud-provider-aws]
+  notes: "Event-driven persistence discovery on authorized {host}: lists EventBridge rules and buckets so the planner can add one scheduled rule/target or an S3 event notification. Both writes emit control-plane events and alter data flow, so they are planner-owned with an explicit remove-targets/delete-rule or notification-restore inverse. Discovery only; no secret is printed."
+  noise: 4
+  entry: low-priv-creds
+  produces: [persistence]
+  reversible: true
+  preconditions: [target-authorization-confirmed, aws-credential]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-eventbridge missing=aws"; exit 0; }
+          echo "guard=aws-persist-eventbridge tools=aws"
+      needs_llm: false
+      timeout_seconds: 10
+      continue_on_error: false
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v aws >/dev/null 2>&1 || { echo "skip=aws-persist-eventbridge missing=aws"; exit 0; }
+          timeout 15 env AWS_PAGER= aws events list-rules --max-items 10 --query 'Rules[].Name' --output text 2>/dev/null | sed 's/^/event_rule=/' | head -10
+          timeout 15 env AWS_PAGER= aws s3api list-buckets --query 'Buckets[].Name' --output text 2>/dev/null | tr '\t' '\n' | sed 's/^/bucket=/' | head -5
+      needs_llm: false
+      timeout_seconds: 40
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'If events:PutRule/PutTargets or s3:PutBucketNotification is allowed on {host}, add one low-frequency trigger whose target is an existing resource, and record the remove-targets/delete-rule or notification-restore inverse before the write. Keep the schedule at one run per day or slower.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

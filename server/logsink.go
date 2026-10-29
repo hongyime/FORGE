@@ -28,16 +28,24 @@ type dbWriteReq struct {
 	ll  LogLine
 }
 
+// logStore is the DB surface the sink needs; *db.DB implements it.
+type logStore interface {
+	InsertLog(level, tag, text string) (int64, error)
+	RecentLogs(limit int) ([]*db.DBLog, error)
+}
+
 // logSinkT tees the standard logger into an in-memory ring buffer and fans new
 // lines out to SSE subscribers, so the UI can show a live backend log stream.
 // It still passes everything through to stderr (the terminal keeps working).
 type logSinkT struct {
-	mu   sync.Mutex
-	ring []LogLine
-	cap  int
-	seq  int64
-	subs map[chan LogLine]struct{}
-	out  io.Writer // passthrough (stderr)
+	mu       sync.Mutex
+	ring     []LogLine
+	cap      int
+	seq      int64
+	idx      map[int64]int64 // seq -> slot; slot-Next minus len(ring) is the ring offset
+	slotNext int64
+	subs     map[chan LogLine]struct{}
+	out      io.Writer // passthrough (stderr)
 
 	dbOnce sync.Once
 	dbCh   chan dbWriteReq // buffered async channel; nil until SetDB is called
@@ -53,7 +61,7 @@ func StartLogCapture() { log.SetOutput(logSink) }
 //  1. Restores the last 100 log rows from DB into the ring so the /logs page
 //     shows history immediately after restart.
 //  2. Starts an async goroutine that persists every subsequent log line to DB.
-func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
+func (s *logSinkT) SetDB(ctx context.Context, pg logStore) {
 	if pg == nil {
 		return
 	}
@@ -83,6 +91,7 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 			if len(s.ring) > s.cap {
 				s.ring = s.ring[len(s.ring)-s.cap:]
 			}
+			s.reindex()
 			s.mu.Unlock()
 		}
 
@@ -102,11 +111,10 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 					}
 					// Stamp DBID back into the ring entry so history pagination works.
 					s.mu.Lock()
-					for i := range s.ring {
-						if s.ring[i].Seq == req.seq {
-							s.ring[i].DBID = id
-							break
-						}
+					if n := len(s.ring); n > 0 && s.ring[n-1].Seq == req.seq {
+						s.ring[n-1].DBID = id // fast path: newest line, no map lookup
+					} else if i, ok := s.lookup(req.seq); ok {
+						s.ring[i].DBID = id
 					}
 					s.mu.Unlock()
 				case <-ctx.Done():
@@ -129,11 +137,20 @@ func (s *logSinkT) Write(p []byte) (int, error) {
 
 func (s *logSinkT) add(l LogLine) {
 	s.mu.Lock()
+	if s.idx == nil {
+		s.reindex()
+	}
 	s.seq++
 	l.Seq = s.seq
 	s.ring = append(s.ring, l)
+	s.idx[l.Seq] = s.slotNext
+	s.slotNext++
 	if len(s.ring) > s.cap {
-		s.ring = s.ring[len(s.ring)-s.cap:]
+		drop := len(s.ring) - s.cap
+		for _, evicted := range s.ring[:drop] {
+			delete(s.idx, evicted.Seq)
+		}
+		s.ring = s.ring[drop:]
 	}
 	ch := s.dbCh
 	subs := make([]chan LogLine, 0, len(s.subs))
@@ -156,6 +173,28 @@ func (s *logSinkT) add(l LogLine) {
 		default:
 		}
 	}
+}
+
+// reindex rebuilds the seq->slot map from the current ring; caller holds s.mu.
+func (s *logSinkT) reindex() {
+	s.idx = make(map[int64]int64, len(s.ring))
+	for i := range s.ring {
+		s.idx[s.ring[i].Seq] = int64(i)
+	}
+	s.slotNext = int64(len(s.ring))
+}
+
+// lookup resolves a seq to its ring index; caller holds s.mu.
+func (s *logSinkT) lookup(seq int64) (int, bool) {
+	slot, ok := s.idx[seq]
+	if !ok {
+		return 0, false
+	}
+	i := int(slot - (s.slotNext - int64(len(s.ring))))
+	if i < 0 || i >= len(s.ring) || s.ring[i].Seq != seq {
+		return 0, false
+	}
+	return i, true
 }
 
 // recent returns ring lines with Seq > since (capped to limit), and the latest seq.

@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"encoding/json"
+	"strconv"
 	"time"
 )
 
@@ -121,6 +122,20 @@ func (d *DB) TouchTriggerFire(id int64) error {
 	return err
 }
 
+// TouchTriggerFireGuarded atomically claims an interval fire: it advances
+// last_fire only when the trigger is due, so exactly one node across the fleet
+// fires. A not-due / already-claimed trigger yields sql.ErrNoRows → (false, nil).
+func (d *DB) TouchTriggerFireGuarded(id int64, intervalSec int) (bool, error) {
+	var got int64
+	err := d.QueryRow(`UPDATE agent_triggers SET last_fire=now()
+WHERE id=$1 AND (last_fire IS NULL OR last_fire <= now() - ($2::text || ' seconds')::interval)
+RETURNING id`, id, strconv.Itoa(intervalSec)).Scan(&got)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // DeleteTriggersForAgent removes all triggers of an agent (custom agent delete).
 func (d *DB) DeleteTriggersForAgent(agentKey string) error {
 	_, err := d.Exec(`DELETE FROM agent_triggers WHERE agent_key=$1`, agentKey)
@@ -142,6 +157,19 @@ func (d *DB) SetSchedState(key, value string) error {
 	_, err := d.Exec(`INSERT INTO scheduler_state(key,value) VALUES ($1,$2)
 ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, key, value)
 	return err
+}
+
+// CompareAndSwapSchedState sets a scheduler watermark only when its current value
+// still matches oldVal. The insert branch handles a missing row; a stale read loses
+// the race (0 rows → (false, nil)) instead of overwriting a newer watermark.
+func (d *DB) CompareAndSwapSchedState(key, oldVal, newVal string) (bool, error) {
+	var got string
+	err := d.QueryRow(`INSERT INTO scheduler_state(key,value) VALUES ($1,$3)
+ON CONFLICT (key) DO UPDATE SET value=$3 WHERE scheduler_state.value=$2 RETURNING key`, key, oldVal, newVal).Scan(&got)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // ---------- event queries (cross-exploration, for the scheduler) ----------

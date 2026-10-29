@@ -6,9 +6,11 @@ package distributed
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -45,6 +47,12 @@ const (
 	inflightPrefix  = "forge:inflight:"
 	maxAttempts     = 3
 )
+
+// JobAdoptTimeout bounds the executor's adoption/startup step, not the long-lived
+// engine loops that RunTask may leave running. It stays well below LeaseTTL so a
+// hung job fails and requeues before its lease would expire. A var so tests can
+// shrink it.
+var JobAdoptTimeout = 60 * time.Second
 
 // Role selects what a node does with the shared queue.
 type Role string
@@ -112,7 +120,10 @@ func (f ExecutorFunc) RunTask(ctx context.Context, job Job) error { return f(ctx
 type Coordinator struct {
 	Q        Queue
 	Executor Executor
-	token    string
+	// ResetOwner releases the database admission claims held by a dead worker
+	// token. It runs before the worker's inflight jobs are re-delivered.
+	ResetOwner func(ctx context.Context, token string) error
+	token      string
 }
 
 // Worker claims and runs jobs.
@@ -121,8 +132,22 @@ type Worker struct {
 	Executor Executor
 	token    string
 
-	success atomic.Int64
-	failure atomic.Int64
+	success    atomic.Int64
+	failure    atomic.Int64
+	lastTask   atomic.Int64
+	lastStatus atomic.Value // string: idle or busy
+	lastError  atomic.Value // string: last task error, empty until first failure
+}
+
+// WorkerHeartbeat is the per-worker state published with each heartbeat.
+type WorkerHeartbeat struct {
+	Worker         string `json:"worker,omitempty"`
+	TS             int64  `json:"ts"`
+	Status         string `json:"status"`
+	LastTask       int64  `json:"last_task"`
+	LastError      string `json:"last_error"`
+	TasksCompleted int64  `json:"tasks_completed"`
+	TasksFailed    int64  `json:"tasks_failed"`
 }
 
 // New builds the distributed handles from the operator environment. It returns
@@ -132,17 +157,18 @@ func New(env config.Env) (*Coordinator, *Worker, error) {
 		log.Printf("[distributed] disabled: set FORGE_DISTRIBUTED_ENABLED=1 and FORGE_REDIS_URL=redis://host:6379 to enable")
 		return nil, nil, nil
 	}
-	if err := validateURL(env.RedisURL); err != nil {
+	u, err := parseRedisURL(env.RedisURL)
+	if err != nil {
 		return nil, nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	coordConn, err := bus.Dial(ctx, env.RedisURL)
+	coordConn, err := bus.Dial(ctx, u)
 	if err != nil {
 		return nil, nil, fmt.Errorf("distributed: connect coordinator: %w", err)
 	}
-	workerConn, err := bus.Dial(ctx, env.RedisURL)
+	workerConn, err := bus.Dial(ctx, u)
 	if err != nil {
 		coordConn.Close()
 		return nil, nil, fmt.Errorf("distributed: connect worker: %w", err)
@@ -150,44 +176,28 @@ func New(env config.Env) (*Coordinator, *Worker, error) {
 	return NewCoordinator(coordConn, nil), NewWorker(workerConn, nil), nil
 }
 
-func validateURL(raw string) error {
-	u, err := urlParse(raw)
+// parseRedisURL parses the operator's Redis URL exactly once and validates its
+// scheme, host and port. Every error is a fixed message: the URL may carry
+// credentials and must never be echoed.
+func parseRedisURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("distributed: invalid redis url")
+		return nil, fmt.Errorf("distributed: invalid redis url")
 	}
-	if u.scheme != "redis" && u.scheme != "rediss" {
-		return fmt.Errorf("distributed: unsupported redis scheme %q", u.scheme)
+	switch u.Scheme {
+	case "redis", "rediss":
+	default:
+		return nil, fmt.Errorf("distributed: unsupported redis scheme")
 	}
-	if u.host == "" {
-		return fmt.Errorf("distributed: redis url has no host")
+	if u.Hostname() == "" {
+		return nil, fmt.Errorf("distributed: redis url has no host")
 	}
-	return nil
-}
-
-type parsedURL struct {
-	scheme string
-	host   string
-}
-
-// urlParse extracts only scheme and host so the raw URL is never retained.
-func urlParse(raw string) (parsedURL, error) {
-	rest := raw
-	scheme := ""
-	if i := strings.Index(rest, "://"); i > 0 {
-		scheme = rest[:i]
-		rest = rest[i+3:]
+	if p := u.Port(); p != "" {
+		if _, err := strconv.ParseUint(p, 10, 16); err != nil {
+			return nil, fmt.Errorf("distributed: redis url has an invalid port")
+		}
 	}
-	host := rest
-	if i := strings.IndexAny(host, "/"); i >= 0 {
-		host = host[:i]
-	}
-	if i := strings.LastIndex(host, "@"); i >= 0 {
-		host = host[i+1:]
-	}
-	if scheme == "" || host == "" {
-		return parsedURL{}, fmt.Errorf("distributed: incomplete redis url")
-	}
-	return parsedURL{scheme: strings.ToLower(scheme), host: host}, nil
+	return u, nil
 }
 
 // NewCoordinator builds a coordinator over q.
@@ -227,60 +237,6 @@ func (c *Coordinator) Enqueue(ctx context.Context, job Job) error {
 	return nil
 }
 
-// Start claims and runs tasks until ctx is canceled. It is the single-node loop;
-// multi-node deployments use Worker.RunLoop plus Coordinator.ReapLoop.
-func (c *Coordinator) Start(ctx context.Context) error {
-	if c == nil || c.Q == nil {
-		log.Printf("[distributed] coordinator skipped: task bus is not configured")
-		return nil
-	}
-	if c.Executor == nil {
-		return fmt.Errorf("distributed: coordinator has no executor")
-	}
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		value, ok, err := c.Q.BRPop(ctx, TaskQueueKey, ClaimTimeout)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			log.Printf("[distributed] coordinator claim failed: %v", err)
-			if !sleep(ctx, time.Second) {
-				return ctx.Err()
-			}
-			continue
-		}
-		if !ok {
-			continue
-		}
-		job, err := decodeJob(value)
-		if err != nil {
-			log.Printf("[distributed] dropped invalid task payload: %v", err)
-			continue
-		}
-
-		key := LeaseKey(job.ID)
-		won, err := c.Q.SetNXEX(ctx, key, c.token, LeaseTTL)
-		if err != nil {
-			log.Printf("[distributed] lease acquire failed for task %d: %v", job.ID, err)
-			continue
-		}
-		if !won {
-			log.Printf("[distributed] task %d already leased, skipping", job.ID)
-			continue
-		}
-
-		runErr := c.Executor.RunTask(ctx, job)
-		release(ctx, c.Q, key, c.token)
-		if runErr != nil {
-			log.Printf("[distributed] task %d failed: %v", job.ID, runErr)
-		}
-	}
-}
-
 // Workers lists the tokens whose heartbeat is still alive.
 func (c *Coordinator) Workers(ctx context.Context) ([]string, error) {
 	if c == nil || c.Q == nil {
@@ -297,6 +253,33 @@ func (c *Coordinator) Workers(ctx context.Context) ([]string, error) {
 		}
 	}
 	sort.Strings(out)
+	return out, nil
+}
+
+// Heartbeats lists the payload each live worker published with its heartbeat.
+func (c *Coordinator) Heartbeats(ctx context.Context) ([]WorkerHeartbeat, error) {
+	if c == nil || c.Q == nil {
+		return nil, nil
+	}
+	members, err := c.Q.SMembers(ctx, WorkerSetKey)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]WorkerHeartbeat, 0, len(members))
+	for _, token := range members {
+		raw, alive, err := c.Q.Get(ctx, heartbeatPrefix+token)
+		if err != nil || !alive {
+			continue
+		}
+		var hb WorkerHeartbeat
+		// A pre-upgrade heartbeat is a bare timestamp; report it as unknown state.
+		if json.Unmarshal([]byte(raw), &hb) != nil {
+			hb = WorkerHeartbeat{}
+		}
+		hb.Worker = token
+		out = append(out, hb)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Worker < out[j].Worker })
 	return out, nil
 }
 
@@ -333,6 +316,11 @@ func (c *Coordinator) reapOnce(ctx context.Context) error {
 		} else if alive {
 			continue
 		}
+		if c.ResetOwner != nil {
+			if rerr := c.ResetOwner(ctx, token); rerr != nil {
+				return rerr
+			}
+		}
 		for i := 0; i < 1000; i++ {
 			value, ok, rerr := c.Q.RPopLPush(ctx, inflightPrefix+token, TaskQueueKey)
 			if rerr != nil {
@@ -355,16 +343,39 @@ func (c *Coordinator) reapOnce(ctx context.Context) error {
 	return nil
 }
 
-// Heartbeat registers this worker and refreshes its liveness key.
+// Heartbeat publishes this worker's liveness and job state.
 func (w *Worker) Heartbeat(ctx context.Context) error {
 	if w == nil || w.Q == nil {
 		return nil
 	}
-	if err := w.Q.SetEX(ctx, heartbeatPrefix+w.token, strconv.FormatInt(time.Now().Unix(), 10), HeartbeatTTL); err != nil {
+	payload, err := json.Marshal(WorkerHeartbeat{
+		TS:             time.Now().Unix(),
+		Status:         w.status(),
+		LastTask:       w.lastTask.Load(),
+		LastError:      w.lastErrorText(),
+		TasksCompleted: w.success.Load(),
+		TasksFailed:    w.failure.Load(),
+	})
+	if err != nil {
 		return err
 	}
-	_, err := w.Q.SAdd(ctx, WorkerSetKey, w.token)
+	if err := w.Q.SetEX(ctx, heartbeatPrefix+w.token, string(payload), HeartbeatTTL); err != nil {
+		return err
+	}
+	_, err = w.Q.SAdd(ctx, WorkerSetKey, w.token)
 	return err
+}
+
+func (w *Worker) status() string {
+	if s, _ := w.lastStatus.Load().(string); s != "" {
+		return s
+	}
+	return "idle"
+}
+
+func (w *Worker) lastErrorText() string {
+	s, _ := w.lastError.Load().(string)
+	return s
 }
 
 // RunLoop heartbeats and claims jobs until ctx is canceled. Each claim atomically
@@ -408,27 +419,6 @@ func (w *Worker) RunLoop(ctx context.Context) error {
 	}
 }
 
-// Run claims and runs at most one job. An empty queue or a lease held by another
-// owner returns nil.
-func (w *Worker) Run(ctx context.Context) error {
-	if w == nil || w.Q == nil {
-		log.Printf("[distributed] worker skipped: task bus is not configured")
-		return nil
-	}
-	if w.Executor == nil {
-		log.Printf("[distributed] worker skipped: no executor wired")
-		return nil
-	}
-	value, ok, err := w.claim(ctx)
-	if err != nil {
-		return fmt.Errorf("distributed: worker claim: %w", err)
-	}
-	if !ok {
-		return nil
-	}
-	return w.execute(ctx, value)
-}
-
 func (w *Worker) claim(ctx context.Context) (string, bool, error) {
 	return w.Q.BRPopLPush(ctx, TaskQueueKey, inflightPrefix+w.token, ClaimTimeout)
 }
@@ -453,15 +443,22 @@ func (w *Worker) execute(ctx context.Context, value string) error {
 		return nil
 	}
 
-	runErr := w.Executor.RunTask(ctx, job)
+	runCtx, cancel := context.WithTimeout(ctx, JobAdoptTimeout)
+	w.lastTask.Store(job.ID)
+	w.lastStatus.Store("busy")
+	runErr := w.Executor.RunTask(runCtx, job)
+	cancel()
 	w.drop(ctx, value)
 	release(ctx, w.Q, LeaseKey(job.ID), w.token)
 	if runErr != nil {
+		w.lastError.Store(runErr.Error())
 		w.failure.Add(1)
+		w.lastStatus.Store("idle")
 		w.requeue(ctx, job)
 		return fmt.Errorf("distributed: task %d: %w", job.ID, runErr)
 	}
 	w.success.Add(1)
+	w.lastStatus.Store("idle")
 	return nil
 }
 
@@ -507,14 +504,6 @@ func (w *Worker) deregister() {
 	defer cancel()
 	_, _ = w.Q.SRem(ctx, WorkerSetKey, w.token)
 	_, _ = w.Q.Del(ctx, heartbeatPrefix+w.token)
-}
-
-// Counters reports completed tasks by outcome.
-func (w *Worker) Counters() (success, failure int64) {
-	if w == nil {
-		return 0, 0
-	}
-	return w.success.Load(), w.failure.Load()
 }
 
 // Close releases the coordinator's bus connection.
@@ -597,13 +586,18 @@ func release(ctx context.Context, q Queue, key, owner string) {
 	}
 }
 
-func leaseToken() string {
+// NodeToken is the process-wide worker identity (hostname:pid). Task admission
+// uses the same value as its owner claim so the reaper can release the rows a
+// crashed node left behind.
+func NodeToken() string {
 	host, err := os.Hostname()
 	if err != nil || host == "" {
 		host = "forge"
 	}
 	return fmt.Sprintf("%s:%d", host, os.Getpid())
 }
+
+func leaseToken() string { return NodeToken() }
 
 // sleep waits for d or cancellation, reporting false when ctx is done.
 func sleep(ctx context.Context, d time.Duration) bool {

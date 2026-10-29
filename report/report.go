@@ -29,8 +29,16 @@ type Report struct {
 	Title       string
 	Operator    string
 	GeneratedAt string
+	Goal        *GoalVerdict
 	Findings    []Finding
 	Evidence    []EvidenceFile
+}
+
+// GoalVerdict ties the report to the task's machine-checkable objective.
+type GoalVerdict struct {
+	Objective db.Objective `json:"objective"`
+	Met       bool         `json:"met"`
+	Reason    string       `json:"reason"`
 }
 
 // Finding is one confirmed issue in a Report.
@@ -43,13 +51,29 @@ type Finding struct {
 	Evidence    string
 	Remediation string
 	Technique   string
+
+	// Assurance fields. A finding without a complete PoC, hashed evidence
+	// bundle, re-run and negative control is reported as unconfirmed.
+	CVE               string             `json:"cve,omitempty"`
+	Status            string             `json:"status,omitempty"`
+	PoC               *PoC               `json:"poc,omitempty"`
+	Artifacts         []EvidenceArtifact `json:"artifacts,omitempty"`
+	Custody           []CustodyEntry     `json:"custody,omitempty"`
+	Verification      Verification       `json:"verification,omitempty"`
+	CVSS              *CVSSAssessment    `json:"cvss,omitempty"`
+	Threat            *ThreatIntel       `json:"threat,omitempty"`
+	SeverityRationale string             `json:"severity_rationale,omitempty"`
+	SeveritySource    string             `json:"severity_source,omitempty"`
+	GateReasons       []string           `json:"gate_reasons,omitempty"`
 }
 
 // EvidenceFile is one file listed in the report appendix.
 type EvidenceFile struct {
-	Path   string
-	SHA256 string
-	Size   int64
+	Path       string    `json:"path"`
+	Kind       string    `json:"kind,omitempty"`
+	SHA256     string    `json:"sha256"`
+	Size       int64     `json:"size"`
+	CapturedAt time.Time `json:"captured_at,omitempty"`
 }
 
 type findingView struct {

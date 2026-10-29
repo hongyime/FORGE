@@ -1,33 +1,35 @@
 #!/bin/sh
-# FORGE 데몬 시작 스크립트(Linux / macOS / Docker ENTRYPOINT)
+# FORGE daemon start script (Linux / macOS / Docker ENTRYPOINT)
 #
-# 사용법:
-#   ./start.sh                       포그라운드 실행(Ctrl-C 로 중지)
-#   nohup ./start.sh >forge.log 2>&1 &   백그라운드 상주
-#   ./start.sh -addr :9000           추가 인자는 forge 로 그대로 전달
+# Usage:
+#   ./start.sh                       run in the foreground (Ctrl-C to stop)
+#   nohup ./start.sh >forge.log 2>&1 &   run in the background
+#   ./start.sh -addr :9000           extra arguments are passed to forge as-is
 #
-# 이 스크립트는 한 가지만 합니다. forge 를 실행하고, 프로세스가 종료되면 종료 코드를 보고 다시 띄울지 결정합니다.
+# This script does one thing: run forge, and when the process exits decide from
+# its exit code whether to start it again.
 #
-#   0      사용자가 정상 중지     → 루프 종료
-#   그 외  비정상 종료          → 백오프 후 다시 실행(1→2→4…최대 60초)
+#   0      user stopped it normally     -> end the loop
+#   other  abnormal exit               -> restart after a backoff (1->2->4... max 60s)
 #
 set -u
 
 cd "$(dirname "$0")" || exit 1
 
 BIN=./forge
-[ -x "$BIN" ] || { echo "[forge] 실행 파일을 찾을 수 없습니다: $BIN" >&2; exit 1; }
+[ -x "$BIN" ] || { echo "[forge] executable not found: $BIN" >&2; exit 1; }
 
 MAX_DELAY=60
 
 child=0
 stopping=0
 
-# forge 본체로 중지 신호를 전달합니다.
+# Forward the stop signal to the forge process itself.
 #
-# Docker 에서는 이것이 필수입니다. docker stop 은 SIGTERM 을 PID 1(즉 이 스크립트)에만 보내고
-# 자식 프로세스에는 보내지 않습니다. 전달하지 않으면 forge 가 신호를 받지 못해 우아한 종료를 못 하고,
-# 10초 뒤 SIGKILL 로 강제 종료되어 실행 중이던 작업이 도중에 끊깁니다.
+# In Docker this is required. docker stop sends SIGTERM only to PID 1 (this
+# script), not to the child process. Forwarding is the only way forge receives
+# it: otherwise it cannot shut down gracefully, is SIGKILLed after 10 seconds,
+# and any work in flight is cut off mid-way.
 forward() {
 	stopping=1
 	if [ "$child" -ne 0 ]; then
@@ -41,8 +43,9 @@ while :; do
 	"$BIN" "$@" &
 	child=$!
 
-	# 신호는 wait 를 중단시켜 128 보다 큰 값을 반환하게 합니다. 이때 자식 프로세스는 아직 우아한 종료를 진행 중이므로,
-	# 한 번 더 wait 해야 진짜 종료 코드를 얻을 수 있습니다.
+	# A signal interrupts wait and makes it return a value above 128. The child
+	# is still shutting down gracefully at that point, so a second wait is
+	# needed to obtain the real exit code.
 	wait "$child"
 	code=$?
 	if [ "$code" -gt 128 ]; then
@@ -52,17 +55,17 @@ while :; do
 	child=0
 
 	if [ "$stopping" -eq 1 ]; then
-		echo "[forge] 중지되었습니다"
+		echo "[forge] stopped"
 		exit 0
 	fi
 
 	case "$code" in
 		0)
-			echo "[forge] 정상 종료"
+			echo "[forge] exited normally"
 			exit 0
 			;;
 		*)
-			echo "[forge] 비정상 종료 (code=$code), ${delay}s 후 재시작" >&2
+			echo "[forge] abnormal exit (code=$code), restarting in ${delay}s" >&2
 			sleep "$delay"
 			delay=$((delay * 2))
 			[ "$delay" -gt "$MAX_DELAY" ] && delay=$MAX_DELAY

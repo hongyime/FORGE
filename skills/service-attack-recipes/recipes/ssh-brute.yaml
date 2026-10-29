@@ -1,0 +1,26 @@
+id: ssh-brute
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Credentialed SSH spray against authorized {host}: ssh_brute runs hydra with a lockout-safe thread cap and connection delay, falls back to john rule-based cracking only when the operator supplies a hash file and wordlist, and consults rainbow tables only when the operator supplies rcrack table files. Every command is an argv slice (no shell). Only masked credential hints are returned; record confirmed access with report_finding and never persist raw credentials."
+vars: [host]
+steps:
+  - tool: ssh_brute
+    params:
+      host: '{host}'
+      port: 22
+      userlist: /usr/share/seclists/Usernames/top-usernames-shortlist.txt
+      passlist: /usr/share/seclists/Passwords/Common-Credentials/10-million-password-list-top-100.txt
+      threads: 2
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the masked SSH credential hints for {host} to decide whether the approved access test succeeded and whether credential reuse is warranted; raw credentials stay out of context, the graph and the activity log.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

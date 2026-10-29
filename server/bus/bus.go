@@ -1,7 +1,8 @@
 // Package bus is FORGE's minimal RESP client. It speaks just enough of the
 // Redis protocol for the distributed task queue and adds no dependency beyond
 // the standard library. Every reply and command is size-bounded, every call
-// honors its context, and connection errors never echo the connection URL.
+// honors its context, and dialing takes a caller-parsed URL and never echoes
+// it in errors.
 package bus
 
 import (
@@ -43,28 +44,30 @@ type Conn struct {
 	host string
 }
 
-// Dial connects to a redis:// or rediss:// URL. Userinfo is used for AUTH and
-// the path for SELECT; neither is retained or included in returned errors.
-func Dial(ctx context.Context, rawURL string) (*Conn, error) {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return nil, fmt.Errorf("bus: parse url: %w", err)
+// Dial connects to an already-parsed redis:// or rediss:// URL. Userinfo is
+// used for AUTH and the path for SELECT; neither is retained or included in
+// returned errors. Callers parse the URL once so a malformed value is caught
+// before any credential can reach an error string.
+func Dial(ctx context.Context, u *url.URL) (*Conn, error) {
+	if u == nil {
+		return nil, errors.New("bus: missing redis url")
 	}
 	switch u.Scheme {
 	case "redis", "rediss":
 	default:
-		return nil, fmt.Errorf("bus: unsupported scheme %q", u.Scheme)
+		return nil, errors.New("bus: unsupported scheme")
+	}
+	if u.Hostname() == "" {
+		return nil, errors.New("bus: url has no host")
 	}
 	host := u.Host
-	if host == "" {
-		return nil, fmt.Errorf("bus: url has no host")
-	}
 	if u.Port() == "" {
 		host = net.JoinHostPort(u.Hostname(), defaultPort)
 	}
 
 	d := &net.Dialer{}
 	var raw net.Conn
+	var err error
 	if u.Scheme == "rediss" {
 		td := &tls.Dialer{NetDialer: d, Config: &tls.Config{ServerName: u.Hostname()}}
 		raw, err = td.DialContext(ctx, "tcp", host)
