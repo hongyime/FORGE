@@ -2016,6 +2016,9 @@ func (s *Server) pgCliDiscover(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"count":      len(rows),
 		"discovered": rows,
+		// Optional cloud-enumerator binaries share this readiness surface so an
+		// operator sees present/supported/ready next to the agent CLIs.
+		"cloud_enumerators": s.cloudEnumProbes(),
 	})
 }
 

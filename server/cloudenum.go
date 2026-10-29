@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -83,12 +82,7 @@ func cloudEnumEnv(creds awsCreds) []string {
 	add("AWS_SESSION_TOKEN", creds.SessionToken)
 	add("AWS_REGION", creds.Region)
 	// 二进制运行所需的最小系统基集(不含任何 FORGE 业务机密)。
-	for _, k := range []string{"SystemRoot", "ComSpec", "TEMP", "TMP", "USERPROFILE", "HOME", "PATH", "PATHEXT"} {
-		if v, ok := os.LookupEnv(k); ok {
-			add(k, v)
-		}
-	}
-	return env
+	return append(env, enumBaseEnv()...)
 }
 
 // limitedBuffer 是有界的字节缓冲:超出 limit 的写入被丢弃,避免子进程输出把内存/上下文冲爆。
@@ -131,86 +125,25 @@ func killCloudEnumTree(c *exec.Cmd) {
 // runCloudEnumBinary 驱动一个 aws-enumerator 子进程:参数数组(禁 shell)、有界输出、
 // 超时、ctx 取消 kills 进程树。返回合并的 stdout+stderr。
 func runCloudEnumBinary(ctx context.Context, exe string, argv []string, env []string, timeout time.Duration) (string, error) {
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	c := exec.CommandContext(runCtx, exe, argv...)
-	c.Env = env
-	c.SysProcAttr = cloudEnumProcAttr()
-	stdout := &limitedBuffer{limit: 1 << 20} // 1 MiB
-	stderr := &limitedBuffer{limit: 64 << 10}
-	c.Stdout = stdout
-	c.Stderr = stderr
-	if err := c.Start(); err != nil {
-		return "", fmt.Errorf("start aws-enumerator: %w", err)
-	}
-	done := make(chan struct{})
-	go func() {
-		select {
-		case <-runCtx.Done():
-			killCloudEnumTree(c)
-		case <-done:
-		}
-	}()
-	waitErr := c.Wait()
-	close(done)
-	out := strings.TrimSpace(stdout.String() + "\n" + stderr.String())
-	if runCtx.Err() == context.DeadlineExceeded {
-		return out, fmt.Errorf("aws-enumerator timed out after %s", timeout)
-	}
-	if waitErr != nil {
-		return out, fmt.Errorf("aws-enumerator failed: %w", waitErr)
-	}
-	return out, nil
+	return runEnumBinary(ctx, "aws-enumerator", exe, argv, env, timeout)
 }
 
 // makeCloudEnumProbe 组装三态就绪报告(exeFound = 二进制可发现,credsReady = 凭证已配置)。
 func makeCloudEnumProbe(exeFound, credsReady bool) cloudEnumProbeResult {
-	res := cloudEnumProbeResult{Adapter: "aws-enumerator"}
-	if !exeFound {
-		res.Hint = "aws-enumerator not found in PATH; install it or set aws_enumerator_path in system settings"
-		return res
-	}
-	res.Present = true
-	res.Supported = true
-	if credsReady {
-		res.Ready = true
-	} else {
-		res.Hint = "AWS credentials not configured; set aws_enum_creds in system settings before enumerating"
-	}
-	return res
+	return makeEnumProbe("aws-enumerator",
+		"aws-enumerator not found in PATH; install it or set aws_enumerator_path in system settings",
+		"AWS credentials not configured; set aws_enum_creds in system settings before enumerating",
+		exeFound, credsReady)
 }
 
 // awsCreds 读取操作者配置的 AWS 凭证。ok=false 表示未配置或不完整。A legacy
 // plaintext row is re-saved sealed in this same call; decryption or key failures
 // are returned (not folded into "unset") so the operator sees the real cause.
 func (s *Server) awsCreds() (awsCreds, bool, error) {
-	v, ok, err := s.m.pg.GetSetting(settingAWSCreds)
-	if err != nil {
-		return awsCreds{}, false, fmt.Errorf("setting %s: %w", settingAWSCreds, err)
-	}
-	if !ok || strings.TrimSpace(v) == "" {
-		return awsCreds{}, false, nil
-	}
-	plain := v
-	switch {
-	case strings.HasPrefix(v, sealedValuePrefix):
-		plain, err = s.openSetting(settingAWSCreds, v)
-		if err != nil {
-			return awsCreds{}, false, err
-		}
-	case json.Valid([]byte(v)):
-		sealed, err := s.sealSetting(settingAWSCreds, v)
-		if err != nil {
-			return awsCreds{}, false, err
-		}
-		if err := s.m.pg.SetSetting(settingAWSCreds, sealed); err != nil {
-			return awsCreds{}, false, fmt.Errorf("setting %s: migrate plaintext: %w", settingAWSCreds, err)
-		}
-		log.Printf("[cloud-enum] setting %s was stored in plaintext; migrated to encrypted at rest", settingAWSCreds)
-	}
 	var c awsCreds
-	if err := json.Unmarshal([]byte(plain), &c); err != nil {
-		return awsCreds{}, false, nil
+	ok, err := s.loadSealedJSON(settingAWSCreds, &c)
+	if err != nil || !ok {
+		return awsCreds{}, false, err
 	}
 	if strings.TrimSpace(c.AccessKeyID) == "" || strings.TrimSpace(c.SecretAccessKey) == "" {
 		return awsCreds{}, false, nil
@@ -220,14 +153,7 @@ func (s *Server) awsCreds() (awsCreds, bool, error) {
 
 // cloudEnumExe 解析 aws-enumerator 二进制:显式路径覆盖 > PATH 查找。
 func (s *Server) cloudEnumExe() (string, error) {
-	if v, ok, _ := s.m.pg.GetSetting(settingAWSEnumExe); ok && strings.TrimSpace(v) != "" {
-		p := strings.TrimSpace(v)
-		if _, err := os.Stat(p); err != nil {
-			return "", fmt.Errorf("aws_enumerator_path %q: %w", p, err)
-		}
-		return p, nil
-	}
-	return exec.LookPath("aws-enumerator")
+	return s.enumExe(settingAWSEnumExe, "aws-enumerator")
 }
 
 // runCloudEnum 执行一次 AWS 枚举:发现二进制 → 校验凭证 → 参数数组调用 enum 子命令。
@@ -292,16 +218,20 @@ func (s *Server) cloudEnumTool() actool.CoreTool {
 		})
 }
 
-// cloudEnumTools 返回云枚举 host 工具集(目前仅 aws_enum)。
+// cloudEnumTools 返回云枚举 host 工具集(aws/azure/gcp)。
 func (s *Server) cloudEnumTools() []actool.CoreTool {
-	return []actool.CoreTool{s.cloudEnumTool()}
+	return []actool.CoreTool{s.cloudEnumTool(), s.azureEnumTool(), s.gcpEnumTool()}
 }
 
-// seedCloudEnum 把 aws_enum 播种进 tools 表(首插入 only),默认绑定给 worker。绑定可
+// seedCloudEnum 把云枚举工具播种进 tools 表(首插入 only),默认绑定给 worker。绑定可
 // 在工具管理页按 agent 调整。与 traffic 工具同构。
 func (s *Server) seedCloudEnum() error {
-	t := s.cloudEnumTool()
-	schema, _ := json.Marshal(t.InputSchema())
-	bindings, _ := json.Marshal([]string{"worker"})
-	return s.m.pg.SeedTool(t.Name(), t.Description(), schema, bindings)
+	for _, t := range s.cloudEnumTools() {
+		schema, _ := json.Marshal(t.InputSchema())
+		bindings, _ := json.Marshal([]string{"worker"})
+		if err := s.m.pg.SeedTool(t.Name(), t.Description(), schema, bindings); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -3516,6 +3516,8 @@ func (s *Server) settingsPayload() map[string]any {
 	on, backend, braveKey, tavilyKey, proxy := s.m.WebSearch()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
 	_, awsCredsSet, _ := s.awsCreds()
+	_, azureCredsSet, _ := s.azureCreds()
+	_, gcpCredsSet, _ := s.gcpCreds()
 	concOn, concLimit := s.m.ConcurrencyLimit()
 	if concLimit == 0 {
 		concLimit = defaultConcurrencyLimit // 关闭时也回显一个合理默认值给 UI
@@ -3535,6 +3537,8 @@ func (s *Server) settingsPayload() map[string]any {
 		"global_proxy":             s.m.GlobalProxy(),           // 全局出口代理(http/https/socks5)，所有目标流量走它，空=直连
 		"python_interpreter":       strings.TrimSpace(pyStored), // 用户/自动设的值(空=用运行时检测)
 		"aws_enum_creds_set":       awsCredsSet,                 // stored encrypted at rest; never echoed
+		"azure_enum_creds_set":     azureCredsSet,               // stored encrypted at rest; never echoed
+		"gcp_enum_creds_set":       gcpCredsSet,                 // stored encrypted at rest; never echoed
 		"workers":                  s.m.Workers(),               // 并发工作 agent 数(默认3)；对之后启动的任务生效
 		"task_concurrency_enabled": concOn,                      // 任务并发上限开关(默认关)
 		"task_concurrency_limit":   concLimit,                   // 同时运行任务上限(开启后默认5)
@@ -3610,8 +3614,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// AWS credentials for the cloud enumerator, as a JSON object. Stored
 		// encrypted at rest; an already-sealed value is stored verbatim. null =
 		// unchanged, "" = clear.
-		AWSCreds *string `json:"aws_enum_creds"`
-		Workers  *int    `json:"workers"` // 并发工作 agent 数(>0)；对之后启动的任务生效
+		AWSCreds   *string `json:"aws_enum_creds"`
+		AzureCreds *string `json:"azure_enum_creds"`
+		GCPCreds   *string `json:"gcp_enum_creds"`
+		Workers    *int    `json:"workers"` // 并发工作 agent 数(>0)；对之后启动的任务生效
 		// 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
@@ -3733,30 +3739,30 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if req.AWSCreds != nil {
-		raw := strings.TrimSpace(*req.AWSCreds)
-		stored := raw
-		if raw != "" && !strings.HasPrefix(raw, sealedValuePrefix) {
-			var c awsCreds
-			if err := json.Unmarshal([]byte(raw), &c); err != nil {
-				writeErr(w, 400, "aws_enum_creds must be a JSON object")
-				return
-			}
-			if strings.TrimSpace(c.AccessKeyID) == "" || strings.TrimSpace(c.SecretAccessKey) == "" {
-				writeErr(w, 400, "aws_enum_creds requires access_key_id and secret_access_key")
-				return
-			}
-			sealed, err := s.sealSetting(settingAWSCreds, raw)
-			if err != nil {
+	storeCreds := func(reqValue *string, setting string, validate func([]byte) error) bool {
+		if reqValue == nil {
+			return true
+		}
+		stored, err := s.storeCredsSetting(setting, *reqValue, validate)
+		if err != nil {
+			var ve credsValidationError
+			if errors.As(err, &ve) {
+				writeErr(w, 400, ve.Error())
+			} else {
 				writeErr(w, 500, err.Error())
-				return
 			}
-			stored = sealed
+			return false
 		}
-		if err := s.m.pg.SetSetting(settingAWSCreds, stored); err != nil {
+		if err := s.m.pg.SetSetting(setting, stored); err != nil {
 			writeErr(w, 500, err.Error())
-			return
+			return false
 		}
+		return true
+	}
+	if !storeCreds(req.AWSCreds, settingAWSCreds, validateAWSCreds) ||
+		!storeCreds(req.AzureCreds, settingAzureCreds, validateAzureCreds) ||
+		!storeCreds(req.GCPCreds, settingGCPCreds, validateGCPCreds) {
+		return
 	}
 	if req.LLMRecord != nil {
 		// 录制器每次调用读取该标志，切换即时生效，无需 applyLLM 重建。
