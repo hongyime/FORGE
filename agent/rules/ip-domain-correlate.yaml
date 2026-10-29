@@ -1,0 +1,28 @@
+# Deterministic IP/domain correlation (P1.1/P1.2): an IP asset with no bound
+# domain, or a subdomain asset with no resolved address, dispatches the read-only
+# worker-bound ptr_correlate host tool. DNS queries only (PTR + A/AAAA), no HTTP;
+# llm_calls=0 and decision_source=rule. Both rules fire at most once per task and
+# never when the two sides of the graph are already joined.
+- id: ip-domain-correlate
+  match:
+    asset_type: ip
+    prior_state: ip_without_domain
+  action:
+    tool: ptr_correlate
+    params:
+      read_only: true
+      purpose: ip-domain-correlate
+  priority: 87
+  noise: 0
+
+- id: domain-ip-correlate
+  match:
+    asset_type: subdomain
+    prior_state: domain_without_ip
+  action:
+    tool: ptr_correlate
+    params:
+      read_only: true
+      purpose: ip-domain-correlate
+  priority: 87
+  noise: 0

@@ -51,13 +51,14 @@ var kebabID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // Bash is included for resolver lookups (dig/nslookup) and is constrained by the
 // rule's mandatory read_only flag.
 var readOnlyTools = map[string]bool{
-	"Bash":       true,
-	"Read":       true,
-	"LS":         true,
-	"Glob":       true,
-	"Grep":       true,
-	"WebFetch":   true,
-	"web_search": true,
+	"Bash":          true,
+	"Read":          true,
+	"LS":            true,
+	"Glob":          true,
+	"Grep":          true,
+	"WebFetch":      true,
+	"web_search":    true,
+	"ptr_correlate": true, // worker-bound host tool: DNS lookups plus an idempotent asset-graph upsert; no destructive action against the target
 }
 
 // Match is the rule's matching condition. Omitted (or "*") fields are wildcards.

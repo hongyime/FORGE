@@ -371,14 +371,26 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedCorpusSearchTool(); err != nil { // Wave6/T17 本地参考语料检索(默认绑定 worker)
 			log.Printf("[corpus-search] seed: %v", err)
 		}
+		if err := s.seedBannerCVETools(); err != nil { // P3.2 banner→corpus→nuclei + confirmed-only persistence (默认绑定 worker)
+			log.Printf("[banner-cve] seed: %v", err)
+		}
+		if err := s.seedSSHBruteTool(); err != nil { // P3.4 credentialed SSH spray (默认绑定 worker)
+			log.Printf("[ssh-brute] seed: %v", err)
+		}
 		if err := s.seedPayloadTools(); err != nil { // todo 36 载荷模板生成(默认绑定 worker)
 			log.Printf("[payload] seed: %v", err)
 		}
 		if err := s.seedTunnelTool(); err != nil { // todo 30 tunnel relay (默认绑定 worker)
 			log.Printf("[tunnel] seed: %v", err)
 		}
+		if err := s.seedEgressProbeTool(); err != nil { // ticket 26 egress reachability probe (worker-bound)
+			log.Printf("[egress-probe] seed: %v", err)
+		}
 		if err := s.seedSiteInspectTools(); err != nil { // todo 37 站点巡检(默认绑定 worker)
 			log.Printf("[site-inspect] seed: %v", err)
+		}
+		if err := s.seedPTRCorrelate(); err != nil { // PTR/A/AAAA 关联(默认绑定 worker)
+			log.Printf("[ptr-correlate] seed: %v", err)
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
@@ -906,6 +918,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/tasks/{id}/evidence/collect", s.taskEvidenceCollect)
 	mux.HandleFunc("POST /api/tasks/{id}/evidence/capture", s.taskEvidenceCapture)
 	mux.HandleFunc("POST /api/tasks/{id}/honeypot/check", s.taskHoneypotCheck)
+	mux.HandleFunc("GET /api/tasks/{id}/objective", s.taskObjective)
+	mux.HandleFunc("PUT /api/tasks/{id}/objective", s.setTaskObjective)
+	mux.HandleFunc("GET /api/tasks/{id}/tripwire", s.taskTripwireList)
+	mux.HandleFunc("POST /api/tasks/{id}/tripwire", s.taskTripwireMark)
 	mux.HandleFunc("GET /api/tasks/{id}/case", s.taskCase)
 	mux.HandleFunc("GET /api/tasks/{id}/checkpoint", s.taskCheckpoint)
 	mux.HandleFunc("GET /api/tasks/{id}/ioc-graph", s.taskIOCGraph)

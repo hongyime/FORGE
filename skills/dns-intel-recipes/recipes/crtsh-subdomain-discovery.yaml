@@ -4,15 +4,25 @@ match:
   asset_type: root_domain
   prior_state:
     - target-authorization-confirmed
-notes: "Queries the free crt.sh certificate-transparency JSON once for %.{domain}, honours the published 5 requests per minute ceiling, and reduces the response to unique lower-case SAN and CN names before handoff."
+notes: "Queries the free crt.sh certificate-transparency JSON once for %.{domain}, honours the published 5 requests per minute ceiling, and reduces the response to unique lower-case SAN and CN names before handoff. The same response is also reduced to cloud-host candidates (S3/GCS/Azure endpoints) and CN-to-SAN pivot pairs so cloud hostnames and certificate-name relationships enter the asset map without a second request."
 steps:
   - tool: bash
     params:
       command: >-
+        resp=$(mktemp); names=$(mktemp); trap 'rm -f "$resp" "$names"' EXIT;
         curl -sS -m 60 -H 'Accept: application/json'
-        'https://crt.sh/?q=%25.{domain}&output=json'
-        | jq -r '.[].name_value' | tr '[:upper:]' '[:lower:]'
-        | sed 's/\*\.//' | sort -u | head -n 500
+        'https://crt.sh/?q=%25.{domain}&output=json' -o "$resp";
+        jq -r '.[].name_value // empty' "$resp" | tr '[:upper:]' '[:lower:]'
+        | sed 's/\*\.//' | sort -u > "$names";
+        head -n 500 "$names";
+        echo '== cloud-host candidates';
+        grep -E '(^|\.)s3([.-][a-z0-9-]+)*\.amazonaws\.com$|^storage\.googleapis\.com$|(^|\.)storage\.googleapis\.com$|^c\.storage\.googleapis\.com$|(^|\.)blob\.core\.windows\.net$' "$names" | head -n 200;
+        echo '== san-pivots';
+        jq -r '.[] | ((.common_name // "") | ascii_downcase | gsub("\r";"")) as $cn
+        | ((.name_value // "") | ascii_downcase | gsub("\r";"")) | split("\n")[]
+        | select(length>0) | select(. != $cn) | [., $cn] | @tsv' "$resp"
+        | awk -F'\t' 'NF==2 && $1!="" && $2!="" && $1!=$2 { print $1 " <= " $2 }'
+        | sort -u | head -n 200
     needs_llm: false
     timeout_seconds: 90
     continue_on_error: true
@@ -20,7 +30,7 @@ steps:
   - tool: bash
     params:
       handoff: planner
-      objective: 'Resolve and scope-check the crt.sh names for {domain} and decide which newly discovered hosts to enumerate next.'
+      objective: 'Resolve and scope-check the crt.sh names for {domain}, including the cloud-host candidates and CN-to-SAN pivots, and decide which newly discovered hosts to enumerate next.'
     needs_llm: true
     timeout_seconds: 1
     continue_on_error: false

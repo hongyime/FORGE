@@ -5,9 +5,11 @@ import (
 	"testing"
 )
 
-// TestSeededRulesUseDefaultMeta proves the shipped rules need no metadata keys:
-// every field omitted from their YAML gets the documented default.
-func TestSeededRulesUseDefaultMeta(t *testing.T) {
+// TestSeededRulesLoadWithValidMeta proves every shipped rule loads and its
+// scheduling metadata is within the documented ranges. Later capability tickets
+// set explicit metadata (e.g. shell-mode-select), so this no longer asserts that
+// every seeded rule uses the defaults; defaults-on-omission is covered below.
+func TestSeededRulesLoadWithValidMeta(t *testing.T) {
 	set, err := LoadDir(".")
 	if err != nil {
 		t.Fatalf("load seeded rules: %v", err)
@@ -17,18 +19,42 @@ func TestSeededRulesUseDefaultMeta(t *testing.T) {
 		t.Fatal("no seeded rules loaded")
 	}
 	for _, r := range rules {
-		if r.Noise != 3 {
-			t.Errorf("rule %s noise = %d, want default 3", r.ID, r.Noise)
+		if err := r.Meta.Validate(); err != nil {
+			t.Errorf("rule %s metadata invalid: %v", r.ID, err)
 		}
-		if r.Entry != "none" {
-			t.Errorf("rule %s entry = %q, want default none", r.ID, r.Entry)
+		if r.Noise < 0 || r.Noise > 5 {
+			t.Errorf("rule %s noise = %d, want 0..5", r.ID, r.Noise)
 		}
-		if !r.Reversible {
-			t.Errorf("rule %s reversible = false, want default true", r.ID)
+		if r.Entry == "" {
+			t.Errorf("rule %s entry is empty, want a validated value", r.ID)
 		}
-		if len(r.Produces) != 0 || len(r.Preconditions) != 0 {
-			t.Errorf("rule %s produces/preconditions = %v/%v, want empty", r.ID, r.Produces, r.Preconditions)
-		}
+	}
+}
+
+// TestSeededRulesDefaultMetaWhenOmitted preserves the ticket-2 contract: a rule
+// that omits the metadata keys gets the documented defaults.
+func TestSeededRulesDefaultMetaWhenOmitted(t *testing.T) {
+	dir := t.TempDir()
+	writeRule(t, dir, "plain.yaml", `id: plain-rule
+action: {tool: Read, params: {read_only: true}}
+priority: 5
+`)
+	set, err := LoadDir(dir)
+	if err != nil {
+		t.Fatalf("LoadDir: %v", err)
+	}
+	r := set.Rules()[0]
+	if r.Noise != 3 {
+		t.Errorf("noise = %d, want default 3", r.Noise)
+	}
+	if r.Entry != "none" {
+		t.Errorf("entry = %q, want default none", r.Entry)
+	}
+	if !r.Reversible {
+		t.Error("reversible = false, want default true")
+	}
+	if len(r.Produces) != 0 || len(r.Preconditions) != 0 {
+		t.Errorf("produces/preconditions = %v/%v, want empty", r.Produces, r.Preconditions)
 	}
 }
 

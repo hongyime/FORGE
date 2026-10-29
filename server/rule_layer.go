@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -99,7 +100,11 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 	if findings, ferr := t.Store.ListByKind(db.KindFinding, 1); ferr == nil {
 		hasFindings = len(findings) > 0
 	}
-	st := ruleState(t.Goal, assets, authorized, hasFindings)
+	facts, ferr := t.Store.ListByKind(db.KindFact, 500)
+	if ferr != nil {
+		return false, fmt.Errorf("rule layer: read facts: %w", ferr)
+	}
+	st := ruleStateWithFacts(t.Goal, assets, authorized, hasFindings, facts)
 	rule, score, ok := e.ruleSet.MatchBest(st)
 	if !ok {
 		return false, nil
@@ -235,11 +240,32 @@ func ruleAlreadyApplied(intents []*db.Node, ruleID string) bool {
 	return false
 }
 
+// Egress-derived prior-state tokens. The egress_probe fact is the only source.
+// "unknown" is an explicit absence token because the matcher has no negation, so
+// a rule can tell "not probed yet" from "probed and filtered".
+const (
+	priorEgressProbed      = "egress-probed"
+	priorEgressOpen        = "egress-open"
+	priorEgressFiltered    = "egress-filtered"
+	priorEgressUnknown     = "egress-unknown"
+	priorInternalReachable = "internal-reachable"
+	priorShellModeReverse  = "shell-mode-reverse"
+	priorShellModeBind     = "shell-mode-bind"
+	priorShellModeNone     = "shell-mode-none"
+	priorShellModeActive   = "shell-mode-active"
+)
+
 // ruleState derives the machine-checkable match state for a task. Prior-state
 // tokens are the observations the graph already holds, plus the authorization
 // token only when the operator has explicitly granted it. goal_type comes from
 // the pure keyword classifier in the rules package.
 func ruleState(goal string, assets []*db.Asset, authorized, hasFindings bool) rules.State {
+	return ruleStateWithFacts(goal, assets, authorized, hasFindings, nil)
+}
+
+// ruleStateWithFacts is ruleState plus the egress/shell-mode tokens derived from
+// the task's recorded facts.
+func ruleStateWithFacts(goal string, assets []*db.Asset, authorized, hasFindings bool, facts []*db.Node) rules.State {
 	st := rules.State{GoalType: rules.ClassifyGoal(goal)}
 	types := map[string]bool{}
 	prior := map[string]bool{}
@@ -265,11 +291,20 @@ func ruleState(goal string, assets []*db.Asset, authorized, hasFindings bool) ru
 			}
 		case "endpoint":
 			prior["has_url"] = true
+		case "ip":
+			if len(a.BoundDomains) == 0 {
+				prior["ip_without_domain"] = true
+			}
+		case "subdomain":
+			if !assetHasAddress(a) {
+				prior["domain_without_ip"] = true
+			}
 		}
 	}
 	if len(assets) > 0 {
 		prior["has_assets"] = true
 	}
+	egressPriorState(facts, prior)
 	for typ := range types {
 		st.AssetTypes = append(st.AssetTypes, typ)
 	}
@@ -279,6 +314,69 @@ func ruleState(goal string, assets []*db.Asset, authorized, hasFindings bool) ru
 	sort.Strings(st.AssetTypes)
 	sort.Strings(st.PriorState)
 	return st
+}
+
+// egressPriorState derives the egress and shell-mode tokens from the newest
+// recorded egress fact. With no such fact the explicit "unknown" token is set,
+// so a rule can distinguish "not probed yet" from "probed and filtered" without
+// negation support in the matcher.
+func egressPriorState(facts []*db.Node, prior map[string]bool) {
+	for _, n := range facts {
+		if n == nil {
+			continue
+		}
+		var p struct {
+			Egress            string `json:"egress"`
+			Mode              string `json:"mode"`
+			InternalReachable bool   `json:"internal_reachable"`
+		}
+		if json.Unmarshal(n.Payload, &p) != nil {
+			continue
+		}
+		egress := strings.ToLower(strings.TrimSpace(p.Egress))
+		if egress != EgressOpen && egress != EgressFiltered {
+			continue
+		}
+		prior[priorEgressProbed] = true
+		prior["egress-"+egress] = true
+		if p.InternalReachable {
+			prior[priorInternalReachable] = true
+		}
+		mode := strings.ToLower(strings.TrimSpace(p.Mode))
+		if mode == "" {
+			mode = SelectTunnelMode(egress, p.InternalReachable)
+		}
+		switch mode {
+		case TunnelModeReverse:
+			prior[priorShellModeReverse] = true
+			prior[priorShellModeActive] = true
+		case TunnelModeBind:
+			prior[priorShellModeBind] = true
+			prior[priorShellModeActive] = true
+		default:
+			prior[priorShellModeNone] = true
+		}
+		return // newest first: the latest verdict wins
+	}
+	prior[priorEgressUnknown] = true
+	prior[priorShellModeNone] = true
+}
+
+// assetHasAddress reports whether a domain asset already carries an address: a
+// populated ip field or an A/AAAA record value. Only subdomain assets are
+// consulted — a root_domain row never carries the address itself, so treating
+// it as "domain without IP" would fire the correlation rule on every domain
+// task even after its children resolved.
+func assetHasAddress(a *db.Asset) bool {
+	if a.IP != "" {
+		return true
+	}
+	for _, v := range a.RecordValue {
+		if net.ParseIP(strings.TrimSpace(v)) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // ruleAnchors limits the intent's asset anchors to the scope the rule matched

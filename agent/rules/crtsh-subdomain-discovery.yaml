@@ -1,4 +1,7 @@
 # Deterministic passive subdomain discovery through crt.sh, one request only.
+# The recipe also reduces the same response to cloud-host candidates (S3/GCS/
+# Azure endpoints) and CN-to-SAN pivot pairs, so cloud hostnames and certificate
+# name relationships are captured without a second query.
 id: crtsh-subdomain-discovery
 match:
   goal_type: recon
@@ -9,4 +12,6 @@ action:
   params:
     read_only: true
     purpose: crtsh-subdomain-discovery
+    cloud_pivots: true
+    san_pivots: true
 priority: 88

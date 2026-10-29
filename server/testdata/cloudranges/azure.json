@@ -1,0 +1,16 @@
+{
+  "changeNumber": 200,
+  "cloud": "Public",
+  "values": [
+    {
+      "name": "AzureStorage",
+      "id": "Storage",
+      "properties": {"changeNumber": 200, "region": "", "regionId": 0, "addressPrefixes": ["20.150.0.0/15"]}
+    },
+    {
+      "name": "AzureCloud.eastus",
+      "id": "AzureCloud.eastus",
+      "properties": {"changeNumber": 200, "region": "eastus", "regionId": 19, "addressPrefixes": ["20.42.0.0/17", "2603:1030:20c::/48"]}
+    }
+  ]
+}

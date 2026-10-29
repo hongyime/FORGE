@@ -1,0 +1,25 @@
+# Deterministic shell transport mode selection from the recorded egress verdict.
+# egress_probe writes the fact `egress: open|filtered` plus the mode derived by
+# the pure selectShellMode doctrine (server/egressprobe.go): reverse when egress
+# is open, bind on an internal segment when egress is filtered and an internal
+# destination is reachable, no tunnel otherwise. server/rule_layer.go turns that
+# fact into shell-mode-* prior-state tokens; this rule fires only on the two
+# actionable modes and queues the existing tunneling skill without an LLM call.
+# The rule layer itself opens no socket and rewrites no route.
+id: shell-mode-select
+match:
+  prior_state: shell-mode-active
+action:
+  skill: tunneling-recipes
+  params:
+    read_only: true
+    purpose: shell-mode-select
+    doctrine: reverse-if-egress-open;bind-if-egress-filtered-and-internal-reachable
+priority: 88
+noise: 1
+entry: none
+produces:
+  - foothold
+reversible: true
+preconditions:
+  - egress-probed
