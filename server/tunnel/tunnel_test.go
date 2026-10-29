@@ -58,41 +58,49 @@ func newTunnel(t *testing.T, cfg Config) (*Server, *fakeStore, *httptest.Server)
 	return tun, store, ts
 }
 
-func dial(t *testing.T, ts *httptest.Server) *websocket.Conn {
+// dialClient opens a connector to the test server with the standard token.
+func dialClient(t *testing.T, ts *httptest.Server) *Client {
 	t.Helper()
-	url := "ws" + strings.TrimPrefix(ts.URL, "http")
-	c, resp, err := websocket.DefaultDialer.Dial(url, nil)
+	cl, err := NewConnector(ClientConfig{URL: tunnelURL(ts), Token: "operator-secret"}).Dial(context.Background())
 	if err != nil {
-		if resp != nil {
-			t.Fatalf("dial: %v (status %d)", err, resp.StatusCode)
-		}
-		t.Fatalf("dial: %v", err)
+		t.Fatalf("dial tunnel: %v", err)
 	}
-	t.Cleanup(func() { _ = c.Close() })
-	return c
+	t.Cleanup(func() { _ = cl.Close() })
+	return cl
 }
 
-func readFrame(t *testing.T, c *websocket.Conn) Frame {
+// readN reads exactly n bytes and fails the test on error or timeout.
+func readN(t *testing.T, st *Stream, n int) []byte {
 	t.Helper()
-	_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
-	var f Frame
-	if err := c.ReadJSON(&f); err != nil {
-		t.Fatalf("read frame: %v", err)
+	buf := make([]byte, n)
+	errs := make(chan error, 1)
+	go func() {
+		_, err := io.ReadFull(st, buf)
+		errs <- err
+	}()
+	select {
+	case err := <-errs:
+		if err != nil {
+			t.Fatalf("read %d bytes: %v", n, err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out reading %d bytes", n)
 	}
-	return f
+	return buf
 }
 
-// readClose waits for the close frame of a specific stream, skipping data.
-func readClose(t *testing.T, c *websocket.Conn, stream uint32) Frame {
+// waitActivity polls until n audit rows exist.
+func waitActivity(t *testing.T, store *fakeStore, n int) []string {
 	t.Helper()
-	for i := 0; i < 20; i++ {
-		f := readFrame(t, c)
-		if f.Kind == KindClose && f.Stream == stream {
-			return f
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if acts := store.activity(); len(acts) >= n {
+			return acts
 		}
+		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("no close frame for stream %d", stream)
-	return Frame{}
+	t.Fatalf("only %d activities recorded: %v", len(store.activity()), store.activity())
+	return nil
 }
 
 func echoTCP(t *testing.T) string {
@@ -112,6 +120,26 @@ func echoTCP(t *testing.T) string {
 				defer c.Close()
 				_, _ = io.Copy(c, c)
 			}()
+		}
+	}()
+	return ln.Addr().String()
+}
+
+// holdTCP accepts and keeps connections open without sending anything.
+func holdTCP(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { _ = c.Close() })
 		}
 	}()
 	return ln.Addr().String()
@@ -137,213 +165,187 @@ func TestTunnelDisabledReturns404WithoutUpgrade(t *testing.T) {
 
 func TestTunnelOpenValidatesTask(t *testing.T) {
 	_, _, ts := newTunnel(t, enabledConfig())
-	c := dial(t, ts)
+	cl := dialClient(t, ts)
 	addr := echoTCP(t)
+	ctx := context.Background()
 
 	cases := []struct {
-		name string
-		f    Frame
-		want string
+		name    string
+		task    int64
+		network string
+		addr    string
+		want    string
 	}{
-		{"missing task", Frame{Stream: 1, Kind: KindOpen, Target: "tcp:" + addr}, "task is required"},
-		{"unknown task", Frame{Stream: 2, Kind: KindOpen, Task: 99, Target: "tcp:" + addr}, "unknown or terminal task"},
-		{"bad target", Frame{Stream: 3, Kind: KindOpen, Task: 1, Target: "http:example.com:80"}, "unsupported target"},
+		{"missing task", 0, "tcp", addr, "task id is required"},
+		{"unknown task", 99, "tcp", addr, "unknown or terminal task"},
+		{"bad target", 1, "http", addr, "unsupported network"},
 	}
 	for _, tc := range cases {
-		if err := c.WriteJSON(tc.f); err != nil {
-			t.Fatal(err)
-		}
-		got := readClose(t, c, tc.f.Stream)
-		if !strings.Contains(string(got.Payload), tc.want) {
-			t.Errorf("%s: close payload %q, want %q", tc.name, got.Payload, tc.want)
+		if _, err := cl.Open(ctx, tc.task, tc.network, tc.addr); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error = %v, want %q", tc.name, err, tc.want)
 		}
 	}
 }
 
 func TestTunnelTCPRoundTrip(t *testing.T) {
 	_, store, ts := newTunnel(t, enabledConfig())
-	c := dial(t, ts)
-	addr := echoTCP(t)
+	cl := dialClient(t, ts)
+	st, err := cl.Open(context.Background(), 1, "tcp", echoTCP(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Write([]byte("ping")); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(readN(t, st, 4)); got != "ping" {
+		t.Fatalf("echo = %q", got)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
 
-	if err := c.WriteJSON(Frame{Stream: 1, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
-		t.Fatal(err)
+	acts := waitActivity(t, store, 2)
+	if !strings.Contains(acts[0], "tunnel open task=1") || !strings.Contains(acts[1], "tunnel close task=1") {
+		t.Fatalf("activities = %v", acts)
 	}
-	if err := c.WriteJSON(Frame{Stream: 1, Kind: KindData, Payload: []byte("ping")}); err != nil {
-		t.Fatal(err)
+	if !strings.Contains(acts[1], "bytes_in=4") || !strings.Contains(acts[1], "bytes_out=4") {
+		t.Fatalf("close activity missing byte counts: %q", acts[1])
 	}
-	got := readFrame(t, c)
-	if got.Kind != KindData || got.Stream != 1 || string(got.Payload) != "ping" {
-		t.Fatalf("got %+v, want data/ping on stream 1", got)
-	}
-
-	if err := c.WriteJSON(Frame{Stream: 1, Kind: KindClose}); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		acts := store.activity()
-		if len(acts) >= 2 {
-			if !strings.Contains(acts[0], "tunnel open task=1") || !strings.Contains(acts[1], "tunnel close task=1") {
-				t.Fatalf("activities = %v", acts)
-			}
-			if !strings.Contains(acts[1], "bytes_in=4") || !strings.Contains(acts[1], "bytes_out=4") {
-				t.Fatalf("close activity missing byte counts: %q", acts[1])
-			}
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("open/close activities not recorded: %v", store.activity())
 }
 
 func TestTunnelUDPRoundTrip(t *testing.T) {
 	_, _, ts := newTunnel(t, enabledConfig())
-	c := dial(t, ts)
-
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	cl := dialClient(t, ts)
+	st, err := cl.Open(context.Background(), 1, "udp", echoUDP(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = pc.Close() })
-	go func() {
-		buf := make([]byte, 2048)
-		for {
-			n, addr, err := pc.ReadFrom(buf)
-			if err != nil {
-				return
-			}
-			_, _ = pc.WriteTo(buf[:n], addr)
-		}
-	}()
-
-	if err := c.WriteJSON(Frame{Stream: 7, Kind: KindOpen, Task: 1, Target: "udp:" + pc.LocalAddr().String()}); err != nil {
+	defer st.Close()
+	if _, err := st.Write([]byte("udp-ping")); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.WriteJSON(Frame{Stream: 7, Kind: KindData, Payload: []byte("udp-ping")}); err != nil {
-		t.Fatal(err)
-	}
-	got := readFrame(t, c)
-	if got.Kind != KindData || got.Stream != 7 || string(got.Payload) != "udp-ping" {
-		t.Fatalf("got %+v, want udp echo", got)
+	if got := string(readN(t, st, len("udp-ping"))); got != "udp-ping" {
+		t.Fatalf("echo = %q", got)
 	}
 }
 
 func TestTunnelConcurrentStreamsMultiplex(t *testing.T) {
 	_, _, ts := newTunnel(t, enabledConfig())
-	c := dial(t, ts)
+	cl := dialClient(t, ts)
 	addr := echoTCP(t)
+	ctx := context.Background()
 
-	for i := uint32(1); i <= 2; i++ {
-		if err := c.WriteJSON(Frame{Stream: i, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
-			t.Fatal(err)
-		}
+	one, err := cl.Open(ctx, 1, "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i := uint32(1); i <= 2; i++ {
-		msg := "stream-" + string(rune('0'+i))
-		if err := c.WriteJSON(Frame{Stream: i, Kind: KindData, Payload: []byte(msg)}); err != nil {
-			t.Fatal(err)
-		}
+	defer one.Close()
+	two, err := cl.Open(ctx, 1, "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
 	}
-	seen := map[uint32]string{}
-	for i := 0; i < 2; i++ {
-		f := readFrame(t, c)
-		if f.Kind != KindData {
-			t.Fatalf("got %+v, want data", f)
-		}
-		seen[f.Stream] = string(f.Payload)
+	defer two.Close()
+
+	if _, err := one.Write([]byte("stream-1")); err != nil {
+		t.Fatal(err)
 	}
-	if seen[1] != "stream-1" || seen[2] != "stream-2" {
-		t.Fatalf("multiplexing mixed streams: %v", seen)
+	if _, err := two.Write([]byte("stream-2")); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(readN(t, one, len("stream-1"))); got != "stream-1" {
+		t.Fatalf("first stream = %q", got)
+	}
+	if got := string(readN(t, two, len("stream-2"))); got != "stream-2" {
+		t.Fatalf("second stream = %q", got)
 	}
 }
 
-func TestTunnelOversizedFrameRejected(t *testing.T) {
+// TestTunnelLargePayloadRoundTrip proves the chisel transport carries payloads
+// past the old 64 KiB application frame size; the wire bound is now chisel's
+// WebSocket read limit (Config.MaxFrameBytes) and the SSH packet size.
+func TestTunnelLargePayloadRoundTrip(t *testing.T) {
 	_, _, ts := newTunnel(t, enabledConfig())
-	c := dial(t, ts)
-
-	big := make([]byte, 80<<10)
-	if err := c.WriteJSON(Frame{Stream: 1, Kind: KindData, Payload: big}); err != nil {
-		return // server already closed the read side; that is the rejection
+	cl := dialClient(t, ts)
+	st, err := cl.Open(context.Background(), 1, "tcp", echoTCP(t))
+	if err != nil {
+		t.Fatal(err)
 	}
-	_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
-	var f Frame
-	if err := c.ReadJSON(&f); err == nil {
-		t.Fatalf("oversized frame accepted: %+v", f)
+	defer st.Close()
+
+	payload := make([]byte, 200<<10)
+	for i := range payload {
+		payload[i] = byte(i)
+	}
+	if _, err := st.Write(payload); err != nil {
+		t.Fatal(err)
+	}
+	if got := readN(t, st, len(payload)); !reflect.DeepEqual(got, payload) {
+		t.Fatal("large payload did not round-trip intact")
 	}
 }
 
 func TestTunnelIdleStreamClosed(t *testing.T) {
 	cfg := enabledConfig()
 	cfg.StreamIdleTimeout = 150 * time.Millisecond
-	_, _, ts := newTunnel(t, cfg)
-	c := dial(t, ts)
-
-	addr := holdTCP(t)
-	if err := c.WriteJSON(Frame{Stream: 3, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
-		t.Fatal(err)
-	}
-	got := readClose(t, c, 3)
-	if !strings.Contains(string(got.Payload), "closed") {
-		t.Fatalf("close payload = %q", got.Payload)
-	}
-}
-
-// holdTCP accepts and keeps the connection open without sending anything.
-func holdTCP(t *testing.T) string {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	_, store, ts := newTunnel(t, cfg)
+	cl := dialClient(t, ts)
+	st, err := cl.Open(context.Background(), 1, "tcp", holdTCP(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ln.Close() })
+	defer st.Close()
+
+	errs := make(chan error, 1)
 	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			t.Cleanup(func() { _ = c.Close() })
-		}
+		_, rerr := st.Read(make([]byte, 1))
+		errs <- rerr
 	}()
-	return ln.Addr().String()
+	select {
+	case err := <-errs:
+		if err == nil {
+			t.Fatal("idle stream returned data instead of closing")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("idle stream was not closed")
+	}
+	acts := waitActivity(t, store, 1)
+	if !strings.Contains(strings.Join(acts, "\n"), "tunnel open task=1") {
+		t.Fatalf("activities = %v", acts)
+	}
 }
 
 func TestTunnelPerTaskStreamCapRefusesFifth(t *testing.T) {
 	cfg := enabledConfig()
 	cfg.MaxStreamsPerTask = 4
 	_, _, ts := newTunnel(t, cfg)
-	c := dial(t, ts)
+	cl := dialClient(t, ts)
 	addr := echoTCP(t)
+	ctx := context.Background()
 
-	for i := uint32(1); i <= 4; i++ {
-		if err := c.WriteJSON(Frame{Stream: i, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Confirm all four are live before asking for a fifth.
-	for i := uint32(1); i <= 4; i++ {
-		if err := c.WriteJSON(Frame{Stream: i, Kind: KindData, Payload: []byte("x")}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	var streams []*Stream
 	for i := 0; i < 4; i++ {
-		if f := readFrame(t, c); f.Kind != KindData {
-			t.Fatalf("stream setup failed: %+v", f)
+		st, err := cl.Open(ctx, 1, "tcp", addr)
+		if err != nil {
+			t.Fatalf("stream %d: %v", i+1, err)
+		}
+		defer st.Close()
+		streams = append(streams, st)
+		if _, err := st.Write([]byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(readN(t, st, 1)); got != "x" {
+			t.Fatalf("stream %d echo = %q", i+1, got)
 		}
 	}
 
-	if err := c.WriteJSON(Frame{Stream: 5, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
-		t.Fatal(err)
-	}
-	got := readClose(t, c, 5)
-	if !strings.Contains(string(got.Payload), "task stream limit") {
-		t.Fatalf("fifth stream close payload = %q", got.Payload)
+	if _, err := cl.Open(ctx, 1, "tcp", addr); err == nil || !strings.Contains(err.Error(), "task stream limit") {
+		t.Fatalf("fifth stream error = %v, want the task stream limit", err)
 	}
 }
 
 func TestTunnelClosePropagatesToTarget(t *testing.T) {
 	_, _, ts := newTunnel(t, enabledConfig())
-	c := dial(t, ts)
+	cl := dialClient(t, ts)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -357,24 +359,25 @@ func TestTunnelClosePropagatesToTarget(t *testing.T) {
 			return
 		}
 		defer conn.Close()
-		buf := make([]byte, 16)
-		n, _ := conn.Read(buf)
+		buf := make([]byte, 7)
+		n, _ := io.ReadFull(conn, buf)
 		_, _ = conn.Write(buf[:n]) // ack so the client knows the stream is live
-		if _, err := conn.Read(buf); err == io.EOF {
+		if _, err := conn.Read(make([]byte, 1)); err == io.EOF {
 			close(closed)
 		}
 	}()
 
-	if err := c.WriteJSON(Frame{Stream: 9, Kind: KindOpen, Task: 1, Target: "tcp:" + ln.Addr().String()}); err != nil {
+	st, err := cl.Open(context.Background(), 1, "tcp", ln.Addr().String())
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.WriteJSON(Frame{Stream: 9, Kind: KindData, Payload: []byte("trigger")}); err != nil {
+	if _, err := st.Write([]byte("trigger")); err != nil {
 		t.Fatal(err)
 	}
-	if got := readFrame(t, c); got.Kind != KindData || string(got.Payload) != "trigger" {
-		t.Fatalf("ack = %+v", got)
+	if got := string(readN(t, st, 7)); got != "trigger" {
+		t.Fatalf("ack = %q", got)
 	}
-	if err := c.WriteJSON(Frame{Stream: 9, Kind: KindClose}); err != nil {
+	if err := st.Close(); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -386,20 +389,24 @@ func TestTunnelClosePropagatesToTarget(t *testing.T) {
 
 func TestTunnelDisconnectCancelsDial(t *testing.T) {
 	tun, _, ts := newTunnel(t, enabledConfig())
+	started := make(chan struct{})
 	cancelled := make(chan struct{})
 	var once sync.Once
 	tun.dial = func(ctx context.Context, network, address string) (net.Conn, error) {
+		once.Do(func() { close(started) })
 		<-ctx.Done()
-		once.Do(func() { close(cancelled) })
+		close(cancelled)
 		return nil, ctx.Err()
 	}
 
-	c := dial(t, ts)
-	if err := c.WriteJSON(Frame{Stream: 1, Kind: KindOpen, Task: 1, Target: "tcp:127.0.0.1:9"}); err != nil {
-		t.Fatal(err)
+	cl := dialClient(t, ts)
+	go func() { _, _ = cl.Open(context.Background(), 1, "tcp", "127.0.0.1:9") }()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("server never started the dial")
 	}
-	time.Sleep(50 * time.Millisecond) // let the pending dial start
-	_ = c.Close()
+	_ = cl.Close()
 	select {
 	case <-cancelled:
 	case <-time.After(3 * time.Second):
@@ -452,29 +459,21 @@ func TestTunnelZeroApprovalContract(t *testing.T) {
 
 	t.Run("open below cap accepted", func(t *testing.T) {
 		_, store, ts := newTunnel(t, enabledConfig())
-		c := dial(t, ts)
-		addr := echoTCP(t)
-
-		if err := c.WriteJSON(Frame{Stream: 1, Kind: KindOpen, Task: 1, Target: "tcp:" + addr}); err != nil {
+		cl := dialClient(t, ts)
+		st, err := cl.Open(context.Background(), 1, "tcp", echoTCP(t))
+		if err != nil {
+			t.Fatalf("open below cap rejected: %v", err)
+		}
+		if _, err := st.Write([]byte("hi")); err != nil {
 			t.Fatal(err)
 		}
-		if err := c.WriteJSON(Frame{Stream: 1, Kind: KindData, Payload: []byte("hi")}); err != nil {
+		if got := string(readN(t, st, 2)); got != "hi" {
+			t.Fatalf("open below cap rejected: %q", got)
+		}
+		if err := st.Close(); err != nil {
 			t.Fatal(err)
 		}
-		if got := readFrame(t, c); got.Kind != KindData || string(got.Payload) != "hi" {
-			t.Fatalf("open below cap rejected: %+v", got)
-		}
-		if err := c.WriteJSON(Frame{Stream: 1, Kind: KindClose}); err != nil {
-			t.Fatal(err)
-		}
-		deadline := time.Now().Add(2 * time.Second)
-		for time.Now().Before(deadline) {
-			if len(store.activity()) >= 2 {
-				return
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		t.Fatalf("open/close not audited: %v", store.activity())
+		waitActivity(t, store, 2)
 	})
 }
 

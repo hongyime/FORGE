@@ -1,0 +1,60 @@
+- id: k8s-metadata-cloud-creds
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Cloud metadata credential probe from inside the pod: AWS IMDSv2 then IMDSv1, GCP metadata and Azure IMDS. Tokens and key ids are written only to a 0700 temp directory and printed as presence, length and a masked hint; the values are never printed, logged or left on disk. Missing curl or python3 skips cleanly."
+  noise: 1
+  entry: code-exec
+  produces: [creds]
+  reversible: true
+  preconditions: [target-authorization-confirmed, pod-execution]
+  steps:
+    - tool: bash
+      transport: target
+      params:
+        command: |
+          command -v curl >/dev/null 2>&1 || { echo "skip=k8s-metadata-cloud-creds missing=curl"; exit 0; }
+          command -v python3 >/dev/null 2>&1 || { echo "skip=k8s-metadata-cloud-creds missing=python3"; exit 0; }
+          umask 077
+          d=$(mktemp -d /tmp/forge-k8s-metadata-{task_id}.XXXXXX) || exit 1
+          trap 'rm -rf "$d"' EXIT
+          token=$(timeout 3 curl -sS -m 3 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token 2>/dev/null)
+          if [ -n "$token" ]; then
+            timeout 3 curl -sS -m 3 -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/iam/security-credentials/ >"$d/roles" 2>/dev/null || true
+            role=$(head -1 "$d/roles" 2>/dev/null | tr -d '\r')
+            echo "aws_imds=v2 role_present=$([ -n "$role" ] && echo yes || echo no)"
+            if [ -n "$role" ]; then
+              timeout 5 curl -sS -m 5 -H "X-aws-ec2-metadata-token: $token" "http://169.254.169.254/latest/meta-data/iam/security-credentials/$role" >"$d/aws.json" 2>/dev/null || true
+            fi
+          else
+            echo "aws_imds=absent"
+          fi
+          timeout 3 curl -sS -m 3 -H 'Metadata-Flavor: Google' 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' >"$d/gcp.json" 2>/dev/null || true
+          timeout 4 curl -sS -m 4 -H 'Metadata: true' 'http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https%3A%2F%2Fmanagement.azure.com%2F' >"$d/azure.json" 2>/dev/null || true
+          python3 - "$d" <<'PY'
+          import json, os, sys
+          d = sys.argv[1]
+          def load(name):
+              try:
+                  return json.load(open(os.path.join(d, name)))
+              except Exception:
+                  return {}
+          aws = load("aws.json")
+          key = aws.get("AccessKeyId") or ""
+          print("aws_key_present=%s hint=%s" % ("yes" if key else "no", (key[:4] + "***") if key else ""))
+          for label in ("gcp", "azure"):
+              doc = load(label + ".json")
+              tok = doc.get("access_token") or ""
+              print("%s_token_present=%s hint=%s len=%d" % (label, "yes" if tok else "no", (tok[:2] + "***") if tok else "", len(tok)))
+          PY
+          echo "cloud_metadata_from_pod=probed"
+      needs_llm: false
+      timeout_seconds: 60
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether the cloud metadata credentials observed from the pod become masked credential facts with an on-list origin_target. The raw token or key id stays outside the planner context; any cloud API use is planner-owned.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

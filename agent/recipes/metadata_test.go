@@ -16,7 +16,9 @@ func TestSeededRecipesUseDefaultMeta(t *testing.T) {
 	}
 	declaresMeta := map[string]bool{
 		"cloud-recipes-aws":      true,
+		"cloud-recipes-azure":    true,
 		"cloud-recipes-gcp":      true,
+		"cloud-recipes-k8s":      true,
 		"lateral-recipes-ad":     true,
 		"service-attack-recipes": true,
 		"web-attack-recipes":     true,

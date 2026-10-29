@@ -1,0 +1,101 @@
+- id: k8s-kubelet-exec
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only kubelet :10250 posture probe on {host}:{port}: reads /pods and probes /exec with an empty command so no process is started. The exact exec request is printed as a plan and recorded state_change=not-executed; kubelet traffic bypasses API server audit. Missing curl skips cleanly."
+  noise: 1
+  entry: none
+  produces: [foothold]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [host, port]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v curl >/dev/null 2>&1 || { echo "skip=k8s-kubelet-exec missing=curl"; exit 0; }
+          code=$(timeout 20 curl -sk -m 10 -o /dev/null -w '%{http_code}' "https://{host}:{port}/pods" || echo 000)
+          echo "kubelet_pods_http=$code"
+          code=$(timeout 20 curl -sk -m 10 -o /dev/null -w '%{http_code}' "https://{host}:{port}/exec/forge/forge-probe/forge?command=&stdout=1" || echo 000)
+          echo "kubelet_exec_probe_http=$code"
+          echo "planned_cmd=curl -sk https://{host}:{port}/exec/<namespace>/<pod>/<container>?command=id"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to execute the kubelet exec request against {host}:{port}. Executing it starts a process in a target pod and bypasses API server audit; record the execution and its observable effect before running it.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-kubelet-readonly
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only kubelet :10255 probe on {host}:{port}: reads /healthz, /pods and /configz. The read-only port is unauthenticated and bypasses API server audit. Only counts and statuses are printed; missing curl skips cleanly."
+  noise: 1
+  entry: none
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [host, port]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v curl >/dev/null 2>&1 || { echo "skip=k8s-kubelet-readonly missing=curl"; exit 0; }
+          health=$(timeout 15 curl -s -m 10 -o /dev/null -w '%{http_code}' "http://{host}:{port}/healthz" || echo 000)
+          echo "kubelet_health_http=$health"
+          pods=$(timeout 15 curl -s -m 10 "http://{host}:{port}/pods" 2>/dev/null | grep -o '"name"' | wc -l)
+          echo "kubelet_pod_name_fields=$pods"
+          config=$(timeout 15 curl -s -m 10 -o /dev/null -w '%{http_code}' "http://{host}:{port}/configz" || echo 000)
+          echo "kubelet_configz_http=$config"
+          echo "api_audit_visible=no"
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether the unauthenticated kubelet :10255 inventory on {host}:{port} is enough to select a workload. This path bypasses API server audit; any execution is planner-owned and recorded.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-etcd-unauth
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only etcd :2379 probe on {host}:{port}: reads /health and the v2 key listing and prints only status and key count. etcd traffic bypasses API server audit. Missing curl skips cleanly."
+  noise: 1
+  entry: none
+  produces: [data]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [host, port]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v curl >/dev/null 2>&1 || { echo "skip=k8s-etcd-unauth missing=curl"; exit 0; }
+          health=$(timeout 15 curl -s -m 10 -o /dev/null -w '%{http_code}' "http://{host}:{port}/health" || echo 000)
+          echo "etcd_health_http=$health"
+          keys=$(timeout 15 curl -s -m 10 "http://{host}:{port}/v2/keys/?recursive=false" 2>/dev/null | grep -o '"key"' | wc -l)
+          echo "etcd_key_fields=$keys"
+          echo "api_audit_visible=no"
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether the unauthenticated etcd view on {host}:{port} exposes cluster secrets. Any key-value read or write is planner-owned; etcd changes bypass API audit and must be recorded with their inverse.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

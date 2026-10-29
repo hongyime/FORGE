@@ -1,19 +1,28 @@
 // Package tunnel implements the FORGE side of the operator tunnel: a
 // JWT-authenticated WebSocket endpoint that multiplexes TCP and UDP streams to
-// pre-authorized targets. Authentication is the only gate — there is no
-// approval lookup before a dial. That is deliberate: the operator decided
-// tunnels never require approval, so the only controls are authentication, the
-// per-task stream cap and the activity record. Do not add an approval lookup,
-// table or kind here. The package is inert unless FORGE_TUNNEL_ENABLED is set,
-// and it reuses the existing HTTP server (no extra listen port).
+// pre-authorized targets. The transport and multiplexing are chisel's: the
+// WebSocket is wrapped with chisel's cnet.WebSocketConn and the streams are
+// SSH channels on the chisel protocol version, exactly as chisel's own server
+// and client do. Authentication is the only gate — there is no approval lookup
+// before a dial. That is deliberate: the operator decided tunnels never require
+// approval, so the only controls are authentication, the per-task stream cap
+// and the activity record. Do not add an approval lookup, table or kind here.
+// The package is inert unless FORGE_TUNNEL_ENABLED is set, and it reuses the
+// existing HTTP server (no extra listen port).
 package tunnel
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,26 +31,10 @@ import (
 	"forge/config"
 
 	"github.com/gorilla/websocket"
+	chshare "github.com/jpillora/chisel/share"
+	"github.com/jpillora/chisel/share/cnet"
+	"golang.org/x/crypto/ssh"
 )
-
-// Frame kinds carried on the multiplexed WebSocket.
-const (
-	KindOpen  = "open"
-	KindData  = "data"
-	KindClose = "close"
-)
-
-const writeTimeout = 10 * time.Second
-
-// Frame is one protocol message. Task and Target are mandatory on open; Stream
-// identifies the logical connection for every kind.
-type Frame struct {
-	Stream  uint32 `json:"stream"`
-	Kind    string `json:"kind"`
-	Task    int64  `json:"task,omitempty"`
-	Target  string `json:"target,omitempty"`
-	Payload []byte `json:"payload,omitempty"`
-}
 
 // Store is the persistence the tunnel needs. Implementations must not leak
 // payloads or credentials through RecordActivity.
@@ -58,19 +51,20 @@ type Config struct {
 	MaxStreamsPerConn int
 	MaxFrameBytes     int64
 	StreamIdleTimeout time.Duration
-	ConnIdleTimeout   time.Duration
 	MaxConns          int
 	MaxStreamsPerTask int
 	DialTimeout       time.Duration
 }
 
-// DefaultConfig returns the production bounds.
+// DefaultConfig returns the production bounds. MaxFrameBytes is the WebSocket
+// message ceiling; it must stay above the SSH transport packet size chisel
+// negotiates (a 256 KiB packet plus framing), so it defaults to chisel's own
+// 512 KiB WebSocket read limit.
 func DefaultConfig() Config {
 	return Config{
 		MaxStreamsPerConn: 16,
-		MaxFrameBytes:     64 << 10,
+		MaxFrameBytes:     512 << 10,
 		StreamIdleTimeout: 5 * time.Minute,
-		ConnIdleTimeout:   10 * time.Minute,
 		MaxConns:          32,
 		MaxStreamsPerTask: 4,
 		DialTimeout:       15 * time.Second,
@@ -95,9 +89,6 @@ func (c Config) withDefaults() Config {
 	if c.StreamIdleTimeout <= 0 {
 		c.StreamIdleTimeout = d.StreamIdleTimeout
 	}
-	if c.ConnIdleTimeout <= 0 {
-		c.ConnIdleTimeout = d.ConnIdleTimeout
-	}
 	if c.MaxConns <= 0 {
 		c.MaxConns = d.MaxConns
 	}
@@ -110,12 +101,39 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
+// SSHRole is the setup for one tunnel endpoint. The JWT gate is HTTP-level, so
+// the SSH layer trusts any password that reached it; it exists to multiplex the
+// streams, not to authenticate.
+const sshUser = "forge"
+
+func newServerSSHConfig() (*ssh.ServerConfig, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	signer, err := ssh.NewSignerFromKey(key)
+	if err != nil {
+		return nil, err
+	}
+	cfg := &ssh.ServerConfig{
+		ServerVersion: "SSH-forge-tunnel",
+		PasswordCallback: func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) {
+			return nil, nil
+		},
+	}
+	cfg.AddHostKey(signer)
+	return cfg, nil
+}
+
 // Server serves GET /api/tunnel/ws. Mount it behind the existing auth middleware.
 type Server struct {
 	cfg   Config
 	store Store
 	up    websocket.Upgrader
 	dial  func(ctx context.Context, network, address string) (net.Conn, error)
+
+	sshCfg *ssh.ServerConfig
+	sshErr error
 
 	mu       sync.Mutex
 	active   int           // live WebSocket connections
@@ -133,11 +151,15 @@ func New(cfg Config, store Store) *Server {
 		up: websocket.Upgrader{
 			ReadBufferSize:  4096,
 			WriteBufferSize: 4096,
+			// Match chisel's protocol negotiation so a chisel-era client and
+			// this server agree on the wire version.
+			Subprotocols: []string{chshare.ProtocolVersion},
 			// Authentication is the Authorization: Bearer JWT, not the Origin
 			// header, so cross-origin browsers get no additional authority.
 			CheckOrigin: func(*http.Request) bool { return true },
 		},
 	}
+	s.sshCfg, s.sshErr = newServerSSHConfig()
 	s.dial = func(ctx context.Context, network, address string) (net.Conn, error) {
 		d := net.Dialer{Timeout: cfg.DialTimeout}
 		return d.DialContext(ctx, network, address)
@@ -152,6 +174,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if s.sshErr != nil {
+		http.Error(w, "tunnel: server unavailable", http.StatusInternalServerError)
+		return
+	}
+	if got := r.Header.Get("Sec-WebSocket-Protocol"); got != chshare.ProtocolVersion {
+		http.Error(w, "tunnel: unsupported protocol", http.StatusBadRequest)
+		return
+	}
 	if !s.acquire() {
 		http.Error(w, "tunnel: too many connections", http.StatusServiceUnavailable)
 		return
@@ -161,6 +191,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.release()
 		return
 	}
+	defer s.release()
+	defer ws.Close()
 	s.serve(ws, r)
 }
 
@@ -211,328 +243,184 @@ func (s *Server) record(taskID int64, summary string) {
 	}
 }
 
+// serve performs the chisel SSH handshake over the authenticated WebSocket and
+// hands every stream channel to handleChannel. Streams are capped per
+// connection before a handler (and therefore a dial) starts.
 func (s *Server) serve(ws *websocket.Conn, r *http.Request) {
-	defer s.release()
-	defer ws.Close()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	c := &conn{
-		srv:     s,
-		ws:      ws,
-		ctx:     ctx,
-		streams: map[uint32]*stream{},
-		pending: map[uint32]*pendingDial{},
+	nc := cnet.NewWebSocketConn(ws)
+	if s.cfg.MaxFrameBytes > 0 {
+		// Override cnet's default with the configured WebSocket message bound.
+		ws.SetReadLimit(s.cfg.MaxFrameBytes)
 	}
-	ws.SetReadLimit(s.cfg.MaxFrameBytes)
-	_ = ws.SetReadDeadline(time.Now().Add(s.cfg.ConnIdleTimeout))
-
-	stop := make(chan struct{})
-	go c.janitor(stop)
-	defer close(stop)
-	defer c.closeAll()
-
-	for {
-		var f Frame
-		if err := ws.ReadJSON(&f); err != nil {
-			return
-		}
-		_ = ws.SetReadDeadline(time.Now().Add(s.cfg.ConnIdleTimeout))
-		switch f.Kind {
-		case KindOpen:
-			c.open(f)
-		case KindData:
-			c.data(f)
-		case KindClose:
-			c.closeStream(f.Stream, false)
-		default:
-			c.send(Frame{Stream: f.Stream, Kind: KindClose, Payload: []byte("unknown frame kind")})
-		}
-	}
-}
-
-type conn struct {
-	srv *Server
-	ws  *websocket.Conn
-	ctx context.Context
-
-	wmu sync.Mutex
-	mu  sync.Mutex
-
-	streams map[uint32]*stream
-	pending map[uint32]*pendingDial
-	closed  bool
-}
-
-// pendingDial owns a task slot until the dial resolves or is cancelled. Data
-// frames arriving while the dial is in flight are buffered so a client can
-// pipeline open+data without losing the first bytes.
-type pendingDial struct {
-	task     int64
-	cancel   context.CancelFunc
-	buf      [][]byte
-	bufBytes int64
-}
-
-type stream struct {
-	id     uint32
-	task   int64
-	target string
-	nc     net.Conn
-
-	in   atomic.Int64 // bytes target -> client
-	out  atomic.Int64 // bytes client -> target
-	last atomic.Int64 // unix nano of last activity
-}
-
-func (c *conn) send(f Frame) {
-	c.wmu.Lock()
-	defer c.wmu.Unlock()
-	_ = c.ws.SetWriteDeadline(time.Now().Add(writeTimeout))
-	if err := c.ws.WriteJSON(f); err != nil {
-		_ = c.ws.Close() // unblock the reader; serve() tears everything down
-		return
-	}
-	// Any outbound frame proves the connection is alive, so server->client
-	// traffic keeps long downloads inside the connection deadline too.
-	_ = c.ws.SetReadDeadline(time.Now().Add(c.srv.cfg.ConnIdleTimeout))
-}
-
-func (c *conn) open(f Frame) {
-	fail := func(msg string) {
-		c.send(Frame{Stream: f.Stream, Kind: KindClose, Payload: []byte(msg)})
-	}
-	if f.Task <= 0 {
-		fail("task is required on open")
-		return
-	}
-	network, addr, err := parseTarget(f.Target)
+	sshConn, chans, reqs, err := ssh.NewServerConn(nc, s.sshCfg)
 	if err != nil {
-		fail(err.Error())
+		return
+	}
+	defer sshConn.Close()
+	go handleRequests(reqs)
+
+	var wg sync.WaitGroup
+	var open atomic.Int64
+	for ch := range chans {
+		if int(open.Add(1)) > s.cfg.MaxStreamsPerConn {
+			open.Add(-1)
+			_ = ch.Reject(ssh.ResourceShortage, "connection stream limit reached")
+			continue
+		}
+		wg.Add(1)
+		go func(ch ssh.NewChannel) {
+			defer wg.Done()
+			defer open.Add(-1)
+			s.handleChannel(ctx, ch)
+		}(ch)
+	}
+	cancel() // abort in-flight dials once the client goes away
+	wg.Wait()
+}
+
+func handleRequests(reqs <-chan *ssh.Request) {
+	for req := range reqs {
+		if req.Type == "ping" {
+			_ = req.Reply(true, []byte("pong"))
+			continue
+		}
+		_ = req.Reply(false, nil)
+	}
+}
+
+// parseChannelPayload splits the task id and target from a chisel channel's
+// extra data. The task id travels with every stream so caps and the audit row
+// stay correct even when one connection serves several tasks.
+func parseChannelPayload(data []byte) (int64, string, error) {
+	id, target, ok := strings.Cut(string(data), " ")
+	if !ok {
+		return 0, "", errors.New("task and target are required")
+	}
+	taskID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || taskID <= 0 {
+		return 0, "", errors.New("task is required")
+	}
+	return taskID, target, nil
+}
+
+func (s *Server) handleChannel(ctx context.Context, ch ssh.NewChannel) {
+	taskID, target, err := parseChannelPayload(ch.ExtraData())
+	if err != nil {
+		_ = ch.Reject(ssh.Prohibited, err.Error())
+		return
+	}
+	network, addr, err := parseTarget(target)
+	if err != nil {
+		_ = ch.Reject(ssh.Prohibited, err.Error())
 		return
 	}
 	// Task validation comes before any cap or dial.
-	if c.srv.store == nil {
-		fail("task store unavailable")
+	if s.store == nil {
+		_ = ch.Reject(ssh.Prohibited, "task store unavailable")
 		return
 	}
-	ok, err := c.srv.store.TaskRunnable(f.Task)
+	ok, err := s.store.TaskRunnable(taskID)
 	if err != nil {
-		fail("task lookup failed")
+		_ = ch.Reject(ssh.Prohibited, "task lookup failed")
 		return
 	}
 	if !ok {
-		fail("unknown or terminal task")
+		_ = ch.Reject(ssh.Prohibited, "unknown or terminal task")
 		return
 	}
-	c.mu.Lock()
-	if _, dup := c.streams[f.Stream]; dup {
-		c.mu.Unlock()
-		fail("stream already open")
+	if !s.reserveTask(taskID) {
+		_ = ch.Reject(ssh.ResourceShortage, "task stream limit reached")
 		return
 	}
-	if _, dup := c.pending[f.Stream]; dup {
-		c.mu.Unlock()
-		fail("stream already open")
-		return
-	}
-	if len(c.streams)+len(c.pending) >= c.srv.cfg.MaxStreamsPerConn {
-		c.mu.Unlock()
-		fail("connection stream limit reached")
-		return
-	}
-	c.mu.Unlock()
-	if !c.srv.reserveTask(f.Task) {
-		fail("task stream limit reached")
-		return
-	}
-	dctx, dcancel := context.WithTimeout(c.ctx, c.srv.cfg.DialTimeout)
-	c.mu.Lock()
-	if c.closed {
-		c.mu.Unlock()
-		dcancel()
-		c.srv.releaseTask(f.Task)
-		return
-	}
-	c.pending[f.Stream] = &pendingDial{task: f.Task, cancel: dcancel}
-	c.mu.Unlock()
-	// Dial asynchronously so a disconnect can cancel it and the reader stays
-	// responsive to close frames while a target is slow to answer.
-	go c.finishOpen(f, network, addr, dctx, dcancel)
-}
+	defer s.releaseTask(taskID)
 
-func (c *conn) finishOpen(f Frame, network, addr string, dctx context.Context, dcancel context.CancelFunc) {
+	dctx, dcancel := context.WithTimeout(ctx, s.cfg.DialTimeout)
 	defer dcancel()
-	nc, err := c.srv.dial(dctx, network, addr)
+	nc, err := s.dial(dctx, network, addr)
 	if err != nil {
-		if task, ok := c.removePending(f.Stream); ok {
-			c.srv.releaseTask(task)
-		}
-		c.send(Frame{Stream: f.Stream, Kind: KindClose, Payload: []byte("dial failed")})
+		_ = ch.Reject(ssh.ConnectionFailed, "dial failed")
 		return
 	}
-	st := &stream{id: f.Stream, task: f.Task, target: f.Target, nc: nc}
-	st.last.Store(time.Now().UnixNano())
-	c.mu.Lock()
-	p, stillPending := c.pending[f.Stream]
-	if !stillPending || c.closed {
-		c.mu.Unlock()
-		_ = nc.Close()
-		if stillPending { // closeAll cancelled the dial but left ownership here
-			c.srv.releaseTask(f.Task)
-		}
+	defer nc.Close()
+
+	stream, reqs, err := ch.Accept()
+	if err != nil {
 		return
 	}
-	delete(c.pending, f.Stream)
-	c.streams[f.Stream] = st
-	// Flush pipelined bytes before releasing the lock: data() cannot reorder a
-	// later frame ahead of these.
-	for _, b := range p.buf {
-		if _, err := nc.Write(b); err != nil {
-			break
-		}
-		st.out.Add(int64(len(b)))
-	}
-	c.mu.Unlock()
-	c.srv.record(f.Task, fmt.Sprintf("tunnel open task=%d target=%s", f.Task, f.Target))
-	go c.pump(st)
+	go ssh.DiscardRequests(reqs)
+	defer stream.Close()
+
+	s.record(taskID, fmt.Sprintf("tunnel open task=%d target=%s", taskID, target))
+	in, out := pipeStreams(stream, nc, s.cfg.StreamIdleTimeout)
+	s.record(taskID, fmt.Sprintf("tunnel close task=%d target=%s bytes_in=%d bytes_out=%d",
+		taskID, target, in, out))
 }
 
-// removePending deletes a dial in flight. It returns false when the entry was
-// already removed (connection teardown or a client close), so the task slot is
-// released exactly once.
-func (c *conn) removePending(id uint32) (int64, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	p, ok := c.pending[id]
-	if !ok {
-		return 0, false
+// pipeStreams copies between a tunnel channel and the target connection. in is
+// target -> client, out is client -> target. A stalled stream is closed after
+// idle so a silent target cannot pin a tunnel stream (and its task slot) open.
+func pipeStreams(stream, target io.ReadWriteCloser, idle time.Duration) (in, out int64) {
+	var last atomic.Int64
+	last.Store(time.Now().UnixNano())
+	var once sync.Once
+	closeBoth := func() {
+		once.Do(func() {
+			_ = stream.Close()
+			_ = target.Close()
+		})
 	}
-	delete(c.pending, id)
-	p.cancel()
-	return p.task, true
-}
-
-func (c *conn) data(f Frame) {
-	if len(f.Payload) == 0 {
-		return
-	}
-	c.mu.Lock()
-	st := c.streams[f.Stream]
-	if st == nil {
-		if p := c.pending[f.Stream]; p != nil && p.bufBytes+int64(len(f.Payload)) <= c.srv.cfg.MaxFrameBytes {
-			p.buf = append(p.buf, f.Payload)
-			p.bufBytes += int64(len(f.Payload))
-		}
-		c.mu.Unlock()
-		return
-	}
-	c.mu.Unlock()
-	if _, err := st.nc.Write(f.Payload); err != nil {
-		c.closeStream(f.Stream, true)
-		return
-	}
-	st.out.Add(int64(len(f.Payload)))
-	st.last.Store(time.Now().UnixNano())
-}
-
-func (c *conn) pump(st *stream) {
-	buf := make([]byte, 32<<10)
-	for {
-		n, err := st.nc.Read(buf)
-		if n > 0 {
-			st.in.Add(int64(n))
-			st.last.Store(time.Now().UnixNano())
-			c.send(Frame{Stream: st.id, Kind: KindData, Payload: buf[:n]})
-		}
-		if err != nil {
-			c.closeStream(st.id, true)
-			return
-		}
-	}
-}
-
-// closeStream removes a stream and records its close once. notify tells the
-// client the stream ended (target EOF, idle timeout); client-initiated closes
-// do not echo a frame back.
-func (c *conn) closeStream(id uint32, notify bool) {
-	c.mu.Lock()
-	st := c.streams[id]
-	var cancelled *pendingDial
-	if st != nil {
-		delete(c.streams, id)
-	} else if p, ok := c.pending[id]; ok {
-		delete(c.pending, id)
-		cancelled = p
-	}
-	c.mu.Unlock()
-	if st == nil {
-		if cancelled != nil {
-			cancelled.cancel()
-			c.srv.releaseTask(cancelled.task)
-			if notify {
-				c.send(Frame{Stream: id, Kind: KindClose, Payload: []byte("cancelled")})
+	var received, sent atomic.Int64
+	var wg sync.WaitGroup
+	pipe := func(src, dst io.ReadWriteCloser, n *atomic.Int64) {
+		defer wg.Done()
+		buf := make([]byte, 32<<10)
+		for {
+			r, err := src.Read(buf)
+			if r > 0 {
+				last.Store(time.Now().UnixNano())
+				if _, werr := dst.Write(buf[:r]); werr != nil {
+					break
+				}
+				n.Add(int64(r))
+			}
+			if err != nil {
+				break
 			}
 		}
-		return
+		closeBoth()
 	}
-	_ = st.nc.Close()
-	c.srv.releaseTask(st.task)
-	c.srv.record(st.task, fmt.Sprintf("tunnel close task=%d target=%s bytes_in=%d bytes_out=%d",
-		st.task, st.target, st.in.Load(), st.out.Load()))
-	if notify {
-		c.send(Frame{Stream: id, Kind: KindClose, Payload: []byte("closed")})
-	}
-}
+	wg.Add(2)
+	go pipe(target, stream, &received) // target -> client
+	go pipe(stream, target, &sent)     // client -> target
 
-func (c *conn) closeAll() {
-	c.mu.Lock()
-	c.closed = true
-	ids := make([]uint32, 0, len(c.streams))
-	for id := range c.streams {
-		ids = append(ids, id)
-	}
-	cancels := make([]context.CancelFunc, 0, len(c.pending))
-	for _, p := range c.pending {
-		cancels = append(cancels, p.cancel)
-	}
-	c.mu.Unlock()
-	for _, cancel := range cancels {
-		cancel() // finishOpen observes the canceled ctx and releases the slot
-	}
-	for _, id := range ids {
-		c.closeStream(id, false)
-	}
-}
-
-func (c *conn) janitor(stop <-chan struct{}) {
-	interval := c.srv.cfg.StreamIdleTimeout / 4
-	if interval < 50*time.Millisecond {
-		interval = 50 * time.Millisecond
-	}
-	t := time.NewTicker(interval)
-	defer t.Stop()
-	for {
-		select {
-		case <-stop:
-			return
-		case <-c.ctx.Done():
-			return
-		case <-t.C:
-			cutoff := time.Now().Add(-c.srv.cfg.StreamIdleTimeout).UnixNano()
-			c.mu.Lock()
-			var ids []uint32
-			for id, st := range c.streams {
-				if st.last.Load() < cutoff {
-					ids = append(ids, id)
+	stop := make(chan struct{})
+	defer close(stop)
+	if idle > 0 {
+		interval := idle / 4
+		if interval < 50*time.Millisecond {
+			interval = 50 * time.Millisecond
+		}
+		go func() {
+			t := time.NewTicker(interval)
+			defer t.Stop()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-t.C:
+					if time.Since(time.Unix(0, last.Load())) > idle {
+						closeBoth()
+						return
+					}
 				}
 			}
-			c.mu.Unlock()
-			for _, id := range ids {
-				c.closeStream(id, true)
-			}
-		}
+		}()
 	}
+	wg.Wait()
+	return received.Load(), sent.Load()
 }
 
 // parseTarget accepts exactly tcp:host:port or udp:host:port so the audit

@@ -1,0 +1,280 @@
+- id: k8s-escape-privileged
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only escape posture check for pod {pod} in namespace {namespace}: reads the pod spec and reports privileged containers only. The privileged escape workload is printed as a plan with its inverse and recorded state_change=not-executed; the recipe never creates a pod."
+  noise: 1
+  entry: low-priv-creds
+  produces: [foothold]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [namespace, pod]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-privileged missing=kubectl"; exit 0; }
+          command -v python3 >/dev/null 2>&1 || { echo "skip=k8s-escape-privileged missing=python3"; exit 0; }
+          umask 077
+          d=$(mktemp -d /tmp/forge-k8s-escape-{task_id}.XXXXXX) || exit 1
+          trap 'rm -rf "$d"' EXIT
+          timeout 20 kubectl --request-timeout=15s --namespace "{namespace}" get pod "{pod}" -o json >"$d/pod.json" 2>/dev/null || { echo "pod_manifest=unavailable"; exit 0; }
+          python3 - "$d/pod.json" <<'PY'
+          import json, sys
+          try:
+              doc = json.load(open(sys.argv[1]))
+          except Exception:
+              print("pod_manifest=malformed"); raise SystemExit(0)
+          spec = doc.get("spec") or {}
+          for c in spec.get("containers") or []:
+              sc = c.get("securityContext") or {}
+              if sc.get("privileged"):
+                  print("privileged_container=%s" % c.get("name", ""))
+          PY
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-privileged missing=kubectl"; exit 0; }
+          echo "escape_vector=privileged"
+          echo "planned_cmd=kubectl --namespace {namespace} apply -f <privileged-pod.yaml>"
+          echo "inverse=kubectl --namespace {namespace} delete pod forge-escape-privileged --ignore-not-found"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 5
+      continue_on_error: false
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to run the privileged escape workload against pod {pod} in {namespace}. Creating the pod changes cluster state; record the plan, its inverse and the observable effect first, then hand off.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-escape-hostpath
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only hostPath escape posture check for pod {pod} in namespace {namespace}: lists hostPath volume paths only. The hostPath escape workload is printed as a plan with its inverse and recorded state_change=not-executed; no pod is created."
+  noise: 1
+  entry: low-priv-creds
+  produces: [foothold]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [namespace, pod]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-hostpath missing=kubectl"; exit 0; }
+          command -v python3 >/dev/null 2>&1 || { echo "skip=k8s-escape-hostpath missing=python3"; exit 0; }
+          umask 077
+          d=$(mktemp -d /tmp/forge-k8s-escape-{task_id}.XXXXXX) || exit 1
+          trap 'rm -rf "$d"' EXIT
+          timeout 20 kubectl --request-timeout=15s --namespace "{namespace}" get pod "{pod}" -o json >"$d/pod.json" 2>/dev/null || { echo "pod_manifest=unavailable"; exit 0; }
+          python3 - "$d/pod.json" <<'PY'
+          import json, sys
+          try:
+              doc = json.load(open(sys.argv[1]))
+          except Exception:
+              print("pod_manifest=malformed"); raise SystemExit(0)
+          spec = doc.get("spec") or {}
+          for v in spec.get("volumes") or []:
+              path = (v.get("hostPath") or {}).get("path")
+              if path:
+                  print("host_path=%s" % path)
+          PY
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-hostpath missing=kubectl"; exit 0; }
+          echo "escape_vector=hostpath"
+          echo "planned_cmd=kubectl --namespace {namespace} apply -f <hostpath-pod.yaml>"
+          echo "inverse=kubectl --namespace {namespace} delete pod forge-escape-hostpath --ignore-not-found"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 5
+      continue_on_error: false
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to mount a declared hostPath into the escape workload for {pod} in {namespace}. Creating the pod changes cluster state; record the plan, its inverse and the host path first.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-escape-hostpid
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only hostPID/hostNetwork escape posture check for pod {pod} in namespace {namespace}: reports both spec flags only. The escape workload is printed as a plan with its inverse and recorded state_change=not-executed; no pod is created."
+  noise: 1
+  entry: low-priv-creds
+  produces: [foothold]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [namespace, pod]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-hostpid missing=kubectl"; exit 0; }
+          command -v python3 >/dev/null 2>&1 || { echo "skip=k8s-escape-hostpid missing=python3"; exit 0; }
+          umask 077
+          d=$(mktemp -d /tmp/forge-k8s-escape-{task_id}.XXXXXX) || exit 1
+          trap 'rm -rf "$d"' EXIT
+          timeout 20 kubectl --request-timeout=15s --namespace "{namespace}" get pod "{pod}" -o json >"$d/pod.json" 2>/dev/null || { echo "pod_manifest=unavailable"; exit 0; }
+          python3 - "$d/pod.json" <<'PY'
+          import json, sys
+          try:
+              doc = json.load(open(sys.argv[1]))
+          except Exception:
+              print("pod_manifest=malformed"); raise SystemExit(0)
+          spec = doc.get("spec") or {}
+          print("host_pid=%s" % str(bool(spec.get("hostPID"))).lower())
+          print("host_network=%s" % str(bool(spec.get("hostNetwork"))).lower())
+          PY
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-hostpid missing=kubectl"; exit 0; }
+          echo "escape_vector=hostpid-hostnetwork"
+          echo "planned_cmd=kubectl --namespace {namespace} apply -f <hostpid-pod.yaml>"
+          echo "inverse=kubectl --namespace {namespace} delete pod forge-escape-hostpid --ignore-not-found"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 5
+      continue_on_error: false
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to run the hostPID/hostNetwork escape workload for {pod} in {namespace}. Creating the pod changes cluster state; record the plan, its inverse and the observed flags first.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-escape-capsysadmin
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only capability posture check for pod {pod} in namespace {namespace}: lists added Linux capabilities, highlighting CAP_SYS_ADMIN. The escape workload is printed as a plan with its inverse and recorded state_change=not-executed; no pod is created."
+  noise: 1
+  entry: low-priv-creds
+  produces: [foothold]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [namespace, pod]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-capsysadmin missing=kubectl"; exit 0; }
+          command -v python3 >/dev/null 2>&1 || { echo "skip=k8s-escape-capsysadmin missing=python3"; exit 0; }
+          umask 077
+          d=$(mktemp -d /tmp/forge-k8s-escape-{task_id}.XXXXXX) || exit 1
+          trap 'rm -rf "$d"' EXIT
+          timeout 20 kubectl --request-timeout=15s --namespace "{namespace}" get pod "{pod}" -o json >"$d/pod.json" 2>/dev/null || { echo "pod_manifest=unavailable"; exit 0; }
+          python3 - "$d/pod.json" <<'PY'
+          import json, sys
+          try:
+              doc = json.load(open(sys.argv[1]))
+          except Exception:
+              print("pod_manifest=malformed"); raise SystemExit(0)
+          spec = doc.get("spec") or {}
+          for c in spec.get("containers") or []:
+              caps = ((c.get("securityContext") or {}).get("capabilities") or {}).get("add") or []
+              for cap in caps:
+                  print("cap_add=%s" % cap)
+          PY
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-capsysadmin missing=kubectl"; exit 0; }
+          echo "escape_vector=cap_sys_admin"
+          echo "planned_cmd=kubectl --namespace {namespace} apply -f <capsysadmin-pod.yaml>"
+          echo "inverse=kubectl --namespace {namespace} delete pod forge-escape-capsysadmin --ignore-not-found"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 5
+      continue_on_error: false
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to run the CAP_SYS_ADMIN escape workload for {pod} in {namespace}. Creating the pod changes cluster state; record the plan, its inverse and the observed capability set first.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false
+
+- id: k8s-escape-docker-socket
+  match:
+    asset_type: [ip, service]
+    prior_state: [target-authorization-confirmed]
+  notes: "Read-only docker-socket posture check for pod {pod} in namespace {namespace}: reports whether a hostPath mounts /var/run/docker.sock or /run/docker.sock. The escape workload is printed as a plan with its inverse and recorded state_change=not-executed; no pod is created."
+  noise: 1
+  entry: low-priv-creds
+  produces: [foothold]
+  reversible: true
+  preconditions: [target-authorization-confirmed]
+  vars: [namespace, pod]
+  steps:
+    - tool: bash
+      transport: proxy
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-docker-socket missing=kubectl"; exit 0; }
+          command -v python3 >/dev/null 2>&1 || { echo "skip=k8s-escape-docker-socket missing=python3"; exit 0; }
+          umask 077
+          d=$(mktemp -d /tmp/forge-k8s-escape-{task_id}.XXXXXX) || exit 1
+          trap 'rm -rf "$d"' EXIT
+          timeout 20 kubectl --request-timeout=15s --namespace "{namespace}" get pod "{pod}" -o json >"$d/pod.json" 2>/dev/null || { echo "pod_manifest=unavailable"; exit 0; }
+          python3 - "$d/pod.json" <<'PY'
+          import json, sys
+          try:
+              doc = json.load(open(sys.argv[1]))
+          except Exception:
+              print("pod_manifest=malformed"); raise SystemExit(0)
+          spec = doc.get("spec") or {}
+          found = False
+          for v in spec.get("volumes") or []:
+              path = (v.get("hostPath") or {}).get("path")
+              if path in ("/var/run/docker.sock", "/run/docker.sock"):
+                  found = True
+                  print("docker_socket_path=%s" % path)
+          print("docker_socket_mount=%s" % ("yes" if found else "no"))
+          PY
+      needs_llm: false
+      timeout_seconds: 45
+      continue_on_error: true
+    - tool: bash
+      params:
+        command: |
+          command -v kubectl >/dev/null 2>&1 || { echo "skip=k8s-escape-docker-socket missing=kubectl"; exit 0; }
+          echo "escape_vector=docker-socket"
+          echo "planned_cmd=kubectl --namespace {namespace} apply -f <docker-socket-pod.yaml>"
+          echo "inverse=kubectl --namespace {namespace} delete pod forge-escape-docker-socket --ignore-not-found"
+          echo "state_change=not-executed requires-planner-handoff"
+      needs_llm: false
+      timeout_seconds: 5
+      continue_on_error: false
+    - tool: bash
+      params:
+        handoff: planner
+        objective: 'Decide whether to run the docker-socket escape workload for {pod} in {namespace}. Creating the pod changes cluster state and can control the host container runtime; record the plan, its inverse and the mount path first.'
+      needs_llm: true
+      timeout_seconds: 1
+      continue_on_error: false

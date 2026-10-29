@@ -46,3 +46,29 @@ func TestTunnelRouteRequiresAuth(t *testing.T) {
 		t.Fatalf("authenticated disabled tunnel = %d, want 404 without upgrade", got)
 	}
 }
+
+// TestTunnelRouteRejectsUnauthenticatedEnabled proves the JWT gate runs before
+// the chisel handshake: an unauthenticated request never reaches the tunnel
+// handler even when the tunnel is enabled.
+func TestTunnelRouteRejectsUnauthenticatedEnabled(t *testing.T) {
+	s := &Server{jwtKey: []byte(strings.Repeat("t", 32))}
+	cfg := tunnel.DefaultConfig()
+	cfg.Enabled = true
+	h := s.requireAuth(tunnel.New(cfg, nil))
+
+	r := httptest.NewRequest(http.MethodGet, "/api/tunnel/ws", nil)
+	r.Header.Set("Upgrade", "websocket")
+	r.Header.Set("Connection", "Upgrade")
+	r.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+	r.Header.Set("Sec-WebSocket-Version", "13")
+	r.Header.Set("Sec-WebSocket-Protocol", "chisel-v3")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated enabled tunnel = %d, want 401 before any upgrade", rec.Code)
+	}
+	if rec.Code == http.StatusSwitchingProtocols {
+		t.Fatal("unauthenticated request upgraded the chisel transport")
+	}
+}

@@ -1,0 +1,68 @@
+id: azure-storage-data-access
+match:
+  asset_type:
+    - service
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-provider
+vars:
+  - azure_storage_account
+  - azure_container
+  - allow_destructive_data_ops
+notes: "Reads storage-account key count and mints an account SAS for {azure_storage_account} without printing either value, then optionally flips container {azure_container} to anonymous blob read. The public-access write is gated by allow_destructive_data_ops (default false): with the gate off the step prints data_ops=gated and exits 0 without running the provider command. No LLM calls."
+noise: 3
+entry: low-priv-creds
+produces:
+  - data
+reversible: true
+preconditions:
+  - valid-credential
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        keys=$(az storage account keys list --account-name {azure_storage_account} --query 'length(@)' -o tsv 2>/dev/null)
+        if [ -n "$keys" ]; then
+          echo "storage_account_keys=$keys"
+        else
+          echo "storage_account_keys=denied"
+        fi
+        unset keys
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        set +e
+        expiry=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%MZ 2>/dev/null)
+        sas=$(az storage account generate-sas --account-name {azure_storage_account} --services b --resource-types sco --permissions rl --expiry "$expiry" -o tsv 2>/dev/null)
+        if [ -n "$sas" ]; then
+          echo "account_sas=minted"
+        else
+          echo "account_sas=denied"
+        fi
+        unset sas expiry
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        gate="{allow_destructive_data_ops}"
+        if [ "$gate" != "true" ]; then
+          echo "data_ops=gated allow_destructive_data_ops=$gate step=blob-public-access"
+          exit 0
+        fi
+        if az storage container set-permission --name {azure_container} --account-name {azure_storage_account} --public-access blob --auth-mode login -o none >/dev/null 2>&1; then
+          echo "blob_public_access=enabled container={azure_container}"
+        else
+          echo "blob_public_access=denied container={azure_container}"
+        fi
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
