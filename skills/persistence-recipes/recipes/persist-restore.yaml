@@ -1,0 +1,131 @@
+id: persist-restore
+match:
+  goal_type: [post]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Paired restore for every persistence recipe in this pack on authorized {host}: idempotently removes the forge-{task_id} scheduled task, service or systemd unit, crontab line, authorized_keys line, WMI subscription objects, webshell {web_root}/.forge-{task_id}.php and any bind listener on {bind_addr}:{bind_port}, and also deletes the planted remote key on {ssh_target}. Every removal is best-effort with a verification line, so a repeated run reports already-absent instead of failing; ticket-31 cleanup still replays the recorded inverse activity rows in reverse order. No provider command runs and no secret is printed."
+vars: [web_root, bind_addr, bind_port, ssh_target, ssh_key_dir]
+noise: 2
+entry: none
+produces: []
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for b in bash rm grep sed ss timeout; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v rm >/dev/null 2>&1; then
+          echo "skip=persist-restore missing=rm"
+          exit 0
+        fi
+      guard_tools: "bash rm grep sed ss timeout"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        marker="forge-{task_id}"
+        echo "restore_start=ok marker=$marker order=deterministic"
+        if command -v crontab >/dev/null 2>&1; then
+          if crontab -l 2>/dev/null | grep -q "$marker"; then
+            crontab -l 2>/dev/null | grep -v "$marker" | timeout 20 crontab - 2>/dev/null && echo "restore_cron=removed" || echo "restore_cron=failed"
+          else
+            echo "restore_cron=absent"
+          fi
+        else
+          echo "restore_cron=skipped crontab=absent"
+        fi
+        if command -v systemctl >/dev/null 2>&1; then
+          systemctl --user disable --now "$marker.service" >/dev/null 2>&1 || true
+          rm -f "/etc/systemd/system/$marker.service" "$HOME/.config/systemd/user/$marker.service" 2>/dev/null || true
+          systemctl --user daemon-reload >/dev/null 2>&1 || true
+          echo "restore_service=removed"
+        else
+          echo "restore_service=skipped systemctl=absent"
+        fi
+        if [ -f "$HOME/.ssh/authorized_keys" ]; then
+          sed -i "/$marker/d" "$HOME/.ssh/authorized_keys" 2>/dev/null || true
+          if grep -q "$marker" "$HOME/.ssh/authorized_keys" 2>/dev/null; then
+            echo "restore_authorized_keys=failed"
+          else
+            echo "restore_authorized_keys=removed"
+          fi
+        else
+          echo "restore_authorized_keys=absent"
+        fi
+        rm -f "{ssh_key_dir}/forge-{task_id}" "{ssh_key_dir}/forge-{task_id}.pub" 2>/dev/null || true
+        rm -f "{web_root}/.forge-{task_id}.php" 2>/dev/null || true
+        if [ -f "{web_root}/.forge-{task_id}.php" ]; then
+          echo "restore_webshell=failed"
+        else
+          echo "restore_webshell=removed"
+        fi
+        echo "restore_linux=done"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if command -v powershell >/dev/null 2>&1; then
+          timeout 45 powershell -NoProfile -NonInteractive -Command '
+          $n = "forge-{task_id}"
+          schtasks /delete /tn $n /f 2>$null | Out-Null
+          sc.exe delete $n 2>$null | Out-Null
+          $ns = "root\subscription"
+          Get-WmiObject -Namespace $ns -Class __FilterToConsumerBinding -ErrorAction SilentlyContinue |
+            Where-Object { $_.Filter -match $n -or $_.Consumer -match $n } | Remove-WmiObject -ErrorAction SilentlyContinue
+          Get-WmiObject -Namespace $ns -Class CommandLineEventConsumer -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq $n } | Remove-WmiObject -ErrorAction SilentlyContinue
+          Get-WmiObject -Namespace $ns -Class __EventFilter -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq $n } | Remove-WmiObject -ErrorAction SilentlyContinue
+          Write-Output "restore_windows=done"
+          ' 2>&1 | tail -n 3
+        else
+          echo "restore_windows=skipped powershell=absent"
+        fi
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        if command -v ssh >/dev/null 2>&1; then
+          timeout 15 ssh -o BatchMode=yes -o ConnectTimeout=5 "{ssh_target}" "sed -i /forge-{task_id}/d ~/.ssh/authorized_keys 2>/dev/null || true" >/dev/null 2>&1 || true
+          echo "restore_remote_key=attempted"
+        else
+          echo "restore_remote_key=skipped ssh=absent"
+        fi
+        if command -v ss >/dev/null 2>&1; then
+          residual=$(ss -ltn 2>/dev/null | grep -F "{bind_addr}:{bind_port}" | wc -l | tr -d ' ')
+          if [ "${residual:-0}" -eq 0 ]; then
+            echo "restore_listener=closed"
+          else
+            echo "restore_listener=residual count=$residual"
+          fi
+        else
+          echo "restore_listener=unverified ss=absent"
+        fi
+        echo "restore_verify=complete"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: false

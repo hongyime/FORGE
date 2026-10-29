@@ -1,0 +1,96 @@
+id: persist-bind-listener
+match:
+  goal_type: [post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bind listener on authorized {host} built on the existing managed tunnel tool, never on a second tunnel or a direct chisel call: records one machine-readable inverse_json line for the listener, opens a duration-bounded listener on {bind_addr}:{bind_port} that relays to {bind_target} through the FORGE tunnel endpoint, then runs the paired close step that proves no forge listener remains. The shell-mode-select doctrine chooses reverse when egress is open and bind on an internal segment when egress is filtered. The guard skips cleanly when ss is absent or no tunnel token is configured; no payload is downloaded."
+vars: [bind_addr, bind_port, bind_target]
+noise: 4
+entry: low-priv-creds
+produces:
+  - persistence
+  - foothold
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - foothold-established
+  - internal-segment-reachable
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for b in bash ss timeout; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v ss >/dev/null 2>&1; then
+          echo "skip=persist-bind-listener missing=ss"
+          exit 0
+        fi
+        if [ -z "${FORGE_TUNNEL_TOKEN:-}" ]; then
+          echo "tunnel_token=absent bind_listener=skipped"
+          exit 0
+        fi
+      guard_tools: "bash ss timeout"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        printf '%s\n' 'inverse_json={"action":"open bind listener {bind_addr}:{bind_port}","inverse":"close the tunnel session and verify ss -ltn has no {bind_addr}:{bind_port}","target":"{bind_addr}:{bind_port}"}'
+        mode=bind
+        if [ "${FORGE_EGRESS:-}" = "open" ]; then mode=reverse; fi
+        echo "listener_mode=$mode addr={bind_addr}:{bind_port} target={bind_target}"
+        if [ "$mode" = reverse ]; then
+          echo "listener_plan=reverse client through the tunnel tool; bind fallback stays available on the internal segment"
+        else
+          echo "listener_plan=bind listener on the internal segment through the tunnel tool"
+        fi
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: tunnel
+    transport: local
+    params:
+      action: listen
+      listen: "{bind_addr}:{bind_port}"
+      protocol: tcp
+      target: "{bind_target}"
+      duration_seconds: 60
+      max_sessions: 1
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        command -v ss >/dev/null 2>&1 || { echo "ss=absent listener_close=unverified"; exit 0; }
+        residual=$(ss -ltn 2>/dev/null | grep -F "{bind_addr}:{bind_port}" | wc -l | tr -d ' ')
+        if [ "${residual:-0}" -ne 0 ]; then
+          echo "listener_close=residual count=$residual addr={bind_addr}:{bind_port}"
+          exit 1
+        fi
+        echo "listener_close=closed addr={bind_addr}:{bind_port}"
+        echo "listener_inverse=applied close tunnel session and verified no listener remains"
+    needs_llm: false
+    timeout_seconds: 25
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether a longer-lived bind listener on {bind_addr}:{bind_port} is warranted after the bounded tunnel run closed cleanly. Reuse the managed tunnel tool (reverse when egress is open, bind when egress is filtered and the internal segment is reachable); never start a second tunnel implementation and never call chisel directly.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

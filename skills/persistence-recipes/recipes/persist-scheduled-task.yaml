@@ -1,0 +1,80 @@
+id: persist-scheduled-task
+match:
+  goal_type: [post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Windows scheduled-task persistence on authorized {host}: creates the task forge-{task_id} running {task_command} at logon under SYSTEM, prints one machine-readable inverse_json record that deletes exactly that task, then verifies the task exists. The durable keep-or-restore decision stays with the planner; persist-restore and the ticket-31 cleanup pass replay the recorded inverse. The guard skips cleanly when no scheduler binary is present, output is masked, and nothing is downloaded."
+vars: [task_command]
+noise: 4
+entry: low-priv-creds
+produces:
+  - persistence
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - code-exec
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for b in bash schtasks powershell timeout; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v schtasks >/dev/null 2>&1 && ! command -v powershell >/dev/null 2>&1; then
+          echo "skip=persist-scheduled-task missing=schtasks,powershell"
+          exit 0
+        fi
+      guard_tools: "bash schtasks powershell timeout"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        mask_secret() {
+          sed -E 's/([0-9A-Fa-f]{32,64})/***masked***/g; s/([Pp]assword[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1***masked***/g'
+        }
+        name="forge-{task_id}"
+        printf '%s\n' 'inverse_json={"action":"schtasks /create /tn forge-{task_id}","inverse":"schtasks /delete /tn forge-{task_id} /f","target":"forge-{task_id}"}'
+        if command -v schtasks >/dev/null 2>&1; then
+          out=$(timeout 30 schtasks /create /tn "$name" /tr "{task_command}" /sc onlogon /ru SYSTEM /f 2>&1)
+          printf '%s\n' "$out" | mask_secret | head -n 5
+          echo "scheduled_task=created name=$name"
+        else
+          echo "schtasks=absent scheduled_task=skipped"
+        fi
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        name="forge-{task_id}"
+        if command -v schtasks >/dev/null 2>&1 && timeout 20 schtasks /query /tn "$name" >/dev/null 2>&1; then
+          echo "scheduled_task_verify=active name=$name"
+        else
+          echo "scheduled_task_verify=absent name=$name"
+        fi
+        echo "scheduled_task_inverse=ready schtasks /delete /tn $name /f"
+    needs_llm: false
+    timeout_seconds: 25
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether the forge-{task_id} scheduled task on {host} stays for the engagement or is restored now. Keep the recorded inverse (schtasks /delete /tn forge-{task_id} /f) as the cleanup pair, never widen the task name beyond the task marker, and prefer removing it when durable access is not required.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

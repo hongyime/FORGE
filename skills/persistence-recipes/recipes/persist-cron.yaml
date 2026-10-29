@@ -1,0 +1,83 @@
+id: persist-cron
+match:
+  goal_type: [post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "User-cron persistence on authorized {host}: appends one crontab line marked forge-{task_id} that runs {cron_command}, prints a machine-readable inverse_json record that removes only that marker line, and verifies the entry. persist-restore and ticket-31 cleanup replay the inverse. The guard skips cleanly when crontab is absent, existing crontab content is masked, and no file is downloaded."
+vars: [cron_command]
+noise: 3
+entry: low-priv-creds
+produces:
+  - persistence
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - code-exec
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for b in bash crontab grep sed timeout; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v crontab >/dev/null 2>&1; then
+          echo "skip=persist-cron missing=crontab"
+          exit 0
+        fi
+      guard_tools: "bash crontab grep sed timeout"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        mask_secret() {
+          sed -E 's/([0-9A-Fa-f]{32,64})/***masked***/g; s/([Pp]assword[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1***masked***/g'
+        }
+        command -v crontab >/dev/null 2>&1 || { echo "crontab=absent cron=skipped"; exit 0; }
+        marker="forge-{task_id}"
+        printf '%s\n' 'inverse_json={"action":"append cron line forge-{task_id}","inverse":"crontab -l | grep -v forge-{task_id} | crontab -","target":"crontab:forge-{task_id}"}'
+        if crontab -l 2>/dev/null | grep -q "$marker"; then
+          echo "cron=present marker=$marker"
+          exit 0
+        fi
+        if (crontab -l 2>/dev/null; echo "*/30 * * * * {cron_command} # $marker") | timeout 20 crontab - 2>&1 | mask_secret | head -n 3; then
+          echo "cron=created marker=$marker"
+        else
+          echo "cron=create_failed marker=$marker"
+        fi
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 40
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        marker="forge-{task_id}"
+        if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -q "$marker"; then
+          echo "cron_verify=active marker=$marker"
+        else
+          echo "cron_verify=absent marker=$marker"
+        fi
+        echo "cron_inverse=ready crontab -l | grep -v $marker | crontab -"
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether the forge-{task_id} cron entry on {host} stays or is restored now. The recorded inverse removes exactly that marker line; never edit unrelated crontab entries, and prefer restoring when the same command can run through the foothold.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

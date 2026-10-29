@@ -1,0 +1,80 @@
+id: persist-ssh-key
+match:
+  goal_type: [post]
+  asset_type: [host, ip, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Foothold SSH-key persistence on authorized {host}: generates a task-scoped ed25519 key under the 0700 {ssh_key_dir} and appends only its public half to the local ~/.ssh/authorized_keys with the forge-{task_id} marker, printing the key fingerprint instead of any key material. One machine-readable inverse_json record removes exactly that marker line. persist-restore and ticket-31 cleanup replay the inverse. The guard skips cleanly when ssh-keygen is absent and output is masked."
+vars: [ssh_key_dir]
+noise: 3
+entry: low-priv-creds
+produces:
+  - persistence
+reversible: true
+preconditions:
+  - target-authorization-confirmed
+  - file-write
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for b in bash ssh-keygen grep sed timeout; do
+          if command -v "$b" >/dev/null 2>&1; then
+            echo "tool_$b=present"
+          else
+            echo "tool_$b=absent"
+          fi
+        done
+        if ! command -v ssh-keygen >/dev/null 2>&1; then
+          echo "skip=persist-ssh-key missing=ssh-keygen"
+          exit 0
+        fi
+      guard_tools: "bash ssh-keygen grep sed timeout"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        mask_secret() {
+          sed -E 's/([0-9A-Fa-f]{32,64})/***masked***/g; s/([Pp]assword[[:space:]]*[:=][[:space:]]*)[^[:space:]]+/\1***masked***/g'
+        }
+        command -v ssh-keygen >/dev/null 2>&1 || { echo "ssh-keygen=absent ssh_key=skipped"; exit 0; }
+        umask 077
+        mkdir -p "{ssh_key_dir}" 2>/dev/null || true
+        key="{ssh_key_dir}/forge-{task_id}"
+        if [ ! -f "$key" ] && ! timeout 15 ssh-keygen -q -t ed25519 -N '' -C "forge-{task_id}" -f "$key" >/dev/null 2>&1; then
+          echo "ssh_keygen=failed ssh_key=skipped"
+          exit 0
+        fi
+        fp=$(timeout 10 ssh-keygen -lf "$key.pub" 2>/dev/null | awk '{print $2}')
+        printf '%s\n' 'inverse_json={"action":"append forge-{task_id} public key to ~/.ssh/authorized_keys","inverse":"sed -i /forge-{task_id}/d ~/.ssh/authorized_keys","target":"~/.ssh/authorized_keys"}'
+        pub=$(cat "$key.pub" 2>/dev/null)
+        timeout 10 bash -c 'umask 077; mkdir -p "$HOME/.ssh"; touch "$HOME/.ssh/authorized_keys"; grep -q "forge-{task_id}" "$HOME/.ssh/authorized_keys" || printf "%s\n" "$1" >> "$HOME/.ssh/authorized_keys"' _ "$pub" 2>&1 | mask_secret | head -n 5
+        echo "ssh_key_plant=fingerprint=${fp:-unknown} comment=forge-{task_id}"
+      max_attempts: 1
+      delay_seconds: 1
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        count=$(grep -c 'forge-{task_id}' "$HOME/.ssh/authorized_keys" 2>/dev/null | tr -dc '0-9')
+        echo "ssh_key_verify=${count:-0}"
+        echo "ssh_key_inverse=ready sed -i /forge-{task_id}/d ~/.ssh/authorized_keys"
+    needs_llm: false
+    timeout_seconds: 15
+    continue_on_error: false
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether the forge-{task_id} key in ~/.ssh/authorized_keys on {host} stays or is restored now. Keep the private half inside {ssh_key_dir} and out of context; the recorded inverse removes only the marker line so operator keys are never touched.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

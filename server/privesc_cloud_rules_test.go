@@ -177,13 +177,29 @@ func TestCloudIdentityPrivescFires(t *testing.T) {
 	}
 }
 
+// privescCloudFired returns every cloud identity-privesc rule that scores
+// against st. A negative test must not pass just because a higher-priority rule
+// happened to win Match, so it inspects the whole set instead of the winner.
+func privescCloudFired(set *rules.Set, st rules.State) []string {
+	var fired []string
+	for _, r := range set.Rules() {
+		if !strings.HasPrefix(r.ID, "privesc-cloud-") {
+			continue
+		}
+		if _, ok := r.Score(st); ok {
+			fired = append(fired, r.ID)
+		}
+	}
+	return fired
+}
+
 // TestCloudIdentityPrivescRequiresFact proves no escalation rule fires from
 // authorization alone.
 func TestCloudIdentityPrivescRequiresFact(t *testing.T) {
 	set := cloudPrivescRuleSet(t)
 	st := ruleStateWithFacts("privilege escalation in the authorized cloud account", nil, true, false, nil)
-	if r, ok := set.Match(st); ok && strings.HasPrefix(r.ID, "privesc-cloud-") {
-		t.Fatalf("rule %q fired without a cloud permission fact", r.ID)
+	if fired := privescCloudFired(set, st); len(fired) != 0 {
+		t.Fatalf("rules fired without a cloud permission fact: %v", fired)
 	}
 }
 
@@ -194,10 +210,29 @@ func TestCloudIdentityPrivescRequiresAuthorization(t *testing.T) {
 	for _, tc := range cloudPrivescCases() {
 		t.Run(tc.provider+"/"+tc.name, func(t *testing.T) {
 			st := ruleStateWithFacts("privilege escalation in the authorized cloud account", nil, false, false, cloudPrivescNodes(tc.facts))
-			if r, ok := set.Match(st); ok && strings.HasPrefix(r.ID, "privesc-cloud-") {
-				t.Fatalf("rule %q fired without authorization", r.ID)
+			if fired := privescCloudFired(set, st); len(fired) != 0 {
+				t.Fatalf("rules fired without authorization: %v", fired)
 			}
 		})
+	}
+}
+
+// TestCloudIdentityPrivescProviderIsolation proves one provider's permission
+// facts never select another provider's escalation rule, so the derived token
+// cannot cross the AWS/GCP/Azure/K8s classification boundary.
+func TestCloudIdentityPrivescProviderIsolation(t *testing.T) {
+	set := cloudPrivescRuleSet(t)
+	cases := cloudPrivescCases()
+	for _, tc := range cases {
+		for _, other := range cases {
+			if other.provider == tc.provider {
+				continue
+			}
+			st := ruleStateWithFacts("privilege escalation in the authorized cloud account", nil, true, false, cloudPrivescNodes(other.facts))
+			if _, hit := ruleByID(t, set, tc.ruleID).Score(st); hit {
+				t.Fatalf("rule %s fired on %s facts %v", tc.ruleID, other.provider, other.facts)
+			}
+		}
 	}
 }
 

@@ -12,13 +12,7 @@ import (
 // selector, so the rule can require prior_state: target-authorization-confirmed
 // (the matcher has one prior_state predicate and no conjunction) while still
 // selecting exactly one provider.
-const (
-	priorCloudProvider      = "cloud-provider"
-	priorCloudProviderAWS   = "cloud-provider-aws"
-	priorCloudProviderGCP   = "cloud-provider-gcp"
-	priorCloudProviderAzure = "cloud-provider-azure"
-	priorCloudProviderK8s   = "cloud-provider-k8s"
-)
+const priorCloudProvider = "cloud-provider"
 
 // cloudProviderPriorState adds the provider tokens derived from the task's
 // recorded cloud evidence: provider fields and capability/DNS kinds on facts,
@@ -181,10 +175,9 @@ func addCloudProvidersFromHost(raw string, add func(string)) {
 	if host == "" {
 		return
 	}
-	if host == "kubernetes" || host == "k8s" || strings.Contains(host, "kubernetes") ||
-		strings.Contains(host, "kubernetes-dashboard") ||
+	if host == "k8s" || strings.HasPrefix(host, "kube") ||
 		strings.Contains(host, ".k8s.") || strings.Contains(host, ".kube.") ||
-		strings.Contains(host, ".kubelet.") || strings.HasPrefix(host, "kubelet") {
+		strings.Contains(host, ".kubernetes.") || strings.Contains(host, ".kubelet.") {
 		add("k8s")
 	}
 	switch {
