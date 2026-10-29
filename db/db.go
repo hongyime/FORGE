@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"forge/config"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx database/sql driver ("pgx")
 )
@@ -123,11 +124,17 @@ func ensureDatabase(dsn string) error {
 	var exists bool
 	_ = admin.QueryRow(`SELECT true FROM pg_database WHERE datname=$1`, dbName).Scan(&exists)
 	if !exists {
-		if _, err := admin.Exec(`CREATE DATABASE "` + dbName + `"`); err != nil {
+		if _, err := admin.Exec(createDatabaseStmt(dbName)); err != nil {
 			return fmt.Errorf("create database %q: %w", dbName, err)
 		}
 	}
 	return nil
+}
+
+// createDatabaseStmt renders the CREATE DATABASE DDL with the name quoted as a
+// Postgres identifier, so a quote-bearing name cannot break or inject the DDL.
+func createDatabaseStmt(dbName string) string {
+	return "CREATE DATABASE " + pgx.Identifier{dbName}.Sanitize()
 }
 
 // Open connects, applies the schema (idempotent), and seeds builtin rows.
