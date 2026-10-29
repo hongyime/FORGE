@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"forge/agent"
 	"forge/db"
+	"forge/server/distributed"
 )
 
 func newAdmissionTestServer(m *Manager, available func(*Task) bool) *Server {
@@ -818,5 +820,144 @@ func TestPauseTaskToolUsesOrchestratorCancellationCause(t *testing.T) {
 	}
 	if code, _, _, ok := agent.AbortReason(execCtx); !ok || code != "paused_by_orchestrator" {
 		t.Fatalf("pause_task cancellation code=%q ok=%v, want paused_by_orchestrator", code, ok)
+	}
+}
+
+func newAdmissionTask(t *testing.T, m *Manager, desc string) int64 {
+	t.Helper()
+	task, err := m.CreateTask(desc, "owner claim", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
+	n, err := strconv.ParseInt(task.ID, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func taskOwner(t *testing.T, m *Manager, id int64) string {
+	t.Helper()
+	var owner string
+	if err := m.pg.QueryRow(`SELECT COALESCE(owner,'') FROM tasks WHERE id=$1`, id).Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	return owner
+}
+
+func TestConcurrentAdmissionHasExactlyOneWinner(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	id := newAdmissionTask(t, m, "concurrent admission")
+
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := range errs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			idStr := strconv.FormatInt(id, 10)
+			errs[i] = m.ApplyTaskAdmission(idStr, "created", "running", false, "", false)
+		}(i)
+	}
+	wg.Wait()
+	winners := 0
+	for _, aerr := range errs {
+		if aerr == nil {
+			winners++
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("admission winners = %d, want exactly 1 (errs=%v)", winners, errs)
+	}
+	if got := taskOwner(t, m, id); got != distributed.NodeToken() {
+		t.Fatalf("owner = %q, want %q", got, distributed.NodeToken())
+	}
+}
+
+func TestAdmissionLosesToForeignOwnerClaim(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	id := newAdmissionTask(t, m, "foreign owner claim")
+	if _, err := m.pg.Exec(`UPDATE tasks SET owner='other-node:7' WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	idStr := strconv.FormatInt(id, 10)
+	if err := m.ApplyTaskAdmission(idStr, "created", "running", false, "", false); err == nil {
+		t.Fatal("admission stole a task claimed by another node")
+	}
+	if got := taskOwner(t, m, id); got != "other-node:7" {
+		t.Fatalf("owner = %q, foreign claim was overwritten", got)
+	}
+}
+
+func TestAdmissionPauseReleasesOwner(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	id := newAdmissionTask(t, m, "pause release")
+	idStr := strconv.FormatInt(id, 10)
+	if err := m.ApplyTaskAdmission(idStr, "created", "running", false, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ApplyTaskPause(idStr); err != nil {
+		t.Fatal(err)
+	}
+	if got := taskOwner(t, m, id); got != "" {
+		t.Fatalf("owner after pause = %q, want released", got)
+	}
+}
+
+func TestAdmissionTerminalCommitReleasesOwner(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	id := newAdmissionTask(t, m, "terminal release")
+	idStr := strconv.FormatInt(id, 10)
+	if err := m.ApplyTaskAdmission(idStr, "created", "running", false, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetTaskStatus(idStr, "done"); err != nil {
+		t.Fatal(err)
+	}
+	if got := taskOwner(t, m, id); got != "" {
+		t.Fatalf("owner after terminal commit = %q, want released", got)
+	}
+}
+
+func TestAdmissionReaperResetReleasesDeadOwner(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	id := newAdmissionTask(t, m, "reaper release")
+	idStr := strconv.FormatInt(id, 10)
+	if err := m.ApplyTaskAdmission(idStr, "created", "running", false, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ResetTaskOwner(distributed.NodeToken()); err != nil {
+		t.Fatal(err)
+	}
+	if got := taskOwner(t, m, id); got != "" {
+		t.Fatalf("owner after reaper reset = %q, want released", got)
+	}
+	var queued bool
+	if err := m.pg.QueryRow(`SELECT queued FROM tasks WHERE id=$1`, id).Scan(&queued); err != nil {
+		t.Fatal(err)
+	}
+	if !queued {
+		t.Fatal("reaper reset left the task unqueued")
 	}
 }

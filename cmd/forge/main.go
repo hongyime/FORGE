@@ -130,6 +130,9 @@ func run() int {
 			})
 			coord.Executor = exec
 			worker.Executor = exec
+			coord.ResetOwner = func(_ context.Context, token string) error {
+				return mgr.ResetTaskOwner(token)
+			}
 			defer coord.Close()
 			defer worker.Close()
 

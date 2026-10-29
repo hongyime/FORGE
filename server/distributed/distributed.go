@@ -112,7 +112,10 @@ func (f ExecutorFunc) RunTask(ctx context.Context, job Job) error { return f(ctx
 type Coordinator struct {
 	Q        Queue
 	Executor Executor
-	token    string
+	// ResetOwner releases the database admission claims held by a dead worker
+	// token. It runs before the worker's inflight jobs are re-delivered.
+	ResetOwner func(ctx context.Context, token string) error
+	token      string
 }
 
 // Worker claims and runs jobs.
@@ -332,6 +335,11 @@ func (c *Coordinator) reapOnce(ctx context.Context) error {
 			return gerr
 		} else if alive {
 			continue
+		}
+		if c.ResetOwner != nil {
+			if rerr := c.ResetOwner(ctx, token); rerr != nil {
+				return rerr
+			}
 		}
 		for i := 0; i < 1000; i++ {
 			value, ok, rerr := c.Q.RPopLPush(ctx, inflightPrefix+token, TaskQueueKey)
@@ -597,13 +605,18 @@ func release(ctx context.Context, q Queue, key, owner string) {
 	}
 }
 
-func leaseToken() string {
+// NodeToken is the process-wide worker identity (hostname:pid). Task admission
+// uses the same value as its owner claim so the reaper can release the rows a
+// crashed node left behind.
+func NodeToken() string {
 	host, err := os.Hostname()
 	if err != nil || host == "" {
 		host = "forge"
 	}
 	return fmt.Sprintf("%s:%d", host, os.Getpid())
 }
+
+func leaseToken() string { return NodeToken() }
 
 // sleep waits for d or cancellation, reporting false when ctx is done.
 func sleep(ctx context.Context, d time.Duration) bool {

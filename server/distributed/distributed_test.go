@@ -598,3 +598,25 @@ func TestCoordinatorWithoutExecutorErrors(t *testing.T) {
 		t.Fatal("expected missing executor error")
 	}
 }
+
+func TestReaperResetsDeadWorkerOwner(t *testing.T) {
+	q := newFakeQueue()
+	const dead = "host:9"
+	q.sets[WorkerSetKey] = map[string]bool{dead: true}
+	q.inflight[inflightPrefix+dead] = []string{"99:resume"}
+	var tokens []string
+	c := NewCoordinator(q, nil)
+	c.ResetOwner = func(_ context.Context, token string) error {
+		tokens = append(tokens, token)
+		return nil
+	}
+	if err := c.reapOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 1 || tokens[0] != dead {
+		t.Fatalf("owner resets = %#v, want [%s]", tokens, dead)
+	}
+	if q.remaining() != 1 {
+		t.Fatalf("recovered tasks = %#v", q.tasks)
+	}
+}

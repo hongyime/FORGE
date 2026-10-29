@@ -20,6 +20,7 @@ import (
 	"forge/guard"
 	"forge/intercept"
 	actool "forge/internal/norma/tool"
+	"forge/server/distributed"
 	"forge/traffic"
 )
 
@@ -383,6 +384,18 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	}
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
+	}
+	// A previous process on this host may have died holding admission claims.
+	// Clear them on boot, otherwise the owner CAS would block every resume.
+	// Only this host is cleared: a remote node's stale claims are released by
+	// the distributed reaper (its worker token carries its own hostname).
+	host, herr := os.Hostname()
+	if herr != nil || host == "" {
+		host = "forge"
+	}
+	if _, err := pg.Exec(`UPDATE tasks SET owner=NULL WHERE owner LIKE $1`, host+":%"); err != nil {
+		pg.Close()
+		return nil, fmt.Errorf("reset stale task owners: %w", err)
 	}
 	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg)}
 	if proxyAddr != "" {
@@ -1206,9 +1219,14 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 	    deadline_at=CASE
 	        WHEN $6='timeout' AND $2 NOT IN ('done','failed','timeout') THEN NULL
 	        ELSE deadline_at
+	    END,
+	    owner=CASE
+	        WHEN $3 THEN NULL
+	        WHEN $2 IN ('done','failed','timeout') THEN NULL
+	        ELSE $7
 	    END
-	WHERE id=$1 AND deleted_at IS NULL AND status=$6
-	RETURNING queued_at, queue_mode, completed_at, first_run_at, deadline_at`, n, status, queued, mode, preservePosition, expectedStatus).
+	WHERE id=$1 AND deleted_at IS NULL AND status=$6 AND (owner IS NULL OR owner=$7)
+	RETURNING queued_at, queue_mode, completed_at, first_run_at, deadline_at`, n, status, queued, mode, preservePosition, expectedStatus, distributed.NodeToken()).
 		Scan(&queuedAt, &committedMode, &completedAt, &firstRunAt, &deadlineAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("task %s lifecycle changed before admission (expected status %q)", id, expectedStatus)
@@ -1259,7 +1277,7 @@ func (m *Manager) ApplyTaskPause(id string) error {
 	}
 	var mode string
 	err = m.pg.QueryRow(`UPDATE tasks
-		SET paused=true, queued=false, queued_at=NULL
+		SET paused=true, queued=false, queued_at=NULL, owner=NULL
 		WHERE id=$1 AND deleted_at IS NULL AND paused=false
 		  AND status NOT IN ('done','failed','timeout')
 		RETURNING COALESCE(queue_mode,'')`, n).Scan(&mode)
@@ -1297,6 +1315,7 @@ func (m *Manager) EnqueueTask(id, mode string) error {
 	var committedMode string
 	err = m.pg.QueryRow(`UPDATE tasks
 		SET queued=true,
+		    owner=NULL,
 		    queued_at=CASE WHEN queued THEN COALESCE(queued_at, now()) ELSE now() END,
 		    queue_mode=CASE
 		        WHEN queue_mode='bootstrap' OR $2='bootstrap' THEN 'bootstrap'
@@ -1392,6 +1411,17 @@ func (m *Manager) StampTaskFirstRun(id string) (int64, error) {
 	}
 	m.mu.Unlock()
 	return dlUnix, nil
+}
+
+// ResetTaskOwner releases the non-terminal tasks a crashed worker claimed and
+// makes them runnable again.
+func (m *Manager) ResetTaskOwner(token string) error {
+	if token == "" {
+		return nil
+	}
+	_, err := m.pg.Exec(`UPDATE tasks SET owner=NULL, queued=true
+WHERE owner=$1 AND status NOT IN ('done','failed','timeout')`, token)
+	return err
 }
 
 // SetTaskStatusGuarded sets a TERMINAL status only if the task isn't already terminal
