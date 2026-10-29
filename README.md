@@ -179,6 +179,22 @@ Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-ti
 }
 ```
 
+**Destructive data operations (`allow_destructive_data_ops`).** Exposing target data to the public is off by default. While the gate is off, the public snapshot share, public bucket ACL and RDS public endpoint helpers emit no command at all and return a typed refusal; the default is a verified no-op, not a config read with no effect. Set it to `true` only when the rules of engagement explicitly authorize publishing data.
+
+```json
+{
+  "allow_destructive_data_ops": false
+}
+```
+
+**Diminishing returns (`diminishing_returns_rounds`).** An optional planner stop condition: after N consecutive rounds with no new fact, finding or asset the run may stop on diminishing returns. Unset or `0` disables it, which is the default.
+
+```json
+{
+  "diminishing_returns_rounds": 0
+}
+```
+
 
 **IOC 图 CDN 排除：** IOC 图默认不展开 CDN / 共享托管节点（cloudflare、akamai、fastly、cloudfront、github.io、vercel、herokuapp、alicdn、qiniu 等），被排除的节点会作为 rejected pivot 记录并说明原因。若目标本身确实部署在这些平台上，用逗号分隔的域名白名单强制保留：`export FORGE_IOC_CDN_ALLOW=www.mysite.cloudflare.com,assets.example.github.io`（子域自动匹配）。
 

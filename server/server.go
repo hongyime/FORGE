@@ -368,6 +368,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedCloudEnum(); err != nil { // Phase 5 云枚举器(默认绑定 worker)
 			log.Printf("[cloud-enum] seed: %v", err)
 		}
+		if err := s.seedAWSCapabilityTool(); err != nil { // ticket 15 CloudFox/AWSPEAS permission map (worker-bound)
+			log.Printf("[aws-capabilities] seed: %v", err)
+		}
 		if err := s.seedCorpusSearchTool(); err != nil { // Wave6/T17 本地参考语料检索(默认绑定 worker)
 			log.Printf("[corpus-search] seed: %v", err)
 		}

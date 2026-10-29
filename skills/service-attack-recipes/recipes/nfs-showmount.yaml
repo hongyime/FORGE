@@ -1,0 +1,53 @@
+id: nfs-showmount
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Read-only NFS export enumeration on authorized {host}:{port}: showmount lists the exported paths from the target's rpcbind, and nmap nfs-showmount/nfs-ls confirms the service reachability with evidence from the NFS port. Both calls are time-bounded, missing tools skip cleanly, and the handoff decides whether a mount attempt is warranted."
+noise: 3
+entry: none
+produces: [data]
+reversible: true
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        missing=""
+        for t in showmount nmap; do
+          command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
+        done
+        if [ -n "$missing" ]; then echo "skip=nfs-showmount missing=${missing# }"; exit 0; fi
+        echo "guard=nfs-showmount tools=showmount,nmap"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v showmount >/dev/null 2>&1 || { echo "skip=nfs-showmount missing=showmount"; exit 0; }
+        timeout 30 showmount -e {host} 2>&1 | sed -n '1,40p' \
+          || echo "nfs_showmount=failed"
+    needs_llm: false
+    timeout_seconds: 45
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=nfs-showmount missing=nmap"; exit 0; }
+        timeout 90 nmap -Pn -p {port} --script nfs-showmount,nfs-ls \
+          --script-args nfs-ls.maxfiles=50 --script-timeout 45s {host} 2>&1 \
+          | sed -n '1,80p' || echo "nfs_script_probe=failed"
+    needs_llm: false
+    timeout_seconds: 110
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Using the NFS exports printed for {host}:{port}, decide whether a mount-based read test is in scope and record the export path it would touch. No mount was performed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

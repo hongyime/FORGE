@@ -421,8 +421,8 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	}
 	hidden := func(id int64) bool { _, c := covered[id]; return c && !hotAtRender[id] }
 	const openIntentsCap = 30
-	fr, _ := t.ts.Frontier(openIntentsCap) // priority DESC, id ASC —— 优先级最高的前 N 条；真实总数见 frontier_open
-	out["open_intents"] = compactIntents(fr, parentsOf, yieldsOf)
+	fr, _ := t.ts.Frontier(openIntentsCap) // noise ASC, priority DESC, id ASC — top N open intents; real total in frontier_open
+	out["open_intents"] = compactIntents(OrderIntents(fr), parentsOf, yieldsOf)
 	all, _ := t.ts.ListByKind(db.KindIntent, 300)
 	var running, recentDone []*db.Node
 	for _, n := range all {
@@ -1133,6 +1133,13 @@ func (t *ToolSet) addOneIntentWithMeta(it intentItem, extra map[string]any, orig
 	}
 	if origin == "" {
 		origin = "planner"
+	}
+	if _, labeled := payload["noise"]; !labeled && origin == "rule" {
+		if ruleID, _ := extra["rule_id"].(string); ruleID != "" {
+			if n, ok := resolveRuleNoise(ruleID); ok {
+				payload["noise"] = clampIntentNoise(n)
+			}
+		}
 	}
 	id, err := t.ts.AddIntent(payload, priority, anchors, origin)
 	if err != nil {

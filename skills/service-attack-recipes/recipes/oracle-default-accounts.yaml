@@ -1,0 +1,51 @@
+id: oracle-default-accounts
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded Oracle listener check on authorized {host}:1521. The guard step names every binary and each later step re-checks its own before use, so a missing odat skips cleanly instead of failing (odat is not part of the shipped image today, so the recipe normally prints a skip line and stops); nmap reads the TNS version and odat sidguesser enumerates service names with a fixed timeout. Default-account password guessing is a credential spray and is handed to the planner, which owns the SID, the attempt cap and the inverse record."
+vars: [host]
+noise: 4
+entry: low-priv-creds
+produces: [creds]
+reversible: false
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        missing=""
+        for t in nmap odat; do
+          command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
+        done
+        if [ -n "$missing" ]; then echo "skip=oracle-default-accounts missing=${missing# }"; exit 0; fi
+        echo "guard=oracle-default-accounts tools=nmap,odat"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=oracle-default-accounts missing=nmap"; exit 0; }
+        timeout 120 nmap -Pn -p 1521 -sV --version-light {host} 2>&1 | head -40
+    needs_llm: false
+    timeout_seconds: 150
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v odat >/dev/null 2>&1 || { echo "skip=oracle-default-accounts missing=odat"; exit 0; }
+        timeout 180 odat sidguesser -s {host} -p 1521 2>&1 | head -40
+    needs_llm: false
+    timeout_seconds: 210
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Use the TNS version and the discovered Oracle SID list for {host} to decide whether an approved default-account password guess (odat passwordguesser) is warranted. Cap attempts, honour the account lockout policy, keep recovered passwords out of context, and record the inverse of the planner-owned attempt before running it.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

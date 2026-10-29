@@ -446,6 +446,7 @@ func NewEngine(m *Manager) *Engine {
 			log.Printf("[rules] deterministic layer disabled: %v", err)
 		} else {
 			e.ruleSet = set
+			agent.SetRuleNoiseResolver(set.NoiseFor)
 			log.Printf("[rules] loaded %d deterministic rules from %s", set.Len(), dir)
 		}
 	}
@@ -453,7 +454,10 @@ func NewEngine(m *Manager) *Engine {
 }
 
 // SetRuleSet installs a loaded rule set (startup wiring and tests).
-func (e *Engine) SetRuleSet(set *rules.Set) { e.ruleSet = set }
+func (e *Engine) SetRuleSet(set *rules.Set) {
+	e.ruleSet = set
+	agent.SetRuleNoiseResolver(set.NoiseFor)
+}
 
 // registerWork records the cancel for the work currently running intentID.
 func (e *Engine) registerWork(intentID int64, cancel context.CancelCauseFunc) {

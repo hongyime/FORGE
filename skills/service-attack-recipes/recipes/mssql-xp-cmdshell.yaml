@@ -1,0 +1,51 @@
+id: mssql-xp-cmdshell
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded MSSQL assessment on authorized {host}:1433. The guard step names every binary and each later step re-checks its own before use, so a missing client skips cleanly instead of failing; nmap reads instance metadata, one empty-password sa login runs a single SELECT @@version through mssqlclient -no-pass, and the xp_cmdshell enable+execute path is handed to the planner because it is a persistent configuration change. The inverse (sp_configure xp_cmdshell 0 plus RECONFIGURE) must be recorded before it runs. No LLM call before the handoff and no password is ever printed."
+vars: [host]
+noise: 4
+entry: low-priv-creds
+produces: [foothold]
+reversible: false
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        missing=""
+        for t in nmap mssqlclient.py; do
+          command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
+        done
+        if [ -n "$missing" ]; then echo "skip=mssql-xp-cmdshell missing=${missing# }"; exit 0; fi
+        echo "guard=mssql-xp-cmdshell tools=nmap,mssqlclient.py"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=mssql-xp-cmdshell missing=nmap"; exit 0; }
+        timeout 120 nmap -Pn -p 1433 -sV --version-light --script ms-sql-info {host} 2>&1 | head -60
+    needs_llm: false
+    timeout_seconds: 150
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v mssqlclient.py >/dev/null 2>&1 || { echo "skip=mssql-xp-cmdshell missing=mssqlclient.py"; exit 0; }
+        timeout 60 mssqlclient.py -port 1433 -no-pass -command 'SELECT @@version' 'sa@{host}' 2>&1 | head -20
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide from the MSSQL metadata and the single empty-password sa probe on {host} whether an approved xp_cmdshell enable+execute is warranted. Enabling xp_cmdshell is persistent: record its inverse (sp_configure xp_cmdshell 0 plus RECONFIGURE) before running it, and never print credentials.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

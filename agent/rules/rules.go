@@ -175,6 +175,21 @@ func (s *Set) Len() int {
 	return len(s.rules)
 }
 
+// NoiseFor returns the noise label of the rule with this id. The second result
+// is false when the set is empty or the id is unknown, so the caller can fall
+// back to the default noise.
+func (s *Set) NoiseFor(id string) (int, bool) {
+	if s == nil {
+		return 0, false
+	}
+	for _, r := range s.rules {
+		if r.ID == id {
+			return r.Noise, true
+		}
+	}
+	return 0, false
+}
+
 // LoadDir loads every *.yaml / *.yml file in dir, validates each rule, rejects
 // duplicate ids, and returns the set in deterministic precedence order. Each
 // file must contain one rule mapping or a sequence of rule mappings.

@@ -57,6 +57,14 @@ type Config struct {
 	// equivalent provider actions). The zero value is false: cloud tamper
 	// recipes emit no command until an operator explicitly opts in.
 	AllowLogTampering *bool `json:"allow_log_tampering"`
+	// AllowDestructiveDataOps gates operations that expose data to the public
+	// (public snapshot share, public bucket ACL, RDS public endpoint). The zero
+	// value is false: while off these operations emit no command at all.
+	AllowDestructiveDataOps *bool `json:"allow_destructive_data_ops"`
+	// DiminishingReturnsRounds is the number of consecutive planner rounds with
+	// no new fact, finding or asset before the run may stop on diminishing
+	// returns. Unset/zero/negative disables the condition (the default).
+	DiminishingReturnsRounds int `json:"diminishing_returns_rounds"`
 }
 
 // SupportedLanguages lists the user-facing output languages forge-global can
@@ -193,6 +201,27 @@ const DefaultAllowLogTampering = false
 // or malformed config field resolves to false.
 func AllowLogTampering() bool {
 	return boolDefault(Load().AllowLogTampering, DefaultAllowLogTampering)
+}
+
+// DefaultAllowDestructiveDataOps is the out-of-box gate for operations that
+// publish data (public snapshot, public bucket ACL, RDS public endpoint). It is
+// false: exposing data to the public is destructive and never the default.
+const DefaultAllowDestructiveDataOps = false
+
+// AllowDestructiveDataOps reports whether public data-exposure operations are
+// enabled. An absent or malformed config field resolves to false.
+func AllowDestructiveDataOps() bool {
+	return boolDefault(Load().AllowDestructiveDataOps, DefaultAllowDestructiveDataOps)
+}
+
+// DiminishingReturnsRounds resolves the stale-round threshold for the
+// diminishing-returns stop condition. Unset, zero and negative disable it.
+func DiminishingReturnsRounds() int {
+	n := Load().DiminishingReturnsRounds
+	if n < 0 {
+		return 0
+	}
+	return n
 }
 
 // BehaviorThresholds resolves the operator-tunable human-emulation pacing

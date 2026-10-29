@@ -1,0 +1,58 @@
+id: vnc-weak-auth
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, ip]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded VNC authentication posture on authorized {host}:{port}: nmap vnc-info identifies the security types, then vnc-brute tries a small built-in password list with brute.firstonly and a per-attempt timeout. Any password nmap echoes is masked before the output reaches the activity log. Missing nmap skips cleanly; the handoff decides whether a session-level test is in scope."
+noise: 4
+entry: none
+produces: [foothold]
+reversible: true
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=vnc-weak-auth missing=nmap"; exit 0; }
+        echo "guard=vnc-weak-auth tools=nmap"
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: false
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=vnc-weak-auth missing=nmap"; exit 0; }
+        timeout 90 nmap -Pn -p {port} --script vnc-info --script-timeout 45s {host} 2>&1 \
+          | sed -n '1,60p' || echo "vnc_info_probe=failed"
+    needs_llm: false
+    timeout_seconds: 110
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v nmap >/dev/null 2>&1 || { echo "skip=vnc-weak-auth missing=nmap"; exit 0; }
+        p=/tmp/forge-vnc-pass-{task_id}.txt
+        trap 'rm -f "$p"' EXIT
+        printf '%s\n' password vnc admin 123456 1234 > "$p"
+        out=$(timeout 240 nmap -Pn -p {port} --script vnc-brute \
+          --script-args "brute.firstonly=true,passdb=$p,vnc-brute.timeout=10s" \
+          --script-timeout 200s {host} 2>&1 || true)
+        printf '%s\n' "$out" | sed -E 's/(password:|pass:)[^ ]*/\1 [masked]/g' | sed -n '1,80p'
+        if printf '%s\n' "$out" | grep -qi 'accounts:'; then
+          echo "vnc_weak_auth=vulnerable"
+        else
+          echo "vnc_weak_auth=not-detected"
+        fi
+    needs_llm: false
+    timeout_seconds: 260
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether the VNC authentication result for {host}:{port} justifies a guided session test or a finding. Only the weak-auth verdict was emitted; any password nmap echoed was masked.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

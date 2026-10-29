@@ -23,6 +23,7 @@ func (e *Engine) recordRecipeDecision(t *Task, rule rules.Rule, rec recipes.Reci
 		"step_count":      len(res.Steps),
 		"llm_calls":       0,
 		"match_score":     score,
+		"noise":           rec.Noise,
 	}
 	if res.Handoff {
 		meta["handoff"] = true
@@ -110,6 +111,9 @@ func recipeVars(t *Task, rule rules.Rule, assets []*db.Asset) map[string]any {
 			continue
 		}
 		vars[k] = v
+	}
+	if _, ok := vars["port"]; !ok && rule.Match.Port != "" {
+		vars["port"] = rule.Match.Port
 	}
 	for _, a := range assets {
 		if a == nil {

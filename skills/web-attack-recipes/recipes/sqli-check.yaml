@@ -1,0 +1,56 @@
+id: sqli-check
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, app, web, endpoint]
+  prior_state:
+    - target-authorization-confirmed
+notes: "SQL-injection check for the parameters already recorded on authorized {url}. The command refuses to run without a query string, keeps at most the first 2 recorded parameters, and runs sqlmap non-interactively with level 1, risk 1, one thread, a 10-second request timeout and no crawl/forms discovery. Only injectable-parameter and DBMS summary lines are printed; no dump is requested."
+steps:
+  - tool: bash
+    params:
+      command: |
+        for b in sqlmap; do
+          if command -v "$b" >/dev/null 2>&1; then echo "tool_$b=present"; else echo "tool_$b=absent"; fi
+        done
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+    transport: local
+  - tool: bash
+    params:
+      command: |
+        set -- '{url}'
+        url="$1"
+        if ! command -v sqlmap >/dev/null 2>&1; then
+          echo 'sqlmap_skipped=binary-absent'
+          exit 0
+        fi
+        base=$(printf '%s' "$url" | cut -d'?' -f1)
+        query=$(printf '%s' "$url" | cut -d'?' -f2-)
+        if [ "$query" = "$url" ] || [ -z "$query" ]; then
+          echo 'sqlmap_skipped=no-recorded-parameters'
+          exit 0
+        fi
+        capped=$(printf '%s' "$query" | tr '&' '\n' | head -n 2 | paste -sd '&' -)
+        echo "sqlmap_recorded_params=$(printf '%s\n' "$capped" | tr '&' '\n' | grep -c .)"
+        target="$base?$capped"
+        timeout 240 sqlmap -u "$target" --batch --smart --level 1 --risk 1 --threads 1 \
+          --timeout 10 --retries 0 --technique=BEU --output-dir "/tmp/forge-sqlmap-{task_id}" 2>&1 \
+          | grep -E 'Parameter|injectable|back-end DBMS|available databases' | head -n 40
+    needs_llm: false
+    timeout_seconds: 290
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Read the sqlmap parameter summary for {url}. Confirm a finding only when a recorded parameter is reported injectable, keep the request evidence, and do not request data dumps, OS shells or file writes without a new authorized objective.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
+    transport: local
+noise: 3
+entry: none
+produces: [data]
+reversible: false
+preconditions: [target-authorization-confirmed]
