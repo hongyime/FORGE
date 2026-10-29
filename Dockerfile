@@ -26,8 +26,9 @@
 
 FROM golang:bookworm@sha256:972b4110ba0f47539a975c31e52c64765e1ff19f2d74469ae4a595c6676e80a5 AS gotools
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
-RUN go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest \
-    && go install github.com/ffuf/ffuf/v2@latest
+# Scanner versions are pinned so the image is reproducible; bump them deliberately.
+RUN go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.1 \
+    && go install github.com/ffuf/ffuf/v2@v2.1.0
 
 FROM kalilinux/kali-rolling@sha256:4be87f78671419c13dcf4f207ead1cfc0de178ea281b3f69c0f49b69ba4e79b1
 ARG TARGETARCH
@@ -41,7 +42,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 # Playwright MCP/CLI and the Chromium runtime are preinstalled so the runtime never downloads them.
-RUN npm install -g @playwright/mcp@latest @playwright/cli@latest playwright@latest \
+# Versions pinned for reproducibility; browsers are installed explicitly below, so
+# install scripts are not needed. Bump them deliberately.
+RUN npm install -g --ignore-scripts \
+      @playwright/mcp@0.0.83 @playwright/cli@0.1.22 playwright@1.64.1 \
     && playwright-cli --help \
     && playwright install --with-deps chromium \
     && playwright-cli install-browser chrome-for-testing \
