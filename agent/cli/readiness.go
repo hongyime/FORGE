@@ -26,6 +26,7 @@ var cliConfigPaths = map[string][]string{
 	"agy":        {".gemini/antigravity-cli", ".antigravity-agent/cloud_accounts.db"},
 	"pi":         {".pi/agent"},
 	"copilot":    {".config/gh/hosts.yml"},
+	"kiro-cli":   {".kiro/settings"},
 }
 
 // cliConfigAppData covers Windows-only stores (APPDATA/LOCALAPPDATA).
@@ -42,6 +43,7 @@ var cliRemediation = map[string]string{
 	"agy":        "run: agy",
 	"copilot":    "run: gh auth login",
 	"pi":         "run: pi",
+	"kiro-cli":   "run: kiro-cli login",
 }
 
 var (

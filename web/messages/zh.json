@@ -2636,6 +2636,11 @@
       "configured": "已配置 · 所有目标流量经此代理出网",
       "notConfigured": "未配置 · 目标流量直连出网"
     },
+    "feed": {
+      "title": "自动目标输入",
+      "desc": "开启时（默认），FORGE 在启动时从 engagement 快照和 references 语料补充目标队列，发现的资产也会自动扩展 engagement。<br></br>关闭后目标列表冻结，不再接收新目标，当前队列也不再消费。下一个 feed 周期生效，无需重启。",
+      "label": "自动目标收集"
+    },
     "constraints": {
       "title": "操作约束注入",
       "desc": "开启后，把每个任务的<b>操作约束</b>（在任务总览「操作约束」里维护的 allow/deny 条目）拼进对应 Agent 的系统提示，用来框定探索边界（如「仅测当前端口」「禁止爆破」）。<br></br>可分别控制注入到 <b>规划者（planner）</b>与 <b>执行者（worker）</b> ；默认都开。切换即时生效（下一轮读取），无需重建 Agent。关闭后该 Agent 不再看到约束。",

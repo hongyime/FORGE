@@ -3449,6 +3449,7 @@ export const tools: Tool[] = [
 // ── Settings ─────────────────────────────────────────────────────────────────
 export const settings: Settings = {
   traffic_capture: true,
+  feed_enabled: true,
   agent_traffic_binding: false,
   llm_record: false,
   web_search_enabled: true,

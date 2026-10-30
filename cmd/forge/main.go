@@ -119,7 +119,6 @@ func run() int {
 		role = distributed.RoleStandalone
 	}
 	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir(), string(role))
-	go srv.AutoProvisionProviders()
 
 	// Optional distributed queue: standalone claims and reaps on one node,
 	// control enqueues and reaps, worker only claims.

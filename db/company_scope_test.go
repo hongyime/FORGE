@@ -331,17 +331,23 @@ func TestCompanyScopeAttribution(t *testing.T) {
 		d.Close()
 	})
 
-	uniq := startMax + 1
-	root := fmt.Sprintf("scopetest%d.com", uniq)
+	stamp := uint64(time.Now().UnixNano())
+	g1, g2, g3 := (stamp>>40)&0xffff, (stamp>>24)&0xffff, (stamp>>8)&0xffff
+	root := fmt.Sprintf("scopetest%d.com", stamp)
 	sub := "api." + root
-	ipIn := "198.51.100.9"
-	ipOut := "203.0.113.9"
-	outDomain := fmt.Sprintf("other%d.net", uniq)
+	network := fmt.Sprintf("fd00:%x:%x:%x::/64", g1, g2, g3)
+	ipIn := fmt.Sprintf("fd00:%x:%x:%x::9", g1, g2, g3)
+	ipOut := fmt.Sprintf("fd00:%x:%x:%x::9", g1, g2, (g3+1)&0xffff)
+	outDomain := fmt.Sprintf("other%d.net", stamp)
 
-	cid, _, err := cs.UpsertCompany(fmt.Sprintf("ScopeCo %d", uniq), "")
+	cid, _, err := cs.UpsertCompany(fmt.Sprintf("ScopeCo %d", stamp), "")
 	if err != nil {
 		t.Fatalf("UpsertCompany: %v", err)
 	}
+	// Scope rules are unique per company, so a reused dev DB retains every run's
+	// CIDR. Values above are unique per invocation; drop the company (and its
+	// cascading rules) so later runs cannot inherit this run's attribution.
+	t.Cleanup(func() { _ = cs.DeleteCompany(cid) })
 
 	// a pre-existing asset (inserted BEFORE any scope) — must be back-filled.
 	preID, err := as.UpsertSubdomain(UpsertSubdomainReq{Domain: sub})
@@ -354,7 +360,7 @@ func TestCompanyScopeAttribution(t *testing.T) {
 		t.Fatalf("pre-scope asset should be unattributed, got %v", *preCompanyID)
 	}
 
-	cs.AddScope(cid, []string{root, "198.51.100.0/24"}, "unit test")
+	cs.AddScope(cid, []string{root, network}, "unit test")
 
 	mustCid := func(id int64, want int64, label string) {
 		var cID *int64

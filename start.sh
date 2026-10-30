@@ -16,8 +16,15 @@ set -u
 
 cd "$(dirname "$0")" || exit 1
 
-BIN=./forge
-[ -x "$BIN" ] || { echo "[forge] executable not found: $BIN" >&2; exit 1; }
+BIN="${FORGE_BIN:-./forge}"
+if [ ! -f "$BIN" ] || [ ! -x "$BIN" ]; then
+	# build.sh writes dist/<arch>/forge; use it when the repo-root binary is absent
+	# (the root path can also be a directory, e.g. a Python package named forge).
+	arch="${FORGE_GOARCH:-$(go env GOARCH 2>/dev/null || true)}"
+	[ -n "$arch" ] || arch=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+	BIN="./dist/$arch/forge"
+fi
+[ -f "$BIN" ] && [ -x "$BIN" ] || { echo "[forge] executable not found: $BIN" >&2; exit 1; }
 
 MAX_DELAY=60
 

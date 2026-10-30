@@ -18,6 +18,15 @@ cd /d "%~dp0"
 
 set "BIN=forge.exe"
 if not exist "%BIN%" (
+	rem build.ps1 writes dist\<arch>\forge.exe; fall back to it.
+	set "ARCH=%FORGE_GOARCH%"
+	if not defined ARCH (
+		for /f "delims=" %%i in ('go env GOARCH 2^>nul') do if not defined ARCH set "ARCH=%%i"
+	)
+	if not defined ARCH set "ARCH=amd64"
+	set "BIN=dist\!ARCH!\forge.exe"
+)
+if not exist "%BIN%" (
 	echo [forge] 실행 파일을 찾을 수 없습니다: %BIN% 1>&2
 	exit /b 1
 )

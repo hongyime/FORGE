@@ -189,6 +189,7 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 var cliAdapterAllow = map[string]bool{
 	"codex": true, "claude": true, "gemini": true,
 	"opencode": true, "pi": true, "agy": true, "copilot": true,
+	"kiro-cli": true,
 }
 
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
@@ -209,7 +210,7 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 			p.CLIAdapter = "codex" // 缺省适配器,旧客户端行为不变
 		}
 		if !cliAdapterAllow[p.CLIAdapter] {
-			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, opencode, pi)", p.CLIAdapter)
+			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, kiro-cli, opencode, pi)", p.CLIAdapter)
 		}
 		// kind=cli 行在 FORGE 存储内绝不携带 HTTP 凭证(审计 §9):api_key 与 hint
 		// 一并清空 —— HTTP→CLI 翻转也不得遗留旧凭证。format 仍须满足列 CHECK:空值

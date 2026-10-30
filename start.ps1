@@ -20,7 +20,15 @@ Set-Location -LiteralPath $PSScriptRoot
 
 $bin = Join-Path $PSScriptRoot 'forge.exe'
 if (-not (Test-Path -LiteralPath $bin -PathType Leaf)) {
-    [Console]::Error.WriteLine('[forge] executable not found: .\forge.exe')
+    # build.ps1 writes dist/<arch>/forge.exe; fall back to it when the repo-root
+    # binary is absent (release packages ship forge.exe next to this script).
+    $arch = if ($env:FORGE_GOARCH) { $env:FORGE_GOARCH } else {
+        try { (& go env GOARCH) } catch { 'amd64' }
+    }
+    $bin = Join-Path $PSScriptRoot "dist\$arch\forge.exe"
+}
+if (-not (Test-Path -LiteralPath $bin -PathType Leaf)) {
+    [Console]::Error.WriteLine('[forge] executable not found: .\forge.exe or dist\<arch>\forge.exe')
     exit 1
 }
 

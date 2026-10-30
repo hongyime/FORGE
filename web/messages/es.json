@@ -2636,6 +2636,11 @@
       "configured": "Configurado · Todo el tráfico de destino sale por este proxy",
       "notConfigured": "Sin configurar · El tráfico de destino sale por conexión directa"
     },
+    "feed": {
+      "title": "Feed de objetivos automático",
+      "desc": "Activado (predeterminado): FORGE llena la cola de objetivos al arrancar desde la instantánea de engagements y el corpus de references, y los objetivos descubiertos amplían el engagement automáticamente.<br></br>Desactívalo para congelar la lista: no entran objetivos nuevos y la cola actual deja de consumirse. Se aplica en el siguiente ciclo del feed, sin reiniciar.",
+      "label": "Ingesta automática de objetivos"
+    },
     "constraints": {
       "title": "Inyección de restricciones de comportamiento",
       "desc": "Cuando está activado, las <b>restricciones de comportamiento</b> de cada tarea (los elementos allow/deny que se gestionan en «Restricciones de comportamiento» del resumen de la tarea) se añaden al prompt del sistema de ese agente para limitar el alcance de la exploración (p. ej., «Probar solo el puerto actual», «Prohibida la fuerza bruta»).<br></br>Puede controlar la inyección por separado para el <b>planner</b> y el <b>worker</b>; ambos están activados de forma predeterminada. Los cambios se aplican de inmediato (se leen en la siguiente ronda) sin necesidad de regenerar los agentes. Cuando está desactivado, ese agente deja de ver las restricciones.",

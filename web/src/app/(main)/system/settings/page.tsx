@@ -34,6 +34,7 @@ export default function SystemSettingsPage() {
     code: (chunks: React.ReactNode) => <span className="font-mono">{chunks}</span>,
   };
   const [trafficCapture, setTrafficCapture] = React.useState(false);
+  const [feedEnabled, setFeedEnabled] = React.useState(true);
   const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(false);
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
@@ -66,6 +67,7 @@ export default function SystemSettingsPage() {
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
+    setFeedEnabled(s.feed_enabled !== false);
     setAgentTrafficBinding(!!s.agent_traffic_binding);
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
@@ -144,6 +146,14 @@ export default function SystemSettingsPage() {
       .then(apply)
       .catch(() => setTrafficCapture(!v)) // revert on failure
       .finally(() => setSaving(false));
+  };
+
+  const toggleFeed = (v: boolean) => {
+    setFeedEnabled(v); // optimistic
+    api
+      .setSettings({ feed_enabled: v })
+      .then(apply)
+      .catch(() => setFeedEnabled(!v)); // revert on failure
   };
 
   const toggleInjectPlanner = (v: boolean) => {
@@ -368,6 +378,23 @@ export default function SystemSettingsPage() {
             <p className="text-muted-foreground text-xs">
               {globalProxyInput.trim() ? t("globalProxy.configured") : t("globalProxy.notConfigured")}
             </p>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <RadioTowerIcon className="size-4" />
+              {t("feed.title")}
+            </CardTitle>
+            <CardDescription>{t.rich("feed.desc", richTags)}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="feed-enabled" className="text-sm font-normal text-muted-foreground">
+              {t("feed.label")}
+              {feedEnabled ? t("onSuffix") : t("offSuffix")}
+            </Label>
+            <Switch id="feed-enabled" checked={feedEnabled} disabled={!loaded} onCheckedChange={toggleFeed} />
           </CardContent>
         </Card>
 

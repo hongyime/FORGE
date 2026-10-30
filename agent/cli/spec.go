@@ -47,6 +47,7 @@ var adapterSpecs = map[string]AdapterSpec{
 	"pi":       {Name: "pi", Bin: "pi", VersionRe: regexp.MustCompile(`(?i)\bpi\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print", "--mode", "text", "-t", ""}, ModelFlag: "--model", Prompt: PromptStdin},
 	"agy":      {Name: "agy", Bin: "agy", VersionRe: regexp.MustCompile(`(?i)\bagy\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--output-format", "text"}, ModelFlag: "--model", Prompt: PromptFlag, PromptFlag: "-p"},
 	"copilot":  {Name: "copilot", Bin: "copilot", VersionRe: regexp.MustCompile(`(?i)copilot\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"-p", ""}, ModelFlag: "--model", Prompt: PromptStdin},
+	"kiro-cli": {Name: "kiro-cli", Bin: "kiro-cli", VersionRe: regexp.MustCompile(`(?i)kiro-cli\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"chat", "--no-interactive", "--trust-tools="}, ModelFlag: "--model", Prompt: PromptPositional},
 }
 
 // AdapterNames lists the extended adapters in stable order (db allow-set and

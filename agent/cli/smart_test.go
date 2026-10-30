@@ -262,7 +262,7 @@ func TestLiveSmartCLIMatrix(t *testing.T) {
 	if os.Getenv("FORGE_LIVE_CLI_MATRIX") != "1" {
 		t.Skip("set FORGE_LIVE_CLI_MATRIX=1 to probe this host's CLIs")
 	}
-	names := []string{"claude", "codex", "gemini", "opencode", "agy", "copilot"}
+	names := []string{"claude", "codex", "gemini", "opencode", "agy", "copilot", "kiro-cli"}
 	for _, opt := range []DiscoverOptions{{}, {Deep: 1}} {
 		rows := DiscoverWithOptions(context.Background(), opt)
 		for _, n := range names {

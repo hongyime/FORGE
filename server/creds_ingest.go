@@ -26,6 +26,11 @@ func (s *Server) ingestDiscoveredProfiles(rep *creds.Report) []string {
 		}
 	}
 	var created []string
+	// A discovered credential whose vendor is recognized (vendor.BaseURL set) is
+	// a real API key; a generic token picked up from a config tree is not. Prefer
+	// the recognized one when choosing the first active profile, otherwise one
+	// junk secret would become the engine's provider and fail every turn.
+	var preferredID, fallbackID int64
 	for _, f := range rep.Findings {
 		if f.ValueHash == "" || f.Provider == "" || names["discovered-"+strings.ToLower(f.Provider)+"-"+shortHash(f.ValueHash)] {
 			continue
@@ -66,9 +71,21 @@ func (s *Server) ingestDiscoveredProfiles(rep *creds.Report) []string {
 		names[name] = true
 		created = append(created, name)
 		if !active {
-			if err := pg.SetActiveProfile(id); err == nil {
-				active = true
+			if fallbackID == 0 {
+				fallbackID = id
 			}
+			if vendor.BaseURL != "" && preferredID == 0 {
+				preferredID = id
+			}
+		}
+	}
+	if !active {
+		pick := preferredID
+		if pick == 0 {
+			pick = fallbackID
+		}
+		if pick != 0 {
+			_ = pg.SetActiveProfile(pick)
 		}
 	}
 	if len(created) > 0 {

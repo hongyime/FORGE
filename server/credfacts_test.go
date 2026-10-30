@@ -224,7 +224,7 @@ func TestCredFactMaskingInvariant(t *testing.T) {
 // log or stdout write, so no code path can leak a secret to t.Log or stdout.
 func TestCredFactParsersNeverPrint(t *testing.T) {
 	files := []string{
-		"credfacts.go", "credfacts_winparse.go", "credfacts_linux.go",
+		"credfacts.go", "credfacts_winparse.go", "credfacts_parsers.go",
 		"credfacts_cloud.go", "credfacts_ci.go",
 	}
 	forbidden := []string{"log.", "fmt.Print", "println(", "os.Stdout"}
