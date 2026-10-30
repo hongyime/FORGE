@@ -240,6 +240,15 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 			log.Printf("[tools] seed %s failed: %v", t.Name(), err)
 		}
 	}
+	// Seed the passive OSINT connector host tools (worker-bound). They are
+	// deterministic, read-only and key-gated; see server/connector_tools.go.
+	connectorAgents, _ := json.Marshal(connectorDefaultAgents)
+	for _, t := range connectorTools() {
+		schema, _ := json.Marshal(t.InputSchema())
+		if err := pg.SeedTool(t.Name(), t.Description(), schema, connectorAgents); err != nil {
+			log.Printf("[tools] seed %s failed: %v", t.Name(), err)
+		}
+	}
 	// bashInteractiveShellNote is appended to Bash's description ONLY for agents whose
 	// interactive_shell is on, so Bash points at shell_open for interactive programs
 	// without ever referencing a tool that isn't injected (§14.1/§14.2).
