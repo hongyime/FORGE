@@ -65,6 +65,13 @@ func (s *Server) startTaskEngine(t *Task) {
 	if ctx.Err() != nil || s.engine.IsDeleting(t.ID) {
 		return
 	}
+	if s.runTypedGoalEngine(ctx, t) {
+		return
+	}
+	if s.legacyEngineStart != nil {
+		s.legacyEngineStart(t)
+		return
+	}
 	s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
 		Summary: goalBreakdownRound0Summary})
 	goals := s.createGoals(ctx, t, func(r db.Activity) {
@@ -274,6 +281,12 @@ func (s *Server) startAdmittedTask(t *Task, mode string) {
 			defer s.engine.decInflight(t.ID)
 			s.startTaskEngine(t)
 		}()
+		return
+	}
+	if _, ok := classifyTypedGoal(t.Goal); ok {
+		s.engine.Resume(t)
+		s.launchTypedGoalLadder(t)
+		s.engine.startDeadlineCoordinator(s.ctx, t)
 		return
 	}
 	s.engine.Run(s.ctx, t)

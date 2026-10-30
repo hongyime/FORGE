@@ -32,6 +32,7 @@ import (
 	"forge/llmrec"
 	"forge/notify"
 	"forge/report"
+	"forge/server/autopilot"
 	"forge/server/distributed"
 	"forge/server/tunnel"
 	"forge/traffic"
@@ -118,6 +119,13 @@ type Server struct {
 	m      *Manager
 	engine *Engine
 	ctx    context.Context
+
+	// Typed-goal ladder seams. Zero values keep the production defaults; tests
+	// inject a recording runner and a zero-wait autopilot. legacyEngineStart is a
+	// test seam for the unchanged free-text planner path.
+	phaseRunnerFn     func(*Task, string) autopilot.Runner
+	phaseLoopOpts     autopilot.Options
+	legacyEngineStart func(*Task)
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
@@ -484,6 +492,9 @@ func (s *Server) restoreTaskRuntimes() {
 	for _, t := range m.List() {
 		lifecycle := t.lifecycleSnapshot()
 		if !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
+			if s.launchTypedGoalLadder(t) {
+				continue
+			}
 			s.engine.Run(s.ctx, t)
 		}
 	}
