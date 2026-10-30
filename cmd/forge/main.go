@@ -108,7 +108,7 @@ func run() int {
 	if abs, err := filepath.Abs(skillDir); err == nil {
 		skillDir = abs
 	}
-	log.Printf("[config] skills directory: %s", filepath.Base(skillDir))
+	log.Printf("[config] skills directory: %s", skillDir)
 	// The role decides whether this node restores and admits local task runtimes,
 	// so it must be known before server.New (restore runs synchronously inside it).
 	// An invalid role degrades to standalone rather than silently idling.

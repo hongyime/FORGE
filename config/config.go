@@ -314,18 +314,72 @@ func Load() Config {
 
 // SkillDir returns the skill root directory with precedence:
 //
-//	env FORGE_SKILL_DIR  >  config file (skill_dir)  >  BaseDir()/skills
+//	env FORGE_SKILL_DIR  >  config file (skill_dir)  >  shipped skills/ directory
 //
-// The directory is created if it does not exist.
+// Explicit sources are used verbatim (and created if missing). Without one, the
+// shipped library is located by ResolveShippedSkillDir, so a binary installed in
+// dist/<arch>/ still finds the repository's skills/ pack directory. Only when no
+// directory holds skill packs does it fall back to BaseDir()/skills, which it
+// creates.
 func SkillDir() string {
-	var d string
 	if v := strings.TrimSpace(os.Getenv("FORGE_SKILL_DIR")); v != "" {
-		d = v
-	} else if v := strings.TrimSpace(Load().SkillDir); v != "" {
-		d = v
-	} else {
-		d = filepath.Join(BaseDir(), "skills")
+		return ensureDir(v)
 	}
+	if v := strings.TrimSpace(Load().SkillDir); v != "" {
+		return ensureDir(v)
+	}
+	cwd, _ := os.Getwd()
+	if d := ResolveShippedSkillDir(BaseDir(), cwd); d != "" {
+		return d
+	}
+	return ensureDir(filepath.Join(BaseDir(), "skills"))
+}
+
+// ResolveShippedSkillDir locates the shipped skill library given the runtime
+// anchors: baseDir (the executable's directory, or "." under `go run`) and cwd.
+// It walks baseDir first and then cwd through their ancestors, returning the
+// first skills/ directory that actually holds at least one skill pack. An empty
+// skills/ directory — such as dist/<arch>/skills left behind by an earlier
+// version — is skipped, so it can never shadow the real library. Returns "" when
+// no pack directory exists.
+func ResolveShippedSkillDir(baseDir, cwd string) string {
+	for _, start := range []string{baseDir, cwd} {
+		if strings.TrimSpace(start) == "" {
+			continue
+		}
+		for dir := filepath.Clean(start); ; dir = filepath.Dir(dir) {
+			cand := filepath.Join(dir, "skills")
+			if hasSkillPacks(cand) {
+				return cand
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+		}
+	}
+	return ""
+}
+
+// hasSkillPacks reports whether dir contains a subdirectory with a SKILL.md, the
+// shape skill.LoadDir expects.
+func hasSkillPacks(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, e.Name(), "SKILL.md")); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func ensureDir(d string) string {
 	_ = os.MkdirAll(d, 0o755)
 	return d
 }
