@@ -61,8 +61,18 @@ func connectMCP(ctx context.Context, m *db.MCPServer) (mcpClient, error) {
 }
 
 // discoverAndCacheMCP connects to one MCP, lists its tools, and persists the tool
-// names to mcp_tools_cache so the UI shows them without a live connection.
+// names to mcp_tools_cache so the UI shows them without a live connection. Every
+// outcome is also written to the server row's status fields so the card can show
+// "ok" or the actual failure instead of the error only reaching the log.
 func (s *Server) discoverAndCacheMCP(ctx context.Context, m *db.MCPServer) error {
+	if err := s.discoverMCP(ctx, m); err != nil {
+		s.recordMCPStatus(m, db.MCPStatusError, err.Error())
+		return err
+	}
+	return nil
+}
+
+func (s *Server) discoverMCP(ctx context.Context, m *db.MCPServer) error {
 	cl, err := connectMCP(ctx, m)
 	if err != nil {
 		return err
@@ -79,8 +89,24 @@ func (s *Server) discoverAndCacheMCP(ctx context.Context, m *db.MCPServer) error
 	if err := s.m.pg.SaveMCPTools(m.ID, tools); err != nil {
 		return err
 	}
+	msg := fmt.Sprintf("%d tool(s) discovered", len(tools))
+	s.recordMCPStatus(m, db.MCPStatusOK, msg)
 	log.Printf("[mcp] cached %d tool(s) discovered from %s", len(tools), m.Name)
 	return nil
+}
+
+// recordMCPStatus persists one discovery outcome and mirrors it onto the in-memory
+// row so the caller can return it without a second read.
+func (s *Server) recordMCPStatus(m *db.MCPServer, status, message string) {
+	if m == nil || m.ID == 0 || s.m == nil || s.m.pg == nil {
+		return
+	}
+	if err := s.m.pg.SetMCPStatus(m.ID, status, message); err != nil {
+		log.Printf("[mcp] could not persist discovery status for %s: %v", m.Name, err)
+		return
+	}
+	now := time.Now()
+	m.Status, m.StatusMessage, m.StatusAt = status, message, &now
 }
 
 // discoverEmptyMCPsOnStartup fills the tool cache for any enabled MCP that has none
