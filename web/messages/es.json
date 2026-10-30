@@ -2798,7 +2798,11 @@
       "reply": "Respuesta: {reply}"
     },
     "cli": {
-      "hint": "Ejecuta el CLI local con su propio inicio de sesión; FORGE no almacena credenciales."
+      "hint": "Ejecuta el CLI local con su propio inicio de sesión; FORGE no almacena credenciales.",
+      "kiroCli": {
+        "name": "Kiro CLI",
+        "desc": "Runs the locally installed Kiro CLI; uses its own login, stores no API key"
+      }
     },
     "cliProbe": {
       "ready": "CLI de Codex listo ({version})",

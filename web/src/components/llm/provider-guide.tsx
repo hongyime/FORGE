@@ -51,6 +51,7 @@ const CLI_OPTION_KEYS: Record<string, string> = {
   pi: "piCli",
   agy: "agyCli",
   copilot: "copilotCli",
+  "kiro-cli": "kiroCli",
 };
 
 const PROVIDER_OPTIONS: { id: GuideProvider; key: string }[] = [

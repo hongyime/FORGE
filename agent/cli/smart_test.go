@@ -256,6 +256,87 @@ func TestSmartUsableGuard(t *testing.T) {
 	t.Logf("guard verified=%v refused=%v remediation=%q", good.Usable(), !bad.Usable(), bad.Remediation)
 }
 
+// TestAgyUnprobedStaysNeedsProbe pins the ladder: a configured but unprobed
+// agy reports needs_probe and never becomes dispatch-ready.
+func TestAgyUnprobedStaysNeedsProbe(t *testing.T) {
+	seam, marker, home := smartSeam(t, "agy")
+	writeFixture(t, home, ".gemini/antigravity-cli")
+	r := discoveryRow(t, discoverWith(context.Background(), DiscoverOptions{}, seam), "agy")
+	if !r.Present || !r.Supported || !r.Configured || r.Verified || r.Ready || !r.NeedsProbe {
+		t.Fatalf("unprobed agy row: %+v", r)
+	}
+	if got := readLog(t, marker, fakeDiscoverLog); len(got) != 1 || got[0] != "--version" {
+		t.Fatalf("deep=0 invocations=%v want only --version", got)
+	}
+	if callsLogExists(t, marker) {
+		t.Fatal("unprobed agy must not run a model turn")
+	}
+	t.Logf("agy unprobed: present=%v configured=%v verified=%v needs_probe=%v invocations=%v", r.Present, r.Configured, r.Verified, r.NeedsProbe, readLog(t, marker, fakeDiscoverLog))
+}
+
+// TestAgyStatusProbeFlipsVerified proves `agy models` is the cheap login
+// signal: deep=1 flips verified with no model turn, and the provider gate then
+// accepts the adapter.
+func TestAgyStatusProbeFlipsVerified(t *testing.T) {
+	seam, marker, home := smartSeam(t, "agy")
+	writeFixture(t, home, ".gemini/antigravity-cli")
+	r := discoveryRow(t, discoverWith(context.Background(), DiscoverOptions{Deep: 1}, seam), "agy")
+	if !r.Present || !r.Supported || !r.Configured || !r.Verified || !r.Ready || r.NeedsProbe {
+		t.Fatalf("probed agy row: %+v", r)
+	}
+	if r.Remediation != "" || r.Hint != "" {
+		t.Fatalf("verified agy must be clean: %+v", r)
+	}
+	if got := readLog(t, marker, fakeDiscoverLog); len(got) != 2 || got[1] != "models" {
+		t.Fatalf("deep=1 invocations=%v want --version then models", got)
+	}
+	if callsLogExists(t, marker) {
+		t.Fatal("agy status check must never run a model turn")
+	}
+	usable, ok := usableWith(Options{Adapter: "agy"}, seam)
+	if !ok || !usable.Usable() {
+		t.Fatalf("verified agy must pass the provider gate: %+v ok=%v", usable, ok)
+	}
+	t.Logf("agy probed: verified=%v usable=%v invocations=%v turns=%v", r.Verified, usable.Usable(), readLog(t, marker, fakeDiscoverLog), callsLogExists(t, marker))
+}
+
+// TestAgyLoggedOutIsDefinitiveRefusal proves a failed `agy models` is a
+// definitive logged-out answer, not a "needs probe" limbo.
+func TestAgyLoggedOutIsDefinitiveRefusal(t *testing.T) {
+	seam, marker, home := smartSeam(t, "agy")
+	writeFixture(t, home, ".gemini/antigravity-cli")
+	writeMarker(t, marker, fakeLoggedOutMark)
+	r := discoveryRow(t, discoverWith(context.Background(), DiscoverOptions{Deep: 1}, seam), "agy")
+	if !r.Configured || r.Verified || r.Ready || r.NeedsProbe {
+		t.Fatalf("logged-out agy row: %+v", r)
+	}
+	if r.Remediation != "run: agy" {
+		t.Fatalf("remediation=%q", r.Remediation)
+	}
+	usable, ok := usableWith(Options{Adapter: "agy"}, seam)
+	if ok || usable.Usable() {
+		t.Fatalf("logged-out agy must be refused: %+v ok=%v", usable, ok)
+	}
+	t.Logf("agy logged out: verified=%v needs_probe=%v remediation=%q", r.Verified, r.NeedsProbe, r.Remediation)
+}
+
+// TestArkcliAdapterNotAdaptedSurface proves arkcli stays owner-visible with an
+// explicit not-adapted reason instead of appearing routable.
+func TestArkcliAdapterNotAdaptedSurface(t *testing.T) {
+	seam, marker, _ := smartSeam(t, "arkcli")
+	r := discoveryRow(t, discoverWith(context.Background(), DiscoverOptions{Deep: 1}, seam), "arkcli")
+	if !r.Present || !r.KnownAdapter || r.Supported || r.Verified || r.Ready {
+		t.Fatalf("arkcli row: %+v", r)
+	}
+	if !strings.Contains(r.Hint, "not adapted by FORGE") || !strings.Contains(r.Hint, "HTTP profile") {
+		t.Fatalf("arkcli hint must carry the exact reason: %q", r.Hint)
+	}
+	if callsLogExists(t, marker) {
+		t.Fatal("arkcli must never be dispatched a model turn")
+	}
+	t.Logf("arkcli present=%v known_adapter=%v supported=%v hint=%q", r.Present, r.KnownAdapter, r.Supported, r.Hint)
+}
+
 // TestLiveSmartCLIMatrix is the manual-QA hook: it only runs on a real host
 // when FORGE_LIVE_CLI_MATRIX=1, so the hermetic suite stays hermetic.
 func TestLiveSmartCLIMatrix(t *testing.T) {

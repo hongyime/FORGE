@@ -2798,7 +2798,11 @@
       "reply": "回复: {reply}"
     },
     "cli": {
-      "hint": "使用本机 CLI 及其自带登录态运行，FORGE 不存储任何凭证。"
+      "hint": "使用本机 CLI 及其自带登录态运行，FORGE 不存储任何凭证。",
+      "kiroCli": {
+        "name": "Kiro CLI",
+        "desc": "Runs the locally installed Kiro CLI; uses its own login, stores no API key"
+      }
     },
     "cliProbe": {
       "ready": "Codex CLI 就绪({version})",

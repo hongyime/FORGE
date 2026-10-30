@@ -2798,7 +2798,11 @@
       "reply": "응답: {reply}"
     },
     "cli": {
-      "hint": "로컬 CLI를 자체 로그인으로 실행합니다. FORGE는 자격 증명을 저장하지 않습니다."
+      "hint": "로컬 CLI를 자체 로그인으로 실행합니다. FORGE는 자격 증명을 저장하지 않습니다.",
+      "kiroCli": {
+        "name": "Kiro CLI",
+        "desc": "Runs the locally installed Kiro CLI; uses its own login, stores no API key"
+      }
     },
     "cliProbe": {
       "ready": "Codex CLI 준비됨({version})",

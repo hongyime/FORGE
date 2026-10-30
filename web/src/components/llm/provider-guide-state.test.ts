@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildGuidePayload,
+  CLI_ADAPTERS,
   defaultGuideName,
   type GuideForm,
   resolveFormat,
@@ -27,6 +28,12 @@ describe("resolveFormat / defaultGuideName", () => {
   ] as const)("%s", (p, format, name) => {
     expect(resolveFormat(p)).toBe(format);
     expect(defaultGuideName(p)).toBe(name);
+  });
+});
+
+describe("CLI_ADAPTERS", () => {
+  it("lists every backend adapter, including kiro-cli", () => {
+    expect(CLI_ADAPTERS.map((c) => c.adapter)).toContain("kiro-cli");
   });
 });
 

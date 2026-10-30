@@ -72,6 +72,7 @@ func LookupAdapter(name string) (AdapterSpec, bool) {
 var unsupportedProbes = map[string]string{
 	"gh":     "gh is not a general LLM runner; use a CLI adapter or an HTTP profile",
 	"ollama": "ollama is a local model server, not a CLI adapter; point an OpenAI-compatible HTTP profile at http://127.0.0.1:11434/v1",
+	"arkcli": "arkcli is an Ark API/tooling CLI, not a coding-agent runner; it is installed but not adapted by FORGE — configure the same account as an OpenAI-compatible HTTP profile instead",
 }
 
 var genericVersionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)

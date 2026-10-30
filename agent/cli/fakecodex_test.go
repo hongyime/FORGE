@@ -58,7 +58,7 @@ func TestMain(m *testing.M) {
 		if isTextFakeSubcommand(os.Args[1]) {
 			os.Exit(textFakeEntry(os.Args[1:]))
 		}
-		if os.Args[1] == "auth" || os.Args[1] == "gh" {
+		if os.Args[1] == "auth" || os.Args[1] == "gh" || os.Args[1] == "models" {
 			os.Exit(statusFakeEntry(os.Args[1:]))
 		}
 	}
@@ -418,6 +418,14 @@ func statusFakeEntry(a []string) int {
 			return 0
 		}
 		fmt.Fprintln(os.Stdout, "anthropic  oauth")
+		return 0
+	case "models":
+		if fakeMarkExists(fakeLoggedOutMark) {
+			fmt.Fprintln(os.Stderr, "Not logged in. Run agy to sign in.")
+			return 1
+		}
+		fmt.Fprintln(os.Stdout, "Fetching available models...")
+		fmt.Fprintln(os.Stdout, "gemini-3.8-flash-high\tGemini 3.8 Flash (High)")
 		return 0
 	}
 	return 0
