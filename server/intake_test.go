@@ -113,6 +113,7 @@ func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
 	if !ok {
 		t.Fatalf("task %s not found", out.Targets[0].TaskID)
 	}
+	defer s.engine.StopTask(task.ID)
 	if task.Goal != "203.0.113.9" {
 		t.Fatalf("task goal = %q, want the typed literal", task.Goal)
 	}
@@ -137,6 +138,13 @@ func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
 	t.Logf("task=%s goal=%q phase_rows=%d first_phase=%s llm_calls=%d", task.ID, task.Goal, len(rows), rows[0].Phase, llmCalls)
 	if llmCalls != 0 {
 		t.Fatalf("LLM calls = %d, want 0 for a typed intake", llmCalls)
+	}
+	deadline = time.Now().Add(5 * time.Second)
+	for !s.engine.Started(task.ID) {
+		if time.Now().After(deadline) {
+			t.Fatal("typed intake ladder handoff did not start the planner")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

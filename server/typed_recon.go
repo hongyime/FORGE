@@ -64,7 +64,10 @@ func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]str
 	inv, cleanup := s.engine.recipeInvoker(ctx, t)
 	defer cleanup()
 
-	res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, typedReconVars(t))
+	res, runErr := recipes.RunWithTransportHook(ctx, inv, recipeTargetTransport{inv: inv}, rec, typedReconVars(t),
+		func(index int, step recipes.Step, _ map[string]any) {
+			s.recordTypedReconStepStart(t, rec, index, step.Tool)
+		})
 	anchors := typedReconAnchors(assets)
 	evidence := make([]string, 0, len(res.Steps))
 	var firstErr error
@@ -87,7 +90,7 @@ func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]str
 	var intentID int64
 	if res.Handoff {
 		status = "handoff"
-		id, _, herr := s.enqueueTypedHandoff(t, rec.ID, "recon", res.HandoffReason, anchors)
+		id, _, herr := s.enqueueTypedHandoff(t, rec.ID, "recon", res.HandoffReason, rec.Noise, anchors)
 		if herr != nil {
 			status = "aborted"
 			if firstErr == nil {
@@ -194,16 +197,40 @@ func parseDNSEnumOutput(output string) map[string][]string {
 	return records
 }
 
+// recordTypedReconStepStart marks a recon step as running before the recipe
+// runner calls it, so the UI shows progress while a long scan runs.
+func (s *Server) recordTypedReconStepStart(t *Task, rec recipes.Recipe, index int, tool string) {
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"phase":           "recon",
+		"recipe_id":       rec.ID,
+		"step_index":      index,
+		"step_count":      len(rec.Steps),
+		"tool":            tool,
+		"status":          "started",
+		"noise":           clampLadderNoise(rec.Noise),
+		"llm_calls":       0,
+	}
+	raw, _ := json.Marshal(meta)
+	s.engine.emitActivity(t, db.Activity{
+		Worker: "recipe", Kind: "tool", Tool: tool,
+		Summary:  fmt.Sprintf("Recon recipe %s step %d/%d: %s started", rec.ID, index+1, len(rec.Steps), tool),
+		Metadata: raw,
+	})
+}
+
 // recordTypedReconStep writes the per-step activity row with the same audit
 // fields the rule recipes use, but under decision_source=recipe.
 func (s *Server) recordTypedReconStep(t *Task, rec recipes.Recipe, step recipes.StepRecord, out typedReconOutcome) {
 	meta := map[string]any{
 		"decision_source": "recipe",
+		"phase":           "recon",
 		"recipe_id":       rec.ID,
 		"step_index":      step.Index,
 		"step_count":      len(rec.Steps),
 		"tool":            step.Tool,
 		"status":          out.status,
+		"noise":           clampLadderNoise(rec.Noise),
 		"ok":              step.OK,
 		"duration_ms":     step.DurationMS,
 		"llm_calls":       0,

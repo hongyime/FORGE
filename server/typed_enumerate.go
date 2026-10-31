@@ -85,6 +85,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		return nil, err
 	}
 	for _, p := range ports {
+		s.recordTypedEnumStepStart(t, serviceRec, map[string]any{"port": p.Port, "protocol": p.Protocol})
 		res, step, errText := typedEnumRunRecipe(ctx, inv, serviceRec, map[string]any{
 			"host": host, "port": p.Port, "task_id": t.ID,
 		})
@@ -103,7 +104,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		}
 		recordErr(s.recordTypedEnumStep(t, serviceRec.ID, step.Tool, map[string]any{
 			"port": p.Port, "protocol": p.Protocol, "service": p.Service,
-		}, status, out, errText, anchors))
+		}, status, out, errText, serviceRec.Noise, anchors))
 		banners[p.key()] = p.Banner
 		if step.OK {
 			id, aerr := s.recordTypedEnumServiceAsset(t, host, p)
@@ -130,6 +131,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			webLoaded = true
 		}
 		u := typedEnumWebURL(host, p.Port)
+		s.recordTypedEnumStepStart(t, webRec, map[string]any{"port": p.Port, "url": u})
 		res, step, errText := typedEnumRunRecipe(ctx, inv, webRec, map[string]any{
 			"url": u, "task_id": t.ID,
 		})
@@ -140,7 +142,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		}
 		recordErr(s.recordTypedEnumStep(t, webRec.ID, step.Tool, map[string]any{
 			"port": p.Port, "url": u,
-		}, status, step.Output, errText, anchors))
+		}, status, step.Output, errText, webRec.Noise, anchors))
 		if step.OK {
 			if id, aerr := s.recordTypedEnumEndpointAsset(t, u); aerr != nil {
 				recordErr(aerr)
@@ -169,10 +171,11 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			recordErr(s.recordTypedEnumStep(t, nucleiRec.ID, "banner_cve", map[string]any{
 				"port": p.Port, "corpus_query": query, "corpus_available": available,
 				"reason": "no_candidates",
-			}, "skipped", "", "", anchors))
+			}, "skipped", "", "", nucleiRec.Noise, anchors))
 			continue
 		}
 		target := typedEnumNucleiTarget(host, p.Port)
+		s.recordTypedEnumStepStart(t, nucleiRec, map[string]any{"port": p.Port, "url": target, "candidates": candidates})
 		res, step, errText := typedEnumRunRecipe(ctx, inv, nucleiRec, map[string]any{
 			"host": host, "port": p.Port, "target": target,
 			"candidates": typedEnumCandidateArgs(candidates), "task_id": t.ID,
@@ -195,7 +198,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		findings += confirmed
 		recordErr(s.recordTypedEnumStep(t, nucleiRec.ID, step.Tool, map[string]any{
 			"port": p.Port, "url": target, "candidates": candidates, "findings": confirmed,
-		}, status, step.Output, errText, anchors))
+		}, status, step.Output, errText, nucleiRec.Noise, anchors))
 		evidence = append(evidence, fmt.Sprintf("enumerate nuclei %s %s findings=%d", target, status, confirmed))
 		nucleiRuns++
 	}
@@ -241,7 +244,7 @@ func typedEnumRunRecipe(ctx context.Context, inv recipes.ToolInvoker, rec recipe
 }
 
 func (s *Server) typedEnumHandoff(t *Task, rec recipes.Recipe, res recipes.Result, anchors []int64) error {
-	id, created, err := s.enqueueTypedHandoff(t, rec.ID, "enumerate", res.HandoffReason, anchors)
+	id, created, err := s.enqueueTypedHandoff(t, rec.ID, "enumerate", res.HandoffReason, rec.Noise, anchors)
 	if err != nil {
 		return err
 	}
@@ -249,6 +252,34 @@ func (s *Server) typedEnumHandoff(t *Task, rec recipes.Recipe, res recipes.Resul
 		s.recordTypedHandoffDecision(t, rec.ID, "enumerate", res.HandoffReason, id)
 	}
 	return nil
+}
+
+func (s *Server) recordTypedEnumStepStart(t *Task, rec recipes.Recipe, fields map[string]any) {
+	if len(rec.Steps) == 0 {
+		return
+	}
+	if first := rec.Steps[0]; first.NeedsLLM != nil && *first.NeedsLLM {
+		return
+	}
+	tool := rec.Steps[0].Tool
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       rec.ID,
+		"phase":           "enumerate",
+		"tool":            tool,
+		"status":          "started",
+		"noise":           clampLadderNoise(rec.Noise),
+		"llm_calls":       0,
+	}
+	for k, v := range fields {
+		meta[k] = v
+	}
+	raw, _ := json.Marshal(meta)
+	s.engine.emitActivity(t, db.Activity{
+		Worker: "recipe", Kind: "tool", Tool: tool,
+		Summary:  fmt.Sprintf("Enumerate recipe %s: %s started", rec.ID, tool),
+		Metadata: raw,
+	})
 }
 
 func typedEnumStepStatus(step recipes.StepRecord) string {
@@ -328,13 +359,14 @@ func (s *Server) recordTypedEnumEndpointAsset(t *Task, rawURL string) (int64, er
 }
 
 // recordTypedEnumStep writes the per-branch activity row and the matching fact.
-func (s *Server) recordTypedEnumStep(t *Task, recipeID, tool string, fields map[string]any, status, output, errText string, anchors []int64) error {
+func (s *Server) recordTypedEnumStep(t *Task, recipeID, tool string, fields map[string]any, status, output, errText string, noise int, anchors []int64) error {
 	meta := map[string]any{
 		"decision_source": "recipe",
 		"recipe_id":       recipeID,
 		"phase":           "enumerate",
 		"tool":            tool,
 		"status":          status,
+		"noise":           clampLadderNoise(noise),
 		"llm_calls":       0,
 	}
 	for k, v := range fields {

@@ -143,6 +143,7 @@ func TestTypedLadderHandoffSkipsPlannerWithoutBudget(t *testing.T) {
 	}
 
 	s.startTaskEngine(task)
+	defer s.engine.StopTask(task.ID)
 
 	calls := runner.firstCalls()
 	if len(calls) != 7 {

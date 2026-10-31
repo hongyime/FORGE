@@ -267,7 +267,7 @@ func (e *Engine) enqueueRecipeHandoff(t *Task, rule rules.Rule, rec recipes.Reci
 		},
 	}
 	summary := boundRecipeText(fmt.Sprintf("Recipe %s handed off at step %d: %s", rec.ID, res.StepIndex+1, res.HandoffReason), 400)
-	id, err := e.enqueueHandoffIntent(t, summary, ruleAnchors(rule, assets), extra, "rule")
+	id, err := e.enqueueHandoffIntent(t, summary, ruleAnchors(rule, assets), extra, "rule", rec.Noise)
 	if err != nil {
 		return 0, err
 	}
@@ -278,11 +278,15 @@ func (e *Engine) enqueueRecipeHandoff(t *Task, rule rules.Rule, rec recipes.Reci
 // enqueueHandoffIntent is the shared frontier admission for a deterministic
 // handoff. Rule recipes and the typed ladder differ only in the provenance
 // payload they attach.
-func (e *Engine) enqueueHandoffIntent(t *Task, summary string, assetIDs []int64, extra map[string]any, origin string) (int64, error) {
+func (e *Engine) enqueueHandoffIntent(t *Task, summary string, assetIDs []int64, extra map[string]any, origin string, noise int) (int64, error) {
 	taskID, err := strconv.ParseInt(t.ID, 10, 64)
 	if err != nil || taskID <= 0 {
 		return 0, fmt.Errorf("invalid task id %q", t.ID)
 	}
+	if extra == nil {
+		extra = map[string]any{}
+	}
+	extra["noise"] = clampLadderNoise(noise)
 	return agent.EnqueueIntent(agent.IntentRequest{
 		Store: t.Store, Assets: e.assets(), TaskID: taskID,
 		Summary: summary, AssetIDs: assetIDs,

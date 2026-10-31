@@ -71,6 +71,18 @@ func TestPlannerOrderCycleStaysDeterministic(t *testing.T) {
 	assertOrder(t, OrderIntents(nodes), 2, 1)
 }
 
+func TestNoiseOrderRecipeIntentOutranksLLMIntent(t *testing.T) {
+	nodes := []*db.Node{
+		intentNode(1, 10, map[string]any{"summary": "llm intent, no noise label"}),
+		intentNode(2, 10, map[string]any{"summary": "recipe intent", "noise": 2}),
+		intentNode(3, 1, map[string]any{"summary": "passive recipe intent", "noise": 0}),
+	}
+	assertOrder(t, OrderIntents(nodes), 3, 2, 1)
+	if got := IntentNoise(nodes[0].Payload); got != DefaultIntentNoise {
+		t.Fatalf("unlabeled LLM intent noise = %d, want default %d", got, DefaultIntentNoise)
+	}
+}
+
 func TestPlannerOrderNilAndUnlabeledRemainSchedulable(t *testing.T) {
 	nodes := []*db.Node{nil, intentNode(1, 5, nil), intentNode(2, 5, map[string]any{})}
 	assertOrder(t, OrderIntents(nodes), 1, 2)

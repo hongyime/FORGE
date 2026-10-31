@@ -96,6 +96,7 @@ func TestTypedGoalPhaseLadderCreatesRowsWithoutLLM(t *testing.T) {
 	}
 
 	s.startTaskEngine(task)
+	defer s.engine.StopTask(task.ID)
 
 	calls := runner.firstCalls()
 	if len(calls) != 7 || calls[0] != phase.PhaseScope || calls[6] != phase.PhaseReport {
@@ -178,6 +179,7 @@ func TestTypedGoalPhaseResumesAfterRestart(t *testing.T) {
 		MaxCycles: 1, CycleInterval: time.Nanosecond, Sleep: func(time.Duration) {},
 	}
 	first.startTaskEngine(task)
+	defer first.engine.StopTask(task.ID)
 
 	rows, err := m.PG().Load(taskID)
 	if err != nil {
@@ -198,6 +200,7 @@ func TestTypedGoalPhaseResumesAfterRestart(t *testing.T) {
 		MaxCycles: 16, CycleInterval: time.Nanosecond, Sleep: func(time.Duration) {},
 	}
 	second.startTaskEngine(task)
+	defer second.engine.StopTask(task.ID)
 
 	calls := secondRunner.firstCalls()
 	if len(calls) == 0 || calls[0] != phase.PhaseRecon {
