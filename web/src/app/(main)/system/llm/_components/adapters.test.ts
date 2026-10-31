@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CLIDiscovery } from "@/lib/api";
 
-import { adapterRows, REQUIRED_CLI_ADAPTERS } from "./adapters";
+import { adapterRows, cliProfileReadiness, profileKindFields, REQUIRED_CLI_ADAPTERS } from "./adapters";
 
 function discovery(name: string, overrides: Partial<CLIDiscovery> = {}): CLIDiscovery {
   return {
@@ -68,5 +68,43 @@ describe("adapterRows", () => {
       expect(rows).toHaveLength(REQUIRED_CLI_ADAPTERS.length);
       expect(rows.every((r) => r.status === "unknown" && r.grayed)).toBe(true);
     }
+  });
+});
+
+describe("profileKindFields", () => {
+  it("round-trips kind and cli_adapter into the save payload", () => {
+    expect(profileKindFields({ kind: "cli", cli_adapter: "codex" })).toEqual({
+      kind: "cli",
+      cli_adapter: "codex",
+    });
+  });
+
+  it("coerces empty and non-CLI kinds to an HTTP profile with no adapter", () => {
+    expect(profileKindFields({ kind: "", cli_adapter: "codex" })).toEqual({ kind: "http", cli_adapter: "" });
+    expect(profileKindFields({ kind: "http" })).toEqual({ kind: "http", cli_adapter: "" });
+    expect(profileKindFields(null)).toEqual({ kind: "http", cli_adapter: "" });
+  });
+});
+
+describe("cliProfileReadiness", () => {
+  it("maps a CLI profile to discovery readiness", () => {
+    expect(cliProfileReadiness("codex", [discovery("codex")])).toMatchObject({ status: "ready" });
+    expect(
+      cliProfileReadiness("codex", [
+        discovery("codex", {
+          needs_probe: true,
+          verified: false,
+          ready: false,
+          remediation: "run codex login",
+        }),
+      ]),
+    ).toEqual({ status: "needs_probe", detail: "run codex login" });
+  });
+
+  it("returns unknown when discovery failed or the adapter is absent", () => {
+    expect(cliProfileReadiness("codex", null).status).toBe("unknown");
+    expect(cliProfileReadiness("codex", [discovery("codex")], true).status).toBe("unknown");
+    expect(cliProfileReadiness("codex", [discovery("claude")]).status).toBe("unknown");
+    expect(cliProfileReadiness("", [discovery("codex")]).status).toBe("unknown");
   });
 });

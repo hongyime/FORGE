@@ -22,6 +22,34 @@ export interface AdapterRow {
   discovery?: CLIDiscovery;
 }
 
+export type ProfileKind = "http" | "cli";
+
+export interface ProfileKindFields {
+  kind: ProfileKind;
+  cli_adapter: string;
+}
+
+export function profileKindFields(p?: { kind?: string; cli_adapter?: string } | null): ProfileKindFields {
+  return p?.kind === "cli" ? { kind: "cli", cli_adapter: p.cli_adapter ?? "" } : { kind: "http", cli_adapter: "" };
+}
+
+export interface CliProfileReadiness {
+  status: AdapterStatus;
+  detail?: string;
+}
+
+// CLI profiles have no API key, so their card health comes from discovery instead.
+export function cliProfileReadiness(
+  adapter: string | undefined,
+  discovered: CLIDiscovery[] | null | undefined,
+  failed = false,
+): CliProfileReadiness {
+  if (failed || !Array.isArray(discovered) || !adapter) return { status: "unknown" };
+  const d = discovered.find((x) => x.name === adapter);
+  if (!d) return { status: "unknown" };
+  return { status: statusOf(d), detail: d.hint || d.remediation || undefined };
+}
+
 function statusOf(d: CLIDiscovery): AdapterStatus {
   if (!d.present) return "not_installed";
   if (!d.supported) return "not_adapted";

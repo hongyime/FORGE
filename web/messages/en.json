@@ -2866,6 +2866,8 @@
       }
     },
     "card": {
+      "kindHttp": "HTTP",
+      "kindCli": "CLI:{adapter}",
       "proxy": "Proxy {proxy}",
       "thinking": "Thinking {effort}",
       "thinkingOff": "Off",
@@ -2939,6 +2941,9 @@
       "format": {
         "label": "Format",
         "placeholder": "Select a format"
+      },
+      "adapter": {
+        "label": "CLI adapter (read-only)"
       },
       "model": {
         "label": "Model",

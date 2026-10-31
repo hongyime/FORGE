@@ -36,7 +36,7 @@ import { api, type CLIDiscoverResult } from "@/lib/api";
 import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMRetryOverride } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { type AdapterStatus, adapterRows } from "./_components/adapters";
+import { type AdapterStatus, adapterRows, cliProfileReadiness, profileKindFields } from "./_components/adapters";
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
 
 const ADAPTER_STATUS_KEY: Record<AdapterStatus, string> = {
@@ -283,6 +283,8 @@ function ProfileSheet({
 }) {
   const t = useTranslations("llmPage");
   const isNew = !profile;
+  const isCli = profile?.kind === "cli";
+  const cliAdapter = profile?.cli_adapter ?? "";
   const [name, setName] = React.useState("");
   const [format, setFormat] = React.useState<"anthropic" | "openai" | "openai-responses">("anthropic");
   const [model, setModel] = React.useState("");
@@ -417,6 +419,7 @@ function ProfileSheet({
     try {
       const { id } = await api.saveLLMProfile({
         ...(profile ? { id: Number(profile.id) } : {}),
+        ...profileKindFields(profile),
         name: name.trim(),
         format,
         model: model.trim(),
@@ -479,17 +482,29 @@ function ProfileSheet({
               />
             </div>
             <div className="grid gap-2">
-              <Label>{t("profile.format.label")}</Label>
-              <Select value={format} onValueChange={(v) => setFormat(v as "anthropic" | "openai" | "openai-responses")}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("profile.format.placeholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="anthropic">Anthropic</SelectItem>
-                  <SelectItem value="openai">OpenAI (Chat Completions)</SelectItem>
-                  <SelectItem value="openai-responses">OpenAI (Responses API)</SelectItem>
-                </SelectContent>
-              </Select>
+              {isCli ? (
+                <>
+                  <Label htmlFor="p-cli-adapter">{t("profile.adapter.label")}</Label>
+                  <Input id="p-cli-adapter" className="font-mono" value={cliAdapter} disabled readOnly />
+                </>
+              ) : (
+                <>
+                  <Label>{t("profile.format.label")}</Label>
+                  <Select
+                    value={format}
+                    onValueChange={(v) => setFormat(v as "anthropic" | "openai" | "openai-responses")}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("profile.format.placeholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="anthropic">Anthropic</SelectItem>
+                      <SelectItem value="openai">OpenAI (Chat Completions)</SelectItem>
+                      <SelectItem value="openai-responses">OpenAI (Responses API)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
             </div>
           </div>
 
@@ -505,88 +520,94 @@ function ProfileSheet({
               />
               {/* modal: 这个 Popover 的内容被 portal 到 <body>，在 Sheet 的滚动锁之外，
                   不加 modal 时列表能渲染却滚不动。modal 让它自己持有最上层滚动锁。 */}
-              <Popover open={modelsOpen} onOpenChange={setModelsOpen} modal>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="shrink-0"
-                    disabled={loadingModels}
-                    onClick={loadModels}
-                    title={t("profile.model.loadTitle")}
-                  >
-                    {loadingModels ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
-                  </Button>
-                </PopoverTrigger>
-                {models.length > 0 && (
-                  <PopoverContent className="max-h-72 w-72 gap-0 overflow-y-auto overscroll-contain p-1" align="end">
-                    {models.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className="w-full shrink-0 rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent hover:text-accent-foreground"
-                        onClick={() => {
-                          setModel(m);
-                          setModelsOpen(false);
-                        }}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </PopoverContent>
-                )}
-              </Popover>
+              {!isCli && (
+                <Popover open={modelsOpen} onOpenChange={setModelsOpen} modal>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="shrink-0"
+                      disabled={loadingModels}
+                      onClick={loadModels}
+                      title={t("profile.model.loadTitle")}
+                    >
+                      {loadingModels ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+                    </Button>
+                  </PopoverTrigger>
+                  {models.length > 0 && (
+                    <PopoverContent className="max-h-72 w-72 gap-0 overflow-y-auto overscroll-contain p-1" align="end">
+                      {models.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className="w-full shrink-0 rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent hover:text-accent-foreground"
+                          onClick={() => {
+                            setModel(m);
+                            setModelsOpen(false);
+                          }}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </PopoverContent>
+                  )}
+                </Popover>
+              )}
             </div>
           </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="p-base-url">{t("profile.baseUrl.label")}</Label>
-            <Input
-              id="p-base-url"
-              className="font-mono"
-              placeholder="https://api.openai.com/v1"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-            />
-          </div>
+          {!isCli && (
+            <>
+              <div className="grid gap-2">
+                <Label htmlFor="p-base-url">{t("profile.baseUrl.label")}</Label>
+                <Input
+                  id="p-base-url"
+                  className="font-mono"
+                  placeholder="https://api.openai.com/v1"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                />
+              </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="p-proxy">{t("profile.proxy.label")}</Label>
-            <Input
-              id="p-proxy"
-              className="font-mono"
-              placeholder="socks5://user:pass@127.0.0.1:1080 · http://127.0.0.1:8080"
-              value={proxy}
-              onChange={(e) => setProxy(e.target.value)}
-            />
-            <p className="text-muted-foreground text-xs">{t("profile.proxy.hint")}</p>
-          </div>
+              <div className="grid gap-2">
+                <Label htmlFor="p-proxy">{t("profile.proxy.label")}</Label>
+                <Input
+                  id="p-proxy"
+                  className="font-mono"
+                  placeholder="socks5://user:pass@127.0.0.1:1080 · http://127.0.0.1:8080"
+                  value={proxy}
+                  onChange={(e) => setProxy(e.target.value)}
+                />
+                <p className="text-muted-foreground text-xs">{t("profile.proxy.hint")}</p>
+              </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="p-session-header">{t("profile.sessionHeader.label")}</Label>
-            <Input
-              id="p-session-header"
-              className="font-mono"
-              placeholder={t("profile.sessionHeader.placeholder")}
-              value={sessionHeaderKey}
-              onChange={(e) => setSessionHeaderKey(e.target.value)}
-            />
-            <p className="text-muted-foreground text-xs">
-              {t.rich("profile.sessionHeader.hint", { b: (c) => <b>{c}</b> })}
-            </p>
-          </div>
+              <div className="grid gap-2">
+                <Label htmlFor="p-session-header">{t("profile.sessionHeader.label")}</Label>
+                <Input
+                  id="p-session-header"
+                  className="font-mono"
+                  placeholder={t("profile.sessionHeader.placeholder")}
+                  value={sessionHeaderKey}
+                  onChange={(e) => setSessionHeaderKey(e.target.value)}
+                />
+                <p className="text-muted-foreground text-xs">
+                  {t.rich("profile.sessionHeader.hint", { b: (c) => <b>{c}</b> })}
+                </p>
+              </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="p-api-key">API Key</Label>
-            <Input
-              id="p-api-key"
-              type="password"
-              placeholder={keyHint ? t("profile.apiKey.placeholderSet", { hint: keyHint }) : "sk-…"}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-            />
-          </div>
+              <div className="grid gap-2">
+                <Label htmlFor="p-api-key">API Key</Label>
+                <Input
+                  id="p-api-key"
+                  type="password"
+                  placeholder={keyHint ? t("profile.apiKey.placeholderSet", { hint: keyHint }) : "sk-…"}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+              </div>
+            </>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="grid gap-2">
@@ -729,10 +750,12 @@ function ProfileSheet({
         </div>
 
         <div className="flex gap-2 border-t px-4 py-3">
-          <Button variant="outline" onClick={testConnection} disabled={testing}>
-            {testing ? <Loader2Icon className="animate-spin" /> : <PlugZapIcon />}
-            {testing ? t("profile.testing") : t("profile.testConnection")}
-          </Button>
+          {!isCli && (
+            <Button variant="outline" onClick={testConnection} disabled={testing}>
+              {testing ? <Loader2Icon className="animate-spin" /> : <PlugZapIcon />}
+              {testing ? t("profile.testing") : t("profile.testConnection")}
+            </Button>
+          )}
           <Button onClick={save} disabled={saving} className="flex-1">
             {saving && <Loader2Icon className="animate-spin" />}
             {!saving && (isNew ? <PlusIcon /> : <SaveIcon />)}
@@ -762,9 +785,25 @@ export default function LLMPage() {
     setEditOpen(true);
   }, []);
 
+  const [discovery, setDiscovery] = React.useState<CLIDiscoverResult | null>(null);
+  const [discoveryError, setDiscoveryError] = React.useState<string | null>(null);
+  const [discovering, setDiscovering] = React.useState(false);
+
   // 一个配置在卡片上显示的「是否正常」。没填 Key 的配置根本发不出请求，比熔断更该先说。
   const healthOf = React.useCallback(
     (p: LLMProfile, m?: LLMPoolMember): Health => {
+      const kind = profileKindFields(p);
+      if (kind.kind === "cli") {
+        const r = cliProfileReadiness(kind.cli_adapter, discovery?.discovered, discoveryError !== null);
+        let cls = "border-muted-foreground/40 text-muted-foreground";
+        if (r.status === "ready") cls = "border-emerald-500/50 text-emerald-600 dark:text-emerald-400";
+        else if (r.status === "needs_probe") cls = "border-amber-500/50 text-amber-600 dark:text-amber-400";
+        return {
+          label: t(ADAPTER_STATUS_KEY[r.status]),
+          cls,
+          hint: r.detail ?? t(ADAPTER_HINT_KEY[r.status]),
+        };
+      }
       if (!p.api_key_hint) {
         return {
           label: t("health.noKey.label"),
@@ -791,12 +830,8 @@ export default function LLMPage() {
       }
       return { label: t("health.ok"), cls: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" };
     },
-    [t],
+    [t, discovery, discoveryError],
   );
-
-  const [discovery, setDiscovery] = React.useState<CLIDiscoverResult | null>(null);
-  const [discoveryError, setDiscoveryError] = React.useState<string | null>(null);
-  const [discovering, setDiscovering] = React.useState(false);
 
   const loadPool = React.useCallback(async () => {
     try {
@@ -929,6 +964,7 @@ export default function LLMPage() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {profiles.map((p) => {
                 const h = healthOf(p, health.get(p.id));
+                const kind = profileKindFields(p);
                 return (
                   // biome-ignore lint/a11y/useSemanticElements: 卡片内含自己的操作按钮，用原生 <button> 会造成按钮嵌套（非法 HTML）
                   <Card
@@ -960,6 +996,11 @@ export default function LLMPage() {
                             <span className="truncate font-medium text-sm">{p.name}</span>
                             <Badge variant="outline" className="uppercase">
                               {p.format}
+                            </Badge>
+                            <Badge variant="outline">
+                              {kind.kind === "cli"
+                                ? t("card.kindCli", { adapter: kind.cli_adapter || "—" })
+                                : t("card.kindHttp")}
                             </Badge>
                             <Badge variant="outline" className={cn("ml-auto", h.cls)} title={h.hint}>
                               {h.label}
