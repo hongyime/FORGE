@@ -15,7 +15,7 @@ func TestChatUnavailableReasonDistinguishesStates(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
-	defer m.Close()
+	t.Cleanup(func() { m.Close() })
 	td := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -35,7 +35,7 @@ func TestChatUnavailableReasonDistinguishesStates(t *testing.T) {
 		t.Fatalf("no-profile reason=%q, want %q", reason, trMsg(errChatNoLLMProfile))
 	}
 
-	id, err := m.pg.SaveProfile(&db.LLMProfile{Name: "p1", Format: "anthropic", Model: "claude-x", APIKey: "sk-test"})
+	id, err := m.pg.SaveProfile(&db.LLMProfile{Name: uniqueProfileName("chat-p1"), Format: "anthropic", Model: "claude-x", APIKey: "sk-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestResolveChatAgentHonoursConversationProfile(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
-	defer m.Close()
+	t.Cleanup(func() { m.Close() })
 	td := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -80,7 +80,7 @@ func TestResolveChatAgentHonoursConversationProfile(t *testing.T) {
 	s.chatAgent = nil
 	s.cfgMu.Unlock()
 
-	id, err := m.pg.SaveProfile(&db.LLMProfile{Name: "conv-pick", Format: "anthropic", Model: "claude-x", APIKey: "sk-test"})
+	id, err := m.pg.SaveProfile(&db.LLMProfile{Name: uniqueProfileName("conv-pick"), Format: "anthropic", Model: "claude-conv", APIKey: "sk-test"})
 	if err != nil {
 		t.Fatal(err)
 	}

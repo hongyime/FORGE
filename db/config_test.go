@@ -27,7 +27,7 @@ func TestPoolProfilesOrder(t *testing.T) {
 	stamp := time.Now().UnixNano()
 	mk := func(name string, priority int, exclude bool, key string) int64 {
 		id, err := d.SaveProfile(&LLMProfile{
-			Name: name, Format: "openai", Model: "m", APIKey: key,
+			Name: name, Format: "openai", Model: name, APIKey: key,
 			Priority: priority, PoolExclude: exclude,
 		})
 		if err != nil {
@@ -80,7 +80,7 @@ func TestConfigStores(t *testing.T) {
 	defer d.Close()
 
 	// LLM profile: save, active, key never serialized
-	pid, err := d.SaveProfile(&LLMProfile{Name: "t-default", Format: "openai", Model: "gpt-x", APIKey: "secret123"})
+	pid, err := d.SaveProfile(&LLMProfile{Name: "t-default", Format: "openai", Model: fmt.Sprintf("gpt-x-%d", time.Now().UnixNano()), APIKey: "secret123"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestCLIProfileRowScan(t *testing.T) {
 		Name:       "t-cli-scan",
 		Kind:       "cli",
 		CLIAdapter: "codex",
-		Model:      "gpt-5.1-codex",
+		Model:      fmt.Sprintf("gpt-5.1-codex-%d", time.Now().UnixNano()),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -261,7 +261,7 @@ func TestCLIProfileRowScan(t *testing.T) {
 
 	// A non-codex adapter must pass both the allow-set and the schema CHECK,
 	// while an unknown one must be refused before it reaches the DB.
-	id2, err := d.SaveProfile(&LLMProfile{Name: "t-cli-scan-2", Kind: "cli", CLIAdapter: "claude", Model: "m"})
+	id2, err := d.SaveProfile(&LLMProfile{Name: "t-cli-scan-2", Kind: "cli", CLIAdapter: "claude", Model: fmt.Sprintf("claude-%d", time.Now().UnixNano())})
 	if err != nil {
 		t.Fatalf("claude adapter rejected: %v", err)
 	}

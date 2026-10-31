@@ -113,6 +113,7 @@ func TestCredsProfileFromDiscovery(t *testing.T) {
 		t.Fatalf("discovery found=%d findings=%d, want 1/1: %s", rep.Found, len(rep.Findings), body)
 	}
 	handle := rep.Findings[0].ValueHash
+	m.pg.Exec(`DELETE FROM llm_profiles WHERE name=$1`, "discovered-anthropic-"+shortHash(handle))
 	if len(handle) != 16 {
 		t.Fatalf("finding handle = %q, want 16 hex chars", handle)
 	}

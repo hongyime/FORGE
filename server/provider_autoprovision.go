@@ -12,6 +12,28 @@ import (
 	"forge/db"
 )
 
+// autoProvisionStatus is the additive discovery-report field that explains why
+// the startup auto-provision pass is idle. Only booleans, a count, and a fixed
+// reason leave the process — never a credential or environment value.
+type autoProvisionStatus struct {
+	Skipped      bool   `json:"skipped"`
+	Reason       string `json:"reason,omitempty"`
+	ProfileCount int    `json:"profile_count"`
+}
+
+func autoProvisionInfo(disabled, hasEnvKey bool, profileCount int) autoProvisionStatus {
+	st := autoProvisionStatus{ProfileCount: profileCount}
+	switch {
+	case disabled:
+		st.Skipped, st.Reason = true, "disabled"
+	case hasEnvKey:
+		st.Skipped, st.Reason = true, "env_key"
+	case profileCount > 0:
+		st.Skipped, st.Reason = true, "profiles_exist"
+	}
+	return st
+}
+
 // AutoProvisionProviders makes a freshly booted server usable without manual
 // setup: when no API key is configured and no LLM profile exists, it picks the
 // first CLI that passes the non-interactive readiness probe and activates a

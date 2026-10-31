@@ -486,6 +486,15 @@ ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_kind_check
     CHECK ((kind = 'http' AND cli_adapter = '')
         OR (kind = 'cli' AND cli_adapter IN ('codex','claude','gemini','opencode','pi','agy','copilot','kiro-cli')));
 
+-- Canonical profile fingerprint. Deliberately NOT unique: this file runs before
+-- the merge, and an old database may already hold duplicate rows, which a unique
+-- index would reject. db.MergeDuplicateProfiles folds them using this lookup index.
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS fingerprint TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_llm_profiles_fingerprint ON llm_profiles(fingerprint);
+-- merged_into hides a folded duplicate without ever deleting it; deleting the
+-- canonical row cascades to its hidden duplicates.
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS merged_into BIGINT REFERENCES llm_profiles(id) ON DELETE CASCADE;
+
 -- CLI 可恢复会话线程锚点(决策 6):profile × 会话键 → codex thread_id。
 -- 首个 thread.started 事件出现即写入(先于轮次完成,进程中断也能 resume);
 -- 档案删除时随 FK 级联清掉。session_key 取该次调用的会话标识(worker intent /

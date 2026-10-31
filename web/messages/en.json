@@ -2831,7 +2831,43 @@
         "deleteFailed": "Delete failed: {msg}"
       }
     },
+    "providers": {
+      "title": "Providers",
+      "desc": "Every way FORGE can reach a model: HTTP profiles in FORGE storage and agent CLIs discovered on this host.",
+      "recheck": "Recheck",
+      "rechecking": "Rechecking…",
+      "httpTitle": "HTTP profiles",
+      "cliTitle": "CLI adapters",
+      "cliDesc": "Readiness is checked on this host. Grayed adapters cannot be used until they are installed, logged in, or adapted.",
+      "discoveryFailedTitle": "CLI discovery unavailable",
+      "discoveryFailed": "Adapter states are unknown until the next recheck. Model profiles are unaffected.",
+      "autoProvision": {
+        "skipped": "Auto-provision skipped: {reason}",
+        "disabled": "disabled (FORGE_AUTO_PROVISION=0)",
+        "envKey": "an environment API key is already set",
+        "profilesExist": "model profiles already exist ({count})",
+        "other": "{reason}"
+      },
+      "status": {
+        "ready": "Ready",
+        "needsProbe": "Needs probe",
+        "needsSetup": "Not configured",
+        "notAdapted": "Not adapted",
+        "notInstalled": "Not installed",
+        "unknown": "Unknown"
+      },
+      "hint": {
+        "ready": "Ready for dispatch",
+        "needsProbe": "Configured, but login is not proven yet",
+        "needsSetup": "Installed, but not configured",
+        "notAdapted": "Installed, but FORGE does not drive this CLI",
+        "notInstalled": "Not found on PATH",
+        "unknown": "Readiness unavailable"
+      }
+    },
     "card": {
+      "kindHttp": "HTTP",
+      "kindCli": "CLI:{adapter}",
       "proxy": "Proxy {proxy}",
       "thinking": "Thinking {effort}",
       "thinkingOff": "Off",
@@ -2905,6 +2941,9 @@
       "format": {
         "label": "Format",
         "placeholder": "Select a format"
+      },
+      "adapter": {
+        "label": "CLI adapter (read-only)"
       },
       "model": {
         "label": "Model",

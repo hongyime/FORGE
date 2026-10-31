@@ -13,17 +13,17 @@ func TestTaskLLMProfileMutationsLockTaskBeforeProfile(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	suffix := time.Now().UnixNano()
 	first, err := d.SaveProfile(&LLMProfile{
-		Name: fmt.Sprintf("lock-order-first-%d", suffix), Format: "openai", Model: "first", APIKey: "test-key",
+		Name: fmt.Sprintf("lock-order-first-%d", suffix), Format: "openai", Model: fmt.Sprintf("first-%d", suffix), APIKey: "test-key",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	second, err := d.SaveProfile(&LLMProfile{
-		Name: fmt.Sprintf("lock-order-second-%d", suffix), Format: "openai", Model: "second", APIKey: "test-key",
+		Name: fmt.Sprintf("lock-order-second-%d", suffix), Format: "openai", Model: fmt.Sprintf("second-%d", suffix), APIKey: "test-key",
 	})
 	if err != nil {
 		_ = d.DeleteProfile(first)
@@ -112,11 +112,11 @@ func TestDeleteProfileLocksNonTaskReferencesBeforeProfile(t *testing.T) {
 		if err != nil {
 			t.Skipf("postgres unavailable (%v) - skipping", err)
 		}
-		defer d.Close()
+		t.Cleanup(func() { d.Close() })
 
 		suffix := time.Now().UnixNano()
 		profileID, err := d.SaveProfile(&LLMProfile{
-			Name: fmt.Sprintf("agent-lock-profile-%d", suffix), Format: "openai", Model: "agent-lock", APIKey: "test-key",
+			Name: fmt.Sprintf("agent-lock-profile-%d", suffix), Format: "openai", Model: fmt.Sprintf("agent-lock-%d", suffix), APIKey: "test-key",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -169,11 +169,11 @@ func TestDeleteProfileLocksNonTaskReferencesBeforeProfile(t *testing.T) {
 		if err != nil {
 			t.Skipf("postgres unavailable (%v) - skipping", err)
 		}
-		defer d.Close()
+		t.Cleanup(func() { d.Close() })
 
 		suffix := time.Now().UnixNano()
 		profileID, err := d.SaveProfile(&LLMProfile{
-			Name: fmt.Sprintf("conversation-lock-profile-%d", suffix), Format: "openai", Model: "conversation-lock", APIKey: "test-key",
+			Name: fmt.Sprintf("conversation-lock-profile-%d", suffix), Format: "openai", Model: fmt.Sprintf("conversation-lock-%d", suffix), APIKey: "test-key",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -225,11 +225,11 @@ func TestNonTaskProfileMutationsLockReferenceBeforeProfile(t *testing.T) {
 		if err != nil {
 			t.Skipf("postgres unavailable (%v) - skipping", err)
 		}
-		defer d.Close()
+		t.Cleanup(func() { d.Close() })
 
 		suffix := time.Now().UnixNano()
 		profileID, err := d.SaveProfile(&LLMProfile{
-			Name: fmt.Sprintf("agent-write-lock-profile-%d", suffix), Format: "openai", Model: "agent-write-lock", APIKey: "test-key",
+			Name: fmt.Sprintf("agent-write-lock-profile-%d", suffix), Format: "openai", Model: fmt.Sprintf("agent-write-lock-%d", suffix), APIKey: "test-key",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -273,11 +273,11 @@ func TestNonTaskProfileMutationsLockReferenceBeforeProfile(t *testing.T) {
 		if err != nil {
 			t.Skipf("postgres unavailable (%v) - skipping", err)
 		}
-		defer d.Close()
+		t.Cleanup(func() { d.Close() })
 
 		suffix := time.Now().UnixNano()
 		profileID, err := d.SaveProfile(&LLMProfile{
-			Name: fmt.Sprintf("conversation-write-lock-profile-%d", suffix), Format: "openai", Model: "conversation-write-lock", APIKey: "test-key",
+			Name: fmt.Sprintf("conversation-write-lock-profile-%d", suffix), Format: "openai", Model: fmt.Sprintf("conversation-write-lock-%d", suffix), APIKey: "test-key",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -323,11 +323,11 @@ func TestCreateConversationAndDeleteProfileDoNotDeadlock(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	suffix := time.Now().UnixNano()
 	profileID, err := d.SaveProfile(&LLMProfile{
-		Name: fmt.Sprintf("conversation-create-race-profile-%d", suffix), Format: "openai", Model: "conversation-create-race", APIKey: "test-key",
+		Name: fmt.Sprintf("conversation-create-race-profile-%d", suffix), Format: "openai", Model: fmt.Sprintf("conversation-create-race-%d", suffix), APIKey: "test-key",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -403,11 +403,11 @@ func TestDeleteProfileRetriesReferenceCommittedAfterInitialScan(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	suffix := time.Now().UnixNano()
 	profileID, err := d.SaveProfile(&LLMProfile{
-		Name: fmt.Sprintf("late-reference-profile-%d", suffix), Format: "openai", Model: "late-reference", APIKey: "test-key",
+		Name: fmt.Sprintf("late-reference-profile-%d", suffix), Format: "openai", Model: fmt.Sprintf("late-reference-%d", suffix), APIKey: "test-key",
 	})
 	if err != nil {
 		t.Fatal(err)
