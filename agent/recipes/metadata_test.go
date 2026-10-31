@@ -23,6 +23,7 @@ func TestSeededRecipesUseDefaultMeta(t *testing.T) {
 		"lateral-recipes-ad":     true,
 		"persistence-recipes":    true,
 		"service-attack-recipes": true,
+		"service-enum-recipes":   true,
 		"web-attack-recipes":     true,
 	}
 	total := 0
