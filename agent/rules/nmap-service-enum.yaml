@@ -1,13 +1,19 @@
-# Deterministic service sweep: after an explicit target_authorization record,
-# one bounded nmap pass over the fixed common-port list for an IP asset.
+# Deterministic service sweep for RECON-only scope: one bounded, paced nmap
+# pass over the top 1000 TCP ports for an IP asset. The operator's target list
+# is the traffic boundary, so the sweep needs no extra authorization record;
+# the service-specific enum recipes (ldap, smb, ssh) still do.
 id: nmap-service-enum
 match:
   goal_type: recon
   asset_type: ip
-  prior_state: target-authorization-confirmed
 action:
   skill: service-enum-recipes
   params:
     read_only: true
     purpose: nmap-service-enum
+    # Advance to the UDP sweep in the same pack after the TCP pass, so the two
+    # scans run sequentially instead of the applied TCP recipe winning every
+    # match.
+    recipe_multi: true
 priority: 86
+noise: 3

@@ -1,0 +1,24 @@
+id: nmap-udp-scan
+match:
+  goal_type: [recon, enum]
+  asset_type: ip
+notes: "RECON-only UDP sweep of {host}: the top 20 UDP ports, polite timing, a fixed probe-rate cap, inter-probe delay, bounded retries and randomized host ordering. The behavior profile paces every step and adds an inter-host pause outside its work-hours window, so the loud stage never bursts; no credential or exploit step before the planner handoff."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        nmap -Pn -sU --top-ports 20 -T2
+        --max-rate 20 --scan-delay 500ms --max-retries 2 --randomize-hosts
+        {host}
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the UDP port and service lines for {host} and decide whether a bounded in-scope follow-up is warranted.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
+noise: 4

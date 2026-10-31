@@ -1,0 +1,14 @@
+# Deterministic UDP sweep for RECON-only scope: the top 20 UDP ports on an IP
+# asset, rate-capped and paced by the behavior profile. Like the TCP sweep it
+# needs no extra authorization record; noise 4 keeps it behind passive work.
+id: nmap-udp-scan
+match:
+  goal_type: recon
+  asset_type: ip
+action:
+  skill: service-enum-recipes
+  params:
+    read_only: true
+    purpose: nmap-udp-scan
+priority: 85
+noise: 4

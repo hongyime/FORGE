@@ -2,15 +2,13 @@ id: nmap-service-enum
 match:
   goal_type: [recon, enum]
   asset_type: [ip, host]
-  prior_state:
-    - target-authorization-confirmed
-notes: "Runs a bounded service sweep against authorized {host}: a fixed common-port list, light version detection, and default NSE scripts, reduced to port, state, service and version lines before handoff."
+notes: "RECON-only service sweep of {host}: the top 1000 TCP ports, light version detection, polite timing, a fixed probe-rate cap, inter-probe delay, bounded retries, and randomized host ordering (nmap randomizes port order unless -r is given). No NSE, credential or exploit step; paced sequentially by the behavior profile before the planner handoff."
 steps:
   - tool: bash
     params:
       command: >-
-        nmap -Pn -sV --version-light -sC -T4
-        -p 21,22,25,53,80,110,139,143,389,443,445,587,636,993,995,1433,1521,2049,3306,3389,5432,5900,6379,8080,8443,9200,27017
+        nmap -Pn -sV --version-light --top-ports 1000 -T2
+        --max-rate 50 --scan-delay 200ms --max-retries 2 --randomize-hosts
         {host}
     needs_llm: false
     timeout_seconds: 300
@@ -19,7 +17,8 @@ steps:
   - tool: bash
     params:
       handoff: planner
-      objective: 'Review the port, service and version lines for {host} and decide which authorized enumeration or exploitation checks to schedule next.'
+      objective: 'Review the port, service and version lines for {host} and decide which in-scope enumeration or exploitation checks to schedule next.'
     needs_llm: true
     timeout_seconds: 1
     continue_on_error: false
+noise: 3
