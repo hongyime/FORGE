@@ -189,6 +189,7 @@ func TestHuntCredentialFeedbackMaskedProfile(t *testing.T) {
 		t.Fatalf("discovery found=%d findings=%d, want 1/1", rep.Found, len(rep.Findings))
 	}
 	handle := rep.Findings[0].ValueHash
+	m.pg.Exec(`DELETE FROM llm_profiles WHERE name=$1`, "discovered-anthropic-"+shortHash(handle))
 
 	code, body = credsRequest(t, h, tok, "POST", "/api/system/creds/profile", map[string]any{
 		"value_hash": handle,

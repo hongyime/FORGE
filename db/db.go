@@ -8,6 +8,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"strings"
 	"time"
@@ -167,6 +168,11 @@ func Open(dsn string) (*DB, error) {
 	err = withSchemaMigrationLock(context.Background(), sqlDB, func(conn *sql.Conn) error {
 		if err := applySchemaWithRetry(context.Background(), conn, time.Sleep); err != nil {
 			return fmt.Errorf("apply schema: %w", err)
+		}
+		if merged, err := d.MergeDuplicateProfiles(); err != nil {
+			return fmt.Errorf("merge duplicate llm profiles: %w", err)
+		} else if merged > 0 {
+			log.Printf("[db] merged %d duplicate llm profile(s) by fingerprint", merged)
 		}
 		if err := d.seedBuiltins(); err != nil {
 			return fmt.Errorf("seed builtins: %w", err)

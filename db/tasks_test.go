@@ -13,7 +13,7 @@ func TestTaskLifecycleAndDeleteCascade(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	tk, err := d.CreateTask("迁移测试", "目标X", nil, 0, 0)
 	if err != nil {
@@ -87,7 +87,7 @@ func TestTaskDeleteCascadeAssets(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	first, err := d.CreateTask("级联删除测试", "目标A", nil, 0, 0)
 	if err != nil {
@@ -211,14 +211,14 @@ func TestTaskRelationsAndLLMFailoverChain(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	suffix := time.Now().UnixNano()
 	profileIDs := make([]int64, 0, 3)
 	for i := 0; i < 3; i++ {
 		id, err := d.SaveProfile(&LLMProfile{
 			Name: fmt.Sprintf("task-chain-%d-%d", suffix, i), Format: "openai",
-			Model: fmt.Sprintf("model-%d", i), APIKey: "test-key",
+			Model: fmt.Sprintf("model-%d-%d", suffix, i), APIKey: "test-key",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -384,7 +384,7 @@ func TestTaskRelationsAndLLMFailoverChain(t *testing.T) {
 		t.Fatalf("hydration revived a profile before the manual cursor: %+v", got)
 	}
 	unrelatedID, err := d.SaveProfile(&LLMProfile{
-		Name: fmt.Sprintf("task-chain-unrelated-%d", suffix), Format: "openai", Model: "other", APIKey: "test-key",
+		Name: fmt.Sprintf("task-chain-unrelated-%d", suffix), Format: "openai", Model: fmt.Sprintf("other-%d", suffix), APIKey: "test-key",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -469,7 +469,7 @@ func TestTaskContextRejectsDuplicatesAndAllowsTerminalLLMEdits(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	source, err := d.CreateTask("source", "goal", nil, 0, 0)
 	if err != nil {
@@ -484,7 +484,7 @@ func TestTaskContextRejectsDuplicatesAndAllowsTerminalLLMEdits(t *testing.T) {
 	// 链上模型不可用时必须还能换。
 	profileID, err := d.SaveProfile(&LLMProfile{
 		Name: fmt.Sprintf("terminal-chain-%d", time.Now().UnixNano()), Format: "openai",
-		Model: "terminal-model", APIKey: "test-key",
+		Model: fmt.Sprintf("terminal-model-%d", time.Now().UnixNano()), APIKey: "test-key",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -522,7 +522,7 @@ func TestCreateTaskWithCompanyScopes(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	suffix := time.Now().UnixNano()
 	companyA, _, err := d.Companies().UpsertCompany(fmt.Sprintf("Task Company A %d", suffix), "")
@@ -673,7 +673,7 @@ func TestListTasksOrderByIDDesc(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { d.Close() })
 
 	stamp := time.Now().UnixNano()
 	var ids []int64
