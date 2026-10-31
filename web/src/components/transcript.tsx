@@ -287,7 +287,7 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
         ) : decided ? (
           <span
             className={
-              "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium " +
+              "shrink-0 rounded px-2 py-0.5 text-2xs font-medium " +
               (decided === "allowed"
                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
                 : decided === "timeout"
@@ -483,7 +483,7 @@ function ToolBlock({
         <span className={"ml-auto shrink-0 font-medium " + statusTone}>{statusText}</span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-2xs leading-relaxed">
           {detail ?? t("loading")}
         </pre>
       )}
@@ -553,7 +553,7 @@ function MessageBlock({
         </span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-2xs leading-relaxed">
           {detail ?? t("loading")}
         </pre>
       )}

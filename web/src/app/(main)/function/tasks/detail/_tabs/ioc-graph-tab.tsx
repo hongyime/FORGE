@@ -378,7 +378,7 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
                   {selected.attrs && Object.keys(selected.attrs).length > 0 && (
                     <section className="border-t pt-3">
                       <h4 className="mb-1 font-medium text-muted-foreground text-xs">{t("sheet.attrs")}</h4>
-                      <pre className="max-w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border bg-muted/50 p-2 font-mono text-[11px]">
+                      <pre className="max-w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border bg-muted/50 p-2 font-mono text-2xs">
                         {JSON.stringify(selected.attrs, null, 2)}
                       </pre>
                     </section>
@@ -386,7 +386,7 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
                   <Button className="mt-1 w-full" variant="outline" onClick={() => pivot(selected)}>
                     {t("pivot")}
                   </Button>
-                  <p className="text-[11px] text-muted-foreground">{t("pivotHint")}</p>
+                  <p className="text-2xs text-muted-foreground">{t("pivotHint")}</p>
                 </div>
               </ScrollArea>
             </>

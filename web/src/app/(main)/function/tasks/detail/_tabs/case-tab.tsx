@@ -303,10 +303,10 @@ export function CaseTab({ taskId }: { taskId: string }) {
         </div>
         {(graph?.rejected?.length ?? 0) > 0 && (
           <div className="mt-2 rounded border border-amber-500/30 bg-amber-500/5 p-2">
-            <p className="mb-1 font-medium text-[11px] text-amber-600">Excluded pivots ({graph?.rejected?.length})</p>
+            <p className="mb-1 font-medium text-2xs text-amber-600">Excluded pivots ({graph?.rejected?.length})</p>
             <ul className="space-y-0.5">
               {graph?.rejected?.map((r) => (
-                <li key={`${r.type}:${r.value}`} className="flex items-center gap-2 font-mono text-[11px]">
+                <li key={`${r.type}:${r.value}`} className="flex items-center gap-2 font-mono text-2xs">
                   <span className="shrink-0 text-muted-foreground">{r.type}</span>
                   <span className="truncate" title={r.value}>
                     {r.value}

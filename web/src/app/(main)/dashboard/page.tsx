@@ -915,7 +915,7 @@ export default function DashboardPage() {
                     {a.worker}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-medium">{kindLabel(a)}</div>
+                    <div className="text-2xs font-medium">{kindLabel(a)}</div>
                     <div className="mt-0.5 truncate text-2xs text-muted-foreground">{a.summary}</div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -954,7 +954,7 @@ export default function DashboardPage() {
                   <StatusBadge domain="severity" value={f.severity} className="mt-0.5 shrink-0 px-1.5 py-0 text-2xs" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-semibold">{f.vulnclass}</span>
+                      <span className="text-2xs font-semibold">{f.vulnclass}</span>
                       {f.task_description && (
                         <span className="truncate text-2xs text-muted-foreground">{f.task_description}</span>
                       )}

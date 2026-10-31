@@ -256,7 +256,7 @@ function ToolEditor({
               </div>
               <div className="grid gap-2">
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">{t("rowDesc")}</Label>
+                  <Label className="text-muted-foreground text-2xs">{t("rowDesc")}</Label>
                   <Input
                     className="text-xs"
                     value={r.description}
@@ -264,7 +264,7 @@ function ToolEditor({
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">{t("rowDefault")}</Label>
+                  <Label className="text-muted-foreground text-2xs">{t("rowDefault")}</Label>
                   <Input
                     className="text-xs"
                     placeholder={r.scalar ? t("defaultEmptyHint") : t("scalarOnly")}
