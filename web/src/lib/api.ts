@@ -226,6 +226,36 @@ function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSea
   return p;
 }
 
+export interface CLIDiscovery {
+  name: string;
+  path: string;
+  resolved_from?: string;
+  known_adapter: boolean;
+  present: boolean;
+  supported: boolean;
+  configured: boolean;
+  verified: boolean;
+  needs_probe: boolean;
+  ready: boolean;
+  version: string;
+  remediation?: string;
+  probe_note?: string;
+  hint: string;
+}
+
+export interface CLIAutoProvision {
+  skipped: boolean;
+  reason?: string;
+  profile_count: number;
+}
+
+export interface CLIDiscoverResult {
+  count: number;
+  discovered: CLIDiscovery[];
+  cloud_enumerators?: unknown[];
+  auto_provision?: CLIAutoProvision;
+}
+
 export const api = {
   // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
@@ -922,6 +952,7 @@ export const api = {
       "/llm/cli-probe",
       { cli_adapter: adapter },
     ),
+  cliDiscover: () => get<CLIDiscoverResult>("/system/cli/discover?deep=1"),
   llmProfiles: () => get<{ profiles: LLMProfile[] }>("/llm/profiles").then((r) => arr(r.profiles)),
   saveLLMProfile: (p: {
     id?: number; // omit/0 = create; set = update that profile

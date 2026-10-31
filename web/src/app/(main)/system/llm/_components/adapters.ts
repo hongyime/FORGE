@@ -1,0 +1,64 @@
+import type { CLIDiscovery } from "@/lib/api";
+
+export const REQUIRED_CLI_ADAPTERS = [
+  "codex",
+  "claude",
+  "gemini",
+  "opencode",
+  "pi",
+  "agy",
+  "copilot",
+  "kiro-cli",
+  "arkcli",
+] as const;
+
+export type AdapterStatus = "ready" | "needs_probe" | "needs_setup" | "not_adapted" | "not_installed" | "unknown";
+
+export interface AdapterRow {
+  name: string;
+  status: AdapterStatus;
+  grayed: boolean;
+  detail?: string;
+  discovery?: CLIDiscovery;
+}
+
+function statusOf(d: CLIDiscovery): AdapterStatus {
+  if (!d.present) return "not_installed";
+  if (!d.supported) return "not_adapted";
+  if (d.needs_probe) return "needs_probe";
+  if (d.ready || d.verified) return "ready";
+  return "needs_setup";
+}
+
+export function adapterRows(discovered: CLIDiscovery[] | null | undefined, failed = false): AdapterRow[] {
+  if (failed || !Array.isArray(discovered)) {
+    return REQUIRED_CLI_ADAPTERS.map((name) => ({ name, status: "unknown", grayed: true }));
+  }
+
+  const byName = new Map(discovered.map((d) => [d.name, d]));
+  const rows: AdapterRow[] = REQUIRED_CLI_ADAPTERS.map((name) => {
+    const d = byName.get(name);
+    if (!d) return { name, status: "not_installed", grayed: true };
+    const status = statusOf(d);
+    return {
+      name,
+      status,
+      grayed: status !== "ready",
+      detail: d.hint || d.remediation || undefined,
+      discovery: d,
+    };
+  });
+
+  for (const d of discovered) {
+    if (rows.some((r) => r.name === d.name) || !d.known_adapter || !d.supported) continue;
+    const status = statusOf(d);
+    rows.push({
+      name: d.name,
+      status,
+      grayed: status !== "ready",
+      detail: d.hint || d.remediation || undefined,
+      discovery: d,
+    });
+  }
+  return rows;
+}

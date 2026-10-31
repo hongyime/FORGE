@@ -2024,12 +2024,24 @@ func (s *Server) pgCliDiscover(w http.ResponseWriter, r *http.Request) {
 		opts.Deep = 1
 	}
 	rows := cli.DiscoverWithOptions(r.Context(), opts)
+	_, hasEnvKey := agent.FromEnv()
+	profileCount := 0
+	if s.m != nil && s.m.PG() != nil {
+		if profiles, err := s.m.PG().ListProfiles(); err == nil {
+			profileCount = len(profiles)
+		}
+	}
 	writeJSON(w, 200, map[string]any{
 		"count":      len(rows),
 		"discovered": rows,
 		// Optional cloud-enumerator binaries share this readiness surface so an
 		// operator sees present/supported/ready next to the agent CLIs.
 		"cloud_enumerators": s.cloudEnumProbes(),
+		"auto_provision": autoProvisionInfo(
+			strings.TrimSpace(os.Getenv("FORGE_AUTO_PROVISION")) == "0",
+			hasEnvKey,
+			profileCount,
+		),
 	})
 }
 

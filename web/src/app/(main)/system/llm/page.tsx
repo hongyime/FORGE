@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import {
+  CircleAlertIcon,
   Loader2Icon,
   PlugZapIcon,
   PlusIcon,
@@ -11,6 +12,7 @@ import {
   SaveIcon,
   SparklesIcon,
   StarIcon,
+  TerminalIcon,
   Trash2Icon,
   ZapIcon,
 } from "lucide-react";
@@ -18,6 +20,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { ProviderGuide } from "@/components/llm/provider-guide";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,11 +32,30 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/lib/api";
+import { api, type CLIDiscoverResult } from "@/lib/api";
 import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMRetryOverride } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { type AdapterStatus, adapterRows } from "./_components/adapters";
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
+
+const ADAPTER_STATUS_KEY: Record<AdapterStatus, string> = {
+  ready: "providers.status.ready",
+  needs_probe: "providers.status.needsProbe",
+  needs_setup: "providers.status.needsSetup",
+  not_adapted: "providers.status.notAdapted",
+  not_installed: "providers.status.notInstalled",
+  unknown: "providers.status.unknown",
+};
+
+const ADAPTER_HINT_KEY: Record<AdapterStatus, string> = {
+  ready: "providers.hint.ready",
+  needs_probe: "providers.hint.needsProbe",
+  needs_setup: "providers.hint.needsSetup",
+  not_adapted: "providers.hint.notAdapted",
+  not_installed: "providers.hint.notInstalled",
+  unknown: "providers.hint.unknown",
+};
 
 // 思考开关(thinking.type)与思考强度(reasoning_effort)是两个【互相独立】的字段，
 // 各自单独设置——有些接口没有 thinking 字段、只靠强度参数就能激活思考，故需解耦。
@@ -772,6 +794,10 @@ export default function LLMPage() {
     [t],
   );
 
+  const [discovery, setDiscovery] = React.useState<CLIDiscoverResult | null>(null);
+  const [discoveryError, setDiscoveryError] = React.useState<string | null>(null);
+  const [discovering, setDiscovering] = React.useState(false);
+
   const loadPool = React.useCallback(async () => {
     try {
       setPool(await api.llmPool());
@@ -780,14 +806,21 @@ export default function LLMPage() {
     }
   }, []);
 
-  const load = React.useCallback(async () => {
+  const loadDiscovery = React.useCallback(async () => {
+    setDiscovering(true);
     try {
-      setProfiles(await api.llmProfiles());
-    } catch {
-      /* ignore */
+      setDiscovery(await api.cliDiscover());
+      setDiscoveryError(null);
+    } catch (e) {
+      setDiscoveryError((e as Error).message || "unavailable");
+    } finally {
+      setDiscovering(false);
     }
-    await loadPool();
-  }, [loadPool]);
+  }, []);
+
+  const load = React.useCallback(async () => {
+    await Promise.allSettled([api.llmProfiles().then(setProfiles), loadPool(), loadDiscovery()]);
+  }, [loadPool, loadDiscovery]);
 
   React.useEffect(() => {
     void load();
@@ -825,6 +858,20 @@ export default function LLMPage() {
   }
 
   const poolOn = pool?.enabled ?? false;
+  const adapterList = adapterRows(discovery?.discovered, discoveryError !== null);
+  const autoProvision = discovery?.auto_provision;
+  let autoProvisionReason = "";
+  if (autoProvision?.skipped) {
+    if (autoProvision.reason === "disabled") {
+      autoProvisionReason = t("providers.autoProvision.disabled");
+    } else if (autoProvision.reason === "env_key") {
+      autoProvisionReason = t("providers.autoProvision.envKey");
+    } else if (autoProvision.reason === "profiles_exist") {
+      autoProvisionReason = t("providers.autoProvision.profilesExist", { count: autoProvision.profile_count });
+    } else {
+      autoProvisionReason = t("providers.autoProvision.other", { reason: autoProvision.reason ?? "" });
+    }
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
@@ -857,108 +904,175 @@ export default function LLMPage() {
           <TabsTrigger value="retry">{t("page.tab.retry")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="profiles" className="mt-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {profiles.map((p) => {
-              const h = healthOf(p, health.get(p.id));
-              return (
-                // biome-ignore lint/a11y/useSemanticElements: 卡片内含自己的操作按钮，用原生 <button> 会造成按钮嵌套（非法 HTML）
-                <Card
-                  key={p.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openEditor(p)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openEditor(p);
-                    }
-                  }}
-                  className={cn(
-                    "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
-                    p.is_default && "border-amber-400/50 bg-amber-400/5",
-                  )}
-                >
-                  <CardContent className="grid gap-2 px-4">
-                    <div className="flex items-start gap-2">
-                      <StarIcon
-                        className={cn(
-                          "mt-0.5 size-4 shrink-0",
-                          p.is_default ? "fill-amber-400 text-amber-400" : "text-muted-foreground",
-                        )}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-medium text-sm">{p.name}</span>
-                          <Badge variant="outline" className="uppercase">
-                            {p.format}
-                          </Badge>
-                          <Badge variant="outline" className={cn("ml-auto", h.cls)} title={h.hint}>
-                            {h.label}
-                          </Badge>
-                        </div>
-                        <code className="mt-1 block truncate font-mono text-muted-foreground text-xs">{p.model}</code>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-muted-foreground text-xs">
-                      {p.api_key_hint && <span>{p.api_key_hint}</span>}
-                      <span>
-                        {p.rate_per_second}/s · {p.rate_per_minute}/min
-                      </span>
-                      {p.proxy && <span className="truncate">{t("card.proxy", { proxy: p.proxy })}</span>}
-                      {p.reasoning_effort && (
-                        <span>
-                          {t("card.thinking", {
-                            effort: p.reasoning_effort === "off" ? t("card.thinkingOff") : p.reasoning_effort,
-                          })}
-                        </span>
-                      )}
-                      {/* 轮询相关的两个字段只在轮询开着时才有意义，关着时不占版面 */}
-                      {poolOn &&
-                        !p.is_default &&
-                        (p.pool_exclude ? (
-                          <span>{t("card.excluded")}</span>
-                        ) : (
-                          <span>{t("card.priority", { priority: p.priority ?? 0 })}</span>
-                        ))}
-                    </div>
-
-                    <div className="mt-1 flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1"
-                        disabled={p.is_default}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void activate(p.id, p.name);
-                        }}
-                      >
-                        {p.is_default ? t("card.active") : t("card.activate")}
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label={t("card.deleteAria")}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void remove(p);
-                        }}
-                      >
-                        <Trash2Icon className="text-destructive" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-            {profiles.length === 0 && (
-              <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
-                {t("page.empty")}
+        <TabsContent value="profiles" className="mt-4 grid gap-6">
+          <section className="grid gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-medium text-base">{t("providers.title")}</h2>
+                <p className="text-muted-foreground text-sm">{t("providers.desc")}</p>
               </div>
+              <Button size="sm" variant="outline" onClick={() => void load()} disabled={discovering}>
+                <RefreshCwIcon className={cn(discovering && "animate-spin")} />
+                {discovering ? t("providers.rechecking") : t("providers.recheck")}
+              </Button>
+            </div>
+
+            {autoProvision?.skipped && (
+              <p className="text-muted-foreground text-sm">
+                {t("providers.autoProvision.skipped", { reason: autoProvisionReason })}
+              </p>
             )}
-          </div>
+          </section>
+
+          <section className="grid gap-3">
+            <h3 className="font-medium text-sm">{t("providers.httpTitle")}</h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {profiles.map((p) => {
+                const h = healthOf(p, health.get(p.id));
+                return (
+                  // biome-ignore lint/a11y/useSemanticElements: 卡片内含自己的操作按钮，用原生 <button> 会造成按钮嵌套（非法 HTML）
+                  <Card
+                    key={p.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openEditor(p)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openEditor(p);
+                      }
+                    }}
+                    className={cn(
+                      "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
+                      p.is_default && "border-amber-400/50 bg-amber-400/5",
+                    )}
+                  >
+                    <CardContent className="grid gap-2 px-4">
+                      <div className="flex items-start gap-2">
+                        <StarIcon
+                          className={cn(
+                            "mt-0.5 size-4 shrink-0",
+                            p.is_default ? "fill-amber-400 text-amber-400" : "text-muted-foreground",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-medium text-sm">{p.name}</span>
+                            <Badge variant="outline" className="uppercase">
+                              {p.format}
+                            </Badge>
+                            <Badge variant="outline" className={cn("ml-auto", h.cls)} title={h.hint}>
+                              {h.label}
+                            </Badge>
+                          </div>
+                          <code className="mt-1 block truncate font-mono text-muted-foreground text-xs">{p.model}</code>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-muted-foreground text-xs">
+                        {p.api_key_hint && <span>{p.api_key_hint}</span>}
+                        <span>
+                          {p.rate_per_second}/s · {p.rate_per_minute}/min
+                        </span>
+                        {p.proxy && <span className="truncate">{t("card.proxy", { proxy: p.proxy })}</span>}
+                        {p.reasoning_effort && (
+                          <span>
+                            {t("card.thinking", {
+                              effort: p.reasoning_effort === "off" ? t("card.thinkingOff") : p.reasoning_effort,
+                            })}
+                          </span>
+                        )}
+                        {/* 轮询相关的两个字段只在轮询开着时才有意义，关着时不占版面 */}
+                        {poolOn &&
+                          !p.is_default &&
+                          (p.pool_exclude ? (
+                            <span>{t("card.excluded")}</span>
+                          ) : (
+                            <span>{t("card.priority", { priority: p.priority ?? 0 })}</span>
+                          ))}
+                      </div>
+
+                      <div className="mt-1 flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          disabled={p.is_default}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void activate(p.id, p.name);
+                          }}
+                        >
+                          {p.is_default ? t("card.active") : t("card.activate")}
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          aria-label={t("card.deleteAria")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void remove(p);
+                          }}
+                        >
+                          <Trash2Icon className="text-destructive" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              {profiles.length === 0 && (
+                <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
+                  {t("page.empty")}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="grid gap-3">
+            <div className="flex items-center gap-2">
+              <TerminalIcon className="size-4 text-muted-foreground" />
+              <h3 className="font-medium text-sm">{t("providers.cliTitle")}</h3>
+            </div>
+            <p className="text-muted-foreground text-sm">{t("providers.cliDesc")}</p>
+            {discoveryError && (
+              <Alert variant="destructive" title={discoveryError}>
+                <CircleAlertIcon />
+                <AlertTitle>{t("providers.discoveryFailedTitle")}</AlertTitle>
+                <AlertDescription>{t("providers.discoveryFailed")}</AlertDescription>
+              </Alert>
+            )}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {adapterList.map((a) => {
+                const d = a.discovery;
+                return (
+                  <Card
+                    key={a.name}
+                    data-adapter={a.name}
+                    data-state={a.status}
+                    className={cn("gap-0 py-4", a.grayed && "opacity-60")}
+                  >
+                    <CardContent className="grid gap-1.5 px-4">
+                      <div className="flex items-center gap-2">
+                        <TerminalIcon className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate font-medium text-sm">{a.name}</span>
+                        <Badge variant="outline" className="ml-auto shrink-0">
+                          {t(ADAPTER_STATUS_KEY[a.status])}
+                        </Badge>
+                      </div>
+                      {(d?.version || d?.path) && (
+                        <div className="flex flex-wrap gap-x-3 text-muted-foreground text-xs">
+                          {d?.version && <span className="truncate">{d.version}</span>}
+                          {d?.path && <code className="truncate font-mono">{d.path}</code>}
+                        </div>
+                      )}
+                      <p className="text-muted-foreground text-xs">{a.detail ?? t(ADAPTER_HINT_KEY[a.status])}</p>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
         </TabsContent>
 
         <TabsContent value="retry" className="mt-4">
