@@ -48,12 +48,14 @@ import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
 import { IOCGraphTab } from "./_tabs/ioc-graph-tab";
 import { OverviewTab } from "./_tabs/overview-tab";
+import { ProgressTab } from "./_tabs/progress-tab";
 import { ReportTab } from "./_tabs/report-tab";
 import { RetestsTab } from "./_tabs/retests-tab";
 import { SessionsTab } from "./_tabs/sessions-tab";
 
 const TAB_VALUES = [
   "sessions",
+  "progress",
   "overview",
   "graph",
   "broadcast",
@@ -399,6 +401,9 @@ function TaskDetailInner() {
       <div className="flex-1 p-4 lg:p-6">
         <TabsContent value="sessions" className="mt-0">
           <SessionsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="progress" className="mt-0">
+          <ProgressTab taskId={id} goal={task.goal} />
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
           <OverviewTab taskId={id} />

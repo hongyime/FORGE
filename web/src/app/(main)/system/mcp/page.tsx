@@ -2,17 +2,19 @@
 
 import * as React from "react";
 
-import { PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
+import { CircleAlertIcon, PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,6 +57,8 @@ export default function MCPPage() {
   const [servers, setServers] = React.useState<MCPServer[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [visibility, setVisibility] = React.useState<Record<number, string[]>>({});
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
 
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MCPServer | null>(null); // null = add mode
@@ -67,13 +71,15 @@ export default function MCPPage() {
   const [retrying, setRetrying] = React.useState<Record<number, boolean>>({});
 
   const load = React.useCallback(() => {
-    api
+    setLoading(true);
+    setLoadError(null);
+    void api
       .agents()
       .then(setAgents)
       .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
+        /* keep the previous agent list; the next load retries */
       });
-    api
+    void api
       .mcpServers()
       .then((ss) => {
         setServers(ss);
@@ -82,14 +88,16 @@ export default function MCPPage() {
             .resourceVisibility("mcp", s.id)
             .then((ids) => setVisibility((v) => ({ ...v, [s.id]: ids })))
             .catch(() => {
-              /* 가시성 조회 실패는 무시한다 */
+              /* visibility is best-effort; the card still renders */
             });
         });
+        setLoading(false);
       })
-      .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
+      .catch((e) => {
+        setLoadError((e as Error).message || t("loadFailedDesc"));
+        setLoading(false);
       });
-  }, []);
+  }, [t]);
   React.useEffect(() => {
     load();
   }, [load]);
@@ -382,9 +390,30 @@ export default function MCPPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
+        <h1 className="font-semibold text-xl tracking-tight">MCP</h1>
         <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
       </div>
+
+      {loadError && (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertTitle>{t("loadFailedTitle")}</AlertTitle>
+          <AlertDescription>{loadError}</AlertDescription>
+          <div className="col-start-2 mt-2">
+            <Button size="sm" variant="outline" onClick={load}>
+              <RefreshCwIcon data-icon="inline-start" />
+              {t("retry")}
+            </Button>
+          </div>
+        </Alert>
+      )}
+
+      {loading && servers.length === 0 && (
+        <div className="flex items-center gap-2 text-muted-foreground text-sm">
+          <Spinner />
+          {t("loading")}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <button
@@ -472,6 +501,15 @@ export default function MCPPage() {
             </Card>
           );
         })}
+
+        {!loading && !loadError && servers.length === 0 && (
+          <Card className="sm:col-span-2 xl:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-base">{t("emptyTitle")}</CardTitle>
+              <CardDescription>{t("emptyDesc")}</CardDescription>
+            </CardHeader>
+          </Card>
+        )}
       </div>
 
       <Sheet open={open} onOpenChange={setOpen}>
