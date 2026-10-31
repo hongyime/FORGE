@@ -3306,6 +3306,8 @@ export const mcpServers: MCPServer[] = [
     args: [],
     env: {},
     enabled: true,
+    status: "ok",
+    status_message: "3 tool(s) discovered",
     tools: ["host_info", "search", "dns_resolve"],
   },
   {
@@ -3316,6 +3318,8 @@ export const mcpServers: MCPServer[] = [
     args: ["-y", "@playwright/mcp"],
     env: {},
     enabled: true,
+    status: "ok",
+    status_message: "3 tool(s) discovered",
     tools: ["browser_navigate", "browser_click", "browser_snapshot"],
   },
 ];

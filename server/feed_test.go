@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"forge/server/distributed"
 )
 
 func newTestFeed(t *testing.T, body string) string {
@@ -156,6 +158,29 @@ func TestFeedProcessedEntriesMatchesCanonicalTarget(t *testing.T) {
 	)
 	if len(entries) != 1 || entries[0].TaskID != "7" || entries[0].Status != "created" {
 		t.Fatalf("entries = %#v", entries)
+	}
+}
+
+func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
+	s, m := newCreationTestServer(t)
+	_, spy := attachSpy(s, string(distributed.RoleControl))
+	path := newTestFeed(t, "137.132.21.12\n")
+
+	if n := s.processFeedOnce(path); n != 1 {
+		t.Fatalf("processed = %d, want 1", n)
+	}
+	ids := spy.taskIDs(t)
+	if len(ids) != 1 {
+		t.Fatalf("tasks = %d, want 1", len(ids))
+	}
+	t.Cleanup(func() { cleanupTasks(t, m, ids) })
+
+	var name string
+	if err := m.pg.QueryRow(`SELECT name FROM tasks WHERE id=$1`, ids[0]).Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	if want := "137.132.21.12 — recon"; name != want {
+		t.Fatalf("task name = %q, want %q", name, want)
 	}
 }
 

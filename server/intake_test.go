@@ -1,6 +1,13 @@
 package server
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"forge/server/distributed"
+)
 
 func TestNormalizeIntakeTarget(t *testing.T) {
 	cases := []struct {
@@ -32,5 +39,31 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 		if err != nil || got != c.want || kind != c.kind {
 			t.Errorf("%q: got (%q,%q,%v), want (%q,%q)", c.in, got, kind, err, c.want, c.kind)
 		}
+	}
+}
+
+func TestIntakeKeepsExplicitTaskName(t *testing.T) {
+	s, m := newCreationTestServer(t)
+	_, spy := attachSpy(s, string(distributed.RoleControl))
+
+	body := `{"targets":["explicit-name.example"],"name":"  Custom Engagement  ","goal":"recon"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	s.intake(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+	}
+	ids := spy.taskIDs(t)
+	if len(ids) != 1 {
+		t.Fatalf("tasks = %d, want 1", len(ids))
+	}
+	t.Cleanup(func() { cleanupTasks(t, m, ids) })
+
+	var name string
+	if err := m.pg.QueryRow(`SELECT name FROM tasks WHERE id=$1`, ids[0]).Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Custom Engagement"; name != want {
+		t.Fatalf("task name = %q, want %q", name, want)
 	}
 }
