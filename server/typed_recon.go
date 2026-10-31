@@ -17,9 +17,9 @@ import (
 // typedReconSkill is the deterministic pack the typed ladder loads for recon.
 const typedReconSkill = "recon-recipes"
 
-// typedReconRunner executes the recon phase of a typed ip/domain goal. It uses
-// the same recipe runner, guard, behavior pacing and HTTP realism as the rule
-// layer; it never calls an LLM.
+// typedReconRunner executes the recon and enumerate phases of a typed
+// ip/domain goal. It uses the same recipe runner, guard, behavior pacing and
+// HTTP realism as the rule layer; it never calls an LLM.
 type typedReconRunner struct {
 	s    *Server
 	t    *Task
@@ -27,10 +27,17 @@ type typedReconRunner struct {
 }
 
 func (r typedReconRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) ([]string, error) {
-	if p != phase.PhaseRecon || (r.kind != "ip" && r.kind != "domain") {
+	if r.kind != "ip" && r.kind != "domain" {
 		return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
 	}
-	return r.s.runTypedRecon(ctx, r.t, r.kind)
+	switch p {
+	case phase.PhaseRecon:
+		return r.s.runTypedRecon(ctx, r.t, r.kind)
+	case phase.PhaseEnumerate:
+		return r.s.runTypedEnumerate(ctx, r.t, r.kind)
+	default:
+		return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
+	}
 }
 
 // typedReconOutcome is the normalized per-step result recorded as an activity

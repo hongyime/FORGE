@@ -1,0 +1,14 @@
+id: http-fingerprint
+match:
+  goal_type: [fingerprint, enum]
+  asset_type: [service, endpoint]
+notes: "One bounded GET of {url} through WebFetch for server and technology fingerprinting. No redirect following off-scope and no body crawl; the call inherits the recipe guard and pacing."
+vars: [url]
+steps:
+  - tool: WebFetch
+    params:
+      url: "{url}"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+    transport: proxy
