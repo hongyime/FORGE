@@ -1,0 +1,371 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"forge/agent/recipes"
+	"forge/db"
+	"forge/server/phase"
+)
+
+// typedReconSkill is the deterministic pack the typed ladder loads for recon.
+const typedReconSkill = "recon-recipes"
+
+// typedReconRunner executes the recon phase of a typed ip/domain goal. It uses
+// the same recipe runner, guard, behavior pacing and HTTP realism as the rule
+// layer; it never calls an LLM.
+type typedReconRunner struct {
+	s    *Server
+	t    *Task
+	kind string
+}
+
+func (r typedReconRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) ([]string, error) {
+	if p != phase.PhaseRecon || (r.kind != "ip" && r.kind != "domain") {
+		return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
+	}
+	return r.s.runTypedRecon(ctx, r.t, r.kind)
+}
+
+// typedReconOutcome is the normalized per-step result recorded as an activity
+// row and a fact: ok, skipped (keyed connector without a key) or error.
+type typedReconOutcome struct {
+	status string
+	values []string
+	dns    map[string][]string
+}
+
+func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rec, err := s.typedReconRecipe(kind)
+	if err != nil {
+		return nil, err
+	}
+	taskID := typedReconTaskID(t)
+	assets, err := s.engine.taskAssets(taskID)
+	if err != nil {
+		return nil, fmt.Errorf("typed recon: read assets: %w", err)
+	}
+	inv, cleanup := s.engine.recipeInvoker(ctx, t)
+	defer cleanup()
+
+	res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, typedReconVars(t))
+	anchors := typedReconAnchors(assets)
+	evidence := make([]string, 0, len(res.Steps))
+	var firstErr error
+	for _, step := range res.Steps {
+		out := classifyTypedReconStep(step)
+		s.recordTypedReconStep(t, rec, step, out)
+		if err := s.recordTypedReconAssets(t, rec, step, out); err != nil && firstErr == nil {
+			firstErr = err
+		}
+		if err := s.recordTypedReconFact(t, rec, step, out, anchors); err != nil && firstErr == nil {
+			firstErr = err
+		}
+		evidence = append(evidence, fmt.Sprintf("recon %s step %d/%d %s %s",
+			rec.ID, step.Index+1, len(rec.Steps), step.Tool, out.status))
+	}
+	status := "completed"
+	if runErr != nil {
+		status = "aborted"
+	}
+	s.recordTypedReconDecision(t, rec, res, runErr, status)
+	if firstErr != nil {
+		return evidence, firstErr
+	}
+	return evidence, runErr
+}
+
+func (s *Server) typedReconRecipe(kind string) (recipes.Recipe, error) {
+	set, err := s.engine.recipeSet(typedReconSkill)
+	if err != nil {
+		return recipes.Recipe{}, fmt.Errorf("typed recon: load %s: %w", typedReconSkill, err)
+	}
+	id := kind + "-recon"
+	for _, rec := range set.Recipes() {
+		if rec.ID == id {
+			return rec, nil
+		}
+	}
+	return recipes.Recipe{}, fmt.Errorf("typed recon: recipe %s not found in %s", id, typedReconSkill)
+}
+
+func typedReconTaskID(t *Task) int64 {
+	if t == nil {
+		return 0
+	}
+	id, _ := strconv.ParseInt(t.ID, 10, 64)
+	return id
+}
+
+// typedReconVars seeds every host placeholder from the literal goal. The recipe
+// only substitutes the placeholders it actually declares, so setting all three
+// is harmless and keeps the runner independent of which asset rows exist yet.
+func typedReconVars(t *Task) map[string]any {
+	goal := strings.TrimSpace(t.Goal)
+	return map[string]any{
+		"goal": t.Goal, "objective": t.Goal, "task_id": t.ID,
+		"host": goal, "domain": goal, "ip": goal,
+	}
+}
+
+func typedReconAnchors(assets []*db.Asset) []int64 {
+	var ids []int64
+	for _, a := range assets {
+		if a == nil || a.ID <= 0 {
+			continue
+		}
+		ids = append(ids, a.ID)
+		if len(ids) >= 50 {
+			break
+		}
+	}
+	return ids
+}
+
+// classifyTypedReconStep reduces one step record to the audited status. Keyed
+// connectors that report not_configured are a skip, not a failed ladder step.
+func classifyTypedReconStep(step recipes.StepRecord) typedReconOutcome {
+	out := typedReconOutcome{status: "ok"}
+	if !step.OK {
+		out.status = "error"
+		return out
+	}
+	if strings.HasPrefix(strings.ToLower(step.Tool), connectorToolPrefix) {
+		var payload connectorToolResult
+		if err := json.Unmarshal([]byte(step.Output), &payload); err == nil {
+			out.values = payload.Values
+			if payload.Status == "not_configured" {
+				out.status = "skipped"
+			}
+			return out
+		}
+	}
+	if strings.EqualFold(step.Tool, "bash") {
+		out.dns = parseDNSEnumOutput(step.Output)
+	}
+	return out
+}
+
+// parseDNSEnumOutput reads the labelled "== TYPE" sections the domain recipe
+// prints, so every record type is recorded separately.
+func parseDNSEnumOutput(output string) map[string][]string {
+	records := map[string][]string{}
+	current := ""
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "==") {
+			current = strings.ToUpper(strings.TrimSpace(strings.TrimPrefix(line, "==")))
+			continue
+		}
+		if current == "" || line == "" {
+			continue
+		}
+		records[current] = append(records[current], line)
+	}
+	return records
+}
+
+// recordTypedReconStep writes the per-step activity row with the same audit
+// fields the rule recipes use, but under decision_source=recipe.
+func (s *Server) recordTypedReconStep(t *Task, rec recipes.Recipe, step recipes.StepRecord, out typedReconOutcome) {
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       rec.ID,
+		"step_index":      step.Index,
+		"step_count":      len(rec.Steps),
+		"tool":            step.Tool,
+		"status":          out.status,
+		"ok":              step.OK,
+		"duration_ms":     step.DurationMS,
+		"llm_calls":       0,
+	}
+	if step.Error != "" {
+		meta["error"] = boundRecipeText(redactRecipeOutput(step.Error), 300)
+	}
+	raw, _ := json.Marshal(meta)
+	summary := fmt.Sprintf("Recon recipe %s step %d/%d: %s %s", rec.ID, step.Index+1, len(rec.Steps), step.Tool, out.status)
+	s.engine.emitActivity(t, db.Activity{
+		Worker: "recipe", Kind: "tool", Tool: step.Tool, IsError: !step.OK,
+		Summary: summary, Detail: boundRecipeText(redactRecipeOutput(step.Output), recipeStepOutputCap), Metadata: raw,
+	})
+}
+
+// recordTypedReconFact persists one fact per step so the activity stream and the
+// exploration graph both show what recon actually returned.
+func (s *Server) recordTypedReconFact(t *Task, rec recipes.Recipe, step recipes.StepRecord, out typedReconOutcome, anchors []int64) error {
+	payload := map[string]any{
+		"summary":         fmt.Sprintf("recon %s step %d (%s): %s", rec.ID, step.Index+1, step.Tool, out.status),
+		"kind":            "recon",
+		"provenance":      "recipe",
+		"decision_source": "recipe",
+		"recipe_id":       rec.ID,
+		"tool":            step.Tool,
+		"status":          out.status,
+		"confidence":      "observed",
+	}
+	if len(out.values) > 0 {
+		payload["values"] = out.values
+	}
+	if len(out.dns) > 0 {
+		payload["dns"] = out.dns
+	}
+	if step.Output != "" {
+		payload["output"] = boundRecipeText(redactRecipeOutput(step.Output), 2000)
+	}
+	if _, err := t.Store.AddNode(db.KindFact, payload, 4, "confirmed", "recipe", anchors); err != nil {
+		return fmt.Errorf("typed recon: record %s step %d fact: %w", rec.ID, step.Index+1, err)
+	}
+	return nil
+}
+
+// recordTypedReconAssets writes the deterministic asset-graph side of recon.
+// ptr_correlate already upserts its confirmed pairs; here DNS records become
+// subdomains and the URL-bearing connectors become endpoint assets.
+func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipes.StepRecord, out typedReconOutcome) error {
+	if out.status == "error" {
+		return nil
+	}
+	as := s.engine.assets()
+	if as == nil {
+		return nil
+	}
+	taskID := typedReconTaskID(t)
+	var firstErr error
+	record := func(err error) {
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	switch strings.ToLower(step.Tool) {
+	case "ptr_correlate":
+		var correl ptrCorrelation
+		if err := json.Unmarshal([]byte(step.Output), &correl); err != nil {
+			return nil
+		}
+		for _, pair := range correl.Pairs {
+			if !pair.Confirmed {
+				continue
+			}
+			for _, ip := range pair.IPs {
+				recordType := "AAAA"
+				if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() != nil {
+					recordType = "A"
+				}
+				id, err := as.UpsertSubdomain(db.UpsertSubdomainReq{
+					Domain: pair.Domain, RecordType: recordType, RecordValue: []string{ip}, TaskID: taskID,
+				})
+				record(err)
+				if err == nil && id > 0 {
+					s.recordTypedReconAnchor(t, id)
+				}
+			}
+		}
+	case "bash":
+		host := db.DomainKey(t.Goal)
+		if host == "" {
+			return nil
+		}
+		for recordType, values := range out.dns {
+			if len(values) == 0 {
+				continue
+			}
+			id, err := as.UpsertSubdomain(db.UpsertSubdomainReq{
+				Domain: host, RecordType: recordType, RecordValue: values, TaskID: taskID,
+			})
+			record(err)
+			if err == nil && id > 0 {
+				s.recordTypedReconAnchor(t, id)
+			}
+		}
+	case connectorToolPrefix + "crtsh":
+		for _, raw := range out.values {
+			host, ok := typedReconHost(raw)
+			if !ok {
+				continue
+			}
+			id, err := as.UpsertSubdomain(db.UpsertSubdomainReq{Domain: host, TaskID: taskID})
+			record(err)
+			if err == nil && id > 0 {
+				s.recordTypedReconAnchor(t, id)
+			}
+		}
+	case connectorToolPrefix + "wayback", connectorToolPrefix + "urlscan":
+		for _, raw := range out.values {
+			if !isHTTPURL(raw) {
+				continue
+			}
+			id, err := as.UpsertEndpoint(db.UpsertEndpointReq{URL: raw, Method: "GET", TaskID: taskID})
+			record(err)
+			if err == nil && id > 0 {
+				s.recordTypedReconAnchor(t, id)
+			}
+		}
+	}
+	if firstErr != nil {
+		return fmt.Errorf("typed recon: record %s step %d assets: %w", rec.ID, step.Index+1, firstErr)
+	}
+	return nil
+}
+
+// recordTypedReconAnchor links a newly discovered asset to the task's root fact
+// so the asset graph stays traceable to the run that found it.
+func (s *Server) recordTypedReconAnchor(t *Task, assetID int64) {
+	if t == nil || t.Store == nil || assetID <= 0 {
+		return
+	}
+	if begin, _ := t.Store.OriginFactID(); begin > 0 {
+		_ = t.Store.Anchor(begin, assetID)
+	}
+}
+
+func typedReconHost(raw string) (string, bool) {
+	host := db.DomainKey(strings.TrimPrefix(strings.TrimSpace(raw), "*."))
+	if host == "" || net.ParseIP(host) != nil || !validPayloadHost(host) {
+		return "", false
+	}
+	return host, true
+}
+
+func isHTTPURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != ""
+}
+
+// recordTypedReconDecision writes the recipe-level provenance row.
+func (s *Server) recordTypedReconDecision(t *Task, rec recipes.Recipe, res recipes.Result, runErr error, status string) {
+	skipped := 0
+	for _, step := range res.Steps {
+		if classifyTypedReconStep(step).status == "skipped" {
+			skipped++
+		}
+	}
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       rec.ID,
+		"recipe_status":   status,
+		"step_count":      len(res.Steps),
+		"skipped_steps":   skipped,
+		"llm_calls":       0,
+	}
+	if runErr != nil {
+		meta["error"] = boundRecipeText(runErr.Error(), 500)
+	}
+	raw, _ := json.Marshal(meta)
+	s.engine.emitActivity(t, db.Activity{
+		Worker: "planner", Kind: "decision",
+		Summary:  fmt.Sprintf("Deterministic recipe %s (typed recon): %s in %d step(s), llm_calls=0", rec.ID, status, len(res.Steps)),
+		Metadata: raw,
+	})
+}

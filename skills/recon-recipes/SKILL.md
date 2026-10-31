@@ -8,10 +8,11 @@ description: "Use for authorized, passive cloud discovery from public metadata: 
 ## When to use
 
 Use this pack after an asset is on the target list, when the question is "is this
-hosted on a cloud provider, and did the owner leak anything around it". Every
-recipe is passive or low-noise (N0–N2), deterministic (`llm_calls=0`) and ends in
-a planner handoff: the recipes collect evidence, the planner decides what to do
-with it.
+hosted on a cloud provider, and did the owner leak anything around it". The
+cloud-discovery recipes are passive or low-noise (N0–N2), deterministic
+(`llm_calls=0`) and end in a planner handoff: they collect evidence and the
+planner decides what to do with it. The typed-goal recipes are LLM-free end to
+end.
 
 | Recipe | Source | Noise | Note |
 | --- | --- | --- | --- |
@@ -19,6 +20,22 @@ with it.
 | `cloud-dns-conventions` | DNS/CNAME string matching | N1 | never resolves or requests the name |
 | `bucket-exposure-probe` | `cloud_enum` if installed, then fixed S3/GCS HTTPS probe | N2 | bounded names, no redirects |
 | `code-leak-search` | GitHub code search | N0 | needs `FORGE_GITHUB_TOKEN`, skips cleanly when unset |
+| `ip-recon` | `ptr_correlate` PTR + forward-confirmed A/AAAA | N0 | typed `ip` goal; DNS only, no HTTP |
+| `domain-recon` | bounded `dig` A/AAAA/MX/NS/TXT, then crt.sh/Wayback/urlscan | N0 | typed `domain` goal; LLM-free |
+
+## Typed-goal recon
+
+`ip-recon` and `domain-recon` are selected by id when a task's goal is a single
+literal IP or domain and the deterministic ladder enters `recon`. They run
+through the normal recipe invoker, so guard checks, behavior pacing and HTTP
+realism all apply, and the run records `llm_calls=0`.
+
+- DNS lookups are bounded by `dig +short +time=2 +tries=1`.
+- Keyed connectors are inert without their key: `connector_urlscan` reports
+  `not_configured`, the step is recorded as skipped, and the remaining steps
+  still run.
+- Connector values are recorded as observations and asset rows only; nothing
+  discovered in a response is fetched.
 
 ## Range cache
 

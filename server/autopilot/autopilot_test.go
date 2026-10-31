@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"forge/agent/behavior"
 	"forge/server/phase"
 )
 
@@ -168,6 +169,8 @@ func TestRunRetriesThenTripsBreaker(t *testing.T) {
 	if events[2].Detail != "circuit breaker: 2 consecutive failures" {
 		t.Fatalf("blocked detail = %q", events[2].Detail)
 	}
+	t.Logf("breaker: runner calls = %v (no retry storm); events = %v; blocked detail = %q",
+		runner.calls, eventActions(events), events[2].Detail)
 }
 
 func TestRunRespectsContextCancellation(t *testing.T) {
@@ -249,5 +252,108 @@ func TestRunEmitsDeterministicEventSequence(t *testing.T) {
 		if w != 100*time.Millisecond {
 			t.Fatalf("wait = %v, want 100ms", w)
 		}
+	}
+}
+
+func TestRunResumesAcrossNewLoop(t *testing.T) {
+	store := newFakeStore()
+	log := NewMemoryLog()
+	first := newTestLoop(store, &fakeRunner{}, log, Options{
+		MaxCycles: 2, CycleInterval: time.Millisecond, Now: fixedNow, Sleep: (&fakeSleeper{}).Sleep,
+	})
+	_ = first.Run(context.Background(), 31)
+
+	runner := &fakeRunner{}
+	second := newTestLoop(store, runner, log, Options{
+		MaxCycles: 10, CycleInterval: time.Millisecond, Now: fixedNow, Sleep: (&fakeSleeper{}).Sleep,
+	})
+	if err := second.Run(context.Background(), 31); err != nil {
+		t.Fatal(err)
+	}
+	if len(runner.calls) == 0 || runner.calls[0] != phase.PhaseEnumerate {
+		t.Fatalf("resumed calls = %v, want to start at enumerate", runner.calls)
+	}
+	rows, err := store.Load(31)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 7 {
+		t.Fatalf("rows after resume = %d, want 7", len(rows))
+	}
+	for _, r := range rows {
+		if r.Status != phase.Done {
+			t.Fatalf("phase %s = %s, want done", r.Phase, r.Status)
+		}
+	}
+}
+
+func workHoursProfile(start, end, pauseMS int, now time.Time) *behavior.Profile {
+	return behavior.New(behavior.Options{
+		Config: behavior.Thresholds{
+			InterHostPauseMinMS: pauseMS,
+			InterHostPauseMaxMS: pauseMS,
+			WorkHoursStart:      &start,
+			WorkHoursEnd:        &end,
+		}.Config(),
+		Now: func() time.Time { return now },
+	})
+}
+
+func TestRunThrottlesOutsideWorkHours(t *testing.T) {
+	offHours := time.Date(2026, 1, 2, 3, 4, 5, 0, time.Local)
+	profile := workHoursProfile(9, 18, 2000, offHours)
+	sl := &fakeSleeper{}
+	l := newTestLoop(newFakeStore(), &fakeRunner{}, NewMemoryLog(), Options{
+		MaxCycles: 10, CycleInterval: 100 * time.Millisecond,
+		Now: func() time.Time { return offHours }, Sleep: sl.Sleep, Behavior: profile,
+	})
+	if err := l.Run(context.Background(), 37); err != nil {
+		t.Fatal(err)
+	}
+	if len(sl.waits) != 6 {
+		t.Fatalf("sleeps = %d, want 6", len(sl.waits))
+	}
+	want := []time.Duration{
+		2100 * time.Millisecond, 2100 * time.Millisecond, 2100 * time.Millisecond,
+		4100 * time.Millisecond, 4100 * time.Millisecond, 2100 * time.Millisecond,
+	}
+	if !reflect.DeepEqual(sl.waits, want) {
+		t.Fatalf("off-hours waits = %v, want %v", sl.waits, want)
+	}
+
+	inHours := time.Date(2026, 1, 2, 12, 0, 0, 0, time.Local)
+	profile = workHoursProfile(9, 18, 2000, inHours)
+	sl = &fakeSleeper{}
+	l = newTestLoop(newFakeStore(), &fakeRunner{}, NewMemoryLog(), Options{
+		MaxCycles: 10, CycleInterval: 100 * time.Millisecond,
+		Now: func() time.Time { return inHours }, Sleep: sl.Sleep, Behavior: profile,
+	})
+	if err := l.Run(context.Background(), 41); err != nil {
+		t.Fatal(err)
+	}
+	if sl.waits[0] != 100*time.Millisecond || sl.waits[1] != 100*time.Millisecond || sl.waits[2] != 100*time.Millisecond {
+		t.Fatalf("in-hours non-loud waits = %v, want 100ms", sl.waits[:3])
+	}
+	if sl.waits[5] != 100*time.Millisecond {
+		t.Fatalf("in-hours post wait = %v, want 100ms", sl.waits[5])
+	}
+}
+
+func TestRunPausesAfterLoudPhase(t *testing.T) {
+	sl := &fakeSleeper{}
+	l := newTestLoop(newFakeStore(), &fakeRunner{}, NewMemoryLog(), Options{
+		MaxCycles: 10, CycleInterval: 100 * time.Millisecond,
+		LoudPhasePause: 750 * time.Millisecond,
+		Now:            fixedNow, Sleep: sl.Sleep,
+	})
+	if err := l.Run(context.Background(), 43); err != nil {
+		t.Fatal(err)
+	}
+	want := []time.Duration{
+		100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond,
+		850 * time.Millisecond, 850 * time.Millisecond, 100 * time.Millisecond,
+	}
+	if !reflect.DeepEqual(sl.waits, want) {
+		t.Fatalf("waits = %v, want %v", sl.waits, want)
 	}
 }

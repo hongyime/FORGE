@@ -175,12 +175,15 @@ func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
 	}
 	t.Cleanup(func() { cleanupTasks(t, m, ids) })
 
-	var name string
-	if err := m.pg.QueryRow(`SELECT name FROM tasks WHERE id=$1`, ids[0]).Scan(&name); err != nil {
+	var name, goal string
+	if err := m.pg.QueryRow(`SELECT name, goal FROM tasks WHERE id=$1`, ids[0]).Scan(&name, &goal); err != nil {
 		t.Fatal(err)
 	}
 	if want := "137.132.21.12 — recon"; name != want {
 		t.Fatalf("task name = %q, want %q", name, want)
+	}
+	if goal != "137.132.21.12" {
+		t.Fatalf("task goal = %q, want the typed literal so feed targets enter the ladder", goal)
 	}
 }
 

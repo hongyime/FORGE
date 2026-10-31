@@ -70,11 +70,11 @@ func isBareDomain(value string) bool {
 	return false
 }
 
-// typedPhaseRunner is the deterministic, LLM-free ladder step. Real recipe work
-// lands in todos 26-29; this step only records that the phase was reached.
+// typedPhaseRunner is the fallback deterministic, LLM-free ladder step. Recon
+// uses typedReconRunner; the remaining phases only record that they were reached
+// until their recipe work lands.
 //
-// shortcut: evidence-only phase runner until the recipe ladder lands (todos
-// 26-29); it never calls an LLM.
+// shortcut: evidence-only phase runner outside recon; it never calls an LLM.
 type typedPhaseRunner struct{ kind string }
 
 func (r typedPhaseRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) ([]string, error) {
@@ -87,6 +87,9 @@ func (r typedPhaseRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) 
 func (s *Server) typedGoalRunner(t *Task, kind string) autopilot.Runner {
 	if s.phaseRunnerFn != nil {
 		return s.phaseRunnerFn(t, kind)
+	}
+	if t != nil && s.engine != nil && (kind == "ip" || kind == "domain") {
+		return typedReconRunner{s: s, t: t, kind: kind}
 	}
 	return typedPhaseRunner{kind: kind}
 }
@@ -143,11 +146,15 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		}
 	}
 
+	loopOpts := s.phaseLoopOpts
+	if loopOpts.Behavior == nil {
+		loopOpts.Behavior = newBehaviorProfile()
+	}
 	loop := autopilot.New(
 		phase.NewEngine(store),
 		s.typedGoalRunner(t, kind),
 		store,
-		s.phaseLoopOpts,
+		loopOpts,
 	)
 	if err := loop.Run(ctx, taskID); err != nil {
 		if ctx.Err() == nil {

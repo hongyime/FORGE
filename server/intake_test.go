@@ -1,12 +1,19 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"forge/server/autopilot"
 	"forge/server/distributed"
+	"forge/server/phase"
 )
 
 func TestNormalizeIntakeTarget(t *testing.T) {
@@ -65,5 +72,138 @@ func TestIntakeKeepsExplicitTaskName(t *testing.T) {
 	}
 	if want := "Custom Engagement"; name != want {
 		t.Fatalf("task name = %q, want %q", name, want)
+	}
+}
+
+func cleanupIntakeTask(t *testing.T, m *Manager, id int64) {
+	t.Helper()
+	_, _ = m.PG().Exec(`DELETE FROM task_phases WHERE task_id = $1`, id)
+	_, _ = m.PG().Exec(`DELETE FROM autopilot_events WHERE task_id = $1`, id)
+	_, _ = m.DeleteTask(strconv.FormatInt(id, 10), DeleteTaskOptions{})
+}
+
+func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
+	s, m := newCreationTestServer(t)
+	s.ctx = context.Background()
+	s.phaseRunnerFn = func(*Task, string) autopilot.Runner { return &recordingPhaseRunner{} }
+	s.phaseLoopOpts = autopilot.Options{
+		MaxCycles: 16, CycleInterval: time.Nanosecond, Sleep: func(time.Duration) {},
+	}
+
+	body := `{"targets":["203.0.113.9"]}`
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	s.intake(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Targets) != 1 || out.Targets[0].TaskID == "" {
+		t.Fatalf("intake targets = %#v, want one created task", out.Targets)
+	}
+	taskID := mustTaskID(t, out.Targets[0].TaskID)
+	t.Cleanup(func() { cleanupIntakeTask(t, m, taskID) })
+
+	task, ok := m.Task(out.Targets[0].TaskID)
+	if !ok {
+		t.Fatalf("task %s not found", out.Targets[0].TaskID)
+	}
+	if task.Goal != "203.0.113.9" {
+		t.Fatalf("task goal = %q, want the typed literal", task.Goal)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	var rows []*phase.Record
+	for {
+		var err error
+		rows, err = m.PG().Load(taskID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) == 7 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("phase rows = %d, want 7 (typed intake did not enter the ladder)", len(rows))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	llmCalls := s.engine.TotalLLMCalls(task.ID)
+	t.Logf("task=%s goal=%q phase_rows=%d first_phase=%s llm_calls=%d", task.ID, task.Goal, len(rows), rows[0].Phase, llmCalls)
+	if llmCalls != 0 {
+		t.Fatalf("LLM calls = %d, want 0 for a typed intake", llmCalls)
+	}
+}
+
+func TestIntakeExplicitFreeTextGoalKeepsLLMPath(t *testing.T) {
+	s, m := newCreationTestServer(t)
+	s.ctx = context.Background()
+	var mu sync.Mutex
+	calls := 0
+	s.legacyEngineStart = func(*Task) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+	}
+
+	body := `{"targets":["free-text.example"],"goal":"  scan the host and report  "}`
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	s.intake(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Targets) != 1 || out.Targets[0].TaskID == "" {
+		t.Fatalf("intake targets = %#v, want one created task", out.Targets)
+	}
+	taskID := mustTaskID(t, out.Targets[0].TaskID)
+	t.Cleanup(func() { cleanupIntakeTask(t, m, taskID) })
+
+	task, ok := m.Task(out.Targets[0].TaskID)
+	if !ok {
+		t.Fatalf("task %s not found", out.Targets[0].TaskID)
+	}
+	if want := "scan the host and report"; task.Goal != want {
+		t.Fatalf("task goal = %q, want %q", task.Goal, want)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		n := calls
+		mu.Unlock()
+		if n == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("legacy decomposition calls = %d, want 1", n)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(20 * time.Millisecond)
+	mu.Lock()
+	n := calls
+	mu.Unlock()
+	if n != 1 {
+		t.Fatalf("legacy decomposition calls = %d, want exactly 1", n)
+	}
+	rows, err := m.PG().Load(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("task=%s goal=%q decomposition_calls=%d phase_rows=%d", task.ID, task.Goal, n, len(rows))
+	if len(rows) != 0 {
+		t.Fatalf("free-text intake created %d phase rows, want 0", len(rows))
 	}
 }
