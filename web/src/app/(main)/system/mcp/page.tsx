@@ -192,14 +192,22 @@ export default function MCPPage() {
               env: parseEnv(form.env),
               insecure: false,
             };
-      await api.saveMcpServer({
+      const { id } = await api.saveMcpServer({
         ...(editing ? { id: editing.id } : {}),
         name: form.name.trim(),
         enabled: editing ? editing.enabled : true,
         ...base,
       });
       toast.success(editing ? t("saved") : t("added"));
-      if (!editing) setOpen(false);
+      if (!editing) {
+        setOpen(false);
+        try {
+          const found = await api.refreshMcpServer(id);
+          toast.success(t("foundTools", { count: found.length }));
+        } catch (e) {
+          toast.error(t("refreshFailed", { msg: (e as Error).message }));
+        }
+      }
       load();
     } catch (e) {
       toast.error(t("saveFailed", { msg: (e as Error).message }));
@@ -228,6 +236,7 @@ export default function MCPPage() {
     try {
       const found = await api.refreshMcpServer(s.id);
       if (editing?.id === s.id) setTools(found);
+      toast.success(t("foundTools", { count: found.length }));
       load();
     } catch (e) {
       toast.error(t("refreshFailed", { msg: (e as Error).message }));
@@ -249,7 +258,9 @@ export default function MCPPage() {
 
   async function toggleEnabled(s: MCPServer) {
     try {
-      await api.saveMcpServer({ ...s, enabled: !s.enabled });
+      const enabled = !s.enabled;
+      await api.saveMcpServer({ ...s, enabled });
+      toast.success(enabled ? t("enabledToast", { name: s.name }) : t("disabledToast", { name: s.name }));
       load();
     } catch (e) {
       toast.error(t("actionFailed", { msg: (e as Error).message }));

@@ -1733,6 +1733,8 @@
     "foundTools": "Discovered {count} tools",
     "refreshFailed": "Refresh failed: {msg}",
     "removed": "Removed: {name}",
+    "enabledToast": "Enabled: {name}",
+    "disabledToast": "Disabled: {name}",
     "deleteFailed": "Delete failed: {msg}",
     "actionFailed": "Action failed: {msg}",
     "visibilityGranted": "Exposure allowed for “{name}”",
