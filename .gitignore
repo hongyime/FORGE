@@ -105,6 +105,17 @@ secrets.env
 *.log
 *.zip
 
+# --- Repo hygiene: local generated data and junk stubs (never tracked) ---
+# Feed caches and generated target snapshots are local data, not source.
+*.local.json
+/imports/
+# Python packaging metadata produced by local installs.
+forge_toolkit.egg-info/
+# Local report output trees (the tracked report/ package is unrelated).
+reports/
+# Root-anchored nuclei payload/helper cache; only the root copy is junk.
+/nuclei-templates/
+
 # --- Publish hygiene: dependency trees and agent-local state ---
 # Any dependency tree (frontend and tooling) must never enter version control.
 node_modules/
