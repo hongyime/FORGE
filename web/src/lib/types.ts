@@ -1242,6 +1242,9 @@ export interface MCPServer {
   url?: string;
   enabled: boolean;
   insecure?: boolean; // http: skip TLS cert verification (self-signed servers)
+  status: "ok" | "error" | "unknown"; // last discovery outcome
+  status_message?: string; // tool count on ok, failure detail on error
+  status_at?: string; // when discovery last ran (RFC3339)
   tools?: string[]; // mcp_tools_cache (names only, for the count)
 }
 

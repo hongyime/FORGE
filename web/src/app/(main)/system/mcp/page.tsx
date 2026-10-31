@@ -20,6 +20,8 @@ import { useAgentLabels } from "@/lib/agent-i18n";
 import { api } from "@/lib/api";
 import type { Agent, MCPServer, MCPTool } from "@/lib/types";
 
+import { mcpStatusView } from "./_components/mcp-status";
+
 type Transport = "stdio" | "http" | "sse";
 type FormState = {
   name: string;
@@ -40,6 +42,13 @@ const emptyForm: FormState = {
   insecure: false,
 };
 
+const statusLabelKey = { ok: "statusOk", error: "statusError", unknown: "statusUnknown" } as const;
+const statusBadgeClass = {
+  success: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400",
+  danger: "border-destructive/50 text-destructive",
+  muted: "text-muted-foreground",
+} as const;
+
 export default function MCPPage() {
   const t = useTranslations("mcpPage");
   const agentLabels = useAgentLabels();
@@ -55,6 +64,7 @@ export default function MCPPage() {
   const [tools, setTools] = React.useState<MCPTool[]>([]);
   const [toolsLoading, setToolsLoading] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [retrying, setRetrying] = React.useState<Record<number, boolean>>({});
 
   const load = React.useCallback(() => {
     api
@@ -202,6 +212,19 @@ export default function MCPPage() {
       toast.error(t("refreshFailed", { msg: (e as Error).message }));
     } finally {
       setRefreshing(false);
+    }
+  }
+
+  async function retryServer(s: MCPServer) {
+    setRetrying((r) => ({ ...r, [s.id]: true }));
+    try {
+      const found = await api.refreshMcpServer(s.id);
+      if (editing?.id === s.id) setTools(found);
+      load();
+    } catch (e) {
+      toast.error(t("refreshFailed", { msg: (e as Error).message }));
+    } finally {
+      setRetrying((r) => ({ ...r, [s.id]: false }));
     }
   }
 
@@ -373,52 +396,82 @@ export default function MCPPage() {
           <span className="text-sm">{t("addCard")}</span>
         </button>
 
-        {servers.map((s) => (
-          <Card
-            key={s.id}
-            onClick={() => openEdit(s)}
-            className="hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
-          >
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <ServerIcon className="text-muted-foreground size-4 shrink-0" />
-                <CardTitle className="truncate text-base">{s.name}</CardTitle>
-                <Badge variant="outline" className="shrink-0 uppercase">
-                  {s.transport}
-                </Badge>
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: 부모 카드로의 클릭 전파만 차단하는 컨테이너다. 이 div 자체는 상호작용 요소가 아니고, 안쪽 Switch·삭제 버튼은 각각 키보드로 접근된다 */}
+        {servers.map((s) => {
+          const view = mcpStatusView(s);
+          return (
+            <Card
+              key={s.id}
+              onClick={() => openEdit(s)}
+              className="hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
+            >
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <ServerIcon className="text-muted-foreground size-4 shrink-0" />
+                  <CardTitle className="truncate text-base">{s.name}</CardTitle>
+                  <Badge variant="outline" className="shrink-0 uppercase">
+                    {s.transport}
+                  </Badge>
+                  {/* biome-ignore lint/a11y/noStaticElementInteractions: 부모 카드로의 클릭 전파만 차단하는 컨테이너다. 이 div 자체는 상호작용 요소가 아니고, 안쪽 Switch·삭제 버튼은 각각 키보드로 접근된다 */}
+                  {/* biome-ignore lint/a11y/useKeyWithClickEvents: 위와 같이 클릭 전파 차단 전용이라 별도 키보드 핸들러가 필요 없다 */}
+                  <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                    <Switch checked={s.enabled} onCheckedChange={() => toggleEnabled(s)} aria-label={t("enableAria")} />
+                    <Button size="icon" variant="outline" aria-label={t("deleteAria")} onClick={() => removeServer(s)}>
+                      <Trash2Icon className="text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className={statusBadgeClass[view.tone]}>
+                      {t(statusLabelKey[view.status])}
+                    </Badge>
+                    {view.status === "ok" && (
+                      <span className="text-muted-foreground text-sm">{t("toolCount", { count: view.toolCount })}</span>
+                    )}
+                    {view.status === "unknown" && (
+                      <span className="text-muted-foreground text-sm">{t("notDiscovered")}</span>
+                    )}
+                    {view.status === "error" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="ml-auto"
+                        disabled={retrying[s.id]}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void retryServer(s);
+                        }}
+                      >
+                        <RefreshCwIcon className={retrying[s.id] ? "animate-spin" : ""} /> {t("retry")}
+                      </Button>
+                    )}
+                  </div>
+                  {view.status === "error" && view.errorMessage && (
+                    <p className="whitespace-pre-wrap break-words text-destructive text-sm">{view.errorMessage}</p>
+                  )}
+                </div>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: 체크박스 영역의 클릭 전파만 차단하는 컨테이너다. 이 div 자체는 상호작용 요소가 아니고, 안쪽 체크박스는 각각 키보드로 접근된다 */}
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: 위와 같이 클릭 전파 차단 전용이라 별도 키보드 핸들러가 필요 없다 */}
-                <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                  <Switch checked={s.enabled} onCheckedChange={() => toggleEnabled(s)} aria-label={t("enableAria")} />
-                  <Button size="icon" variant="outline" aria-label={t("deleteAria")} onClick={() => removeServer(s)}>
-                    <Trash2Icon className="text-destructive" />
-                  </Button>
+                <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
+                  <span className="text-muted-foreground text-xs">{t("visibilityLabel")}</span>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {agents.map((a) => (
+                      <label key={a.key} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={(visibility[s.id] ?? []).includes(a.id)}
+                          onCheckedChange={() => toggleVisibility(s.id, a.id, agentLabels.name(a))}
+                        />
+                        {agentLabels.name(a)}
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <p className="text-muted-foreground text-sm">
-                {s.tools && s.tools.length > 0 ? t("toolCount", { count: s.tools.length }) : t("noTools")}
-              </p>
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: 체크박스 영역의 클릭 전파만 차단하는 컨테이너다. 이 div 자체는 상호작용 요소가 아니고, 안쪽 체크박스는 각각 키보드로 접근된다 */}
-              {/* biome-ignore lint/a11y/useKeyWithClickEvents: 위와 같이 클릭 전파 차단 전용이라 별도 키보드 핸들러가 필요 없다 */}
-              <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
-                <span className="text-muted-foreground text-xs">{t("visibilityLabel")}</span>
-                <div className="flex flex-wrap gap-x-4 gap-y-2">
-                  {agents.map((a) => (
-                    <label key={a.key} className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={(visibility[s.id] ?? []).includes(a.id)}
-                        onCheckedChange={() => toggleVisibility(s.id, a.id, agentLabels.name(a))}
-                      />
-                      {agentLabels.name(a)}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       <Sheet open={open} onOpenChange={setOpen}>
