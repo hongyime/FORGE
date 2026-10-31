@@ -251,10 +251,6 @@ func (e *Engine) recipeTargetsFile(t *Task, assets []*db.Asset) (string, error) 
 }
 
 func (e *Engine) enqueueRecipeHandoff(t *Task, rule rules.Rule, rec recipes.Recipe, res recipes.Result, assets []*db.Asset) (int64, error) {
-	taskID, err := strconv.ParseInt(t.ID, 10, 64)
-	if err != nil || taskID <= 0 {
-		return 0, fmt.Errorf("invalid task id %q", t.ID)
-	}
 	extra := map[string]any{
 		"decision_source":    "rule",
 		"rule_id":            rule.ID,
@@ -271,14 +267,25 @@ func (e *Engine) enqueueRecipeHandoff(t *Task, rule rules.Rule, rec recipes.Reci
 		},
 	}
 	summary := boundRecipeText(fmt.Sprintf("Recipe %s handed off at step %d: %s", rec.ID, res.StepIndex+1, res.HandoffReason), 400)
-	id, err := agent.EnqueueIntent(agent.IntentRequest{
-		Store: t.Store, Assets: e.assets(), TaskID: taskID,
-		Summary: summary, AssetIDs: ruleAnchors(rule, assets),
-		Priority: ruleIntentPriority, Extra: extra, Origin: "rule",
-	})
+	id, err := e.enqueueHandoffIntent(t, summary, ruleAnchors(rule, assets), extra, "rule")
 	if err != nil {
 		return 0, err
 	}
 	log.Printf("[recipe] task %s rule %s recipe %s handoff -> intent #%d (LLM allowed from here)", t.ID, rule.ID, rec.ID, id)
 	return id, nil
+}
+
+// enqueueHandoffIntent is the shared frontier admission for a deterministic
+// handoff. Rule recipes and the typed ladder differ only in the provenance
+// payload they attach.
+func (e *Engine) enqueueHandoffIntent(t *Task, summary string, assetIDs []int64, extra map[string]any, origin string) (int64, error) {
+	taskID, err := strconv.ParseInt(t.ID, 10, 64)
+	if err != nil || taskID <= 0 {
+		return 0, fmt.Errorf("invalid task id %q", t.ID)
+	}
+	return agent.EnqueueIntent(agent.IntentRequest{
+		Store: t.Store, Assets: e.assets(), TaskID: taskID,
+		Summary: summary, AssetIDs: assetIDs,
+		Priority: ruleIntentPriority, Extra: extra, Origin: origin,
+	})
 }

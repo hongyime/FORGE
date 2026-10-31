@@ -84,7 +84,20 @@ func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]str
 	if runErr != nil {
 		status = "aborted"
 	}
-	s.recordTypedReconDecision(t, rec, res, runErr, status)
+	var intentID int64
+	if res.Handoff {
+		status = "handoff"
+		id, _, herr := s.enqueueTypedHandoff(t, rec.ID, "recon", res.HandoffReason, anchors)
+		if herr != nil {
+			status = "aborted"
+			if firstErr == nil {
+				firstErr = herr
+			}
+		} else {
+			intentID = id
+		}
+	}
+	s.recordTypedReconDecision(t, rec, res, runErr, status, intentID)
 	if firstErr != nil {
 		return evidence, firstErr
 	}
@@ -351,7 +364,7 @@ func isHTTPURL(raw string) bool {
 }
 
 // recordTypedReconDecision writes the recipe-level provenance row.
-func (s *Server) recordTypedReconDecision(t *Task, rec recipes.Recipe, res recipes.Result, runErr error, status string) {
+func (s *Server) recordTypedReconDecision(t *Task, rec recipes.Recipe, res recipes.Result, runErr error, status string, intentID int64) {
 	skipped := 0
 	for _, step := range res.Steps {
 		if classifyTypedReconStep(step).status == "skipped" {
@@ -366,13 +379,22 @@ func (s *Server) recordTypedReconDecision(t *Task, rec recipes.Recipe, res recip
 		"skipped_steps":   skipped,
 		"llm_calls":       0,
 	}
+	if res.Handoff {
+		meta["handoff"] = true
+		meta["handoff_step_index"] = res.StepIndex
+		meta["handoff_reason"] = res.HandoffReason
+	}
 	if runErr != nil {
 		meta["error"] = boundRecipeText(runErr.Error(), 500)
 	}
 	raw, _ := json.Marshal(meta)
-	s.engine.emitActivity(t, db.Activity{
+	act := db.Activity{
 		Worker: "planner", Kind: "decision",
 		Summary:  fmt.Sprintf("Deterministic recipe %s (typed recon): %s in %d step(s), llm_calls=0", rec.ID, status, len(res.Steps)),
 		Metadata: raw,
-	})
+	}
+	if intentID > 0 {
+		act.NodeID = &intentID
+	}
+	s.engine.emitActivity(t, act)
 }
