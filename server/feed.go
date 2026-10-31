@@ -120,7 +120,7 @@ func (s *Server) processFeedOnce(path string) int {
 		return 0
 	}
 	start := true
-	req := intakeRequest{Targets: targets, Start: &start, Name: "feed", Goal: defaultIntakeGoal}
+	req := intakeRequest{Targets: targets, Start: &start, Goal: defaultIntakeGoal}
 	body, _ := json.Marshal(req)
 	rec := httptest.NewRecorder()
 	s.intake(rec, httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body)))

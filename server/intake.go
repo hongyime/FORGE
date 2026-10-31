@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"forge/agent/rules"
 	"forge/db"
 )
 
@@ -138,7 +139,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		}
 		name := strings.TrimSpace(req.Name)
 		if name == "" {
-			name = value
+			name = value + " — " + rules.ClassifyGoal(goal)
 		}
 		desc := fmt.Sprintf("Intake target %s (%s)", value, kind)
 		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs}
