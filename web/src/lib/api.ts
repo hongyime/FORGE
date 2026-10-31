@@ -126,6 +126,7 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   if (r.status === 401) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("forge_token");
+      // biome-ignore lint/suspicious/noDocumentCookie: must clear the middleware-readable auth cookie on 401
       document.cookie = "forge_token=; path=/; max-age=0";
       window.location.href = "/login";
     }

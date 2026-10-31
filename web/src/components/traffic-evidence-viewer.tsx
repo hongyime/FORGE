@@ -78,11 +78,12 @@ export function TrafficEvidenceViewer({
             {detail?.binding.snapshot.url ?? t("viewer.fallbackDesc")}
           </DialogDescription>
         </DialogHeader>
-        {error ? (
+        {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        ) : detail ? (
+        )}
+        {!error && detail && (
           <Tabs defaultValue="request">
             <TabsList>
               <TabsTrigger value="request">{t("viewer.request")}</TabsTrigger>
@@ -91,7 +92,7 @@ export function TrafficEvidenceViewer({
             {(["request", "response"] as const).map((side) => (
               <TabsContent key={side} value={side}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-muted-foreground text-xs">
                     {t("viewer.bodyBytes", { bytes: detail[side].total.toLocaleString() })}
                     {detail[side].truncated ? t("viewer.previewSuffix") : ""}
                   </span>
@@ -118,9 +119,8 @@ export function TrafficEvidenceViewer({
               </TabsContent>
             ))}
           </Tabs>
-        ) : (
-          <Skeleton className="h-56 w-full" />
         )}
+        {!error && !detail && <Skeleton className="h-56 w-full" />}
       </DialogContent>
     </Dialog>
   );
@@ -159,11 +159,12 @@ export function CapturedTrafficViewer({ id, onClose }: { id: string | null; onCl
           <DialogTitle>{t("captured.title")}</DialogTitle>
           <DialogDescription>{t("captured.description", { id: id ?? "" })}</DialogDescription>
         </DialogHeader>
-        {error ? (
+        {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        ) : detail ? (
+        )}
+        {!error && detail && (
           <Tabs defaultValue="request">
             <TabsList>
               <TabsTrigger value="request">{t("viewer.request")}</TabsTrigger>
@@ -176,9 +177,8 @@ export function CapturedTrafficViewer({ id, onClose }: { id: string | null; onCl
               <HttpCodeBlock raw={detail.resp} />
             </TabsContent>
           </Tabs>
-        ) : (
-          <Skeleton className="h-56 w-full" />
         )}
+        {!error && !detail && <Skeleton className="h-56 w-full" />}
       </DialogContent>
     </Dialog>
   );

@@ -38,7 +38,7 @@ function workerColor(name: string): string {
   return workerColors[Math.max(0, i)];
 }
 
-const chip = (worker: string) => "mt-0.5 shrink-0 rounded px-1 text-2xs font-medium text-white " + workerColor(worker);
+const chip = (worker: string) => `mt-0.5 shrink-0 rounded px-1 text-2xs font-medium text-white ${workerColor(worker)}`;
 
 // useInView latches true when the ref'd element first comes within `rootMargin` of
 // the enclosing scroll viewport. Blocks that always show their full body (user
@@ -127,7 +127,18 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
 }
 
 // maps a step kind to its translation sub-key under transcript.kind.* (label resolved at render)
-const kindKey = (k: string) => (k === "thinking" ? "thinking" : k === "result" ? "result" : "note");
+function kindKey(k: string): string {
+  if (k === "thinking") return "thinking";
+  if (k === "result") return "result";
+  return "note";
+}
+
+function unescapeCommon(c: string): string {
+  if (c === "n") return "\n";
+  if (c === "r") return "\r";
+  if (c === "t") return "\t";
+  return c;
+}
 
 function ActivityTime({ ts }: { ts: string }) {
   const date = new Date(ts);
@@ -168,10 +179,10 @@ function toolInputText(tool: string, raw: string): string {
   if (m) {
     try {
       // re-wrap the captured body and parse to unescape \n, \", \\, etc.
-      return JSON.parse('"' + m[1] + '"');
+      return JSON.parse(`"${m[1]}"`);
     } catch {
       // truncated mid-escape — unescape the common sequences best-effort.
-      return m[1].replace(/\\(["\\/nrt])/g, (_s, c) => (c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c));
+      return m[1].replace(/\\(["\\/nrt])/g, (_s, c) => unescapeCommon(c));
     }
   }
   return raw;
@@ -264,44 +275,37 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
   const row = pending
     ? { ...pending, status: decided || pending.status, conv_title: "", conv_agent_key: "", rule_name: "" }
     : null;
+  const showApproval = expanded && row;
+  let decidedClass = "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400";
+  if (decided === "allowed")
+    decidedClass = "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400";
+  else if (decided === "timeout") decidedClass = "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400";
+  let decidedText = t("approval.denied");
+  if (decided === "allowed") decidedText = t("approval.allowed");
+  else if (decided === "timeout") decidedText = t("approval.timeout");
 
   return (
-    <div className="my-2 rounded-lg border border-amber-400/50 bg-amber-50/40 dark:bg-amber-950/15 p-3 text-xs">
+    <div className="my-2 rounded-lg border border-amber-400/50 bg-amber-50/40 p-3 text-xs dark:bg-amber-950/15">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
+        <div className="flex min-w-0 items-start gap-2">
           <ShieldAlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1.5 font-medium">
               <span className="text-amber-700 dark:text-amber-400">{t("approval.request")}</span>
-              <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-mono text-amber-800 dark:text-amber-300">
+              <code className="rounded bg-amber-100 px-1 font-mono text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                 {toolName}
               </code>
               {pendingId && <span className="text-muted-foreground">#{pendingId}</span>}
             </div>
-            {inputStr && <p className="font-mono text-muted-foreground truncate">{inputStr}</p>}
+            {inputStr && <p className="truncate font-mono text-muted-foreground">{inputStr}</p>}
           </div>
         </div>
 
-        {step.inherited ? (
-          <Badge variant="outline">{t("approval.historyReadonly")}</Badge>
-        ) : decided ? (
-          <span
-            className={
-              "shrink-0 rounded px-2 py-0.5 text-2xs font-medium " +
-              (decided === "allowed"
-                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
-                : decided === "timeout"
-                  ? "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                  : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400")
-            }
-          >
-            {decided === "allowed"
-              ? t("approval.allowed")
-              : decided === "timeout"
-                ? t("approval.timeout")
-                : t("approval.denied")}
-          </span>
-        ) : (
+        {step.inherited && <Badge variant="outline">{t("approval.historyReadonly")}</Badge>}
+        {!step.inherited && decided && (
+          <span className={`shrink-0 rounded px-2 py-0.5 font-medium text-2xs ${decidedClass}`}>{decidedText}</span>
+        )}
+        {!step.inherited && !decided && (
           <div className="flex shrink-0 gap-1.5">
             <Button
               size="sm"
@@ -334,9 +338,9 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            {expanded && row ? (
+            {showApproval && (
               <ApprovalDetail
-                row={row}
+                row={showApproval}
                 busy={deciding}
                 decide={(_id, decision) => decide(decision)}
                 revision={retry}
@@ -344,16 +348,16 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
                 defaultExpanded
                 onResolved={setDecided}
               />
-            ) : statusError ? (
+            )}
+            {!showApproval && statusError && (
               <div className="flex flex-wrap items-center gap-2 p-3" role="alert">
                 <span>{statusError}</span>
                 <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>
                   {t("approval.retry")}
                 </Button>
               </div>
-            ) : (
-              <p className="p-3 text-muted-foreground">{t("approval.loading")}</p>
             )}
+            {!showApproval && !statusError && <p className="p-3 text-muted-foreground">{t("approval.loading")}</p>}
           </CollapsibleContent>
         </Collapsible>
       ) : null}
@@ -388,16 +392,17 @@ function ToolBlock({
   const ToolIcon = toolName === "Bash" ? Terminal : Wrench;
   const running = !result;
   const ok = !!result && !result.is_error;
-  const statusTone = running
-    ? "text-muted-foreground"
-    : ok
-      ? "text-emerald-600 dark:text-emerald-400"
-      : "text-red-600 dark:text-red-400";
-  const rawCmd =
-    use && use.summary.startsWith(toolName) ? use.summary.slice(toolName.length).trimStart() : (use?.summary ?? "");
+  let statusTone = "text-red-600 dark:text-red-400";
+  if (running) statusTone = "text-muted-foreground";
+  else if (ok) statusTone = "text-emerald-600 dark:text-emerald-400";
+  const rawCmd = use?.summary.startsWith(toolName)
+    ? use.summary.slice(toolName.length).trimStart()
+    : (use?.summary ?? "");
   const cmd = toolInputText(toolName, rawCmd);
   // status only — the full result lives behind the expand (output section), not previewed inline
-  const statusText = running ? t("tool.running") : ok ? "✓" : t("tool.failed");
+  let statusText = t("tool.failed");
+  if (running) statusText = t("tool.running");
+  else if (ok) statusText = "✓";
 
   // key over the seqs we'd load; changes when the result (or command) arrives.
   const detailKey = `${use?.seq ?? ""}:${result?.seq ?? ""}`;
@@ -476,14 +481,14 @@ function ToolBlock({
         <span className="mt-0.5 text-muted-foreground">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <ToolIcon className={"mt-0.5 size-3.5 shrink-0 " + (running ? "text-sky-600 dark:text-sky-400" : statusTone)} />
+        <ToolIcon className={`mt-0.5 size-3.5 shrink-0 ${running ? "text-sky-600 dark:text-sky-400" : statusTone}`} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
         <span className="shrink-0 font-medium text-sky-600 dark:text-sky-400">{toolName}</span>
         {cmd && <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{cmd}</span>}
-        <span className={"ml-auto shrink-0 font-medium " + statusTone}>{statusText}</span>
+        <span className={`ml-auto shrink-0 font-medium ${statusTone}`}>{statusText}</span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-2xs leading-relaxed">
+        <pre className="mb-1 ml-7 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-2xs leading-relaxed">
           {detail ?? t("loading")}
         </pre>
       )}
@@ -545,15 +550,15 @@ function MessageBlock({
         <span className="mt-0.5 text-muted-foreground">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <Icon className={"mt-0.5 size-3.5 shrink-0 " + tone} />
+        <Icon className={`mt-0.5 size-3.5 shrink-0 ${tone}`} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
-        <span className={"min-w-0 flex-1 truncate " + tone}>
+        <span className={`min-w-0 flex-1 truncate ${tone}`}>
           {body}
           {hasThinking && <span className="ml-1 text-2xs text-muted-foreground">· {t("withThinking")}</span>}
         </span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-2xs leading-relaxed">
+        <pre className="mb-1 ml-7 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-2xs leading-relaxed">
           {detail ?? t("loading")}
         </pre>
       )}
@@ -641,7 +646,7 @@ function UserRow({
           </div>
         )}
         {text && (
-          <div className="min-w-0 max-w-full whitespace-pre-wrap rounded-lg rounded-tr-sm bg-primary px-3 py-1.5 text-sm text-primary-foreground [overflow-wrap:anywhere]">
+          <div className="min-w-0 max-w-full whitespace-pre-wrap rounded-lg rounded-tr-sm bg-primary px-3 py-1.5 text-primary-foreground text-sm [overflow-wrap:anywhere]">
             {text}
           </div>
         )}
@@ -675,11 +680,11 @@ function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: num
     };
   }, [inView, step.seq, getDetail, step.summary]);
   return (
-    <div ref={ref} className="mb-2 mt-1 flex min-w-0 flex-col gap-1">
+    <div ref={ref} className="mt-1 mb-2 flex min-w-0 flex-col gap-1">
       <div
         className={
-          "min-w-0 flex-1 break-words rounded-lg bg-muted px-3 py-2 " +
-          (step.is_error ? "text-sm text-red-600 dark:text-red-400" : "")
+          "min-w-0 flex-1 break-words rounded-lg bg-muted px-3 py-2" +
+          (step.is_error ? "text-red-600 text-sm dark:text-red-400" : "")
         }
       >
         {step.is_error ? (
@@ -718,35 +723,31 @@ function ExecView({
     (seq: number) => (fetchDetail ? fetchDetail(seq) : api.activityDetail(seq, taskId).then((r) => r.detail ?? "")),
     [fetchDetail, taskId],
   );
-  return (
-    <div className="flex flex-col">
-      {groupSteps(activity, !!chat).map((g) =>
-        g.type === "round" ? (
-          <div key={"r" + g.key} className="my-2 flex items-center gap-2 text-2xs font-medium text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            {g.label || t("newRound")}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-        ) : g.type === "user" ? (
-          <UserRow key={"u" + g.key} step={g.step} intent={g.intent} getDetail={getDetail} />
-        ) : g.type === "answer" ? (
-          <AnswerBlock key={"a" + g.key} step={g.step} getDetail={getDetail} />
-        ) : g.type === "tool" ? (
-          <ToolBlock
-            key={"t" + g.key}
-            group={g}
-            getDetail={getDetail}
-            showWorker={showWorker}
-            focused={focusedSeq != null && g.use?.seq === focusedSeq}
-          />
-        ) : g.type === "intercept" ? (
-          <InterceptCard key={"ic" + g.key} step={g.step} getDetail={getDetail} />
-        ) : (
-          <MessageBlock key={"m" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />
-        ),
-      )}
-    </div>
-  );
+  function renderGroup(g: Group): React.ReactNode {
+    if (g.type === "round")
+      return (
+        <div key={`r${g.key}`} className="my-2 flex items-center gap-2 font-medium text-2xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          {g.label || t("newRound")}
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      );
+    if (g.type === "user") return <UserRow key={`u${g.key}`} step={g.step} intent={g.intent} getDetail={getDetail} />;
+    if (g.type === "answer") return <AnswerBlock key={`a${g.key}`} step={g.step} getDetail={getDetail} />;
+    if (g.type === "tool")
+      return (
+        <ToolBlock
+          key={`t${g.key}`}
+          group={g}
+          getDetail={getDetail}
+          showWorker={showWorker}
+          focused={focusedSeq != null && g.use?.seq === focusedSeq}
+        />
+      );
+    if (g.type === "intercept") return <InterceptCard key={`ic${g.key}`} step={g.step} getDetail={getDetail} />;
+    return <MessageBlock key={`m${g.key}`} group={g} getDetail={getDetail} showWorker={showWorker} />;
+  }
+  return <div className="flex flex-col">{groupSteps(activity, !!chat).map(renderGroup)}</div>;
 }
 
 // Transcript renders a session's activity as a compact grouped execution replay:
@@ -791,7 +792,7 @@ export function Transcript({
     >
       <ExecView activity={activity} taskId={taskId} chat={chat} fetchDetail={fetchDetail} focusedSeq={focusedSeq} />
       {live && (
-        <div className="flex items-center gap-2 pl-2 pt-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 pt-1 pl-2 text-muted-foreground text-xs">
           <span className="flex gap-1">
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.3s]" />
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />

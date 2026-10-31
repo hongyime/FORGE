@@ -90,6 +90,12 @@ type FoldNode = {
 type AssetRenderNode = { fold: false; key: string; kind: Kind; node: CoverageGraphNode };
 type RenderNode = AssetRenderNode | FoldNode;
 
+function renderNodeSignal(rn: RenderNode): string {
+  if (rn.fold) return "f";
+  if (rn.node.tested) return "t";
+  return "u";
+}
+
 function sortChildren(a: CoverageGraphNode, b: CoverageGraphNode): number {
   if (a.tested !== b.tested) return a.tested ? -1 : 1;
   return (a.label || "").localeCompare(b.label || "");
@@ -252,11 +258,12 @@ function nodeStroke(d: G6NodeDatum): string {
 // 抽屉：资产节点看详情；折叠节点看隐藏列表 + "展示更多"。
 // ---------------------------------------------------------------------------
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
-  if (children === undefined || children === null || children === "") return null;
+  // biome-ignore lint/suspicious/noUnnecessaryConditions: ReactNode may be null/undefined at runtime
+  if (children == null || children === "") return null;
   return (
     <div className="flex items-start gap-3 py-1 text-sm">
-      <span className="text-muted-foreground w-16 shrink-0">{label}</span>
-      <span className="text-foreground min-w-0 flex-1 break-words">{children}</span>
+      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
+      <span className="min-w-0 flex-1 break-words text-foreground">{children}</span>
     </div>
   );
 }
@@ -266,7 +273,7 @@ function RefList({ title, items }: { title: string; items: CoverageAssetRef[] })
   if (items.length === 0) return null;
   return (
     <div>
-      <h4 className="text-muted-foreground mb-1 text-xs font-medium">
+      <h4 className="mb-1 font-medium text-muted-foreground text-xs">
         {title} ({items.length})
       </h4>
       <div className="flex flex-col gap-1">
@@ -322,6 +329,12 @@ function AssetSheet({
       cancelled = true;
     };
   }, [node, taskId]);
+  function testStateLabel(): React.ReactNode {
+    if (!node) return null;
+    if (!node.in_scope) return <span className="text-neutral-400">{t("sheet.outOfScope")}</span>;
+    if (node.tested) return <span className="text-emerald-600 dark:text-emerald-400">{t("sheet.tested")}</span>;
+    return <span className="text-neutral-500">{t("sheet.untested")}</span>;
+  }
   return (
     <Sheet open={node !== null} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-md">
@@ -336,7 +349,7 @@ function AssetSheet({
                 </span>
                 <div className="min-w-0">
                   <SheetTitle className="leading-tight">{kindLabel}</SheetTitle>
-                  <span className="text-muted-foreground truncate font-mono text-xs" title={node.label}>
+                  <span className="truncate font-mono text-muted-foreground text-xs" title={node.label}>
                     {node.label}
                   </span>
                 </div>
@@ -345,25 +358,15 @@ function AssetSheet({
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <section>
-                  <h4 className="text-muted-foreground mb-1 text-xs font-medium">{t("sheet.attributes")}</h4>
+                  <h4 className="mb-1 font-medium text-muted-foreground text-xs">{t("sheet.attributes")}</h4>
                   <DetailRow label={t("sheet.attrType")}>{kindLabel}</DetailRow>
-                  <DetailRow label={t("sheet.attrTestState")}>
-                    {node.in_scope ? (
-                      node.tested ? (
-                        <span className="text-emerald-600 dark:text-emerald-400">{t("sheet.tested")}</span>
-                      ) : (
-                        <span className="text-neutral-500">{t("sheet.untested")}</span>
-                      )
-                    ) : (
-                      <span className="text-neutral-400">{t("sheet.outOfScope")}</span>
-                    )}
-                  </DetailRow>
+                  <DetailRow label={t("sheet.attrTestState")}>{testStateLabel()}</DetailRow>
                   <DetailRow label={t("sheet.attrDomain")}>{node.domain}</DetailRow>
                   <DetailRow label={t("sheet.attrRootDomain")}>{node.root_domain}</DetailRow>
                   <DetailRow label="IP">{node.ip}</DetailRow>
                   <DetailRow label={t("sheet.attrPort")}>{node.port ? node.port : undefined}</DetailRow>
                   <DetailRow label="URL">
-                    {node.url ? <span className="font-mono text-xs break-all">{node.url}</span> : undefined}
+                    {node.url ? <span className="break-all font-mono text-xs">{node.url}</span> : undefined}
                   </DetailRow>
                   <DetailRow label={t("sheet.attrTitle")}>{node.page_title}</DetailRow>
                   <DetailRow label={t("sheet.attrStatusCode")}>
@@ -382,8 +385,8 @@ function AssetSheet({
                   </section>
                 )}
                 <section className="border-t pt-3">
-                  <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">{t("sheet.rawData")}</h4>
-                  <pre className="bg-muted/50 text-foreground max-w-full overflow-hidden rounded-md border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
+                  <h4 className="mb-1.5 font-medium text-muted-foreground text-xs">{t("sheet.rawData")}</h4>
+                  <pre className="max-w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
                     {raw}
                   </pre>
                 </section>
@@ -429,7 +432,7 @@ function FoldSheet({
                     key={n.key}
                     type="button"
                     onClick={() => onPick(n)}
-                    className="hover:bg-accent flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
                   >
                     <span
                       className={cn(
@@ -518,7 +521,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const sig = React.useMemo(
     () =>
       `${renderNodes
-        .map((n) => `${n.key}:${n.fold ? "f" : n.node.tested ? "t" : "u"}`)
+        .map((n) => `${n.key}:${renderNodeSignal(n)}`)
         .sort()
         .join(",")}|${renderEdges.length}`,
     [renderNodes, renderEdges],
@@ -654,16 +657,16 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       <div ref={containerRef} className="h-full w-full" />
 
       {/* 图例 + 统计 + 刷新（叠加层） */}
-      <div className="bg-card/95 pointer-events-auto absolute top-3 left-3 flex max-w-[340px] flex-col gap-2.5 rounded-lg border p-3 text-xs shadow-sm backdrop-blur">
+      <div className="pointer-events-auto absolute top-3 left-3 flex max-w-[340px] flex-col gap-2.5 rounded-lg border bg-card/95 p-3 text-xs shadow-sm backdrop-blur">
         <div className="flex items-center justify-between gap-3">
           {total > 0 ? (
             <span className="text-muted-foreground">
-              {t("graph.scopeIn")} <span className="text-foreground font-semibold tabular-nums">{inScope}</span>
+              {t("graph.scopeIn")} <span className="font-semibold text-foreground tabular-nums">{inScope}</span>
               {coverageEnabled && (
                 <>
                   {" "}
                   · {t("graph.tested")}{" "}
-                  <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{tested}</span>
+                  <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{tested}</span>
                 </>
               )}
             </span>
@@ -679,7 +682,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             const m = kindMeta[k];
             const Icon = m.icon;
             return (
-              <span key={k} className="text-foreground inline-flex items-center gap-1.5">
+              <span key={k} className="inline-flex items-center gap-1.5 text-foreground">
                 <span className={cn("flex size-4 items-center justify-center rounded", m.iconBg)}>
                   <Icon className="size-2.5 text-white" />
                 </span>
@@ -688,7 +691,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             );
           })}
         </div>
-        <div className="border-border/60 text-muted-foreground flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-2">
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-border/60 border-t pt-2 text-muted-foreground">
           {coverageEnabled && (
             <>
               <span className="inline-flex items-center gap-1.5">
@@ -700,11 +703,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             </>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-3 rounded-full border border-dashed border-neutral-400 bg-neutral-200" />{" "}
+            <span className="size-3 rounded-full border border-neutral-400 border-dashed bg-neutral-200" />{" "}
             {t("graph.legendOutOfScope")}
           </span>
         </div>
-        <p className="text-muted-foreground/80 border-border/60 border-t pt-2 leading-relaxed">{t("graph.hint")}</p>
+        <p className="border-border/60 border-t pt-2 text-muted-foreground/80 leading-relaxed">{t("graph.hint")}</p>
       </div>
 
       <AssetSheet node={selectedAsset} taskId={taskId} onOpenChange={(o) => !o && setSelectedAsset(null)} />

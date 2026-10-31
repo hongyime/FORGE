@@ -2,40 +2,19 @@
 
 import * as React from "react";
 
-import {
-  BotIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ClipboardListIcon,
-  CopyIcon,
-  RefreshCwIcon,
-  ShieldAlertIcon,
-  XIcon,
-} from "lucide-react";
+import { BotIcon, CheckIcon, ChevronDownIcon, CopyIcon, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
-import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDateLocale } from "@/i18n/datetime";
 import { useAgentNameByKey } from "@/lib/agent-i18n";
 import { api } from "@/lib/api";
-import type {
-  InterceptApprovalFilter,
-  InterceptApprovalRow,
-  InterceptDetail,
-  InterceptPending,
-  InterceptReviewInput,
-} from "@/lib/types";
+import type { InterceptApprovalRow, InterceptDetail, InterceptReviewInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Translator = ReturnType<typeof useTranslations>;
@@ -175,22 +154,20 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
         label={t("review.currentCall")}
         text={JSON.stringify({ tool_name: input.tool_name, arguments: input.arguments }, null, 2)}
       />
-      {input.version >= 2 ? (
-        input.background ? (
-          <div className="flex min-w-0 flex-col gap-2">
-            <CodeBlock
-              label={input.background.source === "user_message" ? t("review.bgUser") : t("review.bgWorkerLegacy")}
-              text={input.background.text}
-              truncated={input.background.truncated}
-            />
-            <p className="text-muted-foreground text-xs">
-              {input.background.source === "user_message" ? t("review.bgUserNote") : t("review.bgWorkerNote")}
-            </p>
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-xs">{t("review.noBg")}</p>
-        )
-      ) : (
+      {input.version >= 2 && input.background && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <CodeBlock
+            label={input.background.source === "user_message" ? t("review.bgUser") : t("review.bgWorkerLegacy")}
+            text={input.background.text}
+            truncated={input.background.truncated}
+          />
+          <p className="text-muted-foreground text-xs">
+            {input.background.source === "user_message" ? t("review.bgUserNote") : t("review.bgWorkerNote")}
+          </p>
+        </div>
+      )}
+      {input.version >= 2 && !input.background && <p className="text-muted-foreground text-xs">{t("review.noBg")}</p>}
+      {input.version < 2 && (
         <>
           {input.turn_input ? (
             <CodeBlock

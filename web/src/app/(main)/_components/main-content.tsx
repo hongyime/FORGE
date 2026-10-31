@@ -65,7 +65,7 @@ export function MainContent({ children }: { children: ReactNode }) {
             <Link
               href="/dashboard"
               aria-label={APP_CONFIG.name}
-              className="flex items-center gap-1.5 rounded-md font-semibold text-sm tracking-tight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+              className="flex items-center gap-1.5 rounded-md font-semibold text-sm tracking-tight focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ForgeMark className="size-5" />
               <span className="hidden sm:inline">{APP_CONFIG.name}</span>

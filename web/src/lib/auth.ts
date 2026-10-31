@@ -20,11 +20,13 @@ export const auth = {
   setToken(token: string): void {
     localStorage.setItem(TOKEN_KEY, token);
     // 同步写 cookie，供 Next.js middleware 服务端读取
+    // biome-ignore lint/suspicious/noDocumentCookie: middleware reads the auth token from a cookie
     document.cookie = `${TOKEN_KEY}=${encodeURIComponent(token)}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax`;
   },
 
   clearToken(): void {
     localStorage.removeItem(TOKEN_KEY);
+    // biome-ignore lint/suspicious/noDocumentCookie: must clear the middleware-readable auth cookie
     document.cookie = `${TOKEN_KEY}=; path=/; max-age=0`;
   },
 

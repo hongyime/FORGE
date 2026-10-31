@@ -974,7 +974,6 @@ export default function LLMPage() {
                 const h = healthOf(p, health.get(p.id));
                 const kind = profileKindFields(p);
                 return (
-                  // biome-ignore lint/a11y/useSemanticElements: 卡片内含自己的操作按钮，用原生 <button> 会造成按钮嵌套（非法 HTML）
                   <Card
                     key={p.id}
                     role="button"
