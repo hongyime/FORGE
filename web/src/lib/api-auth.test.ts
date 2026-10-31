@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("initPassword는 비밀번호만 담아 /auth/init 에 보내고 setup_token 은 남기지 않는다", async () => {
+test("initPassword sends only the password to /auth/init and omits setup_token", async () => {
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ token: "jwt" }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -37,7 +37,7 @@ test("initPassword는 비밀번호만 담아 /auth/init 에 보내고 setup_toke
   }
 });
 
-test("authStatus는 초기화 여부를 /auth/status 에서 읽어온다", async () => {
+test("authStatus reads initialization state from /auth/status", async () => {
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ initialized: false }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -52,12 +52,12 @@ test("authStatus는 초기화 여부를 /auth/status 에서 읽어온다", async
   }
 });
 
-test("initPassword는 서버의 오류 메시지를 그대로 노출한다", async () => {
-  const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: "비밀번호가 너무 짧습니다" }, { status: 400 }));
+test("initPassword surfaces the server error message verbatim", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: "password is too short" }, { status: 400 }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   try {
-    await expect(api.initPassword("short")).rejects.toThrow("비밀번호가 너무 짧습니다");
+    await expect(api.initPassword("short")).rejects.toThrow("password is too short");
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -9,7 +9,7 @@ const currentYear = new Date().getFullYear();
 // react to anything at runtime.
 const META_BY_LOCALE: Record<"en", { title: string; description: string }> = {
   en: {
-    title: "FORGE: Autonomous Penetration Testing Console",
+    title: "FORGE — Autonomous Penetration Testing Console",
     description: "An LLM-driven system console for autonomous penetration testing",
   },
 };
