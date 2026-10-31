@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { GRAPH_ICON_STROKE, IOC_CANVAS, IOC_NODE_COLORS } from "@/lib/theme/graph-colors";
 import type { IOCGraph, IOCGraphEdge, IOCGraphNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -34,22 +35,22 @@ type Kind = IOCGraphNode["type"];
 type KindMeta = { icon: LucideIcon; bg: string; hex: string; size: number };
 
 const kindMeta: Record<Kind, KindMeta> = {
-  task: { icon: Tag, bg: "bg-slate-500", hex: "#64748b", size: 44 },
-  domain: { icon: Globe, bg: "bg-blue-500", hex: "#3b82f6", size: 34 },
-  ip: { icon: Server, bg: "bg-cyan-600", hex: "#0891b2", size: 30 },
-  url: { icon: Link2, bg: "bg-rose-500", hex: "#f43f5e", size: 26 },
-  hash: { icon: Fingerprint, bg: "bg-violet-500", hex: "#8b5cf6", size: 26 },
-  tls_cert: { icon: FileCode2, bg: "bg-emerald-600", hex: "#059669", size: 28 },
-  asn: { icon: Network, bg: "bg-amber-600", hex: "#d97706", size: 26 },
-  org: { icon: Building2, bg: "bg-amber-500", hex: "#f59e0b", size: 28 },
-  registrar: { icon: ShieldQuestion, bg: "bg-indigo-500", hex: "#6366f1", size: 26 },
-  email: { icon: Mail, bg: "bg-pink-500", hex: "#ec4899", size: 26 },
-  account: { icon: UserRound, bg: "bg-pink-600", hex: "#db2777", size: 26 },
-  app: { icon: AtSign, bg: "bg-fuchsia-500", hex: "#d946ef", size: 24 },
+  task: { icon: Tag, bg: "bg-slate-500", hex: IOC_NODE_COLORS.task, size: 44 },
+  domain: { icon: Globe, bg: "bg-blue-500", hex: IOC_NODE_COLORS.domain, size: 34 },
+  ip: { icon: Server, bg: "bg-cyan-600", hex: IOC_NODE_COLORS.ip, size: 30 },
+  url: { icon: Link2, bg: "bg-rose-500", hex: IOC_NODE_COLORS.url, size: 26 },
+  hash: { icon: Fingerprint, bg: "bg-violet-500", hex: IOC_NODE_COLORS.hash, size: 26 },
+  tls_cert: { icon: FileCode2, bg: "bg-emerald-600", hex: IOC_NODE_COLORS.tls_cert, size: 28 },
+  asn: { icon: Network, bg: "bg-amber-600", hex: IOC_NODE_COLORS.asn, size: 26 },
+  org: { icon: Building2, bg: "bg-amber-500", hex: IOC_NODE_COLORS.org, size: 28 },
+  registrar: { icon: ShieldQuestion, bg: "bg-indigo-500", hex: IOC_NODE_COLORS.registrar, size: 26 },
+  email: { icon: Mail, bg: "bg-pink-500", hex: IOC_NODE_COLORS.email, size: 26 },
+  account: { icon: UserRound, bg: "bg-pink-600", hex: IOC_NODE_COLORS.account, size: 26 },
+  app: { icon: AtSign, bg: "bg-fuchsia-500", hex: IOC_NODE_COLORS.app, size: 24 },
 };
 
 function svgUri(inner: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${GRAPH_ICON_STROKE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
@@ -158,12 +159,12 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
         container: containerRef.current,
         autoResize: true,
         autoFit: "view",
-        background: "#f8fafc",
+        background: IOC_CANVAS.background,
         node: {
           style: {
             size: (d: unknown) => metaOf(nd(d).type).size,
             fill: (d: unknown) => metaOf(nd(d).type).hex,
-            stroke: "#ffffff",
+            stroke: IOC_CANVAS.nodeStroke,
             lineWidth: 1.5,
             iconSrc: (d: unknown) => iconOf(nd(d).type),
             iconWidth: (d: unknown) => Math.max(12, metaOf(nd(d).type).size * 0.55),
@@ -171,23 +172,23 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
             labelText: (d: unknown) => shortValue(nd(d)),
             labelFontSize: 10,
             labelPlacement: "bottom",
-            labelFill: "#334155",
+            labelFill: IOC_CANVAS.nodeLabel,
             labelBackground: true,
-            labelBackgroundFill: "rgba(255,255,255,0.8)",
+            labelBackgroundFill: IOC_CANVAS.nodeLabelBackground,
             labelBackgroundRadius: 3,
             labelPadding: [1, 3],
           },
         },
         edge: {
           style: {
-            stroke: "#cbd5e1",
+            stroke: IOC_CANVAS.edgeStroke,
             lineWidth: (e: unknown) => (ed(e).confidence >= 0.95 ? 2 : 1),
             endArrow: true,
             labelText: (e: unknown) => `${ed(e).relation} ${Math.round(ed(e).confidence * 100)}%`,
             labelFontSize: 9,
-            labelFill: "#64748b",
+            labelFill: IOC_CANVAS.edgeLabel,
             labelBackground: true,
-            labelBackgroundFill: "rgba(248,250,252,0.9)",
+            labelBackgroundFill: IOC_CANVAS.edgeLabelBackground,
             labelPadding: [0, 2],
           },
         },
@@ -274,7 +275,7 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
         </div>
         {seed && (
           <div className="flex items-center justify-between gap-2 border-t pt-2">
-            <span className="truncate font-mono text-[10px]" title={seed}>
+            <span className="truncate font-mono text-2xs" title={seed}>
               {t("pivotOn", { seed })}
             </span>
             <Button size="sm" variant="outline" onClick={reset}>
@@ -291,13 +292,13 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
             <ul className="mt-1 max-h-32 space-y-1 overflow-auto">
               {data?.rejected.map((r) => (
                 <li key={`${r.type}:${r.value}`} className="flex items-start gap-1.5">
-                  <Badge variant="outline" className="shrink-0 text-[10px]">
+                  <Badge variant="outline" className="shrink-0 text-2xs">
                     {r.type}
                   </Badge>
-                  <span className="min-w-0 flex-1 truncate font-mono text-[10px]" title={r.value}>
+                  <span className="min-w-0 flex-1 truncate font-mono text-2xs" title={r.value}>
                     {r.value}
                   </span>
-                  <span className="shrink-0 text-[10px] text-muted-foreground">{r.reason}</span>
+                  <span className="shrink-0 text-2xs text-muted-foreground">{r.reason}</span>
                 </li>
               ))}
             </ul>
@@ -365,7 +366,7 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
                   {selected.source && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground text-xs">{t("sheet.source")}</span>
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-2xs">
                         {selected.source}
                       </Badge>
                     </div>

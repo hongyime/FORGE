@@ -9,7 +9,7 @@ value: brutalist
   --card-foreground: oklch(0 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0 0 0);
-  --primary: oklch(0.6489 0.237 26.9728);
+  --primary: oklch(0.64 0.17 36.44);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.968 0.211 109.7692);
   --secondary-foreground: oklch(0 0 0);
@@ -20,7 +20,7 @@ value: brutalist
   --destructive: oklch(0 0 0);
   --border: oklch(0 0 0);
   --input: oklch(0 0 0);
-  --ring: oklch(0.6489 0.237 26.9728);
+  --ring: oklch(0.64 0.17 36.44);
   --chart-1: oklch(0.6489 0.237 26.9728);
   --chart-2: oklch(0.968 0.211 109.7692);
   --chart-3: oklch(0.5635 0.2408 260.8178);
@@ -28,12 +28,12 @@ value: brutalist
   --chart-5: oklch(0.5931 0.2726 328.3634);
   --sidebar: oklch(0.9551 0 0);
   --sidebar-foreground: oklch(0 0 0);
-  --sidebar-primary: oklch(0.6489 0.237 26.9728);
+  --sidebar-primary: oklch(0.64 0.17 36.44);
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.5635 0.2408 260.8178);
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(0 0 0);
-  --sidebar-ring: oklch(0.6489 0.237 26.9728);
+  --sidebar-ring: oklch(0.64 0.17 36.44);
   --background: oklch(1 0 0);
   --foreground: oklch(0 0 0);
   --shadow-2xs: 4px 4px 0px 0px hsl(0 0% 0% / 0.5);
@@ -53,8 +53,8 @@ value: brutalist
   --card-foreground: oklch(1 0 0);
   --popover: oklch(0.3211 0 0);
   --popover-foreground: oklch(1 0 0);
-  --primary: oklch(0.7044 0.1872 23.1858);
-  --primary-foreground: oklch(0 0 0);
+  --primary: oklch(0.64 0.17 36.44);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.9691 0.2005 109.6228);
   --secondary-foreground: oklch(0 0 0);
   --muted: oklch(0.3211 0 0);
@@ -64,7 +64,7 @@ value: brutalist
   --destructive: oklch(1 0 0);
   --border: oklch(1 0 0);
   --input: oklch(1 0 0);
-  --ring: oklch(0.7044 0.1872 23.1858);
+  --ring: oklch(0.64 0.17 36.44);
   --chart-1: oklch(0.7044 0.1872 23.1858);
   --chart-2: oklch(0.9691 0.2005 109.6228);
   --chart-3: oklch(0.6755 0.1765 252.2592);
@@ -72,12 +72,12 @@ value: brutalist
   --chart-5: oklch(0.6131 0.2458 328.0714);
   --sidebar: oklch(0 0 0);
   --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: oklch(0.7044 0.1872 23.1858);
-  --sidebar-primary-foreground: oklch(0 0 0);
+  --sidebar-primary: oklch(0.64 0.17 36.44);
+  --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.6755 0.1765 252.2592);
   --sidebar-accent-foreground: oklch(0 0 0);
   --sidebar-border: oklch(1 0 0);
-  --sidebar-ring: oklch(0.7044 0.1872 23.1858);
+  --sidebar-ring: oklch(0.64 0.17 36.44);
   --shadow-2xs: 4px 4px 0px 0px hsl(0 0% 0% / 0.5);
   --shadow-xs: 4px 4px 0px 0px hsl(0 0% 0% / 0.5);
   --shadow-sm: 4px 4px 0px 0px hsl(0 0% 0% / 1), 4px 1px 2px -1px hsl(0 0% 0% / 1);

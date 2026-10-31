@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { COVERAGE_CANVAS, COVERAGE_NODE_COLORS, GRAPH_ICON_STROKE } from "@/lib/theme/graph-colors";
 import type { CoverageAssetRef, CoverageAssetRefs, CoverageGraphEdge, CoverageGraphNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -26,13 +27,13 @@ type Kind = CoverageGraphNode["kind"];
 type KindMeta = { icon: LucideIcon; iconBg: string; hex: string; size: number };
 
 const kindMeta: Record<Kind, KindMeta> = {
-  company: { icon: Building2, iconBg: "bg-slate-500", hex: "#64748b", size: 46 },
-  root_domain: { icon: Globe, iconBg: "bg-indigo-500", hex: "#6366f1", size: 38 },
-  subdomain: { icon: Waypoints, iconBg: "bg-blue-500", hex: "#3b82f6", size: 30 },
-  ip: { icon: Server, iconBg: "bg-cyan-600", hex: "#0891b2", size: 28 },
-  service: { icon: Radio, iconBg: "bg-amber-500", hex: "#f59e0b", size: 26 },
-  app: { icon: AppWindow, iconBg: "bg-fuchsia-500", hex: "#d946ef", size: 26 },
-  endpoint: { icon: Link2, iconBg: "bg-rose-500", hex: "#f43f5e", size: 20 },
+  company: { icon: Building2, iconBg: "bg-slate-500", hex: COVERAGE_NODE_COLORS.company, size: 46 },
+  root_domain: { icon: Globe, iconBg: "bg-indigo-500", hex: COVERAGE_NODE_COLORS.root_domain, size: 38 },
+  subdomain: { icon: Waypoints, iconBg: "bg-blue-500", hex: COVERAGE_NODE_COLORS.subdomain, size: 30 },
+  ip: { icon: Server, iconBg: "bg-cyan-600", hex: COVERAGE_NODE_COLORS.ip, size: 28 },
+  service: { icon: Radio, iconBg: "bg-amber-500", hex: COVERAGE_NODE_COLORS.service, size: 26 },
+  app: { icon: AppWindow, iconBg: "bg-fuchsia-500", hex: COVERAGE_NODE_COLORS.app, size: 26 },
+  endpoint: { icon: Link2, iconBg: "bg-rose-500", hex: COVERAGE_NODE_COLORS.endpoint, size: 20 },
 };
 
 // G6 节点图标用平台一致的 lucide 图标：把 lucide 的 SVG 路径（v1.22）渲染成白色描边的
@@ -40,8 +41,8 @@ const kindMeta: Record<Kind, KindMeta> = {
 // 在 React19/Next 客户端打包的问题。
 function svgUri(inner: string, filled = false): string {
   const attrs = filled
-    ? 'fill="#fff" stroke="none"'
-    : 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    ? `fill="${GRAPH_ICON_STROKE}" stroke="none"`
+    : `fill="none" stroke="${GRAPH_ICON_STROKE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ${attrs}>${inner}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
@@ -236,15 +237,15 @@ const nd = (d: unknown) => d as G6NodeDatum;
 
 // 已测=实色高亮；范围内未测=灰；范围外/折叠=更淡的灰 + 虚线描边。
 function nodeFill(d: G6NodeDatum): string {
-  if (d.fold) return "#f1f5f9";
-  if (!d.inScope) return "#e2e8f0";
+  if (d.fold) return COVERAGE_CANVAS.foldedFill;
+  if (!d.inScope) return COVERAGE_CANVAS.outOfScopeFill;
   if (d.tested) return kindMeta[d.kind].hex;
-  return "#94a3b8";
+  return COVERAGE_CANVAS.untestedFill;
 }
 function nodeStroke(d: G6NodeDatum): string {
-  if (d.fold || !d.inScope) return "#94a3b8";
-  if (d.tested) return "#0f766e";
-  return "#64748b";
+  if (d.fold || !d.inScope) return COVERAGE_CANVAS.untestedFill;
+  if (d.tested) return COVERAGE_CANVAS.testedStroke;
+  return COVERAGE_CANVAS.untestedStroke;
 }
 
 // ---------------------------------------------------------------------------
@@ -555,7 +556,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         container: containerRef.current,
         autoResize: true,
         autoFit: "view",
-        background: "#f0f2f7",
+        background: COVERAGE_CANVAS.background,
         node: {
           style: {
             size: (d: unknown) => nd(d).size,
@@ -569,15 +570,15 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             labelText: (d: unknown) => nd(d).lbl,
             labelFontSize: 10,
             labelPlacement: "bottom",
-            labelFill: "#475569",
+            labelFill: COVERAGE_CANVAS.nodeLabel,
             labelBackground: true,
-            labelBackgroundFill: "rgba(255,255,255,0.75)",
+            labelBackgroundFill: COVERAGE_CANVAS.nodeLabelBackground,
             labelBackgroundRadius: 3,
             labelPadding: [1, 3],
           },
         },
         edge: {
-          style: { stroke: "#cbd5e1", lineWidth: 1, endArrow: false },
+          style: { stroke: COVERAGE_CANVAS.edgeStroke, lineWidth: 1, endArrow: false },
         },
         layout: {
           type: "d3-force",

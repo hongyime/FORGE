@@ -934,7 +934,7 @@ export default function SkillsPage() {
                       </span>
                       {s.calls > 0 && (
                         <span
-                          className="shrink-0 rounded bg-muted px-1 text-[10px] tabular-nums text-muted-foreground"
+                          className="shrink-0 rounded bg-muted px-1 text-2xs tabular-nums text-muted-foreground"
                           title={t("callCountTitle", { count: s.calls, last: fmtTime(s.last_used, t("neverCalled")) })}
                         >
                           {s.calls}
@@ -1214,7 +1214,7 @@ export default function SkillsPage() {
               <TabsTrigger value="mcp">
                 {t("linkedMcp")}
                 {newMcps.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
+                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-2xs leading-none text-primary-foreground">
                     {newMcps.length}
                   </span>
                 )}
@@ -1222,7 +1222,7 @@ export default function SkillsPage() {
               <TabsTrigger value="visibility">
                 {t("tabVisibility")}
                 {newVisibility.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
+                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-2xs leading-none text-primary-foreground">
                     {newVisibility.length}
                   </span>
                 )}
