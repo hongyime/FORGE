@@ -20,10 +20,10 @@ func singleMsg() Message {
 	return Message{
 		Items: []Item{{
 			FindingID: 42,
-			Name:      `登录处 "SQL注入" 风险`,
-			VulnClass: "SQL注入",
+			Name:      `Login "SQL injection" risk`,
+			VulnClass: "SQL injection",
 			Severity:  "high",
-			Summary:   "参数 id\n未过滤 导致注入",
+			Summary:   "parameter id\nnot filtered, causing injection",
 			Assets:    []string{"a.example.com", "b.example.com"},
 			DetailURL: "https://forge.local/function/findings/detail?id=42",
 		}},
@@ -36,10 +36,10 @@ func batchMsg(n int) Message {
 	for i := 0; i < n; i++ {
 		m.Items = append(m.Items, Item{
 			FindingID: int64(i + 1),
-			Name:      "漏洞" + itoa(i+1),
+			Name:      "finding" + itoa(i+1),
 			VulnClass: "XSS",
 			Severity:  "medium",
-			Summary:   "反射型跨站脚本",
+			Summary:   "Reflected cross-site scripting",
 			Assets:    []string{"target.example.com"},
 		})
 	}
@@ -88,7 +88,7 @@ func TestDingTalkFallsBackToMarkdownForBatch(t *testing.T) {
 			t.Fatalf("汇总消息应发 markdown，得到 %v", body["msgtype"])
 		}
 		md, _ := body["markdown"].(map[string]any)
-		if !strings.Contains(md["text"].(string), "최근 30분간") {
+		if !strings.Contains(md["text"].(string), "in the last 30 minutes") {
 			t.Errorf("汇总正文缺少时间窗: %v", md["text"])
 		}
 	})
@@ -251,7 +251,7 @@ func TestWebhookDefaultTemplateProducesValidJSON(t *testing.T) {
 	// 这条是默认模板存在的意义：标题里带引号与换行时，任何朴素的
 	// `"title": "{{.Title}}"` 写法都会产出非法 JSON。{{json .}} 才不会。
 	srv := capturePost(t, `{"ok":true}`, func(t *testing.T, body map[string]any, _ *http.Request) {
-		if body["title"] != `[🟠 높음] 登录处 "SQL注入" 风险` {
+		if body["title"] != `[🟠 High] Login "SQL injection" risk` {
 			t.Errorf("标题未正确还原: %v", body["title"])
 		}
 		items, _ := body["items"].([]any)
@@ -259,7 +259,7 @@ func TestWebhookDefaultTemplateProducesValidJSON(t *testing.T) {
 			t.Fatalf("items 数量应为 1，得到 %d", len(items))
 		}
 		it, _ := items[0].(map[string]any)
-		if it["summary"] != "参数 id\n未过滤 导致注入" {
+		if it["summary"] != "parameter id\nnot filtered, causing injection" {
 			t.Errorf("摘要未正确还原: %v", it["summary"])
 		}
 		// 数值必须是 JSON 数字而不是字符串（json:"...,string" 之类的写法会踩这坑）。
@@ -277,17 +277,17 @@ func TestWebhookCustomTemplateAndHeaders(t *testing.T) {
 		if r.Header.Get("X-Token") != "s3cret" {
 			t.Errorf("自定义头丢失: %v", r.Header)
 		}
-		if body["msg"] != "3 条" {
+		if body["msg"] != "3 items" {
 			t.Errorf("自定义模板渲染有误: %v", body["msg"])
 		}
-		if body["first"] != "漏洞1" {
+		if body["first"] != "finding1" {
 			t.Errorf("range 提取有误: %v", body["first"])
 		}
 	})
 	cfg := map[string]any{
 		"url":           srv.URL,
 		"headers":       map[string]any{"X-Token": "s3cret"},
-		"body_template": `{"msg": {{json (printf "%d 条" .Count)}}, "first": {{json (index .Items 0).Name}}}`,
+		"body_template": `{"msg": {{json (printf "%d items" .Count)}}, "first": {{json (index .Items 0).Name}}}`,
 	}
 	if _, err := (webhookChannel{}).Send(context.Background(), cfg, batchMsg(3)); err != nil {
 		t.Fatalf("投递失败: %v", err)
@@ -333,7 +333,7 @@ func TestEmailMessageIsWellFormed(t *testing.T) {
 	}
 	if dec, err := new(mime.WordDecoder).DecodeHeader(mustExtractHeader(t, msg, "Subject")); err != nil {
 		t.Fatalf("主题无法解码: %v", err)
-	} else if !strings.Contains(dec, "SQL注入") {
+	} else if !strings.Contains(dec, "SQL injection") {
 		t.Fatalf("主题解码后内容有误: %q", dec)
 	}
 
@@ -353,7 +353,7 @@ func TestEmailMessageIsWellFormed(t *testing.T) {
 	// 标题原样出现在文本位置：HTML 文本内容里的双引号是合法字符，无需转义。
 	// 这里断言「原样保留」是为了防止将来有人误加一层引号转义，让中文引号
 	// 显示成 &quot;。
-	if !strings.Contains(html, `"SQL注入"`) {
+	if !strings.Contains(html, `"SQL injection"`) {
 		t.Fatalf("标题中的引号在文本位置应原样保留: %.200s", html)
 	}
 }
@@ -414,8 +414,8 @@ func TestChannelValidateReportsMissingFields(t *testing.T) {
 		{KindTelegram, map[string]any{}, "Bot Token"},
 		{KindTelegram, map[string]any{"bot_token": "t"}, "Chat ID"},
 		{KindEmail, map[string]any{}, "SMTP"},
-		{KindEmail, map[string]any{"host": "h"}, "포트"},
-		{KindEmail, map[string]any{"host": "h", "port": 587, "from": "f"}, "수신자"},
+		{KindEmail, map[string]any{"host": "h"}, "port"},
+		{KindEmail, map[string]any{"host": "h", "port": 587, "from": "f"}, "recipient"},
 	}
 	for _, tc := range cases {
 		ch, ok := Get(tc.kind)
