@@ -319,9 +319,18 @@ func TestRetestValidationSeedingAndScope(t *testing.T) {
 	if _, err := s.m.pg.SavePrompt(a.ID, "customized retest prompt", "test", "test"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.m.pg.Exec(`UPDATE agents SET name='漏洞复测', description='从漏洞详情手动启动' WHERE key=$1`, a.Key); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.seedFindingRetester(); err != nil {
 		t.Fatal(err)
 	}
+	a, _ = s.m.pg.GetAgentByKey(db.FindingRetestAgentKey)
+	if a == nil {
+		t.Fatal("retester missing after reseed")
+	}
+	assertEnglishOutput(t, "retester_name", a.Name)
+	assertEnglishOutput(t, "retester_description", a.Description)
 	var prompt string
 	if err := s.m.pg.QueryRow(`SELECT p.template_text FROM agent_prompts p JOIN agents a ON a.current_prompt_id=p.id WHERE a.key=$1`, a.Key).Scan(&prompt); err != nil || prompt != "customized retest prompt" {
 		t.Fatal("seed overwrote prompt", prompt, err)
