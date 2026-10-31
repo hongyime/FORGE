@@ -1,52 +1,53 @@
 /**
  * Script: check-i18n-keys.ts
  *
- * Locale message-file key guard. English is the only shipped catalog, so the
- * baseline and the compared list are both en.json. Exits non-zero on any key
- * drift. Run: npm run check:i18n
+ * Compares the shipped English catalog (messages/en.json) against the keys
+ * actually used by `t("…")` calls in src/. Fails when code uses a key the
+ * catalog lacks. Catalog keys with no static call are reported, not failed:
+ * keys may be assembled dynamically (e.g. `t(\`status.${state}\`)`).
+ *
+ * Run: npm run check:i18n
  */
 
-import { diffKeys, flattenKeys, isInSync } from "./i18n-keys";
+import { extractMessageKeys, flattenKeys } from "./i18n-keys";
 import fs from "node:fs";
 import path from "node:path";
 
-const MESSAGES_DIR = path.resolve(__dirname, "../../messages");
-const BASELINE = "en";
-const LOCALES = ["en"] as const;
-
-function readLocale(locale: string): Set<string> {
-  const file = path.join(MESSAGES_DIR, `${locale}.json`);
-  const tree = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
-  return flattenKeys(tree);
-}
+const SRC_DIR = path.resolve(__dirname, "..");
+const BASELINE_FILE = path.resolve(__dirname, "../../messages/en.json");
 
 function preview(keys: string[]): string {
   const shown = keys.slice(0, 20).join(", ");
   return keys.length > 20 ? `${shown} …` : shown;
 }
 
-const baseline = readLocale(BASELINE);
-let failed = false;
+const baseline = flattenKeys(JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8")) as unknown);
+const { keys: used, dynamic } = extractMessageKeys(SRC_DIR);
+
+const missing = [...used].filter((key) => !baseline.has(key)).sort();
+const unused = [...baseline].filter((key) => !used.has(key)).sort();
 
 console.log("─".repeat(64));
-console.log(`i18n key check (baseline: ${BASELINE}.json, ${baseline.size} keys)`);
+console.log(`i18n key check (baseline: en.json, ${baseline.size} keys)`);
+console.log(`used in src: ${used.size} keys, ${dynamic.length} dynamic (skipped)`);
 console.log("─".repeat(64));
 
-for (const locale of LOCALES) {
-  const diff = diffKeys(baseline, readLocale(locale));
-  if (isInSync(diff)) {
-    console.log(`[OK] ${locale}.json — in sync`);
-    continue;
-  }
-  failed = true;
-  console.log(`[FAIL] ${locale}.json — out of sync`);
-  if (diff.missing.length) console.log(`   missing ${diff.missing.length}: ${preview(diff.missing)}`);
-  if (diff.extra.length) console.log(`   extra ${diff.extra.length}: ${preview(diff.extra)}`);
+if (missing.length) {
+  console.error(`[FAIL] ${missing.length} used key(s) missing from en.json: ${preview(missing)}`);
+} else {
+  console.log(`[OK] every statically used key exists in en.json`);
+}
+if (unused.length) {
+  console.log(`[INFO] ${unused.length} catalog key(s) have no static call: ${preview(unused)}`);
 }
 
 console.log("─".repeat(64));
-if (failed) {
-  console.error("i18n keys drifted. Fix the missing/extra keys and rerun.");
+if (used.size === 0) {
+  console.error("No translation keys extracted; the extractor is broken.");
   process.exit(1);
 }
-console.log("All locale key sets match.");
+if (missing.length) {
+  console.error("i18n keys drifted. Add the missing keys to messages/en.json and rerun.");
+  process.exit(1);
+}
+console.log("i18n keys match.");
