@@ -73,7 +73,7 @@ export default function SetupPage() {
           <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
           <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
           <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
-          <span className="relative text-5xl font-semibold tracking-tight text-primary-foreground">FORGE</span>
+          <span className="relative font-semibold text-5xl text-primary-foreground tracking-tight">FORGE</span>
         </div>
       </div>
 
@@ -81,7 +81,7 @@ export default function SetupPage() {
       <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
         <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
           <div className="space-y-4 text-center">
-            <h2 className="text-2xl font-medium tracking-tight">
+            <h2 className="font-medium text-2xl tracking-tight">
               {unavailable ? t("setup.unavailableTitle") : t("setup.title")}
             </h2>
             <p className="mx-auto max-w-xl text-muted-foreground">
@@ -90,7 +90,7 @@ export default function SetupPage() {
           </div>
           {unavailable ? (
             <div className="flex flex-col gap-4">
-              {error && <p className="text-center text-sm text-destructive">{error}</p>}
+              {error && <p className="text-center text-destructive text-sm">{error}</p>}
               <Button type="button" className="w-full" onClick={() => window.location.reload()}>
                 {t("setup.retry")}
               </Button>
@@ -121,7 +121,7 @@ export default function SetupPage() {
                     autoComplete="new-password"
                   />
                 </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && <p className="text-destructive text-sm">{error}</p>}
                 <Button type="submit" className="w-full" disabled={loading || !password || !confirm}>
                   {loading ? t("setup.submitting") : t("setup.submit")}
                 </Button>

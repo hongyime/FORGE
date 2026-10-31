@@ -46,7 +46,7 @@ const emptyForm: FormState = {
 
 const statusLabelKey = { ok: "statusOk", error: "statusError", unknown: "statusUnknown" } as const;
 const statusBadgeClass = {
-  success: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400",
+  success: "border-emerald-500/50 text-emerald-700 dark:text-emerald-400",
   danger: "border-destructive/50 text-destructive",
   muted: "text-muted-foreground",
 } as const;
@@ -139,7 +139,7 @@ export default function MCPPage() {
       name: s.name,
       transport: s.transport,
       command: s.command ?? "",
-      args: (s.args ?? []).join(" "),
+      args: s.args.join(" "),
       url: s.url ?? "",
       env: envToText(s.env),
       insecure: s.insecure ?? false,
@@ -378,17 +378,15 @@ export default function MCPPage() {
             <RefreshCwIcon className={refreshing ? "animate-spin" : ""} /> {t("refresh")}
           </Button>
         </div>
-        {toolsLoading ? (
-          <p className="text-muted-foreground text-sm">{t("loading")}</p>
-        ) : tools.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("toolsEmpty")}</p>
-        ) : (
+        {toolsLoading && <p className="text-muted-foreground text-sm">{t("loading")}</p>}
+        {!toolsLoading && tools.length === 0 && <p className="text-muted-foreground text-sm">{t("toolsEmpty")}</p>}
+        {!toolsLoading && tools.length > 0 && (
           <div className="flex flex-col divide-y">
             {tools.map((t) => (
               <div key={t.name} className="py-2.5">
                 <code className="font-mono text-sm">{t.name}</code>
                 {t.description && (
-                  <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t.description}</p>
+                  <p className="mt-0.5 text-muted-foreground text-xs leading-relaxed">{t.description}</p>
                 )}
               </div>
             ))}
@@ -430,7 +428,7 @@ export default function MCPPage() {
         <button
           type="button"
           onClick={openAdd}
-          className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
+          className="forge-focus-ring flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-foreground/70 border-dashed text-foreground/70 transition hover:bg-muted/60 hover:shadow-sm"
         >
           <PlusIcon className="size-6" />
           <span className="text-sm">{t("addCard")}</span>
@@ -441,12 +439,20 @@ export default function MCPPage() {
           return (
             <Card
               key={s.id}
+              role="button"
+              tabIndex={0}
               onClick={() => openEdit(s)}
-              className="hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openEdit(s);
+                }
+              }}
+              className="forge-focus-ring cursor-pointer gap-3 transition hover:border-primary/60 hover:shadow-sm"
             >
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <ServerIcon className="text-muted-foreground size-4 shrink-0" />
+                  <ServerIcon className="size-4 shrink-0 text-muted-foreground" />
                   <CardTitle className="truncate text-base">{s.name}</CardTitle>
                   <Badge variant="outline" className="shrink-0 uppercase">
                     {s.transport}

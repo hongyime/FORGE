@@ -238,7 +238,7 @@ export function AssetDslSearch({
             {suggestions.map((s, i) => (
               <button
                 type="button"
-                key={i}
+                key={`${s.replaceStart}:${s.insertText}`}
                 className={cn(
                   "flex w-full cursor-pointer items-center gap-3 px-3 py-1.5 text-left",
                   i === selIdx ? "bg-accent" : "hover:bg-accent/50",
@@ -249,8 +249,8 @@ export function AssetDslSearch({
                   apply(s);
                 }}
               >
-                <span className={cn("shrink-0 font-mono text-xs font-semibold", KIND_STYLE[s.kind])}>{s.label}</span>
-                <span className="text-xs text-muted-foreground">{t(s.descKey)}</span>
+                <span className={cn("shrink-0 font-mono font-semibold text-xs", KIND_STYLE[s.kind])}>{s.label}</span>
+                <span className="text-muted-foreground text-xs">{t(s.descKey)}</span>
               </button>
             ))}
           </div>
@@ -258,13 +258,9 @@ export function AssetDslSearch({
       </div>
       {query.trim() && !open && (
         <p className="pl-1 text-2xs text-muted-foreground">
-          {loading ? (
-            t("loading")
-          ) : error ? (
-            <span className="text-destructive">{error}</span>
-          ) : (
-            t("found", { count: count ?? 0 })
-          )}
+          {loading && t("loading")}
+          {!loading && error && <span className="text-destructive">{error}</span>}
+          {!loading && !error && t("found", { count: count ?? 0 })}
         </p>
       )}
     </div>

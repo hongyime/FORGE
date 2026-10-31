@@ -254,7 +254,13 @@ export function IOCGraphTab({ taskId, initialSeed = "" }: { taskId: string; init
       <div className="pointer-events-auto absolute top-3 left-3 flex max-w-[320px] flex-col gap-2 rounded-lg border bg-card/95 p-3 text-xs shadow-sm backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">{t("legend")}</span>
-          <Button size="icon-sm" variant="ghost" onClick={() => void load(seed)} title={t("reload")}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => void load(seed)}
+            aria-label={t("reload")}
+            title={t("reload")}
+          >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
           </Button>
         </div>
