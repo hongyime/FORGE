@@ -27,18 +27,6 @@ func hasHan(s string) bool {
 	return false
 }
 
-// assertKorean fails if s lacks Hangul or still carries Han ideographs. Used only
-// by the tests that pin the Korean locale explicitly (FORGE_LANG=ko).
-func assertKorean(t *testing.T, label, s string) {
-	t.Helper()
-	if !hasHangul(s) {
-		t.Errorf("%s: 한글이 없습니다: %q", label, s)
-	}
-	if hasHan(s) {
-		t.Errorf("%s: 한자가 남아 있습니다: %q", label, s)
-	}
-}
-
 // assertEnglishDefault fails if s still carries Korean or Chinese, or has no ASCII
 // letters. Every intercept message renders in the product default language
 // (English) when nothing is configured, so a revert to Korean/Chinese trips this.
@@ -84,11 +72,11 @@ func TestInterceptMessagesLocalized(t *testing.T) {
 	}
 }
 
-// TestJudgeActionLabelLocalized checks the three judge verdict labels follow the
-// active output language: English out of the box, and the Korean glossary terms
-// (허용 / 차단 / 확인 요청) when Korean is selected explicitly. An unknown action
-// still passes through untranslated.
+// TestJudgeActionLabelLocalized checks the three judge verdict labels resolve to
+// English for the shipped console. An unknown action still passes through
+// untranslated.
 func TestJudgeActionLabelLocalized(t *testing.T) {
+	t.Setenv("FORGE_LANG", "")
 	for _, action := range []string{"allow", "deny", "ask"} {
 		got := judgeActionLabel(action)
 		assertEnglishDefault(t, "judgeActionLabel("+action+")", got)
@@ -97,13 +85,16 @@ func TestJudgeActionLabelLocalized(t *testing.T) {
 		}
 	}
 
-	// The Korean locale must still work; pin it for this test only.
+	// A legacy locale code cannot re-enable a non-English console.
 	t.Setenv("FORGE_LANG", "ko")
 	for _, action := range []string{"allow", "deny", "ask"} {
-		assertKorean(t, "judgeActionLabel(ko:"+action+")", judgeActionLabel(action))
+		got := judgeActionLabel(action)
+		assertEnglishDefault(t, "judgeActionLabel(legacy ko:"+action+")", got)
+		if got != action {
+			t.Errorf("judgeActionLabel(legacy ko:%s) = %q, want the English enum label", action, got)
+		}
 	}
 
-	t.Setenv("FORGE_LANG", "")
 	if got := judgeActionLabel("weird"); got != "weird" {
 		t.Errorf("judgeActionLabel(weird) = %q, want passthrough", got)
 	}

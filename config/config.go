@@ -31,8 +31,8 @@ type Config struct {
 	Database Database `json:"database"`
 	SkillDir string   `json:"skill_dir"`
 	// Language is the bootstrap/default user-facing output language for the
-	// forge-global ("en"/"ko"/"zh"/"es"/"ja"). Empty → DefaultLanguage. At
-	// runtime a value stored in the settings table (edited in the UI) overrides it.
+	// forge-global console. Only "en" is supported; any other value normalizes
+	// away and falls back to DefaultLanguage.
 	Language string `json:"language"`
 	// CredentialsDiscoveryEnabled is the master gate for local credential
 	// discovery (agent/creds). Default true (autonomous install): only masked
@@ -68,12 +68,12 @@ type Config struct {
 }
 
 // SupportedLanguages lists the user-facing output languages forge-global can
-// switch between. Agent output, UI strings and backend messages all key off these.
-var SupportedLanguages = []string{"en", "ko", "zh", "es", "ja"}
+// switch between. The console ships English-only; legacy locale codes normalize
+// away so a stale FORGE_LANG or settings row cannot re-enable them.
+var SupportedLanguages = []string{"en"}
 
-// DefaultLanguage is the out-of-box user-facing language when nothing is
-// configured. forge-global defaults to English; Korean, Chinese, Spanish and
-// Japanese are selectable at runtime via the language setting (and FORGE_LANG).
+// DefaultLanguage is the only user-facing language the console ships. Legacy
+// codes are rejected by NormalizeLanguage and fall back to this value.
 const DefaultLanguage = "en"
 
 // NormalizeLanguage lower-cases and validates a language code, returning "" when

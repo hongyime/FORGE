@@ -27,33 +27,40 @@ func hasHangul(s string) bool {
 	return false
 }
 
-func assertKorean(t *testing.T, label, s string) {
+func assertEnglish(t *testing.T, label, s string) {
 	t.Helper()
-	if hasHan(s) {
-		t.Errorf("%s: Chinese Han ideograph remains: %q", label, s)
+	if hasHan(s) || hasHangul(s) {
+		t.Errorf("%s: non-English text remains: %q", label, s)
 	}
-	if !hasHangul(s) {
-		t.Errorf("%s: no Hangul found (expected Korean): %q", label, s)
+	latin := false
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			latin = true
+			break
+		}
+	}
+	if !latin {
+		t.Errorf("%s: no Latin text: %q", label, s)
 	}
 }
 
-// TestPostgresDSNErrorLocalized pins the install-path startup message to Korean.
+// TestPostgresDSNErrorLocalized pins the install-path startup message to English.
 // When neither FORGE_PG_DSN nor a config file supplies a database, PostgresDSN
 // returns an error that propagates verbatim (db.DSN → server.NewManager → the
 // `log.Fatalf("open stores: %v", err)` in cmd/forge/main.go). An operator who
-// boots with missing config sees it first, so it must read as Korean.
+// boots with missing config sees it first, so it must read as English.
 func TestPostgresDSNErrorLocalized(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("FORGE_PG_DSN", "")
 	t.Setenv("FORGE_CONFIG", filepath.Join(dir, "nope.json"))
-	// Pin Korean explicitly so FORGE_LANG in the environment cannot leak in.
-	t.Setenv("FORGE_LANG", "ko")
+	// Pin English explicitly so FORGE_LANG in the environment cannot leak in.
+	t.Setenv("FORGE_LANG", "en")
 
 	_, _, err := PostgresDSN()
 	if err == nil {
 		t.Fatal("missing config should error")
 	}
-	assertKorean(t, "startup error", err.Error())
+	assertEnglish(t, "startup error", err.Error())
 
 	// The identifiers an operator must act on stay verbatim (not translated).
 	for _, want := range []string{"FORGE_PG_DSN", "database", "dsn", "host/user/dbname"} {
@@ -62,19 +69,27 @@ func TestPostgresDSNErrorLocalized(t *testing.T) {
 		}
 	}
 
+	// A legacy locale code cannot re-enable a non-English console.
+	t.Setenv("FORGE_LANG", "ko")
+	_, _, legacyErr := PostgresDSN()
+	if legacyErr == nil {
+		t.Fatal("missing config should error")
+	}
+	assertEnglish(t, "legacy ko startup error", legacyErr.Error())
+
 	// What the operator actually sees after propagation (no %w wrapping anywhere
 	// on the path), recorded so the message can be eyeballed in context.
 	t.Logf("open stores: %v", err)
 }
 
 // TestPostgresDSNSourceLocalized pins the three source labels (logged at
-// server/manager.go:361) to Korean. They live in the same function as the
-// startup error, so they are localized together to avoid a mixed-language file.
+// server/manager.go:361) to English. They live in the same function as the
+// startup error, so they share its language.
 func TestPostgresDSNSourceLocalized(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.json")
-	// Pin Korean explicitly so FORGE_LANG in the environment cannot leak in.
-	t.Setenv("FORGE_LANG", "ko")
+	// Pin English explicitly so FORGE_LANG in the environment cannot leak in.
+	t.Setenv("FORGE_LANG", "en")
 
 	// env source
 	t.Setenv("FORGE_CONFIG", filepath.Join(dir, "nope.json"))
@@ -82,7 +97,7 @@ func TestPostgresDSNSourceLocalized(t *testing.T) {
 	if _, source, err := PostgresDSN(); err != nil {
 		t.Fatalf("env source: %v", err)
 	} else {
-		assertKorean(t, "env source", source)
+		assertEnglish(t, "env source", source)
 	}
 
 	// config file dsn source
@@ -94,7 +109,7 @@ func TestPostgresDSNSourceLocalized(t *testing.T) {
 	if _, source, err := PostgresDSN(); err != nil {
 		t.Fatalf("dsn source: %v", err)
 	} else {
-		assertKorean(t, "dsn source", source)
+		assertEnglish(t, "dsn source", source)
 	}
 
 	// config file fields source
@@ -104,6 +119,6 @@ func TestPostgresDSNSourceLocalized(t *testing.T) {
 	if _, source, err := PostgresDSN(); err != nil {
 		t.Fatalf("fields source: %v", err)
 	} else {
-		assertKorean(t, "fields source", source)
+		assertEnglish(t, "fields source", source)
 	}
 }
