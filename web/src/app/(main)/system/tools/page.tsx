@@ -242,21 +242,21 @@ function ToolEditor({
               }
             >
               <div className="flex flex-wrap items-center gap-2">
-                {r.parentKey && <span className="text-muted-foreground font-mono text-[10px]">↳</span>}
+                {r.parentKey && <span className="text-muted-foreground font-mono text-2xs">↳</span>}
                 <span className="font-mono text-sm">{r.name}</span>
-                <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                <Badge variant="secondary" className="px-1.5 py-0 text-2xs">
                   {r.type || "?"}
                 </Badge>
                 {r.required && (
-                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                  <Badge variant="outline" className="px-1.5 py-0 text-2xs">
                     {t("required")}
                   </Badge>
                 )}
-                {r.parentKey && <span className="text-muted-foreground text-[10px]">{t("itemsSubfield")}</span>}
+                {r.parentKey && <span className="text-muted-foreground text-2xs">{t("itemsSubfield")}</span>}
               </div>
               <div className="grid gap-2">
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">{t("rowDesc")}</Label>
+                  <Label className="text-muted-foreground text-2xs">{t("rowDesc")}</Label>
                   <Input
                     className="text-xs"
                     value={r.description}
@@ -264,7 +264,7 @@ function ToolEditor({
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label className="text-muted-foreground text-[11px]">{t("rowDefault")}</Label>
+                  <Label className="text-muted-foreground text-2xs">{t("rowDefault")}</Label>
                   <Input
                     className="text-xs"
                     placeholder={r.scalar ? t("defaultEmptyHint") : t("scalarOnly")}
@@ -305,27 +305,27 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm font-medium">{tool.key}</span>
         {tool.system ? (
-          <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+          <Badge variant="secondary" className="px-1.5 py-0 text-2xs">
             {t("badgeSystem")}
           </Badge>
         ) : (
-          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+          <Badge variant="outline" className="px-1.5 py-0 text-2xs">
             {t("badgeCustom")}·{tool.kind}
           </Badge>
         )}
         {tool.deferred && (
-          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+          <Badge variant="outline" className="px-1.5 py-0 text-2xs">
             deferred
           </Badge>
         )}
         {!tool.enabled && (
-          <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
+          <Badge variant="outline" className="text-destructive px-1.5 py-0 text-2xs">
             {t("badgeDisabled")}
           </Badge>
         )}
         <Badge
           variant="secondary"
-          className="ml-auto px-1.5 py-0 text-[10px] tabular-nums"
+          className="ml-auto px-1.5 py-0 text-2xs tabular-nums"
           title={t("callsTitle", { count: tool.calls ?? 0 })}
         >
           {t("callsBadge", { count: tool.calls ?? 0 })}
@@ -333,9 +333,9 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
       </div>
       <p className="text-muted-foreground line-clamp-1 h-4 text-xs">{tool.description || t("noDescription")}</p>
       <div className="mt-auto flex flex-wrap gap-1 pt-1">
-        {tool.agents.length === 0 && <span className="text-muted-foreground text-[10px]">{t("noBoundAgents")}</span>}
+        {tool.agents.length === 0 && <span className="text-muted-foreground text-2xs">{t("noBoundAgents")}</span>}
         {tool.agents.map((a) => (
-          <Badge key={a} variant="outline" className="px-1.5 py-0 text-[10px]">
+          <Badge key={a} variant="outline" className="px-1.5 py-0 text-2xs">
             {agentNameByKey(a)}
           </Badge>
         ))}

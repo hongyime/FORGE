@@ -60,16 +60,16 @@ function AgentGridCard({ agent, onOpen, onDeleted }: { agent: Agent; onOpen: () 
           <span className="text-sm font-medium">{labels.name(agent)}</span>
           <span className="text-muted-foreground font-mono text-xs">{agent.key}</span>
           {agent.builtin ? (
-            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+            <Badge variant="secondary" className="px-1.5 py-0 text-2xs">
               {t("badgeBuiltin")}
             </Badge>
           ) : (
-            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+            <Badge variant="outline" className="px-1.5 py-0 text-2xs">
               {t("badgeCustom")}
             </Badge>
           )}
           {!agent.enabled && (
-            <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
+            <Badge variant="outline" className="text-destructive px-1.5 py-0 text-2xs">
               {t("badgeDisabled")}
             </Badge>
           )}
@@ -78,7 +78,7 @@ function AgentGridCard({ agent, onOpen, onDeleted }: { agent: Agent; onOpen: () 
         <p className="text-muted-foreground line-clamp-2 min-h-8 text-xs">
           {labels.description(agent) || t("noDescription")}
         </p>
-        <div className="text-muted-foreground flex flex-wrap gap-1.5 text-[10px]">
+        <div className="text-muted-foreground flex flex-wrap gap-1.5 text-2xs">
           <span className="rounded border px-1.5 py-0.5">MCP {agent.mcp_count ?? 0}</span>
           <span className="rounded border px-1.5 py-0.5">Skill {agent.skill_count ?? 0}</span>
           <span className="rounded border px-1.5 py-0.5">
@@ -258,7 +258,7 @@ export default function AgentsPage() {
                   {labels.name(editing)}
                   <span className="text-muted-foreground font-mono text-xs">{editing.key}</span>
                   {!editing.builtin && (
-                    <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                    <Badge variant="outline" className="px-1.5 py-0 text-2xs">
                       {t("badgeCustom")}
                     </Badge>
                   )}
