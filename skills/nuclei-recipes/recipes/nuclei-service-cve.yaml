@@ -1,0 +1,14 @@
+id: nuclei-service-cve
+match:
+  goal_type: [recon, enum]
+  asset_type: [service, host]
+notes: "Runs only the corpus-selected CVE templates for the enumerated service {target} (port {port} on {host}). The command is rate-capped and bounded, one retry at most; template errors and unconfirmed matches are dropped by the caller before anything is recorded."
+vars: [host, port, target, candidates]
+steps:
+  - tool: bash
+    params:
+      command: 'nuclei -silent -jsonl -timeout 10 -retries 1 -rate-limit 25 -c 5 -u "{target}" -t {candidates}'
+    needs_llm: false
+    timeout_seconds: 300
+    continue_on_error: true
+    transport: proxy

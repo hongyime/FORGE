@@ -1,0 +1,14 @@
+id: port-service-enum
+match:
+  goal_type: [recon, enum]
+  asset_type: [ip, domain]
+notes: "One bounded service/version pass for the open port {port} on {host}: light version detection, polite timing, a fixed probe-rate cap and bounded retries. The behavior profile paces it; no NSE, credential or exploit step."
+vars: [host, port]
+steps:
+  - tool: bash
+    params:
+      command: 'nmap -Pn -sV --version-light -T2 --max-rate 50 --scan-delay 200ms --max-retries 2 -p {port} ''{host}'''
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
