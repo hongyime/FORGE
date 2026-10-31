@@ -1,0 +1,41 @@
+id: domain-recon
+match:
+  goal_type: [recon, enum]
+  asset_type: [root_domain, subdomain]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Deterministic recon for {domain}: bounded DNS A/AAAA/MX/NS/TXT plus the passive crt.sh, Wayback and urlscan connectors. No LLM; a keyed connector without a key reports not_configured and the remaining steps still run."
+steps:
+  - tool: bash
+    params:
+      command: >-
+        echo '== A'; dig +short +time=2 +tries=1 A {domain};
+        echo '== AAAA'; dig +short +time=2 +tries=1 AAAA {domain};
+        echo '== MX'; dig +short +time=2 +tries=1 MX {domain};
+        echo '== NS'; dig +short +time=2 +tries=1 NS {domain};
+        echo '== TXT'; dig +short +time=2 +tries=1 TXT {domain}
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: proxy
+  - tool: connector_crtsh
+    params:
+      target: "{domain}"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: local
+  - tool: connector_wayback
+    params:
+      target: "{domain}"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: local
+  - tool: connector_urlscan
+    params:
+      target: "{domain}"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: local

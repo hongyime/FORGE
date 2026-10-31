@@ -1,0 +1,15 @@
+id: ip-recon
+match:
+  goal_type: [recon, enum]
+  asset_type: ip
+  prior_state:
+    - target-authorization-confirmed
+notes: "Deterministic recon for {ip}: bounded PTR then A/AAAA correlation through ptr_correlate. DNS only, no HTTP; confirmed pairs are written to the asset graph by the tool itself. llm_calls=0."
+steps:
+  - tool: ptr_correlate
+    params:
+      ip: "{ip}"
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+    transport: local

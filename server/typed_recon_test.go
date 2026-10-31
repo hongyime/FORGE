@@ -1,0 +1,289 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"forge/agent/recipes"
+	"forge/db"
+	actool "forge/internal/norma/tool"
+	"forge/server/phase"
+)
+
+func typedReconTestInvoker(t *testing.T, tools ...actool.CoreTool) recipes.ToolInvoker {
+	t.Helper()
+	byName := make(map[string]actool.CoreTool, len(tools))
+	for _, tool := range tools {
+		byName[strings.ToLower(tool.Name())] = tool
+	}
+	return &recipeToolInvoker{tools: byName, workDir: t.TempDir(), maxOutput: recipeStepOutputCap}
+}
+
+func fakeBashTool(output string) actool.CoreTool {
+	return roTool("Bash", "fake bash", objSchema(map[string]any{
+		"command": strParam("command"),
+	}, "command"), func(context.Context, json.RawMessage) (actool.Result, error) {
+		return actool.Text(output), nil
+	})
+}
+
+func typedReconFacts(t *testing.T, task *Task) []map[string]any {
+	t.Helper()
+	nodes, err := task.Store.ListByKind(db.KindFact, 50)
+	if err != nil {
+		t.Fatalf("list facts: %v", err)
+	}
+	out := make([]map[string]any, 0, len(nodes))
+	for _, n := range nodes {
+		var payload map[string]any
+		if err := json.Unmarshal(n.Payload, &payload); err != nil {
+			t.Fatalf("decode fact %d: %v", n.ID, err)
+		}
+		if payload["recipe_id"] != nil {
+			out = append(out, payload)
+		}
+	}
+	return out
+}
+
+func findTypedReconFact(facts []map[string]any, tool, status string) map[string]any {
+	for _, f := range facts {
+		if f["tool"] == tool && f["status"] == status {
+			return f
+		}
+	}
+	return nil
+}
+
+func TestTypedReconIPRunsPTRThroughRecipe(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "203.0.113.7")
+	defer cleanup()
+
+	resolver := &fakePTRResolver{
+		addr: map[string][]string{"203.0.113.7": {"ptr.example.com."}},
+		ips:  map[string][]string{"ptr.example.com": {"203.0.113.7"}},
+	}
+	inv := typedReconTestInvoker(t, s.ptrCorrelateToolWith(resolver))
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return inv, func() {}
+	}
+
+	evidence, err := (typedReconRunner{s: s, t: task, kind: "ip"}).RunPhase(context.Background(), taskID, phase.PhaseRecon)
+	if err != nil {
+		t.Fatalf("run typed ip recon: %v", err)
+	}
+	if len(evidence) != 1 || !strings.Contains(evidence[0], "ptr_correlate ok") {
+		t.Fatalf("evidence = %v, want one ok ptr_correlate step", evidence)
+	}
+	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+		t.Fatalf("llm calls = %d, want 0", n)
+	}
+
+	facts := typedReconFacts(t, task)
+	if len(facts) != 1 {
+		t.Fatalf("facts = %d, want 1: %v", len(facts), facts)
+	}
+	if facts[0]["decision_source"] != "recipe" || facts[0]["recipe_id"] != "ip-recon" || facts[0]["tool"] != "ptr_correlate" {
+		t.Fatalf("ptr fact provenance = %v", facts[0])
+	}
+	if facts[0]["status"] != "ok" {
+		t.Fatalf("ptr fact status = %v, want ok", facts[0]["status"])
+	}
+
+	assets, err := s.m.Assets().QueryByTask(taskID, "subdomain", 10, 0)
+	if err != nil {
+		t.Fatalf("query assets: %v", err)
+	}
+	if len(assets) == 0 || assets[0].Domain != "ptr.example.com" {
+		t.Fatalf("subdomain assets = %+v, want ptr.example.com", assets)
+	}
+
+	acts, _, err := task.Store.ActivityList(nil, 0, 50)
+	if err != nil {
+		t.Fatalf("list activity: %v", err)
+	}
+	var sawRecipeStep, sawRecipeDecision bool
+	for _, act := range acts {
+		var meta map[string]any
+		_ = json.Unmarshal(act.Metadata, &meta)
+		if meta["decision_source"] == "recipe" && meta["recipe_id"] == "ip-recon" {
+			switch act.Kind {
+			case "tool":
+				sawRecipeStep = true
+			case "decision":
+				sawRecipeDecision = true
+			}
+		}
+	}
+	if !sawRecipeStep || !sawRecipeDecision {
+		t.Fatalf("activity stream missing recipe step/decision rows: %+v", acts)
+	}
+	t.Logf("ip recon evidence=%v facts=%d subdomain_assets=%d llm_calls=%d", evidence, len(facts), len(assets), s.engine.TotalLLMCalls(task.ID))
+}
+
+func TestTypedReconDomainRunsDNSAndConnectors(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+
+	var crtHits, waybackHits atomic.Int32
+	crtsh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		crtHits.Add(1)
+		_, _ = io.WriteString(w, `[{"name_value":"www.example.com\napi.example.com"}]`)
+	}))
+	defer crtsh.Close()
+	wayback := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		waybackHits.Add(1)
+		_, _ = io.WriteString(w, `[["original"],["https://www.example.com/a"],["https://api.example.com/b"]]`)
+	}))
+	defer wayback.Close()
+
+	env := connectorTestEnv()
+	env.CRTShBaseURL = crtsh.URL
+	env.WaybackBaseURL = wayback.URL
+	env.URLScanAPIKey = ""
+	connectors := connectorToolsWithEnv(env)
+
+	dns := strings.Join([]string{
+		"== A", "203.0.113.10",
+		"== AAAA", "2001:db8::10",
+		"== MX", "10 mail.example.com.",
+		"== NS", "ns1.example.com.",
+		"== TXT", `"v=spf1 -all"`,
+	}, "\n")
+	tools := append([]actool.CoreTool{fakeBashTool(dns)}, connectors...)
+	inv := typedReconTestInvoker(t, tools...)
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return inv, func() {}
+	}
+
+	evidence, err := (typedReconRunner{s: s, t: task, kind: "domain"}).RunPhase(context.Background(), taskID, phase.PhaseRecon)
+	if err != nil {
+		t.Fatalf("run typed domain recon: %v", err)
+	}
+	if len(evidence) != 4 {
+		t.Fatalf("evidence = %v, want 4 steps", evidence)
+	}
+	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+		t.Fatalf("llm calls = %d, want 0", n)
+	}
+
+	facts := typedReconFacts(t, task)
+	if len(facts) != 4 {
+		t.Fatalf("facts = %d, want 4: %v", len(facts), facts)
+	}
+	for _, f := range facts {
+		if f["decision_source"] != "recipe" || f["recipe_id"] != "domain-recon" {
+			t.Fatalf("fact provenance = %v", f)
+		}
+	}
+	dnsFact := findTypedReconFact(facts, "bash", "ok")
+	if dnsFact == nil {
+		t.Fatalf("missing ok DNS fact: %v", facts)
+	}
+	records, _ := dnsFact["dns"].(map[string]any)
+	for _, typ := range []string{"A", "AAAA", "MX", "NS", "TXT"} {
+		if records[typ] == nil {
+			t.Errorf("DNS fact missing %s records: %v", typ, records)
+		}
+	}
+	if f := findTypedReconFact(facts, "connector_crtsh", "ok"); f == nil {
+		t.Fatalf("missing crt.sh fact: %v", facts)
+	}
+	if f := findTypedReconFact(facts, "connector_wayback", "ok"); f == nil {
+		t.Fatalf("missing wayback fact: %v", facts)
+	}
+	if f := findTypedReconFact(facts, "connector_urlscan", "skipped"); f == nil {
+		t.Fatalf("urlscan without key = %v, want status skipped", facts)
+	}
+
+	subs, err := s.m.Assets().QueryByTask(taskID, "subdomain", 100, 0)
+	if err != nil {
+		t.Fatalf("query subdomains: %v", err)
+	}
+	gotSubs := map[string]bool{}
+	for _, a := range subs {
+		gotSubs[a.Domain] = true
+	}
+	for _, want := range []string{"example.com", "www.example.com", "api.example.com"} {
+		if !gotSubs[want] {
+			t.Errorf("subdomain %s missing from %v", want, gotSubs)
+		}
+	}
+	endpoints, err := s.m.Assets().QueryByTask(taskID, "endpoint", 100, 0)
+	if err != nil {
+		t.Fatalf("query endpoints: %v", err)
+	}
+	if len(endpoints) != 2 {
+		t.Fatalf("endpoints = %d, want 2: %+v", len(endpoints), endpoints)
+	}
+	if crtHits.Load() != 1 || waybackHits.Load() != 1 {
+		t.Fatalf("connector hits crt.sh=%d wayback=%d, want 1/1", crtHits.Load(), waybackHits.Load())
+	}
+	t.Logf("domain recon evidence=%v facts=%d subdomains=%d endpoints=%d llm_calls=%d crt_hits=%d wayback_hits=%d",
+		evidence, len(facts), len(subs), len(endpoints), s.engine.TotalLLMCalls(task.ID), crtHits.Load(), waybackHits.Load())
+}
+
+func TestTypedReconDomainUnconfiguredConnectorContinues(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "offline.example")
+	defer cleanup()
+
+	env := connectorTestEnv()
+	env.OfflineStrict = true
+	env.URLScanAPIKey = ""
+	tools := append([]actool.CoreTool{fakeBashTool("== A\n203.0.113.20")}, connectorToolsWithEnv(env)...)
+	inv := typedReconTestInvoker(t, tools...)
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return inv, func() {}
+	}
+
+	evidence, err := (typedReconRunner{s: s, t: task, kind: "domain"}).RunPhase(context.Background(), taskID, phase.PhaseRecon)
+	if err != nil {
+		t.Fatalf("run typed domain recon: %v", err)
+	}
+	if len(evidence) != 4 {
+		t.Fatalf("evidence = %v, want all 4 steps attempted", evidence)
+	}
+	if !strings.Contains(evidence[3], "connector_urlscan skipped") {
+		t.Fatalf("urlscan evidence = %v, want skipped", evidence[3])
+	}
+	facts := typedReconFacts(t, task)
+	if len(facts) != 4 {
+		t.Fatalf("facts = %d, want 4: %v", len(facts), facts)
+	}
+	if f := findTypedReconFact(facts, "connector_urlscan", "skipped"); f == nil {
+		t.Fatalf("urlscan without key = %v, want status skipped", facts)
+	}
+	if f := findTypedReconFact(facts, "connector_crtsh", "error"); f == nil {
+		t.Fatalf("offline crt.sh = %v, want an error step that did not abort the run", facts)
+	}
+	t.Logf("unconfigured/offline connector evidence=%v facts=%d", evidence, len(facts))
+}
+
+func TestRecipeInvokerRefusesCanaryCommandBeforeBash(t *testing.T) {
+	var calls atomic.Int32
+	bash := roTool("Bash", "recording bash", objSchema(map[string]any{
+		"command": strParam("command"),
+	}, "command"), func(context.Context, json.RawMessage) (actool.Result, error) {
+		calls.Add(1)
+		return actool.Text("should not run"), nil
+	})
+	inv := typedReconTestInvoker(t, bash)
+
+	_, err := inv.Call(context.Background(), "bash", map[string]any{"command": "dig abc.interact.sh"})
+	if err == nil {
+		t.Fatal("canary command was accepted")
+	}
+	if !strings.Contains(err.Error(), "canary") {
+		t.Fatalf("err = %v, want a canary refusal", err)
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("bash ran %d time(s) for a canary command", calls.Load())
+	}
+	t.Logf("canary refusal=%v bash_calls=%d", err, calls.Load())
+}
