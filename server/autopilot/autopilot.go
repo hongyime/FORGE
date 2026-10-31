@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"forge/agent/behavior"
 	"forge/server/phase"
 )
 
@@ -41,6 +42,17 @@ type Options struct {
 	MaxConsecutiveFailures int
 	Now                    func() time.Time
 	Sleep                  func(time.Duration)
+
+	// Behavior supplies the human-emulation work-hours window and pause
+	// sampling. When nil, outside-window throttling and the default loud-phase
+	// pause are disabled; an explicit LoudPhasePause still applies.
+	Behavior *behavior.Profile
+	// LoudPhases are the phases that must be followed by an inter-phase pause
+	// so loud work never runs back-to-back. Nil means vuln and exploit.
+	LoudPhases []phase.Phase
+	// LoudPhasePause is the minimum pause after a loud phase. Zero samples the
+	// behavior profile's inter-host pause when Behavior is set.
+	LoudPhasePause time.Duration
 }
 
 // Event is one audited step of the loop.
@@ -195,6 +207,7 @@ func (l *Loop) Run(ctx context.Context, taskID int64) error {
 		if l.opts.Jitter > 0 {
 			wait += time.Duration(rng.Int63n(int64(l.opts.Jitter)))
 		}
+		wait += l.pacingDelay(rec.Phase)
 		l.opts.Sleep(wait)
 		if err := ctx.Err(); err != nil {
 			return err
@@ -214,6 +227,45 @@ func admittedRecords(rec *phase.Record) []*phase.Record {
 		recs = append(recs, &phase.Record{TaskID: rec.TaskID, Phase: p, Status: phase.Done})
 	}
 	return append(recs, rec)
+}
+
+// pacingDelay returns the extra wait after p: an off-hours throttle plus a
+// loud-phase pause so loud work is never scheduled back-to-back.
+func (l *Loop) pacingDelay(p phase.Phase) time.Duration {
+	if l.opts.Behavior == nil {
+		if l.isLoud(p) {
+			return l.opts.LoudPhasePause
+		}
+		return 0
+	}
+
+	var d time.Duration
+	if !l.opts.Behavior.InWorkHours(l.opts.Now()) {
+		d += l.opts.Behavior.InterHostPause()
+	}
+	if l.isLoud(p) {
+		if l.opts.LoudPhasePause > 0 {
+			d += l.opts.LoudPhasePause
+		} else {
+			d += l.opts.Behavior.InterHostPause()
+		}
+	}
+	return d
+}
+
+func (l *Loop) isLoud(p phase.Phase) bool {
+	if l.opts.Behavior == nil && l.opts.LoudPhasePause <= 0 {
+		return false
+	}
+	if len(l.opts.LoudPhases) == 0 {
+		return p == phase.PhaseVuln || p == phase.PhaseExploit
+	}
+	for _, lp := range l.opts.LoudPhases {
+		if lp == p {
+			return true
+		}
+	}
+	return false
 }
 
 func (l *Loop) emit(ev Event) error {

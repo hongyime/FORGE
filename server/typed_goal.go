@@ -143,11 +143,15 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		}
 	}
 
+	loopOpts := s.phaseLoopOpts
+	if loopOpts.Behavior == nil {
+		loopOpts.Behavior = newBehaviorProfile()
+	}
 	loop := autopilot.New(
 		phase.NewEngine(store),
 		s.typedGoalRunner(t, kind),
 		store,
-		s.phaseLoopOpts,
+		loopOpts,
 	)
 	if err := loop.Run(ctx, taskID); err != nil {
 		if ctx.Err() == nil {
