@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"forge/db"
 	"forge/server/autopilot"
 	"forge/server/phase"
 )
@@ -162,8 +164,131 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		}
 		return true
 	}
-	if _, err := s.m.SetTaskStatusGuarded(t.ID, "done"); err != nil {
-		log.Printf("[phase] task %s: mark done after ladder: %v", t.ID, err)
+	if !typedLadderComplete(store, taskID) {
+		log.Printf("[phase] task %s: ladder stopped before the report phase; no planner handoff", t.ID)
+		return true
+	}
+	if s.handOffTypedLadder(t, kind) {
+		runCtx := s.ctx
+		if runCtx == nil {
+			runCtx = context.Background()
+		}
+		s.engine.Run(runCtx, t)
 	}
 	return true
+}
+
+func typedLadderComplete(store *db.DB, taskID int64) bool {
+	records, err := store.Load(taskID)
+	if err != nil || len(records) == 0 {
+		return false
+	}
+	last := records[len(records)-1]
+	return last != nil && last.Phase == phase.PhaseReport && last.Status == phase.Done
+}
+
+// typedLadderRecipeID is the provenance id of the ladder-completion handoff; a
+// needs_llm recon or enumerate step hands off under its own recipe id instead.
+const typedLadderRecipeID = "typed-ladder"
+
+// handOffTypedLadder queues the planner handoff for a finished deterministic
+// ladder and reports whether the planner/worker loops should start. The intent
+// is deterministic, so it is queued even when the LLM budget blocks escalation;
+// only the planner start is skipped, leaving the handoff for a later resume.
+func (s *Server) handOffTypedLadder(t *Task, kind string) bool {
+	if t == nil || s.engine == nil {
+		return false
+	}
+	assets, err := s.engine.taskAssets(typedReconTaskID(t))
+	if err != nil {
+		log.Printf("[phase] task %s: read assets for ladder handoff: %v", t.ID, err)
+	}
+	reason := fmt.Sprintf("deterministic %s ladder complete; decide the next move", kind)
+	id, created, err := s.enqueueTypedHandoff(t, typedLadderRecipeID, "ladder", reason, typedReconAnchors(assets))
+	if err != nil {
+		log.Printf("[phase] task %s: ladder handoff intent: %v", t.ID, err)
+		return false
+	}
+	if created {
+		s.recordTypedHandoffDecision(t, typedLadderRecipeID, "ladder", reason, id)
+	}
+	if s.engine.llmBudgetExhausted(t.ID) {
+		s.engine.recordBudgetDecision(t, s.engine.llmBudgetLimit(), s.engine.TotalLLMCalls(t.ID))
+		log.Printf("[phase] task %s: ladder complete; LLM budget exhausted, planner handoff queued for a later resume", t.ID)
+		return false
+	}
+	return true
+}
+
+// enqueueTypedHandoff admits the single planner handoff intent for a typed
+// ladder. Recon, enumerate and the ladder tail share it, so a mid-ladder
+// needs_llm step never produces a second handoff.
+func (s *Server) enqueueTypedHandoff(t *Task, recipeID, phaseName, reason string, anchors []int64) (int64, bool, error) {
+	if t == nil || s.engine == nil {
+		return 0, false, fmt.Errorf("typed handoff: no engine")
+	}
+	if id := typedHandoffIntentID(t); id > 0 {
+		return id, false, nil
+	}
+	extra := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       recipeID,
+		"recipe_status":   "handoff",
+		"handoff":         true,
+		"handoff_reason":  reason,
+		"llm_calls":       0,
+		"phase":           phaseName,
+	}
+	summary := boundRecipeText(fmt.Sprintf("Deterministic %s (%s) handed off: %s", recipeID, phaseName, reason), 400)
+	id, err := s.engine.enqueueHandoffIntent(t, summary, anchors, extra, "recipe")
+	if err != nil {
+		return 0, false, err
+	}
+	log.Printf("[phase] task %s %s handoff -> intent #%d (LLM allowed from here)", t.ID, recipeID, id)
+	return id, true, nil
+}
+
+func typedHandoffIntentID(t *Task) int64 {
+	if t == nil || t.Store == nil {
+		return 0
+	}
+	intents, err := t.Store.ListByKind(db.KindIntent, 1000)
+	if err != nil {
+		return 0
+	}
+	for _, n := range intents {
+		if n == nil {
+			continue
+		}
+		var payload struct {
+			Handoff        bool   `json:"handoff"`
+			DecisionSource string `json:"decision_source"`
+		}
+		if json.Unmarshal(n.Payload, &payload) == nil && payload.Handoff && payload.DecisionSource == "recipe" {
+			return n.ID
+		}
+	}
+	return 0
+}
+
+func (s *Server) recordTypedHandoffDecision(t *Task, recipeID, phaseName, reason string, intentID int64) {
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       recipeID,
+		"phase":           phaseName,
+		"recipe_status":   "handoff",
+		"handoff":         true,
+		"handoff_reason":  reason,
+		"llm_calls":       0,
+	}
+	raw, _ := json.Marshal(meta)
+	act := db.Activity{
+		Worker: "planner", Kind: "decision",
+		Summary:  fmt.Sprintf("Deterministic %s (%s): handoff, llm_calls=0", recipeID, phaseName),
+		Metadata: raw,
+	}
+	if intentID > 0 {
+		act.NodeID = &intentID
+	}
+	s.engine.emitActivity(t, act)
 }

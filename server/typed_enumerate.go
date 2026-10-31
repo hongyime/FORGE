@@ -85,7 +85,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		return nil, err
 	}
 	for _, p := range ports {
-		step, errText := typedEnumRunRecipe(ctx, inv, serviceRec, map[string]any{
+		res, step, errText := typedEnumRunRecipe(ctx, inv, serviceRec, map[string]any{
 			"host": host, "port": p.Port, "task_id": t.ID,
 		})
 		out := step.Output
@@ -97,6 +97,10 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			p.Banner = banner
 		}
 		status := typedEnumStepStatus(step)
+		if res.Handoff {
+			status = "handoff"
+			recordErr(s.typedEnumHandoff(t, serviceRec, res, anchors))
+		}
 		recordErr(s.recordTypedEnumStep(t, serviceRec.ID, step.Tool, map[string]any{
 			"port": p.Port, "protocol": p.Protocol, "service": p.Service,
 		}, status, out, errText, anchors))
@@ -126,10 +130,14 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			webLoaded = true
 		}
 		u := typedEnumWebURL(host, p.Port)
-		step, errText := typedEnumRunRecipe(ctx, inv, webRec, map[string]any{
+		res, step, errText := typedEnumRunRecipe(ctx, inv, webRec, map[string]any{
 			"url": u, "task_id": t.ID,
 		})
 		status := typedEnumStepStatus(step)
+		if res.Handoff {
+			status = "handoff"
+			recordErr(s.typedEnumHandoff(t, webRec, res, anchors))
+		}
 		recordErr(s.recordTypedEnumStep(t, webRec.ID, step.Tool, map[string]any{
 			"port": p.Port, "url": u,
 		}, status, step.Output, errText, anchors))
@@ -165,11 +173,15 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			continue
 		}
 		target := typedEnumNucleiTarget(host, p.Port)
-		step, errText := typedEnumRunRecipe(ctx, inv, nucleiRec, map[string]any{
+		res, step, errText := typedEnumRunRecipe(ctx, inv, nucleiRec, map[string]any{
 			"host": host, "port": p.Port, "target": target,
 			"candidates": typedEnumCandidateArgs(candidates), "task_id": t.ID,
 		})
 		status := typedEnumStepStatus(step)
+		if res.Handoff {
+			status = "handoff"
+			recordErr(s.typedEnumHandoff(t, nucleiRec, res, anchors))
+		}
 		confirmed := 0
 		if step.OK {
 			rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, host, typedEnumAssetIDs(serviceAssets[p.key()]), []byte(step.Output))
@@ -208,24 +220,35 @@ func (s *Server) typedEnumRecipe(skill, id string) (recipes.Recipe, error) {
 	return recipes.Recipe{}, fmt.Errorf("typed enumerate: recipe %s not found in %s", id, skill)
 }
 
-func typedEnumRunRecipe(ctx context.Context, inv recipes.ToolInvoker, rec recipes.Recipe, vars map[string]any) (recipes.StepRecord, string) {
+func typedEnumRunRecipe(ctx context.Context, inv recipes.ToolInvoker, rec recipes.Recipe, vars map[string]any) (recipes.Result, recipes.StepRecord, string) {
 	res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, vars)
+	errText := ""
+	if runErr != nil {
+		errText = runErr.Error()
+	}
 	if len(res.Steps) > 0 {
 		step := res.Steps[0]
 		if !step.OK && step.Error == "" && runErr != nil {
 			step.Error = runErr.Error()
 		}
-		return step, step.Error
+		return res, step, step.Error
 	}
 	tool := ""
 	if len(rec.Steps) > 0 {
 		tool = rec.Steps[0].Tool
 	}
-	errText := ""
-	if runErr != nil {
-		errText = runErr.Error()
+	return res, recipes.StepRecord{Tool: tool, Error: errText}, errText
+}
+
+func (s *Server) typedEnumHandoff(t *Task, rec recipes.Recipe, res recipes.Result, anchors []int64) error {
+	id, created, err := s.enqueueTypedHandoff(t, rec.ID, "enumerate", res.HandoffReason, anchors)
+	if err != nil {
+		return err
 	}
-	return recipes.StepRecord{Tool: tool, Error: errText}, errText
+	if created {
+		s.recordTypedHandoffDecision(t, rec.ID, "enumerate", res.HandoffReason, id)
+	}
+	return nil
 }
 
 func typedEnumStepStatus(step recipes.StepRecord) string {
