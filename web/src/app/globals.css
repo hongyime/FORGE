@@ -180,6 +180,13 @@ html {
   overscroll-behavior: none;
 }
 
+/* Shared visible focus ring for custom interactive elements (raw buttons,
+   role="button" cards). Unlayered so it outweighs utility outline-none. */
+.forge-focus-ring:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .disable-transitions * {
   transition: none !important;
 }

@@ -206,7 +206,7 @@ function PoolSheet({
                         </span>
                         <span className="font-medium">{m.name}</span>
                         {m.active && (
-                          <Badge variant="outline" className="border-amber-400/50 text-amber-500">
+                          <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">
                             {t("pool.badge.active")}
                           </Badge>
                         )}
@@ -462,7 +462,7 @@ function ProfileSheet({
           <SheetTitle className="flex items-center gap-2">
             {isNew ? t("profile.titleNew") : t("profile.titleEdit", { name: profile?.name ?? "" })}
             {profile?.is_default && (
-              <Badge variant="outline" className="border-amber-400/50 text-amber-500">
+              <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">
                 {t("profile.activeBadge")}
               </Badge>
             )}
@@ -537,6 +537,7 @@ function ProfileSheet({
                       className="shrink-0"
                       disabled={loadingModels}
                       onClick={loadModels}
+                      aria-label={t("profile.model.loadTitle")}
                       title={t("profile.model.loadTitle")}
                     >
                       {loadingModels ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
@@ -803,8 +804,8 @@ export default function LLMPage() {
       if (kind.kind === "cli") {
         const r = cliProfileReadiness(kind.cli_adapter, discovery?.discovered, discoveryError !== null);
         let cls = "border-muted-foreground/40 text-muted-foreground";
-        if (r.status === "ready") cls = "border-emerald-500/50 text-emerald-600 dark:text-emerald-400";
-        else if (r.status === "needs_probe") cls = "border-amber-500/50 text-amber-600 dark:text-amber-400";
+        if (r.status === "ready") cls = "border-emerald-500/50 text-emerald-800 dark:text-emerald-300";
+        else if (r.status === "needs_probe") cls = "border-amber-500/50 text-amber-700 dark:text-amber-300";
         return {
           label: t(ADAPTER_STATUS_KEY[r.status]),
           cls,
@@ -831,11 +832,11 @@ export default function LLMPage() {
       if (m?.state === "degraded") {
         return {
           label: t("health.degraded", { fails: m.fails }),
-          cls: "border-amber-500/50 text-amber-600 dark:text-amber-400",
+          cls: "border-amber-500/50 text-amber-700 dark:text-amber-300",
           hint: m.last_error,
         };
       }
-      return { label: t("health.ok"), cls: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" };
+      return { label: t("health.ok"), cls: "border-emerald-500/50 text-emerald-800 dark:text-emerald-300" };
     },
     [t, discovery, discoveryError],
   );
@@ -926,7 +927,7 @@ export default function LLMPage() {
           <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
             <ZapIcon /> {t("page.poolConfig")}
             {poolOn && (
-              <Badge variant="outline" className="ml-1 border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
+              <Badge variant="outline" className="ml-1 border-emerald-500/50 text-emerald-800 dark:text-emerald-300">
                 {t("page.enabled")}
               </Badge>
             )}
@@ -986,7 +987,7 @@ export default function LLMPage() {
                       }
                     }}
                     className={cn(
-                      "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
+                      "forge-focus-ring cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
                       p.is_default && "border-amber-400/50 bg-amber-400/5",
                     )}
                   >

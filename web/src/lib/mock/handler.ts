@@ -48,6 +48,7 @@ const mockLLMRecords = structuredClone(D.llmRecords);
 const mockTaskTemplates = structuredClone(D.taskTemplates);
 const mockTaskCategories = structuredClone(D.taskCategories);
 let mockConversationSeq = 1000;
+const mockVisibility: Record<string, string[]> = {};
 const mockRetests: FindingRetest[] = [];
 
 // ── 关联流量证据(finding traffic) ─────────────────────────────────────────────
@@ -2257,7 +2258,28 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     };
 
   // ── visibility ──
-  if (seg[0] === "visibility" && m === "GET") return { agents: [] };
+  if (seg[0] === "visibility" && seg[1] === "skill" && seg[2] && seg[2] !== "toggle" && m === "GET") {
+    return { agents: mockVisibility[`skill:${decodeURIComponent(seg[2])}`] ?? [] };
+  }
+  if (seg[0] === "visibility" && seg[1] !== "skill" && seg[2] && m === "GET") {
+    return { agents: mockVisibility[`${seg[1]}:${seg[2]}`] ?? [] };
+  }
+  if (path === "/visibility/toggle" && m === "POST") {
+    const key = `${String(b.kind)}:${String(b.resource_id)}`;
+    const agents = new Set(mockVisibility[key] ?? []);
+    if (b.visible) agents.add(String(b.agent_id));
+    else agents.delete(String(b.agent_id));
+    mockVisibility[key] = [...agents];
+    return { ok: true };
+  }
+  if (path === "/visibility/skill/toggle" && m === "POST") {
+    const key = `skill:${String(b.skill_name)}`;
+    const agents = new Set(mockVisibility[key] ?? []);
+    if (b.visible) agents.add(String(b.agent_id));
+    else agents.delete(String(b.agent_id));
+    mockVisibility[key] = [...agents];
+    return { ok: true };
+  }
 
   // ── intercept ──
   if (path === "/intercept/pending" && m === "GET")
@@ -2296,7 +2318,12 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       throw new Error("Invalid decision source");
     const filtered = mockInterceptHistory.filter((row) => {
       const source =
-        row.decision_source || (row.rule_id ? "rule" : row.reason?.startsWith("[模型]") || row.reason?.startsWith("[Model]") ? "model" : "unknown");
+        row.decision_source ||
+        (row.rule_id
+          ? "rule"
+          : row.reason?.startsWith("[模型]") || row.reason?.startsWith("[Model]")
+            ? "model"
+            : "unknown");
       return (
         (seg[1] !== "task" || row.task_id === decodeURIComponent(seg[2])) &&
         (!status || row.status === status) &&

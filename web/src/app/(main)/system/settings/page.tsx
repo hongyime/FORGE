@@ -519,7 +519,9 @@ export default function SystemSettingsPage() {
                     {t("save")}
                   </Button>
                 </div>
-                {braveNeedsKey && <p className="text-xs text-amber-500">{t("webSearch.braveNeedsKey")}</p>}
+                {braveNeedsKey && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400">{t("webSearch.braveNeedsKey")}</p>
+                )}
                 <p className="text-muted-foreground text-xs">{t("webSearch.braveQuota")}</p>
               </div>
             )}
@@ -551,7 +553,7 @@ export default function SystemSettingsPage() {
                   </Button>
                 </div>
                 {webSearch && backend === "tavily" && !tavilyKeySet && (
-                  <p className="text-xs text-amber-500">{t("webSearch.tavilyNeedsKey")}</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-400">{t("webSearch.tavilyNeedsKey")}</p>
                 )}
                 <p className="text-muted-foreground text-xs">{t("webSearch.tavilyGetKey")}</p>
               </div>

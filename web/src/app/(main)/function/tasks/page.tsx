@@ -813,7 +813,7 @@ export default function TasksPage() {
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label={t("filter.clearSearch")}
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
+                    className="forge-focus-ring text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     <XIcon className="size-4" />
                   </button>
@@ -1252,7 +1252,7 @@ const TaskRow = React.memo(function TaskRow({
               <span className="text-muted-foreground">/</span>
               {seg(f.high, "text-red-600 dark:text-red-400")}
               <span className="text-muted-foreground">/</span>
-              {seg(f.medium, "text-amber-600 dark:text-amber-400")}
+              {seg(f.medium, "text-amber-700 dark:text-amber-300")}
               <span className="text-muted-foreground">/</span>
               {seg(f.low, "text-slate-600 dark:text-slate-400")}
             </span>
@@ -2577,7 +2577,7 @@ function CategoryPicker({
               type="button"
               disabled={creating}
               onClick={() => void createAndSelect()}
-              className="flex w-full items-center gap-2 px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+              className="forge-focus-ring flex w-full items-center gap-2 px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
             >
               {creating ? <Spinner className="size-4" /> : <PlusIcon className="size-4" />}
               {t("categoryPicker.create", { name: trimmed })}
@@ -2713,7 +2713,7 @@ function CategoryDropTarget({
       ref={setNodeRef}
       type="button"
       className={cn(
-        "min-w-0 rounded-md border border-transparent px-2.5 py-2 text-left transition-colors",
+        "forge-focus-ring min-w-0 rounded-md border border-transparent px-2.5 py-2 text-left transition-colors",
         selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
         isOver && "border-primary bg-primary/10 text-foreground",
       )}

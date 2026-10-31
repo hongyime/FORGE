@@ -46,7 +46,7 @@ const emptyForm: FormState = {
 
 const statusLabelKey = { ok: "statusOk", error: "statusError", unknown: "statusUnknown" } as const;
 const statusBadgeClass = {
-  success: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400",
+  success: "border-emerald-500/50 text-emerald-700 dark:text-emerald-400",
   danger: "border-destructive/50 text-destructive",
   muted: "text-muted-foreground",
 } as const;
@@ -430,7 +430,7 @@ export default function MCPPage() {
         <button
           type="button"
           onClick={openAdd}
-          className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
+          className="forge-focus-ring text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
         >
           <PlusIcon className="size-6" />
           <span className="text-sm">{t("addCard")}</span>
@@ -441,8 +441,16 @@ export default function MCPPage() {
           return (
             <Card
               key={s.id}
+              role="button"
+              tabIndex={0}
               onClick={() => openEdit(s)}
-              className="hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openEdit(s);
+                }
+              }}
+              className="forge-focus-ring hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
             >
               <CardHeader>
                 <div className="flex items-center gap-2">

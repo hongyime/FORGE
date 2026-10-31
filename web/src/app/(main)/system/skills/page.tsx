@@ -229,7 +229,7 @@ function SkillsOverview({
                 key={s.name}
                 type="button"
                 onClick={() => onSelect(s.name)}
-                className="group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                className="forge-focus-ring group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-muted"
               >
                 <span className="w-40 shrink-0 truncate font-mono text-xs" title={s.name}>
                   {s.name}
@@ -262,7 +262,7 @@ function SkillsOverview({
                   key={s.name}
                   type="button"
                   onClick={() => onSelect(s.name)}
-                  className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-muted"
+                  className="forge-focus-ring flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-muted"
                 >
                   <span className="min-w-0 flex-1 truncate font-mono text-xs" title={s.name}>
                     {s.name}
@@ -287,7 +287,13 @@ function SkillsOverview({
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {agg.neverUsed.map((s) => (
-                <button key={s.name} type="button" onClick={() => onSelect(s.name)} title={s.name}>
+                <button
+                  key={s.name}
+                  type="button"
+                  onClick={() => onSelect(s.name)}
+                  title={s.name}
+                  className="forge-focus-ring rounded-md"
+                >
                   <Badge
                     variant="outline"
                     className="max-w-[12rem] cursor-pointer truncate font-mono text-xs font-normal hover:bg-muted"
@@ -713,7 +719,7 @@ export default function SkillsPage() {
               role="treeitem"
               tabIndex={0}
               aria-expanded={open}
-              className="group relative flex cursor-pointer select-none items-center gap-1 rounded py-0.5 pr-1 text-sm hover:bg-muted"
+              className="forge-focus-ring group relative flex cursor-pointer select-none items-center gap-1 rounded py-0.5 pr-1 text-sm hover:bg-muted"
               style={{ paddingLeft: baseIndent }}
               onClick={() => toggleExpanded(key)}
               onKeyDown={(e) => {
@@ -738,6 +744,7 @@ export default function SkillsPage() {
                   size="icon"
                   variant="ghost"
                   className="size-5"
+                  aria-label={t("newFile")}
                   title={t("newFile")}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -750,6 +757,7 @@ export default function SkillsPage() {
                   size="icon"
                   variant="ghost"
                   className="size-5"
+                  aria-label={t("newFolder")}
                   title={t("newFolder")}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -762,6 +770,7 @@ export default function SkillsPage() {
                   size="icon"
                   variant="ghost"
                   className="size-5"
+                  aria-label={t("deleteFolder")}
                   title={t("deleteFolder")}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -791,7 +800,7 @@ export default function SkillsPage() {
           tabIndex={0}
           aria-selected={isSelected}
           className={cn(
-            "group relative flex cursor-pointer select-none items-center gap-1 rounded py-0.5 pr-1 text-sm",
+            "forge-focus-ring group relative flex cursor-pointer select-none items-center gap-1 rounded py-0.5 pr-1 text-sm",
             isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
           )}
           style={{ paddingLeft: baseIndent + 16 }}
@@ -817,6 +826,7 @@ export default function SkillsPage() {
               size="icon"
               variant="ghost"
               className="size-5"
+              aria-label={t("deleteFile")}
               title={t("deleteFile")}
               onClick={(e) => {
                 e.stopPropagation();
@@ -930,7 +940,7 @@ export default function SkillsPage() {
                       aria-expanded={isOpen}
                       aria-selected={isSkillSelected}
                       className={cn(
-                        "group relative flex cursor-pointer select-none items-center gap-1 rounded px-2 py-1 text-sm",
+                        "forge-focus-ring group relative flex cursor-pointer select-none items-center gap-1 rounded px-2 py-1 text-sm",
                         isSkillSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
                       )}
                       onClick={() => {
@@ -974,6 +984,7 @@ export default function SkillsPage() {
                           size="icon"
                           variant="ghost"
                           className="size-5"
+                          aria-label={t("newFile")}
                           title={t("newFile")}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -986,6 +997,7 @@ export default function SkillsPage() {
                           size="icon"
                           variant="ghost"
                           className="size-5"
+                          aria-label={t("newFolder")}
                           title={t("newFolder")}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -998,6 +1010,7 @@ export default function SkillsPage() {
                           size="icon"
                           variant="ghost"
                           className="size-5"
+                          aria-label={t("deleteSkillAction")}
                           title={t("deleteSkillAction")}
                           onClick={(e) => {
                             e.stopPropagation();
