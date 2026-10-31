@@ -11,11 +11,10 @@ import (
 	"forge/config"
 )
 
-// TestOutputLanguageCacheFollowsSettings pins that the cached output language
-// (read by every writeErr and label) is refreshed by PUT /api/settings, so a
-// switch applies to the very next response without re-reading the settings
-// table per message.
-func TestOutputLanguageCacheFollowsSettings(t *testing.T) {
+// TestOutputLanguagePinnedToEnglish pins the English-only contract: the cached
+// output language resolves to "en" no matter what, PUT accepts "en", and every
+// other value is a 400 that leaves the setting untouched.
+func TestOutputLanguagePinnedToEnglish(t *testing.T) {
 	t.Setenv("FORGE_LANG", "")
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
@@ -63,21 +62,31 @@ func TestOutputLanguageCacheFollowsSettings(t *testing.T) {
 	if got := s.outputLanguage(); got != "en" {
 		t.Fatalf("default output language = %q, want en", got)
 	}
-	if got := errOf(do(http.MethodPut, "/api/settings", map[string]any{"output_language": "fr"})); got == errOutputLanguageInvalid || got == "" {
-		t.Fatalf("at the en default the error should be translated out of Korean, got %q", got)
+
+	for _, lang := range []string{"ko", "zh", "es", "ja", "fr"} {
+		rec := do(http.MethodPut, "/api/settings", map[string]any{"output_language": lang})
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("PUT output_language=%s status=%d body=%s, want 400", lang, rec.Code, rec.Body.String())
+		}
+		if got := errOf(rec); got != errOutputLanguageInvalid {
+			t.Fatalf("PUT output_language=%s error = %q, want %q", lang, got, errOutputLanguageInvalid)
+		}
+		if _, ok, _ := m.pg.GetSetting(settingOutputLanguage); ok {
+			t.Fatalf("PUT output_language=%s must not persist a setting", lang)
+		}
+		if got := s.outputLanguage(); got != "en" {
+			t.Fatalf("after rejected %s the cached language = %q, want en", lang, got)
+		}
 	}
 
-	if rec := do(http.MethodPut, "/api/settings", map[string]any{"output_language": "ko"}); rec.Code != http.StatusOK {
-		t.Fatalf("set ko status=%d body=%s", rec.Code, rec.Body.String())
-	}
-	if got := errOf(do(http.MethodPut, "/api/settings", map[string]any{"output_language": "fr"})); got != errOutputLanguageInvalid {
-		t.Fatalf("after switching to ko the error should be the Korean source %q, got %q", errOutputLanguageInvalid, got)
+	if rec := do(http.MethodPut, "/api/settings", map[string]any{"output_language": "en"}); rec.Code != http.StatusOK {
+		t.Fatalf("set en status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var settings struct {
 		OutputLanguage string `json:"output_language"`
 	}
 	_ = json.Unmarshal(do(http.MethodGet, "/api/settings", nil).Body.Bytes(), &settings)
-	if settings.OutputLanguage != "ko" {
-		t.Fatalf("GET /api/settings output_language = %q, want ko", settings.OutputLanguage)
+	if settings.OutputLanguage != "en" {
+		t.Fatalf("GET /api/settings output_language = %q, want en", settings.OutputLanguage)
 	}
 }

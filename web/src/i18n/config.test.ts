@@ -3,17 +3,17 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_LOCALE, isLocale, LOCALE_LABELS, LOCALES, resolveLocale } from "./config";
 
 describe("i18n config", () => {
-  it("exposes the supported locales with native labels", () => {
-    expect([...LOCALES]).toEqual(["en", "ko", "zh", "es", "ja"]);
-    expect(Object.keys(LOCALE_LABELS).sort()).toEqual([...LOCALES].sort());
-    expect(LOCALE_LABELS.ko).toBe("한국어");
-    expect(LOCALE_LABELS.ja).toBe("日本語");
+  it("ships English as the only locale", () => {
+    expect([...LOCALES]).toEqual(["en"]);
+    expect(Object.keys(LOCALE_LABELS)).toEqual(["en"]);
+    expect(LOCALE_LABELS.en).toBe("English");
   });
 
   it("isLocale narrows known locale strings only", () => {
-    expect(isLocale("ko")).toBe(true);
-    expect(isLocale("es")).toBe(true);
-    expect(isLocale("ja")).toBe(true);
+    expect(isLocale("en")).toBe(true);
+    expect(isLocale("ko")).toBe(false);
+    expect(isLocale("es")).toBe(false);
+    expect(isLocale("ja")).toBe(false);
     expect(isLocale("fr")).toBe(false);
     expect(isLocale("")).toBe(false);
     expect(isLocale(null)).toBe(false);
@@ -21,11 +21,11 @@ describe("i18n config", () => {
     expect(isLocale(1)).toBe(false);
   });
 
-  it("resolveLocale falls back to the default unless NEXT_PUBLIC_LOCALE is supported", () => {
+  it("resolveLocale always returns English regardless of NEXT_PUBLIC_LOCALE", () => {
     const original = process.env.NEXT_PUBLIC_LOCALE;
     try {
-      process.env.NEXT_PUBLIC_LOCALE = "es";
-      expect(resolveLocale()).toBe("es");
+      process.env.NEXT_PUBLIC_LOCALE = "ko";
+      expect(resolveLocale()).toBe(DEFAULT_LOCALE);
 
       process.env.NEXT_PUBLIC_LOCALE = "fr";
       expect(resolveLocale()).toBe(DEFAULT_LOCALE);

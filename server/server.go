@@ -75,8 +75,9 @@ const (
 	errNotifyBaseURLScheme = "링크 기준 주소는 http:// 또는 https://로 시작해야 합니다"
 	errNotifyDigestRange   = "요약 주기는 1~1440분 사이여야 합니다"
 
-	// 사용자 대면 출력 언어 설정 (putSettings)
-	errOutputLanguageInvalid = "지원하지 않는 언어입니다(en·ko·zh·es·ja 중 하나여야 합니다)"
+	// User-facing output-language setting (putSettings). English is the only
+	// supported value in this build.
+	errOutputLanguageInvalid = "unsupported output language: only \"en\" is supported"
 
 	// 메인 에이전트 대화·세션 (newMainSession / chat)
 	errTaskDeletingNewSession = "작업을 삭제하는 중이라 새 세션을 만들 수 없습니다"
@@ -3710,10 +3711,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.OutputLanguage != nil {
-		// 지원 언어("en"/"ko"/"zh"/"es")만 받는다. 에이전트 훅이 매 턴 읽으므로 즉시
-		// 적용되고 에이전트를 다시 생성할 필요가 없다.
+		// English is the only supported output language; any other value is a
+		// client error. Keep accepting "en" so the setting contract is intact.
 		lang := config.NormalizeLanguage(*req.OutputLanguage)
-		if lang == "" {
+		if lang != config.DefaultLanguage {
 			writeErr(w, 400, errOutputLanguageInvalid)
 			return
 		}
