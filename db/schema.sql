@@ -479,12 +479,12 @@ ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS kind        TEXT NOT NULL DEFA
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS cli_adapter TEXT NOT NULL DEFAULT '';
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS cli_exe_path TEXT NOT NULL DEFAULT '';
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS cli_home     TEXT NOT NULL DEFAULT '';
--- 合法组合:HTTP 档案 cli_adapter 必为空;CLI 档案为七种已支持适配器之一
--- (codex + 六种非交互适配器,工作包 C 扩展)。先删再建,幂等。
+-- 合法组合:HTTP 档案 cli_adapter 必为空;CLI 档案为八种已支持适配器之一
+-- (codex + 七种非交互适配器,工作包 C 扩展)。先删再建,幂等。
 ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_kind_check;
 ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_kind_check
     CHECK ((kind = 'http' AND cli_adapter = '')
-        OR (kind = 'cli' AND cli_adapter IN ('codex','claude','gemini','opencode','pi','agy','copilot')));
+        OR (kind = 'cli' AND cli_adapter IN ('codex','claude','gemini','opencode','pi','agy','copilot','kiro-cli')));
 
 -- CLI 可恢复会话线程锚点(决策 6):profile × 会话键 → codex thread_id。
 -- 首个 thread.started 事件出现即写入(先于轮次完成,进程中断也能 resume);
@@ -902,6 +902,11 @@ ALTER TABLE mcp_servers ADD CONSTRAINT mcp_servers_transport_check
     CHECK (transport IN ('stdio','http','sse'));
 -- 旧库补列(schema.sql 每次启动都会 Exec)。
 ALTER TABLE mcp_servers ADD COLUMN IF NOT EXISTS insecure BOOLEAN NOT NULL DEFAULT false;
+-- Tool-discovery status: unknown (never discovered) / ok / error (with the real message).
+ALTER TABLE mcp_servers ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'unknown'
+    CHECK (status IN ('ok','error','unknown'));
+ALTER TABLE mcp_servers ADD COLUMN IF NOT EXISTS status_message TEXT NOT NULL DEFAULT '';
+ALTER TABLE mcp_servers ADD COLUMN IF NOT EXISTS status_at TIMESTAMPTZ;
 DROP TRIGGER IF EXISTS trg_mcp_upd ON mcp_servers;
 CREATE TRIGGER trg_mcp_upd BEFORE UPDATE ON mcp_servers
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

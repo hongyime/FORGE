@@ -28,19 +28,11 @@ func trMsg(ko string) string {
 	return ko
 }
 
-// loadOutputLanguage resolves the user-facing output language from the source of
-// truth: the runtime setting (settings table) over config.Language() (FORGE_LANG >
-// config file > en). Call it only to (re)fill the cache; it does a DB query and a
-// config file read.
+// loadOutputLanguage resolves the user-facing output language. FORGE ships an
+// English-only console, so the language is pinned to English regardless of any
+// stale setting row or FORGE_LANG value.
 func (s *Server) loadOutputLanguage() string {
-	if s.m != nil && s.m.pg != nil {
-		if v, ok, _ := s.m.pg.GetSetting(settingOutputLanguage); ok {
-			if nv := config.NormalizeLanguage(v); nv != "" {
-				return nv
-			}
-		}
-	}
-	return config.Language()
+	return config.DefaultLanguage
 }
 
 // outputLanguage returns the cached output language, resolving it on first use.

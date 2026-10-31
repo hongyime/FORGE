@@ -47,6 +47,7 @@ var adapterSpecs = map[string]AdapterSpec{
 	"pi":       {Name: "pi", Bin: "pi", VersionRe: regexp.MustCompile(`(?i)\bpi\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print", "--mode", "text", "-t", ""}, ModelFlag: "--model", Prompt: PromptStdin},
 	"agy":      {Name: "agy", Bin: "agy", VersionRe: regexp.MustCompile(`(?i)\bagy\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--output-format", "text"}, ModelFlag: "--model", Prompt: PromptFlag, PromptFlag: "-p"},
 	"copilot":  {Name: "copilot", Bin: "copilot", VersionRe: regexp.MustCompile(`(?i)copilot\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"-p", ""}, ModelFlag: "--model", Prompt: PromptStdin},
+	"kiro-cli": {Name: "kiro-cli", Bin: "kiro-cli", VersionRe: regexp.MustCompile(`(?i)kiro-cli\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"chat", "--no-interactive", "--trust-tools="}, ModelFlag: "--model", Prompt: PromptPositional},
 }
 
 // AdapterNames lists the extended adapters in stable order (db allow-set and
@@ -71,6 +72,7 @@ func LookupAdapter(name string) (AdapterSpec, bool) {
 var unsupportedProbes = map[string]string{
 	"gh":     "gh is not a general LLM runner; use a CLI adapter or an HTTP profile",
 	"ollama": "ollama is a local model server, not a CLI adapter; point an OpenAI-compatible HTTP profile at http://127.0.0.1:11434/v1",
+	"arkcli": "arkcli is an Ark API/tooling CLI, not a coding-agent runner; it is installed but not adapted by FORGE — configure the same account as an OpenAI-compatible HTTP profile instead",
 }
 
 var genericVersionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)

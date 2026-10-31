@@ -189,6 +189,7 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 var cliAdapterAllow = map[string]bool{
 	"codex": true, "claude": true, "gemini": true,
 	"opencode": true, "pi": true, "agy": true, "copilot": true,
+	"kiro-cli": true,
 }
 
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
@@ -209,7 +210,7 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 			p.CLIAdapter = "codex" // 缺省适配器,旧客户端行为不变
 		}
 		if !cliAdapterAllow[p.CLIAdapter] {
-			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, opencode, pi)", p.CLIAdapter)
+			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, kiro-cli, opencode, pi)", p.CLIAdapter)
 		}
 		// kind=cli 行在 FORGE 存储内绝不携带 HTTP 凭证(审计 §9):api_key 与 hint
 		// 一并清空 —— HTTP→CLI 翻转也不得遗留旧凭证。format 仍须满足列 CHECK:空值
@@ -873,34 +874,64 @@ func (d *DB) ListPromptVersions(agentID int64) ([]PromptVersion, error) {
 
 // ---------- MCP servers ----------
 
+// Discovery status values. A server with no recorded status is "unknown" (never
+// discovered yet); discovery rewrites it to "ok" or "error" with the real message.
+const (
+	MCPStatusUnknown = "unknown"
+	MCPStatusOK      = "ok"
+	MCPStatusError   = "error"
+)
+
 type MCPServer struct {
-	ID        int64           `json:"id"`
-	Name      string          `json:"name"`
-	Transport string          `json:"transport"`
-	Command   string          `json:"command,omitempty"`
-	Args      json.RawMessage `json:"args"`
-	Env       json.RawMessage `json:"env"`
-	URL       string          `json:"url,omitempty"`
-	Enabled   bool            `json:"enabled"`
-	Insecure  bool            `json:"insecure"`        // http: skip TLS cert verification (self-signed servers, issue #108)
-	Tools     []string        `json:"tools,omitempty"` // cached tool names (mcp_tools_cache)
+	ID            int64           `json:"id"`
+	Name          string          `json:"name"`
+	Transport     string          `json:"transport"`
+	Command       string          `json:"command,omitempty"`
+	Args          json.RawMessage `json:"args"`
+	Env           json.RawMessage `json:"env"`
+	URL           string          `json:"url,omitempty"`
+	Enabled       bool            `json:"enabled"`
+	Insecure      bool            `json:"insecure"`                 // http: skip TLS cert verification (self-signed servers, issue #108)
+	Status        string          `json:"status"`                   // ok | error | unknown
+	StatusMessage string          `json:"status_message,omitempty"` // tool count on ok, failure detail on error
+	StatusAt      *time.Time      `json:"status_at,omitempty"`      // when discovery last ran
+	Tools         []string        `json:"tools,omitempty"`          // cached tool names (mcp_tools_cache)
+}
+
+const mcpColumns = `id,name,transport,COALESCE(command,''),args,env,COALESCE(url,''),enabled,insecure,status,status_message,status_at`
+
+type mcpScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanMCP(sc mcpScanner) (*MCPServer, error) {
+	var m MCPServer
+	var args, env []byte
+	var statusAt sql.NullTime
+	if err := sc.Scan(&m.ID, &m.Name, &m.Transport, &m.Command, &args, &env, &m.URL, &m.Enabled, &m.Insecure, &m.Status, &m.StatusMessage, &statusAt); err != nil {
+		return nil, err
+	}
+	m.Args, m.Env = json.RawMessage(args), json.RawMessage(env)
+	if statusAt.Valid {
+		t := statusAt.Time
+		m.StatusAt = &t
+	}
+	return &m, nil
 }
 
 func (d *DB) ListMCP() ([]*MCPServer, error) {
-	rows, err := d.Query(`SELECT id,name,transport,COALESCE(command,''),args,env,COALESCE(url,''),enabled,insecure FROM mcp_servers ORDER BY id`)
+	rows, err := d.Query(`SELECT ` + mcpColumns + ` FROM mcp_servers ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
 	var out []*MCPServer
 	for rows.Next() {
-		var m MCPServer
-		var args, env []byte
-		if err := rows.Scan(&m.ID, &m.Name, &m.Transport, &m.Command, &args, &env, &m.URL, &m.Enabled, &m.Insecure); err != nil {
+		m, err := scanMCP(rows)
+		if err != nil {
 			rows.Close()
 			return nil, err
 		}
-		m.Args, m.Env = json.RawMessage(args), json.RawMessage(env)
-		out = append(out, &m)
+		out = append(out, m)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -912,6 +943,25 @@ func (d *DB) ListMCP() ([]*MCPServer, error) {
 		m.Tools, _ = d.MCPToolNames(m.ID)
 	}
 	return out, nil
+}
+
+// GetMCP returns one server (with its cached tools), or nil when the id is absent.
+func (d *DB) GetMCP(id int64) (*MCPServer, error) {
+	m, err := scanMCP(d.QueryRow(`SELECT `+mcpColumns+` FROM mcp_servers WHERE id=$1`, id))
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	m.Tools, _ = d.MCPToolNames(m.ID)
+	return m, nil
+}
+
+// SetMCPStatus records the outcome of one discovery attempt.
+func (d *DB) SetMCPStatus(id int64, status, message string) error {
+	_, err := d.Exec(`UPDATE mcp_servers SET status=$2,status_message=$3,status_at=now() WHERE id=$1`, id, status, message)
+	return err
 }
 
 // MCPToolNames returns the cached tool names for a server (empty until discovered).

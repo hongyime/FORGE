@@ -112,3 +112,63 @@ WHERE a.key = 'planner'`).Scan(&plannerVars); err != nil {
 		t.Fatalf("after re-open want %d agents, got %d", wantAgents, agents)
 	}
 }
+
+// TestSeedRefreshesEnglishLabelsOnlyForBuiltins simulates an old localized seed,
+// re-opens the DB, and checks the builtin row + prompt vars become English while
+// a user-created agent keeps its own labels.
+func TestSeedRefreshesEnglishLabelsOnlyForBuiltins(t *testing.T) {
+	dsn := testDSN(t)
+	d, err := Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	if _, err := d.Exec(`UPDATE agents SET name='规划', description='旧中文描述' WHERE key='planner'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`UPDATE agent_prompt_vars SET description='任务总目标' WHERE var_name='Goal' AND agent_id=(SELECT id FROM agents WHERE key='planner')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.DeleteAgent("test_seed_user_agent")
+	user, err := d.CreateAgent("test_seed_user_agent", "사용자 에이전트", "사용자 설명")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.DeleteAgent(user.Key) }()
+
+	d2, err := Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2.Close()
+
+	var wantPlanner builtinAgent
+	for _, a := range builtinAgents {
+		if a.key == "planner" {
+			wantPlanner = a
+		}
+	}
+	var name, desc string
+	if err := d2.QueryRow(`SELECT name, COALESCE(description,'') FROM agents WHERE key='planner'`).Scan(&name, &desc); err != nil {
+		t.Fatal(err)
+	}
+	if name != wantPlanner.name || desc != wantPlanner.desc {
+		t.Fatalf("planner labels after reseed = %q / %q, want %q / %q", name, desc, wantPlanner.name, wantPlanner.desc)
+	}
+	var varDesc string
+	if err := d2.QueryRow(`SELECT v.description FROM agent_prompt_vars v JOIN agents a ON a.id=v.agent_id WHERE a.key='planner' AND v.var_name='Goal'`).Scan(&varDesc); err != nil {
+		t.Fatal(err)
+	}
+	if varDesc != wantPlanner.vars[0].desc {
+		t.Fatalf("planner Goal label after reseed = %q, want %q", varDesc, wantPlanner.vars[0].desc)
+	}
+
+	var userName, userDesc string
+	if err := d2.QueryRow(`SELECT name, COALESCE(description,'') FROM agents WHERE key=$1`, user.Key).Scan(&userName, &userDesc); err != nil {
+		t.Fatal(err)
+	}
+	if userName != "사용자 에이전트" || userDesc != "사용자 설명" {
+		t.Fatalf("user agent labels changed: %q / %q", userName, userDesc)
+	}
+}

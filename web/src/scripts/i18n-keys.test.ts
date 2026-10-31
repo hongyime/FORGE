@@ -1,24 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { diffKeys, flattenKeys, isInSync } from "./i18n-keys";
-import { readFileSync } from "node:fs";
+import { diffKeys, extractMessageKeys, flattenKeys, isInSync } from "./i18n-keys";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
-const MESSAGES_DIR = path.resolve(process.cwd(), "messages");
-const LOCALES = ["ko", "en", "zh", "es", "ja"] as const;
+describe("i18n key guard", () => {
+  it("extracts t() keys by scope and ignores Han-only literals", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "forge-i18n-"));
+    try {
+      fs.writeFileSync(
+        path.join(dir, "scoped.tsx"),
+        [
+          'function A() { const t = useTranslations("ns.a"); return t("x"); }',
+          'function B() { const t = useTranslations("ns.b"); return t("y"); }',
+          'export const raw = "仪表盘";',
+        ].join("\n"),
+      );
+      fs.writeFileSync(path.join(dir, "han.tsx"), "export const raw = <span>仪表盘</span>;");
 
-function readKeys(locale: string): Set<string> {
-  const tree = JSON.parse(readFileSync(path.join(MESSAGES_DIR, `${locale}.json`), "utf8")) as unknown;
-  return flattenKeys(tree);
-}
-
-describe("i18n key parity guard", () => {
-  it("treats all five locale key sets as identical to the ko baseline", () => {
-    const baseline = readKeys("ko");
-    expect(baseline.size).toBeGreaterThan(0);
-    for (const locale of LOCALES) {
-      const diff = diffKeys(baseline, readKeys(locale));
-      expect(isInSync(diff), `${locale}.json differs: ${JSON.stringify(diff).slice(0, 400)}`).toBe(true);
+      const { keys } = extractMessageKeys(dir);
+      expect([...keys].sort()).toEqual(["ns.a.x", "ns.b.y"]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 

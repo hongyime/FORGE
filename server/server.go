@@ -30,8 +30,8 @@ import (
 	"forge/internal/norma/transcript"
 	"forge/llmpool"
 	"forge/llmrec"
-	"forge/notify"
 	"forge/report"
+	"forge/server/autopilot"
 	"forge/server/distributed"
 	"forge/server/tunnel"
 	"forge/traffic"
@@ -75,8 +75,9 @@ const (
 	errNotifyBaseURLScheme = "링크 기준 주소는 http:// 또는 https://로 시작해야 합니다"
 	errNotifyDigestRange   = "요약 주기는 1~1440분 사이여야 합니다"
 
-	// 사용자 대면 출력 언어 설정 (putSettings)
-	errOutputLanguageInvalid = "지원하지 않는 언어입니다(en·ko·zh·es·ja 중 하나여야 합니다)"
+	// User-facing output-language setting (putSettings). English is the only
+	// supported value in this build.
+	errOutputLanguageInvalid = "unsupported output language: only \"en\" is supported"
 
 	// 메인 에이전트 대화·세션 (newMainSession / chat)
 	errTaskDeletingNewSession = "작업을 삭제하는 중이라 새 세션을 만들 수 없습니다"
@@ -118,6 +119,13 @@ type Server struct {
 	m      *Manager
 	engine *Engine
 	ctx    context.Context
+
+	// Typed-goal ladder seams. Zero values keep the production defaults; tests
+	// inject a recording runner and a zero-wait autopilot. legacyEngineStart is a
+	// test seam for the unchanged free-text planner path.
+	phaseRunnerFn     func(*Task, string) autopilot.Runner
+	phaseLoopOpts     autopilot.Options
+	legacyEngineStart func(*Task)
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
@@ -356,7 +364,6 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		resolveLang := s.outputLanguage
 		agent.OutputLanguage = resolveLang
 		config.CurrentLanguage = resolveLang
-		notify.Lang = resolveLang                       // 푸시·이메일의 심각도·상태 라벨도 같은 언어를 따른다
 		wireAgentAugment(m.pg, s.skillDir, s.hostTools) // 可见 skills/MCP + 流量/编排 host 工具装配进 agent 工具集
 		domainReg := buildDomainReg(m.Assets())
 		wireTools(m.pg, domainReg) // 内置工具表：按 agent 过滤 + 覆盖描述/schema + 注入默认值
@@ -484,6 +491,9 @@ func (s *Server) restoreTaskRuntimes() {
 	for _, t := range m.List() {
 		lifecycle := t.lifecycleSnapshot()
 		if !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
+			if s.launchTypedGoalLadder(t) {
+				continue
+			}
 			s.engine.Run(s.ctx, t)
 		}
 	}
@@ -1051,8 +1061,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/traffic/all", s.deleteAllTraffic)
 	mux.HandleFunc("GET /api/traffic/exchange", s.getTrafficExchange)
 	mux.HandleFunc("GET /api/traffic/blob", s.getTrafficBlob)
-	mux.HandleFunc("GET /api/commands", s.pgListCommands)
-	mux.HandleFunc("GET /api/commands/stats", s.pgToolStats) // 按工具聚合调用次数
 	mux.HandleFunc("GET /api/llm/records", s.pgListLLMRecords)
 	mux.HandleFunc("DELETE /api/llm/records", s.pgDeleteLLMRecords)
 	mux.HandleFunc("GET /api/llm/records/tasks", s.pgLLMTasks)
@@ -3565,6 +3573,7 @@ func (s *Server) settingsPayload() map[string]any {
 	return map[string]any{
 		"output_language":          outputLang, // 사용자 대면 출력 언어(en/ko/zh/es/ja)
 		"traffic_capture":          s.m.TrafficEnabled(),
+		"feed_enabled":             s.feedEnabled(),
 		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
@@ -3638,6 +3647,7 @@ func (s *Server) pgDetectPython(w http.ResponseWriter, r *http.Request) {
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
+		FeedEnabled         *bool `json:"feed_enabled"` // 自动目标 feed 总开关(默认开)；关闭后不再自动吸收/派发目标
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
@@ -3701,10 +3711,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.OutputLanguage != nil {
-		// 지원 언어("en"/"ko"/"zh"/"es")만 받는다. 에이전트 훅이 매 턴 읽으므로 즉시
-		// 적용되고 에이전트를 다시 생성할 필요가 없다.
+		// English is the only supported output language; any other value is a
+		// client error. Keep accepting "en" so the setting contract is intact.
 		lang := config.NormalizeLanguage(*req.OutputLanguage)
-		if lang == "" {
+		if lang != config.DefaultLanguage {
 			writeErr(w, 400, errOutputLanguageInvalid)
 			return
 		}
@@ -3831,6 +3841,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AgentTrafficBinding != nil {
 		if err := s.m.pg.SetBool(settingAgentTrafficBinding, *req.AgentTrafficBinding); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.FeedEnabled != nil {
+		if err := s.m.pg.SetBool(settingFeedEnabled, *req.FeedEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

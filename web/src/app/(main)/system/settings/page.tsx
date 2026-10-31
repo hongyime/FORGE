@@ -2,15 +2,7 @@
 
 import * as React from "react";
 
-import {
-  CpuIcon,
-  FlaskConicalIcon,
-  KeyboardIcon,
-  LanguagesIcon,
-  RadioTowerIcon,
-  SearchIcon,
-  ShieldAlertIcon,
-} from "lucide-react";
+import { CpuIcon, FlaskConicalIcon, KeyboardIcon, RadioTowerIcon, SearchIcon, ShieldAlertIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -20,8 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { LOCALE_LABELS, LOCALES, type Locale } from "@/i18n/config";
-import { setActiveLocale, useActiveLocale } from "@/i18n/locale-store";
 import { api } from "@/lib/api";
 import { type ChatSendMode, setChatSendMode, useChatSendMode, useChatSendModeOptions } from "@/lib/chat-send-mode";
 import type { Settings } from "@/lib/types";
@@ -34,6 +24,7 @@ export default function SystemSettingsPage() {
     code: (chunks: React.ReactNode) => <span className="font-mono">{chunks}</span>,
   };
   const [trafficCapture, setTrafficCapture] = React.useState(false);
+  const [feedEnabled, setFeedEnabled] = React.useState(true);
   const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(false);
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
@@ -61,11 +52,10 @@ export default function SystemSettingsPage() {
   // 纯前端偏好：不走 /api/settings，直接读写 localStorage。
   const sendMode = useChatSendMode();
   const sendModeOptions = useChatSendModeOptions();
-  // 표시 언어도 순수 프런트엔드 환경설정이라 /api/settings 를 거치지 않고 쿠키·localStorage 로만 둔다.
-  const activeLocale = useActiveLocale();
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
+    setFeedEnabled(s.feed_enabled !== false);
     setAgentTrafficBinding(!!s.agent_traffic_binding);
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
@@ -116,18 +106,6 @@ export default function SystemSettingsPage() {
       .catch(() => undefined)
       .finally(() => setSaving(false));
   };
-  // 표시 언어 변경: UI 는 브라우저 로컬 설정이라 즉시 전환하고, 에이전트가 생성하는
-  // 리포트·요약·대화 응답의 언어(서버 설정 output_language)도 같은 값으로 맞춘다. 서버
-  // 저장이 실패해도 UI 전환은 그대로 유지하고 오류만 알린다.
-  const changeLanguage = (v: string) => {
-    const loc = v as Locale;
-    setActiveLocale(loc);
-    api
-      .setSettings({ output_language: loc })
-      .then(apply)
-      .catch((e) => toast.error(t("toast.saveFailed", { error: (e as Error).message })));
-  };
-
   React.useEffect(() => {
     api
       .settings()
@@ -144,6 +122,14 @@ export default function SystemSettingsPage() {
       .then(apply)
       .catch(() => setTrafficCapture(!v)) // revert on failure
       .finally(() => setSaving(false));
+  };
+
+  const toggleFeed = (v: boolean) => {
+    setFeedEnabled(v); // optimistic
+    api
+      .setSettings({ feed_enabled: v })
+      .then(apply)
+      .catch(() => setFeedEnabled(!v)); // revert on failure
   };
 
   const toggleInjectPlanner = (v: boolean) => {
@@ -368,6 +354,23 @@ export default function SystemSettingsPage() {
             <p className="text-muted-foreground text-xs">
               {globalProxyInput.trim() ? t("globalProxy.configured") : t("globalProxy.notConfigured")}
             </p>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <RadioTowerIcon className="size-4" />
+              {t("feed.title")}
+            </CardTitle>
+            <CardDescription>{t.rich("feed.desc", richTags)}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="feed-enabled" className="text-sm font-normal text-muted-foreground">
+              {t("feed.label")}
+              {feedEnabled ? t("onSuffix") : t("offSuffix")}
+            </Label>
+            <Switch id="feed-enabled" checked={feedEnabled} disabled={!loaded} onCheckedChange={toggleFeed} />
           </CardContent>
         </Card>
 
@@ -643,33 +646,6 @@ export default function SystemSettingsPage() {
                 {t("save")}
               </Button>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <LanguagesIcon className="size-4" />
-              {t("language.title")}
-            </CardTitle>
-            <CardDescription>{t("language.desc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="ui-language" className="text-sm font-normal text-muted-foreground">
-              {t("language.label")}
-            </Label>
-            <Select value={activeLocale} onValueChange={changeLanguage}>
-              <SelectTrigger id="ui-language" className="w-72">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LOCALES.map((loc) => (
-                  <SelectItem key={loc} value={loc}>
-                    {LOCALE_LABELS[loc]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </CardContent>
         </Card>
 

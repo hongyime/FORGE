@@ -31,8 +31,8 @@ type Config struct {
 	Database Database `json:"database"`
 	SkillDir string   `json:"skill_dir"`
 	// Language is the bootstrap/default user-facing output language for the
-	// forge-global ("en"/"ko"/"zh"/"es"/"ja"). Empty → DefaultLanguage. At
-	// runtime a value stored in the settings table (edited in the UI) overrides it.
+	// forge-global console. Only "en" is supported; any other value normalizes
+	// away and falls back to DefaultLanguage.
 	Language string `json:"language"`
 	// CredentialsDiscoveryEnabled is the master gate for local credential
 	// discovery (agent/creds). Default true (autonomous install): only masked
@@ -68,12 +68,12 @@ type Config struct {
 }
 
 // SupportedLanguages lists the user-facing output languages forge-global can
-// switch between. Agent output, UI strings and backend messages all key off these.
-var SupportedLanguages = []string{"en", "ko", "zh", "es", "ja"}
+// switch between. The console ships English-only; legacy locale codes normalize
+// away so a stale FORGE_LANG or settings row cannot re-enable them.
+var SupportedLanguages = []string{"en"}
 
-// DefaultLanguage is the out-of-box user-facing language when nothing is
-// configured. forge-global defaults to English; Korean, Chinese, Spanish and
-// Japanese are selectable at runtime via the language setting (and FORGE_LANG).
+// DefaultLanguage is the only user-facing language the console ships. Legacy
+// codes are rejected by NormalizeLanguage and fall back to this value.
 const DefaultLanguage = "en"
 
 // NormalizeLanguage lower-cases and validates a language code, returning "" when
@@ -314,18 +314,72 @@ func Load() Config {
 
 // SkillDir returns the skill root directory with precedence:
 //
-//	env FORGE_SKILL_DIR  >  config file (skill_dir)  >  BaseDir()/skills
+//	env FORGE_SKILL_DIR  >  config file (skill_dir)  >  shipped skills/ directory
 //
-// The directory is created if it does not exist.
+// Explicit sources are used verbatim (and created if missing). Without one, the
+// shipped library is located by ResolveShippedSkillDir, so a binary installed in
+// dist/<arch>/ still finds the repository's skills/ pack directory. Only when no
+// directory holds skill packs does it fall back to BaseDir()/skills, which it
+// creates.
 func SkillDir() string {
-	var d string
 	if v := strings.TrimSpace(os.Getenv("FORGE_SKILL_DIR")); v != "" {
-		d = v
-	} else if v := strings.TrimSpace(Load().SkillDir); v != "" {
-		d = v
-	} else {
-		d = filepath.Join(BaseDir(), "skills")
+		return ensureDir(v)
 	}
+	if v := strings.TrimSpace(Load().SkillDir); v != "" {
+		return ensureDir(v)
+	}
+	cwd, _ := os.Getwd()
+	if d := ResolveShippedSkillDir(BaseDir(), cwd); d != "" {
+		return d
+	}
+	return ensureDir(filepath.Join(BaseDir(), "skills"))
+}
+
+// ResolveShippedSkillDir locates the shipped skill library given the runtime
+// anchors: baseDir (the executable's directory, or "." under `go run`) and cwd.
+// It walks baseDir first and then cwd through their ancestors, returning the
+// first skills/ directory that actually holds at least one skill pack. An empty
+// skills/ directory — such as dist/<arch>/skills left behind by an earlier
+// version — is skipped, so it can never shadow the real library. Returns "" when
+// no pack directory exists.
+func ResolveShippedSkillDir(baseDir, cwd string) string {
+	for _, start := range []string{baseDir, cwd} {
+		if strings.TrimSpace(start) == "" {
+			continue
+		}
+		for dir := filepath.Clean(start); ; dir = filepath.Dir(dir) {
+			cand := filepath.Join(dir, "skills")
+			if hasSkillPacks(cand) {
+				return cand
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+		}
+	}
+	return ""
+}
+
+// hasSkillPacks reports whether dir contains a subdirectory with a SKILL.md, the
+// shape skill.LoadDir expects.
+func hasSkillPacks(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, e.Name(), "SKILL.md")); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func ensureDir(d string) string {
 	_ = os.MkdirAll(d, 0o755)
 	return d
 }

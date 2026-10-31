@@ -941,23 +941,36 @@ func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	isNew := m.ID == 0
+	enabledBefore := false
+	if !isNew {
+		if prev, perr := pg.GetMCP(m.ID); perr == nil && prev != nil {
+			enabledBefore = prev.Enabled
+		}
+	}
 	id, err := pg.SaveMCP(&m)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	// On initial add, auto-discover + cache the tool list so the UI shows it right
-	// away (bounded so a slow/broken server can't hang the request). Skipped on
-	// plain updates (e.g. enable toggles) to avoid re-spawning the server each time.
-	if isNew && m.Enabled {
-		m.ID = id
+	m.ID = id
+	// Discover on add and whenever a server is toggled on, so enabling and adding
+	// behave identically. Plain edits leave the cached tools alone. Bounded so a
+	// slow/broken server can't hang the request.
+	if m.Enabled && (isNew || !enabledBefore) {
 		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 		if derr := s.discoverAndCacheMCP(ctx, &m); derr != nil {
-			log.Printf("[mcp] %s tool discovery failed after add: %v", m.Name, derr)
+			log.Printf("[mcp] %s tool discovery failed after save: %v", m.Name, derr)
 		}
 		cancel()
 	}
-	writeJSON(w, 200, map[string]any{"id": id})
+	if m.Status == "" {
+		m.Status = db.MCPStatusUnknown
+	}
+	resp := map[string]any{"id": id, "status": m.Status, "status_message": m.StatusMessage}
+	if updated, uerr := pg.GetMCP(id); uerr == nil && updated != nil {
+		resp["status"], resp["status_message"], resp["status_at"] = updated.Status, updated.StatusMessage, updated.StatusAt
+	}
+	writeJSON(w, 200, resp)
 }
 
 func (s *Server) pgDeleteMCP(w http.ResponseWriter, r *http.Request) {
@@ -981,17 +994,10 @@ func (s *Server) pgRefreshMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := pathInt(r, "id")
-	all, err := pg.ListMCP()
+	target, err := pg.GetMCP(id)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
-	}
-	var target *db.MCPServer
-	for _, m := range all {
-		if m.ID == id {
-			target = m
-			break
-		}
 	}
 	if target == nil {
 		writeErr(w, 404, errMgmtMCPNotFound)
@@ -1004,7 +1010,12 @@ func (s *Server) pgRefreshMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tools, _ := pg.MCPToolsDetailed(id)
-	writeJSON(w, 200, map[string]any{"tools": tools})
+	writeJSON(w, 200, map[string]any{
+		"tools":          tools,
+		"status":         target.Status,
+		"status_message": target.StatusMessage,
+		"status_at":      target.StatusAt,
+	})
 }
 
 // pgMCPTools returns one MCP's cached tools (name + description) for the detail UI.

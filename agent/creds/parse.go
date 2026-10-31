@@ -9,12 +9,55 @@ import (
 	"strings"
 )
 
+// harnessTrees lists the local config and credential stores of common AI agent
+// harnesses. Paths are home-relative and missing entries are ignored, so the
+// catalog also names harnesses this machine does not have — discovery must know
+// where to look on a target host, not only on the analyst's laptop.
+var harnessTrees = []struct{ rel, provider string }{
+	{".claude", "claude"},
+	{".config/claude", "claude"},
+	{".gemini", "gemini"},
+	{".config/opencode", "opencode"},
+	{".hermes", "hermes"},
+	{".config/hermes", "hermes"},
+	{".kiro", "kiro-cli"},
+	{".arkcli", "arkcli"},
+	{".cursor", "cursor"},
+	{".config/Cursor", "cursor"},
+	{".continue", "continue"},
+	{".config/zed", "zed"},
+	{".config/goose", "goose"},
+	{".config/Code/User/globalStorage/saoudrizwan.claude-dev", "cline"},
+	{".config/Code - Insiders/User/globalStorage/saoudrizwan.claude-dev", "cline"},
+	{".codeium/windsurf", "windsurf"},
+	{".openhands", "openhands"},
+	{".config/amp", "amp"},
+	{".config/crush", "crush"},
+	{".qwen", "qwen"},
+	{".factory", "droid"},
+	{"Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev", "cline"},
+	{"Library/Application Support/Cursor", "cursor"},
+	{"Library/Application Support/Continue", "continue"},
+	{"Library/Application Support/zed", "zed"},
+	{"AppData/Roaming/Code/User/globalStorage/saoudrizwan.claude-dev", "cline"},
+	{"AppData/Roaming/Cursor", "cursor"},
+	{"AppData/Roaming/Continue", "continue"},
+	{"AppData/Roaming/Zed", "zed"},
+}
+
 func (c *collector) collectCLI(ctx context.Context) {
 	explicit := []struct{ rel, provider string }{
 		{".claude.json", "claude"},
 		{".codex/config.toml", "codex"},
 		{".codex/auth.json", "codex"},
 		{".config/gh/hosts.yml", "github"},
+		{".aider.conf.yml", "aider"},
+		// OpenCode keeps provider credentials in its data dir, not under
+		// ~/.config (which only holds settings). Missing on either platform is
+		// ignored, so listing both shapes is safe.
+		{".local/share/opencode/auth.json", "opencode"},
+		{"AppData/Roaming/opencode/auth.json", "opencode"},
+		{"AppData/Local/opencode/auth.json", "opencode"},
 	}
 	for _, f := range explicit {
 		if ctx.Err() != nil {
@@ -22,13 +65,7 @@ func (c *collector) collectCLI(ctx context.Context) {
 		}
 		c.scanFile(f.rel, f.rel, kindCLIConfig, f.provider)
 	}
-	trees := []struct{ rel, provider string }{
-		{".claude", "claude"},
-		{".config/claude", "claude"},
-		{".gemini", "gemini"},
-		{".config/opencode", "opencode"},
-	}
-	for _, t := range trees {
+	for _, t := range harnessTrees {
 		if ctx.Err() != nil {
 			return
 		}
@@ -88,9 +125,12 @@ func (c *collector) parseContent(source, name, kind, provider string, data []byt
 	if len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') && json.Valid(trimmed) {
 		var doc any
 		if json.Unmarshal(trimmed, &doc) == nil {
-			walkJSON(doc, func(key, value string) {
-				if isCredentialKey(key) {
-					c.addValue(source, kind, providerForKey(key, provider), normalizeSecret(value))
+			walkJSON(doc, func(path, key, value string) {
+				// OpenCode-style auth documents use a bare "key" leaf under a
+				// provider-map entry; accept it only when the path names a known
+				// provider, so unrelated JSON keys stay ignored.
+				if isCredentialKey(key) || (normalizeKey(key) == "key" && providerForKey(path, "") != "generic") {
+					c.addValue(source, kind, providerForKey(path+" "+key, provider), normalizeSecret(value))
 				}
 			})
 			return
@@ -112,21 +152,35 @@ func (c *collector) parseContent(source, name, kind, provider string, data []byt
 	}
 }
 
-func walkJSON(v any, emit func(key, value string)) {
+// walkJSON emits every string leaf with the dotted path of its enclosing keys,
+// so a provider held as a map key ({"deepseek":{"key":"..."}}) reaches
+// providerForKey instead of falling back to the file's provider.
+func walkJSON(v any, emit func(path, key, value string)) {
+	walkJSONAt(v, "", emit)
+}
+
+func walkJSONAt(v any, path string, emit func(path, key, value string)) {
 	switch doc := v.(type) {
 	case map[string]any:
 		for key, child := range doc {
 			if s, ok := child.(string); ok {
-				emit(key, s)
+				emit(path, key, s)
 				continue
 			}
-			walkJSON(child, emit)
+			walkJSONAt(child, joinPath(path, key), emit)
 		}
 	case []any:
 		for _, child := range doc {
-			walkJSON(child, emit)
+			walkJSONAt(child, path, emit)
 		}
 	}
+}
+
+func joinPath(path, key string) string {
+	if path == "" {
+		return key
+	}
+	return path + "." + key
 }
 
 func splitKV(line string) (key, value string, ok bool) {

@@ -294,3 +294,135 @@ func TestNodesPageQueryMatchesID(t *testing.T) {
 		t.Fatalf("non-existent id: total=%d nodes=%+v, want empty", total, nodes)
 	}
 }
+
+// TestFrontierHonorsDependsOn proves that claim-time scheduling withholds an
+// intent until every depends_on prerequisite reaches a terminal state.
+func TestFrontierHonorsDependsOn(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	frontierIDs := func(t *testing.T, es *ExplorationStore) map[int64]bool {
+		t.Helper()
+		fr, err := es.Frontier(20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := make(map[int64]bool, len(fr))
+		for _, n := range fr {
+			seen[n.ID] = true
+		}
+		return seen
+	}
+
+	cases := []struct {
+		name          string
+		prereqState   string
+		claimableWant bool
+	}{
+		{name: "open prerequisite blocks", prereqState: "open", claimableWant: false},
+		{name: "running prerequisite blocks", prereqState: "running", claimableWant: false},
+		{name: "paused prerequisite blocks", prereqState: "paused", claimableWant: false},
+		{name: "done prerequisite releases", prereqState: "done", claimableWant: true},
+		{name: "blocked prerequisite releases", prereqState: "blocked", claimableWant: true},
+		{name: "exhausted prerequisite releases", prereqState: "exhausted", claimableWant: true},
+		{name: "stopped prerequisite releases", prereqState: "stopped", claimableWant: true},
+		{name: "deleted prerequisite releases", prereqState: "deleted", claimableWant: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			expID, err := d.CreateExploration("test", "depends on")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer d.Exec(`DELETE FROM explorations WHERE id=$1`, expID)
+			es := d.Exploration(expID)
+
+			prereqID, err := es.AddNode("intent", map[string]any{"summary": "prerequisite"}, 5, tc.prereqState, "planner", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dependentID, err := es.AddIntent(map[string]any{"summary": "dependent", "depends_on": []int64{prereqID}}, 5, nil, "planner")
+			if err != nil {
+				t.Fatal(err)
+			}
+			independentID, err := es.AddIntent(map[string]any{"summary": "independent"}, 5, nil, "planner")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			seen := frontierIDs(t, es)
+			if seen[dependentID] != tc.claimableWant {
+				t.Fatalf("dependent claimable=%v, want %v", seen[dependentID], tc.claimableWant)
+			}
+			if !seen[independentID] {
+				t.Fatalf("independent intent must stay claimable")
+			}
+		})
+	}
+
+	t.Run("prerequisite terminal releases dependent then claims once", func(t *testing.T) {
+		expID, err := d.CreateExploration("test", "claim once")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Exec(`DELETE FROM explorations WHERE id=$1`, expID)
+		es := d.Exploration(expID)
+
+		prereqID, err := es.AddIntent(map[string]any{"summary": "prerequisite"}, 5, nil, "planner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		dependentID, err := es.AddIntent(map[string]any{"summary": "dependent", "depends_on": []int64{prereqID}}, 5, nil, "planner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if seen := frontierIDs(t, es); seen[dependentID] {
+			t.Fatalf("dependent must not be claimable while prerequisite is open")
+		}
+		if err := es.SetIntentState(prereqID, "done"); err != nil {
+			t.Fatal(err)
+		}
+		if seen := frontierIDs(t, es); !seen[dependentID] {
+			t.Fatalf("dependent must be claimable once prerequisite is done")
+		}
+		ok, err := es.ClaimIntent(dependentID, "worker-1")
+		if err != nil || !ok {
+			t.Fatalf("first claim: ok=%v err=%v", ok, err)
+		}
+		ok, err = es.ClaimIntent(dependentID, "worker-2")
+		if err != nil || ok {
+			t.Fatalf("second claim must fail: ok=%v err=%v", ok, err)
+		}
+	})
+
+	t.Run("unknown and empty dependencies stay claimable", func(t *testing.T) {
+		expID, err := d.CreateExploration("test", "unknown deps")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Exec(`DELETE FROM explorations WHERE id=$1`, expID)
+		es := d.Exploration(expID)
+
+		missing, err := es.AddIntent(map[string]any{"summary": "depends on absent", "depends_on": []int64{999999999}}, 5, nil, "planner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		empty, err := es.AddIntent(map[string]any{"summary": "empty deps", "depends_on": []int64{}}, 5, nil, "planner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		none, err := es.AddIntent(map[string]any{"summary": "no deps key"}, 5, nil, "planner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := frontierIDs(t, es)
+		for _, id := range []int64{missing, empty, none} {
+			if !seen[id] {
+				t.Fatalf("intent %d should be claimable", id)
+			}
+		}
+	})
+}

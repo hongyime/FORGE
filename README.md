@@ -1,11 +1,11 @@
 
-FORGE 是一套由多个 LLM 智能体自主执行渗透测试的系统：它们**自行拆解目标、调用真实工具，并在过程中把发现的资产与漏洞持续累积进一张图**。单个 Go 二进制内嵌 Next.js 前端，所有数据存储于 PostgreSQL。
+FORGE is a system in which multiple LLM agents autonomously perform penetration testing: they **decompose the target themselves, invoke real tools, and continuously accumulate the assets and vulnerabilities they discover into a graph as they go**. A single Go binary embeds the Next.js frontend, and all data is stored in PostgreSQL.
 
-## 快速开始（Docker Compose）
+## Quick start (Docker Compose)
 
-> **前置条件：** 需要 Docker 与 Docker Compose。数据库为 **PostgreSQL**，由 compose 启动。探查功能需要 **LLM**（`ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`；也可在 UI 中设置）。
+> **Prerequisites:** Docker and Docker Compose are required. The database is **PostgreSQL**, started by compose. Reconnaissance features require an **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; it can also be set in the UI).
 
-> **镜像：** `docker-compose.yml` 中的 `forge` 服务**由本地 `Dockerfile` 构建**（不依赖外部镜像）。先构建静态前端与单个二进制，再执行 `docker compose up -d --build`：
+> **Image:** The `forge` service in `docker-compose.yml` is **built from the local `Dockerfile`** (it does not depend on an external image). First build the static frontend and the single binary, then run `docker compose up -d --build`:
 >
 > ```sh
 > cd web && npm run build:static && cd ..
@@ -15,61 +15,61 @@ FORGE 是一套由多个 LLM 智能体自主执行渗透测试的系统：它们
 > ```
 
 
-镜像内置安全测试工具集（nmap、sqlmap、hydra、john、gobuster、nikto、wpscan、nuclei、ffuf 等），并保留 ripgrep、curl、npm。以 compose 启动时，`./skills` 与 `./data` 以 bind mount 挂载到宿主机，容器重建后仍然保留。
+The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds.
 
-## 镜像与工具集
+## Image and toolset
 
-镜像的 runtime 阶段以 `kalilinux/kali-rolling` 为基础，其中不编译任何东西：Forge 本身仍是预构建的静态 Go 二进制，由 `Dockerfile` 复制进镜像。改用 Kali 基础的原因是 metasploit 依赖 glibc>=2.38、libstdc++6>=13.1 与 ruby>=3.3，旧的 Debian bookworm 基础无法满足。
+The runtime stage of the image is based on `kalilinux/kali-rolling`, and nothing is compiled in it: Forge itself remains a prebuilt static Go binary copied into the image by the `Dockerfile`. The move to a Kali base is because metasploit requires glibc>=2.38, libstdc++6>=13.1, and ruby>=3.3, which the older Debian bookworm base cannot satisfy.
 
-默认镜像内置 `nmap`、`sqlmap`、`hydra`、`john`（jumbo）、`gobuster`、`nikto`、`wpscan`、`nuclei`、`ffuf`，以及 `dnsutils`、`iputils-ping`、`netcat-openbsd`。
+The default image bundles `nmap`, `sqlmap`, `hydra`, `john` (jumbo), `gobuster`, `nikto`, `wpscan`, `nuclei`, `ffuf`, plus `dnsutils`, `iputils-ping`, and `netcat-openbsd`.
 
-metasploit 是**可选项**。不传构建参数时镜像仍然能构建，但 `msfconsole` 不存在，调用会以 127 退出：
+metasploit is **optional**. The image still builds without the build argument, but `msfconsole` is absent and invoking it exits with 127:
 
 ```sh
-# 不含 metasploit
+# without metasploit
 docker build -t forge:local .
 
-# 含 metasploit（构建更慢、镜像更大）
+# with metasploit (slower build, larger image)
 docker build --build-arg WITH_METASPLOIT=1 -t forge:local .
 ```
 
-`docker-compose.yml` 已经传入 `WITH_METASPLOIT: "1"`，所以 compose 路径默认带上 metasploit：
+`docker-compose.yml` already passes `WITH_METASPLOIT: "1"`, so the compose path includes metasploit by default:
 
 ```sh
 docker compose up -d --build
 docker compose exec forge sh -lc 'msfconsole --version'
 ```
 
-## 参考语料与检索
+## Reference corpus and retrieval
 
-参考语料流水线全部在 `scripts/` 下，输出写到 `extract/`。该目录是生成物，已被 gitignore，不进入版本控制，也不随产品或镜像分发。
+The reference-corpus pipeline lives entirely under `scripts/` and writes its output to `extract/`. That directory is generated, is gitignored, never enters version control, and is not distributed with the product or image.
 
 ```sh
-# 1. 抽取纯文本，并在 extract/ 下写入 manifest.json
+# 1. Extract plain text and write manifest.json under extract/
 python scripts/extract-references/extract.py --src references --out extract
 
-# 2. 按七类 killchain 领域分类
+# 2. Classify into seven killchain domains
 python scripts/classify-references/classify.py --manifest extract/manifest.json --extract-root extract --out extract/classification.json
 
-# 3. 构建确定性 BM25 索引
+# 3. Build the deterministic BM25 index
 python scripts/build-corpus-index/build_index.py --manifest extract/manifest.json --extract-root extract --out extract/index
 ```
 
-抽取阶段共见到 1126 份文档：1086 份成功、6 份格式损坏、34 份按扩展名跳过。分类阶段把文档映射到 7 个能力领域（evasion、edr-interference、sandbox-detection、payload-generation、credential-export、privilege-escalation、tunneling），其中 114 份落入具体领域，**1012 份仍为 unclassified**。这是关键词分类器的真实覆盖率，不应理解为全量标注。索引阶段对约 1023 份可用文档建立 BM25 倒排，输入不变时重建结果字节一致。
+The extraction stage saw 1126 documents in total: 1086 succeeded, 6 were format-corrupted, and 34 were skipped by extension. The classification stage maps documents to 7 capability domains (evasion, edr-interference, sandbox-detection, payload-generation, credential-export, privilege-escalation, tunneling), of which 114 fall into a specific domain and **1012 remain unclassified**. This is the true coverage of the keyword classifier and should not be read as exhaustive labelling. The indexing stage builds a BM25 inverted index over roughly 1023 usable documents, and rebuilds are byte-identical when the input is unchanged.
 
-运行时工具 `corpus_search` 只读检索这份索引：`k` 上限 20，单条片段不超过 400 字符，整体返回不超过 8 KB，每条命中都带 `references/...` 出处。该工具**只注册给绑定了任务的 agent**，并经过 ToolResolve 闸门，不是全局可用工具。
+The runtime tool `corpus_search` reads this index only: `k` is capped at 20, a single snippet is at most 400 characters, the overall response is at most 8 KB, and every hit carries its `references/...` provenance. The tool is **registered only to agents bound to a task** and passes through the ToolResolve gate; it is not a globally available tool.
 
-## CLI 就绪与凭据发现
+## CLI readiness and credential discovery
 
-`GET /api/system/cli/discover` 逐个给出 agent CLI 的就绪结论：`configured`、`verified`、`needs_probe`，以及修复建议 `remediation`。默认只做存在性、版本与配置检测；`?deep=1` 追加 3 秒上限的非交互状态探测（不消耗模型轮次），结果缓存 60 秒。未就绪的 CLI 不会被分派，错误信息带修复命令：
+`GET /api/system/cli/discover` reports a readiness verdict for each agent CLI: `configured`, `verified`, `needs_probe`, plus a `remediation` suggestion. By default it only checks existence, version, and configuration; `?deep=1` adds a non-interactive status probe capped at 3 seconds (it consumes no model turns), and results are cached for 60 seconds. A CLI that is not ready is never dispatched, and the error message carries the remediation command:
 
 ```
 cli: CLI is not ready for dispatch: ...; run: <remediation>
 ```
 
-npm 安装的 CLI 通过 argv 直接解析 shim，不经过 shell 插值。
+CLIs installed via npm resolve their shim directly through argv, without shell interpolation.
 
-凭据发现**默认关闭**。`credentials_discovery_enabled` 是总开关，打开浏览器密码库还需要独立的 `credentials_browser_consent`，两者都必须在 `config.json` 中显式打开：
+Credential discovery is **off by default**. `credentials_discovery_enabled` is the master switch, and opening the browser password store additionally requires the separate `credentials_browser_consent`; both must be explicitly enabled in `config.json`:
 
 ```json
 {
@@ -79,7 +79,7 @@ npm 安装的 CLI 通过 argv 直接解析 shim，不经过 shell 插值。
 ```
 
 ```sh
-# 把登录得到的 JWT 放进 shell 变量
+# put the JWT from login into a shell variable
 export FORGE_TOKEN='<jwt>'
 
 curl -s -H "Authorization: Bearer $FORGE_TOKEN" http://127.0.0.1:8787/api/system/cli/discover
@@ -87,21 +87,21 @@ curl -s -H "Authorization: Bearer $FORGE_TOKEN" http://127.0.0.1:8787/api/system
 curl -s -X POST -H "Authorization: Bearer $FORGE_TOKEN" -H 'Content-Type: application/json' -d '{"value_hash":"<handle>","name":"found","provider":"openai","model":"gpt-4o"}' http://127.0.0.1:8787/api/system/creds/profile
 ```
 
-`POST /api/system/creds/profile` 用一个 vault 句柄（`value_hash`）换取 LLM profile，原始密钥不会回显。发现接口只返回掩码提示，落盘时使用 DPAPI+AES-GCM 加密，从不保存明文；遇到不认识的加密方案（例如 Chrome 的 app-bound v20）会明确报 unsupported，而不是猜测解密。
+`POST /api/system/creds/profile` exchanges a vault handle (`value_hash`) for an LLM profile; the raw key is never echoed. Discovery endpoints return only masked hints, and data is encrypted at rest with DPAPI+AES-GCM and never stored in plaintext; an unrecognised encryption scheme (such as Chrome's app-bound v20) is reported explicitly as unsupported rather than guessed at.
 
-## 确定性规则、配方与预算
+## Deterministic rules, recipes, and budget
 
-`agent/rules/*.yaml` 是确定性规则：命中后记录 `decision_source=rule` 与 `rule_id`，该轮 `llm_calls=0`。`agent/recipes/` 包按 YAML 步骤顺序执行配方（配方文件位于各技能包的 `recipes/*.yaml`），任何一步失败即中止（除非该步声明了继续），全程 `llm_calls=0`；遇到 `needs_llm` 步骤时只交出一个 intent，由正常 planner/worker 接手。
+`agent/rules/*.yaml` are deterministic rules: on a hit, `decision_source=rule` and `rule_id` are recorded and `llm_calls=0` for that round. Recipe packs under `agent/recipes/` execute recipes in YAML step order (recipe files live in each skill pack's `recipes/*.yaml`); any failing step aborts the run unless that step declares continuation, and `llm_calls=0` throughout; a `needs_llm` step hands off only an intent, which the normal planner/worker picks up.
 
-**LLM 何时介入。** 每一个规划轮先跑确定性规则层：命中即生成确定性 intent，本轮 `llm_calls=0`，不会调用模型；只有未命中规则时才进入 planner。因此 LLM 只用于补足规则覆盖不到的判断，不作为整个任务的启动器。`/api/intake` 的每次运行都会在 `data/runs/` 写一份可复现清单（输入、目标、版本、结果），便于重放。
-**配方与技能的区别。** `skills/*/SKILL.md` 是给人和 agent 阅读的方法论文档；同一技能包里的 `recipes/*.yaml` 才是机器可执行的版本：它按顺序声明要调用的工具与参数，由 recipe runner 直接执行，不经过模型。前者回答“怎么做”，后者是“现在按这个顺序跑这些命令”。
+**When the LLM steps in.** Every planning round runs the deterministic rule layer first: a hit produces a deterministic intent, `llm_calls=0` for the round, and no model is invoked; only when no rule matches does the planner run. The LLM therefore only fills in judgments the rules cannot cover, and is never the launcher for the whole task. Every run of `/api/intake` writes a reproducible manifest (inputs, target, version, result) to `data/runs/` for replay.
+**Recipes versus skills.** `skills/*/SKILL.md` are methodology documents for humans and agents to read; the `recipes/*.yaml` in the same skill pack is the machine-executable version: it declares, in order, the tools and arguments to invoke, and the recipe runner executes them directly without going through a model. The former answers "how to do it"; the latter is "now run these commands in this order".
 
 ```sh
 ls agent/rules/*.yaml
 ls skills/*-recipes/recipes/*.yaml
 ```
 
-`llm_budget_per_task` 是每个任务的 AI 调用预算：
+`llm_budget_per_task` is the AI-call budget per task:
 
 ```json
 {
@@ -109,9 +109,9 @@ ls skills/*-recipes/recipes/*.yaml
 }
 ```
 
-`-1`（默认）不限制；`0` 表示 planner 不再发起 LLM 调用，但确定性规则与配方仍会继续执行；正整数 N 表示每任务最多 N 次调用。预算耗尽时记录 `decision_source=budget` 与 `reason="llm budget exhausted"`，确定性工作不受影响。
+`-1` (the default) means unlimited; `0` means the planner no longer makes LLM calls but deterministic rules and recipes still run; a positive integer N means at most N calls per task. When the budget is exhausted, `decision_source=budget` and `reason="llm budget exhausted"` are recorded, and deterministic work is unaffected.
 
-hunt loop 会把本轮 finding 反馈给下一轮 planner，并按 finding 去重：同一 finding 只注入一次，重复出现的不会再次注入。凭据类 fact 只以掩码形式进入 planner 上下文、探索图与活动日志，原始值不会泄露。
+The hunt loop feeds each round's findings back to the next round's planner and deduplicates by finding: the same finding is injected only once, and repeats are not injected again. Credential facts enter the planner context, the exploration graph, and the activity log only in masked form; raw values are never leaked.
 
 ## HTTP realism and canary discipline
 
@@ -142,9 +142,9 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **Boundary.** Per operator policy, the target list is an auditable record, not an enforcement boundary. Traffic to a target absent from the list is not blocked and does not require operator or guard approval, and FORGE adds discovered targets autonomously. Containment is enforced at credential facts and at the asset gates. See `docs/cairn-autonomy.md`.
 
-## 配置
+## Configuration
 
-**数据库**（`config.json`，或用环境变量 `FORGE_PG_DSN` 覆盖）：
+**Database** (`config.json`, or overridden with the `FORGE_PG_DSN` environment variable):
 
 ```json
 {
@@ -156,11 +156,11 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 }
 ```
 
-**LLM：** `export ANTHROPIC_API_KEY=sk-...`（或 `OPENAI_API_KEY`），也可在 UI 的“LLM 设置”页面填写。可选环境变量：`FORGE_LLM_PROVIDER` / `FORGE_LLM_MODEL` / `FORGE_LLM_BASE_URL` / `FORGE_LLM_PROXY`。要使用国内或开源模型，把 `FORGE_LLM_BASE_URL` 指向兼容 OpenAI 的端点。
+**LLM:** `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`), or fill it in on the "LLM settings" page in the UI. Optional environment variables: `FORGE_LLM_PROVIDER` / `FORGE_LLM_MODEL` / `FORGE_LLM_BASE_URL` / `FORGE_LLM_PROXY`. To use domestic or open-source models, point `FORGE_LLM_BASE_URL` at an OpenAI-compatible endpoint.
 
-**输出语言：** 本版本会把面向用户的输出强制为所选语言（默认英语），做法是在每个角色的 system prompt 后追加一段由代码固定的小指令（它不会翻译推理主体）。可在“设置”中切换语言，或改写 `agent/prompt.go` 中的该指令（`langDirective`）。
+**Output language:** This version forces user-facing output into the selected language (English by default) by appending a small code-fixed instruction after each role's system prompt (it does not translate the reasoning body). You can switch the language in "Settings", or rewrite that instruction (`langDirective`) in `agent/prompt.go`.
 
-**并发度：** 每个任务启动的 worker 智能体数量可在“系统设置”中调整（默认 3）。
+**Concurrency:** The number of worker agents started per task is adjustable in "System settings" (default 3).
 
 **Human-emulation pacing (`behavior`).** Recipe steps and tool invocations are paced by the default-on `agent/behavior` profile so traffic resembles a person rather than a bot: sampled dwell/think/type delays with jitter, a local-time work-hours window, a bounded concurrency level, inter-host pauses, and randomised port/target order. Only thresholds are configurable. There is no off switch, and any field you omit keeps its built-in default.
 
@@ -216,46 +216,46 @@ Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-ti
 ```
 
 
-**IOC 图 CDN 排除：** IOC 图默认不展开 CDN / 共享托管节点（cloudflare、akamai、fastly、cloudfront、github.io、vercel、herokuapp、alicdn、qiniu 等），被排除的节点会作为 rejected pivot 记录并说明原因。若目标本身确实部署在这些平台上，用逗号分隔的域名白名单强制保留：`export FORGE_IOC_CDN_ALLOW=www.mysite.cloudflare.com,assets.example.github.io`（子域自动匹配）。
+**IOC graph CDN exclusion:** The IOC graph does not expand CDN / shared-hosting nodes by default (cloudflare, akamai, fastly, cloudfront, github.io, vercel, herokuapp, alicdn, qiniu, etc.); excluded nodes are recorded as rejected pivots with a reason. If the target itself really is deployed on such a platform, force retention with a comma-separated domain allowlist: `export FORGE_IOC_CDN_ALLOW=www.mysite.cloudflare.com,assets.example.github.io` (subdomains match automatically).
 
-**IOC 富化（TLS 证书 / RDAP）：** 任务登记域名时会异步抓取目标 443 端口真实证书（直连，不经记录代理，因此拿到的是目标证书而不是 MITM CA），并对其 IP 做 RDAP 查询（ASN/机构、注册商）。RDAP 为公开协议，限速 1 rps、超时 6s，失败只记 rejected pivot，不重试风暴。需要镜像或替换端点时：`export FORGE_IOC_RDAP_IP_BASE=https://rdap.example/registry`、`export FORGE_IOC_RDAP_DOMAIN_BASE=https://rdap.example`。
+**IOC enrichment (TLS certificate / RDAP):** When a task registers a domain, it asynchronously fetches the real certificate from the target's port 443 (directly, without going through the recording proxy, so it is the target certificate rather than a MITM CA) and performs RDAP lookups for its IPs (ASN/organization, registrar). RDAP is a public protocol; it is rate-limited to 1 rps with a 6s timeout, and failures only record a rejected pivot with no retry storm. To mirror or replace endpoints: `export FORGE_IOC_RDAP_IP_BASE=https://rdap.example/registry`, `export FORGE_IOC_RDAP_DOMAIN_BASE=https://rdap.example`.
 
-**常用参数：** `./start.sh -addr :8787 -proxy :8788`，其中 `-addr` 是前端与 API，`-proxy` 是流量记录代理端口。`-addr` 默认 `127.0.0.1:8787`（仅允许本机连接）；如需服务其他机器，传入显式绑定地址，例如 `:8787`（见下文“首次运行防护”）。
+**Common arguments:** `./start.sh -addr :8787 -proxy :8788`, where `-addr` serves the frontend and API and `-proxy` is the traffic-recording proxy port. `-addr` defaults to `127.0.0.1:8787` (local connections only); to serve other machines, pass an explicit bind address such as `:8787` (see "First-run protection" below).
 
-### 模型选择与输出语言
+### Model selection and output language
 
-输出语言的约束**由 prompt 指令驱动（`agent/prompt.go` 中的 `langDirective()`），并不是硬编码的上限。** 因此输出能否稳定保持在所选语言，取决于模型能力、角色与上下文。下面的验证数据是在韩语为默认语言时以韩语输出测得的；其他语言呈现同样的趋势。
+The output-language constraint **is driven by prompt instructions (`langDirective()` in `agent/prompt.go`) and is not a hard-coded guarantee.** Whether output stays reliably in the selected language therefore depends on model capability, role, and context. The validation data below was measured with Korean as the default language and Korean output; other languages show the same trend.
 
-- **使用能力足够的前沿模型。** 在一轮短验证中，仅对本地隔离沙箱应用生产指令，默认模型 `claude-opus-4-8` 在全部四个角色上都把面向用户的输出保持在韩语，且没有出现拒答。这四个角色是 planner、worker、reporter，以及一次授权沙箱规划请求。`gpt-4o` 在相同场景下同样保持韩语。相比之下，更便宜、更小的模型（例如 `gpt-4o-mini`）会让报告回退到原语言。输出语言质量与模型能力直接相关，因此凡是有人阅读报告的场景，都应使用能力足够的模型。
-- **仍存在部分与角色、上下文相关的漂移。** 差异更多体现在角色与输出格式上，而不是语言本身。尤其是 worker 最后那句单句总结这类短输出，可能原样暴露模型的英语思维链；`report_finding` 的结构化字段也可能偏向英语，因为要对应目标应用及其术语。在更早的一轮运行中，`gpt-4o` 的 planner 态势摘要有时也会回退到原语言。在任务指令中明确写出“使用所选语言撰写”，可以提高保真度。
-- **为推理模型留出充裕的 `max_tokens`。** 使用独立思考通道的推理模型可能把很小的响应 token 预算全部花在内部推理上，导致面向用户的最终答案为空。这种情况下消失的是答案本身，而不是语言，因此要把该 LLM profile 的 `max_tokens` 设得足够高。
+- **Use a capable frontier model.** In a short validation round, applying the production instructions only to a locally isolated sandbox, the default model `claude-opus-4-8` kept user-facing output in Korean across all four roles with no refusals. Those four roles are planner, worker, reporter, and one authorized sandbox planning request. `gpt-4o` also stayed in Korean under the same scenario. By contrast, cheaper, smaller models (such as `gpt-4o-mini`) let the report fall back to the original language. Output-language quality correlates directly with model capability, so any scenario where a human reads the report should use a capable model.
+- **Some role- and context-dependent drift remains.** Differences show up more in role and output format than in language itself. In particular, short outputs such as the worker's final one-sentence summary can expose the model's English chain of thought verbatim; `report_finding`'s structured fields may also skew toward English because they must map to the target application and its terminology. In an earlier run, `gpt-4o`'s planner situation summary also sometimes fell back to the original language. Stating "write in the selected language" explicitly in the task instructions improves fidelity.
+- **Leave ample `max_tokens` for reasoning models.** A reasoning model that uses a separate thinking channel can spend a very small response-token budget entirely on internal reasoning, leaving the final user-facing answer empty. In that case what disappears is the answer itself, not the language, so set that LLM profile's `max_tokens` high enough.
 
-> **OpenAI 兼容路径的 token 上限陷阱。** `gpt-4o` 等 OpenAI 系列模型把响应 token 上限设为 16,384。但 OpenAI 兼容请求带有更大的默认输出上限（32,768），若保持不变，每次调用都会因 `400 (max_tokens is too large)` 失败。此时应**在 LLM 设置页面把该 profile 的 `max_tokens` 调到 16,384 或更低。** Anthropic 系列模型（含默认的 `claude-opus-4-8`）允许 32,768，不会触发该问题。
+> **Token-limit trap on the OpenAI-compatible path.** OpenAI-series models such as `gpt-4o` cap response tokens at 16,384. But OpenAI-compatible requests carry a larger default output cap (32,768); if left unchanged, every call fails with `400 (max_tokens is too large)`. In that case **lower that profile's `max_tokens` to 16,384 or below on the LLM settings page.** Anthropic-series models (including the default `claude-opus-4-8`) allow 32,768 and do not trigger this problem.
 
-### 首次运行管理与绑定地址
+### First-run administration and bind address
 
-系统只有一个管理员账户（`FORGE`），其密码可在 `/setup` 创建，也可在启动时通过操作者本地被忽略的 `.env` 文件初始化。
+The system has a single administrator account (`FORGE`), whose password can be created at `/setup` or initialised at startup through the operator's local, gitignored `.env` file.
 
-- **密码设置。** `POST /api/auth/init` 只接受密码，首个成功且合法的请求即确立账户。不存在 setup token。无人值守安装时，只在操作者本地被忽略的 `.env` 文件中设置 `FORGE_ADMIN_PASSWORD`（8 个字符以上）；它会在浏览器设置可用之前初始化账户。
-- **默认绑定 127.0.0.1。** `forge` 的 `-addr` 默认值以及 `docker-compose.yml` 中的端口发布都只打开回环接口。要从其他机器访问，可使用 `-addr :8787` 或 `.env` 中的 `FORGE_BIND=0.0.0.0`，但应先完成初始设置，并优先采用下文的反向代理布局。在非回环地址上无密码启动会记录一条警告，因为任何来源都能确立首个密码。
-- **更改密码会结束所有会话。** token 签名密钥与密码哈希绑定，因此在更改之前签发的 token（来自 UI、`reset-password.sh` 或直接改库）会在数秒内失效。从账户被入侵中恢复时，改完密码后还应检查自定义工具、MCP、LLM 与通知设置。
-- **CORS。** `/api` 只应答来自 `FORGE_CORS_ORIGINS`（逗号分隔）中所列来源的跨源浏览器调用。嵌入式 UI 是同源的，所以该值通常为空；默认只允许 `dev.sh` 启动的 `next dev`（`http://localhost:5173`）。
+- **Password setup.** `POST /api/auth/init` accepts only a password, and the first successful, valid request establishes the account. There is no setup token. For unattended installs, set `FORGE_ADMIN_PASSWORD` (8 characters or more) only in the operator's local, gitignored `.env` file; it initialises the account before browser setup is available.
+- **Binds to 127.0.0.1 by default.** The default `-addr` for `forge` and the port publishing in `docker-compose.yml` both open only the loopback interface. To access it from another machine, use `-addr :8787` or `FORGE_BIND=0.0.0.0` in `.env`, but complete initial setup first and prefer the reverse-proxy layout below. Starting without a password on a non-loopback address logs a warning, because any source could establish the first password.
+- **Changing the password ends all sessions.** The token signing key is bound to the password hash, so tokens issued before the change (from the UI, `reset-password.sh`, or a direct database edit) become invalid within seconds. When recovering from account compromise, also review custom tools, MCP, LLM, and notification settings after changing the password.
+- **CORS.** `/api` only answers cross-origin browser calls from the origins listed in `FORGE_CORS_ORIGINS` (comma-separated). The embedded UI is same-origin, so this value is usually empty; by default only `next dev` started by `dev.sh` (`http://localhost:5173`) is allowed.
 
-### 反向代理部署（HTTPS / 只暴露 443）
+### Reverse-proxy deployment (HTTPS / expose only 443)
 
-前端与 API/SSE 都由同一个后端端口提供（默认 `:8787`），实时活动流默认**同源**连接。因此无需单独设置 `NEXT_PUBLIC_SSE_BASE`：只向公网暴露 443，把 8787 留在内网即可。
+The frontend and the API/SSE are both served by the same backend port (default `:8787`), and the live activity stream connects **same-origin** by default. There is therefore no need to set `NEXT_PUBLIC_SSE_BASE` separately: expose only 443 to the public internet and keep 8787 on the internal network.
 
-SSE 维持长连接并持续推送事件，所以**必须在反向代理中关闭缓冲**。否则浏览器虽然能连上，却收不到任何事件（活动流会一直显示加载中）。
+SSE keeps a long-lived connection and continuously pushes events, so **you must disable buffering in the reverse proxy**. Otherwise the browser can connect but receives no events (the activity stream stays stuck loading).
 
 ---
 
-## 系统架构
+## Architecture
 
-架构图、用户流程、数据流与证据流见 [`docs/architecture.md`](docs/architecture.md)。启动后在回环地址上会自动打开仪表盘（`FORGE_NO_BROWSER=1` 可关闭）；关闭标签页不会停止任务，重新打开页面即可继续。
+See [`docs/architecture.md`](docs/architecture.md) for architecture diagrams, user flows, data flow, and evidence flow. After startup, the dashboard opens automatically on the loopback address (`FORGE_NO_BROWSER=1` disables this); closing the tab does not stop tasks, and reopening the page resumes.
 
-FORGE 是一套**由 LLM 多智能体驱动的自主渗透系统。** 它使用单个 Go 后端（内嵌 Next.js 前端）配合 PostgreSQL，智能体能力由 [`norma`](internal/norma) SDK 提供（vendored 版本 v0.4.3）。核心是**双图结构**以及围绕它的两项自主机制：worker 之间的进程级信息交换，以及 planner 的多轮共享 todolist。
+FORGE is an **autonomous penetration-testing system driven by multiple LLM agents.** It uses a single Go backend (with an embedded Next.js frontend) together with PostgreSQL, and agent capabilities come from the [`norma`](internal/norma) SDK (vendored version v0.4.3). At its core are the **dual-graph structure** and the two autonomy mechanisms built around it: process-level information exchange between workers, and the planner's multi-round shared todolist.
 
-### 整体分层
+### Overall layering
 
 ```mermaid
 flowchart TB
@@ -302,20 +302,20 @@ flowchart TB
   MA -.-> EXT
 ```
 
-- **前端**：Next.js 静态构建产物通过 `go:embed` 嵌入单个二进制。它可视化任务、资产、探索链与覆盖图，并提供 human-in-the-loop 对话。
-- **server**：处理 `net/http` 路由、JWT 认证与 SSE；`Manager` 掌管任务、engine 与 DB store 的生命周期。
-- **engine**：每个任务运行一个 `plannerLoop` 与 N 个 worker goroutine，负责 intent 分派、超时、暂停与排空。
-- **agent**：分为 goals / planner / worker / mainagent；`ToolSet` 把双图暴露为 LLM 工具。
-- **db**：用 PostgreSQL（pgx）存储双图；通过 `go:embed` 嵌入的 schema 在每次启动时幂等地建表。
-- **support**：记录型 MITM 代理、审批闸门、异步富化，以及 MCP / skills / memory / report。
+- **Frontend**: The Next.js static build output is embedded into the single binary via `go:embed`. It visualizes tasks, assets, exploration chains, and the coverage graph, and provides human-in-the-loop conversation.
+- **server**: Handles `net/http` routing, JWT authentication, and SSE; `Manager` owns the lifecycle of tasks, engines, and the DB store.
+- **engine**: Runs one `plannerLoop` and N worker goroutines per task, handling intent dispatch, timeouts, pausing, and draining.
+- **agent**: Split into goals / planner / worker / mainagent; `ToolSet` exposes the dual graph as LLM tools.
+- **db**: Stores the dual graph in PostgreSQL (pgx); the schema embedded via `go:embed` is created idempotently on every startup.
+- **support**: Recording MITM proxy, approval gate, async enrichment, and MCP / skills / memory / report.
 
-### 双图：探索图 + 资产图
+### Dual graph: exploration graph + asset graph
 
-系统把“目标是什么”与“测到哪一步”拆成两张相互独立、又由锚点连接的图。
+The system splits "what the target is" from "how far testing has gone" into two independent graphs connected by anchors.
 
-- **资产图（全局共享）**：跨任务共享的真相源资产库。节点为 `root_domain / subdomain / ip / service / app / endpoint`，归属于某个 company。父子关系（domain → subdomain → service → endpoint）与去重键全部由程序计算；智能体只提交原始信息。
-- **探索图（每任务独立）**：单个任务的“思考与进度”。节点为 `goal / intent / fact / finding / hint`，通过 `spawns / derived_from / yields / proves` 等边连成谱系链。
-- **两张图由锚点连接**：`exploration_anchors(node_id, asset_id)` 把 intent、fact、finding 钉到具体资产上。由此既可从探索侧查询某个方向在打哪个资产，也可反查某个资产在本任务中被哪些 intent 测过、产出了哪些 fact，两个方向都通。
+- **Asset graph (globally shared)**: The source-of-truth asset library shared across tasks. Nodes are `root_domain / subdomain / ip / service / app / endpoint`, belonging to a company. Parent-child relationships (domain → subdomain → service → endpoint) and dedup keys are all computed by the program; agents submit only raw information.
+- **Exploration graph (per task)**: A single task's "thinking and progress". Nodes are `goal / intent / fact / finding / hint`, connected into lineage chains by edges such as `spawns / derived_from / yields / proves`.
+- **The two graphs are connected by anchors**: `exploration_anchors(node_id, asset_id)` pins intents, facts, and findings to concrete assets. From this you can query which asset a direction from the exploration side is attacking, and reverse-query which intents tested an asset in this task and which facts they produced; both directions work.
 
 ```mermaid
 flowchart LR
@@ -345,11 +345,11 @@ flowchart LR
   FD -. anchor .-> EP
 ```
 
-> 角色分工：**planner** 读取探索图状态并判断目标，只有在出现尚未覆盖的新方向时才向前沿发出 **intent**。**worker** 接下一个 **intent**，用真实工具执行，把新的资产/fact/finding 写入两张图，然后停止。资产图是共享真相；探索图是每任务的进度链。
+> Role division: The **planner** reads the exploration-graph state and judges the objective, emitting an **intent** to the frontier only when a new, uncovered direction appears. A **worker** takes the next **intent**, executes it with real tools, writes new assets/facts/findings into both graphs, and stops. The asset graph is the shared truth; the exploration graph is the per-task progress chain.
 
-### engine 与 intent 生命周期（一个封闭的探索循环）
+### engine and intent lifecycle (a closed exploration loop)
 
-engine 是**事件驱动**的闭环。图发生变化时唤醒 planner；planner 发出 intent 后，worker 认领并执行，写回结果；这次写入又触发下一轮。循环持续到某个目标被证明（`prove_goal`）。
+The engine is an **event-driven** closed loop. It wakes the planner when the graph changes; after the planner emits an intent, a worker claims and executes it and writes back the result; that write triggers the next round. The loop continues until some goal is proven (`prove_goal`).
 
 ```mermaid
 sequenceDiagram
@@ -374,14 +374,14 @@ sequenceDiagram
   EV-->>P: wake again (closed loop)
 ```
 
-### worker 之间的进程级信息交换
+### Process-level information exchange between workers
 
-在深度探索中，有价值的观察（某个报错、一段响应片段、一个隐藏参数）常常出现在某个 worker 的**执行过程**里，却没有被记成正式 fact。为避免重复劳动、让后来的 worker 能建立在先前观察之上，worker 可以**检索其他 worker 的进程。**
+In deep exploration, valuable observations (an error, a response snippet, a hidden parameter) often appear in a worker's **execution process** without being recorded as a formal fact. To avoid duplicated work and let later workers build on earlier observations, a worker can **search other workers' processes.**
 
-- `search_all_worker_traces(q)`：按关键词检索同一任务中其他 worker 的执行过程（会自动排除该 worker 自己的 intent 步骤）。命中项带 `intent_id`。
-- `list_worker_traces` / `get_worker_trace(intent_id, step_ids=[…])`：先看有哪些 worker 跑过，再拉取指定 worker 特定步骤的完整内容以交换细节。
+- `search_all_worker_traces(q)`: Keyword-searches the execution processes of other workers in the same task (automatically excluding that worker's own intent steps). Hits carry an `intent_id`.
+- `list_worker_traces` / `get_worker_trace(intent_id, step_ids=[…])`: First see which workers have run, then pull the full content of specific steps of a specific worker to exchange details.
 
-这样一来，即使探索图里还没有对应的 fact，后来的 worker 也能复用他人进程中的观察。信息在“执行过程”层面于 worker 之间流动，而边界仍然完整（每个 worker 依旧只执行自己那一个 intent）。
+This way, even when no corresponding fact exists in the exploration graph yet, a later worker can reuse observations from others' processes. Information flows between workers at the "execution process" level while boundaries stay intact (each worker still executes only its own single intent).
 
 ```mermaid
 flowchart LR
@@ -393,12 +393,12 @@ flowchart LR
   ACT ==>|"④ return full process content"| WC
 ```
 
-### planner 的多轮共享 todolist → 稳定的攻击链
+### The planner's multi-round shared todolist → a stable attack chain
 
-真实攻击链往往是一串相互依赖的有序步骤（例如：找到注入点 → 获取凭据 → 横向移动 → 提权），一次性并行派发会把它们搅乱。因此 planner 持有一份**按任务持久化、跨唤醒共享的规划 todolist。**
+A real attack chain is often a sequence of interdependent ordered steps (for example: find an injection point → obtain credentials → move laterally → escalate privileges), and dispatching them all in parallel at once scrambles them. The planner therefore keeps a **planning todolist that is persisted per task and shared across wakes.**
 
-- planner 是事件驱动的，图一变就唤醒，但**每次唤醒都是全新会话。** 共享 todolist 把串行攻击链**记录一次**，之后各轮**按依赖顺序一次只派发一步 intent**（不会在一轮里提前展开整条链）。
-- 每轮只给“前置条件已完成、所依赖的 fact 已存在”的下一步派发 intent，并同步更新列表（把 fact 已满足的步骤标记为完成）。
+- The planner is event-driven and wakes whenever the graph changes, but **every wake is a fresh session.** The shared todolist **records the serial attack chain once**, after which each round **dispatches only one intent step at a time in dependency order** (it does not unfold the whole chain ahead of time within a round).
+- Each round dispatches an intent only for the next step whose preconditions are complete and whose dependent facts already exist, and updates the list in sync (marking steps whose facts are satisfied as done).
 
 ```mermaid
 flowchart TB
@@ -415,65 +415,65 @@ flowchart TB
   R3["round 3 (② yields fact)　dispatch intent ③"] --> T3
 ```
 
-即使处在“事件驱动 + 无状态会话”的环境中，攻击链也能可靠推进：不重复，也不乱序。这正是 FORGE 自主完成多步攻击链的核心。
+Even in an "event-driven + stateless session" environment, the attack chain advances reliably: no duplication and no misordering. This is the core of how FORGE autonomously completes multi-step attack chains.
 
 ---
 
-## 开发
+## Development
 
-本地开发与测试：
+Local development and testing:
 
 ```bash
 ./dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
 ```
 
-- 后端：`go run ./cmd/forge`（不加 `-tags embedui` 时前端不嵌入）
-- 前端：`cd web && npm run dev`（把 `/api` 代理到后端，支持热重载）
-- 测试：`go test ./...`
-- Mock 预览（无需后端）：`cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
+- Backend: `go run ./cmd/forge` (the frontend is not embedded without `-tags embedui`)
+- Frontend: `cd web && npm run dev` (proxies `/api` to the backend, with hot reload)
+- Tests: `go test ./...`
+- Mock preview (no backend needed): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
 
-## Windows 控制台 UTF-8
+## Windows console UTF-8
 
-在代码页不是 UTF-8 的 Windows 控制台中，CJK 文本会显示为 `??`。这是**显示**问题，不是数据丢失：存储的字节、日志文件与 API 响应都是 UTF-8，在 Web UI 中能正确渲染。可按会话用以下任一方式修复：
+In a Windows console whose code page is not UTF-8, CJK text renders as `??`. This is a **display** problem, not data loss: stored bytes, log files, and API responses are all UTF-8 and render correctly in the Web UI. Fix it per session with either of the following:
 
-- cmd 与 PowerShell：在启动服务器或读取日志前执行 `chcp 65001`。
-- PowerShell：为当前会话设置 `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`。
+- cmd and PowerShell: run `chcp 65001` before starting the server or reading logs.
+- PowerShell: set `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` for the current session.
 
-`start.bat` 已经为它启动的控制台选择了 UTF-8。
+`start.bat` already selects UTF-8 for the console it starts.
 
-## 引导包装脚本(bootstrap)
+## Bootstrap wrapper script
 
-`bootstrap.sh` / `bootstrap.ps1` 只是 `forge bootstrap` 的薄封装:所有参数原样透传,脚本本身不解析任何 flag。
+`bootstrap.sh` / `bootstrap.ps1` are thin wrappers around `forge bootstrap`: all arguments are passed through verbatim, and the scripts themselves parse no flags.
 
-`forge bootstrap` 依次执行 7 个阶段:`preflight`、`web`、`embed`、`binary`、`discovery`、`config`、`start`。`preflight` 检查 Go 与 npm,并在未设置 `FORGE_PG_DSN` 时检查 `docker compose`。
+`forge bootstrap` runs 7 stages in order: `preflight`, `web`, `embed`, `binary`, `discovery`, `config`, `start`. `preflight` checks Go and npm, and checks `docker compose` when `FORGE_PG_DSN` is not set.
 
 ```sh
 # POSIX sh
 ./bootstrap.sh --dry-run
 ```
 
-`--dry-run` 只打印计划,**不写入任何文件**,也不构建、不启动。其余可用参数:`--skip-web`、`--skip-build`、`--no-start`、`--addr`、`--proxy`。
+`--dry-run` only prints the plan, **writes no files**, and neither builds nor starts anything. The other available arguments are: `--skip-web`, `--skip-build`, `--no-start`, `--addr`, `--proxy`.
 
 ```sh
-# 只打印 7 个阶段的计划
+# print only the 7-stage plan
 ./bootstrap.sh --dry-run
 
-# 只重建前端与嵌入,跳过二进制构建,不启动
+# rebuild only the frontend and embed, skip the binary build, do not start
 ./bootstrap.sh --skip-build --no-start
 
-# 构建完成后不启动服务
+# do not start the service after the build completes
 ./bootstrap.sh --no-start
 ```
 
 ```powershell
-# PowerShell 7:参数经 @args 原样透传
-pwsh -File bootstrap.ps1 -dry-run     # Go flag 单横线写法
-pwsh -File bootstrap.ps1 --dry-run    # 双横线等价
+# PowerShell 7: arguments pass through verbatim via @args
+pwsh -File bootstrap.ps1 -dry-run     # Go flag single-dash form
+pwsh -File bootstrap.ps1 --dry-run    # double-dash equivalent
 ```
 
-> 注意:`-DryRun` 这种驼峰写法不是有效 flag,Go 的 flag 解析区分大小写。
+> Note: a camelCase form like `-DryRun` is not a valid flag; Go's flag parsing is case-sensitive.
 
-二进制查找顺序:`FORGE_BIN` → `dist/<GOARCH>/forge(.exe)` → 仓库根目录 `forge.exe`(sh 还会查 `forge`)→ PATH 中的 `forge` → 本机装有 Go 时回退到 `go run ./cmd/forge bootstrap`。因此全新检出无需预先构建任何二进制;`binary` 阶段会自行编译。`npm ci` 也由 `web` 阶段执行,不要求已有的 `node_modules`。可用 `FORGE_BIN` 覆盖查找结果:
+Binary lookup order: `FORGE_BIN` → `dist/<GOARCH>/forge(.exe)` → repo-root `forge.exe` (sh also checks `forge`) → `forge` on PATH → fall back to `go run ./cmd/forge bootstrap` when Go is installed locally. A fresh checkout therefore needs no prebuilt binary; the `binary` stage compiles one itself. `npm ci` is likewise run by the `web` stage, so no existing `node_modules` is required. `FORGE_BIN` can override the lookup result:
 
 ```sh
 FORGE_BIN=/opt/forge/bin/forge ./bootstrap.sh --dry-run
@@ -484,16 +484,16 @@ $env:FORGE_BIN = 'C:\tools\forge.exe'
 pwsh -File bootstrap.ps1 --dry-run
 ```
 
-既没有二进制、也没有 Go 时以退出码 2 结束,并提示先构建 `dist/<arch>/forge`。
+With neither a binary nor Go, it exits with code 2 and advises building `dist/<arch>/forge` first.
 
-在 Windows 上,`binary` 阶段写出的是 `dist/<arch>/forge.exe`(例如 `dist/amd64/forge.exe`),包装脚本按 `.exe` 后缀查找。
+On Windows, the `binary` stage writes `dist/<arch>/forge.exe` (for example `dist/amd64/forge.exe`), and the wrapper looks it up by the `.exe` suffix.
 
-全新检出的端到端流程是:构建前端与二进制、写入种子配置、启动服务,然后 `/api/health` 返回 200。`start` 阶段会占用前台,健康检查请在另一个终端执行:
+The end-to-end flow for a fresh checkout is: build the frontend and binary, write a seed config, start the service, and then `/api/health` returns 200. The `start` stage occupies the foreground, so run the health check in another terminal:
 
 ```sh
 ./bootstrap.sh
-# 另开终端
+# in another terminal
 curl -fsS http://127.0.0.1:8787/api/health
 ```
 
-PowerShell 下把第一条命令换成 `pwsh -File bootstrap.ps1`。
+On PowerShell, replace the first command with `pwsh -File bootstrap.ps1`.

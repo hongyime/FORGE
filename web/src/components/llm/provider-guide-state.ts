@@ -14,7 +14,8 @@ export type GuideProvider =
   | "cli-opencode"
   | "cli-pi"
   | "cli-agy"
-  | "cli-copilot";
+  | "cli-copilot"
+  | "cli-kiro";
 
 /** CLI 适配器清单：provider id 后缀即 cli_adapter，name 为预设配置名。
  *  与 agent/cli 的适配器注册表、schema.sql 的 CHECK 三处必须一致。 */
@@ -26,6 +27,7 @@ export const CLI_ADAPTERS: { provider: GuideProvider; adapter: string; name: str
   { provider: "cli-pi", adapter: "pi", name: "Pi" },
   { provider: "cli-agy", adapter: "agy", name: "Antigravity" },
   { provider: "cli-copilot", adapter: "copilot", name: "Copilot CLI" },
+  { provider: "cli-kiro", adapter: "kiro-cli", name: "Kiro CLI" },
 ];
 
 /** CLI 适配器 id；非 CLI 形态返回 null。 */

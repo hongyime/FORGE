@@ -131,11 +131,11 @@ func TestLangDirectiveLocalized(t *testing.T) {
 }
 
 // TestResolveOutputLangDefaultsToEnglish pins the reply-language default end to
-// end: nothing configured resolves English and the directive names it,
-// FORGE_LANG switches the directive to Chinese, and an unsupported code falls
-// back to English. OutputLanguage is wired the same way the server wires it (to
-// config.Language), so this exercises the production resolution path while
-// staying hermetic — no network, no database.
+// end: nothing configured resolves English and the directive names it, and both
+// legacy and unsupported FORGE_LANG values fall back to English. OutputLanguage
+// is wired the same way the server wires it (to config.Language), so this
+// exercises the production resolution path while staying hermetic — no network,
+// no database.
 func TestResolveOutputLangDefaultsToEnglish(t *testing.T) {
 	t.Cleanup(func() { OutputLanguage = nil })
 	// Point config.Load at a missing temp file so an ambient repo config.json
@@ -154,7 +154,8 @@ func TestResolveOutputLangDefaultsToEnglish(t *testing.T) {
 		}
 	}
 	want("", "en", langMarker["en"])
-	want("zh", "zh", langMarker["zh"])
+	want("zh", "en", langMarker["en"])
+	want("ko", "en", langMarker["en"])
 	want("fr", "en", langMarker["en"])
 
 	// The settlement prompt must not re-impose a language of its own: with the

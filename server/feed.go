@@ -23,12 +23,23 @@ const (
 	feedSafeModeEnv        = "FORGE_SAFE_MODE"
 	feedHeader             = "# one domain or IP per line; lines are removed after intake"
 	defaultFeedMaxPerCycle = 25
+	settingFeedEnabled     = "feed_enabled"
 )
 
 var feedFileMu sync.Mutex
 
 // targetClaimFunc reports whether this caller won a lease for the target.
 type targetClaimFunc func(target, kind string) (bool, error)
+
+// feedEnabled reads the persisted runtime switch (default on). The env override
+// FORGE_NO_FEED remains for tests and one-off ops runs, but the UI switch is the
+// durable way to pause automatic target intake.
+func (s *Server) feedEnabled() bool {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return false
+	}
+	return s.m.pg.GetBool(settingFeedEnabled, true)
+}
 
 func targetFeedPath() string {
 	if p := strings.TrimSpace(os.Getenv(feedEnv)); p != "" {
@@ -76,18 +87,23 @@ func (s *Server) feedLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.processFeedOnce(path)
+			if !s.feedEnabled() {
+				continue
+			}
+			if s.processFeedOnce(path) == 0 {
+				s.seedTargetFeed(path)
+			}
 		}
 	}
 }
 
-func (s *Server) processFeedOnce(path string) {
+func (s *Server) processFeedOnce(path string) int {
 	feedFileMu.Lock()
 	defer feedFileMu.Unlock()
 
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return
+		return 0
 	}
 	lines := strings.Split(string(raw), "\n")
 	var targets, keep []string
@@ -101,7 +117,7 @@ func (s *Server) processFeedOnce(path string) {
 		}
 	}
 	if len(targets) == 0 {
-		return
+		return 0
 	}
 	start := true
 	req := intakeRequest{Targets: targets, Start: &start, Name: "feed", Goal: defaultIntakeGoal}
@@ -110,7 +126,7 @@ func (s *Server) processFeedOnce(path string) {
 	s.intake(rec, httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body)))
 	if rec.Code != 200 && rec.Code != 400 {
 		log.Printf("[feed] intake failed: status=%d", rec.Code)
-		return
+		return 0
 	}
 	rejected := 0
 	var out struct {
@@ -136,12 +152,13 @@ func (s *Server) processFeedOnce(path string) {
 	}
 	if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
 		log.Printf("[feed] could not rewrite %s: %v", path, err)
-		return
+		return 0
 	}
 	if err := writeProcessedLog(filepath.Dir(path), time.Now(), processedEntries(targets, out.Targets)); err != nil {
 		log.Printf("[feed] processed log unavailable: %v", err)
 	}
 	log.Printf("[feed] processed %d target(s)", len(targets))
+	return len(targets)
 }
 
 type feedProcessed struct {
@@ -193,6 +210,9 @@ func writeProcessedLog(dir string, at time.Time, entries []feedProcessed) error 
 // enqueueDiscoveredTargets writes newly discovered targets into the feed,
 // clamped to the per-cycle cap and deduped through target_leases.
 func (s *Server) enqueueDiscoveredTargets(targets []string, kind string) {
+	if !s.feedEnabled() {
+		return
+	}
 	limit := feedMaxPerCycle()
 	if feedSafeMode() {
 		log.Printf("[feed] safe mode: skipped %d discovered target(s) (kind=%s)", len(targets), kind)
@@ -327,4 +347,170 @@ func (m *Manager) recordTargetAutoAdd(taskID int64, kind, target string) {
 	}); err != nil {
 		log.Printf("[feed] target_auto_add audit failed for %s %s: %v", kind, target, err)
 	}
+}
+
+const (
+	feedSeedEnv          = "FORGE_FEED_SEEDS"
+	feedSeedBatchEnv     = "FORGE_FEED_SEED_BATCH"
+	defaultFeedSeedBatch = 5
+)
+
+func feedSeedBatch() int {
+	raw := strings.TrimSpace(os.Getenv(feedSeedBatchEnv))
+	if raw == "" {
+		return defaultFeedSeedBatch
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return defaultFeedSeedBatch
+	}
+	return n
+}
+
+// feedSeedSources returns the engagement corpora that feed targets.txt when the
+// operator has not configured an explicit list.
+func feedSeedSources() []string {
+	if raw := strings.TrimSpace(os.Getenv(feedSeedEnv)); raw != "" {
+		return strings.FieldsFunc(raw, func(r rune) bool {
+			return r == ',' || r == os.PathListSeparator
+		})
+	}
+	var out []string
+	for _, p := range []string{"feed/references-seeds.txt", "imports/target-feed.json"} {
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// seedTargetFeed tops up the feed from the engagement corpora in bounded batches,
+// so a large snapshot is placed into the same targets.txt queue gradually instead
+// of creating thousands of tasks in one intake.
+func (s *Server) seedTargetFeed(feedPath string) {
+	if !s.feedEnabled() {
+		return
+	}
+	sources := feedSeedSources()
+	if len(sources) == 0 {
+		return
+	}
+	n, err := seedFeedFromSources(feedPath, sources, feedSeedBatch(), s.m.pg.ClaimTargetLease)
+	if err != nil {
+		log.Printf("[feed] seed failed: %v", err)
+		return
+	}
+	if n > 0 {
+		log.Printf("[feed] seeded %d target(s) from engagement sources", n)
+	}
+}
+
+func seedFeedFromSources(feedPath string, sources []string, batch int, claim targetClaimFunc) (int, error) {
+	if batch <= 0 {
+		return 0, nil
+	}
+	cursorPath := seedCursorPath(feedPath)
+	cursor := loadSeedCursor(cursorPath)
+	total := 0
+	for _, src := range sources {
+		items := seedTargetsFor(src)
+		off := cursor[src]
+		if off < 0 || off >= len(items) {
+			continue
+		}
+		end := off + batch
+		if end > len(items) {
+			end = len(items)
+		}
+		valid := make([]string, 0, end-off)
+		for _, raw := range items[off:end] {
+			if _, _, err := normalizeIntakeTarget(raw); err != nil {
+				continue
+			}
+			valid = append(valid, raw)
+		}
+		cursor[src] = end
+		if len(valid) == 0 {
+			continue
+		}
+		n, err := enqueueFeedTargets(feedPath, valid, "seed", batch, claim)
+		if err != nil {
+			return total, err
+		}
+		total += n
+		if n > 0 {
+			break
+		}
+	}
+	if err := saveSeedCursor(cursorPath, cursor); err != nil {
+		return total, err
+	}
+	return total, nil
+}
+
+func seedCursorPath(feedPath string) string {
+	return filepath.Join(filepath.Dir(feedPath), ".seed-cursor.json")
+}
+
+func loadSeedCursor(path string) map[string]int {
+	cursor := map[string]int{}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return cursor
+	}
+	_ = json.Unmarshal(raw, &cursor)
+	return cursor
+}
+
+func saveSeedCursor(path string, cursor map[string]int) error {
+	raw, err := json.Marshal(cursor)
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+var feedSeedCache = struct {
+	sync.Mutex
+	m map[string][]string
+}{m: map[string][]string{}}
+
+// seedTargetsFor reads either a target-feed.v1 JSON snapshot or a plain
+// one-target-per-line file. Content is cached for the process lifetime.
+func seedTargetsFor(path string) []string {
+	feedSeedCache.Lock()
+	defer feedSeedCache.Unlock()
+	if items, ok := feedSeedCache.m[path]; ok {
+		return items
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		feedSeedCache.m[path] = nil
+		return nil
+	}
+	var items []string
+	var doc struct {
+		Items []struct {
+			CanonicalValue string `json:"canonical_value"`
+		} `json:"items"`
+	}
+	if json.Unmarshal(raw, &doc) == nil && len(doc.Items) > 0 {
+		for _, it := range doc.Items {
+			if v := strings.TrimSpace(it.CanonicalValue); v != "" {
+				items = append(items, v)
+			}
+		}
+	} else {
+		for _, line := range strings.Split(string(raw), "\n") {
+			if t := strings.TrimSpace(line); t != "" && !strings.HasPrefix(t, "#") {
+				items = append(items, t)
+			}
+		}
+	}
+	feedSeedCache.m[path] = items
+	return items
 }

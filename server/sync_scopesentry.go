@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -103,34 +104,31 @@ func (s *Server) syncSSStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := map[string]any{
-		"exists":     m != nil,
-		"configured": false,
-		"enabled":    false,
-		"reachable":  false,
-		"tools":      []string{},
+		"exists":         m != nil,
+		"configured":     false,
+		"enabled":        false,
+		"reachable":      false,
+		"status":         db.MCPStatusUnknown,
+		"status_message": "",
+		"tools":          []string{},
 	}
 	if m == nil {
 		writeJSON(w, 200, resp)
 		return
 	}
-	configured := m.URL != "" && envHasValue(m.Env)
-	resp["configured"] = configured
+	resp["configured"] = m.URL != "" && envHasValue(m.Env)
 	resp["enabled"] = m.Enabled
 	resp["url"] = m.URL
 	if m.Tools != nil {
 		resp["tools"] = m.Tools
 	}
-	// Light reachability probe only when it can actually connect.
-	if configured && m.Enabled {
-		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
-		defer cancel()
-		if cl, cerr := mcphttp.New(ctx, m.Name, m.URL, jsonStrMap(m.Env), m.Insecure); cerr == nil {
-			if _, terr := cl.Tools(ctx); terr == nil {
-				resp["reachable"] = true
-			}
-			_ = cl.Close()
-		}
-	}
+	// Reachability is the generic discovery status, not a separate live probe:
+	// enabling/refreshing the row already runs the one discovery path and records
+	// the outcome (ok/error) there.
+	resp["status"] = m.Status
+	resp["status_message"] = m.StatusMessage
+	resp["status_at"] = m.StatusAt
+	resp["reachable"] = m.Status == db.MCPStatusOK
 	writeJSON(w, 200, resp)
 }
 
@@ -174,13 +172,25 @@ func (s *Server) syncSSDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.ID = id
-	// Best-effort tool discovery so the status card shows tools right away.
+	// Best-effort tool discovery so the status card shows tools and any failure
+	// right away; the generic status fields carry the outcome.
 	if m.Enabled {
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-		_ = s.discoverAndCacheMCP(ctx, m)
+		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+		if derr := s.discoverAndCacheMCP(ctx, m); derr != nil {
+			log.Printf("[mcp] %s tool discovery failed after datasource save: %v", m.Name, derr)
+		}
 		cancel()
 	}
-	writeJSON(w, 200, map[string]any{"id": id, "enabled": m.Enabled})
+	if m.Status == "" {
+		m.Status = db.MCPStatusUnknown
+	}
+	writeJSON(w, 200, map[string]any{
+		"id":             id,
+		"enabled":        m.Enabled,
+		"status":         m.Status,
+		"status_message": m.StatusMessage,
+		"status_at":      m.StatusAt,
+	})
 }
 
 // ---------- GET /api/sync/scopesentry/projects ----------

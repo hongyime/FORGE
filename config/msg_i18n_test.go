@@ -7,47 +7,55 @@ import (
 	"testing"
 )
 
-// TestStartupMessageSwitchesLanguage pins that the DB-config startup error and
-// source labels follow FORGE_LANG: English by default, Korean/Chinese/Spanish/Japanese
-// when configured. Identifiers an operator must act on stay verbatim.
-func TestStartupMessageSwitchesLanguage(t *testing.T) {
+// TestStartupMessageResolvesEnglish pins that the DB-config startup error and
+// source labels resolve to English for the shipped console. Identifiers an
+// operator must act on stay verbatim.
+func TestStartupMessageResolvesEnglish(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("FORGE_PG_DSN", "")
 	t.Setenv("FORGE_CONFIG", filepath.Join(dir, "nope.json"))
 
-	// Default (no FORGE_LANG) → English (forge-global default).
+	// Default (no FORGE_LANG) → English, the forge-global default.
 	t.Setenv("FORGE_LANG", "")
 	def := mustDSNErr(t)
-	if hasHangul(def) {
-		t.Errorf("default startup error should have no Hangul (English default): %q", def)
-	}
+	assertEnglish(t, "default startup error", def)
 	for _, id := range []string{"FORGE_PG_DSN", "database", "dsn", "host/user/dbname"} {
 		if !containsStr(def, id) {
 			t.Errorf("default startup error must keep identifier %q: %q", id, def)
 		}
 	}
 
-	// Explicit Korean → Korean.
-	t.Setenv("FORGE_LANG", "ko")
-	assertKorean(t, "ko startup error", mustDSNErr(t))
-
-	// English → no Hangul, keeps identifiers.
+	// Explicit English → the same contract.
 	t.Setenv("FORGE_LANG", "en")
 	en := mustDSNErr(t)
-	if hasHangul(en) {
-		t.Errorf("en startup error should have no Hangul: %q", en)
-	}
+	assertEnglish(t, "en startup error", en)
 	for _, id := range []string{"FORGE_PG_DSN", "database", "dsn", "host/user/dbname"} {
 		if !containsStr(en, id) {
 			t.Errorf("en startup error must keep identifier %q: %q", id, en)
 		}
 	}
 
-	// Chinese / Spanish / Japanese → non-empty and different from the Korean source.
-	for _, lang := range []string{"zh", "es", "ja"} {
+	// Legacy locale codes cannot re-enable a non-English console.
+	for _, lang := range []string{"ko", "zh", "es", "ja"} {
 		t.Setenv("FORGE_LANG", lang)
-		if got := mustDSNErr(t); got == "" {
-			t.Errorf("%s startup error should be non-empty", lang)
+		assertEnglish(t, lang+" startup error", mustDSNErr(t))
+	}
+}
+
+// TestCatalogHasEnglishForEveryKey guards the catalog mechanism: every Korean
+// source key must carry a non-empty, CJK-free English value, so the English-only
+// console never falls back to Korean or Chinese at the default.
+func TestCatalogHasEnglishForEveryKey(t *testing.T) {
+	for name, cat := range map[string]map[string]map[string]string{"cfgCatalog": cfgCatalog, "logCatalog": logCatalog} {
+		for ko, tr := range cat {
+			en := tr["en"]
+			if en == "" {
+				t.Errorf("%s[%q] has no English translation", name, ko)
+				continue
+			}
+			if hasHangul(en) || hasHan(en) {
+				t.Errorf("%s[%q] English translation still carries CJK text: %q", name, ko, en)
+			}
 		}
 	}
 }

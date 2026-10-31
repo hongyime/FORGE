@@ -1134,13 +1134,26 @@ func (s *ExplorationStore) FindingIntentsTerminal() (map[int64]int64, error) {
 
 // Frontier returns open intents in scheduling order: noise ascending (passive
 // deterministic work first, unlabeled intents default to 3), then priority
-// descending, then id (FIFO tiebreak).
+// descending, then id (FIFO tiebreak). An intent whose payload lists
+// depends_on ids is withheld until every referenced intent in this exploration
+// reaches a terminal state; ids absent from the exploration are already met,
+// matching planner_order.OrderIntents. Soft-deleted prerequisites count as
+// resolved because a deleted intent is never reopened, so waiting would deadlock.
 func (s *ExplorationStore) Frontier(limit int) ([]*Node, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.db.Query(`SELECT `+nodeCols+` FROM exploration_nodes
+	rows, err := s.db.Query(`SELECT `+nodeCols+` FROM exploration_nodes n
 WHERE exploration_id=$1 AND kind='intent' AND state='open'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(n.payload->'depends_on')='array' THEN n.payload->'depends_on' ELSE '[]'::jsonb END
+         ) AS dep(dep_id)
+    JOIN exploration_nodes p ON p.id::text = dep.dep_id
+     AND p.exploration_id = n.exploration_id AND p.kind='intent'
+    WHERE p.state NOT IN ('done','blocked','exhausted','stopped','deleted')
+  )
 ORDER BY COALESCE(CASE WHEN payload->>'noise' ~ '^[0-9]+$' THEN (payload->>'noise')::int END, 3) ASC,
          priority DESC, id ASC LIMIT $2`, s.expID, limit)
 	if err != nil {

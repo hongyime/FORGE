@@ -228,15 +228,29 @@ func (s *Server) seedFindingRetester() error {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
+	const agentName = "Vulnerability Retest"
+	const agentDesc = "Started manually from a finding's details; reads the original evidence and saves an independent retest conclusion."
+	// Refresh labels only; a user-deleted retester must stay deleted.
 	if done == "true" {
-		return nil
+		if _, err = tx.Exec(`UPDATE agents SET name=$2, description=$3 WHERE key=$1`,
+			db.FindingRetestAgentKey, agentName, agentDesc); err != nil {
+			return err
+		}
+		return tx.Commit()
 	}
 	var id int64
 	err = tx.QueryRow(`INSERT INTO agents(key,name,description,role,builtin,enabled)
-	VALUES ($1,'漏洞复测','从漏洞详情手动启动，读取原证据并保存独立复测结论。','assistant',false,true)
-	ON CONFLICT (key) DO NOTHING RETURNING id`, db.FindingRetestAgentKey).Scan(&id)
+	VALUES ($1,$2,$3,'assistant',false,true)
+	ON CONFLICT (key) DO NOTHING RETURNING id`, db.FindingRetestAgentKey, agentName, agentDesc).Scan(&id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	if id == 0 {
+		// Keep a pre-existing row and its prompt; only refresh display labels.
+		if _, err = tx.Exec(`UPDATE agents SET name=$2, description=$3 WHERE key=$1`,
+			db.FindingRetestAgentKey, agentName, agentDesc); err != nil {
+			return err
+		}
 	}
 	if id > 0 {
 		var pid int64

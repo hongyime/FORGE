@@ -158,3 +158,78 @@ func TestFeedProcessedEntriesMatchesCanonicalTarget(t *testing.T) {
 		t.Fatalf("entries = %#v", entries)
 	}
 }
+
+func TestSeedFeedFromSnapshotBatchesAndAdvancesCursor(t *testing.T) {
+	dir := t.TempDir()
+	feed := filepath.Join(dir, "targets.txt")
+	if err := os.WriteFile(feed, []byte(feedHeader+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snap := filepath.Join(dir, "target-feed.json")
+	body := `{"items":[{"canonical_value":"a.example.com"},{"canonical_value":"b.example.com"},{"canonical_value":"c.example.com"}]}`
+	if err := os.WriteFile(snap, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := seedFeedFromSources(feed, []string{snap}, 2, nil)
+	if err != nil || n != 2 {
+		t.Fatalf("first seed n=%d err=%v, want 2", n, err)
+	}
+	first := readFeedLines(t, feed)
+	if len(first) != 4 || first[1] != "a.example.com" || first[2] != "b.example.com" {
+		t.Fatalf("first batch = %#v", first)
+	}
+
+	n, err = seedFeedFromSources(feed, []string{snap}, 2, nil)
+	if err != nil || n != 1 {
+		t.Fatalf("second seed n=%d err=%v, want 1", n, err)
+	}
+	if lines := readFeedLines(t, feed); !strings.Contains(strings.Join(lines, "\n"), "c.example.com") {
+		t.Fatalf("third target missing: %#v", lines)
+	}
+
+	if n, err = seedFeedFromSources(feed, []string{snap}, 2, nil); err != nil || n != 0 {
+		t.Fatalf("exhausted seed n=%d err=%v, want 0", n, err)
+	}
+	if _, err := os.Stat(seedCursorPath(feed)); err != nil {
+		t.Fatalf("cursor not written: %v", err)
+	}
+}
+
+func TestSeedFeedSkipsInvalidValues(t *testing.T) {
+	dir := t.TempDir()
+	feed := filepath.Join(dir, "targets.txt")
+	snap := filepath.Join(dir, "seeds.txt")
+	if err := os.WriteFile(snap, []byte("# comment\nexample.com\nnot a target\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, err := seedFeedFromSources(feed, []string{snap}, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("seeded %d, want only example.com", n)
+	}
+}
+
+func TestFeedEnabledSettingDefaultsOnAndPersists(t *testing.T) {
+	m, d, _ := feedSinkTestManager(t)
+	s := &Server{m: m}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM settings WHERE key=$1`, settingFeedEnabled) })
+
+	if !s.feedEnabled() {
+		t.Fatal("feed must default to on")
+	}
+	if err := d.SetBool(settingFeedEnabled, false); err != nil {
+		t.Fatal(err)
+	}
+	if s.feedEnabled() {
+		t.Fatal("feed must stay off after the runtime switch is disabled")
+	}
+	if err := d.SetBool(settingFeedEnabled, true); err != nil {
+		t.Fatal(err)
+	}
+	if !s.feedEnabled() {
+		t.Fatal("feed must turn back on when the switch is re-enabled")
+	}
+}

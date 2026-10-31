@@ -3267,13 +3267,13 @@ const promptVersions: PromptVersion[] = [
     version: 3,
     ts: T("2026-07-25T10:00:00Z"),
     note: "Strengthened guidance for authorization-bypass detection",
-    template_text: "你是 FORGE 的规划者……",
+    template_text: "You are FORGE's planner...",
   },
   {
     version: 2,
     ts: T("2026-07-20T10:00:00Z"),
     note: "Minor tuning of the initial version",
-    template_text: "你是 FORGE 的规划者(v2)……",
+    template_text: "You are FORGE's planner (v2)...",
   },
 ];
 
@@ -3281,7 +3281,7 @@ export function agentDetail(key: string): AgentDetail {
   const a = agents.find((x) => x.key === key) ?? agents[1];
   return {
     agent: a,
-    prompt: `你是 FORGE 的「${a.name}」。\n目标：{{.Goal}}\n资产概览：{{.AssetSummary}}\n路线提示：{{.RouteHint}}\n请基于以上信息推进探索，并通过工具把结果写回图。`,
+    prompt: `You are FORGE's "${a.name}".\nGoal: {{.Goal}}\nAsset overview: {{.AssetSummary}}\nRoute hint: {{.RouteHint}}\nAdvance the exploration based on the above and write results back to the graph through tools.`,
     variables: promptVars,
     versions: promptVersions,
     visibility: { mcp: [1, 2], skill: ["api-recon", "playwright-cli"] },
@@ -3449,6 +3449,7 @@ export const tools: Tool[] = [
 // ── Settings ─────────────────────────────────────────────────────────────────
 export const settings: Settings = {
   traffic_capture: true,
+  feed_enabled: true,
   agent_traffic_binding: false,
   llm_record: false,
   web_search_enabled: true,
@@ -3539,7 +3540,7 @@ export const interceptHistory: InterceptApprovalRow[] = [
     tool_name: "bash",
     tool_input: { command: "rm -rf /var/www/html" },
     status: "denied",
-    reason: "[模型] Deletes a target production file (D4)",
+    reason: "[Model] Deletes a target production file (D4)",
     created_at: T("2026-07-25T18:00:00Z"),
     decided_at: T("2026-07-25T18:00:05Z"),
     conv_title: "",
@@ -3568,7 +3569,7 @@ export const interceptHistory: InterceptApprovalRow[] = [
     tool_name: "bash",
     tool_input: { command: 'mysql -e "DROP TABLE users_bak_0921"' },
     status: "pending",
-    reason: "[模型] Suspected to be a backup table; cannot confirm whether it is production data",
+    reason: "[Model] Suspected to be a backup table; cannot confirm whether it is production data",
     created_at: T("2026-07-25T15:14:00Z"),
     conv_title: "",
     conv_agent_key: "",
@@ -3589,7 +3590,7 @@ interceptHistory.unshift({
   },
   status: "allowed",
   decision_source: "model",
-  reason: "[模型] Recording the existing review conclusions in a local report without modifying business data.",
+  reason: "[Model] Recording the existing review conclusions in a local report without modifying business data.",
   created_at: T("2026-07-26T08:00:00Z"),
   decided_at: T("2026-07-26T08:00:02Z"),
   conv_title: "",
@@ -3623,7 +3624,7 @@ export const interceptDetails: Record<number, InterceptAudit> = {
     captured_at: T("2026-07-26T08:00:00Z"),
     initial_action: "allow",
     initial_reason:
-      "[模型] Recording the existing review conclusions in a local report without modifying business data.",
+      "[Model] Recording the existing review conclusions in a local report without modifying business data.",
     effective_action: "allow",
     config_digest: "b4c569fdb4c569fdb4c569fdb4c569fdb4c569fdb4c569fdb4c569fdb4c569fd1234",
     profile_id: 1,
@@ -3640,7 +3641,7 @@ export const interceptDetails: Record<number, InterceptAudit> = {
     context: [],
     captured_at: T("2026-07-25T15:14:00Z"),
     initial_action: "ask",
-    initial_reason: "[模型] Suspected to be a backup table; cannot confirm whether it is production data.",
+    initial_reason: "[Model] Suspected to be a backup table; cannot confirm whether it is production data.",
     profile_id: 1,
     execution_status: "not_started",
   },

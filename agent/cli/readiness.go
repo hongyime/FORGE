@@ -26,6 +26,7 @@ var cliConfigPaths = map[string][]string{
 	"agy":        {".gemini/antigravity-cli", ".antigravity-agent/cloud_accounts.db"},
 	"pi":         {".pi/agent"},
 	"copilot":    {".config/gh/hosts.yml"},
+	"kiro-cli":   {".kiro/settings"},
 }
 
 // cliConfigAppData covers Windows-only stores (APPDATA/LOCALAPPDATA).
@@ -42,11 +43,14 @@ var cliRemediation = map[string]string{
 	"agy":        "run: agy",
 	"copilot":    "run: gh auth login",
 	"pi":         "run: pi",
+	"kiro-cli":   "run: kiro-cli login",
 }
 
 var (
 	reClaudeLoggedInTrue  = regexp.MustCompile(`(?i)"loggedIn"\s*:\s*true`)
 	reClaudeLoggedInFalse = regexp.MustCompile(`(?i)"loggedIn"\s*:\s*false`)
+	// agy models prints one `<model-id>\t<description>` row per catalog entry.
+	reAgyModelRow = regexp.MustCompile(`(?m)^[A-Za-z0-9][\w.:/-]*\t`)
 )
 
 type statusOutcome struct {
@@ -107,6 +111,8 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 		return claudeStatus(ctx, exe, lead, seam.codexHome)
 	case "opencode":
 		return opencodeStatus(ctx, exe, lead, seam.codexHome)
+	case "agy":
+		return agyStatus(ctx, exe, lead, seam.codexHome)
 	case "copilot":
 		gh := seam.ghPath
 		if gh == "" {
@@ -173,6 +179,26 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 		return statusOutcome{definitive: true, loggedIn: true}
 	}
 	return statusOutcome{note: "opencode auth list gave no definitive answer"}
+}
+
+// agyStatus uses `agy models` as the cheap login signal: the command fetches
+// the account catalog, so a parseable model row proves a live signed-in
+// session. It runs no model turn and stays inside the 3s bound.
+func agyStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "models"), codexHome)
+	if timedOut {
+		return statusOutcome{note: "agy models timed out after 3s; not verified"}
+	}
+	low := strings.ToLower(out)
+	switch {
+	case ok && reAgyModelRow.MatchString(out):
+		return statusOutcome{definitive: true, loggedIn: true}
+	case !ok:
+		return statusOutcome{definitive: true, note: "agy reports it is not logged in"}
+	case containsAny(low, "not logged in", "no models", "unauthenticated", "unauthorized", "authentication required"):
+		return statusOutcome{definitive: true, note: "agy reports it is not logged in"}
+	}
+	return statusOutcome{note: "agy models gave no definitive answer"}
 }
 
 func ghStatus(ctx context.Context, gh, codexHome string) statusOutcome {
