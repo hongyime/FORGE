@@ -17,6 +17,7 @@ import {
 import { useTranslations } from "next-intl";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
+import { ForgeMark } from "@/components/brand/forge-mark";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -493,7 +494,10 @@ export default function DashboardPage() {
       {/* ── Header ── */}
       <div>
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">{t("title")}</h1>
+          <div className="flex items-center gap-2">
+            <ForgeMark className="size-6" />
+            <h1 className="text-lg font-semibold tracking-tight">{t("title")}</h1>
+          </div>
           <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
         </div>
       </div>
