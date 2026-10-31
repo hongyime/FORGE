@@ -44,7 +44,7 @@
 | `.gitattributes` | 行尾与 diff 属性 | 是 | 1 个受跟踪文件。 |
 | `.gitignore` | 仅本地路径的规范清单 | 是 | 本文所有忽略声明的真相源。 |
 | `.pre-commit-config.yaml` | 预提交钩子配置 | 是 | 1 个受跟踪文件。 |
-| `add-cli-i18n.mjs` | 追加 CLI i18n 条目的 Node 辅助脚本 | 是 | 维护脚本。 |
+| `scripts/add-cli-i18n.mjs` | 追加 CLI i18n 条目的 Node 辅助脚本 | 是 | 维护脚本。 |
 | `AGENTS.md` | 本仓库中智能体的工作规则 | 是 | 1 个受跟踪文件。 |
 | `build-cloud.sh` | 云端构建脚本 | 是 | 先导出静态前端，再构建二进制。 |
 | `build.sh` | 跨平台发布构建器 | 是 | 默认单目标，`--release` 打包全部目标。 |
