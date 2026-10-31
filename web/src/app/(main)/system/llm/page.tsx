@@ -485,7 +485,14 @@ function ProfileSheet({
               {isCli ? (
                 <>
                   <Label htmlFor="p-cli-adapter">{t("profile.adapter.label")}</Label>
-                  <Input id="p-cli-adapter" className="font-mono" value={cliAdapter} disabled readOnly />
+                  <Input
+                    id="p-cli-adapter"
+                    className="font-mono opacity-70"
+                    value={cliAdapter}
+                    readOnly
+                    aria-disabled="true"
+                    tabIndex={0}
+                  />
                 </>
               ) : (
                 <>
@@ -1089,9 +1096,16 @@ export default function LLMPage() {
                 return (
                   <Card
                     key={a.name}
+                    role="group"
+                    tabIndex={0}
+                    aria-disabled={a.grayed}
+                    aria-label={`${a.name}: ${t(ADAPTER_STATUS_KEY[a.status])}`}
                     data-adapter={a.name}
                     data-state={a.status}
-                    className={cn("gap-0 py-4", a.grayed && "opacity-60")}
+                    className={cn(
+                      "gap-0 py-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      a.grayed && "bg-muted/40 opacity-70",
+                    )}
                   >
                     <CardContent className="grid gap-1.5 px-4">
                       <div className="flex items-center gap-2">

@@ -5,18 +5,21 @@ import * as React from "react";
 import {
   AlertTriangleIcon,
   ChevronRightIcon,
+  CircleAlertIcon,
   FilePlusIcon,
   FileTextIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
   PlusIcon,
+  RotateCwIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -308,6 +311,8 @@ export default function SkillsPage() {
   const agentNameByKey = useAgentNameByKey();
   const [skills, setSkills] = React.useState<SkillItem[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<Selected | null>(null);
   const [visibility, setVisibility] = React.useState<Record<string, string[]>>({});
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set());
@@ -353,25 +358,27 @@ export default function SkillsPage() {
 
   // ── Data ──────────────────────────────────────────────────────────────────
   const load = React.useCallback(() => {
-    api
+    setLoading(true);
+    setLoadError(null);
+    void api
       .agents()
       .then(setAgents)
       .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
+        /* keep the previous agent list; the next load retries */
       });
-    api
+    void api
       .mcpServers()
       .then(setMcpOptions)
       .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
+        /* MCP options are best-effort; the skill editor still renders */
       });
-    api
+    void api
       .missingSkills()
       .then(setMissing)
       .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
+        /* the missing-skill gap list is best-effort */
       });
-    api
+    void api
       .skills()
       .then((ss) => {
         setSkills(ss);
@@ -380,14 +387,16 @@ export default function SkillsPage() {
             .skillVisibility(s.name)
             .then((ids) => setVisibility((v) => ({ ...v, [s.name]: ids })))
             .catch(() => {
-              /* 가시성 조회 실패는 무시한다 */
+              /* visibility is best-effort; the skill still renders */
             });
         });
+        setLoading(false);
       })
-      .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
+      .catch((e) => {
+        setLoadError((e as Error).message || t("loadFailedDesc"));
+        setLoading(false);
       });
-  }, []);
+  }, [t]);
 
   React.useEffect(() => {
     load();
@@ -861,6 +870,21 @@ export default function SkillsPage() {
           </Popover>
         )}
       </div>
+      {loadError && (
+        <div className="border-b px-4 py-2 lg:px-6">
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{t("loadFailedTitle")}</AlertTitle>
+            <AlertDescription>{loadError}</AlertDescription>
+            <div className="col-start-2 mt-2">
+              <Button size="sm" variant="outline" onClick={load}>
+                <RotateCwIcon data-icon="inline-start" />
+                {t("retryLoad")}
+              </Button>
+            </div>
+          </Alert>
+        </div>
+      )}
       <div className="flex flex-1 overflow-hidden">
         {/* ── 左侧文件树 ── */}
         <div className="flex w-64 shrink-0 flex-col border-r">
@@ -996,7 +1020,10 @@ export default function SkillsPage() {
                 );
               })}
 
-              {skills.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("emptySidebar")}</p>}
+              {loading && skills.length === 0 && <p className="p-3 text-muted-foreground text-xs">{t("loading")}</p>}
+              {!loading && skills.length === 0 && (
+                <p className="p-3 text-muted-foreground text-xs">{t("emptySidebar")}</p>
+              )}
             </div>
           </ScrollArea>
         </div>

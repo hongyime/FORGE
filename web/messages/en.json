@@ -294,7 +294,47 @@
       "assets": "Test assets",
       "coverage": "Asset coverage graph",
       "report": "Report",
-      "ioc": "IOC Graph"
+      "ioc": "IOC Graph",
+      "progress": "Progress"
+    },
+    "progress": {
+      "title": "Ladder progress",
+      "subtitle": "Deterministic phases from scope to report",
+      "loading": "Loading ladder activity…",
+      "live": "Live",
+      "reconnecting": "Live updates paused — reconnecting…",
+      "emptyTitle": "No ladder activity yet",
+      "emptyDesc": "Typed goals run scope → recon → enumerate → vuln → exploit → post → report without an LLM call.",
+      "goalHint": "Task goal: {goal}",
+      "loadFailedTitle": "Could not load ladder activity",
+      "loadFailedFallback": "The activity history request failed.",
+      "retry": "Retry",
+      "noSteps": "No steps recorded",
+      "notStarted": "Not started",
+      "evidence": "{count} evidence",
+      "phase": {
+        "scope": "Scope",
+        "recon": "Recon",
+        "enumerate": "Enumerate",
+        "vuln": "Vulnerability triage",
+        "exploit": "Exploit",
+        "post": "Post-exploitation",
+        "report": "Report"
+      },
+      "status": {
+        "pending": "Pending",
+        "active": "Active",
+        "done": "Done",
+        "failed": "Failed"
+      },
+      "stepStatus": {
+        "started": "running",
+        "ok": "ok",
+        "error": "error",
+        "skipped": "skipped",
+        "handoff": "handed off",
+        "unknown": "unknown"
+      }
     },
     "header": {
       "notFound": "Task {id} not found. It may have been deleted, archived, or never existed.",
@@ -1649,6 +1689,10 @@
   },
   "mcpPage": {
     "subtitle": "External MCP tool servers · exposure allowed per agent",
+    "emptyTitle": "No MCP servers yet",
+    "emptyDesc": "Add your first MCP server to expose its tools to agents.",
+    "loadFailedTitle": "Could not load MCP servers",
+    "loadFailedDesc": "Check that the backend is reachable, then retry.",
     "addCard": "Add MCP",
     "enableAria": "Enable",
     "deleteAria": "Delete",
@@ -1779,6 +1823,9 @@
   "skillsPage": {
     "title": "Skills",
     "subtitle": "Skill library · agentskills.io spec · per-agent visibility permissions",
+    "loadFailedTitle": "Could not load the skills library",
+    "loadFailedDesc": "Check that the backend is reachable, then retry.",
+    "retryLoad": "Retry",
     "missingCount": "{count} unmatched calls",
     "missingHint": "Skills that an agent named and called but that don't exist in the skill library. Sorted by how many times they were named.",
     "newSkill": "New skill",

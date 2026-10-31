@@ -680,7 +680,13 @@ export type ActivityKind =
   | "usage" // live cumulative token usage (per model turn); not rendered
   | "llm_switch" // automatic/manual task-level LLM switch
   | "llm_failover" // task-level provider switch / chain exhaustion audit event
-  | "intercept_request"; // user-approval request from the intercept layer
+  | "intercept_request" // user-approval request from the intercept layer
+  | "phase" // deterministic ladder phase boundary (scope → report)
+  | "tool"; // deterministic ladder step within a phase
+
+export type ActivityPhase = "scope" | "recon" | "enumerate" | "vuln" | "exploit" | "post" | "report";
+export type ActivityPhaseStatus = "entered" | "done" | "failed";
+export type ActivityStepStatus = "started" | "ok" | "error" | "skipped" | "handoff";
 
 // ChatAttachment 是一次上传的文件:path 相对该会话/任务工作目录(即 agent 的 CWD)。
 export interface ChatAttachment {
@@ -703,6 +709,15 @@ export interface Activity {
   detail?: string;
   metadata?: {
     llm_transition?: LLMTransition;
+    // Deterministic ladder rows (kind="phase" / kind="tool").
+    phase?: ActivityPhase;
+    status?: ActivityPhaseStatus | ActivityStepStatus;
+    decision_source?: "recipe" | "rule" | "budget" | string;
+    noise?: number;
+    duration_ms?: number;
+    evidence_count?: number;
+    recipe_id?: string;
+    tool?: string;
   };
   source_task_id?: string;
   inherited?: boolean;
