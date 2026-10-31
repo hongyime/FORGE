@@ -2,12 +2,15 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useTranslations } from "next-intl";
 
+import { ForgeMark } from "@/components/brand/forge-mark";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { APP_CONFIG } from "@/config/app-config";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -59,6 +62,14 @@ export function MainContent({ children }: { children: ReactNode }) {
       >
         <div className="flex w-full items-center justify-between px-4 lg:px-6">
           <div className="flex items-center gap-1 lg:gap-2">
+            <Link
+              href="/dashboard"
+              aria-label={APP_CONFIG.name}
+              className="flex items-center gap-1.5 rounded-md font-semibold text-sm tracking-tight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+            >
+              <ForgeMark className="size-5" />
+              <span className="hidden sm:inline">{APP_CONFIG.name}</span>
+            </Link>
             <SidebarTrigger className="-ml-1" />
             <Separator
               orientation="vertical"
