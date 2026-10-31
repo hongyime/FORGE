@@ -104,9 +104,10 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	goal := strings.TrimSpace(req.Goal)
-	if goal == "" {
-		goal = defaultIntakeGoal
+	explicitGoal := strings.TrimSpace(req.Goal)
+	proseGoal := explicitGoal
+	if proseGoal == "" {
+		proseGoal = defaultIntakeGoal
 	}
 	start := true
 	if req.Start != nil {
@@ -137,13 +138,19 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			results = append(results, intakeTargetResult{Target: value, Kind: kind, Status: "error", Error: err.Error()})
 			continue
 		}
+		taskGoal := proseGoal
+		if explicitGoal == "" {
+			if _, ok := classifyTypedGoal(value); ok {
+				taskGoal = value
+			}
+		}
 		name := strings.TrimSpace(req.Name)
 		if name == "" {
-			name = value + " — " + rules.ClassifyGoal(goal)
+			name = value + " — " + rules.ClassifyGoal(proseGoal)
 		}
-		desc := fmt.Sprintf("Intake target %s (%s)", value, kind)
+		desc := fmt.Sprintf("Intake target %s (%s): %s", value, kind, proseGoal)
 		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs}
-		t, err := s.m.CreateTaskWithOptions(desc, goal, opts)
+		t, err := s.m.CreateTaskWithOptions(desc, taskGoal, opts)
 		if err != nil {
 			failed++
 			results = append(results, intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()})
@@ -159,7 +166,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		_ = as.AddAutoScope(taskID, kind, scopeDomain, "", scopeIP)
 		_, _ = as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake")
 		if start {
-			s.launchTask(t, desc+" "+goal, false)
+			s.launchTask(t, desc+" "+proseGoal, false)
 		}
 		created++
 		results = append(results, intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: t.ID, Status: "created"})
@@ -174,7 +181,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		"finished_at": time.Now().UTC().Format(time.RFC3339Nano),
 		"version":     BuildVersion,
 		"request":     req,
-		"goal":        goal,
+		"goal":        proseGoal,
 		"start":       start,
 		"results":     results,
 	}
