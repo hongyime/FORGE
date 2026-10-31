@@ -15,7 +15,7 @@ import (
 )
 
 // typedReconSkill is the deterministic pack the typed ladder loads for recon.
-const typedReconSkill = "typed-recon-recipes"
+const typedReconSkill = "recon-recipes"
 
 // typedReconRunner executes the recon phase of a typed ip/domain goal. It uses
 // the same recipe runner, guard, behavior pacing and HTTP realism as the rule
