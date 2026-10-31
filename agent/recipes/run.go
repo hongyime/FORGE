@@ -59,10 +59,21 @@ func Run(ctx context.Context, inv ToolInvoker, r Recipe, vars map[string]any) (R
 	return RunWithTransport(ctx, inv, nil, r, vars)
 }
 
+// StepStartHook observes a step immediately before it executes. It runs after
+// the handoff check, so a needs_llm step never fires it. It must not mutate
+// params.
+type StepStartHook func(index int, step Step, params map[string]any)
+
 // RunWithTransport is Run with a target-execution seam. Target steps are
 // dispatched only to transport; proxy steps reach the target from the worker
 // over the network through inv; local steps run through inv.
 func RunWithTransport(ctx context.Context, inv ToolInvoker, transport TargetTransport, r Recipe, vars map[string]any) (Result, error) {
+	return RunWithTransportHook(ctx, inv, transport, r, vars, nil)
+}
+
+// RunWithTransportHook is RunWithTransport with an optional per-step start
+// observer, used to emit a progress row just before a step runs.
+func RunWithTransportHook(ctx context.Context, inv ToolInvoker, transport TargetTransport, r Recipe, vars map[string]any, before StepStartHook) (Result, error) {
 	res := Result{RecipeID: r.ID}
 	if inv == nil {
 		err := errors.New("recipes: nil tool invoker")
@@ -103,6 +114,9 @@ func RunWithTransport(ctx context.Context, inv ToolInvoker, transport TargetTran
 			res.StepIndex = i
 			res.HandoffReason = handoffReason(i, step, resolved[i])
 			return res, nil
+		}
+		if before != nil {
+			before(i, step, resolved[i])
 		}
 
 		stepCtx, cancel := context.WithTimeout(ctx, time.Duration(step.TimeoutSeconds)*time.Second)

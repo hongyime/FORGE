@@ -69,3 +69,40 @@ func TestNoiseOrderRuleIntentPayloadAndFrontier(t *testing.T) {
 	}
 	assertOrder(t, fr, passive, llm, loud)
 }
+
+func TestNoiseOrderTypedHandoffNoiseFrontier(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+
+	expID, err := d.CreateExploration("t31 typed handoff ordering", "test goal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Exec(`DELETE FROM explorations WHERE id=$1`, expID)
+	es := d.Exploration(expID)
+
+	passive, err := EnqueueIntent(IntentRequest{
+		Store: es, Summary: "typed ladder handoff", Priority: 5,
+		Extra: map[string]any{"noise": 0, "decision_source": "recipe"}, Origin: "recipe",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mid, err := EnqueueIntent(IntentRequest{
+		Store: es, Summary: "recipe noise 2 handoff", Priority: 5,
+		Extra: map[string]any{"noise": 2, "decision_source": "recipe"}, Origin: "recipe",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	llm, err := es.AddIntent(map[string]any{"summary": "llm intent", "priority": 10}, 10, nil, "planner")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fr, err := es.Frontier(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertOrder(t, fr, passive, mid, llm)
+}

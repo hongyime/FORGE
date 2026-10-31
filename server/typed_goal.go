@@ -152,9 +152,13 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	if loopOpts.Behavior == nil {
 		loopOpts.Behavior = newBehaviorProfile()
 	}
+	runner := s.typedGoalRunner(t, kind)
+	if s.engine != nil {
+		runner = progressRunner{s: s, t: t, inner: runner}
+	}
 	loop := autopilot.New(
 		phase.NewEngine(store),
-		s.typedGoalRunner(t, kind),
+		runner,
 		store,
 		loopOpts,
 	)
@@ -204,7 +208,7 @@ func (s *Server) handOffTypedLadder(t *Task, kind string) bool {
 		log.Printf("[phase] task %s: read assets for ladder handoff: %v", t.ID, err)
 	}
 	reason := fmt.Sprintf("deterministic %s ladder complete; decide the next move", kind)
-	id, created, err := s.enqueueTypedHandoff(t, typedLadderRecipeID, "ladder", reason, typedReconAnchors(assets))
+	id, created, err := s.enqueueTypedHandoff(t, typedLadderRecipeID, "ladder", reason, ladderPhaseNoise, typedReconAnchors(assets))
 	if err != nil {
 		log.Printf("[phase] task %s: ladder handoff intent: %v", t.ID, err)
 		return false
@@ -223,7 +227,7 @@ func (s *Server) handOffTypedLadder(t *Task, kind string) bool {
 // enqueueTypedHandoff admits the single planner handoff intent for a typed
 // ladder. Recon, enumerate and the ladder tail share it, so a mid-ladder
 // needs_llm step never produces a second handoff.
-func (s *Server) enqueueTypedHandoff(t *Task, recipeID, phaseName, reason string, anchors []int64) (int64, bool, error) {
+func (s *Server) enqueueTypedHandoff(t *Task, recipeID, phaseName, reason string, noise int, anchors []int64) (int64, bool, error) {
 	if t == nil || s.engine == nil {
 		return 0, false, fmt.Errorf("typed handoff: no engine")
 	}
@@ -240,7 +244,7 @@ func (s *Server) enqueueTypedHandoff(t *Task, recipeID, phaseName, reason string
 		"phase":           phaseName,
 	}
 	summary := boundRecipeText(fmt.Sprintf("Deterministic %s (%s) handed off: %s", recipeID, phaseName, reason), 400)
-	id, err := s.engine.enqueueHandoffIntent(t, summary, anchors, extra, "recipe")
+	id, err := s.engine.enqueueHandoffIntent(t, summary, anchors, extra, "recipe", noise)
 	if err != nil {
 		return 0, false, err
 	}
