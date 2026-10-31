@@ -1,0 +1,44 @@
+=== bash scripts/verify-protected-files.sh; echo "exit=$?" ===
+exit=0
+
+=== CJK grep over edited files (exit 1 = no matches) ===
+$ grep -P '[\x{4e00}-\x{9fff}\x{ac00}-\x{d7af}\x{3040}-\x{30ff}]' README.md .gitignore detections/README.md detections/*/README.md
+exit=1
+
+=== dead README.ko.md links under detections ===
+(none)
+
+=== git diff --stat ===
+ .gitignore                      |  36 +++----
+ README.md                       | 222 ++++++++++++++++++++--------------------
+ detections/README.md            |   7 --
+ detections/attack/README.md     |  10 --
+ detections/indicators/README.md |  10 --
+ detections/sigma/README.md      |   8 --
+ detections/suricata/README.md   |   8 --
+ detections/tests/README.md      |   8 --
+ detections/triage/README.md     |   9 --
+ 9 files changed, 129 insertions(+), 189 deletions(-)
+
+=== git status --short ===
+ M .gitignore
+ M README.md
+D  detections/README.ko.md
+ M detections/README.md
+D  detections/attack/README.ko.md
+ M detections/attack/README.md
+D  detections/indicators/README.ko.md
+ M detections/indicators/README.md
+ M detections/sigma/README.md
+ M detections/suricata/README.md
+D  detections/tests/README.ko.md
+ M detections/tests/README.md
+D  detections/triage/README.ko.md
+ M detections/triage/README.md
+?? competitive-sources.txt
+?? competitive-upgrade-report.md
+?? forge-throughput-plan.md
+?? forge_toolkit.egg-info/
+?? imports/
+?? nuclei-templates/
+?? reports/

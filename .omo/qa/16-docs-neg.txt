@@ -1,0 +1,17 @@
+# Todo 16 — protected-file safety (negative evidence)
+
+Command: `cat policy/protected-files.sha256`
+
+Manifest contents (three entries only):
+
+```
+01d5be24d6d0d52b0d6ffc741483b806a159573f0d24128f08a2597760a1f6b0  AGENTS.md
+9736f469f5bd76e74e5cdab5d5f16b1455d9d069450dd57f24f888e8c8605533  .agents/STATE.md
+ABSENT  CLAUDE.md
+```
+
+Conclusion:
+
+- The manifest lists only `AGENTS.md` and `.agents/STATE.md`, with `CLAUDE.md` marked `ABSENT`.
+- `README.md`, `.gitignore`, and every `detections/**/README*.md` file are **not** protected, so editing/deleting them is safe.
+- No protected file was touched by this todo. `bash scripts/verify-protected-files.sh` exited 0 (see `16-docs.txt`).
