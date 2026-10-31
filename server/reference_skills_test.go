@@ -37,9 +37,9 @@ var referenceSkillAreas = []struct {
 const referenceSkillsExtraRecipeEnv = "FORGE_TEST_RECIPE_EXTRA"
 
 var (
-	referenceRecipeIDPattern    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	referenceGoalTypeValues     = map[string]bool{"recon": true, "exploit": true, "post": true}
-	referenceAssetTypeValues    = map[string]bool{"web": true, "host": true, "network": true, "domain": true}
+	referenceRecipeIDPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	referenceGoalTypeValues  = map[string]bool{"recon": true, "exploit": true, "post": true}
+	referenceAssetTypeValues = map[string]bool{"web": true, "host": true, "network": true, "domain": true}
 )
 
 type referenceRecipe struct {
