@@ -56,6 +56,9 @@ func (m *Manager) releaseTerminalTargets(taskID string, status string) {
 	}
 	failed := status == "failed" || status == "timeout"
 	for _, ref := range m.taskTargetRefs(task) {
+		// Release the campaign admission reservation for this target (no-op for
+		// tasks that were never campaign-admitted).
+		m.campaignReleaseTarget(ref.Target)
 		if err := m.pg.ReleaseTargetLease(ref.Target, ref.Kind, id, ""); err != nil {
 			log.Printf("[lease] task %d release %s %s: %v", id, ref.Kind, ref.Target, err)
 			continue

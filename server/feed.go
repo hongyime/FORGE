@@ -95,7 +95,7 @@ func (s *Server) feedLoop(ctx context.Context) {
 // feedTick runs one feed cycle behind the campaign and feed switches. Tests drive
 // it directly instead of waiting for the two-second ticker.
 func (s *Server) feedTick(path string) {
-	if !s.campaignEnabled() || !s.feedEnabled() {
+	if !s.campaignEnabled() || !s.feedEnabled() || !s.campaignHasCapacity() {
 		return
 	}
 	if s.processFeedOnce(path) == 0 {

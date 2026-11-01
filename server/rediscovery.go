@@ -77,7 +77,7 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if !s.campaignEnabled() {
+	if !s.campaignEnabled() || !s.campaignHasCapacity() {
 		return 0, nil
 	}
 	roots := s.rediscoveryRoots()
