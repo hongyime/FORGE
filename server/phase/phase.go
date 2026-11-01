@@ -285,10 +285,10 @@ func Prerequisites() map[Phase][]string {
 		PhaseScope:     {"ROE recorded"},
 		PhaseRecon:     {"scope done", "at least one target"},
 		PhaseEnumerate: {"recon produced a host"},
-		PhaseVuln:      {"enumeration produced a service"},
-		PhaseExploit:   {"vulnerability produced a candidate", "authorization recorded"},
-		PhasePost:      {"exploitation succeeded"},
-		PhaseReport:    {"at least one finding"},
+		PhaseVuln:      {"enumeration produced a service or a usable web target"},
+		PhaseExploit:   {"target authorization confirmed", "vuln candidate or web endpoint"},
+		PhasePost:      {"exploitation succeeded or a confirmed foothold"},
+		PhaseReport:    {"always proceeds; the report is generated even with zero findings"},
 	}
 }
 

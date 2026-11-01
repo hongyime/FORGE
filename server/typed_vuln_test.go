@@ -122,13 +122,28 @@ func TestTypedVulnSkipsWithoutCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run typed vuln without candidates: %v", err)
 	}
+	if len(evidence) != 1 || !strings.HasPrefix(evidence[0], "[vuln "+SkipEvidencePrefix) ||
+		!strings.Contains(evidence[0], GateReasonNoEnumeration) {
+		t.Fatalf("evidence = %v, want the gate skip for %q", evidence, GateReasonNoEnumeration)
+	}
+
+	// An enumerated service with no corpus candidate still reaches the runner and
+	// records the candidate-level skip.
+	seedTypedEnumReconFact(t, task, "22/tcp open ssh OpenSSH 8.9p1")
+	stubBannerCorpus(t, func(string, int) (corpusSearchResponse, error) {
+		return corpusSearchResponse{}, nil
+	})
+	evidence, err = s.runTypedVuln(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed vuln with no banner candidates: %v", err)
+	}
 	if len(evidence) != 1 || evidence[0] != typedVulnSkipEvidence {
 		t.Fatalf("evidence = %v, want %q", evidence, typedVulnSkipEvidence)
 	}
 	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)
 	}
-	t.Logf("vuln skip evidence=%v llm_calls=%d", evidence, s.engine.TotalLLMCalls(task.ID))
+	t.Logf("vuln skip evidence=%v candidates_skip=%q llm_calls=%d", evidence, typedVulnSkipEvidence, s.engine.TotalLLMCalls(task.ID))
 }
 
 func TestTypedVulnBlocksWhenPackMissing(t *testing.T) {

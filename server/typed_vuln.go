@@ -10,13 +10,13 @@ import (
 
 	"forge/agent/recipes"
 	"forge/db"
+	"forge/server/phase"
 )
 
 const (
-	typedVulnSkill        = "nuclei-recipes"
-	typedVulnRecipe       = "nuclei-exposure-pack"
-	typedVulnMaxPorts     = 16
-	typedVulnSkipEvidence = "no vulnerability candidates; vuln skipped"
+	typedVulnSkill    = "nuclei-recipes"
+	typedVulnRecipe   = "nuclei-exposure-pack"
+	typedVulnMaxPorts = 16
 )
 
 // typedVulnCandidate is one recorded service with the banner CVE templates the
@@ -42,6 +42,10 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 	taskID := typedReconTaskID(t)
 	if taskID <= 0 {
 		return nil, fmt.Errorf("typed vuln: invalid task id")
+	}
+	if proceed, reason := s.phaseGate(t, kind, phase.PhaseVuln); !proceed {
+		s.recordTypedVulnDecision(t, "skipped", 0, 0, reason)
+		return []string{phaseSkipEvidence(phase.PhaseVuln, reason)}, nil
 	}
 	facts, err := t.Store.ListByKind(db.KindFact, 500)
 	if err != nil {

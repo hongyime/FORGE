@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	typedPostSkipEvidence = "no foothold; post skipped"
 	typedPostCleanupSkill = "cleanup-recipes"
 	// typedPostMaxRecipesPerPack bounds one pack so a broad precondition set can
 	// never turn the deterministic post phase into an unbounded tool storm.
@@ -48,14 +47,13 @@ func (s *Server) runTypedPost(ctx context.Context, t *Task, kind string) ([]stri
 	if taskID <= 0 {
 		return nil, fmt.Errorf("typed post: invalid task id")
 	}
+	if proceed, reason := s.phaseGate(t, kind, phase.PhasePost); !proceed {
+		s.recordTypedPostDecision(t, "skipped", 0, 0, reason)
+		return []string{phaseSkipEvidence(phase.PhasePost, reason)}, nil
+	}
 	facts, err := t.Store.ListByKind(db.KindFact, 500)
 	if err != nil {
 		return nil, fmt.Errorf("typed post: read facts: %w", err)
-	}
-	foothold, _ := s.typedPostFoothold(taskID, t, facts)
-	if !foothold {
-		s.recordTypedPostDecision(t, "skipped", 0, 0, "no_foothold")
-		return []string{typedPostSkipEvidence}, nil
 	}
 	assets, err := s.engine.taskAssets(taskID)
 	if err != nil {
@@ -100,7 +98,7 @@ func (s *Server) typedPostFoothold(taskID int64, t *Task, facts []*db.Node) (boo
 					continue
 				}
 				for _, ev := range row.Evidence {
-					if strings.Contains(ev, "exploitation succeeded") {
+					if strings.Contains(ev, EvidenceExploitationSucceeded) {
 						return true, "exploit evidence"
 					}
 				}
@@ -144,16 +142,16 @@ func typedPostPayloadFoothold(n *db.Node) bool {
 func typedPostProducesFoothold(value any) bool {
 	switch v := value.(type) {
 	case string:
-		return strings.EqualFold(strings.TrimSpace(v), "foothold")
+		return strings.EqualFold(strings.TrimSpace(v), EvidenceFoothold)
 	case []string:
 		for _, item := range v {
-			if strings.EqualFold(strings.TrimSpace(item), "foothold") {
+			if strings.EqualFold(strings.TrimSpace(item), EvidenceFoothold) {
 				return true
 			}
 		}
 	case []any:
 		for _, item := range v {
-			if s, ok := item.(string); ok && strings.EqualFold(strings.TrimSpace(s), "foothold") {
+			if s, ok := item.(string); ok && strings.EqualFold(strings.TrimSpace(s), EvidenceFoothold) {
 				return true
 			}
 		}
@@ -169,7 +167,7 @@ func (s *Server) typedPostStateSet(taskID int64, facts []*db.Node, foothold bool
 	sat := map[string]bool{}
 	if s.m != nil && s.m.PG() != nil {
 		if ok, err := s.m.PG().HasApproval(taskID, db.ApprovalTargetAuthorization); err == nil && ok {
-			sat["target-authorization-confirmed"] = true
+			sat[EvidenceTargetAuthorizationConfirmed] = true
 		}
 	}
 	if foothold {

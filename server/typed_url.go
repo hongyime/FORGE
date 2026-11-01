@@ -10,6 +10,7 @@ import (
 
 	"forge/agent/recipes"
 	"forge/db"
+	"forge/server/phase"
 )
 
 const (
@@ -197,10 +198,14 @@ func (s *Server) runTypedURLVuln(ctx context.Context, t *Task) ([]string, error)
 		return nil, err
 	}
 	taskID := typedReconTaskID(t)
+	if proceed, reason := s.phaseGate(t, "url", phase.PhaseVuln); !proceed {
+		s.recordTypedURLDecision(t, "vuln", "typed-url-vuln", "skipped", 0, nil)
+		return []string{phaseSkipEvidence(phase.PhaseVuln, reason)}, nil
+	}
 	target, ok := typedURLTargetFor(t.Goal)
 	if !ok {
 		s.recordTypedURLDecision(t, "vuln", "typed-url-vuln", "skipped", 0, nil)
-		return []string{typedVulnSkipEvidence}, nil
+		return []string{phaseSkipEvidence(phase.PhaseVuln, GateReasonNoWebTarget)}, nil
 	}
 	set, err := s.engine.recipeSet(typedVulnSkill)
 	if err != nil {

@@ -1,6 +1,7 @@
 package phase
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -196,6 +197,32 @@ func TestPrerequisitesCoverEveryPhase(t *testing.T) {
 	for p := PhaseScope; p <= PhaseReport; p++ {
 		if len(prereqs[p]) == 0 {
 			t.Fatalf("phase %s has no documented prerequisite", p)
+		}
+	}
+}
+
+func TestPrerequisitesMatchEnforcedGates(t *testing.T) {
+	prereq := Prerequisites()
+	for p := PhaseScope; p <= PhaseReport; p++ {
+		if len(prereq[p]) == 0 {
+			t.Fatalf("phase %s has no documented prerequisite", p)
+		}
+	}
+	joined := func(p Phase) string { return strings.Join(prereq[p], " ") }
+	for _, tc := range []struct {
+		phase Phase
+		want  []string
+	}{
+		{PhaseVuln, []string{"enumeration", "service", "web"}},
+		{PhaseExploit, []string{"authorization", "candidate", "endpoint"}},
+		{PhasePost, []string{"exploitation succeeded", "foothold"}},
+		{PhaseReport, []string{"always proceeds", "zero findings"}},
+	} {
+		text := joined(tc.phase)
+		for _, want := range tc.want {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s prerequisite %q missing %q", tc.phase, text, want)
+			}
 		}
 	}
 }

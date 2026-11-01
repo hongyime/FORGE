@@ -55,7 +55,7 @@ func (s *Server) recordTargetAuthorization(t *Task) ([]string, error) {
 		}
 		s.recordTargetAuthorizationDecision(t, taskID)
 	}
-	return []string{"roe recorded", "target-authorization-confirmed"}, nil
+	return []string{"roe recorded", EvidenceTargetAuthorizationConfirmed}, nil
 }
 
 func (s *Server) recordTargetAuthorizationDecision(t *Task, taskID int64) {
