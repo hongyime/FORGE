@@ -113,6 +113,59 @@ ls skills/*-recipes/recipes/*.yaml
 
 The hunt loop feeds each round's findings back to the next round's planner and deduplicates by finding: the same finding is injected only once, and repeats are not injected again. Credential facts enter the planner context, the exploration graph, and the activity log only in masked form; raw values are never leaked.
 
+## Seven-phase deterministic ladder
+
+A literal target goal (`ip`, `domain` or `url`) takes the persisted phase ladder
+(`typedLadderRunner` in `server/typed_goal.go`) instead of the free-text planner
+path. Every phase runs real deterministic work and records `decision_source=recipe`
+with `llm_calls=0`; gates that cannot be met return skip evidence and the autopilot
+advances rather than blocking.
+
+| Phase | Runner | Deterministic work |
+| --- | --- | --- |
+| scope | `scopeRunner` | records ROE and target authorization |
+| recon | `runTypedRecon` / `runTypedURLRecon` | `recon-recipes` (ip/domain) or `web-discovery-recipes` fingerprint (url) |
+| enumerate | `runTypedEnumerate` / `runTypedURLEnumerate` | `service-enum-recipes`, web fingerprint, bounded ffuf/well-known |
+| vuln | `runTypedVuln` / `runTypedURLVuln` | `nuclei-recipes` exposure pack on banner/web candidates |
+| exploit | `runTypedExploit` | `web-attack-recipes` and `service-attack-recipes` with `needs_llm` handoff |
+| post | `runTypedPost` | persistence, privesc, lateral-ad, credential and exfil packs; cleanup only on termination |
+| report | `runTypedReport` | `report.Generate` → `RenderMarkdown` / `RenderHTML`, artifact under `data/tasks/<id>/` |
+
+After the ladder the handoff intent is queued, but when no planner is available
+(no profile, exhausted `llm_budget_per_task`, or the resolver reports no runnable
+provider) `markTypedLadderTerminal` records `llm unavailable; deterministic report
+is final` and closes the task `done` — the deterministic report is still produced.
+A planner that fails later also terminates the task with
+`planner failed: <err>; deterministic report is final`.
+
+## Campaign loop
+
+The campaign loops grow the engagement from the operator's target list without
+per-target approval, behind one kill switch (`campaignEnabled`, `campaign_enabled` /
+`FORGE_CAMPAIGN_ENABLED`):
+
+- **Feed intake** (`processFeedOnce` / `feedTick`) admits each target through the
+  campaign scheduler before creating a task; rejected/over-cap lines stay queued.
+- **Re-discovery** (`rediscoveryTick`) re-runs deterministic DNS recipes over
+  completed-task roots with a persisted cooldown cursor and the dead-letter gate.
+- **Threat-intel sources** (`server/feedsources`, `ingestRSS`,
+  `ingestUrlscan`, `ingestNucleiTemplates`, `ingestThreatIntelRecords`): NVD, KEV,
+  EPSS, RSS, urlscan and nuclei-template metadata are stored as context, never
+  live targets except a urlscan host promoted through an asset link.
+- **Cloud discovery** (`cloudDiscoveryTick`) adds a confirmed cloud account as a
+  `cloud_ref` target with provenance.
+- **Mega-domain rule** (`megaDomainDecide`) skips only old+large roots (or the
+  never-start list); unknown signals fail open.
+- **Admission budget** (`campaignAdmitTarget`, `campaignFanoutSlots`) caps active
+  targets and worker slots; the start path delays each start with uniform jitter
+  (`campaignTiming`) and a burst pause, with the provider breaker able to override
+  the delay via `Retry-After`.
+- **Egress gate** (`egressGateCheck`) runs before campaign admission; see
+  [`docs/egress-nordvpn.md`](docs/egress-nordvpn.md).
+
+`killCampaign` flips the durable switch off and records `kind=campaign_kill`; the
+feed, re-discovery and cloud loops consult the switch each cycle.
+
 ## HTTP realism and canary discipline
 
 OPSEC defaults are always on. Nothing here needs an enable flag; the `behavior` thresholds remain the only tunable part of human emulation.

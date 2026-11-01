@@ -95,7 +95,35 @@ Audit is deliberately separate from approval: the operator can reconstruct who
 or what added a target or minted a goal, without any confirmation step having
 stood between the discovery and its use.
 
-## 5. Where to look
+## 5. Campaign loop (autonomy surface)
+
+The target list is now fed by a closed autonomous loop, not only by worker
+discovery:
+
+- `server/feed.go` (`processFeedOnce`, `feedTick`, `enqueueDiscoveredTargets`)
+  admits feed targets through `Manager.campaignAdmitTarget`, creates tasks with
+  `intake`, and schedules their start through `scheduleCampaignStart`.
+- `server/rediscovery.go` (`rediscoveryTick`) re-runs the deterministic DNS
+  recipes over completed-task roots, with a `scheduler_state` cursor and the
+  `Manager.shouldSkipRoot` dead-letter gate.
+- `server/feedsources` + `server/feedsource_sink.go` ingest NVD/KEV/EPSS;
+  `server/discovery_sources.go` adds RSS, urlscan and local nuclei-template
+  metadata. Threat-intel records are stored in `autopilot_events.details_json`
+  with hashed keys and never become targets; a urlscan host is promoted only via
+  `feedAssetLinked`.
+- `server/cloud_discovery.go` adds evidence-confirmed cloud accounts.
+- `server/megadomain.go` skips only old+large roots or the never-start list.
+- `server/campaign_scheduler.go`, `campaign_timing.go` and
+  `provider_breaker.go` provide the admission budget, jitter/burst policy and
+  `Retry-After` breaker; `server/egress_gate.go` verifies egress before admission.
+- `campaignEnabled` / `killCampaign` in `server/campaign.go` are the single kill
+  switch; `autopilot_events.details_json` records feed-class, campaign telemetry
+  and discovery metrics with hashed target/provider keys.
+
+No per-target approval was introduced: these loops only extend the auditable
+target record, and running tasks finish when the switch is turned off.
+
+## 6. Where to look
 
 - `db/schema.sql` — exploration node kinds/states, edges, activity, target leases.
 - `server/engine.go` — planner/worker blackboard loop and graph-change wake.
