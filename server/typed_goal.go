@@ -113,13 +113,22 @@ func (r typedLadderRunner) RunPhase(ctx context.Context, taskID int64, p phase.P
 		if r.kind == "ip" || r.kind == "domain" {
 			return r.s.runTypedRecon(ctx, r.t, r.kind)
 		}
+		if r.kind == "url" {
+			return r.s.runTypedURLRecon(ctx, r.t)
+		}
 	case phase.PhaseEnumerate:
 		if r.kind == "ip" || r.kind == "domain" {
 			return r.s.runTypedEnumerate(ctx, r.t, r.kind)
 		}
+		if r.kind == "url" {
+			return r.s.runTypedURLEnumerate(ctx, r.t)
+		}
 	case phase.PhaseVuln:
 		if r.kind == "ip" || r.kind == "domain" {
 			return r.s.runTypedVuln(ctx, r.t, r.kind)
+		}
+		if r.kind == "url" {
+			return r.s.runTypedURLVuln(ctx, r.t)
 		}
 	case phase.PhaseExploit:
 		return r.s.runTypedExploit(ctx, r.t, r.kind)
