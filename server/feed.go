@@ -98,6 +98,9 @@ func (s *Server) feedTick(path string) {
 	if !s.campaignEnabled() || !s.feedEnabled() || !s.campaignHasCapacity() {
 		return
 	}
+	if !s.campaignAdmitStart() {
+		return
+	}
 	if s.processFeedOnce(path) == 0 {
 		s.seedTargetFeed(path)
 	}

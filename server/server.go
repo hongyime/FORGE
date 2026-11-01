@@ -145,6 +145,9 @@ type Server struct {
 	cloudDiscoveryProbeFn func(context.Context, int64, string) (cloudProbeResult, error)
 	// megaDomainSignalFn overrides the age/surface signal source in tests.
 	megaDomainSignalFn megaDomainSignals
+	// campaignTiming holds the 24/7 start jitter + burst state; nil creates the
+	// default on first use.
+	campaignTiming *campaignTiming
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key

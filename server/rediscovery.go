@@ -80,6 +80,9 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if !s.campaignEnabled() || !s.campaignHasCapacity() {
 		return 0, nil
 	}
+	if !s.campaignAdmitStart() {
+		return 0, nil
+	}
 	roots := s.rediscoveryRoots()
 	if len(roots) == 0 {
 		return 0, nil
