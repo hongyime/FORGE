@@ -1,0 +1,37 @@
+id: authz-differential
+match:
+  goal_type: [exploit]
+  asset_type: [endpoint, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Multi-identity authorization differential for authorized {url}: replays one recorded safe request (GET/HEAD/OPTIONS only) once per credential identity through authz_diff and records a candidate finding when status, body length, sha256 or JSON keys differ. Never replays POST/PUT/DELETE/PATCH; at most 20 requests per invocation. Cookie/authorization values stay in the identity headers and are never written to facts. A planner handoff follows for the final verdict."
+vars: [identity_a_authorization, identity_b_authorization]
+noise: 2
+entry: low-priv-creds
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: authz_diff
+    params:
+      url: "{url}"
+      method: "GET"
+      identity_a:
+        label: "identity-a"
+        headers:
+          Authorization: "{identity_a_authorization}"
+      identity_b:
+        label: "identity-b"
+        headers:
+          Authorization: "{identity_b_authorization}"
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the authorization differential for {url}: decide whether the two identities saw different tenant data and whether the difference is an exploitable access-control failure.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

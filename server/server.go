@@ -425,6 +425,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedEgressProbeTool(); err != nil { // ticket 26 egress reachability probe (worker-bound)
 			log.Printf("[egress-probe] seed: %v", err)
 		}
+		if err := s.seedAuthzDiffTool(); err != nil { // multi-identity authorization differential (worker-bound)
+			log.Printf("[authz-diff] seed: %v", err)
+		}
 		if err := s.seedSiteInspectTools(); err != nil { // todo 37 站点巡检(默认绑定 worker)
 			log.Printf("[site-inspect] seed: %v", err)
 		}

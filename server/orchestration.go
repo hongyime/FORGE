@@ -51,6 +51,7 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools = append(tools, cloudReconTools()...)       // cloud range map / DNS conventions / bucket probe / code leaks (worker-bound)
 	tools = append(tools, connectorTools()...)        // passive OSINT connectors, rate-gated + cached (worker-bound)
 	tools = append(tools, s.bannerCVETools()...)      // banner→corpus→nuclei candidates + confirmed-only persistence (worker-bound)
+	tools = append(tools, s.authzDiffTools()...)      // multi-identity authorization differential (worker-bound)
 	tools = append(tools, s.sshBruteTool())           // credentialed SSH spray, argv-only (worker-bound)
 	tools = append(tools, cloudCapabilityTools(s)...) // cloud capability maps (AWS CloudFox/AWSPEAS, GCP CloudFox/GCPPEAS; worker-bound)
 	custom, err := s.customTools()
