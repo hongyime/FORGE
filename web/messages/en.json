@@ -2695,6 +2695,10 @@
       "desc": "When on (default), FORGE tops up the target queue on boot from the engagement snapshot and the references corpus, and discovered targets extend the engagement automatically.<br></br>Turn it off to freeze the target list — no new targets are taken in and the current queue stops draining. Applies on the next feed cycle; no restart needed.",
       "label": "Automatic target intake"
     },
+    "campaign": {
+      "label": "Campaign kill switch",
+      "hint": "When on (default), campaign loops admit new targets and tasks. Turn it off to stop new admission immediately; running tasks finish first."
+    },
     "constraints": {
       "title": "Behavior Constraint Injection",
       "desc": "When on, each task's <b>behavior constraints</b> (the allow/deny items managed under “Behavior Constraints” in the task overview) are appended to that agent's system prompt to limit the exploration scope (e.g., “Test the current port only”, “No brute forcing”).<br></br>You can control injection separately for the <b>planner</b> and the <b>worker</b>; both default to on. Changes apply immediately (read on the next round) with no need to regenerate the agents. When off, that agent no longer sees the constraints.",

@@ -3578,6 +3578,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"output_language":          outputLang, // 사용자 대면 출력 언어(en/ko/zh/es/ja)
 		"traffic_capture":          s.m.TrafficEnabled(),
 		"feed_enabled":             s.feedEnabled(),
+		"campaign_enabled":         s.campaignEnabled(),
 		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
@@ -3651,7 +3652,8 @@ func (s *Server) pgDetectPython(w http.ResponseWriter, r *http.Request) {
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
-		FeedEnabled         *bool `json:"feed_enabled"` // 自动目标 feed 总开关(默认开)；关闭后不再自动吸收/派发目标
+		FeedEnabled         *bool `json:"feed_enabled"`     // 自动目标 feed 总开关(默认开)；关闭后不再自动吸收/派发目标
+		CampaignEnabled     *bool `json:"campaign_enabled"` // 自动 campaign 准入总开关(默认开)；关闭即杀死新准入，运行中任务继续
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
@@ -3851,6 +3853,17 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.FeedEnabled != nil {
 		if err := s.m.pg.SetBool(settingFeedEnabled, *req.FeedEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.CampaignEnabled != nil {
+		if *req.CampaignEnabled {
+			if err := s.m.pg.SetBool(settingCampaignEnabled, true); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			}
+		} else if err := s.killCampaign("settings toggle"); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

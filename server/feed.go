@@ -87,13 +87,19 @@ func (s *Server) feedLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if !s.feedEnabled() {
-				continue
-			}
-			if s.processFeedOnce(path) == 0 {
-				s.seedTargetFeed(path)
-			}
+			s.feedTick(path)
 		}
+	}
+}
+
+// feedTick runs one feed cycle behind the campaign and feed switches. Tests drive
+// it directly instead of waiting for the two-second ticker.
+func (s *Server) feedTick(path string) {
+	if !s.campaignEnabled() || !s.feedEnabled() {
+		return
+	}
+	if s.processFeedOnce(path) == 0 {
+		s.seedTargetFeed(path)
 	}
 }
 
@@ -229,7 +235,7 @@ func writeProcessedLog(dir string, at time.Time, entries []feedProcessed) error 
 // enqueueDiscoveredTargets writes newly discovered targets into the feed,
 // clamped to the per-cycle cap and deduped through target_leases.
 func (s *Server) enqueueDiscoveredTargets(targets []string, kind string) {
-	if !s.feedEnabled() {
+	if !s.campaignEnabled() || !s.feedEnabled() {
 		return
 	}
 	limit := feedMaxPerCycle()
@@ -325,7 +331,7 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 // task extends the engagement (owner-accepted runaway scope, bounded per target by
 // the lease table).
 func (m *Manager) enqueueDiscoveredTarget(taskID int64, kind, target string) {
-	if m == nil || m.pg == nil {
+	if m == nil || m.pg == nil || !campaignEnabled(m.pg) {
 		return
 	}
 	if feedSafeMode() {
@@ -407,7 +413,7 @@ func feedSeedSources() []string {
 // so a large snapshot is placed into the same targets.txt queue gradually instead
 // of creating thousands of tasks in one intake.
 func (s *Server) seedTargetFeed(feedPath string) {
-	if !s.feedEnabled() {
+	if !s.campaignEnabled() || !s.feedEnabled() {
 		return
 	}
 	sources := feedSeedSources()

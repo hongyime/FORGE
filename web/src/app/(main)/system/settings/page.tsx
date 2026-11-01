@@ -25,6 +25,7 @@ export default function SystemSettingsPage() {
   };
   const [trafficCapture, setTrafficCapture] = React.useState(false);
   const [feedEnabled, setFeedEnabled] = React.useState(true);
+  const [campaignEnabled, setCampaignEnabled] = React.useState(true);
   const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(false);
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
@@ -56,6 +57,7 @@ export default function SystemSettingsPage() {
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
     setFeedEnabled(s.feed_enabled !== false);
+    setCampaignEnabled(s.campaign_enabled !== false);
     setAgentTrafficBinding(!!s.agent_traffic_binding);
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
@@ -130,6 +132,14 @@ export default function SystemSettingsPage() {
       .setSettings({ feed_enabled: v })
       .then(apply)
       .catch(() => setFeedEnabled(!v)); // revert on failure
+  };
+
+  const toggleCampaign = (v: boolean) => {
+    setCampaignEnabled(v); // optimistic
+    api
+      .setSettings({ campaign_enabled: v })
+      .then(apply)
+      .catch(() => setCampaignEnabled(!v)); // revert on failure
   };
 
   const toggleInjectPlanner = (v: boolean) => {
@@ -371,6 +381,21 @@ export default function SystemSettingsPage() {
               {feedEnabled ? t("onSuffix") : t("offSuffix")}
             </Label>
             <Switch id="feed-enabled" checked={feedEnabled} disabled={!loaded} onCheckedChange={toggleFeed} />
+          </CardContent>
+          <CardContent className="flex items-center justify-between gap-4 border-t pt-4">
+            <div>
+              <Label htmlFor="campaign-enabled" className="font-normal text-muted-foreground text-sm">
+                {t("campaign.label")}
+                {campaignEnabled ? t("onSuffix") : t("offSuffix")}
+              </Label>
+              <p className="mt-1 text-muted-foreground text-xs">{t("campaign.hint")}</p>
+            </div>
+            <Switch
+              id="campaign-enabled"
+              checked={campaignEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleCampaign}
+            />
           </CardContent>
         </Card>
 
