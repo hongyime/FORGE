@@ -25,10 +25,14 @@ func (d *DB) ClaimTargetLease(target, kind string) (bool, error) {
 	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
 		return false, fmt.Errorf("target lease: target and kind are required")
 	}
+	// A released (done/failed) lease may be claimed again; only an active claim
+	// blocks a second caller.
 	res, err := d.Exec(`
 INSERT INTO target_leases(target, kind, state)
 VALUES ($1, $2, 'claimed')
-ON CONFLICT (target, kind) DO NOTHING`, target, kind)
+ON CONFLICT (target, kind) DO UPDATE
+SET state = 'claimed', task_id = NULL, last_error = '', updated_at = now()
+WHERE target_leases.state <> 'claimed'`, target, kind)
 	if err != nil {
 		return false, fmt.Errorf("target lease claim: %w", err)
 	}
@@ -53,10 +57,12 @@ func (d *DB) ReleaseTargetLease(target, kind string, taskID int64, errMsg string
 	if taskID > 0 {
 		task = taskID
 	}
+	// Releasing is idempotent: only an active claim is closed, so a repeated
+	// release does not inflate attempts or flip a completed lease to failed.
 	_, err := d.Exec(`
 UPDATE target_leases
 SET state = $1, task_id = $2, last_error = $3, attempts = attempts + 1, updated_at = now()
-WHERE target = $4 AND kind = $5`, state, task, errMsg, target, kind)
+WHERE target = $4 AND kind = $5 AND state = 'claimed'`, state, task, errMsg, target, kind)
 	if err != nil {
 		return fmt.Errorf("target lease release: %w", err)
 	}
