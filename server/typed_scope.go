@@ -22,10 +22,7 @@ type scopeRunner struct {
 	kind string
 }
 
-func (r scopeRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) ([]string, error) {
-	if p != phase.PhaseScope {
-		return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
-	}
+func (r scopeRunner) RunPhase(ctx context.Context, _ int64, _ phase.Phase) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

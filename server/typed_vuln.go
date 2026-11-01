@@ -36,9 +36,6 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if kind != "ip" && kind != "domain" {
-		return []string{fmt.Sprintf("vuln phase reached (%s goal)", kind)}, nil
-	}
 	taskID := typedReconTaskID(t)
 	if taskID <= 0 {
 		return nil, fmt.Errorf("typed vuln: invalid task id")

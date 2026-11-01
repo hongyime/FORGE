@@ -21,8 +21,8 @@ import (
 // or url) rather than free-text prose. Typed goals take the deterministic phase
 // ladder; everything else keeps the existing LLM planner flow.
 //
-// todo 25 must call this from intake so an intake target's goal becomes the typed
-// literal; until then only tasks created with a literal goal take this path.
+// Intake already stores an intake target as the typed literal goal, so both
+// intake-created and literal-goal tasks take this deterministic path.
 func classifyTypedGoal(goal string) (string, bool) {
 	g := strings.TrimSpace(goal)
 	if g == "" || strings.ContainsAny(g, " \t\r\n") {
@@ -73,28 +73,11 @@ func isBareDomain(value string) bool {
 	return false
 }
 
-// typedPhaseRunner is the fallback deterministic, LLM-free ladder step. Recon
-// uses typedReconRunner; the remaining phases only record that they were reached
-// until their recipe work lands.
-//
-// shortcut: evidence-only phase runner outside recon; it never calls an LLM.
-type typedPhaseRunner struct{ kind string }
-
-func (r typedPhaseRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) ([]string, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
-}
-
 func (s *Server) typedGoalRunner(t *Task, kind string) autopilot.Runner {
 	if s.phaseRunnerFn != nil {
 		return s.phaseRunnerFn(t, kind)
 	}
-	if t != nil && s.engine != nil {
-		return typedLadderRunner{s: s, t: t, kind: kind}
-	}
-	return typedPhaseRunner{kind: kind}
+	return typedLadderRunner{s: s, t: t, kind: kind}
 }
 
 // typedLadderRunner dispatches a typed goal's phases to the deterministic phase
@@ -138,7 +121,7 @@ func (r typedLadderRunner) RunPhase(ctx context.Context, taskID int64, p phase.P
 	case phase.PhaseReport:
 		return r.s.runTypedReport(ctx, r.t, r.kind)
 	}
-	return typedPhaseRunner{kind: r.kind}.RunPhase(ctx, taskID, p)
+	return nil, fmt.Errorf("typed ladder: unsupported phase %s", p)
 }
 
 // blockTypedPhase marks the task's current phase blocked with reason. The

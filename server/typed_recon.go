@@ -27,16 +27,13 @@ type typedReconRunner struct {
 }
 
 func (r typedReconRunner) RunPhase(ctx context.Context, _ int64, p phase.Phase) ([]string, error) {
-	if r.kind != "ip" && r.kind != "domain" {
-		return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
-	}
 	switch p {
 	case phase.PhaseRecon:
 		return r.s.runTypedRecon(ctx, r.t, r.kind)
 	case phase.PhaseEnumerate:
 		return r.s.runTypedEnumerate(ctx, r.t, r.kind)
 	default:
-		return []string{fmt.Sprintf("%s phase reached (%s goal)", p, r.kind)}, nil
+		return nil, fmt.Errorf("typed recon: unsupported phase %s", p)
 	}
 }
 
