@@ -3687,8 +3687,8 @@ func (s *Server) pgDetectPython(w http.ResponseWriter, r *http.Request) {
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
-		FeedEnabled         *bool `json:"feed_enabled"`     // 自动目标 feed 总开关(默认开)；关闭后不再自动吸收/派发目标
-		CampaignEnabled     *bool `json:"campaign_enabled"` // 自动 campaign 准入总开关(默认开)；关闭即杀死新准入，运行中任务继续
+		FeedEnabled         *bool `json:"feed_enabled"`     // automatic target-feed master switch (default on)
+		CampaignEnabled     *bool `json:"campaign_enabled"` // automatic campaign admission switch (default on)
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey

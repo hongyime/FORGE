@@ -978,9 +978,9 @@ export interface TrafficHost {
 // ---- App settings (runtime toggles) ----
 export interface Settings {
   traffic_capture: boolean;
-  // 自动目标 feed 总开关(默认开)。关闭后不再从快照/参考语料补目标，也不吸收发现的目标。
+  // Automatic target-feed master switch (default on).
   feed_enabled: boolean;
-  // 自动 campaign 准入总开关(默认开)。关闭即杀死新准入，运行中的任务继续。
+  // Automatic campaign admission switch (default on).
   campaign_enabled: boolean;
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
   llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用

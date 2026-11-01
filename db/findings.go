@@ -24,7 +24,7 @@ type DBFinding struct {
 	TaskID    *int64
 	NodeID    *int64
 	VulnClass string
-	Name      string // 漏洞名称(可读标题);为空时前端回退展示 VulnClass
+	Name      string // finding title; empty falls back to VulnClass in the UI
 	Severity  string
 	Summary   string
 	Evidence  string
