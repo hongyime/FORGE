@@ -12,12 +12,15 @@ func TestFeedSourcesLoopRunsAllSourcesWhenEnabled(t *testing.T) {
 	var calls []string
 	s := &Server{}
 	s.feedSourceRunnersOverride = []feedSourceRunner{
-		{Name: "one", Run: func(context.Context, int64) error { calls = append(calls, "one"); return nil }},
-		{Name: "two", Run: func(context.Context, int64) error {
+		{Name: "one", Run: func(context.Context, int64) (int, int, int, error) { calls = append(calls, "one"); return 0, 0, 0, nil }},
+		{Name: "two", Run: func(context.Context, int64) (int, int, int, error) {
 			calls = append(calls, "two")
-			return errors.New("source two failed")
+			return 0, 0, 0, errors.New("source two failed")
 		}},
-		{Name: "three", Run: func(context.Context, int64) error { calls = append(calls, "three"); return nil }},
+		{Name: "three", Run: func(context.Context, int64) (int, int, int, error) {
+			calls = append(calls, "three")
+			return 0, 0, 0, nil
+		}},
 	}
 
 	n := s.feedSourcesTick(context.Background())
@@ -35,8 +38,8 @@ func TestFeedSourcesLoopSkipsWhenCampaignDisabled(t *testing.T) {
 	called := 0
 	s := &Server{}
 	s.feedSourceRunnersOverride = []feedSourceRunner{
-		{Name: "one", Run: func(context.Context, int64) error { called++; return nil }},
-		{Name: "two", Run: func(context.Context, int64) error { called++; return nil }},
+		{Name: "one", Run: func(context.Context, int64) (int, int, int, error) { called++; return 0, 0, 0, nil }},
+		{Name: "two", Run: func(context.Context, int64) (int, int, int, error) { called++; return 0, 0, 0, nil }},
 	}
 	if n := s.feedSourcesTick(context.Background()); n != 0 {
 		t.Fatalf("runners = %d, want 0 while the campaign is off", n)

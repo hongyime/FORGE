@@ -69,10 +69,10 @@ func (m *Manager) recordDiscoveryCounters(taskID int64, source string, candidate
 
 // DiscoveryMetrics is the feed-to-engagement conversion over the window.
 type DiscoveryMetrics struct {
-	WindowDays int
-	Candidates int
-	Engaged    int
-	Conversion float64
+	WindowDays int     `json:"window_days"`
+	Candidates int     `json:"candidates"`
+	Engaged    int     `json:"engaged"`
+	Conversion float64 `json:"conversion"`
 }
 
 // discoveryMetricsForKind computes the conversion metric from the existing

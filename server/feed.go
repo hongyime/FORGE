@@ -173,6 +173,9 @@ func (s *Server) processFeedOnce(path string) int {
 				Class: feedClassAssetInventory, Source: "feed", Status: "dropped",
 				Reason: "mega_domain:" + decision.Reason,
 			})
+			if s.m != nil {
+				_ = s.m.recordDiscoveryMetric(0, "feed", trimmed, "dropped")
+			}
 			continue
 		}
 		if ok, _ := s.m.campaignAdmitTarget(trimmed, workers); !ok {
@@ -210,6 +213,9 @@ func (s *Server) processFeedOnce(path string) int {
 				s.recordFeedClassEvent(0, target, feedClassEvent{
 					Class: feedClassThreatIntel, Source: "feed", Status: "dropped", Reason: "threat_intel_url",
 				})
+				if s.m != nil {
+					_ = s.m.recordDiscoveryMetric(0, "feed", target, "dropped")
+				}
 			}
 			_ = logFile.Close()
 		}
@@ -249,6 +255,7 @@ func (s *Server) processFeedOnce(path string) int {
 		if t.Status == "rejected" || t.Status == "error" || t.Status == "duplicate" {
 			rejected++
 			s.m.campaignReleaseTarget(t.Target)
+			_ = s.m.recordDiscoveryMetric(0, "feed", t.Target, "dropped")
 		}
 	}
 	for _, target := range selected {
@@ -289,6 +296,7 @@ func (s *Server) processFeedOnce(path string) int {
 		if !ok || task == nil {
 			continue
 		}
+		_ = s.m.recordDiscoveryMetric(taskID, "feed", target, "promoted")
 		snapshot := admissions[target]
 		kind := result.Kind
 		seedText := fmt.Sprintf("Intake target %s (%s): %s %s", result.Target, kind, defaultIntakeGoal, defaultIntakeGoal)

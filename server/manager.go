@@ -235,6 +235,11 @@ type Manager struct {
 	mu          sync.RWMutex
 	tasks       map[string]*Task
 	active      string
+	// terminalHooks run once per task on its first terminal transition. Server
+	// installs the typed-ladder cleanup hook; hooks never run while holding a
+	// manager lock.
+	hooksMu       sync.Mutex
+	terminalHooks []func(id int64, status string)
 	// adoptStarter launches the engine for a task claimed from the distributed
 	// queue. The Engine lives on Server, so Server installs this at construction.
 	adoptStarter func(*Task, string)
@@ -1487,16 +1492,46 @@ WHERE owner=$1 AND status NOT IN ('done','failed','timeout')`, token)
 	return err
 }
 
+// AddTerminalHook registers a callback that runs once per task, on the first
+// terminal status transition. A hook must return quickly; long work belongs in
+// a goroutine.
+func (m *Manager) AddTerminalHook(hook func(id int64, status string)) {
+	if m == nil || hook == nil {
+		return
+	}
+	m.hooksMu.Lock()
+	m.terminalHooks = append(m.terminalHooks, hook)
+	m.hooksMu.Unlock()
+}
+
+func (m *Manager) fireTerminalHooks(id int64, status string) {
+	if m == nil {
+		return
+	}
+	m.hooksMu.Lock()
+	hooks := append([]func(int64, string){}, m.terminalHooks...)
+	m.hooksMu.Unlock()
+	for _, hook := range hooks {
+		hook(id, status)
+	}
+}
+
 // SetTaskStatusGuarded sets a TERMINAL status only if the task isn't already terminal
 // (resolves the completed↔timeout race — first terminal writer wins). Reflects the
 // won status on the live handle. won=false means another terminal already stuck.
 func (m *Manager) SetTaskStatusGuarded(id, status string) (won bool, err error) {
-	m.taskStateMu.Lock()
-	defer m.taskStateMu.Unlock()
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return false, err
 	}
+	m.taskStateMu.Lock()
+	fire := false
+	defer func() {
+		m.taskStateMu.Unlock()
+		if fire {
+			m.fireTerminalHooks(n, status)
+		}
+	}()
 	won, err = m.pg.SetTerminalStatusGuarded(n, status)
 	if err != nil || !won {
 		return won, err
@@ -1512,17 +1547,32 @@ func (m *Manager) SetTaskStatusGuarded(id, status string) (won bool, err error) 
 	}
 	m.mu.Unlock()
 	m.releaseTerminalTargets(id, status)
+	fire = true
 	return true, nil
 }
 
 // SetTaskStatus persists a task's lifecycle status (e.g. "done") and reflects it
 // on the in-memory handle so the derived DTO status shows it without a reload.
 func (m *Manager) SetTaskStatus(id, status string) error {
-	m.taskStateMu.Lock()
-	defer m.taskStateMu.Unlock()
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return err
+	}
+	terminal := pgdb.IsTerminal(status)
+	m.taskStateMu.Lock()
+	fire := false
+	defer func() {
+		m.taskStateMu.Unlock()
+		if fire {
+			m.fireTerminalHooks(n, status)
+		}
+	}()
+	won := false
+	if terminal {
+		var prev string
+		if err := m.pg.QueryRow(`SELECT status FROM tasks WHERE id=$1`, n).Scan(&prev); err == nil {
+			won = !pgdb.IsTerminal(prev)
+		}
 	}
 	if err := m.pg.SetStatus(n, status); err != nil {
 		return err
@@ -1543,8 +1593,9 @@ func (m *Manager) SetTaskStatus(id, status string) error {
 		})
 	}
 	m.mu.Unlock()
-	if pgdb.IsTerminal(status) {
+	if terminal {
 		m.releaseTerminalTargets(id, status)
+		fire = won
 	}
 	return nil
 }

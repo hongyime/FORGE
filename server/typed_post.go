@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"forge/agent/recipes"
 	"forge/config"
@@ -18,6 +21,8 @@ const (
 	// typedPostMaxRecipesPerPack bounds one pack so a broad precondition set can
 	// never turn the deterministic post phase into an unbounded tool storm.
 	typedPostMaxRecipesPerPack = 8
+	// typedCleanupTimeout bounds the asynchronous terminal cleanup pass.
+	typedCleanupTimeout = 90 * time.Second
 )
 
 // typedPostPacks is the deterministic post-exploitation order. Cleanup is not
@@ -86,6 +91,69 @@ func (s *Server) runTypedPostCleanup(ctx context.Context, t *Task, kind string) 
 	sat := s.typedPostStateSet(taskID, facts, true)
 	sat["cleanup-pending"] = true
 	return s.runTypedPostPacks(ctx, t, taskID, []string{typedPostCleanupSkill}, typedPostVars(t, kind, assets), sat, typedReconAnchors(assets))
+}
+
+func typedCleanupDoneKey(taskID int64) string {
+	return fmt.Sprintf("cleanup:done:%d", taskID)
+}
+
+// typedCleanupTerminalHook is the terminal-path caller of runTypedPostCleanup.
+// It fires only for a typed-ladder task with a foothold and hands the actual
+// cleanup to a goroutine so the terminal status write is never delayed.
+func (s *Server) typedCleanupTerminalHook(id int64, status string) {
+	if s == nil || s.m == nil || s.m.PG() == nil || id <= 0 {
+		return
+	}
+	task, ok := s.m.Task(strconv.FormatInt(id, 10))
+	if !ok || task == nil {
+		return
+	}
+	kind, ok := classifyTypedGoal(task.Goal)
+	if !ok {
+		return
+	}
+	facts, err := task.Store.ListByKind(db.KindFact, 500)
+	if err != nil {
+		return
+	}
+	if foothold, _ := s.typedPostFoothold(id, task, facts); !foothold {
+		return
+	}
+	go s.runTypedCleanupAsync(task, kind, id, status)
+}
+
+func (s *Server) runTypedCleanupAsync(task *Task, kind string, taskID int64, status string) {
+	key := typedCleanupDoneKey(taskID)
+	won, err := s.m.PG().CompareAndSwapSchedState(key, "", "running")
+	if err != nil || !won {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), typedCleanupTimeout)
+	defer cancel()
+	_, cleanupErr := s.runTypedPostCleanup(ctx, task, kind)
+	outcome := "completed"
+	if cleanupErr != nil {
+		outcome = "error"
+		log.Printf("[post] task %d: terminal cleanup failed: %v", taskID, cleanupErr)
+	}
+	defer func() { _ = s.m.PG().SetSchedState(key, outcome) }()
+	if s.engine == nil {
+		return
+	}
+	meta := map[string]any{
+		"terminal_status": status,
+		"outcome":         outcome,
+		"llm_calls":       0,
+	}
+	if cleanupErr != nil {
+		meta["error"] = boundRecipeText(redactRecipeOutput(cleanupErr.Error()), 200)
+	}
+	raw, _ := json.Marshal(meta)
+	s.engine.emitActivity(task, db.Activity{
+		Worker: "system", Kind: "cleanup", IsError: cleanupErr != nil,
+		Summary:  fmt.Sprintf("typed cleanup after %s: %s; llm_calls=0", status, outcome),
+		Metadata: raw,
+	})
 }
 
 // typedPostFoothold reports the post gate: exploit evidence saying exploitation

@@ -27,7 +27,7 @@ const (
 // pass logs the hashed source name and continues with the remaining runners.
 type feedSourceRunner struct {
 	Name string
-	Run  func(context.Context, int64) error
+	Run  func(context.Context, int64) (candidates, dropped, promoted int, err error)
 }
 
 func feedSourceURL(env, def string) string {
@@ -58,29 +58,29 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 	client := feedsources.NewClient()
 	client.MaxPages = cfg.NVDMaxPages
 	return []feedSourceRunner{
-		{"nvd", func(ctx context.Context, taskID int64) error {
-			_, err := s.ingestFeedsource(ctx, taskID, "nvd", feedSourceURL(feedSourceNVDURLEnv, feedSourceNVDURLDefault), client)
-			return err
+		{"nvd", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestFeedsource(ctx, taskID, "nvd", feedSourceURL(feedSourceNVDURLEnv, feedSourceNVDURLDefault), client)
+			return n, 0, 0, err
 		}},
-		{"kev", func(ctx context.Context, taskID int64) error {
-			_, err := s.ingestFeedsource(ctx, taskID, "kev", feedSourceURL(feedSourceKEVURLEnv, feedSourceKEVURLDefault), client)
-			return err
+		{"kev", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestFeedsource(ctx, taskID, "kev", feedSourceURL(feedSourceKEVURLEnv, feedSourceKEVURLDefault), client)
+			return n, 0, 0, err
 		}},
-		{"epss", func(ctx context.Context, taskID int64) error {
-			_, err := s.ingestFeedsource(ctx, taskID, "epss", feedSourceURL(feedSourceEPSSURLEnv, feedSourceEPSSURLDefault), client)
-			return err
+		{"epss", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestFeedsource(ctx, taskID, "epss", feedSourceURL(feedSourceEPSSURLEnv, feedSourceEPSSURLDefault), client)
+			return n, 0, 0, err
 		}},
-		{"rss", func(ctx context.Context, taskID int64) error {
-			_, err := s.ingestRSS(ctx, taskID)
-			return err
+		{"rss", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestRSS(ctx, taskID)
+			return n, n, 0, err
 		}},
-		{"urlscan", func(ctx context.Context, taskID int64) error {
-			_, err := s.ingestUrlscan(ctx, taskID)
-			return err
+		{"urlscan", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestUrlscan(ctx, taskID)
+			return n, 0, n, err
 		}},
-		{"nuclei-templates", func(ctx context.Context, taskID int64) error {
-			_, err := s.ingestNucleiTemplates(ctx, taskID)
-			return err
+		{"nuclei-templates", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestNucleiTemplates(ctx, taskID)
+			return n, 0, 0, err
 		}},
 	}
 }
@@ -92,9 +92,13 @@ func (s *Server) feedSourcesPass(ctx context.Context, taskID int64) {
 		if err := ctx.Err(); err != nil {
 			return
 		}
-		if err := runner.Run(ctx, taskID); err != nil {
+		candidates, dropped, promoted, runErr := runner.Run(ctx, taskID)
+		if s != nil && s.m != nil {
+			_ = s.m.recordDiscoveryCounters(taskID, runner.Name, candidates, dropped, promoted)
+		}
+		if runErr != nil {
 			log.Printf("[feedsources] %s failed: hash=%s err=%s",
-				runner.Name, discoveryMetricKey(runner.Name), boundRecipeText(err.Error(), 200))
+				runner.Name, discoveryMetricKey(runner.Name), boundRecipeText(runErr.Error(), 200))
 		}
 	}
 }

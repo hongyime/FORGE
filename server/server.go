@@ -308,6 +308,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		credsVault: creds.NewVault(),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	m.adoptStarter = s.startAdmittedTask
+	m.AddTerminalHook(s.typedCleanupTerminalHook)
 	if pg := m.PG(); pg != nil {
 		s.healthDB = pg
 	}

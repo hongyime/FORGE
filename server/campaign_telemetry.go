@@ -55,6 +55,8 @@ type campaignTelemetryScoreboard struct {
 	CompletedPerHour int                `json:"completed_per_hour"`
 	QueueTimeMS      campaignQueueTimes `json:"queue_time_ms"`
 	Breakers         []campaignBreaker  `json:"breakers"`
+	// DiscoveryConversion is the 7-day feed-to-engagement conversion (additive).
+	DiscoveryConversion DiscoveryMetrics `json:"discovery_conversion"`
 }
 
 type campaignQueueTimes struct {
@@ -75,6 +77,9 @@ func (m *Manager) campaignTelemetryScoreboard() campaignTelemetryScoreboard {
 	}
 	if m == nil || m.pg == nil {
 		return board
+	}
+	if metrics, err := m.discoveryConversionMetrics(discoveryMetricsDays); err == nil {
+		board.DiscoveryConversion = metrics
 	}
 	_ = m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE deleted_at IS NULL
 AND status='done' AND completed_at >= now() - interval '1 hour'`).Scan(&board.CompletedPerHour)
