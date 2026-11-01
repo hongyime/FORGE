@@ -90,10 +90,47 @@ func (s *Server) typedGoalRunner(t *Task, kind string) autopilot.Runner {
 	if s.phaseRunnerFn != nil {
 		return s.phaseRunnerFn(t, kind)
 	}
-	if t != nil && s.engine != nil && (kind == "ip" || kind == "domain") {
-		return typedReconRunner{s: s, t: t, kind: kind}
+	if t != nil && s.engine != nil {
+		return typedLadderRunner{s: s, t: t, kind: kind}
 	}
 	return typedPhaseRunner{kind: kind}
+}
+
+// typedLadderRunner dispatches a typed goal's phases to the deterministic phase
+// runners. Scope applies to every kind; recon and enumerate keep the ip/domain
+// recipe runner.
+type typedLadderRunner struct {
+	s    *Server
+	t    *Task
+	kind string
+}
+
+func (r typedLadderRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phase) ([]string, error) {
+	switch p {
+	case phase.PhaseScope:
+		return scopeRunner{s: r.s, t: r.t, kind: r.kind}.RunPhase(ctx, taskID, p)
+	case phase.PhaseRecon:
+		if r.kind == "ip" || r.kind == "domain" {
+			return r.s.runTypedRecon(ctx, r.t, r.kind)
+		}
+	case phase.PhaseEnumerate:
+		if r.kind == "ip" || r.kind == "domain" {
+			return r.s.runTypedEnumerate(ctx, r.t, r.kind)
+		}
+	}
+	return typedPhaseRunner{kind: r.kind}.RunPhase(ctx, taskID, p)
+}
+
+// blockTypedPhase marks the task's current phase blocked with reason. The
+// autopilot loop treats the follow-up error as a stop, not a retry.
+func (s *Server) blockTypedPhase(taskID int64, reason string) error {
+	if s == nil || s.m == nil || s.m.PG() == nil {
+		return fmt.Errorf("%s", reason)
+	}
+	if err := phase.NewEngine(s.m.PG()).Block(taskID, reason); err != nil {
+		return fmt.Errorf("%s: %w", reason, err)
+	}
+	return nil
 }
 
 // launchTypedGoalLadder starts the deterministic ladder in the background for a

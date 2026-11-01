@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"testing"
 	"time"
 
+	"forge/db"
 	"forge/server/autopilot"
 	"forge/server/phase"
 )
@@ -229,4 +231,128 @@ func TestTypedGoalPhaseResumesAfterRestart(t *testing.T) {
 	if n := second.engine.TotalLLMCalls(task.ID); n != 0 {
 		t.Fatalf("total LLM calls after resume = %d, want 0", n)
 	}
+}
+
+func TestScopePhaseGrantsAuthorization(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "203.0.113.7")
+	defer cleanup()
+
+	evidence, err := (scopeRunner{s: s, t: task, kind: "ip"}).RunPhase(context.Background(), taskID, phase.PhaseScope)
+	if err != nil {
+		t.Fatalf("run scope phase: %v", err)
+	}
+	want := []string{"roe recorded", "target-authorization-confirmed"}
+	if len(evidence) != len(want) {
+		t.Fatalf("scope evidence = %v, want %v", evidence, want)
+	}
+	for i := range want {
+		if evidence[i] != want[i] {
+			t.Fatalf("scope evidence[%d] = %q, want %q", i, evidence[i], want[i])
+		}
+	}
+	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+		t.Fatalf("scope llm_calls = %d, want 0", n)
+	}
+
+	granted, err := s.m.PG().HasApproval(taskID, db.ApprovalTargetAuthorization)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !granted {
+		t.Fatal("target authorization was not granted")
+	}
+	approvals, err := s.m.PG().ListApprovals(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(approvals) != 1 || approvals[0].Kind != db.ApprovalTargetAuthorization || approvals[0].Note != scopeAuthorizationNote {
+		t.Fatalf("approvals = %#v, want one target_authorization with the ROE note", approvals)
+	}
+
+	if err := phase.NewEngine(s.m.PG()).Advance(taskID, phase.PhaseScope, evidence, ""); err != nil {
+		t.Fatalf("advance scope: %v", err)
+	}
+	rows, err := s.m.PG().Load(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("phase rows = %d, want 1", len(rows))
+	}
+	for _, wantEvidence := range want {
+		found := false
+		for _, got := range rows[0].Evidence {
+			if got == wantEvidence {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("task_phases evidence = %v, missing %q", rows[0].Evidence, wantEvidence)
+		}
+	}
+
+	acts, _, err := task.Store.ActivityList(nil, 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, act := range acts {
+		if act.Kind != db.ApprovalTargetAuthorization {
+			continue
+		}
+		n++
+		var meta map[string]any
+		if err := json.Unmarshal(act.Metadata, &meta); err != nil {
+			t.Fatalf("target_authorization metadata: %v", err)
+		}
+		if meta["decision_source"] != "recipe" || meta["llm_calls"] != float64(0) {
+			t.Fatalf("target_authorization metadata = %v, want decision_source=recipe llm_calls=0", meta)
+		}
+	}
+	if n != 1 {
+		t.Fatalf("target_authorization activity rows = %d, want 1", n)
+	}
+	t.Logf("scope evidence=%v approvals=%d activity_rows=%d llm_calls=%d", evidence, len(approvals), n, s.engine.TotalLLMCalls(task.ID))
+}
+
+func TestScopePhaseKeepsExistingAuthorization(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+
+	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "operator ROE note"); err != nil {
+		t.Fatal(err)
+	}
+
+	evidence, err := (scopeRunner{s: s, t: task, kind: "domain"}).RunPhase(context.Background(), taskID, phase.PhaseScope)
+	if err != nil {
+		t.Fatalf("run scope phase: %v", err)
+	}
+	if len(evidence) != 2 || evidence[0] != "roe recorded" || evidence[1] != "target-authorization-confirmed" {
+		t.Fatalf("scope evidence = %v, want roe recorded + target-authorization-confirmed", evidence)
+	}
+
+	approvals, err := s.m.PG().ListApprovals(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(approvals) != 1 {
+		t.Fatalf("approvals = %d, want the single pre-existing grant: %#v", len(approvals), approvals)
+	}
+	if approvals[0].GrantedBy != "operator" || approvals[0].Note != "operator ROE note" {
+		t.Fatalf("pre-existing approval was overwritten: %#v", approvals[0])
+	}
+
+	acts, _, err := task.Store.ActivityList(nil, 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, act := range acts {
+		if act.Kind == db.ApprovalTargetAuthorization {
+			t.Fatalf("scope re-recorded an existing authorization: %+v", act)
+		}
+	}
+	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+		t.Fatalf("scope llm_calls = %d, want 0", n)
+	}
+	t.Logf("scope kept existing approval granted_by=%s note=%q llm_calls=%d", approvals[0].GrantedBy, approvals[0].Note, s.engine.TotalLLMCalls(task.ID))
 }
