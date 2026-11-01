@@ -123,6 +123,8 @@ func (r typedLadderRunner) RunPhase(ctx context.Context, taskID int64, p phase.P
 		}
 	case phase.PhaseExploit:
 		return r.s.runTypedExploit(ctx, r.t, r.kind)
+	case phase.PhasePost:
+		return r.s.runTypedPost(ctx, r.t, r.kind)
 	}
 	return typedPhaseRunner{kind: r.kind}.RunPhase(ctx, taskID, p)
 }
