@@ -1027,6 +1027,12 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	switch {
 	case err != nil && ectx.Err() == nil:
 		log.Printf("[planner] task %s planner error: %v", t.ID, err)
+		if e.typedLadderFinished(t) {
+			// The deterministic ladder already produced the final report; a
+			// runtime planner failure must not leave the task running forever.
+			e.markTypedLadderTerminal(t,
+				fmt.Sprintf("planner failed: %v; deterministic report is final", err), true)
+		}
 	case met:
 		log.Printf("[planner] task %s goal met: %s", t.ID, reason)
 		e.runCleanupForTask(ectx, t, cleanupReasonObjectiveMet)

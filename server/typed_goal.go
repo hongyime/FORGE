@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -228,7 +229,14 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		log.Printf("[phase] task %s: ladder stopped before the report phase; no planner handoff", t.ID)
 		return true
 	}
-	if s.handOffTypedLadder(t, kind) {
+	handed := s.handOffTypedLadder(t, kind)
+	if !s.typedPlannerAvailable(t) {
+		// The handoff intent stays queued, but with no usable planner (budget,
+		// configuration or provider probe) the deterministic report is final.
+		s.engine.markTypedLadderTerminal(t, typedNoLLMTerminalReason, false)
+		return true
+	}
+	if handed {
 		runCtx := s.ctx
 		if runCtx == nil {
 			runCtx = context.Background()
@@ -236,6 +244,73 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		s.engine.Run(runCtx, t)
 	}
 	return true
+}
+
+// typedNoLLMTerminalReason is the recorded reason when the ladder finishes but
+// no planner can run. The queued handoff may still escalate on a later resume.
+const typedNoLLMTerminalReason = "llm unavailable; deterministic report is final"
+
+// typedPlannerAvailable reports whether the ladder handoff can actually start
+// the planner. Availability is decided before engine.Run so an unconfigured or
+// budget-blocked task cannot sit in "running" forever.
+func (s *Server) typedPlannerAvailable(t *Task) bool {
+	if s == nil || s.engine == nil || t == nil {
+		return false
+	}
+	if s.plannerAvailableFn != nil {
+		return s.plannerAvailableFn(t)
+	}
+	if s.engine.llmBudgetExhausted(t.ID) {
+		return false
+	}
+	return s.engine.ReadyFor(t)
+}
+
+// markTypedLadderTerminal records the terminal decision and moves the task to
+// done through the manager's existing guarded status path. The first terminal
+// writer wins, so a concurrent timeout/completion is not overwritten.
+func (e *Engine) markTypedLadderTerminal(t *Task, reason string, plannerStarted bool) {
+	if e == nil || t == nil {
+		return
+	}
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       typedLadderRecipeID,
+		"recipe_status":   "terminal",
+		"phase":           "ladder",
+		"reason":          reason,
+		"planner_started": plannerStarted,
+		"llm_calls":       0,
+	}
+	if e.m != nil && e.m.dir != "" {
+		meta["report_md"] = filepath.Join(e.m.dir, "tasks", t.ID, "report.md")
+		meta["report_html"] = filepath.Join(e.m.dir, "tasks", t.ID, "report.html")
+	}
+	raw, _ := json.Marshal(meta)
+	e.emitActivity(t, db.Activity{
+		Worker: "planner", Kind: "decision",
+		Summary:  "Deterministic ladder terminal: " + reason,
+		Metadata: raw,
+	})
+	if e.m != nil {
+		if _, err := e.m.SetTaskStatusGuarded(t.ID, "done"); err != nil {
+			log.Printf("[phase] task %s: terminal status update failed: %v", t.ID, err)
+		}
+	}
+}
+
+// typedLadderFinished reports whether the task's persisted phase ladder already
+// ended at report/done. Used by the planner error path to decide whether a
+// deterministic report exists to close the task on.
+func (e *Engine) typedLadderFinished(t *Task) bool {
+	if e == nil || e.m == nil || e.m.PG() == nil || t == nil {
+		return false
+	}
+	taskID, err := strconv.ParseInt(t.ID, 10, 64)
+	if err != nil || taskID <= 0 {
+		return false
+	}
+	return typedLadderComplete(e.m.PG(), taskID)
 }
 
 func typedLadderComplete(store *db.DB, taskID int64) bool {

@@ -127,6 +127,9 @@ type Server struct {
 	phaseRunnerFn     func(*Task, string) autopilot.Runner
 	phaseLoopOpts     autopilot.Options
 	legacyEngineStart func(*Task)
+	// plannerAvailableFn overrides the post-ladder planner availability probe in
+	// tests; nil keeps the engine's budget + resolver check.
+	plannerAvailableFn func(*Task) bool
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key

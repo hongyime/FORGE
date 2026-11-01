@@ -74,6 +74,7 @@ func typedHandoffIntents(t *testing.T, task *Task) []*db.Node {
 func TestTypedLadderHandoffEnqueuesPlannerIntent(t *testing.T) {
 	s, task, _, cleanup := typedGoalFixture(t, "203.0.113.90")
 	defer cleanup()
+	s.plannerAvailableFn = func(*Task) bool { return true }
 
 	runner := &recordingPhaseRunner{}
 	s.phaseRunnerFn = func(*Task, string) autopilot.Runner { return runner }
@@ -167,8 +168,14 @@ func TestTypedLadderHandoffSkipsPlannerWithoutBudget(t *testing.T) {
 	if s.engine.Started(task.ID) {
 		t.Fatal("planner/worker loops started while the LLM budget forbids escalation")
 	}
-	if status := s.m.TaskStatus(task.ID); status == "done" {
-		t.Fatal("task marked done without the objective gate")
+	if status := s.m.TaskStatus(task.ID); status != "done" {
+		t.Fatalf("status = %q, want done once no planner can run", status)
+	}
+
+	terminals := typedTerminalDecisions(t, task)
+	if len(terminals) != 1 || terminals[0]["reason"] != typedNoLLMTerminalReason ||
+		terminals[0]["decision_source"] != "recipe" || terminals[0]["llm_calls"] != float64(0) {
+		t.Fatalf("terminal decisions = %v, want one recipe decision with reason %q", terminals, typedNoLLMTerminalReason)
 	}
 
 	intents := typedHandoffIntents(t, task)
