@@ -23,6 +23,7 @@ import (
 
 	"forge/agent"
 	"forge/agent/creds"
+	"forge/agent/recipes"
 	"forge/config"
 	"forge/db"
 	"forge/intercept"
@@ -130,6 +131,10 @@ type Server struct {
 	// plannerAvailableFn overrides the post-ladder planner availability probe in
 	// tests; nil keeps the engine's budget + resolver check.
 	plannerAvailableFn func(*Task) bool
+	// rediscoveryTasksFn and rediscoveryInvokerFn are test seams for the periodic
+	// re-discovery pass; nil keeps the DB list and the production invoker.
+	rediscoveryTasksFn   func() ([]*db.Task, error)
+	rediscoveryInvokerFn func(context.Context) (recipes.ToolInvoker, func())
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
@@ -446,6 +451,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if os.Getenv("FORGE_NO_FEED") != "1" {
 			go s.feedLoop(s.ctx)
 		}
+		go s.rediscoveryLoop(s.ctx)
 		if os.Getenv("FORGE_NO_INGEST") != "1" {
 			go s.ingestLoop(s.ctx)
 		}
