@@ -232,6 +232,9 @@ func (s *Server) typedVulnHandoff(t *Task, rec recipes.Recipe, res recipes.Resul
 // recordTypedRecipeStep writes the per-step activity row and fact for the vuln
 // and exploit phases, with the same audit fields the enumerate path records.
 func (s *Server) recordTypedRecipeStep(t *Task, phaseName, recipeID, tool string, fields map[string]any, status, output, errText string, noise int, anchors []int64) error {
+	if status == "error" || strings.Contains(strings.ToLower(output), "429") {
+		s.noteProviderRateLimit(recipeID, output, errText)
+	}
 	meta := map[string]any{
 		"decision_source": "recipe",
 		"recipe_id":       recipeID,
