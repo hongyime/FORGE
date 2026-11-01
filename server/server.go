@@ -139,6 +139,10 @@ type Server struct {
 	// feedClient overrides the external-source HTTP client in tests; nil uses
 	// feedsources.NewClient().
 	feedClient *feedsources.Client
+	// Cloud discovery seams; nil keeps the DB task list and the capability-fact
+	// probe.
+	cloudDiscoveryTasksFn func() ([]*db.Task, error)
+	cloudDiscoveryProbeFn func(context.Context, int64, string) (cloudProbeResult, error)
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
@@ -456,6 +460,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			go s.feedLoop(s.ctx)
 		}
 		go s.rediscoveryLoop(s.ctx)
+		go s.cloudDiscoveryLoop(s.ctx)
 		if os.Getenv("FORGE_NO_INGEST") != "1" {
 			go s.ingestLoop(s.ctx)
 		}
