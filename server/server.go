@@ -143,6 +143,8 @@ type Server struct {
 	// probe.
 	cloudDiscoveryTasksFn func() ([]*db.Task, error)
 	cloudDiscoveryProbeFn func(context.Context, int64, string) (cloudProbeResult, error)
+	// megaDomainSignalFn overrides the age/surface signal source in tests.
+	megaDomainSignalFn megaDomainSignals
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key

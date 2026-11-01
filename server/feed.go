@@ -134,10 +134,22 @@ func (s *Server) processFeedOnce(path string) int {
 		limit = len(targets)
 	}
 	selected := make([]string, 0, limit)
-	var threatDropped []string
+	var threatDropped, megaDropped []string
 	for _, target := range targets[:limit] {
 		if isThreatIntelURL(target) {
 			threatDropped = append(threatDropped, target)
+			continue
+		}
+		root := db.DomainKey(target)
+		if root == "" {
+			root = target
+		}
+		if decision := s.megaDomainDecisionFor(context.Background(), root); decision.Skip {
+			megaDropped = append(megaDropped, target+"\tmega_domain\t"+decision.Reason)
+			s.recordFeedClassEvent(0, target, feedClassEvent{
+				Class: feedClassAssetInventory, Source: "feed", Status: "dropped",
+				Reason: "mega_domain:" + decision.Reason,
+			})
 			continue
 		}
 		selected = append(selected, target)
@@ -151,6 +163,16 @@ func (s *Server) processFeedOnce(path string) int {
 			continue
 		}
 		skipped++
+	}
+	if len(megaDropped) > 0 {
+		log.Printf("[feed] %d root(s) skipped by the mega-domain rule", len(megaDropped))
+		logFile, _ := os.OpenFile(filepath.Join(filepath.Dir(path), "rejected.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if logFile != nil {
+			for _, row := range megaDropped {
+				_, _ = logFile.WriteString(row + "\n")
+			}
+			_ = logFile.Close()
+		}
 	}
 	if len(threatDropped) > 0 {
 		log.Printf("[feed] %d advisory URL(s) classified threat_intel and not enqueued", len(threatDropped))
