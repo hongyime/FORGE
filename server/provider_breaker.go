@@ -129,6 +129,19 @@ func (m *Manager) campaignProviderPaused(provider string, now time.Time) bool {
 	return now.Unix() < state.PausedUntil
 }
 
+// providerPauseRemaining returns the remaining cooldown for a provider.
+func (m *Manager) providerPauseRemaining(provider string, now time.Time) time.Duration {
+	state := m.loadProviderBreaker(provider)
+	if state.PausedUntil <= 0 {
+		return 0
+	}
+	remaining := time.Unix(state.PausedUntil, 0).Sub(now)
+	if remaining < 0 {
+		return 0
+	}
+	return remaining
+}
+
 // campaignAdmitProviderTarget defers admission while the provider is paused.
 func (m *Manager) campaignAdmitProviderTarget(target string, workers int, provider string, now time.Time) (bool, string) {
 	if m.campaignProviderPaused(provider, now) {

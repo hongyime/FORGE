@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"forge/server/distributed"
 )
 
 func newTestFeed(t *testing.T, body string) string {
@@ -163,22 +161,17 @@ func TestFeedProcessedEntriesMatchesCanonicalTarget(t *testing.T) {
 
 func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
 	s, m := newCreationTestServer(t)
-	_, spy := attachSpy(s, string(distributed.RoleControl))
 	path := newTestFeed(t, "137.132.21.12\n")
 
 	if n := s.processFeedOnce(path); n != 1 {
 		t.Fatalf("processed = %d, want 1", n)
 	}
-	ids := spy.taskIDs(t)
-	if len(ids) != 1 {
-		t.Fatalf("tasks = %d, want 1", len(ids))
-	}
-	t.Cleanup(func() { cleanupTasks(t, m, ids) })
-
+	var id int64
 	var name, goal string
-	if err := m.pg.QueryRow(`SELECT name, goal FROM tasks WHERE id=$1`, ids[0]).Scan(&name, &goal); err != nil {
-		t.Fatal(err)
+	if err := m.pg.QueryRow(`SELECT id, name, goal FROM tasks WHERE goal=$1 ORDER BY id DESC LIMIT 1`, "137.132.21.12").Scan(&id, &name, &goal); err != nil {
+		t.Fatalf("created task not found: %v", err)
 	}
+	t.Cleanup(func() { cleanupTasks(t, m, []int64{id}) })
 	if want := "137.132.21.12 — recon"; name != want {
 		t.Fatalf("task name = %q, want %q", name, want)
 	}

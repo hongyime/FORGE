@@ -149,3 +149,22 @@ func TestEgressGateOffSkipsProbe(t *testing.T) {
 		t.Fatal("off mode ran the egress probe")
 	}
 }
+
+func TestEgressGateDefaultWarnProbeFailureContinues(t *testing.T) {
+	s, m, taskID := egressFixture(t)
+	t.Setenv(egressGateEnv, "")
+	if _, err := m.pg.Exec(`DELETE FROM settings WHERE key=$1`, egressGateSetting); err != nil {
+		t.Fatal(err)
+	}
+	s.egressProbeFn = func(context.Context, string) (string, error) {
+		return "", fmt.Errorf("offline")
+	}
+	ok, reason := s.egressGateCheck(context.Background())
+	if !ok || reason != "direct_probe_failed" {
+		t.Fatalf("ok=%v reason=%q, want default warn to continue after a probe failure", ok, reason)
+	}
+	acts := egressActivities(t, m, taskID)
+	if len(acts) == 0 || acts[len(acts)-1]["activity_kind"] != egressKindWarn || acts[len(acts)-1]["ip_hash"] != "unavailable" {
+		t.Fatalf("activities = %v, want an egress_warn with the unavailable marker", acts)
+	}
+}

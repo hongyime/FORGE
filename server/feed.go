@@ -140,35 +140,56 @@ func (s *Server) processFeedOnce(path string) int {
 		limit = len(targets)
 	}
 	selected := make([]string, 0, limit)
+	admissions := map[string]campaignAdmissionSnapshot{}
+	consumed := make([]bool, len(lines))
 	var threatDropped, megaDropped []string
-	for _, target := range targets[:limit] {
-		if isThreatIntelURL(target) {
-			threatDropped = append(threatDropped, target)
+	processed := 0
+	workers := 1
+	if s.m != nil {
+		workers = s.m.Workers()
+	}
+	for idx, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		root := db.DomainKey(target)
+		if processed >= limit {
+			break
+		}
+		processed++
+		if isThreatIntelURL(trimmed) {
+			consumed[idx] = true
+			threatDropped = append(threatDropped, trimmed)
+			continue
+		}
+		root := db.DomainKey(trimmed)
 		if root == "" {
-			root = target
+			root = trimmed
 		}
 		if decision := s.megaDomainDecisionFor(context.Background(), root); decision.Skip {
-			megaDropped = append(megaDropped, target+"\tmega_domain\t"+decision.Reason)
-			s.recordFeedClassEvent(0, target, feedClassEvent{
+			consumed[idx] = true
+			megaDropped = append(megaDropped, trimmed+"\tmega_domain\t"+decision.Reason)
+			s.recordFeedClassEvent(0, trimmed, feedClassEvent{
 				Class: feedClassAssetInventory, Source: "feed", Status: "dropped",
 				Reason: "mega_domain:" + decision.Reason,
 			})
 			continue
 		}
-		selected = append(selected, target)
+		if ok, _ := s.m.campaignAdmitTarget(trimmed, workers); !ok {
+			// Capacity exhausted: this and every later target line stay queued.
+			break
+		}
+		consumed[idx] = true
+		selected = append(selected, trimmed)
+		active, slots, activeLimit, budget := s.m.campaignSchedulerSnapshot()
+		admissions[trimmed] = campaignAdmissionSnapshot{Active: active, Slots: slots, Limit: activeLimit, Budget: budget}
 	}
-	keep := make([]string, 0, len(lines)-limit)
-	skipped := 0
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || skipped >= limit {
-			keep = append(keep, line)
+	keep := make([]string, 0, len(lines)-len(selected))
+	for idx, line := range lines {
+		if consumed[idx] {
 			continue
 		}
-		skipped++
+		keep = append(keep, line)
 	}
 	if len(megaDropped) > 0 {
 		log.Printf("[feed] %d root(s) skipped by the mega-domain rule", len(megaDropped))
@@ -199,13 +220,19 @@ func (s *Server) processFeedOnce(path string) int {
 		}
 		return 0
 	}
-	start := true
+	// The campaign path creates the tasks without starting them; the delayed
+	// start below applies jitter, the burst gate and telemetry once the task id
+	// exists.
+	start := false
 	req := intakeRequest{Targets: selected, Start: &start}
 	body, _ := json.Marshal(req)
 	rec := httptest.NewRecorder()
 	s.intake(rec, httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body)))
 	if rec.Code != 200 && rec.Code != 400 {
 		log.Printf("[feed] intake failed: status=%d", rec.Code)
+		for _, target := range selected {
+			s.m.campaignReleaseTarget(target)
+		}
 		return 0
 	}
 	rejected := 0
@@ -213,10 +240,29 @@ func (s *Server) processFeedOnce(path string) int {
 		Targets []intakeTargetResult `json:"targets"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	created := map[string]intakeTargetResult{}
 	for _, t := range out.Targets {
-		if t.Status == "rejected" || t.Status == "error" {
-			rejected++
+		if t.Status == "created" {
+			created[t.Target] = t
+			continue
 		}
+		if t.Status == "rejected" || t.Status == "error" || t.Status == "duplicate" {
+			rejected++
+			s.m.campaignReleaseTarget(t.Target)
+		}
+	}
+	for _, target := range selected {
+		if _, ok := created[target]; ok {
+			continue
+		}
+		canonical := target
+		if v, _, err := normalizeIntakeTarget(target); err == nil {
+			canonical = v
+		}
+		if _, ok := created[canonical]; ok {
+			continue
+		}
+		s.m.campaignReleaseTarget(target)
 	}
 	if rejected > 0 {
 		log.Printf("[feed] %d target(s) rejected; see feed/rejected.log", rejected)
@@ -233,6 +279,28 @@ func (s *Server) processFeedOnce(path string) int {
 	if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
 		log.Printf("[feed] could not rewrite %s: %v", path, err)
 		return 0
+	}
+	for target, result := range created {
+		taskID, err := strconv.ParseInt(result.TaskID, 10, 64)
+		if err != nil || taskID <= 0 || s.m == nil {
+			continue
+		}
+		task, ok := s.m.Task(result.TaskID)
+		if !ok || task == nil {
+			continue
+		}
+		snapshot := admissions[target]
+		kind := result.Kind
+		seedText := fmt.Sprintf("Intake target %s (%s): %s %s", result.Target, kind, defaultIntakeGoal, defaultIntakeGoal)
+		pressure := "normal"
+		if s.m.campaignProviderPaused("feed", time.Now()) {
+			pressure = "paused"
+		}
+		s.scheduleCampaignStart(task, campaignStartRecord{
+			Target: target, ActiveTargets: snapshot.Active, LeasedSlots: snapshot.Slots,
+			RequestedCap: snapshot.Limit, EffectiveCap: snapshot.Budget,
+			ProviderPressure: pressure, ExitStatus: "queued",
+		}, seedText)
 	}
 	if err := writeProcessedLog(filepath.Dir(path), time.Now(), processedEntries(selected, out.Targets)); err != nil {
 		log.Printf("[feed] processed log unavailable: %v", err)

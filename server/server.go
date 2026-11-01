@@ -150,6 +150,8 @@ type Server struct {
 	campaignTiming *campaignTiming
 	// egressProbeFn overrides the egress-gate HTTP probe in tests.
 	egressProbeFn func(context.Context, string) (string, error)
+	// campaignStartFn overrides the delayed campaign start in tests.
+	campaignStartFn campaignStartFn
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key

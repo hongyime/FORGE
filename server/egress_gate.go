@@ -52,14 +52,11 @@ func egressGateMode(pg interface {
 	return "warn"
 }
 
-// egressGateActive reports whether a probe should run at all. The live probe is
-// only armed by an explicit env/setting so tests and offline installs never hit
-// the network implicitly.
+// egressGateActive reports whether a probe should run. Only the explicit off
+// mode skips the preflight; the default warn mode probes admission. Tests inject
+// the probe and the suite-wide disable env so no real network is used.
 func (s *Server) egressGateActive() bool {
-	if !s.envEgressGateSet() {
-		return false
-	}
-	return true
+	return egressGateMode(s.m.pg) != "off"
 }
 
 func (s *Server) envEgressGateSet() bool {
@@ -75,6 +72,9 @@ func (s *Server) envEgressGateSet() bool {
 
 // defaultEgressProbe performs one bounded GET with no retries.
 func defaultEgressProbe(ctx context.Context, proxyAddr string) (string, error) {
+	if os.Getenv("FORGE_TEST_DISABLE_EGRESS_PROBE") == "1" {
+		return "", fmt.Errorf("egress probe disabled in tests")
+	}
 	client := &http.Client{Timeout: 5 * time.Second}
 	if strings.TrimSpace(proxyAddr) != "" {
 		parsed, err := url.Parse(proxyAddr)
@@ -132,6 +132,9 @@ func (s *Server) egressGateCheck(ctx context.Context) (bool, string) {
 	direct, err := s.probeEgressIP(ctx, "")
 	if err != nil || strings.TrimSpace(direct) == "" {
 		s.recordEgressActivity(egressKindWarn, "", "direct_probe_failed")
+		if mode == "warn" {
+			return true, "direct_probe_failed"
+		}
 		return false, "direct_probe_failed"
 	}
 	baseline := strings.TrimSpace(os.Getenv(egressBaselineEnv))
@@ -196,9 +199,13 @@ func (s *Server) recordEgressActivity(kind, ip, reason string) {
 	if task == nil {
 		return
 	}
+	ipHash := "unavailable"
+	if strings.TrimSpace(ip) != "" {
+		ipHash = discoveryMetricKey(ip)
+	}
 	meta := map[string]any{
 		"kind":      kind,
-		"ip_hash":   discoveryMetricKey(ip),
+		"ip_hash":   ipHash,
 		"reason":    reason,
 		"llm_calls": 0,
 	}

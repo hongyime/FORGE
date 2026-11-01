@@ -3,10 +3,10 @@ package server
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
-
-	"forge/server/distributed"
 )
 
 func chunkedFeedBody(targets int) string {
@@ -45,28 +45,43 @@ func feedTargetLines(t *testing.T, path string) (targets, comments int) {
 func TestProcessFeedOnceChunksLargeFeed(t *testing.T) {
 	s, m := newCreationTestServer(t)
 	t.Cleanup(func() { _ = m.Close() })
-	_, spy := attachSpy(s, string(distributed.RoleControl))
 	t.Setenv(feedMaxPerCycleEnv, "")
+	t.Setenv(campaignEnabledEnv, "1")
+	t.Setenv(campaignFanoutEnv, "3000")
+	t.Setenv(campaignMaxActiveEnv, "1000")
+	if err := m.SetWorkers(1); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
+		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, settingWorkers)
+	})
 	path := newTestFeed(t, chunkedFeedBody(300))
 
-	if n := s.processFeedOnce(path); n != 25 {
-		t.Fatalf("first tick processed = %d, want the default cap of 25", n)
+	first := s.processFeedOnce(path)
+	if first < 1 || first > 25 {
+		t.Fatalf("first tick processed = %d, want 1..25", first)
 	}
 	remaining, comments := feedTargetLines(t, path)
-	if remaining != 275 {
-		t.Fatalf("remaining target lines = %d, want 275", remaining)
+	if remaining != 300-first {
+		t.Fatalf("remaining target lines = %d, want %d", remaining, 300-first)
 	}
 	if comments != 101 {
 		t.Fatalf("remaining comment lines = %d, want 101 (100 comments + header)", comments)
 	}
-	if got := len(spy.taskIDs(t)); got != 25 {
-		t.Fatalf("tasks after first tick = %d, want 25", got)
+	if got := len(processedCreatedIDs(t, path)); got != first {
+		t.Fatalf("tasks after first tick = %d, want %d", got, first)
 	}
 
-	for tick := 2; tick <= 12; tick++ {
+	for tick := 2; tick <= 200; tick++ {
+		// Model task termination so the campaign slot budget can admit again.
+		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
 		n := s.processFeedOnce(path)
-		if n != 25 && n != 0 {
-			t.Fatalf("tick %d processed = %d, want 25 (or 0 once drained)", tick, n)
+		if n < 0 || n > 25 {
+			t.Fatalf("tick %d processed = %d, want 0..25", tick, n)
+		}
+		if targets, _ := feedTargetLines(t, path); targets == 0 {
+			break
 		}
 	}
 	remaining, comments = feedTargetLines(t, path)
@@ -76,36 +91,77 @@ func TestProcessFeedOnceChunksLargeFeed(t *testing.T) {
 	if comments != 101 {
 		t.Fatalf("comment lines after 12 ticks = %d, want 101 intact", comments)
 	}
-	ids := spy.taskIDs(t)
+	ids := processedCreatedIDs(t, path)
 	if len(ids) != 300 {
 		t.Fatalf("tasks created = %d, want 300 (no line dropped)", len(ids))
 	}
-	cleanupTasks(t, m, ids)
+	cleanupTasks(t, m, processedTaskIDs(t, ids))
 	t.Logf("12 ticks: tasks=%d comments=%d remaining=%d", len(ids), comments, remaining)
 }
 
 func TestProcessFeedOnceNeverSendsOverCap(t *testing.T) {
 	s, m := newCreationTestServer(t)
 	t.Cleanup(func() { _ = m.Close() })
-	_, spy := attachSpy(s, string(distributed.RoleControl))
 	t.Setenv(feedMaxPerCycleEnv, "")
+	t.Setenv(campaignEnabledEnv, "1")
+	t.Setenv(campaignFanoutEnv, "3000")
+	t.Setenv(campaignMaxActiveEnv, "1000")
+	if err := m.SetWorkers(1); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
+		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, settingWorkers)
+	})
 	path := newTestFeed(t, chunkedFeedBody(60))
 
 	prev := 0
-	for tick, want := range []int{25, 25, 10} {
+	for tick := 1; tick <= 200; tick++ {
+		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
 		n := s.processFeedOnce(path)
-		if n != want {
-			t.Fatalf("tick %d processed = %d, want %d", tick+1, n, want)
+		if n > 25 {
+			t.Fatalf("tick %d processed = %d, over the cap", tick, n)
 		}
-		got := len(spy.taskIDs(t))
-		if got-prev != want {
-			t.Fatalf("tick %d created %d tasks, want %d (never over the cap)", tick+1, got-prev, want)
+		got := len(processedCreatedIDs(t, path))
+		if got-prev != n {
+			t.Fatalf("tick %d created %d tasks, want %d (never over the cap)", tick, got-prev, n)
 		}
 		prev = got
+		if targets, _ := feedTargetLines(t, path); targets == 0 {
+			break
+		}
 	}
 	if targets, _ := feedTargetLines(t, path); targets != 0 {
 		t.Fatalf("target lines left = %d, want 0", targets)
 	}
-	cleanupTasks(t, m, spy.taskIDs(t))
-	t.Logf("3 ticks: tasks=%d", prev)
+	cleanupTasks(t, m, processedTaskIDs(t, processedCreatedIDs(t, path)))
+	t.Logf("ticks done: tasks=%d", prev)
+}
+
+func processedCreatedIDs(t *testing.T, feedPath string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(feedPath), "processed.log"))
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		fields := strings.Split(line, "\t")
+		if len(fields) == 4 && fields[3] == "created" && fields[2] != "" {
+			ids = append(ids, fields[2])
+		}
+	}
+	return ids
+}
+
+func processedTaskIDs(t *testing.T, ids []string) []int64 {
+	t.Helper()
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		n, err := strconv.ParseInt(id, 10, 64)
+		if err == nil && n > 0 {
+			out = append(out, n)
+		}
+	}
+	return out
 }

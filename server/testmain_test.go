@@ -35,6 +35,8 @@ func TestMain(m *testing.M) {
 	// 남긴 작업이 다음 서버 기동 때 다시 실행되어 flaky 해지는 것을 막는다. 재시작 복원
 	// 경로를 검증하는 side_questions_test 는 t.Setenv 로 이 값을 비운다.
 	os.Setenv(testDisableEngineRestoreEnv, "1")
+	// Egress-gate admission probes must never hit the real network in tests.
+	os.Setenv("FORGE_TEST_DISABLE_EGRESS_PROBE", "1")
 	// The suite exercises the product's real out-of-box output language: English
 	// (config.DefaultLanguage). Clear any ambient FORGE_LANG so the golden tests
 	// assert the default instead of an operator's environment, and so no suite-wide
