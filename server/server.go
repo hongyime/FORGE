@@ -1027,6 +1027,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/llm/cli-probe", s.pgCliProbe)
 	// Host-wide installed-CLI discovery: default deep=0 never spends a model
 	// turn; deep=1 opts into readiness probing.
+	mux.HandleFunc("GET /api/system/campaign/telemetry", s.campaignTelemetryEndpoint)
 	mux.HandleFunc("GET /api/system/cli/discover", s.pgCliDiscover)
 	// Gated credential discovery (masked report) and the one-shot vault redeem
 	// that turns a discovered value into a normal LLM profile.
