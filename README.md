@@ -207,6 +207,11 @@ Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-ti
 }
 ```
 
+**Egress and VPN.** FORGE never starts or configures a host VPN. For the
+NordVPN tunnel path, the `egress_gate` modes (`off`/`warn`/`enforce`), the
+`FORGE_EGRESS_TUNNEL_OK=1` attestation and the optional residential-baseline leak
+check, see [`docs/egress-nordvpn.md`](docs/egress-nordvpn.md).
+
 **Diminishing returns (`diminishing_returns_rounds`).** An optional planner stop condition: after N consecutive rounds with no new fact, finding or asset the run may stop on diminishing returns. Unset or `0` disables it, which is the default.
 
 ```json

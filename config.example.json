@@ -46,6 +46,9 @@
     "max_concurrency": 2
   },
 
+  "_comment_egress_gate": "Egress gate mode: off | warn | enforce. Mirrors FORGE_EGRESS_GATE; the persisted egress_gate setting takes precedence. The default warn probes https://api.ipify.org (5s, no retries) before campaign admission and records hashed warn rows. See docs/egress-nordvpn.md.",
+  "egress_gate": "warn",
+
   "_comment_tripwire": "Tripwire escalation threshold. The feature is always on; only the threshold is configurable. Unset, zero or negative keeps the built-in default of 2: the first suspect fact halts the asset (tripwire_suspect) and the second excludes it terminally. Set it to 1 to exclude an asset on the first suspect fact.",
   "tripwire_suspect_threshold": 2,
 
