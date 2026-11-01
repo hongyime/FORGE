@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"net"
@@ -4199,6 +4200,49 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "no active task")
 		return
 	}
+	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+	if format == "html" {
+		if data, ok := s.storedReportArtifact(t, "report.html"); ok {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(200)
+			_, _ = w.Write([]byte(report.MaskSecrets(string(data))))
+			return
+		}
+		md := report.MaskSecrets(s.legacyTaskReport(t))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(legacyReportHTML(t, md)))
+		return
+	}
+	if data, ok := s.storedReportArtifact(t, "report.md"); ok {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(report.MaskSecrets(string(data))))
+		return
+	}
+	md := report.MaskSecrets(s.legacyTaskReport(t))
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.WriteHeader(200)
+	_, _ = w.Write([]byte(md))
+}
+
+// storedReportArtifact reads the deterministic phase report written by the
+// report phase. Its absence means the task predates the phase runner, so the
+// caller falls back to the legacy renderer.
+func (s *Server) storedReportArtifact(t *Task, name string) ([]byte, bool) {
+	if s.m == nil || s.m.dir == "" || t == nil {
+		return nil, false
+	}
+	data, err := os.ReadFile(filepath.Join(s.m.dir, "tasks", t.ID, name))
+	if err != nil {
+		return nil, false
+	}
+	return data, true
+}
+
+// legacyTaskReport renders the pre-phase report for tasks without a stored
+// artifact.
+func (s *Server) legacyTaskReport(t *Task) string {
 	findings, _ := t.Store.ListByKind(db.KindFinding, 1000) // 纯漏洞（事实是独立的 KindFact，不进报告）
 	counts := map[string]int{}
 	for _, ty := range []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint"} {
@@ -4207,13 +4251,18 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 			counts[ty] = len(ns)
 		}
 	}
-	md := report.Markdown(report.Input{
+	return report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
 		AssetCounts: counts, Findings: findings,
 	})
-	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-	w.WriteHeader(200)
-	_, _ = w.Write([]byte(md))
+}
+
+// legacyReportHTML wraps the legacy Markdown in a minimal, escaped document for
+// the html format when no stored HTML artifact exists.
+func legacyReportHTML(t *Task, markdown string) string {
+	title := html.EscapeString(firstNonEmpty(t.Description, t.Goal, "FORGE report"))
+	return "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>" + title +
+		"</title></head>\n<body><pre>" + html.EscapeString(markdown) + "</pre></body>\n</html>\n"
 }
 
 func (s *Server) getAudit(w http.ResponseWriter, r *http.Request) {
