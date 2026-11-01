@@ -148,6 +148,8 @@ type Server struct {
 	// campaignTiming holds the 24/7 start jitter + burst state; nil creates the
 	// default on first use.
 	campaignTiming *campaignTiming
+	// egressProbeFn overrides the egress-gate HTTP probe in tests.
+	egressProbeFn func(context.Context, string) (string, error)
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key

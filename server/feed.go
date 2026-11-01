@@ -101,6 +101,9 @@ func (s *Server) feedTick(path string) {
 	if !s.campaignAdmitStart() {
 		return
 	}
+	if ok, _ := s.egressGateCheck(context.Background()); !ok {
+		return
+	}
 	if s.processFeedOnce(path) == 0 {
 		s.seedTargetFeed(path)
 	}
