@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -125,6 +126,13 @@ func RunWithTransportHook(ctx context.Context, inv ToolInvoker, transport Target
 		duration := time.Since(start)
 		cancel()
 
+		if err == nil {
+			// A shell pipeline can mask a missing binary behind the final
+			// command's exit status (e.g. `nuclei ... | head`), so the invoker
+			// sees success while the scanner never ran. Treat the signature as
+			// a failed step.
+			err = missingBinaryError(out)
+		}
 		rec := StepRecord{Index: i, Tool: step.Tool, OK: err == nil, Output: boundOutput(out), DurationMS: duration.Milliseconds()}
 		if err == nil {
 			res.Steps = append(res.Steps, rec)
@@ -227,6 +235,49 @@ func substituteValue(v any, vars map[string]any) (any, error) {
 	default:
 		return v, nil
 	}
+}
+
+const binaryMissingMarker = "binary_missing: "
+
+// BinaryMissingName reports the absent external command a step failed on.
+func BinaryMissingName(rec StepRecord) (string, bool) {
+	i := strings.Index(rec.Error, binaryMissingMarker)
+	if i < 0 {
+		return "", false
+	}
+	name := strings.TrimSpace(rec.Error[i+len(binaryMissingMarker):])
+	return name, name != ""
+}
+
+// missingBinaryError turns a shell's missing-command output into a step error
+// even when the command's exit status was masked (a pipeline reports only the
+// last command's status).
+func missingBinaryError(output string) error {
+	lower := strings.ToLower(output)
+	for _, sig := range []string{"command not found", "executable file not found", "no such file or directory"} {
+		if idx := strings.Index(lower, sig); idx >= 0 {
+			name := trailingCommandName(output[:idx])
+			return fmt.Errorf("%s%s", binaryMissingMarker, name)
+		}
+	}
+	if strings.Contains(lower, "exit status 127") {
+		return fmt.Errorf("%sunknown", binaryMissingMarker)
+	}
+	return nil
+}
+
+// trailingCommandName extracts the command word before a shell diagnostic such
+// as "bash: line 1: nuclei: command not found".
+func trailingCommandName(head string) string {
+	head = strings.TrimRight(strings.TrimSpace(head), ":")
+	if i := strings.LastIndexAny(head, "\n:"); i >= 0 {
+		head = head[i+1:]
+	}
+	head = strings.TrimSpace(head)
+	if base := filepath.Base(head); base != "." && base != string(filepath.Separator) {
+		return base
+	}
+	return "unknown"
 }
 
 // boundOutput truncates to MaxOutputBytes on a UTF-8 boundary and leaves a

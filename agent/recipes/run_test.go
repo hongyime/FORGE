@@ -117,6 +117,28 @@ func TestRunMissingVarFailsBeforeAnyCall(t *testing.T) {
 	t.Logf("calls=%d err=%q", len(fake.order), err)
 }
 
+func TestRecipeStepMissingBinaryIsError(t *testing.T) {
+	r := Recipe{ID: "missing-binary", Steps: []Step{
+		{Tool: "bash", Params: map[string]any{"command": "nuclei -silent"}, NeedsLLM: boolPtr(false), TimeoutSeconds: 5},
+	}}
+	fake := &fakeInvoker{out: "bash: line 1: nuclei: command not found"}
+	res, err := Run(context.Background(), fake, r, nil)
+	if err == nil {
+		t.Fatal("missing binary reported success")
+	}
+	if len(res.Steps) != 1 || res.Steps[0].OK {
+		t.Fatalf("steps=%+v, want one failed record", res.Steps)
+	}
+	name, ok := BinaryMissingName(res.Steps[0])
+	if !ok || name != "nuclei" {
+		t.Fatalf("binary=%q ok=%v, want nuclei: %+v", name, ok, res.Steps[0])
+	}
+	if len(fake.order) != 1 {
+		t.Fatalf("calls=%v, want one step", fake.order)
+	}
+	t.Logf("step=%+v err=%q", res.Steps[0], err)
+}
+
 func TestRunCancellationAbortsPromptly(t *testing.T) {
 	r := Recipe{ID: "cancel", Steps: []Step{
 		{Tool: "sleepy", Params: map[string]any{"n": 1}, NeedsLLM: boolPtr(false), TimeoutSeconds: 600},
@@ -232,6 +254,7 @@ type fakeInvoker struct {
 	order        []string
 	params       []map[string]any
 	failAt       string
+	out          string
 	bigOutput    string
 	started      chan struct{}
 	block        bool
@@ -251,6 +274,9 @@ func (f *fakeInvoker) Call(ctx context.Context, tool string, params map[string]a
 	}
 	if f.failAt == tool {
 		return "", errors.New("boom")
+	}
+	if f.out != "" {
+		return f.out, nil
 	}
 	if f.bigOutput != "" {
 		return f.bigOutput, nil

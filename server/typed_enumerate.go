@@ -98,13 +98,22 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			p.Banner = banner
 		}
 		status := typedEnumStepStatus(step)
+		missing := ""
+		if name, ok := recipes.BinaryMissingName(step); ok && !res.Handoff {
+			missing, status = name, "skipped"
+		}
 		if res.Handoff {
 			status = "handoff"
 			recordErr(s.typedEnumHandoff(t, serviceRec, res, anchors))
 		}
-		recordErr(s.recordTypedEnumStep(t, serviceRec.ID, step.Tool, map[string]any{
+		fields := map[string]any{
 			"port": p.Port, "protocol": p.Protocol, "service": p.Service,
-		}, status, out, errText, serviceRec.Noise, anchors))
+		}
+		if missing != "" {
+			fields["binary_missing"] = missing
+			fields["reason"] = "binary_missing: " + missing
+		}
+		recordErr(s.recordTypedEnumStep(t, serviceRec.ID, step.Tool, fields, status, out, errText, serviceRec.Noise, anchors))
 		banners[p.key()] = p.Banner
 		if step.OK {
 			id, aerr := s.recordTypedEnumServiceAsset(t, host, p)
@@ -114,7 +123,11 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 				s.recordTypedReconAnchor(t, id)
 			}
 		}
-		evidence = append(evidence, fmt.Sprintf("enumerate %s service %s", p.key(), status))
+		if missing != "" {
+			evidence = append(evidence, fmt.Sprintf("enumerate %s service skipped reason=binary_missing:%s", p.key(), missing))
+		} else {
+			evidence = append(evidence, fmt.Sprintf("enumerate %s service %s", p.key(), status))
+		}
 	}
 
 	var webRec recipes.Recipe
@@ -136,13 +149,20 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			"url": u, "task_id": t.ID,
 		})
 		status := typedEnumStepStatus(step)
+		missing := ""
+		if name, ok := recipes.BinaryMissingName(step); ok && !res.Handoff {
+			missing, status = name, "skipped"
+		}
 		if res.Handoff {
 			status = "handoff"
 			recordErr(s.typedEnumHandoff(t, webRec, res, anchors))
 		}
-		recordErr(s.recordTypedEnumStep(t, webRec.ID, step.Tool, map[string]any{
-			"port": p.Port, "url": u,
-		}, status, step.Output, errText, webRec.Noise, anchors))
+		fields := map[string]any{"port": p.Port, "url": u}
+		if missing != "" {
+			fields["binary_missing"] = missing
+			fields["reason"] = "binary_missing: " + missing
+		}
+		recordErr(s.recordTypedEnumStep(t, webRec.ID, step.Tool, fields, status, step.Output, errText, webRec.Noise, anchors))
 		if step.OK {
 			if id, aerr := s.recordTypedEnumEndpointAsset(t, u); aerr != nil {
 				recordErr(aerr)
@@ -150,7 +170,11 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 				s.recordTypedReconAnchor(t, id)
 			}
 		}
-		evidence = append(evidence, fmt.Sprintf("enumerate fingerprint %s %s", u, status))
+		if missing != "" {
+			evidence = append(evidence, fmt.Sprintf("enumerate fingerprint %s skipped reason=binary_missing:%s", u, missing))
+		} else {
+			evidence = append(evidence, fmt.Sprintf("enumerate fingerprint %s %s", u, status))
+		}
 	}
 
 	nucleiRec, err := s.typedEnumRecipe(typedEnumNucleiSkill, typedEnumNucleiRecipe)
@@ -181,6 +205,10 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			"candidates": typedEnumCandidateArgs(candidates), "task_id": t.ID,
 		})
 		status := typedEnumStepStatus(step)
+		missing := ""
+		if name, ok := recipes.BinaryMissingName(step); ok && !res.Handoff {
+			missing, status = name, "skipped"
+		}
 		if res.Handoff {
 			status = "handoff"
 			recordErr(s.typedEnumHandoff(t, nucleiRec, res, anchors))
@@ -196,10 +224,19 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			}
 		}
 		findings += confirmed
-		recordErr(s.recordTypedEnumStep(t, nucleiRec.ID, step.Tool, map[string]any{
+		fields := map[string]any{
 			"port": p.Port, "url": target, "candidates": candidates, "findings": confirmed,
-		}, status, step.Output, errText, nucleiRec.Noise, anchors))
-		evidence = append(evidence, fmt.Sprintf("enumerate nuclei %s %s findings=%d", target, status, confirmed))
+		}
+		if missing != "" {
+			fields["binary_missing"] = missing
+			fields["reason"] = "binary_missing: " + missing
+		}
+		recordErr(s.recordTypedEnumStep(t, nucleiRec.ID, step.Tool, fields, status, step.Output, errText, nucleiRec.Noise, anchors))
+		if missing != "" {
+			evidence = append(evidence, fmt.Sprintf("enumerate nuclei %s skipped findings=0 reason=binary_missing:%s", target, missing))
+		} else {
+			evidence = append(evidence, fmt.Sprintf("enumerate nuclei %s %s findings=%d", target, status, confirmed))
+		}
 		nucleiRuns++
 	}
 

@@ -146,6 +146,26 @@ type Recipe struct {
 	capability.Meta `yaml:",inline"`
 }
 
+// MissingVars returns the distinct step placeholders vars cannot resolve, in
+// first-use order. It inspects only step params, which is exactly what a run
+// needs; nothing is executed.
+func (r Recipe) MissingVars(vars map[string]any) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, step := range r.Steps {
+		for _, name := range placeholdersIn(step.Params) {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			if v, ok := vars[name]; !ok || v == nil {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
 // State is the engine-derived view used for recipe matching. It mirrors
 // agent/rules.State so both layers see the same task facts.
 type State struct {

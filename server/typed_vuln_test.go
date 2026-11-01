@@ -182,3 +182,69 @@ func TestTypedVulnBlocksWhenPackMissing(t *testing.T) {
 	}
 	t.Logf("vuln blocked reason=%q status=%s llm_calls=%d", vuln.BlockedReason, vuln.Status, s.engine.TotalLLMCalls(task.ID))
 }
+
+func TestVulnMissingBinaryNotReportedOK(t *testing.T) {
+	s, task, _, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+	seedTypedEnumReconFact(t, task, "80/tcp open http Apache httpd 2.4.49")
+	stubBannerCorpus(t, func(string, int) (corpusSearchResponse, error) {
+		return corpusSearchResponse{Results: []corpusHit{{Snippet: "Apache 2.4.49 is CVE-2021-41773"}}}, nil
+	})
+
+	pack := writeTypedRecipePack(t, typedVulnSkill, `id: nuclei-exposure-pack
+notes: "Exposure scan over {targets_file}."
+vars: [targets_file]
+steps:
+  - tool: bash
+    params:
+      command: 'nuclei -silent -l {targets_file}'
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: true
+`)
+	s.engine.recipeSetFn = func(skill string) (*recipes.Set, error) {
+		if skill != typedVulnSkill {
+			return nil, os.ErrNotExist
+		}
+		return pack, nil
+	}
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		if strings.HasPrefix(cmd, "nuclei") {
+			return "bash: line 1: nuclei: command not found"
+		}
+		return ""
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	evidence, err := s.runTypedVuln(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed vuln: %v", err)
+	}
+	joined := strings.Join(evidence, "\n")
+	if strings.Contains(joined, " ok ") || strings.Contains(joined, " ok findings=") {
+		t.Fatalf("evidence = %v, want no ok for a missing scanner", evidence)
+	}
+	if !strings.Contains(joined, "binary_missing:nuclei") {
+		t.Fatalf("evidence = %v, want the binary_missing reason", evidence)
+	}
+	facts := typedEnumFactsByRecipe(t, task, typedVulnRecipe)
+	if len(facts) != 1 {
+		t.Fatalf("vuln facts = %d, want 1: %v", len(facts), facts)
+	}
+	if facts[0]["status"] != "skipped" || facts[0]["binary_missing"] != "nuclei" {
+		t.Fatalf("vuln fact = %v, want status=skipped binary_missing=nuclei", facts[0])
+	}
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("findings = %d, want 0", len(findings))
+	}
+	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+		t.Fatalf("llm_calls = %d, want 0", n)
+	}
+	t.Logf("vuln evidence=%v facts=%v llm_calls=%d", evidence, facts, s.engine.TotalLLMCalls(task.ID))
+}

@@ -75,7 +75,8 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 	anchors := typedReconAnchors(assets)
 	host := typedEnumHost(t.Goal)
 	evidence := make([]string, 0, len(candidates))
-	findings := 0
+	findings, missingRuns := 0, 0
+	missingBinary := ""
 	var firstErr error
 	recordErr := func(err error) {
 		if err != nil && firstErr == nil {
@@ -95,6 +96,13 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 		vars["candidates"] = strings.Join(c.candidates, " ")
 		res, step, errText := typedEnumRunRecipe(ctx, inv, rec, vars)
 		status := typedEnumStepStatus(step)
+		missing := ""
+		if name, ok := recipes.BinaryMissingName(step); ok && !res.Handoff {
+			missing, status = name, "skipped"
+			if missingBinary == "" {
+				missingBinary = name
+			}
+		}
 		if res.Handoff {
 			status = "handoff"
 			recordErr(s.typedVulnHandoff(t, rec, res, anchors))
@@ -110,12 +118,26 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 			}
 		}
 		findings += confirmed
-		recordErr(s.recordTypedRecipeStep(t, "vuln", rec.ID, step.Tool, map[string]any{
+		fields := map[string]any{
 			"port": c.port, "target": c.target, "candidates": c.candidates, "findings": confirmed,
-		}, status, step.Output, errText, rec.Noise, anchors))
-		evidence = append(evidence, fmt.Sprintf("vuln %s %s findings=%d", c.target, status, confirmed))
+		}
+		if missing != "" {
+			fields["binary_missing"] = missing
+			fields["reason"] = "binary_missing: " + missing
+			missingRuns++
+		}
+		recordErr(s.recordTypedRecipeStep(t, "vuln", rec.ID, step.Tool, fields, status, step.Output, errText, rec.Noise, anchors))
+		if missing != "" {
+			evidence = append(evidence, fmt.Sprintf("vuln %s skipped findings=0 reason=binary_missing:%s", c.target, missing))
+		} else {
+			evidence = append(evidence, fmt.Sprintf("vuln %s %s findings=%d", c.target, status, confirmed))
+		}
 	}
-	s.recordTypedVulnDecision(t, "completed", len(candidates), findings, "")
+	decision, decisionReason := "completed", ""
+	if missingRuns > 0 && missingRuns == len(candidates) {
+		decision, decisionReason = "skipped", "binary_missing: "+missingBinary
+	}
+	s.recordTypedVulnDecision(t, decision, len(candidates), findings, decisionReason)
 	if firstErr != nil {
 		return evidence, firstErr
 	}

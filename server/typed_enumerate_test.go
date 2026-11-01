@@ -269,3 +269,38 @@ func TestTypedEnumerateBranchSkipsFingerprintWithoutWebPort(t *testing.T) {
 	}
 	t.Logf("bash_calls=%v web_calls=%v llm_calls=%d", bashCalls, webCalls, s.engine.TotalLLMCalls(task.ID))
 }
+
+func TestEnumerateMissingBinaryNotReportedOK(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "198.51.100.5")
+	defer cleanup()
+	seedTypedEnumReconFact(t, task, "22/tcp open ssh OpenSSH 8.9p1")
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		if strings.HasPrefix(cmd, "nmap") {
+			return "bash: line 1: nmap: command not found"
+		}
+		return ""
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	evidence, err := (typedReconRunner{s: s, t: task, kind: "ip"}).RunPhase(context.Background(), taskID, phase.PhaseEnumerate)
+	if err != nil {
+		t.Fatalf("run typed enumerate: %v", err)
+	}
+	joined := strings.Join(evidence, "\n")
+	if strings.Contains(joined, "service ok") {
+		t.Fatalf("evidence = %v, want no ok for a missing scanner", evidence)
+	}
+	if !strings.Contains(joined, "binary_missing:nmap") {
+		t.Fatalf("evidence = %v, want the binary_missing reason", evidence)
+	}
+	facts := typedEnumFactsByRecipe(t, task, typedEnumServiceRecipe)
+	if len(facts) != 1 {
+		t.Fatalf("service facts = %d, want 1: %v", len(facts), facts)
+	}
+	if facts[0]["status"] != "skipped" || facts[0]["binary_missing"] != "nmap" {
+		t.Fatalf("service fact = %v, want status=skipped binary_missing=nmap", facts[0])
+	}
+	t.Logf("enumerate evidence=%v facts=%v", evidence, facts)
+}
