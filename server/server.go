@@ -35,6 +35,7 @@ import (
 	"forge/report"
 	"forge/server/autopilot"
 	"forge/server/distributed"
+	"forge/server/feedsources"
 	"forge/server/tunnel"
 	"forge/traffic"
 )
@@ -135,6 +136,9 @@ type Server struct {
 	// re-discovery pass; nil keeps the DB list and the production invoker.
 	rediscoveryTasksFn   func() ([]*db.Task, error)
 	rediscoveryInvokerFn func(context.Context) (recipes.ToolInvoker, func())
+	// feedClient overrides the external-source HTTP client in tests; nil uses
+	// feedsources.NewClient().
+	feedClient *feedsources.Client
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
