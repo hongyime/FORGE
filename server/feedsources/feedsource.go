@@ -1,0 +1,136 @@
+// Package feedsources fetches external threat-intel corpora (NVD, KEV, EPSS)
+// with bounded pagination, rate limiting and context-aware retries. Records are
+// context only; they are never turned into live targets by this package.
+package feedsources
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+)
+
+// ClassThreatIntel is the feed class of every record this package emits.
+const ClassThreatIntel = "threat_intel"
+
+// Record is one threat-intel observation with its enrichment metadata.
+type Record struct {
+	CVE       string
+	Severity  string
+	Published string
+	DueDate   string
+	EPSS      float64
+	KEV       bool
+	Source    string
+	Class     string
+}
+
+// Sink receives each record. An error aborts the fetch.
+type Sink func(Record) error
+
+// Client bounds every external fetch. Zero values take the defaults in NewClient.
+type Client struct {
+	HTTP       *http.Client
+	MaxPages   int
+	PageSize   int
+	MaxRecords int
+	RateLimit  time.Duration
+	MaxRetries int
+	// Sleep is the rate-limit/backoff seam; nil uses a context-aware timer.
+	Sleep func(context.Context, time.Duration) error
+}
+
+// NewClient returns the production defaults: 30s timeout, 5 pages, 200/page,
+// 5000 EPSS records, NVD's 1 request/second, 3 retries.
+func NewClient() *Client {
+	return &Client{
+		HTTP:       &http.Client{Timeout: 30 * time.Second},
+		MaxPages:   5,
+		PageSize:   200,
+		MaxRecords: 5000,
+		RateLimit:  time.Second,
+		MaxRetries: 3,
+	}
+}
+
+func (c *Client) sleep(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	if c.Sleep != nil {
+		return c.Sleep(ctx, d)
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func backoffDelay(attempt int) time.Duration {
+	d := 100 * time.Millisecond << attempt
+	if d > 5*time.Second {
+		d = 5 * time.Second
+	}
+	return d
+}
+
+// getJSON performs one GET with retries/backoff. Retries cover transient network
+// errors, 429 and 5xx responses only; ctx cancellation stops immediately.
+func (c *Client) getJSON(ctx context.Context, url string) ([]byte, error) {
+	httpClient := c.HTTP
+	if httpClient == nil {
+		httpClient = NewClient().HTTP
+	}
+	retries := c.MaxRetries
+	if retries < 0 {
+		retries = 0
+	}
+	var lastErr error
+	for attempt := 0; attempt <= retries; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+		} else {
+			body, readErr := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+			_ = resp.Body.Close()
+			if readErr != nil {
+				lastErr = readErr
+			} else if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+				return body, nil
+			} else if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+				lastErr = fmt.Errorf("feedsource: status %d", resp.StatusCode)
+			} else {
+				return nil, fmt.Errorf("feedsource: status %d", resp.StatusCode)
+			}
+		}
+		if attempt < retries {
+			if err := c.sleep(ctx, backoffDelay(attempt)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("feedsource: fetch failed")
+	}
+	return nil, lastErr
+}
+
+func decodeJSON(body []byte, out any) error {
+	if err := json.Unmarshal(body, out); err != nil {
+		return fmt.Errorf("feedsource: decode: %w", err)
+	}
+	return nil
+}

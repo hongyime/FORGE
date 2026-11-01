@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"forge/db"
+	"forge/server/feedsources"
 )
 
 func feedClassFixture(t *testing.T, goal string) (*Server, *Manager, int64, string) {
@@ -151,4 +152,29 @@ WHERE task_id=$1 AND action='feed_class' ORDER BY id DESC LIMIT 1`, taskID).Scan
 		t.Fatalf("details_json = %s, want the hashed target + class", raw)
 	}
 	t.Logf("details_json=%s", raw)
+}
+
+func TestFeedsourceSinkStoresThreatIntelOnly(t *testing.T) {
+	root := uniqueLeaseTarget("feedclass-sink")
+	s, m, taskID, feedPath := feedClassFixture(t, root)
+	t.Cleanup(func() { _, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target LIKE $1`, "%"+root) })
+
+	s.ingestThreatIntelRecords(taskID, "nvd", []feedsources.Record{{
+		CVE: "CVE-2024-42424", Severity: "CRITICAL", Published: "2024-03-03T00:00:00",
+		Source: "nvd", Class: feedsources.ClassThreatIntel,
+	}})
+	if targets := feedTargetList(t, feedPath); len(targets) != 0 {
+		t.Fatalf("threat-intel record reached the feed: %v", targets)
+	}
+	event := latestFeedClassEvent(t, m, taskID)
+	if event["class"] != string(feedClassThreatIntel) || event["status"] != "stored" {
+		t.Fatalf("event = %v, want threat_intel/stored", event)
+	}
+	extra, _ := event["extra"].(map[string]any)
+	if extra["severity"] != "CRITICAL" || extra["cve"] != "CVE-2024-42424" {
+		t.Fatalf("extra = %v, want the enrichment metadata", extra)
+	}
+	if raw, _ := json.Marshal(event); strings.Contains(string(raw), root) {
+		t.Fatalf("event leaked the raw target: %s", raw)
+	}
 }

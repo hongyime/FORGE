@@ -22,13 +22,14 @@ const (
 // feedClassEvent is the persisted provenance record. Only the hashed target is
 // written; the raw target never reaches details_json or a log line.
 type feedClassEvent struct {
-	TargetHash string    `json:"target_hash"`
-	Kind       string    `json:"kind,omitempty"`
-	Class      feedClass `json:"class"`
-	Source     string    `json:"source,omitempty"`
-	Provenance string    `json:"provenance,omitempty"`
-	Status     string    `json:"status"`
-	Reason     string    `json:"reason,omitempty"`
+	TargetHash string            `json:"target_hash"`
+	Kind       string            `json:"kind,omitempty"`
+	Class      feedClass         `json:"class"`
+	Source     string            `json:"source,omitempty"`
+	Provenance string            `json:"provenance,omitempty"`
+	Status     string            `json:"status"`
+	Reason     string            `json:"reason,omitempty"`
+	Extra      map[string]string `json:"extra,omitempty"`
 }
 
 func hashFeedTarget(target string) string {
