@@ -55,4 +55,17 @@ func TestNeedsValidationRenderedSeparately(t *testing.T) {
 	if !strings.Contains(main, "Confirmed issue") {
 		t.Fatalf("confirmed finding missing from the main list")
 	}
+
+	html, err := report.RenderHTML(doc)
+	if err != nil {
+		t.Fatalf("render html: %v", err)
+	}
+	htmlText := string(html)
+	if !strings.Contains(htmlText, `id="needs-validation"`) || !strings.Contains(htmlText, "Candidate issue") {
+		t.Fatalf("html missing the dedicated Needs Validation section:\n%s", htmlText)
+	}
+	mainHTML := htmlText[:strings.Index(htmlText, `id="needs-validation"`)]
+	if strings.Contains(mainHTML, "Candidate issue") {
+		t.Fatal("needs_validation finding also rendered in the confirmed HTML list")
+	}
 }

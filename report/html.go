@@ -18,14 +18,15 @@ type htmlFinding struct {
 }
 
 type htmlReport struct {
-	Title       string
-	TaskID      string
-	Operator    string
-	GeneratedAt string
-	Total       int
-	Counts      []severityCount
-	Findings    []htmlFinding
-	Evidence    []EvidenceFile
+	Title           string
+	TaskID          string
+	Operator        string
+	GeneratedAt     string
+	Total           int
+	Counts          []severityCount
+	Findings        []htmlFinding
+	NeedsValidation []htmlFinding
+	Evidence        []EvidenceFile
 }
 
 // RenderHTML renders the shared Report model as a standalone HTML document:
@@ -43,18 +44,12 @@ func RenderHTML(doc *Report) ([]byte, error) {
 		Counts:      severityBuckets(doc),
 		Evidence:    orderedEvidence(doc.Evidence),
 	}
-	for _, f := range orderedFindings(doc.Findings) {
-		view.Findings = append(view.Findings, htmlFinding{
-			ID:          f.ID,
-			Title:       nz(f.Title, "Untitled finding"),
-			Severity:    severityBadge(f.Severity),
-			SeverityKey: severityKey(f.Severity),
-			Asset:       f.Asset,
-			Summary:     f.Summary,
-			Evidence:    f.Evidence,
-			Remediation: f.Remediation,
-			Technique:   f.Technique,
-		})
+	main, needsValidation := splitByVerdict(orderedFindings(doc.Findings))
+	for _, f := range main {
+		view.Findings = append(view.Findings, htmlFindingRow(f))
+	}
+	for _, f := range needsValidation {
+		view.NeedsValidation = append(view.NeedsValidation, htmlFindingRow(f))
 	}
 
 	var buf bytes.Buffer
@@ -62,6 +57,20 @@ func RenderHTML(doc *Report) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func htmlFindingRow(f Finding) htmlFinding {
+	return htmlFinding{
+		ID:          f.ID,
+		Title:       nz(f.Title, "Untitled finding"),
+		Severity:    severityBadge(f.Severity),
+		SeverityKey: severityKey(f.Severity),
+		Asset:       f.Asset,
+		Summary:     f.Summary,
+		Evidence:    f.Evidence,
+		Remediation: f.Remediation,
+		Technique:   f.Technique,
+	}
 }
 
 var htmlTemplate = template.Must(template.New("report").Parse(htmlSource))
@@ -153,6 +162,21 @@ footer { margin-top: 36px; font-size: 12px; color: #6b7280; }
 {{else}}<p class="empty">No findings were confirmed in this engagement.</p>
 {{end}}
 </section>
+
+{{if .NeedsValidation}}
+<section id="needs-validation">
+<h2>Needs Validation</h2>
+<p class="empty">These findings are recorded but not yet confirmed; they do not satisfy the objective.</p>
+{{range .NeedsValidation}}<article class="finding sev-{{.SeverityKey}}">
+<h3><span class="badge badge-{{.SeverityKey}}">{{.Severity}}</span> {{.Title}}</h3>
+<dl class="meta">
+{{if .Asset}}<dt>Affected asset</dt><dd>{{.Asset}}</dd>{{end}}
+</dl>
+{{if .Summary}}<p>{{.Summary}}</p>{{end}}
+</article>
+{{end}}
+</section>
+{{end}}
 
 <section id="appendix">
 <h2>Evidence Appendix</h2>
