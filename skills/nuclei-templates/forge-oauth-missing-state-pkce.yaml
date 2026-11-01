@@ -1,0 +1,27 @@
+id: forge-oauth-missing-state-pkce
+
+info:
+  name: OAuth authorization missing state and PKCE
+  author: forge
+  severity: low
+  description: |
+    The authorization request without state/PKCE is accepted and redirected
+    without either parameter. One read-only GET; no token exchange.
+  tags: oauth,state,pkce,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/oauth/authorize?response_type=code&client_id=forge&redirect_uri=https://forge-oauth-probe.invalid/cb"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 302
+          - 303
+      - type: regex
+        part: header
+        regex:
+          - '(?i)location:.*(code=|error=)'

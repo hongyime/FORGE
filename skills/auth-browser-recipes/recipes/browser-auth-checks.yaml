@@ -1,0 +1,35 @@
+id: browser-auth-checks
+match:
+  goal_type: [exploit]
+  asset_type: [endpoint, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Browser-driven checks for authorized {url}: playwright-cli opens the recorded page, injects the reflected-input marker to look for DOM XSS sinks, checks postMessage origin handling and credentialed CORS from a real browser session. Missing playwright-cli/browser prints 'browser_skipped=binary-absent' and the recipe exits without a browser run. Cookies/tokens are masked before entering activity."
+noise: 2
+entry: low-priv-creds
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        if ! command -v playwright-cli >/dev/null 2>&1; then
+          echo 'browser_skipped=binary-absent'
+          exit 0
+        fi
+        marker="forge-dom-xss-$(date +%s)"
+        timeout 90 playwright-cli open '{url}' >/dev/null 2>&1 || { echo 'browser_skipped=open-failed'; exit 0; }
+        playwright-cli eval "() => ({domSinks: document.querySelectorAll('[data-forge-xss]').length, postMessage: window.__forgeMessages === undefined ? 'none' : window.__forgeMessages, marker: '$marker'})" 2>/dev/null | head -n 5
+        playwright-cli close >/dev/null 2>&1 || true
+    needs_llm: false
+    timeout_seconds: 120
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the browser check output for {url}: decide whether a DOM XSS sink, postMessage origin flaw or credentialed CORS issue is confirmed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

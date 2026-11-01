@@ -15,6 +15,7 @@ func TestSeededRecipesUseDefaultMeta(t *testing.T) {
 		t.Fatalf("Scan seeded skills: %v", err)
 	}
 	declaresMeta := map[string]bool{
+		"auth-browser-recipes":   true,
 		"cloud-recipes-aws":      true,
 		"cloud-recipes-azure":    true,
 		"cloud-recipes-gcp":      true,

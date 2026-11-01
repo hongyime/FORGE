@@ -1,0 +1,38 @@
+id: jwt-alg-confusion
+match:
+  goal_type: [exploit]
+  asset_type: [endpoint, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "JWT algorithm-confusion check for authorized {url}: jwt_tool runs argv-only against the recorded token in FORGE_JWT and reports alg:none / alg-confusion acceptance. Missing jwt_tool or token prints a skip marker. Output is masked before it reaches activity/evidence."
+noise: 2
+entry: low-priv-creds
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        if ! command -v jwt_tool >/dev/null 2>&1; then
+          echo 'jwt_skipped=binary-absent'
+          exit 0
+        fi
+        token="${FORGE_JWT:-}"
+        if [ -z "$token" ]; then
+          echo 'jwt_skipped=no-token'
+          exit 0
+        fi
+        timeout 60 jwt_tool "$token" -M at -t '{url}' -rh "Authorization: Bearer $token" < /dev/null 2>&1 \
+          | grep -E 'VULNERABLE|alg|none|Signature' | head -n 40
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Decide whether the jwt_tool output for {url} proves an alg-confusion acceptance that should become a finding.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

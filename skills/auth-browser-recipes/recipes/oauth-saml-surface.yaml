@@ -1,0 +1,35 @@
+id: oauth-saml-surface
+match:
+  goal_type: [exploit, enum]
+  asset_type: [endpoint, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "OAuth/SAML surface checks for authorized {url}: one bounded nuclei run over the forge oauth/saml templates (redirect_uri reflection, missing state/PKCE, unsigned SAML assertions). Missing nuclei prints a skip marker; interactsh is disabled."
+noise: 2
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: bash
+    params:
+      command: |
+        if ! command -v nuclei >/dev/null 2>&1; then
+          echo 'oauth_skipped=binary-absent'
+          exit 0
+        fi
+        templates="${FORGE_NUCLEI_TEMPLATES:-/app/skills/nuclei-templates}"
+        timeout 120 nuclei -silent -u '{url}' -t "$templates" \
+          -tags oauth,saml,redirect_uri,pkce -etags fuzz,fuzzing,dos \
+          -rl 20 -c 5 -timeout 10 -retries 0 -ni 2>/dev/null | head -n 60
+    needs_llm: false
+    timeout_seconds: 150
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the OAuth/SAML nuclei output for {url} and decide which authentication-protocol weaknesses are confirmed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false

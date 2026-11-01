@@ -1,0 +1,24 @@
+id: forge-oauth-redirect-uri-reflection
+
+info:
+  name: OAuth redirect_uri reflection
+  author: forge
+  severity: medium
+  description: |
+    An OAuth authorization endpoint reflects an arbitrary redirect_uri. One
+    read-only GET with a non-routable probe URI is sent; no token exchange is
+    attempted.
+  tags: oauth,redirect_uri,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/oauth/authorize?response_type=code&client_id=forge&redirect_uri=https://forge-oauth-probe.invalid/cb&scope=openid"
+    matchers:
+      - type: word
+        part: body
+        words:
+          - "forge-oauth-probe.invalid"
+        condition: or

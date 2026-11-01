@@ -1,0 +1,32 @@
+id: forge-saml-unsigned-assertion
+
+info:
+  name: SAML assertion accepted without signature
+  author: forge
+  severity: high
+  description: |
+    The SAML ACS endpoint responds to an unsigned assertion-shaped POST marker
+    with a redirect/accept status. One bounded POST with a placeholder assertion
+    body only; no real identity is asserted.
+  tags: saml,authentication,misconfig
+  metadata:
+    max-request: 1
+
+http:
+  - method: POST
+    path:
+      - "{{BaseURL}}/saml/acs"
+    headers:
+      Content-Type: "application/x-www-form-urlencoded"
+    body: "SAMLResponse=forge-unsigned-probe"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+          - 302
+      - type: word
+        part: body
+        words:
+          - "forge-unsigned-probe"
+        condition: or

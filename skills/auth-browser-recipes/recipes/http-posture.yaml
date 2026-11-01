@@ -1,0 +1,29 @@
+id: http-posture
+match:
+  goal_type: [exploit, enum]
+  asset_type: [endpoint, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Bounded HTTP security-posture matrix for authorized {url}: the http_posture tool GETs the recorded endpoint once (canary-guarded, no redirects) and records cookie flags, CORS reflection with credentials, clickjacking protection and HSTS as a fact. Values are never stored; cookies are reduced to flags and the body to a sha256."
+vars: []
+noise: 1
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed]
+steps:
+  - tool: http_posture
+    params:
+      urls: ["{url}"]
+      max_per_host: 1
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review the HTTP posture matrix for {url} and decide which missing cookie/CORS/frame/HSTS controls are reportable.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
