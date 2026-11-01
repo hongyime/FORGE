@@ -37,7 +37,7 @@ func (s *Server) discoveryFeedClient() *feedsources.Client {
 // observation. Entries never become targets here; the cursor keeps a restart
 // from re-processing the same entries.
 func (s *Server) ingestRSS(ctx context.Context, taskID int64) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(rssFeedsEnv))
+	raw := strings.TrimSpace(campaignCfg().RSSFeeds)
 	if raw == "" || s == nil || s.m == nil || s.m.pg == nil {
 		return 0, nil
 	}
@@ -80,7 +80,7 @@ func (s *Server) ingestRSS(ctx context.Context, taskID int64) (int, error) {
 // ingestUrlscan reads urlscan results for the configured key and promotes only
 // hosts linked to a known asset. The key is never logged or stored.
 func (s *Server) ingestUrlscan(ctx context.Context, taskID int64) (int, error) {
-	key := strings.TrimSpace(os.Getenv(urlscanKeyEnv))
+	key := strings.TrimSpace(campaignCfg().URLScanAPIKey)
 	if key == "" || s == nil || s.m == nil || s.m.pg == nil {
 		return 0, nil
 	}

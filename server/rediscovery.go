@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"log"
 	"net"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -37,12 +36,9 @@ var rediscoveryRecipeRefs = []struct{ skill, id string }{
 }
 
 func rediscoveryInterval() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(rediscoveryIntervalEnv))
-	minutes := rediscoveryDefaultMinutes
-	if raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
-			minutes = n
-		}
+	minutes := campaignCfg().RediscoveryIntervalMinutes
+	if minutes <= 0 {
+		minutes = rediscoveryDefaultMinutes
 	}
 	if minutes < rediscoveryMinMinutes {
 		minutes = rediscoveryMinMinutes

@@ -2,9 +2,6 @@ package server
 
 import (
 	"math/rand"
-	"os"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -23,21 +20,10 @@ const (
 	campaignBurstPauseDefault = 3 * time.Minute
 )
 
-func envSeconds(name string, def time.Duration) time.Duration {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return def
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < 0 {
-		return def
-	}
-	return time.Duration(n) * time.Second
-}
-
 func campaignStartDelayBounds() (time.Duration, time.Duration) {
-	min := envSeconds(campaignStartMinEnv, campaignStartMinDefault)
-	max := envSeconds(campaignStartMaxEnv, campaignStartMaxDefault)
+	cfg := campaignCfg()
+	min := time.Duration(cfg.StartDelaySecondsMin) * time.Second
+	max := time.Duration(cfg.StartDelaySecondsMax) * time.Second
 	if max < min {
 		max = min
 	}
@@ -45,19 +31,19 @@ func campaignStartDelayBounds() (time.Duration, time.Duration) {
 }
 
 func campaignBurstSize() int {
-	raw := strings.TrimSpace(os.Getenv(campaignBurstSizeEnv))
-	if raw == "" {
-		return campaignBurstSizeDefault
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
+	n := campaignCfg().BurstSize
+	if n <= 0 {
 		return campaignBurstSizeDefault
 	}
 	return n
 }
 
 func campaignBurstPause() time.Duration {
-	return envSeconds(campaignBurstPauseEnv, campaignBurstPauseDefault)
+	seconds := campaignCfg().BurstPauseSeconds
+	if seconds <= 0 {
+		return campaignBurstPauseDefault
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 // campaignTiming holds the desynchronisation + burst state. Now and Rand are

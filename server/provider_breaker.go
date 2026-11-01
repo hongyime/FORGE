@@ -2,7 +2,6 @@ package server
 
 import (
 	"encoding/json"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -29,30 +28,22 @@ type providerBreakerState struct {
 	RetryAfter  int64   `json:"retry_after,omitempty"`
 }
 
-func rateLimitThreshold() int { return envInt(rateLimitThresholdEnv, rateLimitThresholdDefault) }
+func rateLimitThreshold() int { return campaignCfg().RateLimitThreshold }
 
 func rateLimitWindow() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(rateLimitWindowEnv))
-	if raw == "" {
+	seconds := campaignCfg().RateLimitWindowSeconds
+	if seconds <= 0 {
 		return rateLimitWindowDefault
 	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		return rateLimitWindowDefault
-	}
-	return time.Duration(n) * time.Second
+	return time.Duration(seconds) * time.Second
 }
 
 func providerCooldown() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(providerCooldownEnv))
-	if raw == "" {
+	seconds := campaignCfg().ProviderCooldownSeconds
+	if seconds <= 0 {
 		return providerCooldownDefault
 	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		return providerCooldownDefault
-	}
-	return time.Duration(n) * time.Second
+	return time.Duration(seconds) * time.Second
 }
 
 func providerBreakerKey(provider string) string {

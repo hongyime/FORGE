@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"forge/config"
 )
 
 // Campaign scheduler coordination contract
@@ -40,25 +42,22 @@ type campaignSchedulerState struct {
 
 var campaignStateMu sync.Mutex
 
-func envInt(name string, def int) int {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return def
+func campaignCfg() config.CampaignConfig {
+	cfg, err := config.LoadCampaign()
+	if err != nil {
+		return config.DefaultCampaignConfig()
 	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		return def
-	}
-	return n
+	return cfg
 }
 
-func campaignMaxActiveTargets() int { return envInt(campaignMaxActiveEnv, campaignMaxActiveDef) }
+func campaignMaxActiveTargets() int { return campaignCfg().MaxActiveTargets }
 
 // campaignFanoutSlots implements the conservative budget: configured fanout,
 // 75% of the effective CPU count, and (only when p95 worker memory is measured)
 // memory headroom. Without a p95 reading the result is capped at 4.
 func campaignFanoutSlots() int {
-	configured := envInt(campaignFanoutEnv, campaignFanoutDefault)
+	cfg := campaignCfg()
+	configured := cfg.GlobalFanoutSlots
 	cpuCap := int(math.Floor(float64(runtime.NumCPU()) * 0.75))
 	if cpuCap < 1 {
 		cpuCap = 1
@@ -67,9 +66,9 @@ func campaignFanoutSlots() int {
 	if cpuCap < slots {
 		slots = cpuCap
 	}
-	if p95 := envInt(campaignP95MemEnv, 0); p95 > 0 {
+	if p95 := cfg.P95WorkerMemoryMB; p95 > 0 {
 		if availMB, ok := memAvailableMB(); ok {
-			reserve := envInt(campaignMemReserveEnv, campaignMemReserveDefaultMB)
+			reserve := cfg.MemoryReserveMB
 			memCap := (availMB - reserve) / p95
 			if memCap < slots {
 				if memCap < 1 {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -50,12 +49,9 @@ func (s *Server) cloudDiscoveryLoop(ctx context.Context) {
 }
 
 func cloudDiscoveryInterval() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(cloudDiscoveryIntervalEnv))
-	minutes := cloudDiscoveryDefaultMinutes
-	if raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
-			minutes = n
-		}
+	minutes := campaignCfg().CloudDiscoveryIntervalMinutes
+	if minutes <= 0 {
+		minutes = cloudDiscoveryDefaultMinutes
 	}
 	if minutes < cloudDiscoveryMinMinutes {
 		minutes = cloudDiscoveryMinMinutes

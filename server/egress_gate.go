@@ -49,6 +49,9 @@ func egressGateMode(pg interface {
 			}
 		}
 	}
+	if mode := strings.ToLower(strings.TrimSpace(campaignCfg().EgressGate)); mode != "" {
+		return mode
+	}
 	return "warn"
 }
 
@@ -137,7 +140,7 @@ func (s *Server) egressGateCheck(ctx context.Context) (bool, string) {
 		}
 		return false, "direct_probe_failed"
 	}
-	baseline := strings.TrimSpace(os.Getenv(egressBaselineEnv))
+	baseline := strings.TrimSpace(campaignCfg().EgressResidentialBaseline)
 	if baseline != "" && strings.TrimSpace(direct) == baseline {
 		if mode == "enforce" {
 			s.recordEgressActivity(egressKindWarn, direct, "residential_baseline_match")
@@ -162,8 +165,8 @@ func (s *Server) egressGateCheck(ctx context.Context) (bool, string) {
 			return true, "proxy_not_effective"
 		}
 	}
-	tunnelOK := os.Getenv(egressTunnelOKEnv) == "1"
-	allowDirect := os.Getenv(egressAllowDirectEnv) == "1"
+	tunnelOK := campaignCfg().EgressTunnelOK
+	allowDirect := campaignCfg().EgressAllowDirect
 	if mode == "warn" {
 		s.recordEgressActivity(egressKindWarn, direct, "warn_mode")
 		return true, "warn_mode"

@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"os"
 	"strings"
 	"time"
 )
@@ -31,7 +30,7 @@ type megaDomainDecision struct {
 
 // megaDomainNeverStart returns the configured apex list.
 func megaDomainNeverStart() []string {
-	raw := strings.TrimSpace(os.Getenv(megadomainNeverStartEnv))
+	raw := strings.TrimSpace(campaignCfg().NeverStartApexes)
 	if raw == "" {
 		return nil
 	}
