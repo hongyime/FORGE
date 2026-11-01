@@ -106,21 +106,40 @@ func (s *Server) processFeedOnce(path string) int {
 		return 0
 	}
 	lines := strings.Split(string(raw), "\n")
-	var targets, keep []string
+	var targets []string
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		switch {
-		case trimmed == "" || strings.HasPrefix(trimmed, "#"):
-			keep = append(keep, line)
-		default:
-			targets = append(targets, trimmed)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
 		}
+		targets = append(targets, trimmed)
 	}
 	if len(targets) == 0 {
 		return 0
 	}
+	// One coherent cap per tick: the operator-tunable per-cycle limit, clamped by
+	// the intake request limit and the lines actually queued. Every unprocessed
+	// target line stays in the file for the next tick.
+	limit := feedMaxPerCycle()
+	if limit > maxIntakeTargets {
+		limit = maxIntakeTargets
+	}
+	if limit > len(targets) {
+		limit = len(targets)
+	}
+	selected := targets[:limit]
+	keep := make([]string, 0, len(lines)-limit)
+	skipped := 0
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") || skipped >= limit {
+			keep = append(keep, line)
+			continue
+		}
+		skipped++
+	}
 	start := true
-	req := intakeRequest{Targets: targets, Start: &start}
+	req := intakeRequest{Targets: selected, Start: &start}
 	body, _ := json.Marshal(req)
 	rec := httptest.NewRecorder()
 	s.intake(rec, httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body)))
@@ -154,11 +173,11 @@ func (s *Server) processFeedOnce(path string) int {
 		log.Printf("[feed] could not rewrite %s: %v", path, err)
 		return 0
 	}
-	if err := writeProcessedLog(filepath.Dir(path), time.Now(), processedEntries(targets, out.Targets)); err != nil {
+	if err := writeProcessedLog(filepath.Dir(path), time.Now(), processedEntries(selected, out.Targets)); err != nil {
 		log.Printf("[feed] processed log unavailable: %v", err)
 	}
-	log.Printf("[feed] processed %d target(s)", len(targets))
-	return len(targets)
+	log.Printf("[feed] processed %d target(s)", len(selected))
+	return len(selected)
 }
 
 type feedProcessed struct {
