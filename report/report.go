@@ -51,6 +51,9 @@ type Finding struct {
 	Evidence    string
 	Remediation string
 	Technique   string
+	// Verdict is the finding's verification axis (confirmed / needs_validation /
+	// rejected), distinct from Status (the assurance gate) and triage.
+	Verdict string
 
 	// Assurance fields. A finding without a complete PoC, hashed evidence
 	// bundle, re-run and negative control is reported as unconfirmed.

@@ -1168,11 +1168,28 @@ CREATE TABLE IF NOT EXISTS findings (
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending';
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS name   TEXT NOT NULL DEFAULT '';
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report TEXT NOT NULL DEFAULT '';
+-- Verification verdict (distinct from triage status and finding_retests.verdict):
+-- confirmed | needs_validation | rejected. Default keeps every historical row
+-- counting as confirmed.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verdict TEXT NOT NULL DEFAULT 'confirmed';
+-- Stable dedupe fingerprint: normalized title + asset + root-cause key.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS fingerprint TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_findings_task ON findings(task_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_findings_fingerprint ON findings(task_id, fingerprint) WHERE fingerprint <> '';
 CREATE INDEX IF NOT EXISTS idx_findings_time ON findings(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status, created_at DESC);
 -- 「按资产」视图靠 asset_ids @> '[<id>]' 反查发现,没有这个 GIN 索引就是全表扫。
 CREATE INDEX IF NOT EXISTS idx_findings_asset_ids ON findings USING GIN(asset_ids jsonb_path_ops);
+
+-- Boundary x attack-class coverage ledger (additive to asset-% coverage).
+CREATE TABLE IF NOT EXISTS coverage_ledger (
+    task_id    BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    boundary   TEXT NOT NULL,
+    class      TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'pending',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, boundary, class)
+);
 
 -- 手动复测属于独立会话；结论与原漏洞处置状态分开保存。
 CREATE TABLE IF NOT EXISTS finding_retests (

@@ -52,6 +52,9 @@ func (s *Server) recordTargetAuthorization(t *Task) ([]string, error) {
 		}
 		s.recordTargetAuthorizationDecision(t, taskID)
 	}
+	if err := pg.SeedCoverageLedger(taskID); err != nil {
+		return nil, fmt.Errorf("typed scope: seed coverage ledger: %w", err)
+	}
 	return []string{"roe recorded", EvidenceTargetAuthorizationConfirmed}, nil
 }
 

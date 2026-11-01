@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -329,6 +331,9 @@ type RecordFindingInput struct {
 	TaskID, ExplorationID, IntentID                      int64
 	VulnClass, Name, Severity, Summary, Evidence, Worker string
 	AssetIDs                                             []int64
+	// Verdict is the verification axis (confirmed / needs_validation / rejected).
+	// Empty defaults to confirmed.
+	Verdict string
 	// Dedupe asks the writer to return an existing finding with the same
 	// identity fields instead of inserting a duplicate. report_finding sets it;
 	// lower-level callers keep raw insert semantics (e.g. evidence-sharing tests).
@@ -366,7 +371,26 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, errors.New("intent_id 必须是本任务的意图（关联任务意图只读）")
 		}
 	}
+	verdict := strings.TrimSpace(in.Verdict)
+	if verdict == "" {
+		verdict = VerdictConfirmed
+	}
+	fingerprint := findingFingerprint(in)
 	if in.Dedupe {
+		// A stable fingerprint dedupes the same finding across runs of the same
+		// task (normalized title + asset set + root-cause key). Raw inserts
+		// (Dedupe false) keep their historical semantics.
+		if findingID, nodeID, derr := findFindingByFingerprintTx(tx, in.TaskID, fingerprint); derr != nil {
+			return nil, derr
+		} else if findingID > 0 {
+			existing := &RecordedFinding{FindingID: findingID, NodeID: nodeID, Deduplicated: true}
+			if err := AddFindingTrafficTx(tx, findingID, prepared); err != nil {
+				return nil, err
+			}
+			var terr error
+			existing.Traffic, terr = FindingTrafficTx(tx, findingID)
+			return existing, terr
+		}
 		if findingID, nodeID, derr := findDuplicateFindingTx(tx, in); derr != nil {
 			return nil, derr
 		} else if findingID > 0 {
@@ -400,8 +424,8 @@ VALUES($1,'finding',$2,9,'confirmed',$3) RETURNING id`, in.ExplorationID, string
 		assets = []int64{}
 	}
 	raw, _ := json.Marshal(assets)
-	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids)
-VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw)).Scan(&out.FindingID); err != nil {
+	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids,verdict,fingerprint)
+VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw), verdict, fingerprint).Scan(&out.FindingID); err != nil {
 		return nil, err
 	}
 	// 在**同一事务**里登记一条推送事件：提交即保证「漏洞落库」与「推送任务存在」
@@ -491,4 +515,48 @@ func (d *DB) SetFindingReportVersionByNodeID(ctx context.Context, nodeID int64, 
 		return err
 	})
 	return
+}
+
+// findingFingerprint is the stable dedupe key: normalized title + sorted asset
+// ids + the root-cause key (vuln class).
+func findingFingerprint(in RecordFindingInput) string {
+	title := normalizeFingerprintText(in.Name)
+	if title == "" {
+		title = normalizeFingerprintText(in.VulnClass)
+	}
+	rootCause := normalizeFingerprintText(in.VulnClass)
+	summary := normalizeFingerprintText(in.Summary)
+	assets := append([]int64(nil), in.AssetIDs...)
+	sort.Slice(assets, func(i, j int) bool { return assets[i] < assets[j] })
+	parts := make([]string, 0, len(assets))
+	for _, id := range assets {
+		parts = append(parts, strconv.FormatInt(id, 10))
+	}
+	key := title + "|" + strings.Join(parts, ",") + "|" + rootCause + "|" + summary
+	sum := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(sum[:])
+}
+
+func normalizeFingerprintText(value string) string {
+	return strings.ToLower(strings.Join(strings.Fields(value), " "))
+}
+
+func findFindingByFingerprintTx(tx *sql.Tx, taskID int64, fingerprint string) (findingID, nodeID int64, err error) {
+	if fingerprint == "" {
+		return 0, 0, nil
+	}
+	var nid sql.NullInt64
+	err = tx.QueryRow(`SELECT id, node_id FROM findings
+WHERE task_id=$1 AND fingerprint=$2
+ORDER BY id ASC LIMIT 1`, taskID, fingerprint).Scan(&findingID, &nid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	if nid.Valid {
+		nodeID = nid.Int64
+	}
+	return findingID, nodeID, nil
 }

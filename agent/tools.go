@@ -537,6 +537,9 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		{
 			m := map[string]any{}
 			if !t.coverageDisabled {
+				if ledger := t.ts.CoverageLedgerSummary(); ledger != nil {
+					m["ledger"] = ledger
+				}
 				if cov, err := t.as.TaskCoverageWithSources(t.taskID); err == nil {
 					m["denominator"] = cov.Denominator
 					m["tested"] = cov.Tested

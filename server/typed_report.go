@@ -54,6 +54,18 @@ func (s *Server) runTypedReport(ctx context.Context, t *Task, kind string) ([]st
 	} else {
 		notes = append(notes, "report generated without database; findings come from the exploration graph")
 	}
+	if s.m.PG() != nil {
+		if missing, cerr := s.m.PG().ValidateCoverageLedger(taskID); cerr == nil && len(missing) > 0 {
+			notes = append(notes, "coverage ledger missing: "+strings.Join(missing, ","))
+			if t.Store != nil {
+				_, _ = t.Store.AddNode(db.KindFact, map[string]any{
+					"summary": "coverage ledger incomplete: missing " + strings.Join(missing, ","),
+					"kind":    "coverage_ledger", "status": "incomplete",
+					"missing": missing, "decision_source": "report", "llm_calls": 0,
+				}, 3, "confirmed", "report", nil)
+			}
+		}
+	}
 
 	generatedAt := time.Now().UTC()
 	doc := report.Generate(report.GeneratorInput{
@@ -122,6 +134,7 @@ func (s *Server) typedReportFindings(t *Task, taskID int64) ([]report.Finding, [
 				Asset:    firstAssetLabel(f.AssetIDs, labels),
 				Summary:  f.Summary,
 				Evidence: f.Evidence,
+				Verdict:  f.Verdict,
 			})
 		}
 		return out, rows, ""

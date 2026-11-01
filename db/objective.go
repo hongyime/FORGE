@@ -137,6 +137,7 @@ SELECT a.id, count(f.id)
 FROM assets a
 LEFT JOIN findings f ON f.task_id=$1
   AND f.status NOT IN ('false_positive','ignored','duplicate')
+  AND COALESCE(f.verdict,'confirmed') = 'confirmed' 
   AND f.severity IN %s
   AND f.asset_ids @> jsonb_build_array(a.id)
 WHERE $1 = ANY(a.task_ids) AND a.tripwire_state = 'normal'

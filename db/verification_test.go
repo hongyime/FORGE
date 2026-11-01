@@ -1,0 +1,217 @@
+package db
+
+import (
+	"context"
+	"testing"
+)
+
+func verificationTask(t *testing.T, d *DB, goal string) *Task {
+	t.Helper()
+	task, err := d.CreateTask(goal, goal, nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := d.DeleteTaskCascade(task.ID, true, true); err != nil {
+			t.Logf("cleanup task: %v", err)
+		}
+	})
+	return task
+}
+
+func TestVerdictDefaultsAndFingerprintDedupe(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "verdict-defaults.example")
+	es := d.Exploration(task.ExplorationID)
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "verdict-defaults.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := RecordFindingInput{
+		TaskID: task.ID, VulnClass: "xss", Name: "Reflected XSS",
+		Severity: SeverityHigh, Summary: "s", Evidence: "e", Worker: "w",
+		AssetIDs: []int64{assetID}, Dedupe: true,
+	}
+	first, err := es.RecordFinding(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := es.RecordFinding(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.FindingID != first.FindingID || !second.Deduplicated {
+		t.Fatalf("second finding = %+v first=%+v, want the same deduped row", second, first)
+	}
+	var count int
+	if err := d.QueryRow(`SELECT count(*) FROM findings WHERE task_id=$1`, task.ID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("findings = %d, want 1 after fingerprint dedupe", count)
+	}
+	f, err := d.GetFinding(first.FindingID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Verdict != VerdictConfirmed {
+		t.Fatalf("verdict = %q, want confirmed by default", f.Verdict)
+	}
+	if f.Fingerprint != findingFingerprint(in) || f.Fingerprint == "" {
+		t.Fatalf("fingerprint = %q, want the stable key %q", f.Fingerprint, findingFingerprint(in))
+	}
+}
+
+func TestFingerprintStableAcrossRuns(t *testing.T) {
+	base := RecordFindingInput{TaskID: 1, VulnClass: "sqli", Name: "  SQL  Injection ", AssetIDs: []int64{9, 3}}
+	alt := RecordFindingInput{TaskID: 1, VulnClass: "SQLI", Name: "sql injection", AssetIDs: []int64{3, 9}}
+	if a, b := findingFingerprint(base), findingFingerprint(alt); a != b {
+		t.Fatalf("fingerprint changed across normalized runs: %q vs %q", a, b)
+	}
+	if findingFingerprint(RecordFindingInput{VulnClass: "sqli", Name: "SQL Injection", AssetIDs: []int64{3}}) == findingFingerprint(base) {
+		t.Fatal("fingerprint ignored the asset set")
+	}
+}
+
+func TestObjectiveExcludesNeedsValidation(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "objective-verdict.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "objective-verdict.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	findingID, err := d.AddFinding(task.ID, 0, "xss", "finding", SeverityHigh, "s", "e", "w", []int64{assetID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetFindingVerdict(findingID, VerdictNeedsValidation); err != nil {
+		t.Fatal(err)
+	}
+	_, res, err := d.EvaluateTaskObjective(task.ID)
+	if err != nil || res.Met {
+		t.Fatalf("needs_validation finding counted toward the objective: met=%v err=%v", res.Met, err)
+	}
+	if err := d.SetFindingVerdict(findingID, VerdictConfirmed); err != nil {
+		t.Fatal(err)
+	}
+	_, res, err = d.EvaluateTaskObjective(task.ID)
+	if err != nil || !res.Met {
+		t.Fatalf("confirmed finding did not satisfy the objective: met=%v err=%v", res.Met, err)
+	}
+}
+
+func TestObjectiveExcludesFalsePositiveEvenWhenConfirmed(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "objective-false-positive.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "objective-false-positive.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	findingID, err := d.AddFinding(task.ID, 0, "xss", "finding", SeverityHigh, "s", "e", "w", []int64{assetID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SetFindingStatus(findingID, FindingFalsePositive); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetFindingVerdict(findingID, VerdictConfirmed); err != nil {
+		t.Fatal(err)
+	}
+	_, res, err := d.EvaluateTaskObjective(task.ID)
+	if err != nil || res.Met {
+		t.Fatalf("false_positive finding counted even with verdict=confirmed: met=%v err=%v", res.Met, err)
+	}
+}
+
+func TestLedgerValidatorFailsOnMissingClass(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "ledger-validator.example")
+	if err := d.SeedCoverageLedger(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, class := range []string{"recon", "web", "api"} {
+		if err := d.SetCoverageStatus(task.ID, "external", class, CoverageStatusCovered); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missing, err := d.ValidateCoverageLedger(task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(missing) != 1 || missing[0] != "auth" {
+		t.Fatalf("missing = %v, want [auth]", missing)
+	}
+	if err := d.SetCoverageStatus(task.ID, "authenticated", "auth", CoverageStatusNotApplicable); err != nil {
+		t.Fatal(err)
+	}
+	if missing, _ := d.ValidateCoverageLedger(task.ID); len(missing) != 0 {
+		t.Fatalf("missing after marking auth = %v, want none", missing)
+	}
+}
+
+func TestCoverageLedgerSeededGrid(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "ledger-seed.example")
+	if err := d.SeedCoverageLedger(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.ListCoverageLedger(task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != len(CoverageBoundaries)*len(CoverageClasses) {
+		t.Fatalf("ledger rows = %d, want %d", len(rows), len(CoverageBoundaries)*len(CoverageClasses))
+	}
+	for _, row := range rows {
+		if row.Status != CoverageStatusPending {
+			t.Fatalf("seeded status = %q, want pending", row.Status)
+		}
+	}
+}
+
+func TestCoveragePctSemanticsUnchanged(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "coverage-pct.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "coverage-pct.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	es := d.Exploration(task.ExplorationID)
+	factID, err := es.AddNode(KindFact, map[string]any{"summary": "touched"}, 4, "confirmed", "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := es.Anchor(factID, assetID); err != nil {
+		t.Fatal(err)
+	}
+	before, err := d.Assets().TaskCoverageWithSources(task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SeedCoverageLedger(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetCoverageStatus(task.ID, "authenticated", "auth", CoverageStatusCovered); err != nil {
+		t.Fatal(err)
+	}
+	after, err := d.Assets().TaskCoverageWithSources(task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforePct, afterPct := -1.0, -2.0
+	if before.Pct != nil {
+		beforePct = *before.Pct
+	}
+	if after.Pct != nil {
+		afterPct = *after.Pct
+	}
+	if beforePct != afterPct || before.Denominator != after.Denominator || before.Tested != after.Tested {
+		t.Fatalf("asset coverage changed by ledger: before=%+v after=%+v", before, after)
+	}
+}

@@ -90,6 +90,34 @@ type typedLadderRunner struct {
 }
 
 func (r typedLadderRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phase) ([]string, error) {
+	evidence, err := r.runPhase(ctx, taskID, p)
+	if err == nil && r.s != nil && r.s.m != nil && r.s.m.PG() != nil {
+		if boundary, class, ok := coverageMarkForPhase(p); ok {
+			_ = r.s.m.PG().SetCoverageStatus(taskID, boundary, class, db.CoverageStatusCovered)
+		}
+	}
+	return evidence, err
+}
+
+// coverageMarkForPhase maps a completed ladder phase onto the boundary x class
+// cell it exercises.
+func coverageMarkForPhase(p phase.Phase) (boundary, class string, ok bool) {
+	switch p {
+	case phase.PhaseScope, phase.PhaseRecon:
+		return "external", "recon", true
+	case phase.PhaseEnumerate:
+		return "external", "web", true
+	case phase.PhaseVuln:
+		return "external", "auth", true
+	case phase.PhaseExploit:
+		return "authenticated", "web", true
+	case phase.PhasePost:
+		return "authenticated", "api", true
+	}
+	return "", "", false
+}
+
+func (r typedLadderRunner) runPhase(ctx context.Context, taskID int64, p phase.Phase) ([]string, error) {
 	switch p {
 	case phase.PhaseScope:
 		return scopeRunner{s: r.s, t: r.t, kind: r.kind}.RunPhase(ctx, taskID, p)

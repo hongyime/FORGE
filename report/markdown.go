@@ -34,10 +34,12 @@ func RenderMarkdown(doc *Report) string {
 	renderGoal(&b, doc.Goal)
 
 	b.WriteString("## Findings\n\n")
+	var mainFindings, needsValidation []Finding
 	if len(doc.Findings) == 0 {
 		b.WriteString("_No findings were confirmed in this engagement._\n\n")
 	} else {
-		for i, f := range orderedFindings(doc.Findings) {
+		mainFindings, needsValidation = splitByVerdict(orderedFindings(doc.Findings))
+		for i, f := range mainFindings {
 			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, severityBadge(f.Severity), nz(f.Title, "Untitled finding"))
 			if f.ID != "" {
 				fmt.Fprintf(&b, "- **ID**: %s\n", f.ID)
@@ -81,6 +83,20 @@ func RenderMarkdown(doc *Report) string {
 			}
 			if r := strings.TrimSpace(f.Remediation); r != "" {
 				fmt.Fprintf(&b, "**Remediation:** %s\n\n", r)
+			}
+		}
+	}
+
+	if len(needsValidation) > 0 {
+		b.WriteString("## Needs Validation\n\n")
+		b.WriteString("These findings are recorded but not yet confirmed; they do not satisfy the objective.\n\n")
+		for i, f := range needsValidation {
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, severityBadge(f.Severity), nz(f.Title, "Untitled finding"))
+			if f.Asset != "" {
+				fmt.Fprintf(&b, "- **Affected asset**: %s\n", f.Asset)
+			}
+			if s := strings.TrimSpace(f.Summary); s != "" {
+				fmt.Fprintf(&b, "%s\n\n", s)
 			}
 		}
 	}
@@ -227,4 +243,15 @@ func stamp(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339)
+}
+
+func splitByVerdict(findings []Finding) (main, needsValidation []Finding) {
+	for _, f := range findings {
+		if f.Verdict == "needs_validation" {
+			needsValidation = append(needsValidation, f)
+			continue
+		}
+		main = append(main, f)
+	}
+	return main, needsValidation
 }
