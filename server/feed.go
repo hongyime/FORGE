@@ -133,7 +133,15 @@ func (s *Server) processFeedOnce(path string) int {
 	if limit > len(targets) {
 		limit = len(targets)
 	}
-	selected := targets[:limit]
+	selected := make([]string, 0, limit)
+	var threatDropped []string
+	for _, target := range targets[:limit] {
+		if isThreatIntelURL(target) {
+			threatDropped = append(threatDropped, target)
+			continue
+		}
+		selected = append(selected, target)
+	}
 	keep := make([]string, 0, len(lines)-limit)
 	skipped := 0
 	for _, line := range lines {
@@ -143,6 +151,25 @@ func (s *Server) processFeedOnce(path string) int {
 			continue
 		}
 		skipped++
+	}
+	if len(threatDropped) > 0 {
+		log.Printf("[feed] %d advisory URL(s) classified threat_intel and not enqueued", len(threatDropped))
+		logFile, _ := os.OpenFile(filepath.Join(filepath.Dir(path), "rejected.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if logFile != nil {
+			for _, target := range threatDropped {
+				_, _ = logFile.WriteString(target + "\tthreat_intel\tadvisory URL is context, not a target\n")
+				s.recordFeedClassEvent(0, target, feedClassEvent{
+					Class: feedClassThreatIntel, Source: "feed", Status: "dropped", Reason: "threat_intel_url",
+				})
+			}
+			_ = logFile.Close()
+		}
+	}
+	if len(selected) == 0 {
+		if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
+			log.Printf("[feed] could not rewrite %s: %v", path, err)
+		}
+		return 0
 	}
 	start := true
 	req := intakeRequest{Targets: selected, Start: &start}

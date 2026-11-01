@@ -1542,6 +1542,7 @@ CREATE TABLE IF NOT EXISTS autopilot_events (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_autopilot_events_task ON autopilot_events(task_id, id);
+ALTER TABLE autopilot_events ADD COLUMN IF NOT EXISTS details_json JSONB;
 
 -- =====================================================================
 -- O. Explicit task approvals: operator-recorded authorization gate

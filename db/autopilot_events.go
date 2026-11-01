@@ -72,3 +72,22 @@ FROM (
 	}
 	return out, nil
 }
+
+// AppendEventDetails persists a structured provenance row (for example the
+// feed-class record) in details_json. action identifies the row family; the
+// detail text stays empty so list consumers are unaffected.
+func (d *DB) AppendEventDetails(taskID int64, action string, details []byte) error {
+	if taskID <= 0 {
+		return fmt.Errorf("autopilot events details: task_id is required")
+	}
+	if len(details) == 0 {
+		details = []byte("{}")
+	}
+	_, err := d.Exec(`
+INSERT INTO autopilot_events(task_id, cycle, phase, action, detail, ok, details_json)
+VALUES ($1, 0, 0, $2, '', true, $3::jsonb)`, taskID, action, string(details))
+	if err != nil {
+		return fmt.Errorf("autopilot events details: task %d: %w", taskID, err)
+	}
+	return nil
+}
