@@ -30,6 +30,11 @@ const (
 	egressKindWarn     = "egress_warn"
 	egressKindTunnelOK = "egress_tunnel_ok"
 	egressKindAllowDir = "egress_allow_direct"
+	egressKindRefused  = "egress_refused"
+
+	// egressRefusalRemediation is attached to every enforce-mode refusal so the
+	// operator sees how to fix the path. FORGE never manages the host VPN.
+	egressRefusalRemediation = "configure an effective proxy, or set FORGE_EGRESS_TUNNEL_OK=1 after connecting the tunnel; set FORGE_EGRESS_RESIDENTIAL_BASELINE for leak detection; FORGE_EGRESS_ALLOW_DIRECT=1 is the last-resort off-ramp and cannot override a baseline match"
 )
 
 func egressGateMode(pg interface {
@@ -134,17 +139,16 @@ func (s *Server) egressGateCheck(ctx context.Context) (bool, string) {
 	}
 	direct, err := s.probeEgressIP(ctx, "")
 	if err != nil || strings.TrimSpace(direct) == "" {
-		s.recordEgressActivity(egressKindWarn, "", "direct_probe_failed")
 		if mode == "warn" {
+			s.recordEgressActivity(egressKindWarn, "", "direct_probe_failed")
 			return true, "direct_probe_failed"
 		}
-		return false, "direct_probe_failed"
+		return false, s.recordEgressRefusal("", "direct_probe_failed")
 	}
 	baseline := strings.TrimSpace(campaignCfg().EgressResidentialBaseline)
 	if baseline != "" && strings.TrimSpace(direct) == baseline {
 		if mode == "enforce" {
-			s.recordEgressActivity(egressKindWarn, direct, "residential_baseline_match")
-			return false, "residential_baseline_match"
+			return false, s.recordEgressRefusal(direct, "residential_baseline_match")
 		}
 		s.recordEgressActivity(egressKindWarn, direct, "residential_baseline_match")
 		return true, "residential_baseline_match"
@@ -182,8 +186,15 @@ func (s *Server) egressGateCheck(ctx context.Context) (bool, string) {
 		s.recordEgressActivity(egressKindAllowDir, direct, "allow_direct")
 		return true, "allow_direct"
 	}
-	s.recordEgressActivity(egressKindWarn, direct, "egress_not_verified")
-	return false, "egress_not_verified"
+	return false, s.recordEgressRefusal(direct, "egress_not_verified")
+}
+
+// recordEgressRefusal records the enforce-mode refusal with the remediation text
+// and returns the same message for the admission caller to log/surface.
+func (s *Server) recordEgressRefusal(ip, reason string) string {
+	message := reason + ": " + egressRefusalRemediation
+	s.recordEgressActivity(egressKindRefused, ip, message)
+	return message
 }
 
 func (s *Server) recordEgressActivity(kind, ip, reason string) {

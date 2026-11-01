@@ -56,7 +56,7 @@ func TestEgressGateEnforceRequiresProxyOrTunnelAttestation(t *testing.T) {
 	t.Setenv(egressAllowDirectEnv, "")
 
 	ok, reason := s.egressGateCheck(context.Background())
-	if ok || reason != "egress_not_verified" {
+	if ok || !strings.HasPrefix(reason, "egress_not_verified") {
 		t.Fatalf("ok=%v reason=%q, want refusal without proxy/tunnel", ok, reason)
 	}
 	t.Setenv(egressTunnelOKEnv, "1")
@@ -111,7 +111,7 @@ func TestEgressGateRefusesOnBaselineMatch(t *testing.T) {
 	t.Setenv(egressTunnelOKEnv, "1")
 
 	ok, reason := s.egressGateCheck(context.Background())
-	if ok || reason != "residential_baseline_match" {
+	if ok || !strings.HasPrefix(reason, "residential_baseline_match") {
 		t.Fatalf("ok=%v reason=%q, want a baseline-match refusal even with tunnel attestation", ok, reason)
 	}
 }
@@ -166,5 +166,48 @@ func TestEgressGateDefaultWarnProbeFailureContinues(t *testing.T) {
 	acts := egressActivities(t, m, taskID)
 	if len(acts) == 0 || acts[len(acts)-1]["activity_kind"] != egressKindWarn || acts[len(acts)-1]["ip_hash"] != "unavailable" {
 		t.Fatalf("activities = %v, want an egress_warn with the unavailable marker", acts)
+	}
+}
+
+func TestEgressGateEnforceRefusalHasRemediation(t *testing.T) {
+	s, m, taskID := egressFixture(t)
+	const direct = "203.0.113.88"
+	s.egressProbeFn = func(context.Context, string) (string, error) { return direct, nil }
+	t.Setenv(egressGateEnv, "enforce")
+	t.Setenv(egressBaselineEnv, "")
+	t.Setenv(egressTunnelOKEnv, "")
+	t.Setenv(egressAllowDirectEnv, "")
+
+	ok, reason := s.egressGateCheck(context.Background())
+	if ok {
+		t.Fatal("enforce refusal admitted without a proxy or tunnel attestation")
+	}
+	for _, want := range []string{"FORGE_EGRESS_TUNNEL_OK=1", "FORGE_EGRESS_RESIDENTIAL_BASELINE", "FORGE_EGRESS_ALLOW_DIRECT=1", "baseline match"} {
+		if !strings.Contains(reason, want) {
+			t.Fatalf("refusal reason %q missing %q", reason, want)
+		}
+	}
+	acts := egressActivities(t, m, taskID)
+	found := false
+	for _, meta := range acts {
+		if meta["activity_kind"] != egressKindRefused {
+			continue
+		}
+		found = true
+		row, _ := json.Marshal(meta)
+		for _, want := range []string{"FORGE_EGRESS_TUNNEL_OK=1", "FORGE_EGRESS_RESIDENTIAL_BASELINE"} {
+			if !strings.Contains(string(row), want) {
+				t.Fatalf("refusal row missing remediation %q: %s", want, row)
+			}
+		}
+		if strings.Contains(string(row), direct) {
+			t.Fatalf("refusal row leaked the raw IP: %s", row)
+		}
+		if meta["ip_hash"] != "" && meta["ip_hash"] != discoveryMetricKey(direct) {
+			t.Fatalf("refusal row ip_hash = %v, want the hashed IP", meta["ip_hash"])
+		}
+	}
+	if !found {
+		t.Fatalf("no egress_refused activity: %v", acts)
 	}
 }
