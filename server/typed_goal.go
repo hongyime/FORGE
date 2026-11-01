@@ -117,6 +117,10 @@ func (r typedLadderRunner) RunPhase(ctx context.Context, taskID int64, p phase.P
 		if r.kind == "ip" || r.kind == "domain" {
 			return r.s.runTypedEnumerate(ctx, r.t, r.kind)
 		}
+	case phase.PhaseVuln:
+		if r.kind == "ip" || r.kind == "domain" {
+			return r.s.runTypedVuln(ctx, r.t, r.kind)
+		}
 	}
 	return typedPhaseRunner{kind: r.kind}.RunPhase(ctx, taskID, p)
 }
