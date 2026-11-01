@@ -1,6 +1,8 @@
 package feedsources
 
 import (
+	"bufio"
+	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"fmt"
@@ -38,7 +40,17 @@ func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, err
 	if max <= 0 {
 		max = 5000
 	}
-	reader := csv.NewReader(io.LimitReader(resp.Body, 64<<20))
+	bodyReader := io.Reader(io.LimitReader(resp.Body, 64<<20))
+	buffered := bufio.NewReader(bodyReader)
+	if magic, err := buffered.Peek(2); err == nil && magic[0] == 0x1f && magic[1] == 0x8b {
+		gz, gerr := gzip.NewReader(buffered)
+		if gerr != nil {
+			return 0, fmt.Errorf("feedsource: epss gzip: %w", gerr)
+		}
+		defer gz.Close()
+		buffered = bufio.NewReader(gz)
+	}
+	reader := csv.NewReader(buffered)
 	fetched := 0
 	for fetched < max {
 		row, err := reader.Read()

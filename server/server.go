@@ -152,6 +152,9 @@ type Server struct {
 	egressProbeFn func(context.Context, string) (string, error)
 	// campaignStartFn overrides the delayed campaign start in tests.
 	campaignStartFn campaignStartFn
+	// feedSourceRunnersOverride replaces the six external ingestion runners in
+	// tests; nil keeps the production list.
+	feedSourceRunnersOverride []feedSourceRunner
 
 	skillDir string       // root directory for skill subdirectories
 	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
@@ -470,6 +473,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		go s.rediscoveryLoop(s.ctx)
 		go s.cloudDiscoveryLoop(s.ctx)
+		go s.feedSourcesLoop(s.ctx)
 		if os.Getenv("FORGE_NO_INGEST") != "1" {
 			go s.ingestLoop(s.ctx)
 		}

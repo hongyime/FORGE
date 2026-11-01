@@ -61,6 +61,8 @@
   "autopilot_rate_limit_window_seconds": 600,
   "autopilot_provider_cooldown_seconds": 900,
   "cloud_discovery_interval_minutes": 1440,
+  "discovery_sources_interval_minutes": 1440,
+  "nvd_max_pages": 5,
   "never_start_apexes": "",
   "rss_feeds": "",
   "_comment_secrets": "urlscan_api_key and egress_residential_baseline are read from the environment (FORGE_URLSCAN_API_KEY / FORGE_EGRESS_RESIDENTIAL_BASELINE); do not store secrets in this file.",

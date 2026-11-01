@@ -38,7 +38,7 @@ func campaignEnabled(pg *db.DB) bool {
 
 func (s *Server) campaignEnabled() bool {
 	if s == nil || s.m == nil {
-		return false
+		return campaignEnabled(nil)
 	}
 	return campaignEnabled(s.m.pg)
 }

@@ -12,48 +12,52 @@ import (
 // loops introduced by the autonomy work: scheduler slots, jitter/burst, provider
 // breaker, re-discovery, cloud discovery, mega-domain roots, egress gate and the
 // feed sources. Env keys win over the JSON file (same precedence as the rest of
-// this package). FORGE_NVD_MAX_PAGES is intentionally absent: no loader reads it.
+// this package).
 type CampaignConfig struct {
-	Enabled                       bool
-	RediscoveryIntervalMinutes    int
-	GlobalFanoutSlots             int
-	MaxActiveTargets              int
-	MemoryReserveMB               int
-	P95WorkerMemoryMB             int
-	StartDelaySecondsMin          int
-	StartDelaySecondsMax          int
-	BurstSize                     int
-	BurstPauseSeconds             int
-	RateLimitThreshold            int
-	RateLimitWindowSeconds        int
-	ProviderCooldownSeconds       int
-	NeverStartApexes              string
-	EgressGate                    string
-	EgressAllowDirect             bool
-	EgressTunnelOK                bool
-	EgressResidentialBaseline     string
-	RSSFeeds                      string
-	URLScanAPIKey                 string
-	CloudDiscoveryIntervalMinutes int
+	Enabled                         bool
+	RediscoveryIntervalMinutes      int
+	GlobalFanoutSlots               int
+	MaxActiveTargets                int
+	MemoryReserveMB                 int
+	P95WorkerMemoryMB               int
+	StartDelaySecondsMin            int
+	StartDelaySecondsMax            int
+	BurstSize                       int
+	BurstPauseSeconds               int
+	RateLimitThreshold              int
+	RateLimitWindowSeconds          int
+	ProviderCooldownSeconds         int
+	NeverStartApexes                string
+	EgressGate                      string
+	EgressAllowDirect               bool
+	EgressTunnelOK                  bool
+	EgressResidentialBaseline       string
+	RSSFeeds                        string
+	URLScanAPIKey                   string
+	CloudDiscoveryIntervalMinutes   int
+	DiscoverySourcesIntervalMinutes int
+	NVDMaxPages                     int
 }
 
 // DefaultCampaignConfig returns the documented defaults.
 func DefaultCampaignConfig() CampaignConfig {
 	return CampaignConfig{
-		Enabled:                       true,
-		RediscoveryIntervalMinutes:    360,
-		GlobalFanoutSlots:             4,
-		MaxActiveTargets:              2,
-		MemoryReserveMB:               4096,
-		StartDelaySecondsMin:          10,
-		StartDelaySecondsMax:          30,
-		BurstSize:                     2,
-		BurstPauseSeconds:             180,
-		RateLimitThreshold:            3,
-		RateLimitWindowSeconds:        600,
-		ProviderCooldownSeconds:       900,
-		EgressGate:                    "warn",
-		CloudDiscoveryIntervalMinutes: 1440,
+		Enabled:                         true,
+		RediscoveryIntervalMinutes:      360,
+		GlobalFanoutSlots:               4,
+		MaxActiveTargets:                2,
+		MemoryReserveMB:                 4096,
+		StartDelaySecondsMin:            10,
+		StartDelaySecondsMax:            30,
+		BurstSize:                       2,
+		BurstPauseSeconds:               180,
+		RateLimitThreshold:              3,
+		RateLimitWindowSeconds:          600,
+		ProviderCooldownSeconds:         900,
+		EgressGate:                      "warn",
+		CloudDiscoveryIntervalMinutes:   1440,
+		DiscoverySourcesIntervalMinutes: 1440,
+		NVDMaxPages:                     5,
 	}
 }
 
@@ -79,6 +83,8 @@ type campaignFile struct {
 	RSSFeeds                         *string `json:"rss_feeds"`
 	URLScanAPIKey                    *string `json:"urlscan_api_key"`
 	CloudDiscoveryIntervalMinutes    *int    `json:"cloud_discovery_interval_minutes"`
+	DiscoverySourcesIntervalMinutes  *int    `json:"discovery_sources_interval_minutes"`
+	NVDMaxPages                      *int    `json:"nvd_max_pages"`
 }
 
 // LoadCampaign resolves the campaign config with env > JSON file > defaults and
@@ -137,6 +143,8 @@ func applyCampaignFile(cfg *CampaignConfig, f campaignFile) {
 	setStr(f.RSSFeeds, &cfg.RSSFeeds)
 	setStr(f.URLScanAPIKey, &cfg.URLScanAPIKey)
 	setInt(f.CloudDiscoveryIntervalMinutes, &cfg.CloudDiscoveryIntervalMinutes)
+	setInt(f.DiscoverySourcesIntervalMinutes, &cfg.DiscoverySourcesIntervalMinutes)
+	setInt(f.NVDMaxPages, &cfg.NVDMaxPages)
 }
 
 func applyCampaignEnv(cfg *CampaignConfig) error {
@@ -191,6 +199,8 @@ func applyCampaignEnv(cfg *CampaignConfig) error {
 		{"FORGE_AUTOPILOT_RATE_LIMIT_WINDOW_SECONDS", &cfg.RateLimitWindowSeconds},
 		{"FORGE_AUTOPILOT_PROVIDER_COOLDOWN_SECONDS", &cfg.ProviderCooldownSeconds},
 		{"FORGE_CLOUD_DISCOVERY_INTERVAL_MINUTES", &cfg.CloudDiscoveryIntervalMinutes},
+		{"FORGE_DISCOVERY_SOURCES_INTERVAL_MINUTES", &cfg.DiscoverySourcesIntervalMinutes},
+		{"FORGE_NVD_MAX_PAGES", &cfg.NVDMaxPages},
 	} {
 		if err := intEnv(pair.env, pair.dst); err != nil {
 			return err
@@ -211,7 +221,8 @@ func validateCampaign(cfg CampaignConfig) error {
 		cfg.MemoryReserveMB < 0 || cfg.P95WorkerMemoryMB < 0 || cfg.StartDelaySecondsMin < 0 ||
 		cfg.StartDelaySecondsMax < 0 || cfg.BurstSize < 0 || cfg.BurstPauseSeconds < 0 ||
 		cfg.RateLimitThreshold < 0 || cfg.RateLimitWindowSeconds < 0 ||
-		cfg.ProviderCooldownSeconds < 0 || cfg.CloudDiscoveryIntervalMinutes < 0 {
+		cfg.ProviderCooldownSeconds < 0 || cfg.CloudDiscoveryIntervalMinutes < 0 ||
+		cfg.DiscoverySourcesIntervalMinutes < 0 || cfg.NVDMaxPages < 0 {
 		return fmt.Errorf("campaign config: negative values are not allowed")
 	}
 	if cfg.StartDelaySecondsMin > cfg.StartDelaySecondsMax {
