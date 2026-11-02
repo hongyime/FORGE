@@ -130,6 +130,56 @@ func TestHardFailureTripsBreakerImmediately(t *testing.T) {
 	}
 }
 
+// A CLI auth failure ("cli: authentication failed ...") carries no HTTP status,
+// but it is deterministic — a logged-out CLI will not recover mid-run — so it
+// must trip the breaker on the first failure and let the chain swap, exactly
+// like a 402. Guards the isCLIHardFailure string-match (llmpool can't import
+// agent/cli, so it matches the stable error text).
+func TestCLIAuthFailureTripsBreakerImmediately(t *testing.T) {
+	cliAuth := &fakeProv{name: "a", errs: []error{
+		fmt.Errorf("cli: authentication failed (CLI not logged in)"),
+	}}
+	b := okProv("b", "x")
+	reg := NewRegistry(nil, nil)
+	p := New([]*Member{member(1, "a", 10, cliAuth), member(2, "b", 5, b)}, reg)
+
+	got, err := drain(p.Stream(context.Background(), llm.CompletionRequest{}))
+	if err != nil || got != "x" {
+		t.Fatalf("expected failover to the CLI/next member: got=%q err=%v", got, err)
+	}
+	if !reg.IsOpen(1) {
+		t.Fatal("CLI auth failure should have tripped the breaker on the first failure")
+	}
+	// Longest rung, because a hard failure latches (won't self-heal).
+	longest := backoff[len(backoff)-1]
+	if d := time.Until(reg.Get(1).OpenUntil); d < longest-time.Minute {
+		t.Fatalf("CLI auth trip cooldown=%v, want the longest rung (~%v)", d, longest)
+	}
+}
+
+func TestIsCLIHardFailure(t *testing.T) {
+	hard := []string{
+		"cli: authentication failed (CLI not logged in)",
+		"cli: usage limit or quota exhausted",
+		"cli: adapter incompatible with installed CLI: CLI rejected an argument",
+	}
+	for _, m := range hard {
+		if !isHardFailure(fmt.Errorf("%s", m)) {
+			t.Fatalf("isHardFailure(%q) = false, want true", m)
+		}
+	}
+	soft := []string{
+		"cli: process failure: process exited with an error",
+		"anthropic: status 500: boom",
+		"some transport reset",
+	}
+	for _, m := range soft {
+		if isHardFailure(fmt.Errorf("%s", m)) {
+			t.Fatalf("isHardFailure(%q) = true, want false", m)
+		}
+	}
+}
+
 // 429 is transient: the SDK already retried, but we shouldn't write a profile off
 // until it fails repeatedly.
 func TestSoftFailureNeedsRepeats(t *testing.T) {

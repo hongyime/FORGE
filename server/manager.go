@@ -280,6 +280,13 @@ const (
 	// 绑定了某个配置就只用它、失败即失败;开启后绑定的配置失败也会回落到轮询链。
 	settingLLMPoolOn           = "llm_pool_enabled"
 	settingLLMPoolBindFallback = "llm_pool_bind_fallback"
+	// CLI fallback auto-enroll: when on (default), the ingest ticker enrolls every
+	// ready, not-yet-enrolled, not-suppressed local CLI as a kind=cli fallback so a
+	// CLI that logs in later joins the chain automatically. settingCLIFallbackSuppressed
+	// is the comma-separated adapter allow-NOT list: disabling a CLI in the UI adds
+	// it here so the ticker does not re-add what the operator deliberately removed.
+	settingCLIAutoFallback       = "cli_auto_fallback_enabled"
+	settingCLIFallbackSuppressed = "cli_fallback_suppressed"
 	// 任务并发上限:开关 + 上限数。默认关闭;开启后默认上限 5(见 defaultConcurrencyLimit)。
 	settingConcurrencyOn    = "task_concurrency_enabled"
 	settingConcurrencyLimit = "task_concurrency_limit"

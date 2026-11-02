@@ -256,6 +256,32 @@ func isHardFailure(err error) bool {
 	case 401, 402, 403, 404:
 		return true
 	}
+	return isCLIHardFailure(err)
+}
+
+// cliHardMarkers are the stable prefixes of agent/cli deterministic errors
+// (ErrAuthFailed, ErrQuotaExhausted, ErrAdapterIncompatible). A CLI reports these
+// as process errors with no HTTP status, so statusOf can't see them. llmpool must
+// not import agent/cli (layering), so — exactly as statusOf string-matches HTTP
+// errors — these are matched by their stable message text. A logged-out or
+// quota-exhausted CLI will not recover mid-run, so it must stick like a 402 and
+// let the chain swap to the next provider instead of retrying it.
+var cliHardMarkers = []string{
+	"cli: authentication failed",
+	"cli: usage limit or quota exhausted",
+	"cli: adapter incompatible",
+}
+
+func isCLIHardFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	for _, m := range cliHardMarkers {
+		if strings.Contains(msg, m) {
+			return true
+		}
+	}
 	return false
 }
 

@@ -59,4 +59,5 @@ func (s *Server) runIngestOnce(parent context.Context) {
 		}
 	}
 	s.AutoProvisionProviders()
+	s.EnrollReadyCLIFallbacks()
 }

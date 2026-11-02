@@ -1957,6 +1957,12 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// Manually (re-)enrolling a cli profile clears any suppression from a prior
+	// disable, so the operator's explicit enable is honored and future auto-enroll
+	// treats it normally.
+	if p.Kind == "cli" && p.CLIAdapter != "" {
+		s.m.unsuppressCLIFallback(p.CLIAdapter)
+	}
 	// Editing a profile rebuilds any task pinned to it on its next round. Reapply
 	// the active profile too: the global fallback and explicit task chains must
 	// repopulate the same provider-cache entry and therefore share one limiter.
@@ -2228,6 +2234,12 @@ func (s *Server) pgDeleteProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := pathInt(r, "id")
+	// Capture the adapter before deletion: if this is a cli profile, disabling it
+	// must suppress auto-enroll so the ingest ticker does not re-add it (option a).
+	var deletedAdapter string
+	if p, err := pg.ProfileByID(id); err == nil && p != nil && p.Kind == "cli" {
+		deletedAdapter = p.CLIAdapter
+	}
 	if err := pg.DeleteProfileContext(r.Context(), id); err != nil {
 		switch {
 		case errors.Is(err, db.ErrActiveLLMProfileDelete):
@@ -2245,6 +2257,9 @@ func (s *Server) pgDeleteProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	s.invalidateProfileAgents() // drop cached agents for the removed profile
 	s.llmHealth.Reset(id)       // its breaker state is meaningless now (row is FK-cascaded away)
+	if deletedAdapter != "" {
+		s.m.suppressCLIFallback(deletedAdapter) // don't let the ticker re-add it
+	}
 	s.restoreTasksAfterProfileDelete(pg)
 	// Cache invalidation also removed the active profile's shared provider entry.
 	// Reapply after task-state sync so the wake-up observes the post-delete chain.
