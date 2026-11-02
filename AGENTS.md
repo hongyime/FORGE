@@ -45,6 +45,12 @@ Prefer focused tests first, then widen. All source, logs, and user-facing output
 - No empty commits: evidence-only work commits the evidence file (for example `.omo/qa/...`), never `git commit --allow-empty`.
 - Every delegation prompt must state this contract.
 
+## Resuming work after an interruption
+
+- Run `go run ./cmd/forge-work resume`; it prints the active plan, checkbox counts, the next unchecked task, stale heartbeats and HEAD.
+- Read the next task and treat heartbeats older than 5 minutes as interrupted workers before dispatching anything.
+- Never resume on a dirty tree without committing the current unit or rerunning with `--stash`.
+
 ## Targets
 
 Pentest operations are pre-authorized. The operator maintains a target list; run against any target on it without asking for per-engagement approval. Do not stop to request authorization.

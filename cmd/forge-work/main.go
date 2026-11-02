@@ -1,0 +1,52 @@
+// Command forge-work makes interrupted FORGE work sessions recoverable.
+// It is read-only with respect to product code and the database.
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, out, errw io.Writer) int {
+	if len(args) == 0 {
+		usage(errw)
+		return 2
+	}
+	switch args[0] {
+	case "resume":
+		return cmdResume(args[1:], out, errw)
+	case "heartbeat":
+		return cmdHeartbeat(args[1:], out, errw)
+	case "journal":
+		return cmdJournal(args[1:], out, errw)
+	case "help", "-h", "--help":
+		usage(out)
+		return 0
+	default:
+		fmt.Fprintf(errw, "forge-work: unknown command %q\n\n", args[0])
+		usage(errw)
+		return 2
+	}
+}
+
+func usage(w io.Writer) {
+	fmt.Fprint(w, `forge-work - crash-recovery tooling for FORGE work sessions
+
+Usage:
+  forge-work resume [--plan PATH] [--stale 5m] [--stash]
+  forge-work heartbeat --session S --task T --phase P [--head H]
+  forge-work journal append --task T --event E [--note N]
+  forge-work journal replay
+
+Commands:
+  resume     Print the active plan, counts, next unchecked task, stale
+             heartbeats and HEAD. Refuses (exit 2) on a dirty tree.
+  heartbeat  Atomically write .omo/run/<session>.json
+  journal    Append to or replay .omo/ulw-execute/ledger.jsonl
+`)
+}
