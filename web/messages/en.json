@@ -2910,6 +2910,12 @@
       "httpTitle": "HTTP profiles",
       "cliTitle": "CLI adapters",
       "cliDesc": "Readiness is checked on this host. Grayed adapters cannot be used until they are installed, logged in, or adapted.",
+      "enableAdapter": "Enable as provider",
+      "disableAdapter": "Disable",
+      "adapterEnrolled": "{name} enabled as an LLM provider",
+      "adapterEnrollFailed": "Could not enable {name}: {msg}",
+      "adapterDisabled": "{name} disabled (removed from providers)",
+      "adapterDisableFailed": "Could not disable {name}: {msg}",
       "discoveryFailedTitle": "CLI discovery unavailable",
       "discoveryFailed": "Adapter states are unknown until the next recheck. Model profiles are unaffected.",
       "autoProvision": {

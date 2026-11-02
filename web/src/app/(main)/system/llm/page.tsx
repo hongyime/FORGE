@@ -36,7 +36,13 @@ import { api, type CLIDiscoverResult } from "@/lib/api";
 import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMRetryOverride } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { type AdapterStatus, adapterRows, cliProfileReadiness, profileKindFields } from "./_components/adapters";
+import {
+  type AdapterStatus,
+  adapterEnrollAction,
+  adapterRows,
+  cliProfileReadiness,
+  profileKindFields,
+} from "./_components/adapters";
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
 
 const ADAPTER_STATUS_KEY: Record<AdapterStatus, string> = {
@@ -865,6 +871,56 @@ export default function LLMPage() {
     await Promise.allSettled([api.llmProfiles().then(setProfiles), loadPool(), loadDiscovery()]);
   }, [loadPool, loadDiscovery]);
 
+  // adapter name → the cli profile enrolling it (if any), so an adapter card can
+  // show "Enable as provider" vs "Disable".
+  const enrolledByAdapter = React.useMemo(() => {
+    const m = new Map<string, LLMProfile>();
+    for (const p of profiles) {
+      if (p.kind === "cli" && p.cli_adapter) m.set(p.cli_adapter, p);
+    }
+    return m;
+  }, [profiles]);
+
+  const [adapterBusy, setAdapterBusy] = React.useState<string | null>(null);
+
+  // Enroll a discovered CLI as a usable kind=cli provider. Credentials stay with
+  // the local CLI account (the server rejects base_url/api_key for cli profiles).
+  async function enrollAdapter(name: string, exePath?: string) {
+    setAdapterBusy(name);
+    try {
+      await api.saveLLMProfile({
+        name: `cli-${name}`,
+        format: "", // server defaults to anthropic; unused for a cli adapter
+        kind: "cli",
+        cli_adapter: name,
+        cli_exe_path: exePath ?? "",
+        model: "default",
+        streaming: true,
+      });
+      toast.success(t("providers.adapterEnrolled", { name }));
+      await load();
+    } catch (e) {
+      toast.error(t("providers.adapterEnrollFailed", { name, msg: (e as Error).message }));
+    } finally {
+      setAdapterBusy(null);
+    }
+  }
+
+  // Disable a CLI provider by deleting its profile. The adapter stays installed
+  // and discoverable; it just leaves the provider/failover chain.
+  async function disableAdapter(name: string, profileId: string) {
+    setAdapterBusy(name);
+    try {
+      await api.deleteLLMProfile(profileId);
+      toast.success(t("providers.adapterDisabled", { name }));
+      await load();
+    } catch (e) {
+      toast.error(t("providers.adapterDisableFailed", { name, msg: (e as Error).message }));
+    } finally {
+      setAdapterBusy(null);
+    }
+  }
+
   React.useEffect(() => {
     void load();
   }, [load]);
@@ -1122,6 +1178,38 @@ export default function LLMPage() {
                         </div>
                       )}
                       <p className="text-muted-foreground text-xs">{a.detail ?? t(ADAPTER_HINT_KEY[a.status])}</p>
+                      {(() => {
+                        const action = adapterEnrollAction(d, enrolledByAdapter.has(a.name));
+                        if (action === "disable") {
+                          return (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="mt-1 w-fit"
+                              disabled={adapterBusy === a.name}
+                              onClick={() => {
+                                const prof = enrolledByAdapter.get(a.name);
+                                if (prof) void disableAdapter(a.name, prof.id);
+                              }}
+                            >
+                              {t("providers.disableAdapter")}
+                            </Button>
+                          );
+                        }
+                        if (action === "enable") {
+                          return (
+                            <Button
+                              size="sm"
+                              className="mt-1 w-fit"
+                              disabled={adapterBusy === a.name}
+                              onClick={() => void enrollAdapter(a.name, d?.path)}
+                            >
+                              {t("providers.enableAdapter")}
+                            </Button>
+                          );
+                        }
+                        return null;
+                      })()}
                     </CardContent>
                   </Card>
                 );

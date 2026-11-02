@@ -58,6 +58,22 @@ function statusOf(d: CLIDiscovery): AdapterStatus {
   return "needs_setup";
 }
 
+// adapterEnrollAction decides which provider button a discovered adapter shows.
+// "enable": installed + supported + a known adapter, not yet a profile.
+// "disable": already enrolled as a cli profile.
+// "none": not a known/installed/supported adapter (no actionable button).
+// Readiness (login/probe) deliberately does NOT gate enrollment — a flaky probe
+// must not block enrolling a CLI that is clearly installed; readiness shows
+// separately on the profile card.
+export type AdapterAction = "enable" | "disable" | "none";
+
+export function adapterEnrollAction(d: CLIDiscovery | undefined, enrolled: boolean): AdapterAction {
+  if (!d?.known_adapter) return "none";
+  if (enrolled) return "disable";
+  if (d.present && d.supported) return "enable";
+  return "none";
+}
+
 export function adapterRows(discovered: CLIDiscovery[] | null | undefined, failed = false): AdapterRow[] {
   if (failed || !Array.isArray(discovered)) {
     return REQUIRED_CLI_ADAPTERS.map((name) => ({ name, status: "unknown", grayed: true }));

@@ -962,6 +962,7 @@ export const api = {
     format: string;
     kind?: string; // "cli"=本地 CLI 提供方（设计 §2.1）；空/"http"=HTTP 端点
     cli_adapter?: string; // 仅 kind==="cli"：当前 "codex"
+    cli_exe_path?: string; // 仅 kind==="cli"：覆盖适配器启动的可执行文件路径
     model: string;
     base_url?: string;
     proxy?: string;

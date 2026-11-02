@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { CLIDiscovery } from "@/lib/api";
 
-import { adapterRows, cliProfileReadiness, profileKindFields, REQUIRED_CLI_ADAPTERS } from "./adapters";
+import {
+  adapterEnrollAction,
+  adapterRows,
+  cliProfileReadiness,
+  profileKindFields,
+  REQUIRED_CLI_ADAPTERS,
+} from "./adapters";
 
 function discovery(name: string, overrides: Partial<CLIDiscovery> = {}): CLIDiscovery {
   return {
@@ -106,5 +112,26 @@ describe("cliProfileReadiness", () => {
     expect(cliProfileReadiness("codex", [discovery("codex")], true).status).toBe("unknown");
     expect(cliProfileReadiness("codex", [discovery("claude")]).status).toBe("unknown");
     expect(cliProfileReadiness("", [discovery("codex")]).status).toBe("unknown");
+  });
+});
+
+describe("adapterEnrollAction", () => {
+  it("offers enable for an installed, supported, known adapter that is not enrolled", () => {
+    expect(adapterEnrollAction(discovery("agy"), false)).toBe("enable");
+    // readiness does not gate: a needs-probe adapter is still enrollable
+    expect(adapterEnrollAction(discovery("agy", { verified: false, ready: false, needs_probe: true }), false)).toBe(
+      "enable",
+    );
+  });
+
+  it("offers disable once the adapter is enrolled as a profile", () => {
+    expect(adapterEnrollAction(discovery("agy"), true)).toBe("disable");
+  });
+
+  it("offers nothing for unknown, missing, or unadapted adapters", () => {
+    expect(adapterEnrollAction(undefined, false)).toBe("none");
+    expect(adapterEnrollAction(discovery("gh", { known_adapter: false }), false)).toBe("none");
+    expect(adapterEnrollAction(discovery("gemini", { present: false }), false)).toBe("none");
+    expect(adapterEnrollAction(discovery("arkcli", { supported: false }), false)).toBe("none");
   });
 });
