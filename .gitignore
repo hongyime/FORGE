@@ -123,6 +123,25 @@ node_modules/
 .omo/
 /feed/
 
+
+# --- Agent work state: plans, ledger, QA evidence, notepads, boulder ---
+# Version the work trail so a fresh clone can reproduce it. Everything else
+# under .omo/ (drafts, research, runtime session state) stays local.
+!.omo/
+.omo/*
+!.omo/plans/
+!.omo/ulw-execute/
+!.omo/qa/
+!.omo/notepads/
+!.omo/run/
+!.omo/templates/
+!.omo/boulder.json
+# QA screenshots are evidence, so override the global *.png exclusion for them only.
+!.omo/qa/**/*.png
+# Never commit the generated JWT signing key or scratch QA helper scripts.
+.omo/qa/jwt.key
+.omo/qa/_*.py
+
 # AI / editor dot directories (managed via sourcerepo)
 .*
 !.github/
@@ -158,21 +177,3 @@ skills/
 skills-lock.json
 docs/
 # End AI / editor dot directories (managed via sourcerepo)
-
-# --- Agent work state: plans, ledger, QA evidence, notepads, boulder ---
-# Version the work trail so a fresh clone can reproduce it. Everything else
-# under .omo/ (drafts, research, runtime session state) stays local.
-!.omo/
-.omo/*
-!.omo/plans/
-!.omo/ulw-execute/
-!.omo/qa/
-!.omo/notepads/
-!.omo/run/
-!.omo/templates/
-!.omo/boulder.json
-# QA screenshots are evidence, so override the global *.png exclusion for them only.
-!.omo/qa/**/*.png
-# Never commit the generated JWT signing key or scratch QA helper scripts.
-.omo/qa/jwt.key
-.omo/qa/_*.py
