@@ -1,0 +1,36 @@
+# todo 22 — discovery metrics QA
+date: 2026-11-01T07:49:37Z
+
+## go test ./server/ ./server/feedsources/ -run (all four todo filters) -count=1
+ok  	forge/server	4.080s
+ok  	forge/server/feedsources	0.004s [no tests to run]
+
+exit_code=0
+
+## go test ./server/ -run TestDiscoveryMetrics|TestConversionMetric|TestMetricsKeys -count=1 -v
+=== RUN   TestDiscoveryMetricsRecordHashed
+2026/11/01 15:49:44 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:49:44 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:49:44 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    discovery_metrics_test.go:28: details_json={"day": "2026-11-01", "source": "nvd", "status": "candidate", "target_key": "84ea81adae338bc0"}
+--- PASS: TestDiscoveryMetricsRecordHashed (0.29s)
+=== RUN   TestConversionMetricZeroWithoutEngagement
+2026/11/01 15:49:44 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:49:45 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:49:45 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestConversionMetricZeroWithoutEngagement (0.26s)
+=== RUN   TestMetricsKeysNeverRawAcrossAllSources
+2026/11/01 15:49:45 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:49:45 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:49:45 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestMetricsKeysNeverRawAcrossAllSources (0.30s)
+PASS
+ok  	forge/server	0.915s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4b ./cmd/forge
+exit_code=0

@@ -1,0 +1,38 @@
+ok  	forge/agent	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	14.598s
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	(cached)
+ok  	forge/config	(cached)
+ok  	forge/db	(cached)
+ok  	forge/enrich	(cached)
+ok  	forge/evidence	(cached)
+ok  	forge/guard	(cached)
+ok  	forge/intercept	(cached)
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	(cached)
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	4.742s
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)
+

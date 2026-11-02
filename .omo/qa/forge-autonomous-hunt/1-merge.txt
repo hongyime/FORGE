@@ -1,0 +1,57 @@
+# QA evidence: forge-autonomous-hunt todo 1 (git reconciliation + green build)
+# Date: 2026-11-01T14:06:52+08:00
+
+## git branch -a
+* main
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/codex/cycle21-followup-20261018
+  remotes/origin/dependabot/github_actions/docker/build-push-action-7.4.0
+  remotes/origin/dependabot/npm_and_yarn/forge/reporting/webui/npm_and_yarn-63f9813d79
+  remotes/origin/fix/gitlab-reset-epoch-20261019
+  remotes/origin/main
+
+## git status --short (empty = clean)
+
+## git log --oneline -3
+bb249e30 chore(config): sync from sourcerepo [skip ci]
+c366def6 merge: gofmt remaining tracked go files
+9f426f9f style: gofmt remaining tracked files
+
+## remote branch deletion (already executed)
+$ git push origin --delete feat/english-console-deterministic-front
+ - [deleted]           feat/english-console-deterministic-front
+EXIT=0
+
+## git push origin main (no-op)
+$ git push origin main
+Everything up-to-date
+EXIT=0
+
+## go build ./cmd/forge (verbatim from repo root)
+$ go build ./cmd/forge
+go: build output "forge" already exists and is a directory
+EXIT=1
+
+NOTE: verbatim command fails for a PRE-EXISTING, unrelated reason:
+  go: build output "forge" already exists and is a directory
+  The repo root contains an untracked, gitignored 'forge/' directory, so the
+  default output name (package dir 'forge') collides with it. No source change caused this.
+
+## go build -o /tmp/forge-build-check ./cmd/forge (compilation proof, explicit output path)
+$ go build -o /tmp/forge-build-check ./cmd/forge
+EXIT=0
+
+## go vet ./cmd/forge
+$ go vet ./cmd/forge
+EXIT=0
+
+## cd web && npm run check
+$ cd web && npm run check
+
+> forge-web@2.2.0 check
+> biome check
+
+Checked 160 files in 4s. No fixes applied.
+EXIT=0
+
+## final git status --short (empty = clean, no commit created)

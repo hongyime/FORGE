@@ -1,0 +1,32 @@
+# todo 26 — campaign telemetry QA
+date: 2026-11-01T07:55:24Z
+
+## go test ./server/ -run TestCampaignTelemetry|TestTelemetry -count=1 -v
+=== RUN   TestCampaignTelemetryRowWrittenOnStart
+2026/11/01 15:55:25 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:55:26 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestCampaignTelemetryRowWrittenOnStart (0.35s)
+=== RUN   TestTelemetryEndpointNoSecrets
+2026/11/01 15:55:26 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:55:26 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestTelemetryEndpointNoSecrets (0.30s)
+=== RUN   TestTelemetryLimitsNeverExceeded
+2026/11/01 15:55:26 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:55:26 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestTelemetryLimitsNeverExceeded (0.44s)
+PASS
+ok  	forge/server	1.179s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w5 ./cmd/forge
+exit_code=0
+
+## Wiring fix (follow-up)
+
+Previously: `recordCampaignStartTelemetry` existed but no real start path called it.
+
+Now: `scheduleCampaignStart` (invoked from `processFeedOnce` for each created task) records exactly one `campaign_telemetry` row after the task id exists, with the admission snapshot (active/slots/requested/effective caps), sampled delay, provider pressure, exit status and a hashed target. `TestCampaignTelemetryRowOnRealStart` drives a real admission+start with the start seam and asserts the row exists with every field, the hashed target key, and no raw target.

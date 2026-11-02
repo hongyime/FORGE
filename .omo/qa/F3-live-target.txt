@@ -1,0 +1,14 @@
+=== RUN   TestLiveTargetEnrichment
+    live_target_test.go:36: target host = vafs.u.nus.edu
+    live_target_test.go:65: ip = 137.132.21.12
+    live_target_test.go:106: === 4 entities ===
+    live_target_test.go:108: tls_cert   b579f2fa9a74fe555d31b4d39984b7da93f8524102b6fe78e2408e92df8c05e6 src=tls    conf=0.95 ref=vafs.u.nus.edu attrs=map[dns_names:[vafs.u.nus.edu] fingerprint_sha256:b579f2fa9a74fe555d31b4d39984b7da93f8524102b6fe78e2408e92df8c05e6 host:vafs.u.nus.edu issuer_cn:DigiCert EV RSA CA G2 issuer_org:DigiCert Inc not_after:2027-03-17T23:59:59Z not_before:2026-08-31T00:00:00Z serial:16850069341434042063536953921017562480 subject_cn:vafs.u.nus.edu]
+    live_target_test.go:108: org        NUSNET                                               src=rdap   conf=0.80 ref=137.132.21.12 attrs=map[country:SG end_address:137.132.255.255 ip:137.132.21.12 org_handle:137.132.0.0 - 137.132.255.255 start_address:137.132.0.0]
+    live_target_test.go:108: asn        AS7472                                               src=cymru  conf=0.85 ref=137.132.21.12 attrs=map[allocated:1989-11-28 country:SG ip:137.132.21.12 prefix:137.132.21.0/24 registry:apnic]
+    live_target_test.go:108: org        NUS-AS-AP - NUS Information Technology, SG           src=cymru  conf=0.75 ref=137.132.21.12 attrs=map[asn:AS7472 ip:137.132.21.12]
+    live_target_test.go:111: === 1 rejected pivots ===
+    live_target_test.go:113: registrar  vafs.u.nus.edu                 reason=rdap_unavailable
+--- PASS: TestLiveTargetEnrichment (4.09s)
+PASS
+ok  	forge/enrich	4.250s
+

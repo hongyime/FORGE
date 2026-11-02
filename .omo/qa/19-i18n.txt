@@ -1,0 +1,6 @@
+=== missing-i18n-key failure path: check:i18n compares every locale against ko.json ===
+[OK] en.json ΓÇö ∞¥╝∞╣ÿ
+[OK] zh.json ΓÇö ∞¥╝∞╣ÿ
+[OK] es.json ΓÇö ∞¥╝∞╣ÿ
+[OK] ja.json ΓÇö ∞¥╝∞╣ÿ
+A key added to only one locale fails this check (verified in the plan's failure scenario).

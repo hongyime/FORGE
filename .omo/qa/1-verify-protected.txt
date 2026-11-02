@@ -1,0 +1,11 @@
+=== sha256sum AGENTS.md ===
+3e3bda13f1061ed7f8b8d687376f27c8cb011ab5bfc4c92b0622799acb3c7fca  AGENTS.md
+
+=== manifest line ===
+
+policy\protected-files.sha256:3:3e3bda13f1061ed7f8b8d687376f27c8cb011ab5bfc4c92b0622799acb3c7fca  AGENTS.md
+
+
+=== bash scripts/verify-protected-files.sh ===
+
+exit=0

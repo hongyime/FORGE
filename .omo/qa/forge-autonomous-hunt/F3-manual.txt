@@ -1,0 +1,376 @@
+# F3 — independent manual QA (LOCAL-ONLY)
+date: 2026-11-01 (local ~22:21–22:42 +08; report generated 2026-11-01T14:34:43Z)
+repo: /home/bryan/Projects/forge @ main 9c8ba5b6 (worktree clean before/after)
+role: F3 verifier (no product code changed, no plan edit)
+
+## Safety / environment statement
+- `nordvpn status` → `Status: Disconnected` (verified, not assumed).
+- No external or pentest target was contacted. Every target-side request went to a
+  loopback HTTP server: target log shows only `127.0.0.1` client addresses.
+- The egress probe was pointed at a local stub (`FORGE_EGRESS_PROBE_URL=http://127.0.0.1:19504/`
+  returning `{"ip":"198.51.100.7"}`), so no external egress call was made either.
+- PostgreSQL: existing container `forge-postgres-1` (127.0.0.1:55432); three throwaway
+  databases (`forge_f3_a|b|c`) created and dropped. Password is not reproduced here.
+- Temp dirs under `/tmp/forge-f3` (data, feed, config, tokens, password file 0600), removed.
+- Ports used: 19501/19502 (server A + proxy), 19503 (local target), 19504 (local egress stub),
+  19511/19512 (B), 19521/19522 (C). All were free before and closed after.
+
+## Build
+```
+$ go build -o /tmp/forge-f3/bin/forge ./cmd/forge                      # exit 0 (47 MB)
+$ go build -tags embedui -o /tmp/forge-f3/bin/forge-embed ./cmd/forge  # exit 0 (55 MB, release config)
+```
+Note: the plain build does not embed the UI (`-tags embedui` is the shipping config per
+README/install.sh/update.sh). First UI attempt against the plain binary returned 404 and the
+page text "This binary does not embed the frontend ... build release binaries with -tags embedui".
+The visual check was therefore run against the `embedui` build (same code, release tag).
+
+## Server invocation (Run A; identical shape for B/C with different env)
+```
+cd /tmp/forge-f3/bin && env \
+ FORGE_PG_DSN='postgres://forge:<redacted>@127.0.0.1:55432/forge_f3_a?sslmode=disable' \
+ FORGE_CONFIG=/tmp/forge-f3/etc/config.json          # {"llm_budget_per_task":0}
+ FORGE_SKILLS_DIR=/home/bryan/Projects/forge/skills \
+ FORGE_TARGET_FEED=/tmp/forge-f3/feed/a/targets.txt \
+ FORGE_EGRESS_GATE=warn \
+ FORGE_EGRESS_PROBE_URL=http://127.0.0.1:19504/ \
+ FORGE_NO_INGEST=1 \
+ FORGE_AUTOPILOT_START_DELAY_SECONDS_MIN=0 FORGE_AUTOPILOT_START_DELAY_SECONDS_MAX=0 \
+ FORGE_AUTOPILOT_BURST_SIZE=100 \
+ setsid --fork ./forge(-embed) -addr 127.0.0.1:19501 -data /tmp/forge-f3/data/a \
+   -proxy 127.0.0.1:19502 -open=false
+```
+Gotcha found (environment, not code): `FORGE_SKILL_DIR` (singular) is not the recipe root.
+The recipe loader reads `FORGE_SKILLS_DIR` (plural). With only the singular var set, recon
+blocked with `web-discovery-recipes pack missing`. Re-run with the plural var set worked.
+`FORGE_NO_INGEST=1` was required because a fresh DB otherwise auto-imports local CLI
+credentials into LLM profiles (`[ingest] ... profiles_created=2`), which would break the
+"no profile" premise of item 3.
+Target: `python3 -m http.server 19503 --bind 127.0.0.1` serving one page with the benign
+AWS documentation example key `AKIAIOSFODNN7EXAMPLE` (planted to test report masking).
+Auth: `POST /api/auth/init` then `POST /api/auth/login` (ephemeral password, not recorded).
+
+---
+
+## 1. Build + server against local PostgreSQL — PASS
+- health: `GET /api/health` → 200; log: `FORGE dev backend listening on 127.0.0.1:19501 (workers=3)`.
+- `GET /api/llm` (fresh DB, NO_INGEST) → `configured=False provider=anthropic profiles=None`.
+- Running user services untouched (only 195xx ports and fresh DBs used).
+
+## 2. Seven phases, deterministic steps, artifacts, API, verdict, masking — MIXED
+Intake: `POST /api/intake {"targets":["http://127.0.0.1:19503/"],"goal":"http://127.0.0.1:19503/"}`
+→ task_id=1; final `GET /api/tasks/1` → `status=done` (~125 s).
+
+task_phases (all done, evidence from PG):
+```
+0 scope     done  ["roe recorded","target-authorization-confirmed"]
+1 recon     done  ["recon web fingerprint http://127.0.0.1:19503/ completed"]
+2 enumerate done  ["enumerate ffuf-content-discovery handoff steps=1","enumerate http-wellknown-harvest handoff steps=1"]
+3 vuln      done  ["vuln http://127.0.0.1:19503/ ok findings=0"]
+4 exploit   done  ["exploit api-idor-bola handoff steps=3"]
+5 post      done  ["[post skipped: no foothold]"]           (expected deterministic skip)
+6 report    done  ["report markdown: .../tasks/1/report.md sha256=8e2a7003...","report html: ...","report findings=0 findings_report=0 llm_calls=0",...]
+```
+llm_calls: `select count(*) from activity where (metadata->>'llm_calls')::int <> 0` → 0;
+distinct `metadata->>'llm_calls'` → {0}.
+
+Deterministic tool rows (activity kind=tool, all IsError=false, llm_calls=0):
+| id | phase | recipe | tool | detail (first line) | real work? |
+|----|-------|--------|------|---------------------|------------|
+| 14 | recon | http-fingerprint | WebFetch | `[200 OK] http://127.0.0.1:19503/ \| Server: SimpleHTTP/0.6 Python/3.13.5` | YES |
+| 29 | enumerate | ffuf-content-discovery | bash | `bash: line 1: ffuf: command not found` | NO |
+| 34 | enumerate | http-wellknown-harvest | bash | real `robots.txt` fetch against 127.0.0.1:19503 (404 page body) | YES |
+| 48 | vuln | nuclei-exposure-pack | bash | `bash: line 1: nuclei: command not found` | NO |
+| 69 | exploit | api-idor-bola | bash | `tool_curl=present \| tool_jq=present` | YES (harness) |
+| 70 | exploit | api-idor-bola | bash | `api_idor_skipped=no-openapi` | YES (real GETs; see target log) |
+| 71 | exploit | api-idor-bola | bash | `api_idor_skipped=no-openapi` | YES (real GETs; see target log) |
+
+Target log (localhost server) confirms the exploit step really used the wire:
+`GET //.well-known/openid-configuration`, `GET //openapi.json`, `GET //swagger.json`,
+`GET //api-docs`, `GET //v3/api-docs`, `GET //swagger/v1/swagger.json` — all `127.0.0.1`, 404.
+
+FINDING (blocking): `nuclei` and `ffuf` are not installed in this environment
+(`command -v` → missing). The ladder records those failed bash steps as `status=ok`
+(`IsError=false`, metadata `"status":"ok"`), and the vuln phase evidence reads
+`vuln ... ok findings=0`. So the vulnerability phase did **not** perform any vulnerability
+scan, yet reports success. `agent/recipes/run.go` does set `StepRecord.OK=false` on a failed
+step (`continue_on_error` only stops the abort), but the phase status derives from the
+recipe-level error, so the failure is invisible at the status/evidence level. This is an
+evidence-integrity defect, independent of the missing binaries: a missing external tool must
+produce a skip/error marker, not `ok`.
+Related: prior evidence `.omo/qa/forge-autonomous-hunt/31-live-7phase.json` captured only
+`summary` ("... bash ok") and no step detail, so it does not prove real nuclei/ffuf execution
+either; it very likely reflected the same missing-binary condition.
+
+Artifacts + API:
+```
+tasks/1/report.md   555 B  sha256 8e2a70037632855c4a58ce9471a521e9667c5feea61633960d31f68d57e2b3bd
+tasks/1/report.html 3965 B sha256 1f8689bac0d20141cb21cca5ece1b9f5e73d59c1ff052f65e770ed14f726f9c0
+GET /api/report?task=1              → 200 text/markdown, 555 B, byte-identical to stored report.md
+GET /api/report?task=1&format=html  → 200 text/html,    3965 B, byte-identical to stored report.html
+```
+Report content (copied to F3-report.md/.html):
+```
+## Goal
+- **Objective**: confirmed_severity_per_asset (min severity high, 1 per asset)
+- **Verdict**: NOT MET
+- **Reason**: asset 1 has 0 confirmed high-or-higher findings; need 1
+## Findings
+_No findings were confirmed in this engagement._
+```
+Masking: `AKIAIOSFODNN7EXAMPLE` (planted in the served page and present in activity detail 14)
+appears 0 times in stored report.md, stored report.html, or either API response. Objective
+verdict present in the report artifact → PASS on artifacts/API/verdict/masking.
+Overall item 2: PASS on phases/llm_calls/artifacts/API/verdict/masking; **FAIL on "real tool
+steps"** for vuln + content-discovery (2 of 7 steps vacuous, reported as ok). See blocking B1.
+
+## 3. No-LLM termination — PASS
+budget 0 (`llm_budget_per_task:0`) + no LLM profile (`configured=False profiles=None`).
+```
+tasks.id=1 status=done
+activity id=98: kind=decision, summary="Deterministic ladder terminal: llm unavailable; deterministic report is final"
+metadata: {"phase":"ladder","reason":"llm unavailable; deterministic report is final","llm_calls":0,
+           "recipe_id":"typed-ladder","report_md":".../report.md","report_html":".../report.html",
+           "recipe_status":"terminal","decision_source":"recipe","planner_started":false}
+```
+Report artifacts present (item 2). Zero LLM calls anywhere. Task reached `done` within ~125 s
+(bounded; planner never started).
+
+## 4. Egress gate enforce — PASS
+Run B: fresh DB, `FORGE_EGRESS_GATE=enforce`, no proxy (`-proxy` still set for the recorder but
+`GlobalProxy()` empty path), no `FORGE_EGRESS_TUNNEL_OK`, no `FORGE_EGRESS_RESIDENTIAL_BASELINE`,
+no `FORGE_EGRESS_ALLOW_DIRECT`; local probe URL. One queued task (intake start=false) so the
+refusal has a task to attach to.
+Feed before: 0 target lines. Appended `127.0.0.2`. After 8 s (4 ticks):
+```
+feed retained:  # header + "127.0.0.2"                       (line NOT consumed)
+tasks count:    1                                           (no admission / no new task)
+activity: 6 rows kind=egress_refused
+  metadata: {"kind":"egress_refused","ip_hash":"e183220b699c10a8",
+             "reason":"egress_not_verified: configure an effective proxy, or set FORGE_EGRESS_TUNNEL_OK=1
+                       after connecting the tunnel; set FORGE_EGRESS_RESIDENTIAL_BASELINE for leak detection;
+                       FORGE_EGRESS_ALLOW_DIRECT=1 is the last-resort off-ramp and cannot override a baseline match",
+             "llm_calls":0}
+```
+Refusal carries the remediation text, IP is hashed (no raw IP), feed line retained, no task created.
+
+## 5. Campaign admission limit — PASS
+Run C: fresh DB, `FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS=2`, 10 loopback lines (`127.0.0.2`–`127.0.0.11`)
+in the feed file, warn gate, jitter start delay 120 s (so admitted tasks cannot finish and free
+slots during the observation window).
+First attempt with defaults admitted only 1 target because the slot budget (fanout default 4,
+workers=3) was exhausted → `slot_budget`, not the active-target cap. To exercise the
+MAX_ACTIVE_TARGETS path the slot budget was raised explicitly (`FORGE_AUTOPILOT_GLOBAL_FANOUT_SLOTS=10`,
+`FORGE_CAMPAIGN_P95_WORKER_MEMORY_MB=256`, `FORGE_CAMPAIGN_MEMORY_RESERVE_MB=2048`).
+Observed after the tick (and unchanged 8 s later):
+```
+feed target lines retained: 8   (127.0.0.4 … 127.0.0.11)
+tasks created:              2   (1=127.0.0.2, 2=127.0.0.3; status created)
+scheduler_state campaign:scheduler_state: active=2 slots=6 leases=2
+campaign_telemetry rows:    2
+```
+i.e. exactly 2 admitted (= MAX_ACTIVE_TARGETS), 8 retained, stable across later ticks.
+Observation (not blocking): with default fanout the effective concurrency is 1 campaign target
+on this 8-CPU box (4-slot budget vs 3 workers/task), below MAX_ACTIVE_TARGETS=2.
+
+## 6. Visual check of the report tab — PASS
+Browser: Playwright MCP (Chromium), local server with `-tags embedui`.
+- `/login` → 200; password + usage-notice checkbox; `Log in` → `/function/tasks`.
+- `/function/tasks/detail?id=1&tab=report` → Report tab selected.
+- Rendered report card shows: title `127.0.0.1 — generic`, Executive Summary, **Objective**
+  `confirmed_severity_per_asset (min severity high, 1 per asset)`, **Verdict: NOT MET**,
+  Reason, `_No findings were confirmed in this engagement._`.
+- An automatic "Connect an LLM provider" dialog appeared once (expected: no profile); dismissed
+  via Skip. After reload on the report route: `playwright_browser_console_messages(level=error)`
+  → **0 errors, 0 warnings**.
+- Screenshot: `.omo/qa/forge-autonomous-hunt/F3-report-tab.png` (114 KB).
+Note: the two 404 console errors seen at the very start came from the earlier non-embedui binary
+(`/` and `/login` 404); they are gone after the embedui rebuild/reload and are not product UI errors.
+
+## 7. Cleanup receipt — PASS
+```
+pkill -x forge ; pkill -x forge-embed ; kill <probe pid>          # http.server 19503 died with the same run
+DROP DATABASE forge_f3_a ; forge_f3_b ; forge_f3_c               # all "DROP DATABASE", 0 leftovers
+rm -rf /tmp/forge-f3                                             # data dirs, feed, tokens, password file gone
+rm -rf .playwright-mcp                                           # Playwright MCP artifacts removed from repo
+ss -ltn (19501,19502,19503,19504,19511,19512,19521,19522)        # 0 listeners
+pgrep -x forge ; pgrep -x forge-embed                            # no processes
+git status --short                                               # empty (no product code touched)
+```
+
+---
+
+## Per-item summary
+| Item | Result |
+|------|--------|
+| 1 build + server vs local PG, temp dirs/ports | PASS |
+| 2a 7 phases done | PASS |
+| 2b deterministic llm_calls=0 | PASS |
+| 2c both artifacts + /api/report md/html byte-identical to stored | PASS |
+| 2d report artifact has objective verdict, no raw secrets | PASS |
+| 2e **real deterministic tool steps** | **FAIL** — `ffuf`/`nuclei` absent; steps recorded `ok` with `command not found` |
+| 3 no-LLM termination (budget 0, no profile) | PASS |
+| 4 egress enforce refusal + retention + remediation | PASS |
+| 5 campaign admission (MAX_ACTIVE_TARGETS=2, 10 lines) | PASS (2 admitted, 8 retained) |
+| 6 report tab visual + console | PASS |
+| 7 cleanup | PASS |
+
+## Blocking items
+- **B1 (product defect, blocks "real tool steps in all 7 phases"):** missing external tools are
+  silently reported as success. `nuclei-exposure-pack` and `ffuf-content-discovery` ran as
+  `bash: ... command not found`, yet the tool rows are `status=ok`/`IsError=false` and the vuln
+  phase evidence is `vuln ... ok findings=0`. The vulnerability phase therefore did no
+  vulnerability scanning and still looks green. Fix either by (a) provisioning `nuclei` + `ffuf`
+  (and the nuclei template dir) in the QA/runtime environment and re-running F3 with non-empty
+  tool output, or (b) making a missing-binary step a recorded skip/error
+  (`status != ok`, e.g. derived from `recipes.StepRecord.OK` / a `binary_missing` marker) so the
+  phase cannot claim success without the tool. Recommend (b) regardless of (a).
+- **B2 (known environment gap, cannot be approved falsely):** F3 text requires an authorized
+  target with the VPN up. `nordvpn status` = Disconnected and the operator target list is empty,
+  so only a loopback target could be used. This clause is unmet by design of the environment;
+  it must be recorded by the orchestrator as a known gap — an external authorized-target run
+  was not performed and is not claimed here.
+
+VERDICT: REJECT
+Blocking: B1 (evidence-integrity defect: failed/missing-binary tool steps reported as ok, so
+"real tool steps in all 7 phases" is not demonstrated and todo 31's prior evidence is not
+reproducible as written). B2 is a disclosed known environment gap (VPN down / no authorized
+target), not fabricable and not approved.
+
+## Post-fix verdict — 2026-11-01 (F3 blocker B1)
+
+RESOLVED. Root cause of the swallowed exit: the scanner steps are shell
+pipelines (`nuclei ... | head -n 400`), so the shell exits with the *last*
+command's status (0) even when the scanner binary is absent and bash writes
+`command not found`; the recipe invoker therefore saw success and
+`StepRecord.OK` was true.
+
+`agent/recipes/run.go` now converts a successful step whose output carries a
+missing-binary signature (`command not found`, `executable file not found`,
+`No such file or directory`, `exit status 127`) into a failed `StepRecord` with
+a `binary_missing: <name>` error, without changing continue_on_error semantics.
+The vuln and enumerate consumers surface it as `status=skipped` with
+`binary_missing: <name>` in the step metadata and evidence; the vuln decision is
+`skipped`/`binary_missing: nuclei` when no candidate scanner ran, and findings
+are not parsed from a missing binary's output.
+
+Regression proof:
+- `TestRecipeStepMissingBinaryIsError` (invoker returns nil error + `command not
+  found` output -> step fails, `BinaryMissingName == nuclei`).
+- `TestVulnMissingBinaryNotReportedOK` (vuln evidence has no `ok`, records
+  `binary_missing: nuclei`, fact `status=skipped`, zero findings).
+- `TestEnumerateMissingBinaryNotReportedOK` (service step `status=skipped`,
+  `binary_missing: nmap`, no `service ok` evidence).
+
+---
+
+## Post-fix re-run — 2026-11-02 (local ~00:39–00:52 +08)
+repo: /home/bryan/Projects/forge @ main 4343d9a3 (worktree clean before/after; no product code changed)
+scope: re-test blocking item B1 + regression items only. B2 remains an environment gap.
+
+### Safety / environment statement
+- `nordvpn status` → `Status: Disconnected` (verified again this run).
+- LOCAL-ONLY: every target-side request went to a loopback fixture on
+  `http://127.0.0.1:19503/` (44 requests, target log non-loopback lines = 0).
+- Egress probe pointed at a loopback stub on 127.0.0.1:19504 (`{"ip":"198.51.100.7"}`),
+  so the egress check made no external call.
+- PostgreSQL: existing container `forge-postgres-1`; throwaway DB `forge_f3b`, dropped after.
+- Credentials: ephemeral password/JWT written 0600 under /tmp and not reproduced here.
+- Temp dir `/tmp/f3b` removed; build outputs removed; ports 19501–19504 closed; no forge process.
+
+### Build
+```
+$ go build -o /tmp/f3b-build ./cmd/forge                      # exit 0 (47.9 MB)
+$ go build -tags embedui -o /tmp/f3b-embed ./cmd/forge        # exit 0 (55.5 MB)
+```
+Server run under the `embedui` build (shipping config; identical code path) with
+`-addr 127.0.0.1:19501 -proxy 127.0.0.1:19502 -open=false`, `FORGE_NO_INGEST=1`,
+`FORGE_SKILLS_DIR=<repo>/skills`, `llm_budget_per_task:0`, autopilot delay 0 / burst 100.
+`GET /api/llm` → `configured=false, profiles absent` (no LLM profile / no ingest).
+
+### B1 — missing scanner must be error/skipped, never ok — **PASS**
+`command -v nuclei` / `command -v ffuf` → both absent (real environment condition).
+Live 7-phase run (task 1, `status=done`, completed 2026-11-01T16:49:15Z):
+```
+enumerate  ffuf-content-discovery  bash  is_error=t  status=error  error="binary_missing: ffuf"
+vuln       nuclei-exposure-pack    bash  is_error=t  status=error  error="binary_missing: nuclei"
+phase 3 evidence : "vuln http://127.0.0.1:19503/ error findings=0"      (no longer "ok")
+decision id 51   : recipe_status="error", steps=1, llm_calls=0
+```
+Both missing-binary steps are recorded as `error` with an explicit `binary_missing` marker and
+`is_error=true`; neither is `ok`. Focused regression tests:
+```
+go test ./agent/recipes -run TestRecipeStepMissingBinaryIsError        → PASS (binary_missing: nuclei)
+go test ./server -run TestVulnMissingBinaryNotReportedOK               → PASS (evidence: "skipped ... reason=binary_missing:nuclei")
+```
+Note (not blocking): the enumerate phase evidence line reads
+`"enumerate ffuf-content-discovery handoff steps=1"`, which describes the phase-level
+handoff disposition, not a success claim; the underlying step is `error/binary_missing`.
+The vuln phase now says `error`, not `ok`.
+
+### Regression — terminal phases, artifacts, API, no LLM — **PASS**
+`task_phases` phase 0..6 all `done`, attempts=1:
+```
+0 scope      ["roe recorded","target-authorization-confirmed"]
+1 recon      ["recon web fingerprint http://127.0.0.1:19503/ completed"]
+2 enumerate  ["enumerate ffuf-content-discovery handoff steps=1","enumerate http-wellknown-harvest handoff steps=1"]
+3 vuln       ["vuln http://127.0.0.1:19503/ error findings=0"]
+4 exploit    ["exploit api-idor-bola handoff steps=3", ...2 missing-var skips]
+5 post       ["[post skipped: no foothold]"]
+6 report     ["report markdown: ... sha256=9c250be8...","report html: ... sha256=2f604bc2...",
+              "report findings=0 findings_report=0 llm_calls=0","report zero findings ..."]
+```
+Real tool work confirmed on the wire:
+- recon WebFetch `[200 OK] ... Server: SimpleHTTP/0.6 Python/3.13.5`
+- wellknown harvest `status=200 bytes=31`, `== robots.txt`
+- exploit `api_spec=/openapi.json status=200`, `idor_base=/api/v1/orders`, real id probes (404s)
+- target log: 44 loopback requests, 0 non-loopback.
+
+Artifacts + API:
+```
+tasks/1/report.md   555 B  sha256 9c250be83ca1cee9e4ab6d66aec1b9da8a8e4ce41debb8220c5dd03a86d4b966
+tasks/1/report.html 3965 B sha256 2f604bc22800e452d9a6aca7f09b672c345aba698ed59e82f237e99c09694838
+GET /api/report?task=1              → 200 text/markdown 555 B  byte-identical (cmp)
+GET /api/report?task=1&format=html  → 200 text/html    3965 B  byte-identical (cmp)
+```
+Verdict block renders `Objective: confirmed_severity_per_asset ... Verdict: NOT MET`.
+Masking: planted `AKIAIOSFODNN7EXAMPLE` appears 0 times in stored md/html and both API bodies.
+LLM: no `llm_calls <> 0` rows; distinct `metadata->>'llm_calls'` = {0}; task terminal
+(`done`) ~134 s with budget 0, planner not started.
+
+### Regression — typed cleanup terminal wiring — **PASS**
+Live run had no foothold (`phase 5 = "[post skipped: no foothold]"`), so the terminal hook
+correctly no-op'd: `scheduler_state` has 0 `cleanup:*` rows and 0 activity rows mention
+cleanup. Hook wiring present at `server/server.go:311` (`m.AddTerminalHook(s.typedCleanupTerminalHook)`).
+Foothold path covered by focused tests against live PG (not just type-check):
+```
+go test ./server -run 'TestTypedPostCleanupRunsOnTermination|TestTypedPostCleanupIdempotent|TestTypedPostCleanupSkippedWithoutFoothold' -count=1
+  → PASS, PASS, PASS (RunsOnTermination asserts the cleanup recipe executes once on terminal)
+```
+
+### Visual — report tab — **PASS (screenshot reused)**
+No commit after the prior QA commit 9c8ba5b6 touches the report renderer:
+`git diff 9c8ba5b6..HEAD -- report/ server/typed_report.go web/src/app web/src/components` is empty;
+the only web change is 848b1cb3 editing `web/src/lib/types.ts` (non-English strings), not the
+report view. Prior screenshot `.omo/qa/forge-autonomous-hunt/F3-report-tab.png` (2026-11-01 22:37,
+114 KB, 0 console errors) therefore remains valid evidence for the unchanged report tab.
+The regenerated `report.html` content matches the prior run's structure (same 3965 B).
+
+### Cleanup receipt
+```
+pkill -x forge-embed ; kill listener pids for 19503/19504
+DROP DATABASE forge_f3b                          → dropped; catalog count 0
+rm -rf /tmp/f3b /tmp/f3b-build /tmp/f3b-embed    → gone
+ss -ltn 19501–19504                              → 0 listeners
+pgrep -x forge-embed                             → none
+git status --short                               → empty
+```
+
+### B2 — external/authorized target — **KNOWN ENVIRONMENT GAP (unchanged)**
+VPN is down (`Disconnected`) and no authorized external target exists in this environment.
+No external engagement was fabricated or attempted; all evidence above is loopback-only.
+This is an environment limitation, not a product defect, and is unchanged from the prior report.
+
+---
+VERDICT: APPROVE
+KNOWN ENVIRONMENT GAP: B2

@@ -1,0 +1,10 @@
+test: TestIntakeExplicitFreeTextGoalKeepsLLMPath
+request goal: "  scan the host and report  "
+stored task goal: "scan the host and report" (trim only, byte-for-byte otherwise)
+decomposition calls: 1
+phase rows: 0
+result: PASS
+
+test: TestClassifyTypedGoal
+prose goal "Recon and enumerate the authorized target" -> not typed (LLM path)
+result: PASS

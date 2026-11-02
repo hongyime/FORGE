@@ -1,0 +1,55 @@
+# todo 47 — live 7-phase evidence refresh (LOCAL TARGET ONLY)
+date: 2026-11-01T16:31:40Z (run start) / 2026-11-01T16:36:50Z (evidence written)
+Environment: NordVPN tunnel DISCONNECTED. No external target or feed traffic. Target was a benign loopback HTTP fixture on http://127.0.0.1:19790/ (`Server: nginx/1.24.0`) serving `/`, `/admin`, `/api/v1/users`, `/api/v1/orders`, `/login`, `/.well-known/security.txt`, `/robots.txt`, `/sitemap.xml`, `/openapi.json`. The egress probe was the same loopback fixture (`/egress` -> 198.51.100.7). PostgreSQL: temporary database `forge_ev_20261102` in container `forge-postgres-1` (host 127.0.0.1:55432), dropped after the run. DSN/password/JWT never printed.
+
+Build: `go build -o /tmp/forge-ev ./cmd/forge` -> exit 0 (no product/test changes).
+Server: version=dev, addr=127.0.0.1:19791, proxy=127.0.0.1:19792, data=/tmp/forge-ev-run/data, llm configured=false profiles=0 budget_per_task=0.
+Intake: typed goal `http://127.0.0.1:19790/` -> task 1, status=done.
+JSON evidence: .omo/qa/forge-autonomous-hunt/31-live-7phase.json
+
+Phases observed (all done, numeric llm_calls=0 per phase):
+phase=scope     status=done llm_calls=0
+phase=recon     status=done llm_calls=0
+phase=enumerate status=done llm_calls=0
+phase=vuln      status=done llm_calls=0
+phase=exploit   status=done llm_calls=0
+phase=post      status=done llm_calls=0
+phase=report    status=done llm_calls=0
+
+Deterministic tool steps (real status per phase, never ok on a missing binary):
+phase=recon     http-fingerprint          WebFetch  status=ok
+phase=enumerate ffuf-content-discovery    bash      status=error   binary_missing: ffuf
+phase=enumerate http-wellknown-harvest    bash      status=ok
+phase=vuln      nuclei-exposure-pack      bash      status=error   binary_missing: nuclei
+phase=exploit   api-idor-bola             bash      status=ok
+phase=exploit   api-idor-bola             bash      status=ok
+phase=exploit   api-idor-bola             bash      status=ok
+phase=scope/post/report: no deterministic tool steps (decision rows only).
+
+Missing-binary policy check: `ffuf` and `nuclei` are absent in this environment; both steps are `status=error` with `binary_missing` and `is_error=true`. Neither is reported `ok`. The URL vuln path records the absent scanner as an error step (not skipped), which still satisfies the never-ok rule.
+
+Vuln/exploit tool-step count: 4 total (vuln 1, exploit 3). Executed ok: 3. Target >=5: NOT reached.
+Exact shortfall (1 step): a URL-kind typed goal exposes one HTTP port, so the vuln phase runs `nuclei-exposure-pack` exactly once (here an error/binary_missing step) and the web exploit pack selects exactly one recipe (`api-idor-bola`, 3 non-handoff steps). A URL goal records no service/ip open-port asset, so the service pack (`banner-exploit-try`, 2 tool steps) does not run. 1+3=4, one below the 5 target. Reaching 5 needs a second vuln candidate or a service asset; a one-port URL surface provides neither, and no product/test change was made to manufacture it.
+
+Terminal decision: llm unavailable; deterministic report is final (planner_started=false, llm_calls=0; budget decision 0/0 LLM calls used).
+
+Report artifacts:
+/tmp/forge-ev-run/data/tasks/1/report.md   555 B  sha256 99ee2d08999acbae958b6e47389a448685dd07927e4fd31bf5e6601f237a54d3
+/tmp/forge-ev-run/data/tasks/1/report.html 3965 B sha256 fb86c4c1a15444bbd1e1b0b5e404a086ff78c5044039b7862a74eacabb4fdcc5
+Preserved copies (temp data dir was cleaned):
+.omo/qa/forge-autonomous-hunt/31-live-report.md     sha256 99ee2d08999acbae958b6e47389a448685dd07927e4fd31bf5e6601f237a54d3
+.omo/qa/forge-autonomous-hunt/31-live-report.html   sha256 fb86c4c1a15444bbd1e1b0b5e404a086ff78c5044039b7862a74eacabb4fdcc5
+
+Report API responses (byte-identical to stored):
+GET /api/report?task=1               -> 200 text/markdown; charset=utf-8, 555 B,  sha256 99ee2d08..., identical=yes
+GET /api/report?task=1&format=html   -> 200 text/html; charset=utf-8,     3965 B, sha256 fb86c4c1..., identical=yes
+Preserved API copies: .omo/qa/forge-autonomous-hunt/31-live-api-report.md / 31-live-api-report.html
+
+Full suite: canonical clean-env `go test -p 1 ./...` (no FORGE_PG_DSN/FORGE_CONFIG/POSTGRES_*) -> exit 0; appended under the dated heading in .omo/qa/forge-autonomous-hunt/33-fullsuite.txt.
+
+No external traffic: the target log contains only 127.0.0.1 clients; zero non-loopback lines.
+
+Commit: skipped (no tracked file changes). All refreshed evidence and preserved report copies are under .omo/, which is gitignored by rule `.*` (.gitignore:127); the plan's commit line is a no-op with this note.
+
+## Cleanup receipt
+server process killed (ports 19791/19792 closed); local python HTTP fixture killed (port 19790 closed); temporary database forge_ev_20261102 dropped (pg_database count 0); temp dirs/files removed (/tmp/forge-ev, /tmp/forge-ev-run, /tmp/forge-ev-web.py, logs/pid/header files, /tmp/forge-openapi-1.json, /tmp/forge-idor-1.body). Port check: none of 19790/19791/19792 listening. Process check: no forge-ev process; no forge-ev-web python process.

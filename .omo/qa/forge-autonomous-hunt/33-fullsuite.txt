@@ -1,0 +1,828 @@
+# todo 33 — full suite verification
+date: 2026-11-01T09:27:03Z
+
+## go test -p 1 ./...
+ok  	forge/agent	13.009s
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	0.028s
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	5.580s
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	0.125s
+--- FAIL: TestPostgresDSNErrorLocalized (0.00s)
+    config_localized_test.go:61: missing config should error
+--- FAIL: TestPostgresDSNPrecedence (0.00s)
+    config_test.go:33: missing config should error, got "postgres://forge:forge123@127.0.0.1:5432/forge?sslmode=disable"
+--- FAIL: TestStartupMessageResolvesEnglish (0.00s)
+    msg_i18n_test.go:20: missing config should error
+FAIL
+FAIL	forge/config	0.030s
+ok  	forge/db	86.894s
+ok  	forge/enrich	4.495s
+ok  	forge/evidence	2.830s
+ok  	forge/guard	0.004s
+ok  	forge/intercept	0.011s
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	0.266s
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	0.008s
+ok  	forge/server	319.499s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	0.025s
+ok  	forge/server/distributed	0.068s
+ok  	forge/server/feedsources	0.042s
+ok  	forge/server/phase	0.005s
+ok  	forge/server/tunnel	0.329s
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	7.995s
+FAIL
+
+exit_code=1
+
+## go vet ./...
+
+exit_code=0
+
+## gofmt -l .
+references/ScopeSentry-main/internal/api/middleware/cors.go
+references/ScopeSentry-main/internal/api/middleware/permission.go
+references/ScopeSentry-main/internal/api/routes/assets/root_domain.go
+references/ScopeSentry-main/internal/api/routes/assets/statistics.go
+references/ScopeSentry-main/internal/api/routes/routes.go
+references/ScopeSentry-main/internal/constants/permissions.go
+references/ScopeSentry-main/internal/models/mp.go
+references/ScopeSentry-main/internal/models/role.go
+references/ScopeSentry-main/internal/models/user.go
+references/ScopeSentry-main/internal/repositories/assets/app/app.go
+references/ScopeSentry-main/internal/repositories/assets/mp/mp.go
+references/ScopeSentry-main/internal/scheduler/jobs/scan.go
+references/ScopeSentry-main/internal/services/assets/mp/mp.go
+references/ScopeSentry-main/internal/utils/ct/models/checkpoint.go
+references/autonomous-pentest-agent-main/agent/blackboard_inheritance_test.go
+references/autonomous-pentest-agent-main/agent/capture.go
+references/autonomous-pentest-agent-main/agent/capture_approval_test.go
+references/autonomous-pentest-agent-main/agent/capture_usage_test.go
+references/autonomous-pentest-agent-main/agent/chat.go
+references/autonomous-pentest-agent-main/agent/compaction.go
+references/autonomous-pentest-agent-main/agent/finding_workflow.go
+references/autonomous-pentest-agent-main/agent/goals.go
+references/autonomous-pentest-agent-main/agent/mainagent.go
+references/autonomous-pentest-agent-main/agent/planner.go
+references/autonomous-pentest-agent-main/agent/provider.go
+references/autonomous-pentest-agent-main/agent/provider_capture_e2e_test.go
+references/autonomous-pentest-agent-main/agent/review_context_test.go
+references/autonomous-pentest-agent-main/agent/side_questions.go
+references/autonomous-pentest-agent-main/agent/side_questions_test.go
+references/autonomous-pentest-agent-main/agent/testmain_test.go
+references/autonomous-pentest-agent-main/agent/tools.go
+references/autonomous-pentest-agent-main/agent/tools_digest.go
+references/autonomous-pentest-agent-main/agent/tools_insert.go
+references/autonomous-pentest-agent-main/agent/worker.go
+references/autonomous-pentest-agent-main/db/asset_intercept.go
+references/autonomous-pentest-agent-main/db/assets_test.go
+references/autonomous-pentest-agent-main/db/config.go
+references/autonomous-pentest-agent-main/db/db.go
+references/autonomous-pentest-agent-main/db/side_questions.go
+references/autonomous-pentest-agent-main/db/side_questions_test.go
+references/autonomous-pentest-agent-main/db/task_scope_test.go
+references/autonomous-pentest-agent-main/guard/guard.go
+references/autonomous-pentest-agent-main/llmrec/llmrec.go
+references/autonomous-pentest-agent-main/llmrec/llmrec_test.go
+references/autonomous-pentest-agent-main/selfupdate/selfupdate_test.go
+references/autonomous-pentest-agent-main/server/assembly.go
+references/autonomous-pentest-agent-main/server/chat_mentions_test.go
+references/autonomous-pentest-agent-main/server/customtool.go
+references/autonomous-pentest-agent-main/server/engine.go
+references/autonomous-pentest-agent-main/server/finding_retests.go
+references/autonomous-pentest-agent-main/server/finding_retests_test.go
+references/autonomous-pentest-agent-main/server/finding_traffic.go
+references/autonomous-pentest-agent-main/server/finding_workflow.go
+references/autonomous-pentest-agent-main/server/finding_workflow_test.go
+references/autonomous-pentest-agent-main/server/intercept.go
+references/autonomous-pentest-agent-main/server/intercept_live_test.go
+references/autonomous-pentest-agent-main/server/intercept_review_test.go
+references/autonomous-pentest-agent-main/server/llmpool.go
+references/autonomous-pentest-agent-main/server/llmrec_raw_test.go
+references/autonomous-pentest-agent-main/server/manager.go
+references/autonomous-pentest-agent-main/server/mcpdiscover.go
+references/autonomous-pentest-agent-main/server/orchestration.go
+references/autonomous-pentest-agent-main/server/platform_tools.go
+references/autonomous-pentest-agent-main/server/server.go
+references/autonomous-pentest-agent-main/server/server_mgmt.go
+references/autonomous-pentest-agent-main/server/side_questions.go
+references/autonomous-pentest-agent-main/server/side_questions_test.go
+references/autonomous-pentest-agent-main/server/task_archive_package.go
+references/autonomous-pentest-agent-main/server/task_archive_package_test.go
+references/autonomous-pentest-agent-main/server/task_llm.go
+references/autonomous-pentest-agent-main/server/task_llm_test.go
+references/autonomous-pentest-agent-main/server/testmain_test.go
+references/autonomous-pentest-agent-main/sidequestion/sidequestion_test.go
+references/autonomous-pentest-agent-main/traffic/traffic.go
+references/chisel-master/share/cio/pipe.go
+references/chisel-master/share/cio/stdio.go
+references/chisel-master/share/cnet/conn_rwc.go
+references/chisel-master/share/cnet/connstats.go
+references/chisel-master/share/cnet/meter.go
+references/chisel-master/share/compat.go
+references/chisel-master/share/cos/common.go
+references/chisel-master/share/cos/signal.go
+references/chisel-master/share/tunnel/tunnel.go
+references/chisel-master/share/tunnel/tunnel_keepalive_test.go
+references/chisel-master/share/tunnel/tunnel_out_ssh_udp.go
+references/chisel-master/share/tunnel/udp.go
+references/chisel-master/share/version.go
+references/chisel-master/test/bench/main.go
+references/chisel-master/test/e2e/acl_channel_test.go
+references/chisel-master/test/e2e/env_key_test.go
+references/chisel-master/test/e2e/keepalive_test.go
+references/jiaoxunzhixing-main/internal/agent/agent.go
+references/jiaoxunzhixing-main/internal/agent/contract_test.go
+references/jiaoxunzhixing-main/internal/agent/parser_fix_test.go
+references/jiaoxunzhixing-main/internal/agent/run_loop_test.go
+references/jiaoxunzhixing-main/internal/agent/task.go
+references/jiaoxunzhixing-main/internal/agent/ticket_coverage_test.go
+references/jiaoxunzhixing-main/internal/agent/tool.go
+references/jiaoxunzhixing-main/internal/agent/tools.go
+references/jiaoxunzhixing-main/internal/agent/tools_weakpass.go
+references/jiaoxunzhixing-main/internal/agent/types.go
+references/jiaoxunzhixing-main/internal/agent/vuln_taxonomy.go
+references/jiaoxunzhixing-main/internal/ai/manager.go
+references/jiaoxunzhixing-main/internal/api/inspection_handler.go
+references/jiaoxunzhixing-main/internal/api/scan_handler.go
+references/jiaoxunzhixing-main/internal/api/ticket_handler.go
+references/jiaoxunzhixing-main/internal/config/config.go
+references/jiaoxunzhixing-main/internal/inspection/runner.go
+references/jiaoxunzhixing-main/internal/logutil/logutil.go
+references/jiaoxunzhixing-main/internal/models/asset.go
+references/jiaoxunzhixing-main/internal/models/models.go
+references/jiaoxunzhixing-main/internal/ops/fingerprints.go
+references/jiaoxunzhixing-main/internal/ops/resetdb.go
+references/jiaoxunzhixing-main/internal/scanner/crawler.go
+references/jiaoxunzhixing-main/internal/scanner/crawler_test.go
+references/jiaoxunzhixing-main/internal/scanner/detector.go
+references/jiaoxunzhixing-main/internal/scanner/detector_test.go
+references/jiaoxunzhixing-main/internal/scanner/engine.go
+references/jiaoxunzhixing-main/internal/scanner/fingerprint.go
+references/jiaoxunzhixing-main/internal/scanner/reporter.go
+references/jiaoxunzhixing-main/internal/scanner/rule_engine.go
+references/jiaoxunzhixing-main/internal/scheduler/alerts.go
+references/jiaoxunzhixing-main/internal/storage/asset_repo.go
+references/jiaoxunzhixing-main/internal/storage/inspection_repo.go
+references/jiaoxunzhixing-main/internal/storage/ticket_repo.go
+references/jiaoxunzhixing-main/internal/storage/user_repo.go
+references/jiaoxunzhixing-main/internal/storage/vulnerability_repo.go
+references/jiaoxunzhixing-main/internal/weakpass/scan.go
+exit_code=0
+
+## go build -o /tmp/forge-full ./cmd/forge
+exit_code=0
+
+## Retry: DSN supplied via temporary (untracked, gitignored) config.json so config-file tests see no FORGE_PG_DSN
+--- FAIL: TestWorkerReviewContextAcrossToolCalls (0.03s)
+    review_context_test.go:26: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+2026/11/01 17:36:01 [tools] boom panic: nil map write
+goroutine 93 [running]:
+runtime/debug.Stack()
+	/usr/local/go/src/runtime/debug/stack.go:26 +0x5e
+forge/agent.(*guardedTool).Call.func1()
+	/home/bryan/Projects/forge/agent/assembly.go:87 +0x85
+panic({0x1970c18?, 0xffc670?})
+	/usr/local/go/src/runtime/panic.go:859 +0x125
+forge/agent.TestGuardPanicConvertsPanicToToolError.func1({0x370738b24c70?, 0x1?}, {0x564567?, 0x56459d?, 0x47462a?}, 0x11d4d5d?)
+	/home/bryan/Projects/forge/agent/tools_nil_store_test.go:58 +0x39
+forge/internal/norma/tool.(*builtTool).Call(0x370738938100?, {0x1a51488?, 0x1b51ec0?}, {0x37073871c2f0?, 0x370738b24e58?, 0x474e8e?}, 0x370738b24d98?)
+	/home/bryan/Projects/forge/internal/norma/tool/tool.go:162 +0x66
+forge/agent.(*guardedTool).Call(0xf?, {0x1a51488?, 0x1b51ec0?}, {0x37073871c2f0?, 0x7f0?, 0x564540?}, 0x1537978?)
+	/home/bryan/Projects/forge/agent/assembly.go:91 +0xad
+forge/agent.TestGuardPanicConvertsPanicToToolError(0x370738910908)
+	/home/bryan/Projects/forge/agent/tools_nil_store_test.go:61 +0x145
+testing.tRunner(0x370738910908, 0x1a54608)
+	/usr/local/go/src/testing/testing.go:2195 +0xea
+created by testing.(*T).Run in goroutine 1
+	/usr/local/go/src/testing/testing.go:2260 +0x4d4
+FAIL
+FAIL	forge/agent	0.748s
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	(cached)
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	0.104s
+--- FAIL: TestPostgresDSNErrorLocalized (0.00s)
+    config_localized_test.go:61: missing config should error
+--- FAIL: TestPostgresDSNPrecedence (0.00s)
+    config_test.go:33: missing config should error, got "postgres://forge:forge123@127.0.0.1:5432/forge?sslmode=disable"
+--- FAIL: TestStartupMessageResolvesEnglish (0.00s)
+    msg_i18n_test.go:20: missing config should error
+FAIL
+FAIL	forge/config	0.033s
+--- FAIL: TestRetestAtomicDeduplicationAndHistory (0.05s)
+    finding_retests_test.go:31: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestRetestDeletionAndRestart (0.04s)
+    finding_retests_test.go:126: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestRetestValidationAndRollback (0.05s)
+    finding_retests_test.go:167: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion (0.25s)
+    --- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion/fixed/completed (0.03s)
+        finding_retests_test.go:202: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion/fixed/failed (0.05s)
+        finding_retests_test.go:202: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion/fixed/stopped (0.05s)
+        finding_retests_test.go:202: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion/reproduced/completed (0.04s)
+        finding_retests_test.go:202: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion/inconclusive/completed (0.04s)
+        finding_retests_test.go:202: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestRetestFixedTriageOnlyAfterSuccessfulCompletion//completed (0.04s)
+        finding_retests_test.go:202: open test database: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestFindingTrafficLegacyArchiveDefaults (0.05s)
+    finding_traffic_archive_test.go:20: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestInterceptDetails (0.02s)
+    intercept_detail_test.go:14: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestInterceptExecutionNavigation (0.05s)
+    intercept_execution_test.go:12: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestInterceptApprovalFilters (0.04s)
+    intercept_filter_test.go:11: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestSideHistoryIdempotencyPagingAndRecovery (0.04s)
+    side_questions_test.go:36: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestSideMemoryPagingClearAndRestart (0.06s)
+    side_questions_test.go:106: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestSideMemoryClearRace (0.04s)
+    side_questions_test.go:188: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestSideArchiveRowsWithoutNewFields (0.03s)
+    side_questions_test.go:218: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestSideClearLateWritersAndDeletedParent (0.05s)
+    side_questions_test.go:262: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+--- FAIL: TestSideTaskArchiveVersions (0.11s)
+    --- FAIL: TestSideTaskArchiveVersions/1 (0.03s)
+        side_questions_test.go:325: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestSideTaskArchiveVersions/2 (0.03s)
+        side_questions_test.go:325: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+    --- FAIL: TestSideTaskArchiveVersions/3 (0.04s)
+        side_questions_test.go:325: ping postgres (postgres://forge:%2A%2A%2A%2A@127.0.0.1:5432/forge?sslmode=disable): failed to connect to `user=forge database=forge`: 127.0.0.1:5432 (127.0.0.1): failed SASL auth: FATAL: password authentication failed for user "forge" (SQLSTATE 28P01)
+FAIL
+FAIL	forge/db	7.266s
+ok  	forge/enrich	0.683s
+ok  	forge/evidence	0.021s
+ok  	forge/guard	(cached)
+ok  	forge/intercept	(cached)
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	0.025s
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	16.125s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	(cached)
+ok  	forge/server/distributed	(cached)
+ok  	forge/server/feedsources	(cached)
+ok  	forge/server/phase	(cached)
+ok  	forge/server/tunnel	(cached)
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)
+FAIL
+
+exit_code=1
+
+## Retry 2: FORGE_CONFIG=/tmp/forge-full-config.json (repo root config.json not visible from package test CWDs)
+ok  	forge/agent	13.001s
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	0.025s
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	(cached)
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	(cached)
+--- FAIL: TestPostgresDSNErrorLocalized (0.00s)
+    config_localized_test.go:61: missing config should error
+--- FAIL: TestPostgresDSNPrecedence (0.00s)
+    config_test.go:33: missing config should error, got "postgres://forge:forge123@127.0.0.1:5432/forge?sslmode=disable"
+--- FAIL: TestStartupMessageResolvesEnglish (0.00s)
+    msg_i18n_test.go:20: missing config should error
+--- FAIL: TestPostgresDSNDerivedFromComposeEnv (0.00s)
+    postgres_env_test.go:22: dsn = "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable"
+--- FAIL: TestPostgresDSNComposeEnvHonoursHostPortSSL (0.00s)
+    postgres_env_test.go:59: dsn "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable" missing "10.1.2.3:6543"
+    postgres_env_test.go:59: dsn "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable" missing "/d?"
+    postgres_env_test.go:59: dsn "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable" missing "sslmode=require"
+--- FAIL: TestPostgresDSNWithoutAnyConfigFails (0.00s)
+    postgres_env_test.go:70: expected an error when nothing is configured
+FAIL
+FAIL	forge/config	0.024s
+ok  	forge/db	102.607s
+ok  	forge/enrich	8.537s
+ok  	forge/evidence	(cached)
+ok  	forge/guard	(cached)
+ok  	forge/intercept	0.016s
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	(cached)
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	274.701s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	(cached)
+ok  	forge/server/distributed	(cached)
+ok  	forge/server/feedsources	(cached)
+ok  	forge/server/phase	(cached)
+ok  	forge/server/tunnel	(cached)
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)
+FAIL
+
+exit_code=1
+
+## Retry 3: clean environment (no POSTGRES_*/FORGE_PG_DSN from .env), FORGE_CONFIG=/tmp/forge-full-config.json
+ok  	forge/agent	9.772s
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	(cached)
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	0.069s
+--- FAIL: TestPostgresDSNDerivedFromComposeEnv (0.00s)
+    postgres_env_test.go:22: dsn = "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable"
+--- FAIL: TestPostgresDSNComposeEnvHonoursHostPortSSL (0.00s)
+    postgres_env_test.go:59: dsn "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable" missing "10.1.2.3:6543"
+    postgres_env_test.go:59: dsn "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable" missing "/d?"
+    postgres_env_test.go:59: dsn "postgres://forge:forge123@127.0.0.1:55432/forge?sslmode=disable" missing "sslmode=require"
+--- FAIL: TestPostgresDSNWithoutAnyConfigFails (0.00s)
+    postgres_env_test.go:70: expected an error when nothing is configured
+FAIL
+FAIL	forge/config	0.013s
+ok  	forge/db	(cached)
+ok  	forge/enrich	(cached)
+ok  	forge/evidence	(cached)
+ok  	forge/guard	(cached)
+ok  	forge/intercept	(cached)
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	(cached)
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	297.288s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	(cached)
+ok  	forge/server/distributed	0.056s
+ok  	forge/server/feedsources	(cached)
+ok  	forge/server/phase	(cached)
+ok  	forge/server/tunnel	0.281s
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)
+FAIL
+
+exit_code=1
+
+## Retry 4: canonical clean-environment full suite (no FORGE_PG_DSN/FORGE_CONFIG/POSTGRES_*); DB-backed tests self-skip as designed
+ok  	forge/agent	0.065s
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	(cached)
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	(cached)
+ok  	forge/config	0.021s
+ok  	forge/db	0.084s
+ok  	forge/enrich	0.220s
+ok  	forge/evidence	(cached)
+ok  	forge/guard	(cached)
+ok  	forge/intercept	0.021s
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	(cached)
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	11.962s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	(cached)
+ok  	forge/server/distributed	(cached)
+ok  	forge/server/feedsources	(cached)
+ok  	forge/server/phase	(cached)
+ok  	forge/server/tunnel	(cached)
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)
+
+exit_code=0
+
+## DB-backed supplement: go test -p 1 ./db/ ./server/ ./evidence/ ./traffic/ (FORGE_PG_DSN from .env)
+ok  	forge/db	94.385s
+ok  	forge/server	294.186s
+ok  	forge/evidence	2.682s
+ok  	forge/traffic	(cached)
+
+exit_code=0
+
+## go vet ./... (clean env)
+exit_code=0
+
+## gofmt -l .
+references/ScopeSentry-main/internal/api/middleware/cors.go
+references/ScopeSentry-main/internal/api/middleware/permission.go
+references/ScopeSentry-main/internal/api/routes/assets/root_domain.go
+references/ScopeSentry-main/internal/api/routes/assets/statistics.go
+references/ScopeSentry-main/internal/api/routes/routes.go
+references/ScopeSentry-main/internal/constants/permissions.go
+references/ScopeSentry-main/internal/models/mp.go
+references/ScopeSentry-main/internal/models/role.go
+references/ScopeSentry-main/internal/models/user.go
+references/ScopeSentry-main/internal/repositories/assets/app/app.go
+references/ScopeSentry-main/internal/repositories/assets/mp/mp.go
+references/ScopeSentry-main/internal/scheduler/jobs/scan.go
+references/ScopeSentry-main/internal/services/assets/mp/mp.go
+references/ScopeSentry-main/internal/utils/ct/models/checkpoint.go
+references/autonomous-pentest-agent-main/agent/blackboard_inheritance_test.go
+references/autonomous-pentest-agent-main/agent/capture.go
+references/autonomous-pentest-agent-main/agent/capture_approval_test.go
+references/autonomous-pentest-agent-main/agent/capture_usage_test.go
+references/autonomous-pentest-agent-main/agent/chat.go
+references/autonomous-pentest-agent-main/agent/compaction.go
+references/autonomous-pentest-agent-main/agent/finding_workflow.go
+references/autonomous-pentest-agent-main/agent/goals.go
+references/autonomous-pentest-agent-main/agent/mainagent.go
+references/autonomous-pentest-agent-main/agent/planner.go
+references/autonomous-pentest-agent-main/agent/provider.go
+references/autonomous-pentest-agent-main/agent/provider_capture_e2e_test.go
+references/autonomous-pentest-agent-main/agent/review_context_test.go
+references/autonomous-pentest-agent-main/agent/side_questions.go
+references/autonomous-pentest-agent-main/agent/side_questions_test.go
+references/autonomous-pentest-agent-main/agent/testmain_test.go
+references/autonomous-pentest-agent-main/agent/tools.go
+references/autonomous-pentest-agent-main/agent/tools_digest.go
+references/autonomous-pentest-agent-main/agent/tools_insert.go
+references/autonomous-pentest-agent-main/agent/worker.go
+references/autonomous-pentest-agent-main/db/asset_intercept.go
+references/autonomous-pentest-agent-main/db/assets_test.go
+references/autonomous-pentest-agent-main/db/config.go
+references/autonomous-pentest-agent-main/db/db.go
+references/autonomous-pentest-agent-main/db/side_questions.go
+references/autonomous-pentest-agent-main/db/side_questions_test.go
+references/autonomous-pentest-agent-main/db/task_scope_test.go
+references/autonomous-pentest-agent-main/guard/guard.go
+references/autonomous-pentest-agent-main/llmrec/llmrec.go
+references/autonomous-pentest-agent-main/llmrec/llmrec_test.go
+references/autonomous-pentest-agent-main/selfupdate/selfupdate_test.go
+references/autonomous-pentest-agent-main/server/assembly.go
+references/autonomous-pentest-agent-main/server/chat_mentions_test.go
+references/autonomous-pentest-agent-main/server/customtool.go
+references/autonomous-pentest-agent-main/server/engine.go
+references/autonomous-pentest-agent-main/server/finding_retests.go
+references/autonomous-pentest-agent-main/server/finding_retests_test.go
+references/autonomous-pentest-agent-main/server/finding_traffic.go
+references/autonomous-pentest-agent-main/server/finding_workflow.go
+references/autonomous-pentest-agent-main/server/finding_workflow_test.go
+references/autonomous-pentest-agent-main/server/intercept.go
+references/autonomous-pentest-agent-main/server/intercept_live_test.go
+references/autonomous-pentest-agent-main/server/intercept_review_test.go
+references/autonomous-pentest-agent-main/server/llmpool.go
+references/autonomous-pentest-agent-main/server/llmrec_raw_test.go
+references/autonomous-pentest-agent-main/server/manager.go
+references/autonomous-pentest-agent-main/server/mcpdiscover.go
+references/autonomous-pentest-agent-main/server/orchestration.go
+references/autonomous-pentest-agent-main/server/platform_tools.go
+references/autonomous-pentest-agent-main/server/server.go
+references/autonomous-pentest-agent-main/server/server_mgmt.go
+references/autonomous-pentest-agent-main/server/side_questions.go
+references/autonomous-pentest-agent-main/server/side_questions_test.go
+references/autonomous-pentest-agent-main/server/task_archive_package.go
+references/autonomous-pentest-agent-main/server/task_archive_package_test.go
+references/autonomous-pentest-agent-main/server/task_llm.go
+references/autonomous-pentest-agent-main/server/task_llm_test.go
+references/autonomous-pentest-agent-main/server/testmain_test.go
+references/autonomous-pentest-agent-main/sidequestion/sidequestion_test.go
+references/autonomous-pentest-agent-main/traffic/traffic.go
+references/chisel-master/share/cio/pipe.go
+references/chisel-master/share/cio/stdio.go
+references/chisel-master/share/cnet/conn_rwc.go
+references/chisel-master/share/cnet/connstats.go
+references/chisel-master/share/cnet/meter.go
+references/chisel-master/share/compat.go
+references/chisel-master/share/cos/common.go
+references/chisel-master/share/cos/signal.go
+references/chisel-master/share/tunnel/tunnel.go
+references/chisel-master/share/tunnel/tunnel_keepalive_test.go
+references/chisel-master/share/tunnel/tunnel_out_ssh_udp.go
+references/chisel-master/share/tunnel/udp.go
+references/chisel-master/share/version.go
+references/chisel-master/test/bench/main.go
+references/chisel-master/test/e2e/acl_channel_test.go
+references/chisel-master/test/e2e/env_key_test.go
+references/chisel-master/test/e2e/keepalive_test.go
+references/jiaoxunzhixing-main/internal/agent/agent.go
+references/jiaoxunzhixing-main/internal/agent/contract_test.go
+references/jiaoxunzhixing-main/internal/agent/parser_fix_test.go
+references/jiaoxunzhixing-main/internal/agent/run_loop_test.go
+references/jiaoxunzhixing-main/internal/agent/task.go
+references/jiaoxunzhixing-main/internal/agent/ticket_coverage_test.go
+references/jiaoxunzhixing-main/internal/agent/tool.go
+references/jiaoxunzhixing-main/internal/agent/tools.go
+references/jiaoxunzhixing-main/internal/agent/tools_weakpass.go
+references/jiaoxunzhixing-main/internal/agent/types.go
+references/jiaoxunzhixing-main/internal/agent/vuln_taxonomy.go
+references/jiaoxunzhixing-main/internal/ai/manager.go
+references/jiaoxunzhixing-main/internal/api/inspection_handler.go
+references/jiaoxunzhixing-main/internal/api/scan_handler.go
+references/jiaoxunzhixing-main/internal/api/ticket_handler.go
+references/jiaoxunzhixing-main/internal/config/config.go
+references/jiaoxunzhixing-main/internal/inspection/runner.go
+references/jiaoxunzhixing-main/internal/logutil/logutil.go
+references/jiaoxunzhixing-main/internal/models/asset.go
+references/jiaoxunzhixing-main/internal/models/models.go
+references/jiaoxunzhixing-main/internal/ops/fingerprints.go
+references/jiaoxunzhixing-main/internal/ops/resetdb.go
+references/jiaoxunzhixing-main/internal/scanner/crawler.go
+references/jiaoxunzhixing-main/internal/scanner/crawler_test.go
+references/jiaoxunzhixing-main/internal/scanner/detector.go
+references/jiaoxunzhixing-main/internal/scanner/detector_test.go
+references/jiaoxunzhixing-main/internal/scanner/engine.go
+references/jiaoxunzhixing-main/internal/scanner/fingerprint.go
+references/jiaoxunzhixing-main/internal/scanner/reporter.go
+references/jiaoxunzhixing-main/internal/scanner/rule_engine.go
+references/jiaoxunzhixing-main/internal/scheduler/alerts.go
+references/jiaoxunzhixing-main/internal/storage/asset_repo.go
+references/jiaoxunzhixing-main/internal/storage/inspection_repo.go
+references/jiaoxunzhixing-main/internal/storage/ticket_repo.go
+references/jiaoxunzhixing-main/internal/storage/user_repo.go
+references/jiaoxunzhixing-main/internal/storage/vulnerability_repo.go
+references/jiaoxunzhixing-main/internal/weakpass/scan.go
+exit_code=0
+
+## go build -o /tmp/forge-full ./cmd/forge
+exit_code=0
+
+## Web suite: npm ci
+
+> forge-web@2.2.0 prepare
+> husky || true
+
+.git can't be found
+added 833 packages, and audited 834 packages in 43s
+
+254 packages are looking for funding
+  run `npm fund` for details
+
+24 vulnerabilities (1 low, 8 moderate, 13 high, 2 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+
+exit_code=0
+
+## npm run check
+
+> forge-web@2.2.0 check
+> biome check
+
+Checked 160 files in 4s. No fixes applied.
+
+exit_code=0
+
+## npm run test
+
+> forge-web@2.2.0 test
+> vitest
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/bryan/Projects/forge/web
+
+
+ Test Files  12 passed (12)
+      Tests  62 passed (62)
+   Start at  17:58:26
+   Duration  7.85s (environment 69%, import 14%, tests 9%, transform 8%, worker 1%)
+
+Environment  jsdom was created 12 times · 21.39s total, 69% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+exit_code=0
+
+## npm run build:static
+
+> forge-web@2.2.0 build:static
+> cross-env NEXT_EXPORT=1 next build
+
+▲ Next.js 16.2.9 (Turbopack)
+
+  Creating an optimized production build ...
+
+## npm run build:static (resumed after machine restart)
+
+> forge-web@2.2.0 build:static
+> cross-env NEXT_EXPORT=1 next build
+
+▲ Next.js 16.2.9 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.7min
+  Running TypeScript ...
+  Finished TypeScript in 2.2min ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/23) ...
+  Generating static pages using 7 workers (5/23) 
+  Generating static pages using 7 workers (11/23) 
+  Generating static pages using 7 workers (17/23) 
+✓ Generating static pages using 7 workers (23/23) in 4.0s
+  Finalizing page optimization ...
+⚠ Statically exporting a Next.js application via `next export` disables API routes and middleware.
+This command is meant for static-only hosts, and is not necessary to make your application static.
+Pages in your application without server-side data dependencies will be automatically statically exported by `next build`, including pages powered by `getStaticProps`.
+Learn more: https://nextjs.org/docs/messages/api-routes-static-export
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /dashboard
+├ ○ /function/assets
+├ ○ /function/findings
+├ ○ /function/findings/detail
+├ ○ /function/tasks
+├ ○ /function/tasks/detail
+├ ○ /function/traffic
+├ ○ /icon.svg
+├ ○ /login
+├ ○ /setup
+├ ○ /system/agents
+├ ○ /system/agents/detail
+├ ○ /system/llm
+├ ○ /system/logs
+├ ○ /system/mcp
+├ ○ /system/notify
+├ ○ /system/settings
+├ ○ /system/skills
+└ ○ /system/tools
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)  prerendered as static content
+
+
+exit_code=0
+
+## Final verification summary (todo 33)
+
+- `go test -p 1 ./...` (canonical clean env: no FORGE_PG_DSN/FORGE_CONFIG/POSTGRES_*): **exit 0**, every package ok. DB-backed tests self-skip in this mode by design (no DSN).
+- DB-backed supplement `go test -p 1 ./db/ ./server/ ./evidence/ ./traffic/` (FORGE_PG_DSN from .env): **exit 0** (db 94.4s, server 294.2s, evidence 2.7s, traffic cached).
+- `go vet ./...` (clean env): **exit 0**.
+- `gofmt -l .`: only files under `references/` (read-only research corpus, explicitly out of scope); **zero** non-reference files. Command exit 0.
+- `go build -o /tmp/forge-full ./cmd/forge`: **exit 0**.
+- Web `npm ci`: **exit 0**; `npm run check`: **exit 0**; `npm run test`: **62 tests / 12 files passed**, exit 0; `npm run build:static`: **exit 0** (Next.js export completed after machine-restart resume).
+- Earlier failures in this file were environment-only: exporting FORGE_PG_DSN/FORGE_CONFIG/POSTGRES_* made config-file DSN tests fail by design (they assert no ambient config). Re-run with a clean environment passed. No failing test was weakened or skipped.
+- Known pre-existing note `TestFindingWorkflowMigrationPreservesUserConfiguration` did not appear in any canonical run; no proof of a pre-existing failure was needed.
+
+## Canonical clean-env run — 2026-11-01T16:35:31Z (todo 47 refresh)
+- command: `go test -p 1 ./...`
+- environment: canonical clean env (no FORGE_PG_DSN, FORGE_CONFIG, POSTGRES_* exported); DB-backed tests self-skip by design
+- exit_code: 0
+```
+ok  	forge/agent	(cached)
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	3.771s
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	0.081s
+ok  	forge/config	(cached)
+ok  	forge/db	(cached)
+ok  	forge/enrich	(cached)
+ok  	forge/evidence	(cached)
+ok  	forge/guard	(cached)
+ok  	forge/intercept	(cached)
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	(cached)
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	11.424s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	(cached)
+ok  	forge/server/distributed	(cached)
+ok  	forge/server/feedsources	(cached)
+ok  	forge/server/phase	(cached)
+ok  	forge/server/tunnel	(cached)
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)
+```

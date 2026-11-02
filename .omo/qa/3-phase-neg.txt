@@ -1,0 +1,8 @@
+=== RUN   TestFreeTextGoalKeepsLegacyPathWithoutPhaseRows
+2026/10/31 01:39:56 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:39:57 [mcp] browser MCP recording proxy setting removed
+2026/10/31 01:39:57 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_goal_test.go:150: free-text task_phases rows = 0
+--- PASS: TestFreeTextGoalKeepsLegacyPathWithoutPhaseRows (0.38s)
+PASS
+ok  	forge/server	0.528s

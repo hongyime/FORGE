@@ -1,0 +1,22 @@
+Cloudrecon wiring — negative / reachability check
+Date: 2026-10-31
+Result: no helper is unreachable; no retirement needed.
+
+All four helpers resolve through the production path
+(wireTools -> SeedTool -> hostTools -> agent.ToolResolve) and each has a live
+recipe caller in the shipped recon-recipes pack:
+
+  cloud_range_map        -> skills/recon-recipes/recipes/cloud-range-map.yaml
+  cloud_dns_convention   -> skills/recon-recipes/recipes/cloud-dns-conventions.yaml
+  bucket_exposure_probe  -> skills/recon-recipes/recipes/bucket-exposure-probe.yaml
+  code_leak_search       -> skills/recon-recipes/recipes/code-leak-search.yaml
+
+The negative side is enforced by TestCloudReconToolWiring:
+  - a helper not seeded          -> "rows = 0, want 1" / "row missing"
+  - a helper not worker-bound    -> "row system/enabled/agents ..., want .../worker"
+  - a helper not injected         -> "s.hostTools() does not inject <name>"
+  - a helper dropped for worker   -> "worker does not see <name>"
+  - a helper reachable by planner -> "planner can reach <name>; ... worker-bound"
+  - a helper with no live caller  -> "<name> has no live caller in recon-recipes"
+
+Observed: all assertions passed (see 2-cloudrecon.txt).

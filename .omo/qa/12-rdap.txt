@@ -1,0 +1,12 @@
+=== go test ./enrich -count=1 -v (RDAP cases) ===
+=== RUN   TestProbeASNRecordsOrgAndASN
+--- PASS: TestProbeASNRecordsOrgAndASN (0.32s)
+=== RUN   TestProbeRegistrarRecordsRegistrar
+--- PASS: TestProbeRegistrarRecordsRegistrar (0.29s)
+=== RUN   TestRDAPFailureRecordsRejectedPivot
+--- PASS: TestRDAPFailureRecordsRejectedPivot (0.30s)
+=== RUN   TestRDAPRateLimitGap
+--- PASS: TestRDAPRateLimitGap (0.10s)
+PASS
+ok  	forge/enrich	1.190s
+

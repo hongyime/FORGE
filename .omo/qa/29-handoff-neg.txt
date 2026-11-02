@@ -1,0 +1,11 @@
+$ FORGE_PG_DSN=<forge-postgres-1> go test ./server -run HandoffSkipsPlannerWithoutBudget -count=1 -v
+=== RUN   TestTypedLadderHandoffSkipsPlannerWithoutBudget
+2026/10/31 13:03:06 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 13:03:06 [mcp] browser MCP recording proxy setting removed
+2026/10/31 13:03:07 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/10/31 13:03:07 [phase] task 2769 typed-ladder handoff -> intent #9892 (LLM allowed from here)
+2026/10/31 13:03:07 [phase] task 2769: ladder complete; LLM budget exhausted, planner handoff queued for a later resume
+    typed_handoff_test.go:181: phases=7 intents=1 llm_calls=0 planner_started=false status=created budget={DecisionSource:budget Budget:0 LLMCalls:0 Reason:llm budget exhausted}
+--- PASS: TestTypedLadderHandoffSkipsPlannerWithoutBudget (0.80s)
+PASS
+ok  	forge/server	1.018s

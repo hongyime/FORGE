@@ -1,0 +1,17 @@
+# todo 41 research QA
+deliverable: .omo/qa/forge-autonomous-hunt/41-research.md (tracked: docs/research/protocol-depth-testing.md)
+date: 2026-11-01T09:06:51Z
+
+QA: protocol family -> phase + deterministic sketch:
+15:1. **gRPC reflection / service inventory.**
+16:   PhaseEnumerate (`runTypedEnumerate`) via a `protocol-depth-recipes` step:
+20:2. **gRPC authz differential.**
+21:   PhaseExploit (`runTypedExploit`) using `authz_diff` semantics against a
+25:3. **GraphQL introspection.**
+26:   PhaseEnumerate: send one introspection query to `{url}/graphql`, parse the
+29:4. **GraphQL query-depth / authz checks.**
+30:   PhaseVuln (`runTypedVuln`) via a recipe step that sends a bounded nested
+35:5. **Queue/webhook callback validation.**
+36:   PhaseExploit: register a local receiver (`server` recipe invoker can run a
+
+plan: protocol-depth-recipes pack; grpcurl adapter deferred (packaging)

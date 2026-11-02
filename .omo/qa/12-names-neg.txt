@@ -1,0 +1,10 @@
+### raw agent name renders on the three exposure pages (expect none)
+$ grep -n "{a\.name}\|{ag\.name}\|{agent\.name}" \
+    'src/app/(main)/system/mcp/page.tsx' \
+    'src/app/(main)/system/skills/page.tsx' \
+    'src/app/(main)/system/tools/page.tsx'
+NONE
+
+### remaining `.name` occurrences (non-render, sort comparator only)
+$ grep -n "a\.name\|ag\.name\|agent\.name" <the three files>
+src/app/(main)/system/skills/page.tsx:117:    return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });

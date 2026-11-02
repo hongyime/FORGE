@@ -1,0 +1,12 @@
+=== non-CDN domain is NOT excluded (negative case) ===
+=== RUN   TestIsCDNOrSharedHostKeepsTargets
+--- PASS: TestIsCDNOrSharedHostKeepsTargets (0.00s)
+PASS
+ok  	forge/server	0.265s
+
+=== allow-list override keeps the host (negative case) ===
+=== RUN   TestIsCDNOrSharedHostAllowOverride
+--- PASS: TestIsCDNOrSharedHostAllowOverride (0.00s)
+PASS
+ok  	forge/server	0.265s
+

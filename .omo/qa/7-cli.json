@@ -1,0 +1,46 @@
+{
+  "captured_at": "2026-10-30T17:31:30Z",
+  "deep": 1,
+  "discovered": [
+    {
+      "name": "agy",
+      "path": "/home/bryan/.local/bin/agy",
+      "known_adapter": true,
+      "present": true,
+      "supported": true,
+      "configured": true,
+      "verified": true,
+      "needs_probe": false,
+      "ready": true,
+      "version": "agy 1.4.11",
+      "hint": ""
+    },
+    {
+      "name": "arkcli",
+      "path": "/home/bryan/.local/share/fnm/node-versions/v26.11.1/installation/bin/arkcli",
+      "known_adapter": true,
+      "present": true,
+      "supported": false,
+      "configured": false,
+      "verified": false,
+      "needs_probe": false,
+      "ready": false,
+      "version": "arkcli 1.0.42",
+      "hint": "arkcli is an Ark API/tooling CLI, not a coding-agent runner; it is installed but not adapted by FORGE — configure the same account as an OpenAI-compatible HTTP profile instead"
+    },
+    {
+      "name": "kiro-cli",
+      "path": "/home/bryan/.local/bin/kiro-cli",
+      "known_adapter": true,
+      "present": true,
+      "supported": true,
+      "configured": true,
+      "verified": false,
+      "needs_probe": true,
+      "ready": false,
+      "version": "kiro-cli 2.29.0",
+      "remediation": "run: kiro-cli login",
+      "hint": ""
+    }
+  ]
+}

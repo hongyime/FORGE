@@ -1,0 +1,5 @@
+=== RUN   TestRunRetriesThenTripsBreaker
+    autopilot_test.go:172: breaker: runner calls = [scope scope] (no retry storm); events = [phase_failed phase_failed blocked]; blocked detail = "circuit breaker: 2 consecutive failures"
+--- PASS: TestRunRetriesThenTripsBreaker (0.00s)
+PASS
+ok  	forge/server/autopilot	0.012s

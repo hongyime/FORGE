@@ -1,0 +1,27 @@
+=== todo 9 locale removal — happy-path evidence ===
+date: 2026-10-31T09:24:55+08:00
+HEAD: 53c9cb59 (working tree)
+
+--- web/src/i18n/config.ts LOCALES ---
+3:export const LOCALES = ["en"] as const;
+--- messages/ ---
+en.json
+--- language switcher removed from settings page (expect 0) ---
+0
+--- vite tests ---
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+--- biome ---
+Checked 150 files in 5s. No fixes applied.
+--- build:static ---
+ƒ Proxy (Middleware)
+
+○  (Static)  prerendered as static content
+
+BUILD_EXIT=0
+BUILD_EXIT=0
+
+--- post en.json key removal re-verification (2026-10-31T09:31:33+08:00) ---
+check:i18n exit 0 ([OK] en.json — in sync)
+npm run check exit 0 (115 warnings, 0 errors)
+npm run build:static exit 0

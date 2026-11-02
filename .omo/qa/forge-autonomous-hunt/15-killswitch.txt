@@ -1,0 +1,26 @@
+# todo 15 — campaign kill switch QA
+date: 2026-11-01T07:33:32Z
+
+## go test ./server/ -run TestTaskTerminationReleases|TestFailureCounter|TestLeaseRelease|TestProcessFeedOnce|TestCampaignKillSwitch|TestCampaignReenable -count=1
+ok  	forge/server	48.156s
+
+exit_code=0
+
+## go test ./server/ -run TestFeed|TestLease|TestCampaign -count=1 (regression)
+ok  	forge/server	3.035s
+
+exit_code=0
+
+## gofmt -l (touched Go files)
+exit_code=0
+
+## go build -o /tmp/forge-w3 ./cmd/forge
+exit_code=0
+
+## cd web && npm run check
+
+> forge-web@2.2.0 check
+> biome check
+
+Checked 160 files in 4s. No fixes applied.
+web_check_exit=0

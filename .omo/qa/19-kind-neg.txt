@@ -1,0 +1,25 @@
+Todo 19 negative/round-trip evidence
+===================================
+
+Static export fixture at http://127.0.0.1:8829/system/llm; opened the existing
+CLI profile card ("Codex CLI", kind=cli, cli_adapter=codex), changed rate limit
+0 -> 5, clicked Save. Captured POST /api/llm/profiles request body:
+
+{"id":1,"kind":"cli","cli_adapter":"codex","name":"Codex CLI","format":"openai","model":"gpt-5-codex","base_url":"","proxy":"","api_key":"","rate_per_second":5,"rate_per_minute":0,"context_window_k":0,"thinking_type":"","reasoning_effort":"","priority":0,"pool_exclude":false,"streaming":true,"max_tokens":0,"max_tokens_field":"","session_header_key":"","retry":{...}}
+
+Proof the clobber is fixed (the edit round-trips both fields):
+  kind=cli present: True
+  cli_adapter=codex present: True
+
+Card/runtime proof:
+- CLI card rendered "CLI:codex" next to the format badge and "Ready" from
+  discovery (not "No key"). See .omo/qa/19-kind.png.
+- Sheet for the existing CLI profile shows a disabled/read-only
+  "CLI adapter (read-only): codex" field; Base URL, Proxy, API Key, model
+  discovery, and Test connection are absent.
+
+Unit proof (passing):
+  npx vitest run 'src/app/(main)/system/llm/_components/adapters.test.ts'
+  - profileKindFields round-trips {kind:"cli", cli_adapter:"codex"}
+  - cliProfileReadiness maps discovery ready/needs_probe and falls back to
+    "unknown" when discovery failed or the adapter is absent

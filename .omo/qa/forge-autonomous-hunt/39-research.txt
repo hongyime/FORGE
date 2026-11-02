@@ -1,0 +1,14 @@
+# todo 39 research QA
+deliverable: .omo/qa/forge-autonomous-hunt/39-research.md (tracked: docs/research/business-logic-testing.md)
+date: 2026-11-01T09:06:27Z
+
+QA: >=3 techniques mapped to phase+executor:
+20:1. **Recorded-flow replay with bounded mutations.**
+23:   truncation), comparing status/body/side-effect summaries. Insertion point:
+28:2. **Per-application state-machine scaffolding.**
+30:   and walk it with preconditions satisfied by prior steps. Insertion point:
+34:3. **Identifier/ownership sequence checks.**
+37:   Insertion point: PhaseExploit via `runTypedExploit` selecting an extended
+40:4. **Negative/abuse-rate invariants** (coupon double-spend, quantity underflow)
+
+verdict: research GO; build deferred (recipe pack first, then flow_replay tool)

@@ -1,0 +1,25 @@
+$ FORGE_PG_DSN=<forge-postgres-1> go test ./server -run Handoff -count=1 -v
+=== RUN   TestTypedLadderHandoffEnqueuesPlannerIntent
+2026/10/31 13:03:07 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 13:03:07 [mcp] browser MCP recording proxy setting removed
+2026/10/31 13:03:07 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/10/31 13:03:08 [phase] task 2770 typed-ladder handoff -> intent #9894 (LLM allowed from here)
+    typed_handoff_test.go:130: phases=[scope recon enumerate vuln exploit post report] intents=1 recipe_id=typed-ladder llm_calls=0 status=created
+--- PASS: TestTypedLadderHandoffEnqueuesPlannerIntent (0.90s)
+=== RUN   TestTypedLadderHandoffSkipsPlannerWithoutBudget
+2026/10/31 13:03:08 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 13:03:08 [mcp] browser MCP recording proxy setting removed
+2026/10/31 13:03:08 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/10/31 13:03:08 [phase] task 2771 typed-ladder handoff -> intent #9896 (LLM allowed from here)
+2026/10/31 13:03:08 [phase] task 2771: ladder complete; LLM budget exhausted, planner handoff queued for a later resume
+    typed_handoff_test.go:181: phases=7 intents=1 llm_calls=0 planner_started=false status=created budget={DecisionSource:budget Budget:0 LLMCalls:0 Reason:llm budget exhausted}
+--- PASS: TestTypedLadderHandoffSkipsPlannerWithoutBudget (0.81s)
+=== RUN   TestTypedReconHandoffEnqueuesPlannerIntent
+2026/10/31 13:03:08 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 13:03:09 [mcp] browser MCP recording proxy setting removed
+2026/10/31 13:03:09 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/10/31 13:03:09 [phase] task 2772 ip-recon handoff -> intent #9899 (LLM allowed from here)
+    typed_handoff_test.go:231: evidence=[recon ip-recon step 1/2 ptr_correlate ok] calls=1 intents=1 decision=Deterministic recipe ip-recon (typed recon): handoff in 1 step(s), llm_calls=0 llm_calls=0
+--- PASS: TestTypedReconHandoffEnqueuesPlannerIntent (0.82s)
+PASS
+ok  	forge/server	3.379s

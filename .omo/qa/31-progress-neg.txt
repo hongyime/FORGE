@@ -1,0 +1,21 @@
+# Todo 31 failure QA — noise ordering at claim (2026-10-31)
+
+Claim model: db.Frontier orders COALESCE(payload->>'noise',3) ASC, then priority DESC, then id ASC; agent.OrderIntents mirrors it.
+Unlabeled LLM intents therefore default to noise 3 and cannot outrank queued recipe intents at noise 0 or 2.
+
+## Pure ordering (priority deliberately favors the LLM intent)
+=== RUN   TestNoiseOrderRecipeIntentOutranksLLMIntent
+--- PASS: TestNoiseOrderRecipeIntentOutranksLLMIntent (0.00s)
+PASS
+ok  	forge/agent	0.027s
+
+## Persisted frontier ordering (explicit origin=recipe extra.noise)
+=== RUN   TestNoiseOrderRuleIntentPayloadAndFrontier
+--- PASS: TestNoiseOrderRuleIntentPayloadAndFrontier (0.37s)
+=== RUN   TestNoiseOrderTypedHandoffNoiseFrontier
+--- PASS: TestNoiseOrderTypedHandoffNoiseFrontier (0.40s)
+PASS
+ok  	forge/agent	0.806s
+
+## Ordering assertion
+Passive recipe (noise 0) < noise-2 recipe < unlabeled LLM (default 3).

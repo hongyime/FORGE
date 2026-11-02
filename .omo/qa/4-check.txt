@@ -1,0 +1,20 @@
+=== removed route dirs (expect False) ===
+/function/commands exists: False
+/function/llm-records exists: False
+/function/sync exists: False
+/function/workspace exists: False
+=== sidebar items now (group 1) ===
+{ id: "dashboard", title: "仪表盘", url: "/dashboard", icon: LayoutDashboard },
+{ id: "tasks", title: "任务", url: "/function/tasks", icon: Target },
+{ id: "findings", title: "发现", url: "/function/findings", icon: Bug },
+{ id: "traffic", title: "流量", url: "/function/traffic", icon: Activity },
+{ id: "assets", title: "资产", url: "/function/assets", icon: Network },
+=== render-site grep for removed paths (expect none) ===
+none
+=== npm run check ===
+Found 114 warnings.
+Found 567 infos.
+check exit=0
+=== build:static routes ===
+build exit=0
+

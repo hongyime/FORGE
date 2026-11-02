@@ -1,0 +1,268 @@
+{
+  "run": "todo47-local-live-7phase-refresh",
+  "timestamp": "2026-11-01T16:31:40Z",
+  "generated_at": "2026-11-01T16:36:50Z",
+  "environment": "LOCAL-ONLY: NordVPN tunnel DISCONNECTED; no external target or feed traffic. Target was a benign loopback HTTP fixture on http://127.0.0.1:19790/ with Server: nginx/1.24.0. The egress probe was the same loopback fixture (/egress returning 198.51.100.7). PostgreSQL was the container forge-postgres-1 (host 127.0.0.1:55432) using a temporary database, dropped after the run.",
+  "safety": {
+    "vpn_status": "Disconnected",
+    "external_traffic": "none",
+    "target": "http://127.0.0.1:19790/",
+    "target_server_header": "nginx/1.24.0",
+    "target_paths": ["/", "/admin", "/api/v1/users", "/api/v1/orders", "/login", "/.well-known/security.txt", "/robots.txt", "/sitemap.xml", "/openapi.json"],
+    "target_log_non_loopback_lines": 0,
+    "credentials": "DSN, auth password, and JWT were never printed or written to evidence"
+  },
+  "server": {
+    "version": "dev",
+    "addr": "127.0.0.1:19791",
+    "proxy": "127.0.0.1:19792",
+    "data_dir": "/tmp/forge-ev-run/data",
+    "database": "temporary forge_ev_20261102 (dropped after the run)",
+    "llm": {"configured": false, "profiles": 0, "budget_per_task": 0}
+  },
+  "task": {
+    "id": "1",
+    "goal": "http://127.0.0.1:19790/",
+    "kind": "url",
+    "status": "done",
+    "name": "127.0.0.1 — generic"
+  },
+  "phases": [
+    {
+      "phase": 0,
+      "name": "scope",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": ["roe recorded", "target-authorization-confirmed"]
+    },
+    {
+      "phase": 1,
+      "name": "recon",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": ["recon web fingerprint http://127.0.0.1:19790/ completed"]
+    },
+    {
+      "phase": 2,
+      "name": "enumerate",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": ["enumerate ffuf-content-discovery handoff steps=1", "enumerate http-wellknown-harvest handoff steps=1"]
+    },
+    {
+      "phase": 3,
+      "name": "vuln",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": ["vuln http://127.0.0.1:19790/ error findings=0"]
+    },
+    {
+      "phase": 4,
+      "name": "exploit",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": [
+        "exploit authz-differential skipped missing_var=identity_a_authorization,identity_b_authorization",
+        "exploit default-cred-spray skipped missing_var=fail_marker,login_path,pass_field,user_field",
+        "exploit api-idor-bola handoff steps=3"
+      ]
+    },
+    {
+      "phase": 5,
+      "name": "post",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": ["[post skipped: no foothold]"]
+    },
+    {
+      "phase": 6,
+      "name": "report",
+      "status": "done",
+      "attempts": 1,
+      "llm_calls": 0,
+      "evidence": [
+        "report markdown: /tmp/forge-ev-run/data/tasks/1/report.md sha256=99ee2d08999acbae958b6e47389a448685dd07927e4fd31bf5e6601f237a54d3",
+        "report html: /tmp/forge-ev-run/data/tasks/1/report.html sha256=fb86c4c1a15444bbd1e1b0b5e404a086ff78c5044039b7862a74eacabb4fdcc5",
+        "report findings=0 findings_report=0 llm_calls=0",
+        "report zero findings; generated with a _No findings_ section"
+      ]
+    }
+  ],
+  "llm_calls_method": "Per-phase llm_calls is the numeric sum of activity.metadata.llm_calls for rows tagged with that phase; every phase reports 0 (not null). All seven phases have at least one tool/decision row with an explicit llm_calls=0. No LLM profile was configured and the task budget was 0.",
+  "deterministic_tool_steps": [
+    {
+      "id": 12,
+      "phase": "recon",
+      "recipe_id": "http-fingerprint",
+      "tool": "WebFetch",
+      "status": "ok",
+      "is_error": false,
+      "llm_calls": 0,
+      "first_line": "[200 OK] http://127.0.0.1:19790/"
+    },
+    {
+      "id": 25,
+      "phase": "enumerate",
+      "recipe_id": "ffuf-content-discovery",
+      "tool": "bash",
+      "status": "error",
+      "is_error": true,
+      "binary_missing": "ffuf",
+      "error": "binary_missing: ffuf",
+      "llm_calls": 0,
+      "first_line": "bash: line 1: ffuf: command not found"
+    },
+    {
+      "id": 31,
+      "phase": "enumerate",
+      "recipe_id": "http-wellknown-harvest",
+      "tool": "bash",
+      "status": "ok",
+      "is_error": false,
+      "llm_calls": 0,
+      "first_line": "== robots.txt"
+    },
+    {
+      "id": 46,
+      "phase": "vuln",
+      "recipe_id": "nuclei-exposure-pack",
+      "tool": "bash",
+      "status": "error",
+      "is_error": true,
+      "binary_missing": "nuclei",
+      "error": "binary_missing: nuclei",
+      "llm_calls": 0,
+      "first_line": "bash: line 1: nuclei: command not found"
+    },
+    {
+      "id": 71,
+      "phase": "exploit",
+      "recipe_id": "api-idor-bola",
+      "tool": "bash",
+      "status": "ok",
+      "is_error": false,
+      "llm_calls": 0,
+      "first_line": "tool_curl=present"
+    },
+    {
+      "id": 72,
+      "phase": "exploit",
+      "recipe_id": "api-idor-bola",
+      "tool": "bash",
+      "status": "ok",
+      "is_error": false,
+      "llm_calls": 0,
+      "first_line": "api_spec=/openapi.json status=200"
+    },
+    {
+      "id": 73,
+      "phase": "exploit",
+      "recipe_id": "api-idor-bola",
+      "tool": "bash",
+      "status": "ok",
+      "is_error": false,
+      "llm_calls": 0,
+      "first_line": "idor_base=/api/v1/orders"
+    }
+  ],
+  "tool_steps_by_phase": {
+    "scope": [],
+    "recon": [12],
+    "enumerate": [25, 31],
+    "vuln": [46],
+    "exploit": [71, 72, 73],
+    "post": [],
+    "report": []
+  },
+  "missing_binary_policy": "Both missing scanners are recorded as status=error with a binary_missing marker and is_error=true; neither is reported ok. The URL vuln path records the absent scanner as an error step (not skipped), which still satisfies the never-ok rule.",
+  "vuln_exploit": {
+    "target_min_tool_steps": 5,
+    "tool_steps": 4,
+    "executed_ok": 3,
+    "vuln_tool_steps": 1,
+    "exploit_tool_steps": 3,
+    "reached_target": false,
+    "shortfall_count": 1,
+    "shortfall_reason": "URL-kind typed goal on one loopback HTTP port: the vuln phase runs nuclei-exposure-pack exactly once (error/binary_missing) and the web exploit pack selects exactly one recipe, api-idor-bola, with 3 non-handoff tool steps. A URL goal records no service/ip open-port asset, so the service pack (banner-exploit-try, 2 tool steps) does not run. 1+3=4, one below the 5 target. Reaching 5 needs a second vuln candidate or a service asset; a one-port URL surface provides neither, and no product or test change was made to manufacture it."
+  },
+  "terminal_decision": {
+    "reason": "llm unavailable; deterministic report is final",
+    "planner_started": false,
+    "llm_calls": 0,
+    "budget_decision": "0/0 LLM calls used; planner skipped, deterministic work continued",
+    "report_md_original": "/tmp/forge-ev-run/data/tasks/1/report.md",
+    "report_html_original": "/tmp/forge-ev-run/data/tasks/1/report.html"
+  },
+  "report_artifacts": [
+    {
+      "path": "/tmp/forge-ev-run/data/tasks/1/report.md",
+      "sha256": "99ee2d08999acbae958b6e47389a448685dd07927e4fd31bf5e6601f237a54d3",
+      "size": 555,
+      "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-report.md"
+    },
+    {
+      "path": "/tmp/forge-ev-run/data/tasks/1/report.html",
+      "sha256": "fb86c4c1a15444bbd1e1b0b5e404a086ff78c5044039b7862a74eacabb4fdcc5",
+      "size": 3965,
+      "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-report.html"
+    }
+  ],
+  "report_api": {
+    "markdown": {
+      "request": "/api/report?task=1",
+      "status": 200,
+      "content_type": "text/markdown; charset=utf-8",
+      "bytes": 555,
+      "sha256": "99ee2d08999acbae958b6e47389a448685dd07927e4fd31bf5e6601f237a54d3",
+      "byte_identical_to_stored": true,
+      "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-api-report.md"
+    },
+    "html": {
+      "request": "/api/report?task=1&format=html",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 3965,
+      "sha256": "fb86c4c1a15444bbd1e1b0b5e404a086ff78c5044039b7862a74eacabb4fdcc5",
+      "byte_identical_to_stored": true,
+      "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-api-report.html"
+    }
+  },
+  "cleanup": {
+    "timestamp": "2026-11-01T16:36:50Z",
+    "server_stopped": true,
+    "web_server_stopped": true,
+    "database_dropped": true,
+    "database_catalog_count_after_drop": 0,
+    "ports_closed": ["19790", "19791", "19792"],
+    "processes_remaining": "none (pgrep -x forge-ev empty; no forge-ev-web python process)",
+    "temp_removed": [
+      "/tmp/forge-ev",
+      "/tmp/forge-ev-run",
+      "/tmp/forge-ev-web.py",
+      "/tmp/forge-ev-web.log",
+      "/tmp/forge-ev-web.pid",
+      "/tmp/forge-ev-web-headers.txt",
+      "/tmp/forge-ev-web-root.txt",
+      "/tmp/forge-openapi-1.json",
+      "/tmp/forge-idor-1.body"
+    ]
+  },
+  "commit": {
+    "created": false,
+    "reason": "No tracked file changes: the refreshed evidence and preserved report copies live under .omo/, which is gitignored by .gitignore rule .* (line 127). The plan's commit line is a no-op with this note."
+  },
+  "shortfalls": [
+    {
+      "id": "vuln-exploit-step-count",
+      "observed": 4,
+      "target": 5,
+      "detail": "1 vuln + 3 exploit tool steps; one-port URL surface cannot produce a second vuln candidate or a service-pack run without product/test changes."
+    }
+  ]
+}

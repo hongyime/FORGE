@@ -1,0 +1,60 @@
+# todo 29 — campaign config QA
+date: 2026-11-01T08:14:00Z
+
+## go test ./config/ -run TestCampaignConfigKeys|TestInvalidCampaignConfigs -count=1 -v
+=== RUN   TestCampaignConfigKeysParseAndValidate
+--- PASS: TestCampaignConfigKeysParseAndValidate (0.00s)
+=== RUN   TestInvalidCampaignConfigsRejected
+=== RUN   TestInvalidCampaignConfigsRejected/negative_slots
+=== RUN   TestInvalidCampaignConfigsRejected/negative_active_targets
+=== RUN   TestInvalidCampaignConfigsRejected/negative_burst
+=== RUN   TestInvalidCampaignConfigsRejected/bad_gate
+=== RUN   TestInvalidCampaignConfigsRejected/non-numeric
+=== RUN   TestInvalidCampaignConfigsRejected/inverted_delay
+--- PASS: TestInvalidCampaignConfigsRejected (0.00s)
+    --- PASS: TestInvalidCampaignConfigsRejected/negative_slots (0.00s)
+    --- PASS: TestInvalidCampaignConfigsRejected/negative_active_targets (0.00s)
+    --- PASS: TestInvalidCampaignConfigsRejected/negative_burst (0.00s)
+    --- PASS: TestInvalidCampaignConfigsRejected/bad_gate (0.00s)
+    --- PASS: TestInvalidCampaignConfigsRejected/non-numeric (0.00s)
+    --- PASS: TestInvalidCampaignConfigsRejected/inverted_delay (0.00s)
+PASS
+ok  	forge/config	0.005s
+
+exit_code=0
+
+## go test ./config/ ./server/ -run TestCampaignConfig|TestCampaignEnabled|TestInvalidCampaign -count=1
+ok  	forge/config	0.012s
+ok  	forge/server	0.092s [no tests to run]
+
+exit_code=0
+
+## key read check (production .go files)
+campaign_enabled 4
+FORGE_CAMPAIGN_ENABLED 3
+FORGE_REDISCOVERY_INTERVAL_MINUTES 2
+FORGE_AUTOPILOT_GLOBAL_FANOUT_SLOTS 2
+FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS 2
+FORGE_CAMPAIGN_MEMORY_RESERVE_MB 2
+FORGE_CAMPAIGN_P95_WORKER_MEMORY_MB 2
+FORGE_AUTOPILOT_START_DELAY_SECONDS_MIN 2
+FORGE_AUTOPILOT_START_DELAY_SECONDS_MAX 2
+FORGE_AUTOPILOT_BURST_SIZE 2
+FORGE_AUTOPILOT_BURST_PAUSE_SECONDS 2
+FORGE_AUTOPILOT_RATE_LIMIT_THRESHOLD 2
+FORGE_AUTOPILOT_RATE_LIMIT_WINDOW_SECONDS 2
+FORGE_AUTOPILOT_PROVIDER_COOLDOWN_SECONDS 2
+FORGE_NVD_MAX_PAGES 0
+FORGE_NEVER_START_APEXES 2
+FORGE_EGRESS_GATE 2
+FORGE_EGRESS_ALLOW_DIRECT 2
+FORGE_EGRESS_TUNNEL_OK 2
+FORGE_EGRESS_RESIDENTIAL_BASELINE 2
+FORGE_RSS_FEEDS 2
+FORGE_URLSCAN_API_KEY 5
+FORGE_CLOUD_DISCOVERY_INTERVAL_MINUTES 2
+
+FORGE_NVD_MAX_PAGES: NOT read by any loader (only the explanatory comment) — reported, not configured.
+
+gofmt -l (touched files):
+exit_code=0

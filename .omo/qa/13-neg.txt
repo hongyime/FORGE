@@ -1,0 +1,8 @@
+=== binary / >1MiB / wrong extension skipped without error ===
+=== RUN   TestExtractEvidenceIOCsSkipsBinaryAndHugeFiles
+--- PASS: TestExtractEvidenceIOCsSkipsBinaryAndHugeFiles (0.01s)
+=== RUN   TestExtractEvidenceIOCsMissingFileIsIgnored
+--- PASS: TestExtractEvidenceIOCsMissingFileIsIgnored (0.00s)
+PASS
+ok  	forge/server	0.203s
+

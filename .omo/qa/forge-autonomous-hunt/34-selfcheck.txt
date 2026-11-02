@@ -1,0 +1,13 @@
+todo34 structural self-check (read-only; plan not edited)
+date: 2026-11-01T14:12:45Z
+numeric task rows: 43 numbers 1..43
+checked: 40 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42, 43]
+unchecked: 3 [32, 33, 34]
+F rows: 4 unchecked F: [1, 2, 3, 4]
+blocks missing required fields: none
+column-zero prose task-bullets in Todos section: none
+success-criteria IS rows: [(1, 'ok'), (2, 'ok'), (3, 'ok'), (4, 'ok'), (5, 'ok')]
+TL;DR claim presence: {'7 phases': True, 'deterministic phases': True, 'no-LLM/report': True, 'campaign loop': True, 'egress gate': True, 'git reconcile': True}
+structural verdict: PASS with one documentation drift
+note: todo 34 QA text says `^- \[ \] [0-9]+\.` equals 43; that expectation is stale after rows were checked off. Actual total numeric rows = 43 ; unchecked = 3 (this is checkbox state owned by the orchestrator, not a grammar fault).
+orchestrator action: no plan edit performed; mark 32/33/34 as appropriate and treat the stale todo-34 QA count as a plan-text drift.

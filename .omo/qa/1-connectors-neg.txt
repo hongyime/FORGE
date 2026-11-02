@@ -1,0 +1,9 @@
+# todo 1 negative — keyed connectors inert without FORGE_*_API_KEY (no network call)
+# 2026-10-30T17:13:07Z
+=== RUN   TestConnectorToolKeyedIsInertWithoutKey
+    connector_tools_test.go:113: connector_shodan without key: status=not_configured configured=false network_call=none payload={"source":"shodan","target":"example.com","status":"not_configured","configured":false,"count":0,"values":[]}
+    connector_tools_test.go:113: connector_urlscan without key: status=not_configured configured=false network_call=none payload={"source":"urlscan","target":"example.com","status":"not_configured","configured":false,"count":0,"values":[]}
+--- PASS: TestConnectorToolKeyedIsInertWithoutKey (0.00s)
+PASS
+ok  	forge/server	0.072s
+EXIT=0

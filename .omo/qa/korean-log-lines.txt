@@ -1,0 +1,28 @@
+server\auth.go:81: log.Printf(logT("[auth] JWT 키를 %s 에서 %s 로 이전(탐색 가능한 워크스페이스 밖으로 이동)"), filepath.Base(legacy), filepath.Base(path))
+server\auth.go:96: log.Printf(logT("[auth] 새 JWT 키를 %s 에 기록"), filepath.Base(path))
+server\auth.go:236: log.Printf(logT("[auth] 비밀번호 상태를 읽지 못해 첫 실행 초기화를 건너뜁니다: %v"), err)
+server\auth.go:244: log.Printf(logT("[auth] %s 가 %d자 미만이라 무시합니다. /setup 에서 초기화하세요"), adminPasswordEnv, minPasswordLen)
+server\auth.go:246: log.Printf(logT("[auth] %s 가 %d바이트를 넘어 무시합니다. /setup 에서 초기화하세요"), adminPasswordEnv, maxPasswordBytes)
+server\auth.go:248: log.Printf(logT("[auth] %s 해시 생성 실패: %v"), adminPasswordEnv, err)
+server\auth.go:252: log.Printf(logT("[auth] %s 저장 실패: %v"), adminPasswordEnv, err)
+server\auth.go:259: log.Printf(logT("[auth] 환경 변수 %s 로 관리자 비밀번호를 초기화했습니다(사용자 이름 FORGE)"), adminPasswordEnv)
+server\auth.go:394: log.Printf(logT("[auth] 경고: 관리자 비밀번호가 아직 설정되지 않았는데 서버가 %q 에 바인딩되어 다른 호스트에서도 접속할 수 있습니다. 최초 초기화 요청이 관리자 계정을 설정하므로, 초기 설정을 마칠 때까지 이 포트를 외부 네트워크에 노출하지 마십시오(기본값 127.0.0.1:8787)"), addr)
+server\auth.go:518: log.Printf(logT("[auth] 관리자 비밀번호를 초기화했습니다 (client=%s)"), clientLogID(r))
+server\auth.go:572: log.Printf(logT("[auth] 비밀번호 변경 거부: 현재 비밀번호 불일치 (client=%s)"), clientLogID(r))
+server\auth.go:592: log.Printf(logT("[auth] 관리자 비밀번호를 변경했습니다. 기존 세션은 모두 무효화됩니다 (client=%s)"), clientLogID(r))
+server\auth.go:629: log.Printf(logT("[auth] 로그인 실패 (client=%s)"), clientLogID(r))
+server\customtool.go:226: log.Printf(logT("[custom-tool] python 인터프리터 자동 감지: %s"), p)
+server\engine.go:548: // 반환한다. 오류는 log.Printf 로 남기거나 흐름 제어에만 쓰여 HTTP 응답·에이전트
+server\manager.go:372: log.Printf(logT("[pg] 데이터베이스 설정 출처: %s"), source)
+server\manager.go:691: log.Printf(logT("[mcp] browser MCP 캡처 프록시 연결: %s (CA %s)"), proxy, cert)
+server\manager.go:693: log.Print(logT("[mcp] browser MCP 캡처 프록시 설정 제거"))
+server\mcpdiscover.go:28: // sync_scopesentry.go 동기화·pgSaveMCP 추가 직후 발견)는 전부 log.Printf 로만 남기거나
+server\mcpdiscover.go:82: log.Printf(logT("[mcp] %s 에서 도구 %d개를 발견해 캐시했습니다"), m.Name, len(tools))
+server\mcpdiscover.go:93: log.Printf(logT("[mcp] 시작 시 자동 발견: 목록을 읽지 못했습니다: %v"), err)
+server\mcpdiscover.go:102: log.Printf(logT("[mcp] 시작 시 %s 자동 발견에 실패했습니다: %v"), m.Name, err)
+server\notifier.go:80: // 렌더링한다(진단 로그 log.Printf 는 원문 보존, Z2).
+server\orchestration.go:548: log.Print(logT("[tools] orchestration/platform 도구 스키마를 코드 기본값으로 새로고침(1회성)"))
+server\orchestration.go:792: log.Printf(logT("[reporter] 「%s」 agent + finding 트리거 사전 구성"), reporterAgentName)
+server\server_mgmt.go:71: // 두뇌 段[A]·에이전트 도구 설명·로그(log.Printf)·코드 주석은 BRIEF 방침대로 원문을 보존하고,
+server\server.go:364: log.Printf(logT("[notify] 백그라운드 알림 전송 루프가 %s 로 꺼졌습니다(테스트 전용) — 취약점 IM 알림이 전송되지 않습니다"), notifyBackgroundDisabledEnv)
+server\task_control.go:191: log.Printf("[task] #%s %s", t.ID, logT(map[string]string{"pause": "일시정지됨", "resume": "재개됨"}[action]))

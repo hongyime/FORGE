@@ -1,0 +1,406 @@
+# todo 14 — feed chunking QA
+date: 2026-11-01T07:29:57Z
+
+## go test ./server/ -run TestProcessFeedOnce -count=1 -v
+=== RUN   TestProcessFeedOnceChunksLargeFeed
+2026/11/01 15:30:00 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:30:00 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:30:00 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:30:01 [seed] task 5188: target site https://chunk001.example.com
+2026/11/01 15:30:01 [seed] task 5189: target site https://chunk002.example.com
+2026/11/01 15:30:01 [seed] task 5190: target site https://chunk003.example.com
+2026/11/01 15:30:01 [seed] task 5191: target site https://chunk004.example.com
+2026/11/01 15:30:01 [seed] task 5192: target site https://chunk005.example.com
+2026/11/01 15:30:01 [seed] task 5193: target site https://chunk006.example.com
+2026/11/01 15:30:01 [seed] task 5194: target site https://chunk007.example.com
+2026/11/01 15:30:01 [seed] task 5195: target site https://chunk008.example.com
+2026/11/01 15:30:01 [seed] task 5196: target site https://chunk009.example.com
+2026/11/01 15:30:02 [seed] task 5197: target site https://chunk010.example.com
+2026/11/01 15:30:02 [seed] task 5198: target site https://chunk011.example.com
+2026/11/01 15:30:02 [seed] task 5199: target site https://chunk012.example.com
+2026/11/01 15:30:02 [seed] task 5200: target site https://chunk013.example.com
+2026/11/01 15:30:02 [seed] task 5201: target site https://chunk014.example.com
+2026/11/01 15:30:02 [seed] task 5202: target site https://chunk015.example.com
+2026/11/01 15:30:02 [seed] task 5203: target site https://chunk016.example.com
+2026/11/01 15:30:02 [seed] task 5204: target site https://chunk017.example.com
+2026/11/01 15:30:02 [seed] task 5205: target site https://chunk018.example.com
+2026/11/01 15:30:03 [seed] task 5206: target site https://chunk019.example.com
+2026/11/01 15:30:03 [seed] task 5207: target site https://chunk020.example.com
+2026/11/01 15:30:03 [seed] task 5208: target site https://chunk021.example.com
+2026/11/01 15:30:03 [seed] task 5209: target site https://chunk022.example.com
+2026/11/01 15:30:03 [seed] task 5210: target site https://chunk023.example.com
+2026/11/01 15:30:03 [seed] task 5211: target site https://chunk024.example.com
+2026/11/01 15:30:03 [seed] task 5212: target site https://chunk025.example.com
+2026/11/01 15:30:03 [feed] processed 25 target(s)
+2026/11/01 15:30:03 [seed] task 5213: target site https://chunk026.example.com
+2026/11/01 15:30:03 [seed] task 5214: target site https://chunk027.example.com
+2026/11/01 15:30:04 [seed] task 5215: target site https://chunk028.example.com
+2026/11/01 15:30:04 [seed] task 5216: target site https://chunk029.example.com
+2026/11/01 15:30:04 [seed] task 5217: target site https://chunk030.example.com
+2026/11/01 15:30:04 [seed] task 5218: target site https://chunk031.example.com
+2026/11/01 15:30:04 [seed] task 5219: target site https://chunk032.example.com
+2026/11/01 15:30:04 [seed] task 5220: target site https://chunk033.example.com
+2026/11/01 15:30:04 [seed] task 5221: target site https://chunk034.example.com
+2026/11/01 15:30:04 [seed] task 5222: target site https://chunk035.example.com
+2026/11/01 15:30:04 [seed] task 5223: target site https://chunk036.example.com
+2026/11/01 15:30:05 [seed] task 5224: target site https://chunk037.example.com
+2026/11/01 15:30:05 [seed] task 5225: target site https://chunk038.example.com
+2026/11/01 15:30:05 [seed] task 5226: target site https://chunk039.example.com
+2026/11/01 15:30:05 [seed] task 5227: target site https://chunk040.example.com
+2026/11/01 15:30:05 [seed] task 5228: target site https://chunk041.example.com
+2026/11/01 15:30:05 [seed] task 5229: target site https://chunk042.example.com
+2026/11/01 15:30:05 [seed] task 5230: target site https://chunk043.example.com
+2026/11/01 15:30:05 [seed] task 5231: target site https://chunk044.example.com
+2026/11/01 15:30:06 [seed] task 5232: target site https://chunk045.example.com
+2026/11/01 15:30:06 [seed] task 5233: target site https://chunk046.example.com
+2026/11/01 15:30:06 [seed] task 5234: target site https://chunk047.example.com
+2026/11/01 15:30:06 [seed] task 5235: target site https://chunk048.example.com
+2026/11/01 15:30:06 [seed] task 5236: target site https://chunk049.example.com
+2026/11/01 15:30:06 [seed] task 5237: target site https://chunk050.example.com
+2026/11/01 15:30:06 [feed] processed 25 target(s)
+2026/11/01 15:30:06 [seed] task 5238: target site https://chunk051.example.com
+2026/11/01 15:30:06 [seed] task 5239: target site https://chunk052.example.com
+2026/11/01 15:30:07 [seed] task 5240: target site https://chunk053.example.com
+2026/11/01 15:30:07 [seed] task 5241: target site https://chunk054.example.com
+2026/11/01 15:30:07 [seed] task 5242: target site https://chunk055.example.com
+2026/11/01 15:30:07 [seed] task 5243: target site https://chunk056.example.com
+2026/11/01 15:30:07 [seed] task 5244: target site https://chunk057.example.com
+2026/11/01 15:30:07 [seed] task 5245: target site https://chunk058.example.com
+2026/11/01 15:30:07 [seed] task 5246: target site https://chunk059.example.com
+2026/11/01 15:30:07 [seed] task 5247: target site https://chunk060.example.com
+2026/11/01 15:30:07 [seed] task 5248: target site https://chunk061.example.com
+2026/11/01 15:30:08 [seed] task 5249: target site https://chunk062.example.com
+2026/11/01 15:30:08 [seed] task 5250: target site https://chunk063.example.com
+2026/11/01 15:30:08 [seed] task 5251: target site https://chunk064.example.com
+2026/11/01 15:30:08 [seed] task 5252: target site https://chunk065.example.com
+2026/11/01 15:30:08 [seed] task 5253: target site https://chunk066.example.com
+2026/11/01 15:30:08 [seed] task 5254: target site https://chunk067.example.com
+2026/11/01 15:30:09 [seed] task 5255: target site https://chunk068.example.com
+2026/11/01 15:30:09 [seed] task 5256: target site https://chunk069.example.com
+2026/11/01 15:30:09 [seed] task 5257: target site https://chunk070.example.com
+2026/11/01 15:30:09 [seed] task 5258: target site https://chunk071.example.com
+2026/11/01 15:30:09 [seed] task 5259: target site https://chunk072.example.com
+2026/11/01 15:30:09 [seed] task 5260: target site https://chunk073.example.com
+2026/11/01 15:30:09 [seed] task 5261: target site https://chunk074.example.com
+2026/11/01 15:30:09 [seed] task 5262: target site https://chunk075.example.com
+2026/11/01 15:30:09 [feed] processed 25 target(s)
+2026/11/01 15:30:10 [seed] task 5263: target site https://chunk076.example.com
+2026/11/01 15:30:10 [seed] task 5264: target site https://chunk077.example.com
+2026/11/01 15:30:10 [seed] task 5265: target site https://chunk078.example.com
+2026/11/01 15:30:10 [seed] task 5266: target site https://chunk079.example.com
+2026/11/01 15:30:10 [seed] task 5267: target site https://chunk080.example.com
+2026/11/01 15:30:10 [seed] task 5268: target site https://chunk081.example.com
+2026/11/01 15:30:10 [seed] task 5269: target site https://chunk082.example.com
+2026/11/01 15:30:10 [seed] task 5270: target site https://chunk083.example.com
+2026/11/01 15:30:10 [seed] task 5271: target site https://chunk084.example.com
+2026/11/01 15:30:10 [seed] task 5272: target site https://chunk085.example.com
+2026/11/01 15:30:11 [seed] task 5273: target site https://chunk086.example.com
+2026/11/01 15:30:11 [seed] task 5274: target site https://chunk087.example.com
+2026/11/01 15:30:11 [seed] task 5275: target site https://chunk088.example.com
+2026/11/01 15:30:11 [seed] task 5276: target site https://chunk089.example.com
+2026/11/01 15:30:11 [seed] task 5277: target site https://chunk090.example.com
+2026/11/01 15:30:11 [seed] task 5278: target site https://chunk091.example.com
+2026/11/01 15:30:11 [seed] task 5279: target site https://chunk092.example.com
+2026/11/01 15:30:11 [seed] task 5280: target site https://chunk093.example.com
+2026/11/01 15:30:12 [seed] task 5281: target site https://chunk094.example.com
+2026/11/01 15:30:12 [seed] task 5282: target site https://chunk095.example.com
+2026/11/01 15:30:12 [seed] task 5283: target site https://chunk096.example.com
+2026/11/01 15:30:12 [seed] task 5284: target site https://chunk097.example.com
+2026/11/01 15:30:12 [seed] task 5285: target site https://chunk098.example.com
+2026/11/01 15:30:12 [seed] task 5286: target site https://chunk099.example.com
+2026/11/01 15:30:12 [seed] task 5287: target site https://chunk100.example.com
+2026/11/01 15:30:12 [feed] processed 25 target(s)
+2026/11/01 15:30:12 [seed] task 5288: target site https://chunk101.example.com
+2026/11/01 15:30:13 [seed] task 5289: target site https://chunk102.example.com
+2026/11/01 15:30:13 [seed] task 5290: target site https://chunk103.example.com
+2026/11/01 15:30:13 [seed] task 5291: target site https://chunk104.example.com
+2026/11/01 15:30:13 [seed] task 5292: target site https://chunk105.example.com
+2026/11/01 15:30:13 [seed] task 5293: target site https://chunk106.example.com
+2026/11/01 15:30:13 [seed] task 5294: target site https://chunk107.example.com
+2026/11/01 15:30:13 [seed] task 5295: target site https://chunk108.example.com
+2026/11/01 15:30:13 [seed] task 5296: target site https://chunk109.example.com
+2026/11/01 15:30:13 [seed] task 5297: target site https://chunk110.example.com
+2026/11/01 15:30:14 [seed] task 5298: target site https://chunk111.example.com
+2026/11/01 15:30:14 [seed] task 5299: target site https://chunk112.example.com
+2026/11/01 15:30:14 [seed] task 5300: target site https://chunk113.example.com
+2026/11/01 15:30:14 [seed] task 5301: target site https://chunk114.example.com
+2026/11/01 15:30:14 [seed] task 5302: target site https://chunk115.example.com
+2026/11/01 15:30:14 [seed] task 5303: target site https://chunk116.example.com
+2026/11/01 15:30:14 [seed] task 5304: target site https://chunk117.example.com
+2026/11/01 15:30:14 [seed] task 5305: target site https://chunk118.example.com
+2026/11/01 15:30:14 [seed] task 5306: target site https://chunk119.example.com
+2026/11/01 15:30:14 [seed] task 5307: target site https://chunk120.example.com
+2026/11/01 15:30:14 [seed] task 5308: target site https://chunk121.example.com
+2026/11/01 15:30:15 [seed] task 5309: target site https://chunk122.example.com
+2026/11/01 15:30:15 [seed] task 5310: target site https://chunk123.example.com
+2026/11/01 15:30:15 [seed] task 5311: target site https://chunk124.example.com
+2026/11/01 15:30:15 [seed] task 5312: target site https://chunk125.example.com
+2026/11/01 15:30:15 [feed] processed 25 target(s)
+2026/11/01 15:30:15 [seed] task 5313: target site https://chunk126.example.com
+2026/11/01 15:30:15 [seed] task 5314: target site https://chunk127.example.com
+2026/11/01 15:30:15 [seed] task 5315: target site https://chunk128.example.com
+2026/11/01 15:30:15 [seed] task 5316: target site https://chunk129.example.com
+2026/11/01 15:30:16 [seed] task 5317: target site https://chunk130.example.com
+2026/11/01 15:30:16 [seed] task 5318: target site https://chunk131.example.com
+2026/11/01 15:30:16 [seed] task 5319: target site https://chunk132.example.com
+2026/11/01 15:30:16 [seed] task 5320: target site https://chunk133.example.com
+2026/11/01 15:30:16 [seed] task 5321: target site https://chunk134.example.com
+2026/11/01 15:30:16 [seed] task 5322: target site https://chunk135.example.com
+2026/11/01 15:30:16 [seed] task 5323: target site https://chunk136.example.com
+2026/11/01 15:30:16 [seed] task 5324: target site https://chunk137.example.com
+2026/11/01 15:30:17 [seed] task 5325: target site https://chunk138.example.com
+2026/11/01 15:30:17 [seed] task 5326: target site https://chunk139.example.com
+2026/11/01 15:30:17 [seed] task 5327: target site https://chunk140.example.com
+2026/11/01 15:30:17 [seed] task 5328: target site https://chunk141.example.com
+2026/11/01 15:30:17 [seed] task 5329: target site https://chunk142.example.com
+2026/11/01 15:30:17 [seed] task 5330: target site https://chunk143.example.com
+2026/11/01 15:30:17 [seed] task 5331: target site https://chunk144.example.com
+2026/11/01 15:30:17 [seed] task 5332: target site https://chunk145.example.com
+2026/11/01 15:30:17 [seed] task 5333: target site https://chunk146.example.com
+2026/11/01 15:30:17 [seed] task 5334: target site https://chunk147.example.com
+2026/11/01 15:30:18 [seed] task 5335: target site https://chunk148.example.com
+2026/11/01 15:30:18 [seed] task 5336: target site https://chunk149.example.com
+2026/11/01 15:30:18 [seed] task 5337: target site https://chunk150.example.com
+2026/11/01 15:30:18 [feed] processed 25 target(s)
+2026/11/01 15:30:18 [seed] task 5338: target site https://chunk151.example.com
+2026/11/01 15:30:18 [seed] task 5339: target site https://chunk152.example.com
+2026/11/01 15:30:18 [seed] task 5340: target site https://chunk153.example.com
+2026/11/01 15:30:18 [seed] task 5341: target site https://chunk154.example.com
+2026/11/01 15:30:18 [seed] task 5342: target site https://chunk155.example.com
+2026/11/01 15:30:18 [seed] task 5343: target site https://chunk156.example.com
+2026/11/01 15:30:19 [seed] task 5344: target site https://chunk157.example.com
+2026/11/01 15:30:19 [seed] task 5345: target site https://chunk158.example.com
+2026/11/01 15:30:19 [seed] task 5346: target site https://chunk159.example.com
+2026/11/01 15:30:19 [seed] task 5347: target site https://chunk160.example.com
+2026/11/01 15:30:19 [seed] task 5348: target site https://chunk161.example.com
+2026/11/01 15:30:19 [seed] task 5349: target site https://chunk162.example.com
+2026/11/01 15:30:19 [seed] task 5350: target site https://chunk163.example.com
+2026/11/01 15:30:19 [seed] task 5351: target site https://chunk164.example.com
+2026/11/01 15:30:20 [seed] task 5352: target site https://chunk165.example.com
+2026/11/01 15:30:20 [seed] task 5353: target site https://chunk166.example.com
+2026/11/01 15:30:20 [seed] task 5354: target site https://chunk167.example.com
+2026/11/01 15:30:20 [seed] task 5355: target site https://chunk168.example.com
+2026/11/01 15:30:20 [seed] task 5356: target site https://chunk169.example.com
+2026/11/01 15:30:20 [seed] task 5357: target site https://chunk170.example.com
+2026/11/01 15:30:20 [seed] task 5358: target site https://chunk171.example.com
+2026/11/01 15:30:20 [seed] task 5359: target site https://chunk172.example.com
+2026/11/01 15:30:20 [seed] task 5360: target site https://chunk173.example.com
+2026/11/01 15:30:21 [seed] task 5361: target site https://chunk174.example.com
+2026/11/01 15:30:21 [seed] task 5362: target site https://chunk175.example.com
+2026/11/01 15:30:21 [feed] processed 25 target(s)
+2026/11/01 15:30:21 [seed] task 5363: target site https://chunk176.example.com
+2026/11/01 15:30:21 [seed] task 5364: target site https://chunk177.example.com
+2026/11/01 15:30:21 [seed] task 5365: target site https://chunk178.example.com
+2026/11/01 15:30:21 [seed] task 5366: target site https://chunk179.example.com
+2026/11/01 15:30:21 [seed] task 5367: target site https://chunk180.example.com
+2026/11/01 15:30:21 [seed] task 5368: target site https://chunk181.example.com
+2026/11/01 15:30:21 [seed] task 5369: target site https://chunk182.example.com
+2026/11/01 15:30:21 [seed] task 5370: target site https://chunk183.example.com
+2026/11/01 15:30:22 [seed] task 5371: target site https://chunk184.example.com
+2026/11/01 15:30:22 [seed] task 5372: target site https://chunk185.example.com
+2026/11/01 15:30:22 [seed] task 5373: target site https://chunk186.example.com
+2026/11/01 15:30:22 [seed] task 5374: target site https://chunk187.example.com
+2026/11/01 15:30:22 [seed] task 5375: target site https://chunk188.example.com
+2026/11/01 15:30:22 [seed] task 5376: target site https://chunk189.example.com
+2026/11/01 15:30:22 [seed] task 5377: target site https://chunk190.example.com
+2026/11/01 15:30:22 [seed] task 5378: target site https://chunk191.example.com
+2026/11/01 15:30:23 [seed] task 5379: target site https://chunk192.example.com
+2026/11/01 15:30:23 [seed] task 5380: target site https://chunk193.example.com
+2026/11/01 15:30:23 [seed] task 5381: target site https://chunk194.example.com
+2026/11/01 15:30:23 [seed] task 5382: target site https://chunk195.example.com
+2026/11/01 15:30:23 [seed] task 5383: target site https://chunk196.example.com
+2026/11/01 15:30:23 [seed] task 5384: target site https://chunk197.example.com
+2026/11/01 15:30:23 [seed] task 5385: target site https://chunk198.example.com
+2026/11/01 15:30:23 [seed] task 5386: target site https://chunk199.example.com
+2026/11/01 15:30:24 [seed] task 5387: target site https://chunk200.example.com
+2026/11/01 15:30:24 [feed] processed 25 target(s)
+2026/11/01 15:30:24 [seed] task 5388: target site https://chunk201.example.com
+2026/11/01 15:30:24 [seed] task 5389: target site https://chunk202.example.com
+2026/11/01 15:30:24 [seed] task 5390: target site https://chunk203.example.com
+2026/11/01 15:30:24 [seed] task 5391: target site https://chunk204.example.com
+2026/11/01 15:30:24 [seed] task 5392: target site https://chunk205.example.com
+2026/11/01 15:30:24 [seed] task 5393: target site https://chunk206.example.com
+2026/11/01 15:30:25 [seed] task 5394: target site https://chunk207.example.com
+2026/11/01 15:30:25 [seed] task 5395: target site https://chunk208.example.com
+2026/11/01 15:30:25 [seed] task 5396: target site https://chunk209.example.com
+2026/11/01 15:30:25 [seed] task 5397: target site https://chunk210.example.com
+2026/11/01 15:30:25 [seed] task 5398: target site https://chunk211.example.com
+2026/11/01 15:30:25 [seed] task 5399: target site https://chunk212.example.com
+2026/11/01 15:30:25 [seed] task 5400: target site https://chunk213.example.com
+2026/11/01 15:30:25 [seed] task 5401: target site https://chunk214.example.com
+2026/11/01 15:30:25 [seed] task 5402: target site https://chunk215.example.com
+2026/11/01 15:30:26 [seed] task 5403: target site https://chunk216.example.com
+2026/11/01 15:30:26 [seed] task 5404: target site https://chunk217.example.com
+2026/11/01 15:30:26 [seed] task 5405: target site https://chunk218.example.com
+2026/11/01 15:30:26 [seed] task 5406: target site https://chunk219.example.com
+2026/11/01 15:30:26 [seed] task 5407: target site https://chunk220.example.com
+2026/11/01 15:30:26 [seed] task 5408: target site https://chunk221.example.com
+2026/11/01 15:30:26 [seed] task 5409: target site https://chunk222.example.com
+2026/11/01 15:30:26 [seed] task 5410: target site https://chunk223.example.com
+2026/11/01 15:30:27 [seed] task 5411: target site https://chunk224.example.com
+2026/11/01 15:30:27 [seed] task 5412: target site https://chunk225.example.com
+2026/11/01 15:30:27 [feed] processed 25 target(s)
+2026/11/01 15:30:27 [seed] task 5413: target site https://chunk226.example.com
+2026/11/01 15:30:27 [seed] task 5414: target site https://chunk227.example.com
+2026/11/01 15:30:27 [seed] task 5415: target site https://chunk228.example.com
+2026/11/01 15:30:27 [seed] task 5416: target site https://chunk229.example.com
+2026/11/01 15:30:27 [seed] task 5417: target site https://chunk230.example.com
+2026/11/01 15:30:27 [seed] task 5418: target site https://chunk231.example.com
+2026/11/01 15:30:28 [seed] task 5419: target site https://chunk232.example.com
+2026/11/01 15:30:28 [seed] task 5420: target site https://chunk233.example.com
+2026/11/01 15:30:28 [seed] task 5421: target site https://chunk234.example.com
+2026/11/01 15:30:28 [seed] task 5422: target site https://chunk235.example.com
+2026/11/01 15:30:28 [seed] task 5423: target site https://chunk236.example.com
+2026/11/01 15:30:28 [seed] task 5424: target site https://chunk237.example.com
+2026/11/01 15:30:28 [seed] task 5425: target site https://chunk238.example.com
+2026/11/01 15:30:29 [seed] task 5426: target site https://chunk239.example.com
+2026/11/01 15:30:29 [seed] task 5427: target site https://chunk240.example.com
+2026/11/01 15:30:29 [seed] task 5428: target site https://chunk241.example.com
+2026/11/01 15:30:29 [seed] task 5429: target site https://chunk242.example.com
+2026/11/01 15:30:29 [seed] task 5430: target site https://chunk243.example.com
+2026/11/01 15:30:29 [seed] task 5431: target site https://chunk244.example.com
+2026/11/01 15:30:29 [seed] task 5432: target site https://chunk245.example.com
+2026/11/01 15:30:29 [seed] task 5433: target site https://chunk246.example.com
+2026/11/01 15:30:30 [seed] task 5434: target site https://chunk247.example.com
+2026/11/01 15:30:30 [seed] task 5435: target site https://chunk248.example.com
+2026/11/01 15:30:30 [seed] task 5436: target site https://chunk249.example.com
+2026/11/01 15:30:30 [seed] task 5437: target site https://chunk250.example.com
+2026/11/01 15:30:30 [feed] processed 25 target(s)
+2026/11/01 15:30:30 [seed] task 5438: target site https://chunk251.example.com
+2026/11/01 15:30:30 [seed] task 5439: target site https://chunk252.example.com
+2026/11/01 15:30:30 [seed] task 5440: target site https://chunk253.example.com
+2026/11/01 15:30:30 [seed] task 5441: target site https://chunk254.example.com
+2026/11/01 15:30:31 [seed] task 5442: target site https://chunk255.example.com
+2026/11/01 15:30:31 [seed] task 5443: target site https://chunk256.example.com
+2026/11/01 15:30:31 [seed] task 5444: target site https://chunk257.example.com
+2026/11/01 15:30:31 [seed] task 5445: target site https://chunk258.example.com
+2026/11/01 15:30:31 [seed] task 5446: target site https://chunk259.example.com
+2026/11/01 15:30:31 [seed] task 5447: target site https://chunk260.example.com
+2026/11/01 15:30:31 [seed] task 5448: target site https://chunk261.example.com
+2026/11/01 15:30:31 [seed] task 5449: target site https://chunk262.example.com
+2026/11/01 15:30:32 [seed] task 5450: target site https://chunk263.example.com
+2026/11/01 15:30:32 [seed] task 5451: target site https://chunk264.example.com
+2026/11/01 15:30:32 [seed] task 5452: target site https://chunk265.example.com
+2026/11/01 15:30:32 [seed] task 5453: target site https://chunk266.example.com
+2026/11/01 15:30:32 [seed] task 5454: target site https://chunk267.example.com
+2026/11/01 15:30:32 [seed] task 5455: target site https://chunk268.example.com
+2026/11/01 15:30:32 [seed] task 5456: target site https://chunk269.example.com
+2026/11/01 15:30:33 [seed] task 5457: target site https://chunk270.example.com
+2026/11/01 15:30:33 [seed] task 5458: target site https://chunk271.example.com
+2026/11/01 15:30:33 [seed] task 5459: target site https://chunk272.example.com
+2026/11/01 15:30:33 [seed] task 5460: target site https://chunk273.example.com
+2026/11/01 15:30:33 [seed] task 5461: target site https://chunk274.example.com
+2026/11/01 15:30:33 [seed] task 5462: target site https://chunk275.example.com
+2026/11/01 15:30:33 [feed] processed 25 target(s)
+2026/11/01 15:30:33 [seed] task 5463: target site https://chunk276.example.com
+2026/11/01 15:30:33 [seed] task 5464: target site https://chunk277.example.com
+2026/11/01 15:30:34 [seed] task 5465: target site https://chunk278.example.com
+2026/11/01 15:30:34 [seed] task 5466: target site https://chunk279.example.com
+2026/11/01 15:30:34 [seed] task 5467: target site https://chunk280.example.com
+2026/11/01 15:30:34 [seed] task 5468: target site https://chunk281.example.com
+2026/11/01 15:30:34 [seed] task 5469: target site https://chunk282.example.com
+2026/11/01 15:30:34 [seed] task 5470: target site https://chunk283.example.com
+2026/11/01 15:30:34 [seed] task 5471: target site https://chunk284.example.com
+2026/11/01 15:30:34 [seed] task 5472: target site https://chunk285.example.com
+2026/11/01 15:30:35 [seed] task 5473: target site https://chunk286.example.com
+2026/11/01 15:30:35 [seed] task 5474: target site https://chunk287.example.com
+2026/11/01 15:30:35 [seed] task 5475: target site https://chunk288.example.com
+2026/11/01 15:30:35 [seed] task 5476: target site https://chunk289.example.com
+2026/11/01 15:30:35 [seed] task 5477: target site https://chunk290.example.com
+2026/11/01 15:30:35 [seed] task 5478: target site https://chunk291.example.com
+2026/11/01 15:30:35 [seed] task 5479: target site https://chunk292.example.com
+2026/11/01 15:30:35 [seed] task 5480: target site https://chunk293.example.com
+2026/11/01 15:30:36 [seed] task 5481: target site https://chunk294.example.com
+2026/11/01 15:30:36 [seed] task 5482: target site https://chunk295.example.com
+2026/11/01 15:30:36 [seed] task 5483: target site https://chunk296.example.com
+2026/11/01 15:30:36 [seed] task 5484: target site https://chunk297.example.com
+2026/11/01 15:30:36 [seed] task 5485: target site https://chunk298.example.com
+2026/11/01 15:30:36 [seed] task 5486: target site https://chunk299.example.com
+2026/11/01 15:30:36 [seed] task 5487: target site https://chunk300.example.com
+2026/11/01 15:30:36 [feed] processed 25 target(s)
+    feed_chunk_test.go:84: 12 ticks: tasks=300 comments=101 remaining=0
+--- PASS: TestProcessFeedOnceChunksLargeFeed (39.13s)
+=== RUN   TestProcessFeedOnceNeverSendsOverCap
+2026/11/01 15:30:39 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:30:39 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:30:39 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:30:40 [seed] task 5488: target site https://chunk001.example.com
+2026/11/01 15:30:40 [seed] task 5489: target site https://chunk002.example.com
+2026/11/01 15:30:40 [seed] task 5490: target site https://chunk003.example.com
+2026/11/01 15:30:40 [seed] task 5491: target site https://chunk004.example.com
+2026/11/01 15:30:40 [seed] task 5492: target site https://chunk005.example.com
+2026/11/01 15:30:40 [seed] task 5493: target site https://chunk006.example.com
+2026/11/01 15:30:40 [seed] task 5494: target site https://chunk007.example.com
+2026/11/01 15:30:40 [seed] task 5495: target site https://chunk008.example.com
+2026/11/01 15:30:40 [seed] task 5496: target site https://chunk009.example.com
+2026/11/01 15:30:40 [seed] task 5497: target site https://chunk010.example.com
+2026/11/01 15:30:40 [seed] task 5498: target site https://chunk011.example.com
+2026/11/01 15:30:40 [seed] task 5499: target site https://chunk012.example.com
+2026/11/01 15:30:41 [seed] task 5500: target site https://chunk013.example.com
+2026/11/01 15:30:41 [seed] task 5501: target site https://chunk014.example.com
+2026/11/01 15:30:41 [seed] task 5502: target site https://chunk015.example.com
+2026/11/01 15:30:41 [seed] task 5503: target site https://chunk016.example.com
+2026/11/01 15:30:41 [seed] task 5504: target site https://chunk017.example.com
+2026/11/01 15:30:41 [seed] task 5505: target site https://chunk018.example.com
+2026/11/01 15:30:41 [seed] task 5506: target site https://chunk019.example.com
+2026/11/01 15:30:41 [seed] task 5507: target site https://chunk020.example.com
+2026/11/01 15:30:41 [seed] task 5508: target site https://chunk021.example.com
+2026/11/01 15:30:41 [seed] task 5509: target site https://chunk022.example.com
+2026/11/01 15:30:41 [seed] task 5510: target site https://chunk023.example.com
+2026/11/01 15:30:41 [seed] task 5511: target site https://chunk024.example.com
+2026/11/01 15:30:41 [seed] task 5512: target site https://chunk025.example.com
+2026/11/01 15:30:41 [feed] processed 25 target(s)
+2026/11/01 15:30:41 [seed] task 5513: target site https://chunk026.example.com
+2026/11/01 15:30:41 [seed] task 5514: target site https://chunk027.example.com
+2026/11/01 15:30:42 [seed] task 5515: target site https://chunk028.example.com
+2026/11/01 15:30:42 [seed] task 5516: target site https://chunk029.example.com
+2026/11/01 15:30:42 [seed] task 5517: target site https://chunk030.example.com
+2026/11/01 15:30:42 [seed] task 5518: target site https://chunk031.example.com
+2026/11/01 15:30:42 [seed] task 5519: target site https://chunk032.example.com
+2026/11/01 15:30:42 [seed] task 5520: target site https://chunk033.example.com
+2026/11/01 15:30:42 [seed] task 5521: target site https://chunk034.example.com
+2026/11/01 15:30:42 [seed] task 5522: target site https://chunk035.example.com
+2026/11/01 15:30:42 [seed] task 5523: target site https://chunk036.example.com
+2026/11/01 15:30:42 [seed] task 5524: target site https://chunk037.example.com
+2026/11/01 15:30:42 [seed] task 5525: target site https://chunk038.example.com
+2026/11/01 15:30:42 [seed] task 5526: target site https://chunk039.example.com
+2026/11/01 15:30:43 [seed] task 5527: target site https://chunk040.example.com
+2026/11/01 15:30:43 [seed] task 5528: target site https://chunk041.example.com
+2026/11/01 15:30:43 [seed] task 5529: target site https://chunk042.example.com
+2026/11/01 15:30:43 [seed] task 5530: target site https://chunk043.example.com
+2026/11/01 15:30:43 [seed] task 5531: target site https://chunk044.example.com
+2026/11/01 15:30:43 [seed] task 5532: target site https://chunk045.example.com
+2026/11/01 15:30:43 [seed] task 5533: target site https://chunk046.example.com
+2026/11/01 15:30:43 [seed] task 5534: target site https://chunk047.example.com
+2026/11/01 15:30:43 [seed] task 5535: target site https://chunk048.example.com
+2026/11/01 15:30:43 [seed] task 5536: target site https://chunk049.example.com
+2026/11/01 15:30:43 [seed] task 5537: target site https://chunk050.example.com
+2026/11/01 15:30:43 [feed] processed 25 target(s)
+2026/11/01 15:30:43 [seed] task 5538: target site https://chunk051.example.com
+2026/11/01 15:30:43 [seed] task 5539: target site https://chunk052.example.com
+2026/11/01 15:30:43 [seed] task 5540: target site https://chunk053.example.com
+2026/11/01 15:30:44 [seed] task 5541: target site https://chunk054.example.com
+2026/11/01 15:30:44 [seed] task 5542: target site https://chunk055.example.com
+2026/11/01 15:30:44 [seed] task 5543: target site https://chunk056.example.com
+2026/11/01 15:30:44 [seed] task 5544: target site https://chunk057.example.com
+2026/11/01 15:30:44 [seed] task 5545: target site https://chunk058.example.com
+2026/11/01 15:30:44 [seed] task 5546: target site https://chunk059.example.com
+2026/11/01 15:30:44 [seed] task 5547: target site https://chunk060.example.com
+2026/11/01 15:30:44 [feed] processed 10 target(s)
+    feed_chunk_test.go:110: 3 ticks: tasks=60
+--- PASS: TestProcessFeedOnceNeverSendsOverCap (5.45s)
+PASS
+ok  	forge/server	44.686s
+
+exit_code=0
+
+## go test ./server/ -run TestFeed -count=1 (regression)
+ok  	forge/server	0.923s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w3 ./cmd/forge
+exit_code=0

@@ -1,0 +1,40 @@
+# todo 12 — resume verification QA
+date: 2026-11-01T07:20:40Z
+
+## go test ./server/ -run TestTypedLadderResumes|TestPlannerResume -count=1 -v
+=== RUN   TestTypedLadderResumesAtPersistedPhaseAcrossServerInstances
+2026/11/01 15:20:42 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:20:43 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:20:43 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:20:43 [phase] task 4535 resume-fixture handoff -> intent #14006 (LLM allowed from here)
+2026/11/01 15:20:43 [phase] task 4535: autopilot stopped: autopilot: task 4535 reached max cycles (2)
+2026/11/01 15:20:43 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:20:43 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:20:43 [manager] reloaded 733 task(s) from PG
+2026/11/01 15:20:43 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_resume_test.go:177: first_phases=[scope recon] resumed_calls=[enumerate vuln exploit post report] rows=7 report=/tmp/TestTypedLadderResumesAtPersistedPhaseAcrossServerInstances914864442/002/tasks/4535/report.md intents=1 llm_calls=0
+--- PASS: TestTypedLadderResumesAtPersistedPhaseAcrossServerInstances (0.71s)
+=== RUN   TestPlannerResumeRestoresLoopsAcrossServerInstances
+2026/11/01 15:20:43 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:20:43 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:20:43 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:20:44 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:20:44 [manager] reloaded 733 task(s) from PG
+2026/11/01 15:20:44 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_resume_test.go:242: started=true runtime=true status="created" phase_rows=0
+--- PASS: TestPlannerResumeRestoresLoopsAcrossServerInstances (1.36s)
+PASS
+ok  	forge/server	2.150s
+
+exit_code=0
+
+## gofmt -l server/typed_resume_test.go
+exit_code=0
+
+## go build -o /tmp/forge-w2c ./cmd/forge
+exit_code=0
+
+## go test ./server/ -count=1 (full regression)
+ok  	forge/server	169.203s
+
+exit_code=0

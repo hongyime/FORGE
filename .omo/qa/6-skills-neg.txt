@@ -1,0 +1,14 @@
+# cwd-independence evidence (todo 6, branch feat/english-console-deterministic-front)
+# 1) temporary binary nested under the repo (simulates dist/amd64) started with cwd=/tmp
+#    command: cd /tmp && ./.omo/qa/bin/forge-skillcheck -addr 127.0.0.1:8797
+  version dev  |  linux/amd64  |  go1.27.2  |  listening on 127.0.0.1:8797
+2026/10/31 01:14:15 [config] skills directory: /home/bryan/Projects/forge/skills
+2026/10/31 01:14:15 FORGE dev backend listening on 127.0.0.1:8797 (workers=2)
+
+# 2) resolver unit test that chdirs away and still finds the packs
+=== RUN   TestResolveShippedSkillDirSkipsEmptyDirRegardlessOfCwd
+--- PASS: TestResolveShippedSkillDirSkipsEmptyDirRegardlessOfCwd (0.00s)
+=== RUN   TestSkillDirFindsRepositoryPacksFromDistRuntime
+--- PASS: TestSkillDirFindsRepositoryPacksFromDistRuntime (0.00s)
+PASS
+ok  	forge/config	0.012s

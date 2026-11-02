@@ -1,0 +1,37 @@
+# todo 5 — post phase runner QA
+date: 2026-11-01T06:35:45Z
+
+## go test ./server/ -run TestTypedPost -count=1 -v
+=== RUN   TestTypedPostRunsPersistenceAfterFoothold
+2026/11/01 14:35:47 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:35:48 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:35:48 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_post_test.go:87: post evidence=[post persistence-recipes persist-test completed steps=1 post privesc-recipes unavailable post lateral-recipes-ad unavailable post credential-recipes unavailable post exfil-recipes unavailable] bash_calls=[echo persist=example.com] llm_calls=0
+--- PASS: TestTypedPostRunsPersistenceAfterFoothold (0.56s)
+=== RUN   TestTypedPostSkipsWithoutFoothold
+2026/11/01 14:35:48 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:35:48 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:35:48 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_post_test.go:112: post skip evidence=[no foothold; post skipped] llm_calls=0
+--- PASS: TestTypedPostSkipsWithoutFoothold (0.50s)
+=== RUN   TestTypedPostRefusesTamperWhenGateOff
+2026/11/01 14:35:48 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:35:49 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:35:49 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_post_test.go:169: post refusal evidence=[post persistence-recipes persist-gated refused gate=allow_log_tampering post privesc-recipes unavailable post lateral-recipes-ad unavailable post credential-recipes unavailable post exfil-recipes unavailable] bash_calls=[] facts=[map[confidence:observed decision_source:recipe gate:allow_log_tampering kind:post llm_calls:0 pack:persistence-recipes phase:post produces:<nil> provenance:recipe recipe_id:persist-gated status:refused summary:post persist-gated: refused tool:bash]] llm_calls=0
+--- PASS: TestTypedPostRefusesTamperWhenGateOff (0.59s)
+PASS
+ok  	forge/server	1.790s
+
+exit_code=0
+
+## go test ./server/ -run TestTyped -count=1 (regression)
+ok  	forge/server	13.894s
+
+exit_code=0
+
+## gofmt -l server/typed_post.go server/typed_post_test.go server/typed_goal.go
+exit_code=0
+
+## go build -o /tmp/forge-post ./cmd/forge
+exit_code=0

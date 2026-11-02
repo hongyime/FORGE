@@ -1,0 +1,46 @@
+npm notice run forge-web@2.2.0 npx
+npm notice run vitest run --coverage --reporter=dot
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 C:/Users/bryan/artex-runtime/web
+      Coverage enabled with v8
+
+┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖
+
+ Test Files  8 passed (8)
+      Tests  37 passed (37)
+   Start at  22:06:13
+   Duration  7.51s (environment 81%, import 8%, transform 6%, worker 4%, tests 1%)
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   10.36 |     4.78 |    7.53 |    11.5 |                   
+ ...s/detail/_tabs |   11.51 |    12.24 |     9.3 |   10.56 |                   
+  ...graph-tab.tsx |   11.51 |    12.24 |     9.3 |   10.56 | 96,116-490        
+ components/ui     |      20 |        0 |       0 |      20 |                   
+  badge.tsx        |   33.33 |        0 |       0 |   33.33 | 37-39             
+  button.tsx       |   33.33 |        0 |       0 |   33.33 | 54-56             
+  scroll-area.tsx  |   33.33 |        0 |       0 |   33.33 | 13-36             
+  sheet.tsx        |    9.09 |        0 |       0 |    9.09 | 11-129            
+ lib               |    9.22 |     5.69 |    4.08 |   10.64 |                   
+  api.ts           |    7.24 |     4.12 |    2.63 |    8.42 | ...8,232,236-1112 
+  company-scope.ts |    1.29 |        0 |       0 |     1.6 | 32-241            
+  utils.ts         |   35.29 |    63.63 |      50 |   34.37 | 19-20,36-73       
+ lib/mock          |    7.45 |     1.72 |    5.92 |    8.55 |                   
+  data.ts          |   77.77 |    45.45 |      50 |   83.33 | ...3282,3806-3813 
+  handler.ts       |    2.16 |     0.05 |    1.22 |    2.55 | ...7-862,877-2351 
+ scripts           |     100 |    91.66 |     100 |     100 |                   
+  i18n-keys.ts     |     100 |    91.66 |     100 |     100 | 18                
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 10.36% ( 263/2537 )
+Branches     : 4.78% ( 119/2486 )
+Functions    : 7.53% ( 48/637 )
+Lines        : 11.5% ( 233/2026 )
+================================================================================
+

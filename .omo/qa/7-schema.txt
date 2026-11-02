@@ -1,0 +1,43 @@
+=== fresh database forge_schema_fresh: first boot applies embedded schema ===
+ok  	forge/db	0.377s
+
+=== psql \\d ioc_entities ===
+                                       Table "public.ioc_entities"
+   Column   |           Type           | Collation | Nullable |                 Default                  
+------------+--------------------------+-----------+----------+------------------------------------------
+ id         | bigint                   |           | not null | nextval('ioc_entities_id_seq'::regclass)
+ task_id    | bigint                   |           | not null | 
+ type       | text                     |           | not null | 
+ value      | text                     |           | not null | 
+ canonical  | text                     |           | not null | ''::text
+ raw_value  | text                     |           | not null | ''::text
+ first_seen | timestamp with time zone |           | not null | now()
+ last_seen  | timestamp with time zone |           | not null | now()
+ attrs      | jsonb                    |           | not null | '{}'::jsonb
+ source     | text                     |           | not null | ''::text
+ source_ref | text                     |           | not null | ''::text
+ confidence | double precision         |           | not null | 0
+ created_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "ioc_entities_pkey" PRIMARY KEY, btree (id)
+    "idx_ioc_entities_task_canonical" btree (task_id, canonical)
+    "idx_ioc_entities_task_type" btree (task_id, type)
+    "uq_ioc_entities_task_type_value" UNIQUE CONSTRAINT, btree (task_id, type, value)
+
+
+=== psql \\d ioc_rejected_pivots ===
+                                        Table "public.ioc_rejected_pivots"
+    Column    |           Type           | Collation | Nullable |                     Default                     
+--------------+--------------------------+-----------+----------+-------------------------------------------------
+ id           | bigint                   |           | not null | nextval('ioc_rejected_pivots_id_seq'::regclass)
+ task_id      | bigint                   |           | not null | 
+ entity_type  | text                     |           | not null | 
+ entity_value | text                     |           | not null | 
+ reason       | text                     |           | not null | ''::text
+ created_at   | timestamp with time zone |           | not null | now()
+Indexes:
+    "ioc_rejected_pivots_pkey" PRIMARY KEY, btree (id)
+    "idx_ioc_rejected_task" btree (task_id)
+    "uq_ioc_rejected_task_entity" UNIQUE CONSTRAINT, btree (task_id, entity_type, entity_value)
+
+

@@ -1,0 +1,15 @@
+DSN: local postgres container forge-pg-test (postgres:16-alpine)
+=== go test ./db -run 'IOC|RejectedPivot' -count=1 -v ===
+=== RUN   TestUpsertIOCEntityDedup
+--- PASS: TestUpsertIOCEntityDedup (0.26s)
+=== RUN   TestUpsertIOCEntityFirstSeenKeepsEarliest
+--- PASS: TestUpsertIOCEntityFirstSeenKeepsEarliest (0.30s)
+=== RUN   TestListIOCEntitiesTypeFilter
+--- PASS: TestListIOCEntitiesTypeFilter (0.27s)
+=== RUN   TestRejectedPivotRecord
+--- PASS: TestRejectedPivotRecord (0.27s)
+=== RUN   TestUpsertIOCEntityRejectsMissingFields
+--- PASS: TestUpsertIOCEntityRejectsMissingFields (0.26s)
+PASS
+ok  	forge/db	1.471s
+

@@ -1,0 +1,44 @@
+ok  	forge/agent	22.929s	coverage: 50.8% of statements
+ok  	forge/agent/cli	12.607s	coverage: 72.1% of statements
+ok  	forge/agent/creds	0.409s	coverage: 67.2% of statements
+ok  	forge/agent/honeypot	0.144s	coverage: 89.5% of statements
+ok  	forge/agent/recipes	27.727s	coverage: 81.6% of statements
+ok  	forge/agent/rules	1.036s	coverage: 84.8% of statements
+ok  	forge/cmd/forge	0.677s	coverage: 24.0% of statements
+ok  	forge/config	0.186s	coverage: 45.3% of statements
+--- FAIL: TestCompanyScopeAttribution (0.36s)
+    company_scope_test.go:366: in-CIDR ip (insert-time) company_id = 27, want 66
+2026/10/27 16:08:47 [notify] σåÖσàÑµÄ¿ΘÇüΣ║ïΣ╗╢σñ▒Φ┤Ñ finding=1∩╝êµ╝Åµ┤₧Φ«░σ╜òΣ╕ìσÅùσ╜▒σôì∩╝ë: ERROR: new row for relation "notification_events" violates check constraint "notify_test_never" (SQLSTATE 23514)
+FAIL
+coverage: 58.9% of statements
+FAIL	forge/db	64.393s
+ok  	forge/enrich	1.700s	coverage: 48.3% of statements
+ok  	forge/evidence	3.901s	coverage: 68.2% of statements
+ok  	forge/guard	0.064s	coverage: 33.8% of statements
+ok  	forge/intercept	0.076s	coverage: 36.2% of statements
+	forge/internal/norma/agentcore		coverage: 0.0% of statements
+	forge/internal/norma/compaction		coverage: 0.0% of statements
+	forge/internal/norma/coordinator		coverage: 0.0% of statements
+	forge/internal/norma/harness		coverage: 0.0% of statements
+	forge/internal/norma/hook		coverage: 0.0% of statements
+	forge/internal/norma/llm		coverage: 0.0% of statements
+	forge/internal/norma/mcp		coverage: 0.0% of statements
+	forge/internal/norma/memory		coverage: 0.0% of statements
+	forge/internal/norma/noa		coverage: 0.0% of statements
+	forge/internal/norma/noaadapter		coverage: 0.0% of statements
+	forge/internal/norma/permission		coverage: 0.0% of statements
+	forge/internal/norma/plan		coverage: 0.0% of statements
+	forge/internal/norma/skill		coverage: 0.0% of statements
+	forge/internal/norma/subagent		coverage: 0.0% of statements
+	forge/internal/norma/tool		coverage: 0.0% of statements
+	forge/internal/norma/transcript		coverage: 0.0% of statements
+ok  	forge/llmpool	0.150s	coverage: 86.8% of statements
+ok  	forge/llmrec	0.340s	coverage: 62.7% of statements
+ok  	forge/mcphttp	0.068s	coverage: 46.7% of statements
+ok  	forge/notify	0.560s	coverage: 90.0% of statements
+ok  	forge/report	0.151s	coverage: 86.4% of statements
+ok  	forge/server	143.720s	coverage: 48.9% of statements
+ok  	forge/sidequestion	0.232s	coverage: 89.4% of statements
+ok  	forge/traffic	4.603s	coverage: 65.0% of statements
+FAIL
+

@@ -1,0 +1,38 @@
+# todo 13 — lease release QA
+date: 2026-11-01T07:27:38Z
+
+## go test ./server/ -run TestTaskTerminationReleases|TestFailureCounter|TestLeaseRelease -count=1 -v
+=== RUN   TestTaskTerminationReleasesTargetLease
+2026/11/01 15:27:41 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:27:41 [mcp] browser MCP recording proxy setting removed
+    target_leases_test.go:49: target=lease-term-1793518061386269592.example.com reclaimed=true
+--- PASS: TestTaskTerminationReleasesTargetLease (0.44s)
+=== RUN   TestLeaseReleaseIsIdempotent
+2026/11/01 15:27:41 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:27:41 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestLeaseReleaseIsIdempotent (0.47s)
+=== RUN   TestFailureCounterAndShouldSkipRootHelper
+2026/11/01 15:27:41 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:27:42 [mcp] browser MCP recording proxy setting removed
+    target_leases_test.go:113: key=root_domain:5fb18c56f4ed4c0b09d17f448b950464ad92f596a49b57ef21e90512c6ec48ca:failures count=3 skip=true
+--- PASS: TestFailureCounterAndShouldSkipRootHelper (0.43s)
+=== RUN   TestFailureCounterWindowExpires
+2026/11/01 15:27:42 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:27:42 [mcp] browser MCP recording proxy setting removed
+    target_leases_test.go:149: window expired; fresh count=1
+--- PASS: TestFailureCounterWindowExpires (0.46s)
+PASS
+ok  	forge/server	1.934s
+
+exit_code=0
+
+## go test ./db/ -run TestTargetLease -count=1
+ok  	forge/db	1.031s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w3 ./cmd/forge
+exit_code=0

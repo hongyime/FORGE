@@ -1,0 +1,51 @@
+﻿{
+    "task_id":  "65",
+    "notes":  "",
+    "timeline":  [
+                     {
+                         "id":  340,
+                         "time":  "2026-10-27T06:56:18Z",
+                         "worker":  "planner",
+                         "kind":  "round",
+                         "summary":  "Goal breakdown round 0"
+                     },
+                     {
+                         "id":  341,
+                         "time":  "2026-10-27T06:56:18Z",
+                         "worker":  "planner",
+                         "kind":  "result",
+                         "summary":  "ï¼æ æå­æ»ç»ï¼ç»æ model_errorï¼æ¨¡åæ API è°ç¨å¤±è´¥ï¼ç½ç»ãé´æãéæµãä¾åºå 5xx ç­ï¼ï¼éè¯ç¨å°½åæå¾æ è®°ä¸º blockedââä¼ è¾å±æ\u0085éå¯¼è´è¿æ¡æå¾åºæ¬æ²¡çæ­£æ¢æï¼æ¥å\u0085¶æ§è¡è¿ç¨ï¼gâ¦ï¼",
+                         "error":  true
+                     },
+                     {
+                         "id":  342,
+                         "time":  "2026-10-27T06:56:19Z",
+                         "worker":  "planner",
+                         "kind":  "text",
+                         "summary":  "Validate IOC graph, evidence links and activity ids"
+                     }
+                 ],
+    "pivots":  [
+
+               ],
+    "iocs":  {
+                 "domains":  null,
+                 "ips":  null,
+                 "hashes":  [
+                                "e01b6eaa7e2f8991e5b31c59567fd82be0e9956d79212c75fb183aae0bc2d064"
+                            ]
+             },
+    "evidence":  {
+                     "task_id":  "65",
+                     "generated_at":  "2026-10-27T06:56:21.5002435Z",
+                     "files":  [
+                                   {
+                                       "path":  "scans/login.txt",
+                                       "size":  66,
+                                       "sha256":  "e01b6eaa7e2f8991e5b31c59567fd82be0e9956d79212c75fb183aae0bc2d064"
+                                   }
+                               ],
+                     "total_bytes":  66,
+                     "activity_count":  3
+                 }
+}

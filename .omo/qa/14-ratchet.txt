@@ -1,0 +1,35 @@
+# todo 14 - ASCII log ratchet + localized/catalog tests (happy path)
+# baseline contents (comment-only, zero debt):
+# Ratchet baseline: non-ASCII log lines per file. Lower is better; never raise.
+
+# go test ./server -run TestLogLinesAreASCII
+=== RUN   TestLogLinesAreASCII
+--- PASS: TestLogLinesAreASCII (0.21s)
+PASS
+ok  	forge/server	0.271s
+
+# focused acceptance: go test ./server ./config ./intercept -run 'ASCII|Localized|I18n'
+ok  	forge/server	0.373s
+ok  	forge/config	0.008s
+ok  	forge/intercept	0.008s
+
+# catalog/translation packages
+ok  	forge/sidequestion	0.076s
+ok  	forge/llmpool	0.015s
+ok  	forge/config	0.019s
+ok  	forge/intercept	0.012s
+
+# English-only language pin
+=== RUN   TestTrMsgResolvesEnglishDefault
+--- PASS: TestTrMsgResolvesEnglishDefault (0.00s)
+=== RUN   TestErrCatalogHasEnglishForEveryKey
+--- PASS: TestErrCatalogHasEnglishForEveryKey (0.00s)
+PASS
+ok  	forge/server	0.179s
+
+# Full-package regression after the English-only pin (all with FORGE_PG_DSN -> forge_live):
+# go test ./server -count=1            -> ok forge/server 177.081s
+# go test ./agent -count=1             -> ok forge/agent 5.527s
+# go test ./db ./sidequestion ./llmpool ./config ./intercept -count=1 -> all ok
+# go build ./... && go vet (changed pkgs) -> exit 0
+# baseline is comment-only: zero non-ASCII log lines; any new CJK log call fails the ratchet (see 14-ratchet-neg.txt).

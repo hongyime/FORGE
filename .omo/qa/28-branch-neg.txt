@@ -1,0 +1,8 @@
+=== RUN   TestTypedEnumerateBranchNoOpenPortsZeroFindings
+2026/10/31 12:50:47 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 12:50:47 [mcp] browser MCP recording proxy setting removed
+2026/10/31 12:50:47 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_enumerate_test.go:235: evidence=[enumerate: 0 open ports in recon facts; ladder complete with zero findings] findings=0 bash_calls=0 web_calls=0 llm_calls=0
+--- PASS: TestTypedEnumerateBranchNoOpenPortsZeroFindings (0.42s)
+PASS
+ok  	forge/server	0.521s

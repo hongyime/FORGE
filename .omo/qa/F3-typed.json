@@ -1,0 +1,309 @@
+{
+ "items": [
+  {
+   "seq": 287,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:53:53+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase scope entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "scope",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 288,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:53:53+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase scope done",
+   "metadata": {
+    "noise": 0,
+    "phase": "scope",
+    "status": "done",
+    "duration_ms": 3,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 324,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:53:58+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase recon entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "recon",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 325,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:53:58+08:00",
+   "kind": "tool",
+   "tool": "ptr_correlate",
+   "is_error": false,
+   "summary": "Recon recipe ip-recon step 1/1: ptr_correlate started",
+   "metadata": {
+    "tool": "ptr_correlate",
+    "noise": 3,
+    "phase": "recon",
+    "status": "started",
+    "llm_calls": 0,
+    "recipe_id": "ip-recon",
+    "step_count": 1,
+    "step_index": 0,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 339,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:00+08:00",
+   "kind": "tool",
+   "tool": "ptr_correlate",
+   "is_error": false,
+   "summary": "Recon recipe ip-recon step 1/1: ptr_correlate ok",
+   "metadata": {
+    "ok": true,
+    "tool": "ptr_correlate",
+    "noise": 3,
+    "phase": "recon",
+    "status": "ok",
+    "llm_calls": 0,
+    "recipe_id": "ip-recon",
+    "step_count": 1,
+    "step_index": 0,
+    "duration_ms": 1090,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 340,
+   "worker": "planner",
+   "ts": "2026-10-31T16:54:00+08:00",
+   "kind": "decision",
+   "is_error": false,
+   "summary": "Deterministic recipe ip-recon (typed recon): completed in 1 step(s), llm_calls=0",
+   "metadata": {
+    "llm_calls": 0,
+    "recipe_id": "ip-recon",
+    "step_count": 1,
+    "recipe_status": "completed",
+    "skipped_steps": 0,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 341,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:00+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase recon done",
+   "metadata": {
+    "noise": 0,
+    "phase": "recon",
+    "status": "done",
+    "duration_ms": 1179,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 384,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:05+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase enumerate entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "enumerate",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 385,
+   "worker": "planner",
+   "ts": "2026-10-31T16:54:05+08:00",
+   "kind": "decision",
+   "is_error": false,
+   "summary": "Deterministic enumerate (completed): 0 open port(s), 0 service(s), 0 confirmed finding(s), llm_calls=0",
+   "metadata": {
+    "phase": "enumerate",
+    "reason": "no_open_ports",
+    "findings": 0,
+    "services": 0,
+    "llm_calls": 0,
+    "recipe_id": "typed-enumerate",
+    "open_ports": 0,
+    "recipe_status": "completed",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 386,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:05+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase enumerate done",
+   "metadata": {
+    "noise": 0,
+    "phase": "enumerate",
+    "status": "done",
+    "duration_ms": 18,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 425,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:10+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase vuln entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "vuln",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 426,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:10+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase vuln done",
+   "metadata": {
+    "noise": 0,
+    "phase": "vuln",
+    "status": "done",
+    "duration_ms": 3,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 546,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:21+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase exploit entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "exploit",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 547,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:21+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase exploit done",
+   "metadata": {
+    "noise": 0,
+    "phase": "exploit",
+    "status": "done",
+    "duration_ms": 3,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 732,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:35+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase post entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "post",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 733,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:35+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase post done",
+   "metadata": {
+    "noise": 0,
+    "phase": "post",
+    "status": "done",
+    "duration_ms": 3,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 811,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:40+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase report entered",
+   "metadata": {
+    "noise": 0,
+    "phase": "report",
+    "status": "entered",
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 812,
+   "worker": "recipe",
+   "ts": "2026-10-31T16:54:40+08:00",
+   "kind": "phase",
+   "is_error": false,
+   "summary": "Ladder phase report done",
+   "metadata": {
+    "noise": 0,
+    "phase": "report",
+    "status": "done",
+    "duration_ms": 6,
+    "evidence_count": 1,
+    "decision_source": "recipe"
+   }
+  },
+  {
+   "seq": 813,
+   "intent_id": "166",
+   "worker": "planner",
+   "ts": "2026-10-31T16:54:40+08:00",
+   "kind": "decision",
+   "is_error": false,
+   "summary": "Deterministic typed-ladder (ladder): handoff, llm_calls=0",
+   "metadata": {
+    "phase": "ladder",
+    "handoff": true,
+    "llm_calls": 0,
+    "recipe_id": "typed-ladder",
+    "recipe_status": "handoff",
+    "handoff_reason": "deterministic ip ladder complete; decide the next move",
+    "decision_source": "recipe"
+   }
+  }
+ ]
+}

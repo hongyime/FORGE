@@ -1,0 +1,11 @@
+=== RUN   TestTypedReconDomainUnconfiguredConnectorContinues
+2026/10/31 12:21:41 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 12:21:41 [mcp] browser MCP recording proxy setting removed
+2026/10/31 12:21:41 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_recon_test.go:265: unconfigured/offline connector evidence=[recon domain-recon step 1/4 bash ok recon domain-recon step 2/4 connector_crtsh error recon domain-recon step 3/4 connector_wayback error recon domain-recon step 4/4 connector_urlscan skipped] facts=4
+--- PASS: TestTypedReconDomainUnconfiguredConnectorContinues (0.44s)
+=== RUN   TestRecipeInvokerRefusesCanaryCommandBeforeBash
+    typed_recon_test.go:288: canary refusal=canary guard: refusing to resolve or follow discovered URL "abc.interact.sh" (host "abc.interact.sh" matches a canary pattern) bash_calls=0
+--- PASS: TestRecipeInvokerRefusesCanaryCommandBeforeBash (0.00s)
+PASS
+ok  	forge/server	0.548s

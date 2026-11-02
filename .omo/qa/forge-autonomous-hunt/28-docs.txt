@@ -1,0 +1,16 @@
+# todo 28 — egress/NordVPN docs QA
+date: 2026-11-01T08:10:42Z
+
+## grep -n egress_gate README.md docs/egress-nordvpn.md
+README.md:211:NordVPN tunnel path, the `egress_gate` modes (`off`/`warn`/`enforce`), the
+docs/egress-nordvpn.md:42:`egress_gate` setting is the durable equivalent. The default is `warn`.
+
+exit_code=0
+
+## config.example.json JSON validity
+config.example.json: valid JSON
+exit_code=0
+
+## documented commands cross-checked against NordVPN support page
+https://support.nordvpn.com/hc/en-us/articles/20196094470929-How-to-install-the-NordVPN-app-on-Linux-distributions
+commands: nordvpn login, nordvpn connect, nordvpn set killswitch on, nordvpn set dns 1.1.1.1

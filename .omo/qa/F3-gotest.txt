@@ -1,0 +1,45 @@
+ok  	forge/agent	10.225s
+ok  	forge/agent/behavior	(cached)
+ok  	forge/agent/capability	(cached)
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	3.254s
+ok  	forge/agent/rules	(cached)
+ok  	forge/cmd/forge	0.088s
+ok  	forge/config	0.012s
+ok  	forge/db	71.325s
+ok  	forge/enrich	5.175s
+ok  	forge/evidence	3.055s
+ok  	forge/guard	(cached)
+ok  	forge/intercept	(cached)
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	0.303s
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	(cached)
+ok  	forge/server	192.813s
+ok  	forge/server/autopilot	(cached)
+ok  	forge/server/bus	(cached)
+ok  	forge/server/connectors	(cached)
+ok  	forge/server/distributed	(cached)
+ok  	forge/server/phase	(cached)
+ok  	forge/server/tunnel	(cached)
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	(cached)

@@ -1,0 +1,10 @@
+=== go test ./enrich -run TLS -count=1 -v ===
+=== RUN   TestProbeTLSCapturesSAN
+--- PASS: TestProbeTLSCapturesSAN (0.41s)
+=== RUN   TestProbeTLSUnavailableRecordsRejectedPivot
+--- PASS: TestProbeTLSUnavailableRecordsRejectedPivot (0.79s)
+=== RUN   TestProbeTLSNonTLSPortDoesNotPanic
+--- PASS: TestProbeTLSNonTLSPortDoesNotPanic (0.35s)
+PASS
+ok  	forge/enrich	1.760s
+

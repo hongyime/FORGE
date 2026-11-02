@@ -1,0 +1,37 @@
+# todo 32 — live no-LLM termination + egress enforce (LOCAL TARGET ONLY)
+date: 2026-11-01T09:26:24Z
+Environment: NordVPN disconnected; no external target queued. Local target: benign python http.server on 127.0.0.1:19090.
+
+## Run 1: llm_budget_per_task=0, no LLM profile (llm_profiles emptied), egress_gate=warn
+task id=2 goal=http://127.0.0.1:19090/ status=done elapsed~52s
+phases_done ['scope', 'recon', 'enumerate', 'vuln', 'exploit', 'post', 'report']
+terminal [{'phase': 'ladder', 'reason': 'llm unavailable; deterministic report is final', 'llm_calls': 0, 'recipe_id': 'typed-ladder', 'report_md': '/tmp/forge-live-data/tasks/2/report.md', 'report_html': '/tmp/forge-live-data/tasks/2/report.html', 'recipe_status': 'terminal', 'decision_source': 'recipe', 'planner_started': False}]
+llm_calls_values [0]
+tool_rows 7
+report artifacts:
+-rw------- 1 bryan bryan 3955 Nov  1 17:23 /tmp/forge-live-data/tasks/2/report.html
+-rw------- 1 bryan bryan  550 Nov  1 17:23 /tmp/forge-live-data/tasks/2/report.md
+94a1b44e4d310b555a75b601be7b8e1d51abc6c509403549388b5357d711b55d  /tmp/forge-live-data/tasks/2/report.md
+087e048d5e834527b9a42564ff55371cae35c155121d89514c48a3deea8111bb  /tmp/forge-live-data/tasks/2/report.html
+
+## Run 2: egress_gate=enforce, no proxy/tunnel/baseline/allow-direct
+feed after 5s (line retained, no intake):
+# one domain or IP per line; lines are removed after intake
+http://127.0.0.1:19090/
+http://127.0.0.1:19090/?probe=1793525160
+task count before/after: 2 / 2
+egress activity rows on task 2:
+{'kind': 'egress_warn', 'reason': 'egress_not_verified', 'ip_hash': '92147a239c3dda63'}
+{'kind': 'egress_warn', 'reason': 'egress_not_verified', 'ip_hash': '92147a239c3dda63'}
+
+SHORTFALL: enforce refusal is observable via retained feed lines + no new task + egress_warn activity, but the feed loop emits no user-facing remediation message (activity reason only: egress_not_verified).
+
+server health after runs: 200
+
+## Cleanup receipt
+server process killed (port 19091/19092 closed); local python http.server killed (port 19090 closed); temporary database forge_live_w8 dropped; temp data/config/token files removed.
+ports check: none of 19090/19091/19092 listening
+
+## Fix verdict (follow-up commit)
+Previously: enforce refusal recorded only `kind=egress_warn` / reason `egress_not_verified`, with no remediation text and no dedicated refusal row.
+Now: `server/egress_gate.go` records `kind=egress_refused` for every enforce-mode refusal (probe failure, baseline match, unverified path) and returns the same message to the admission caller: "configure an effective proxy, or set FORGE_EGRESS_TUNNEL_OK=1 after connecting the tunnel; set FORGE_EGRESS_RESIDENTIAL_BASELINE for leak detection; FORGE_EGRESS_ALLOW_DIRECT=1 is the last-resort off-ramp and cannot override a baseline match". The IP remains hashed/unavailable. `TestEgressGateEnforceRefusalHasRemediation` asserts the row/reason carry the remediation and no raw IP. The live run above is unchanged historical evidence; the code now satisfies the remediation requirement.

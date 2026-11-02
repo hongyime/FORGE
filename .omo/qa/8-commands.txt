@@ -1,0 +1,22 @@
+=== grep -rn "/api/commands" web/src server/ ===
+grep exit=1 (1 = no matches)
+
+=== go build ./... ===
+build exit=0
+
+=== go vet ./server ===
+vet exit=0
+
+=== focused test ===
+2026/10/31 01:30:08 [engine] built provider for LLM profile 1 (openai / deepseek-chat)
+2026/10/31 01:30:08 [engine] LLM configured from DB: openai / deepseek-chat
+2026/10/31 01:30:08 [mcp] startup auto-discovery failed for ScopeSentry: http 전송 방식에 URL 이 없습니다
+2026/10/31 01:30:08 [manager] reloaded 3 task(s) from PG
+--- PASS: TestCommandsAPIRetired (0.49s)
+=== RUN   TestCloudTamperGateOffNoCommands
+    disable_monitoring_test.go:201: gate off: script bytes=0 steps=0; gate on: steps=4
+--- PASS: TestCloudTamperGateOffNoCommands (0.00s)
+=== RUN   TestTokenStatsWithoutTaskReturnsStableShape
+--- PASS: TestTokenStatsWithoutTaskReturnsStableShape (0.00s)
+PASS
+ok  	forge/server	0.619s

@@ -1,0 +1,6 @@
+{
+  "feed_goal": "Recon and enumerate the authorized target, record its assets and services, and report findings with evidence.",
+  "feed_name_format": "\u003ctarget\u003e — \u003cgoal-kind\u003e",
+  "feed_target": "137.132.21.12",
+  "feed_task_name": "137.132.21.12 — recon"
+}

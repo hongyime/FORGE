@@ -1,0 +1,9 @@
+Todo 36 visual QA — Progress tab
+Fixture: mock API/SSE on 127.0.0.1:4174 serving web/out; task qa-progress; route /function/tasks/detail/?id=qa-progress&tab=progress
+
+Happy: Live badge present; Scope/Done 800ms 1 evidence; Recon/Done 14s 3 evidence + ptr_correlate(ip-recon) ok; Enumerate/Done 6s 2 evidence + nmap(port-service-enum) ok; Vulnerability triage/Active + nuclei(nuclei-service-cve) running; Exploit/Post/Report pending.
+Failure: SSE route aborted -> 'Live updates paused — reconnecting…' banner, Live badge absent, all prior phase/step rows retained.
+
+Screenshots: .omo/qa/36-progress.png (live), .omo/qa/36-progress-neg.png (reconnect).
+
+Automated: tsc 0; vitest 11 files / 58 tests; check 1 error / 115 warnings (baseline); build:static 23/23.

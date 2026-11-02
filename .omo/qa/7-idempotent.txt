@@ -1,0 +1,6 @@
+=== second boot against the same (already migrated) database ===
+ok  	forge/db	0.450s
+
+=== table count check (idempotent: still exactly one of each) ===
+2
+

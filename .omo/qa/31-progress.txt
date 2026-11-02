@@ -1,0 +1,26 @@
+# Todo 31 happy QA — ladder progress events (2026-10-31)
+
+## go build ./...
+PASS: go build ./...
+
+## Phase progress + SSE fan-out (broadcaster subscription = streamActivity path)
+=== RUN   TestTypedLadderEmitsPhaseProgress
+--- PASS: TestTypedLadderEmitsPhaseProgress (0.67s)
+=== RUN   TestTypedReconEmitsStepStartAndDone
+--- PASS: TestTypedReconEmitsStepStartAndDone (0.54s)
+=== RUN   TestTypedReconHandoffCarriesRecipeNoise
+--- PASS: TestTypedReconHandoffCarriesRecipeNoise (0.39s)
+=== RUN   TestTypedEnumerateEmitsStepStartAndDone
+--- PASS: TestTypedEnumerateEmitsStepStartAndDone (0.50s)
+PASS
+ok  	forge/server	2.262s
+
+## Required focused suites
+ok  	forge/server	3.052s
+ok  	forge/server	8.650s
+
+## Metadata contract observed by the tests
+phase rows: worker=recipe kind=phase metadata={decision_source:recipe, phase:<scope..report>, status:entered|done, noise:0} plus duration_ms+evidence_count on done
+step rows: worker=recipe kind=tool metadata={decision_source:recipe, phase:recon|enumerate, recipe_id, step_index, tool, status:started|<existing ok/skipped/error>, noise:<recipe noise>}
+handoff intents: extra.noise written by enqueueHandoffIntent (ladder tail=0, recon/enumerate=recipe noise)
+SSE: Broadcaster.Subscribe receives the same phase rows the persisted activity list holds; /api/exploration/activity/stream is the only subscriber host.

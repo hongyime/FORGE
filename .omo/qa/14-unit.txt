@@ -1,0 +1,22 @@
+=== go test ./server -run 'IOC|Extract|SyncEvidence' -count=1 -v ===
+=== RUN   TestExtractEvidenceIOCsEmailAndAccount
+--- PASS: TestExtractEvidenceIOCsEmailAndAccount (0.01s)
+=== RUN   TestExtractEvidenceIOCsSkipsBinaryAndHugeFiles
+--- PASS: TestExtractEvidenceIOCsSkipsBinaryAndHugeFiles (0.01s)
+=== RUN   TestExtractEvidenceIOCsMissingFileIsIgnored
+--- PASS: TestExtractEvidenceIOCsMissingFileIsIgnored (0.00s)
+=== RUN   TestSyncEvidenceIOCsWritesEntities
+--- PASS: TestSyncEvidenceIOCsWritesEntities (0.29s)
+=== RUN   TestBuildIOCGraphMergesAssetsEntitiesAndHashes
+--- PASS: TestBuildIOCGraphMergesAssetsEntitiesAndHashes (0.12s)
+=== RUN   TestBuildIOCGraphCanonicalizesDuplicates
+--- PASS: TestBuildIOCGraphCanonicalizesDuplicates (0.00s)
+=== RUN   TestBuildIOCGraphExcludesCDNAndRecordsRejection
+--- PASS: TestBuildIOCGraphExcludesCDNAndRecordsRejection (0.00s)
+=== RUN   TestBuildIOCGraphSeedHops
+--- PASS: TestBuildIOCGraphSeedHops (0.00s)
+=== RUN   TestBuildIOCGraphEdgeCap
+--- PASS: TestBuildIOCGraphEdgeCap (0.01s)
+PASS
+ok  	forge/server	0.650s
+

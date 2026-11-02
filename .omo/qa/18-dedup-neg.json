@@ -1,0 +1,13 @@
+{
+  "todo": 18,
+  "name": "profile dedup by canonical fingerprint (negative: rows are folded, never deleted)",
+  "command": "FORGE_PG_DSN=postgres://forge:<redacted>@127.0.0.1:55432/forge_live?sslmode=disable go test ./db -run TestProfileDedupMergeFoldsIntoLowestID -count=1 -v",
+  "exit_code": 0,
+  "assertion": "two same-fingerprint profiles fold into the lowest id, the default flag moves to the canonical row, and the row count stays unchanged",
+  "output": [
+    "profile_dedup_test.go:128: merge: canonical=271 duplicate=272 merged_into=271 default_on_canonical=true total_rows=2 duplicate_hidden=true",
+    "--- PASS: TestProfileDedupMergeFoldsIntoLowestID (0.38s)",
+    "PASS",
+    "ok  \tforge/db\t0.403s"
+  ]
+}

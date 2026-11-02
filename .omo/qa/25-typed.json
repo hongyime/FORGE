@@ -1,0 +1,9 @@
+{
+  "test": "TestIntakeTypedTargetEntersPhaseLadderWithoutLLM",
+  "request": {"targets": ["203.0.113.9"]},
+  "task_goal": "203.0.113.9",
+  "phase_rows": 7,
+  "first_phase": "scope",
+  "llm_calls": 0,
+  "result": "PASS"
+}

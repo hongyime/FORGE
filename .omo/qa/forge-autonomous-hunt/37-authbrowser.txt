@@ -1,0 +1,32 @@
+# todo 37 — auth/browser pack QA
+date: 2026-11-01T08:26:32Z
+
+## go test ./server/ ./agent/recipes/ -run TestAuthzDiff|TestHTTPPosture|TestJWTAlgConfusion|TestBrowserChecks -count=1
+ok  	forge/server	2.950s
+ok  	forge/agent/recipes	0.004s [no tests to run]
+
+exit_code=0
+
+## go test ./agent/recipes/ (pack metadata)
+ok  	forge/agent/recipes	3.687s
+
+exit_code=0
+
+## pack files
+skills/nuclei-templates/forge-oauth-missing-state-pkce.yaml
+skills/nuclei-templates/forge-oauth-redirect-uri-reflection.yaml
+skills/nuclei-templates/forge-saml-unsigned-assertion.yaml
+
+skills/auth-browser-recipes/recipes:
+browser-auth-checks.yaml
+http-posture.yaml
+jwt-alg-confusion.yaml
+oauth-saml-surface.yaml
+
+exit_code=0
+
+## gofmt -l server/
+exit_code=0
+
+## go build -o /tmp/forge-w7b ./cmd/forge
+exit_code=0

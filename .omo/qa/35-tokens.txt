@@ -1,0 +1,33 @@
+Todo 35 visual QA — design tokens
+Date: 2026-10-31T06:20:55Z
+
+Screenshots (served web/out on 127.0.0.1:4173, mocked auth token, static API 404s expected):
+  .omo/qa/35-tokens-dashboard-desktop-dark.png
+  .omo/qa/35-tokens-dashboard-desktop-light.png
+  .omo/qa/35-tokens-dashboard-light.png
+  .omo/qa/35-tokens-dashboard-phone-dark.png
+  .omo/qa/35-tokens-dashboard-phone-light.png
+  .omo/qa/35-tokens-settings-desktop-dark.png
+  .omo/qa/35-tokens-settings-desktop-light.png
+  .omo/qa/35-tokens-settings-phone-dark.png
+  .omo/qa/35-tokens-settings-phone-light.png
+  .omo/qa/35-tokens-tasks-desktop-dark.png
+  .omo/qa/35-tokens-tasks-desktop-light.png
+  .omo/qa/35-tokens-tasks-phone-dark.png
+  .omo/qa/35-tokens-tasks-phone-light.png
+
+PASS: one UI font (Geist Sans; mono only for code), one tangerine accent on brand/actions/rings in light and dark, coherent 11/12/14/20/24px scale, no horizontal overflow at 390px.
+PASS: desktop light/dark are position-identical; accent is identical in both modes.
+FAIL/known pre-existing (not introduced by this task; route to todo 36/38):
+  - settings phone: sticky bottom action bar overlaps the proxy address field (missing bottom padding).
+  - settings phone: desktop '⌘ J' hint shown in the mobile search field.
+  - settings: toggle knob reads On while label says Off (verify semantics).
+  - dashboard: no active sidebar state; empty-state baselines differ by ~20px.
+  - semantic colours (severity red/orange/amber/green, chart legend) intentionally remain; they are not decorative accents.
+
+Mechanical:
+  npx tsc --noEmit: exit 0
+  npm run test: 50 passed
+  npm run check: 1 error / 115 warnings (pre-existing lib/mock/handler.ts only)
+  npm run build:static: exit 0 (23/23 pages)
+  grep -rn 'text-\[[0-9]*px\]' web/src: empty

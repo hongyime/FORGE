@@ -1,0 +1,28 @@
+# todo 24 — jitter/burst QA
+date: 2026-11-01T07:53:10Z
+
+## go test ./server/ -run TestCampaignStartJitter|TestBurstPolicy|TestRetryAfterOverrides|TestNoWorkWindow -count=1 -v
+=== RUN   TestCampaignStartJitterInRange
+--- PASS: TestCampaignStartJitterInRange (0.00s)
+=== RUN   TestBurstPolicyPausesAdmission
+--- PASS: TestBurstPolicyPausesAdmission (0.00s)
+=== RUN   TestRetryAfterOverridesJitter
+--- PASS: TestRetryAfterOverridesJitter (0.00s)
+=== RUN   TestNoWorkWindowBlocking
+--- PASS: TestNoWorkWindowBlocking (0.00s)
+PASS
+ok  	forge/server	0.102s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w5 ./cmd/forge
+exit_code=0
+
+## Wiring fix (follow-up)
+
+Previously: `campaignTiming.StartDelay`/`Admit` existed but the intake path called `intake` with `Start=true`, launching immediately; jitter/burst were only unit-tested.
+
+Now: campaign feed intake creates tasks with `Start=false` and calls `scheduleCampaignStart`, which samples `campaignStartDelay("feed")` (breaker Retry-After overrides it), records telemetry, and starts asynchronously via `runDelayedCampaignStart` (timer + ctx cancellation). Burst `Admit` is re-checked at fire time; there is still no work-window logic. `TestCampaignStartJitterOnRealPath` drives a real `processFeedOnce` with the `campaignStartFn` seam and asserts the captured delay is inside the configured `[min,max]`; `TestRetryAfterOverridesJitter` + `TestProviderBreaker…` cover the provider override.

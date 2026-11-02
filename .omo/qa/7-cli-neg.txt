@@ -1,0 +1,5 @@
+=== RUN   TestAgyUnprobedStaysNeedsProbe
+    smart_test.go:274: agy unprobed: present=true configured=true verified=false needs_probe=true invocations=[--version]
+--- PASS: TestAgyUnprobedStaysNeedsProbe (0.00s)
+PASS
+ok  	forge/agent/cli	0.008s

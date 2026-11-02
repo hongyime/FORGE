@@ -1,0 +1,20 @@
+{
+  "todo": 5,
+  "surface": "POST /api/mcp (pgSaveMCP) with enabled false -> true",
+  "command": "FORGE_PG_DSN=<redacted> go test ./server -run MCP -count=1 -v",
+  "result": "PASS",
+  "cases": [
+    {
+      "name": "TestMCPDiscoveryOnEnableStatus",
+      "given": "MCP server added over the real handler with enabled=false; no tool cache rows",
+      "when": "the same row is saved again with enabled=true (false -> true transition)",
+      "then": "discovery runs through discoverAndCacheMCP, the response and stored row report status=ok, status_at is set, and mcp_tools_cache holds the fake server's echo tool"
+    }
+  ],
+  "observed_output": [
+    "=== RUN   TestMCPDiscoveryOnEnableStatus",
+    "--- PASS: TestMCPDiscoveryOnEnableStatus (0.37s)",
+    "PASS",
+    "ok  \tforge/server\t0.833s"
+  ]
+}

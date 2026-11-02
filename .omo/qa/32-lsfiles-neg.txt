@@ -1,0 +1,9 @@
+$ git check-ignore -v imports/new.local.json forge_toolkit.egg-info/x reports/x nuclei-templates/helpers/x
+.gitignore:111:/imports/	imports/new.local.json
+.gitignore:113:forge_toolkit.egg-info/	forge_toolkit.egg-info/x
+.gitignore:115:reports/	reports/x
+.gitignore:117:/nuclei-templates/	nuclei-templates/helpers/x
+$ git check-ignore -v probe.local.json tools/__pycache__/evidence_chaos.cpython-313.pyc logs/autopilot-loop.log
+.gitignore:110:*.local.json	probe.local.json
+.gitignore:8:__pycache__/	tools/__pycache__/evidence_chaos.cpython-313.pyc
+.gitignore:105:*.log	logs/autopilot-loop.log

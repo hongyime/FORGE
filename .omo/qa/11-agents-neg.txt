@@ -1,0 +1,10 @@
+=== RUN   TestSeedRefreshesEnglishLabelsOnlyForBuiltins
+--- PASS: TestSeedRefreshesEnglishLabelsOnlyForBuiltins (0.60s)
+PASS
+ok  	forge/db	0.613s
+
+$ go test ./server -run TestRetestValidationSeedingAndScope -count=1 -v
+=== RUN   TestRetestValidationSeedingAndScope
+--- PASS: TestRetestValidationSeedingAndScope (0.59s)
+PASS
+ok  	forge/server	0.789s

@@ -1,0 +1,18 @@
+=== old-path references in TRACKED files (git grep) ===
+Binary file .omo/qa/16-docs.txt matches
+docs/repo-layout.md:47:| `scripts/add-cli-i18n.mjs` | 追加 CLI i18n 条目的 Node 辅助脚本 | 是 | 维护脚本。 |
+docs/research/competitive-upgrade-report.md:4:**Scope:** Read-only review of the 40 references in `competitive-sources.txt` plus FORGE documentation/code. No service inspection, run, engagement, cycle, or code change was performed. The only write is this report.
+
+=== worktree grep excluding ignored/vendor dirs ===
+./docs/research/competitive-upgrade-report.md:4:**Scope:** Read-only review of the 40 references in `competitive-sources.txt` plus FORGE documentation/code. No service inspection, run, engagement, cycle, or code change was performed. The only write is this report.
+./docs/repo-layout.md:47:| `scripts/add-cli-i18n.mjs` | 追加 CLI i18n 条目的 Node 辅助脚本 | 是 | 维护脚本。 |
+
+=== bare-filename link inside report resolves in same dir ===
+OK docs/research/competitive-sources.txt exists
+4:**Scope:** Read-only review of the 40 references in `competitive-sources.txt` plus FORGE documentation/code. No service inspection, run, engagement, cycle, or code change was performed. The only write is this report.
+
+=== moved files exist at new paths ===
+OK docs/research/competitive-sources.txt
+OK docs/research/competitive-upgrade-report.md
+OK docs/forge-throughput-plan.md
+OK scripts/add-cli-i18n.mjs

@@ -1,0 +1,14 @@
+=== go test ./server -run 'EvidenceFile|ResolveEvidence' -count=1 -v ===
+=== RUN   TestEvidenceFileServesBytes
+--- PASS: TestEvidenceFileServesBytes (0.01s)
+=== RUN   TestEvidenceFileBlocksTraversal
+--- PASS: TestEvidenceFileBlocksTraversal (0.01s)
+=== RUN   TestEvidenceFileUnknownPathIs404
+--- PASS: TestEvidenceFileUnknownPathIs404 (0.01s)
+=== RUN   TestEvidenceFileForcesInertHTML
+--- PASS: TestEvidenceFileForcesInertHTML (0.01s)
+=== RUN   TestResolveEvidenceFileRejectsEscapes
+--- PASS: TestResolveEvidenceFileRejectsEscapes (0.00s)
+PASS
+ok  	forge/server	0.219s
+

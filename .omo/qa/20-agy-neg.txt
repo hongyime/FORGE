@@ -1,0 +1,5 @@
+Failure path: agy logged out (fake `agy models` reports not logged in)
+$ go test ./agent/cli -run TestAgyLoggedOutIsDefinitiveRefusal -count=1 -v
+--- PASS: TestAgyLoggedOutIsDefinitiveRefusal
+    smart_test.go:320: agy logged out: verified=false needs_probe=false remediation="run: agy"
+No model turn is spent; the provider gate refuses with ErrCLINotReady and the remediation hint.

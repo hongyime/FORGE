@@ -1,0 +1,26 @@
+=== todo 9 locale removal — negative-path evidence ===
+date: 2026-10-31T09:28:28+08:00
+PUT /api/settings {"output_language":<non-en>} must return 400 and persist nothing.
+Target: forge-postgres-1 on 127.0.0.1:55432
+
+	for _, lang := range []string{"ko", "zh", "es", "ja", "fr"} {
+		rec := do(http.MethodPut, "/api/settings", map[string]any{"output_language": lang})
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("PUT output_language=%s status=%d body=%s, want 400", lang, rec.Code, rec.Body.String())
+		}
+		if got := errOf(rec); got != errOutputLanguageInvalid {
+			t.Fatalf("PUT output_language=%s error = %q, want %q", lang, got, errOutputLanguageInvalid)
+		}
+		if _, ok, _ := m.pg.GetSetting(settingOutputLanguage); ok {
+			t.Fatalf("PUT output_language=%s must not persist a setting", lang)
+		}
+		if got := s.outputLanguage(); got != "en" {
+			t.Fatalf("after rejected %s the cached language = %q, want en", lang, got)
+		}
+	}
+
+--- focused server test (real postgres) ---
+=== RUN   TestOutputLanguagePinnedToEnglish
+--- PASS: TestOutputLanguagePinnedToEnglish (1.42s)
+PASS
+ok  	forge/server	1.583s

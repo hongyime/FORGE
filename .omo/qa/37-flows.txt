@@ -1,0 +1,8 @@
+Todo 37 visual/functional QA — user flows
+Mock: 127.0.0.1:4175 serving web/out with stateful MCP/LLM fixtures; task flow mocked on 4174.
+
+MCP happy: Add MCP -> name qa-server/command npx -> toasts 'MCP server added' + 'Discovered 2 tools'; card qa-server, STDIO, status ok, '2 tools'. Screenshot .omo/qa/37-flows.png.
+MCP failure: refresh route 500 {error:boom} -> toast 'Refresh failed: boom'; card qa-fail remains with status unknown/'Not discovered yet'; Add MCP still usable. Screenshot .omo/qa/37-flows-neg.png.
+LLM happy: New -> name 'QA profile'/model gpt-4o -> Create -> toast 'Created: QA profile ...'; card 'QA profile' appears with HTTP/format/model. Screenshot .omo/qa/37-flows-llm.png.
+
+Automated: tsc 0; vitest 12 files / 62 tests; check 1 error / 115 warnings (baseline mock/handler.ts); build:static 23/23.

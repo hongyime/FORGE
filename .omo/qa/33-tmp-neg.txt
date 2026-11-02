@@ -1,0 +1,16 @@
+Generator status: removed upstream, so no repo code can create literal-backslash temp dirs.
+
+$ git show a4b2688c --stat | grep tests/core/test_bootstrap_osint_isolation.py
+ tests/core/test_bootstrap_osint_isolation.py       |    239 -
+
+$ git show 5999cffe --stat | head -8
+commit 5999cffe6c41590dafe3bd9344afbdb8af090d2b
+Author: bryan <bryan@prawn-3410.prawn-3410.local>
+Date:   Thu Oct 15 17:05:49 2026 +0800
+
+    fix(tests): trufflehog suffix via platform.system; Dockerfile test matches generated-requirements approach
+
+ tests/core/test_bootstrap_osint_isolation.py | 2 --
+ tests/core/test_docker_packaging.py          | 5 +++--
+
+Conclusion: the pytest fixture used tmp_path (OS-independent) and the whole Python test tree was deleted in a4b2688c; the observed \\tmp\\pytest-of-bryan dirs came from a Windows-style TMPDIR/basetemp in the external pytest invocation, not from tracked source. Existing dirs were deleted by todo 32; a fresh Go test run creates none.

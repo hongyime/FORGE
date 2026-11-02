@@ -1,0 +1,24 @@
+=== npm run check:i18n ===
+[OK] en.json ΓÇö ∞¥╝∞╣ÿ
+[OK] zh.json ΓÇö ∞¥╝∞╣ÿ
+[OK] es.json ΓÇö ∞¥╝∞╣ÿ
+[OK] ja.json ΓÇö ∞¥╝∞╣ÿ
+exit=0
+=== i18n key diff vs HEAD (per locale) ===
+en removed 420 added 0 unintended 0
+ko removed 420 added 0 unintended 0
+zh removed 420 added 0 unintended 0
+es removed 420 added 0 unintended 0
+ja removed 420 added 0 unintended 0
+RESULT: PASS
+=== npm run check ===
+Found 117 warnings.
+Found 520 infos.
+exit=0
+=== npm run test ===
+Test Files  7 passed (7)
+Tests  29 passed (29)
+Duration  14.91s (environment 93%, transform 3%, import 3%, tests 1%, worker 1%)
+exit=0
+=== npm run build:static ===
+exit=0

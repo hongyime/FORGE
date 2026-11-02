@@ -1,0 +1,30 @@
+# todo 20 — cloud account discovery QA
+date: 2026-11-01T07:47:03Z
+
+## go test ./server/ -run TestCloudDiscovery -count=1 -v
+=== RUN   TestCloudDiscoveryAddsConfirmedAccount
+2026/11/01 15:47:06 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:47:06 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:47:06 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestCloudDiscoveryAddsConfirmedAccount (0.65s)
+=== RUN   TestCloudDiscoveryIgnoresUnconfirmed
+2026/11/01 15:47:06 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:47:07 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:47:07 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestCloudDiscoveryIgnoresUnconfirmed (0.49s)
+=== RUN   TestCloudDiscoveryMaskedHintsOnly
+2026/11/01 15:47:07 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:47:07 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:47:07 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    cloud_discovery_test.go:140: confirmed account enqueued with masked-hint-only evidence
+--- PASS: TestCloudDiscoveryMaskedHintsOnly (0.63s)
+PASS
+ok  	forge/server	1.917s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4b ./cmd/forge
+exit_code=0

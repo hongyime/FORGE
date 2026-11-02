@@ -1,0 +1,14 @@
+$ npm run check:i18n
+
+> forge-web@2.2.0 check:i18n
+> ts-node -P tsconfig.scripts.json src/scripts/check-i18n-keys.ts
+
+────────────────────────────────────────────────────────────────
+i18n key check (baseline: en.json, 2630 keys)
+used in src: 2152 keys, 105 dynamic (skipped)
+────────────────────────────────────────────────────────────────
+[OK] every statically used key exists in en.json
+[INFO] 478 catalog key(s) have no static call: agentEditor.taskTimeout.desc, agentEditor.triggers.desc, agentEditor.triggers.toolSelectHint, agentEditor.wrapup.desc, approval.action.allow, approval.action.ask, approval.action.deny, approval.context.assistant, approval.context.text, approval.context.tool_result, approval.context.tool_use, approval.context.user, approval.conversationRef, approval.execution.awaiting_result, approval.execution.failed, approval.execution.not_executed, approval.execution.succeeded, approval.execution.unknown, approval.status.allowed, approval.status.denied …
+────────────────────────────────────────────────────────────────
+i18n keys match.
+EXIT=0

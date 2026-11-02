@@ -1,0 +1,31 @@
+# todo 6 — url-kind typed goals QA
+date: 2026-11-01T06:38:53Z
+
+## go test ./server/ -run TestTypedURL -count=1 -v
+=== RUN   TestTypedURLGoalRunsWebDiscovery
+2026/11/01 14:38:55 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:38:55 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:38:55 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_url_test.go:150: url recon=[recon web fingerprint http://127.0.0.1:33861 completed] enumerate=[enumerate ffuf-content-discovery completed steps=1 enumerate http-wellknown-harvest completed steps=1] endpoints=map[http://127.0.0.1:33861:true http://127.0.0.1:33861/admin:true] llm_calls=0
+--- PASS: TestTypedURLGoalRunsWebDiscovery (0.45s)
+=== RUN   TestTypedURLGoalMissingPackBlocks
+2026/11/01 14:38:55 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:38:56 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:38:56 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_url_test.go:183: url blocked reason="web-discovery-recipes pack missing" status=blocked llm_calls=0
+--- PASS: TestTypedURLGoalMissingPackBlocks (0.31s)
+PASS
+ok  	forge/server	0.833s
+
+exit_code=0
+
+## go test ./server/ -run TestTyped -count=1 (regression)
+ok  	forge/server	15.057s
+
+exit_code=0
+
+## gofmt -l server/typed_url.go server/typed_url_test.go server/typed_goal.go
+exit_code=0
+
+## go build -o /tmp/forge-url ./cmd/forge
+exit_code=0

@@ -1,0 +1,35 @@
+# todo 18 — NVD/KEV/EPSS ingestion QA
+date: 2026-11-01T07:43:10Z
+
+## go test ./server/ ./server/feedsources/ -run TestRediscovery|TestThreatIntel|TestUrlscan|TestFeedClass|TestNVD|TestFeedsource -count=1
+ok  	forge/server	2.689s
+ok  	forge/server/feedsources	0.038s
+
+exit_code=0
+
+## go test ./server/feedsources/ -count=1 -v
+=== RUN   TestNVDFetchPaginatesAllPages
+    nvd_test.go:96: all pages=5 capped=4 page_starts=map[0:2 2:2 4:1]
+--- PASS: TestNVDFetchPaginatesAllPages (0.00s)
+=== RUN   TestFeedsourceTimeoutCancelsCleanly
+    nvd_test.go:130: cancel returned err=context canceled in 30.534127ms
+--- PASS: TestFeedsourceTimeoutCancelsCleanly (0.03s)
+=== RUN   TestFeedsourceRateLimitBackoff
+    nvd_test.go:172: calls=3 sleeps=[1ms 100ms 200ms]
+--- PASS: TestFeedsourceRateLimitBackoff (0.00s)
+PASS
+ok  	forge/server/feedsources	0.038s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4a ./cmd/forge
+exit_code=0
+
+## Scheduling fix (follow-up)
+
+Previously: `ingestFeedsource` (NVD/KEV/EPSS) and `FORGE_NVD_MAX_PAGES` were only referenced by tests; nothing in the running server ever called them.
+
+Now: `server/feed_sources.go` runs a campaign-gated `feedSourcesLoop` (interval `FORGE_DISCOVERY_SOURCES_INTERVAL_MINUTES`, default 1440, min 60) started beside the feed/rediscovery loops in `server/server.go`. Each pass calls NVD, KEV, EPSS, RSS, urlscan and nuclei templates in order, each isolated so one failure does not stop the others. URLs come from `FORGE_NVD_URL`/`FORGE_KEV_URL`/`FORGE_EPSS_URL` (public defaults), and `FORGE_NVD_MAX_PAGES` (default 5) is now a real `CampaignConfig` value wired into `feedsources.Client.MaxPages`; EPSS also handles the gzip daily file. `TestFeedSourcesLoopRunsAllSourcesWhenEnabled` proves each runner is invoked once and a middle-source error does not block the rest; `TestFeedSourcesLoopSkipsWhenCampaignDisabled` proves zero calls with the campaign off.

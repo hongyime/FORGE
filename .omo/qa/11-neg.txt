@@ -1,0 +1,8 @@
+=== no-TLS / closed port -> rejected pivot, no crash ===
+=== RUN   TestProbeTLSUnavailableRecordsRejectedPivot
+--- PASS: TestProbeTLSUnavailableRecordsRejectedPivot (0.33s)
+=== RUN   TestProbeTLSNonTLSPortDoesNotPanic
+--- PASS: TestProbeTLSNonTLSPortDoesNotPanic (0.35s)
+PASS
+ok  	forge/enrich	0.899s
+

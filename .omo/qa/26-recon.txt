@@ -1,0 +1,14 @@
+=== RUN   TestTypedReconIPRunsPTRThroughRecipe
+2026/10/31 12:21:08 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 12:21:08 [mcp] browser MCP recording proxy setting removed
+2026/10/31 12:21:08 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_recon_test.go:127: ip recon evidence=[recon ip-recon step 1/1 ptr_correlate ok] facts=1 subdomain_assets=1 llm_calls=0
+--- PASS: TestTypedReconIPRunsPTRThroughRecipe (0.44s)
+=== RUN   TestTypedReconDomainRunsDNSAndConnectors
+2026/10/31 12:21:08 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 12:21:09 [mcp] browser MCP recording proxy setting removed
+2026/10/31 12:21:09 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_recon_test.go:228: domain recon evidence=[recon domain-recon step 1/4 bash ok recon domain-recon step 2/4 connector_crtsh ok recon domain-recon step 3/4 connector_wayback ok recon domain-recon step 4/4 connector_urlscan skipped] facts=4 subdomains=7 endpoints=2 llm_calls=0 crt_hits=1 wayback_hits=1
+--- PASS: TestTypedReconDomainRunsDNSAndConnectors (0.56s)
+PASS
+ok  	forge/server	1.107s

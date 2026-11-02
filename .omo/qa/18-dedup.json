@@ -1,0 +1,13 @@
+{
+  "todo": 18,
+  "name": "profile dedup by canonical fingerprint (happy path)",
+  "command": "FORGE_PG_DSN=postgres://forge:<redacted>@127.0.0.1:55432/forge_live?sslmode=disable go test ./server -run TestProfileDedupConflict -count=1 -v",
+  "exit_code": 0,
+  "assertion": "a second profile with the same normalized fingerprint is refused with HTTP 409 naming the existing profile",
+  "output": [
+    "profile_dedup_test.go:73: duplicate save: status=409 body={\"error\":\"LLM profile already exists: dedup-http-a-1793416050766718799\"}",
+    "--- PASS: TestProfileDedupConflict (2.02s)",
+    "PASS",
+    "ok  \tforge/server\t2.130s"
+  ]
+}

@@ -1,0 +1,12 @@
+# todo 43 research QA
+deliverable: .omo/qa/forge-autonomous-hunt/43-research.md (tracked: docs/research/availability-policy.md)
+date: 2026-11-01T09:07:17Z
+
+DECISION: keep the gap (no availability checks built in this wave).
+
+Bounded checks considered (not built):
+18:1. **Latency/time-out probe.** N=3 sequential `GET`/`HEAD` requests with a short
+22:2. **Quota-accounting probe.** One authenticated request that reads rate-limit
+25:3. **Feature-level degradation check.** A single request to a documented
+
+Future gate: allow_availability_probes (default false) + FORGE_ALLOW_AVAILABILITY_PROBES=1, typed refusal when off; amplification/concurrency/payload floods excluded forever.

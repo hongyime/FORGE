@@ -1,0 +1,13 @@
+﻿{
+    "base_url":  "https://api.deepseek.com",
+    "configured":  true,
+    "context_window_k":  0,
+    "key_set":  true,
+    "model":  "deepseek-chat",
+    "provider":  "openai",
+    "proxy":  "",
+    "rate_per_minute":  0,
+    "rate_per_second":  0,
+    "reasoning_effort":  "",
+    "thinking_type":  ""
+}

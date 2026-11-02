@@ -1,0 +1,258 @@
+{
+  "task_id": "65",
+  "nodes": [
+    {
+      "id": "account:alice",
+      "type": "account",
+      "value": "alice",
+      "canonical": "alice",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:59:32Z",
+      "attrs": {
+        "evidence_path": "scans/login.txt"
+      },
+      "source": "evidence"
+    },
+    {
+      "id": "asn:AS64500",
+      "type": "asn",
+      "value": "AS64500",
+      "canonical": "AS64500",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "attrs": {
+        "country": "US",
+        "ip": "203.0.113.10"
+      },
+      "source": "rdap"
+    },
+    {
+      "id": "domain:app.example.com",
+      "type": "domain",
+      "value": "app.example.com",
+      "canonical": "app.example.com",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "source": "asset"
+    },
+    {
+      "id": "domain:example.com",
+      "type": "domain",
+      "value": "Example.COM",
+      "canonical": "example.com",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "source": "asset"
+    },
+    {
+      "id": "email:Bob.Smith@example.com",
+      "type": "email",
+      "value": "Bob.Smith@example.com",
+      "canonical": "Bob.Smith@example.com",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:59:32Z",
+      "attrs": {
+        "evidence_path": "scans/login.txt"
+      },
+      "source": "evidence"
+    },
+    {
+      "id": "hash:e01b6eaa7e2f8991e5b31c59567fd82be0e9956d79212c75fb183aae0bc2d064",
+      "type": "hash",
+      "value": "e01b6eaa7e2f8991e5b31c59567fd82be0e9956d79212c75fb183aae0bc2d064",
+      "canonical": "e01b6eaa7e2f8991e5b31c59567fd82be0e9956d79212c75fb183aae0bc2d064",
+      "first_seen": "2026-10-27T06:56:18Z",
+      "last_seen": "2026-10-27T06:56:18Z",
+      "source": "evidence"
+    },
+    {
+      "id": "ip:203.0.113.10",
+      "type": "ip",
+      "value": "203.0.113.10",
+      "canonical": "203.0.113.10",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "source": "asset"
+    },
+    {
+      "id": "org:EXAMPLE-NET",
+      "type": "org",
+      "value": "EXAMPLE-NET",
+      "canonical": "EXAMPLE-NET",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "attrs": {
+        "ip": "203.0.113.10"
+      },
+      "source": "rdap"
+    },
+    {
+      "id": "task:65",
+      "type": "task",
+      "value": "65",
+      "canonical": "65",
+      "first_seen": "2026-10-27T06:56:18Z",
+      "last_seen": "2026-10-27T06:59:32Z",
+      "source": "task"
+    },
+    {
+      "id": "tls_cert:aaaa",
+      "type": "tls_cert",
+      "value": "aaaa",
+      "canonical": "aaaa",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "attrs": {
+        "host": "example.com",
+        "issuer_cn": "R3",
+        "subject_cn": "example.com"
+      },
+      "source": "tls"
+    },
+    {
+      "id": "url:https://app.example.com/login",
+      "type": "url",
+      "value": "https://app.example.com/login",
+      "canonical": "https://app.example.com/login",
+      "first_seen": "2026-10-27T06:58:39Z",
+      "last_seen": "2026-10-27T06:58:39Z",
+      "source": "asset"
+    }
+  ],
+  "edges": [
+    {
+      "source": "account:alice",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.6,
+      "evidence": {
+        "file_path": "scans/login.txt"
+      }
+    },
+    {
+      "source": "asn:AS64500",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.6,
+      "evidence": {
+        "file_path": "203.0.113.10"
+      }
+    },
+    {
+      "source": "domain:example.com",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.7,
+      "evidence": {
+        "asset_id": 349
+      }
+    },
+    {
+      "source": "domain:example.com",
+      "target": "ip:203.0.113.10",
+      "relation": "resolves_to",
+      "confidence": 0.9,
+      "evidence": {
+        "asset_id": 349
+      }
+    },
+    {
+      "source": "email:Bob.Smith@example.com",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.6,
+      "evidence": {
+        "file_path": "scans/login.txt"
+      }
+    },
+    {
+      "source": "hash:e01b6eaa7e2f8991e5b31c59567fd82be0e9956d79212c75fb183aae0bc2d064",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 1,
+      "evidence": {
+        "file_path": "scans/login.txt"
+      }
+    },
+    {
+      "source": "ip:203.0.113.10",
+      "target": "asn:AS64500",
+      "relation": "announced_by",
+      "confidence": 0.8,
+      "evidence": {
+        "file_path": "203.0.113.10"
+      }
+    },
+    {
+      "source": "ip:203.0.113.10",
+      "target": "org:EXAMPLE-NET",
+      "relation": "owned_by",
+      "confidence": 0.8,
+      "evidence": {
+        "file_path": "203.0.113.10"
+      }
+    },
+    {
+      "source": "org:EXAMPLE-NET",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.6,
+      "evidence": {
+        "file_path": "203.0.113.10"
+      }
+    },
+    {
+      "source": "tls_cert:aaaa",
+      "target": "domain:example.com",
+      "relation": "issued_for",
+      "confidence": 0.95,
+      "evidence": {
+        "file_path": "example.com"
+      }
+    },
+    {
+      "source": "tls_cert:aaaa",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.6,
+      "evidence": {
+        "file_path": "example.com"
+      }
+    },
+    {
+      "source": "url:https://app.example.com/login",
+      "target": "domain:app.example.com",
+      "relation": "belongs_to",
+      "confidence": 0.9,
+      "evidence": {
+        "asset_id": 352
+      }
+    },
+    {
+      "source": "url:https://app.example.com/login",
+      "target": "ip:203.0.113.10",
+      "relation": "hosted_on",
+      "confidence": 0.95,
+      "evidence": {
+        "asset_id": 352
+      }
+    },
+    {
+      "source": "url:https://app.example.com/login",
+      "target": "task:65",
+      "relation": "observed_in",
+      "confidence": 0.7,
+      "evidence": {
+        "asset_id": 352
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "type": "domain",
+      "value": "assets.cloudfront.net",
+      "reason": "cdn_or_shared_host"
+    }
+  ],
+  "truncated": false
+}

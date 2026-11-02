@@ -1,0 +1,6 @@
+=== 404 / 429 -> rejected pivot recorded, worker continues ===
+=== RUN   TestRDAPFailureRecordsRejectedPivot
+--- PASS: TestRDAPFailureRecordsRejectedPivot (0.35s)
+PASS
+ok  	forge/enrich	0.550s
+

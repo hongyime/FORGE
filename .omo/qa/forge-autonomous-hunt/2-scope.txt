@@ -1,0 +1,28 @@
+# Todo 2 - scope phase runner evidence (2026-11-01)
+
+$ FORGE_PG_DSN=postgres://forge:forge123@127.0.0.1:55432/forge_work1?sslmode=disable go test ./server/ -run "TestScopePhase" -count=1 -v
+=== RUN   TestScopePhaseGrantsAuthorization
+2026/11/01 14:12:53 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:12:53 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:12:53 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_goal_test.go:315: scope evidence=[roe recorded target-authorization-confirmed] approvals=1 activity_rows=1 llm_calls=0
+--- PASS: TestScopePhaseGrantsAuthorization (0.47s)
+=== RUN   TestScopePhaseKeepsExistingAuthorization
+2026/11/01 14:12:53 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:12:54 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:12:54 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_goal_test.go:357: scope kept existing approval granted_by=operator note="operator ROE note" llm_calls=0
+--- PASS: TestScopePhaseKeepsExistingAuthorization (0.49s)
+PASS
+ok  	forge/server	1.142s
+exit=0
+
+$ go test ./server/ -run "TestTyped|TestScopePhase|TestFreeTextGoal" -count=1
+ok  	forge/server	12.494s
+exit=0
+
+$ go build -o /tmp/forge-w1a ./cmd/forge
+exit=0
+
+$ gofmt -l server/typed_scope.go server/typed_goal.go server/typed_goal_test.go
+exit=0 (empty list above = formatted)

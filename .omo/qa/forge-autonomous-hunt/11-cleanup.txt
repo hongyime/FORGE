@@ -1,0 +1,30 @@
+# todo 11 — remove typed-ladder stubs QA
+date: 2026-11-01T07:12:32Z
+
+## grep -rn "phase reached" server/*.go
+grep_exit_code=1 (1 = no hits)
+
+## gofmt -l server/typed_goal.go server/typed_recon.go server/typed_scope.go server/typed_vuln.go
+exit_code=0
+
+## go build -o /tmp/forge-w2b ./cmd/forge
+exit_code=0
+
+## go test ./server/phase/ ./server/autopilot/ -count=1
+ok  	forge/server/phase	0.002s
+ok  	forge/server/autopilot	0.003s
+
+exit_code=0
+## go test ./server/ ./server/phase/ ./server/autopilot/ -run TestPhaseGate|TestGateConstants|TestTyped|TestCanEnter -count=1
+ok  	forge/server	11.252s
+ok  	forge/server/phase	0.003s [no tests to run]
+ok  	forge/server/autopilot	0.003s [no tests to run]
+
+exit_code=0
+
+## go test ./server/ ./server/phase/ ./server/autopilot/ -count=1 (full regression)
+ok  	forge/server	148.072s
+ok  	forge/server/phase	0.002s
+ok  	forge/server/autopilot	0.003s
+
+exit_code=0

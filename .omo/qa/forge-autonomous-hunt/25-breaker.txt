@@ -1,0 +1,28 @@
+# todo 25 — provider breaker QA
+date: 2026-11-01T07:54:12Z
+
+## go test ./server/ -run TestProviderBreaker|TestRetryAfterExtends|TestBreakerState -count=1 -v
+=== RUN   TestProviderBreakerPausesAfterThree429s
+2026/11/01 15:54:14 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:54:14 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestProviderBreakerPausesAfterThree429s (0.36s)
+=== RUN   TestRetryAfterExtendsCooldown
+2026/11/01 15:54:15 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:54:15 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestRetryAfterExtendsCooldown (0.31s)
+=== RUN   TestBreakerStatePersistsAcrossRestart
+2026/11/01 15:54:15 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:54:15 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:54:15 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:54:15 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestBreakerStatePersistsAcrossRestart (0.64s)
+PASS
+ok  	forge/server	1.432s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w5 ./cmd/forge
+exit_code=0

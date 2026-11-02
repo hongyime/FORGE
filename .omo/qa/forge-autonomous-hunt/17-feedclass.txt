@@ -1,0 +1,36 @@
+# todo 17 — feed-class metadata QA
+date: 2026-11-01T07:41:18Z
+
+## go test ./server/ -run TestThreatIntel|TestUrlscan|TestFeedClass -count=1 -v
+=== RUN   TestThreatIntelNeverPromoted
+2026/11/01 15:41:20 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:41:20 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:41:20 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:41:20 [feed] 1 advisory URL(s) classified threat_intel and not enqueued
+--- PASS: TestThreatIntelNeverPromoted (0.37s)
+=== RUN   TestUrlscanPromotionRequiresAssetLink
+2026/11/01 15:41:20 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:41:20 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:41:20 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestUrlscanPromotionRequiresAssetLink (0.39s)
+=== RUN   TestFeedClassPersistedWithHashedKeys
+2026/11/01 15:41:20 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:41:21 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:41:21 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    feed_class_test.go:153: details_json={"kind": "subdomain", "class": "asset_inventory", "source": "discovery", "status": "enqueued", "provenance": "subdomain", "target_hash": "2188bc1ac90cd88778b8c6f4d065279e4b042338715d173a86c9de445a88616d"}
+--- PASS: TestFeedClassPersistedWithHashedKeys (0.32s)
+PASS
+ok  	forge/server	1.172s
+
+exit_code=0
+
+## go test ./server/ -run TestFeed -count=1 (regression)
+ok  	forge/server	0.935s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4a ./cmd/forge
+exit_code=0

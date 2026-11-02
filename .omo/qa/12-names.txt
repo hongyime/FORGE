@@ -1,0 +1,24 @@
+### agent render sites now routed through useAgentLabels / useAgentNameByKey
+src/app/(main)/system/mcp/page.tsx:412:                        onCheckedChange={() => toggleVisibility(s.id, a.id, agentLabels.name(a))}
+src/app/(main)/system/mcp/page.tsx:414:                      {agentLabels.name(a)}
+src/app/(main)/system/skills/page.tsx:1061:                          {agentNameByKey(k)}
+src/app/(main)/system/skills/page.tsx:1128:                            onCheckedChange={() => toggleVisibility(selectedSkill.name, a.id, agentLabels.name(a))}
+src/app/(main)/system/skills/page.tsx:1130:                          {agentLabels.name(a)}
+src/app/(main)/system/skills/page.tsx:1323:                      {agentLabels.name(a)}
+src/app/(main)/system/tools/page.tsx:207:                  {agentLabels.name(ag)}
+src/app/(main)/system/tools/page.tsx:339:            {agentNameByKey(a)}
+src/app/(main)/system/tools/page.tsx:899:                  {agentLabels.name(a)}
+
+### agent key lookup usage
+src/app/(main)/system/skills/page.tsx:307:  const agentLabels = useAgentLabels();
+src/app/(main)/system/skills/page.tsx:308:  const agentNameByKey = useAgentNameByKey();
+src/app/(main)/system/tools/page.tsx:145:  const agentLabels = useAgentLabels();
+src/app/(main)/system/tools/page.tsx:298:  const agentNameByKey = useAgentNameByKey();
+src/app/(main)/system/tools/page.tsx:543:  const agentLabels = useAgentLabels();
+
+### verification
+$ cd web && npx tsc --noEmit
+(no output, exit 0)
+
+$ cd web && npm run build:static
+(static export completed, exit 0)

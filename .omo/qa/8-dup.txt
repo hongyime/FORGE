@@ -1,0 +1,9 @@
+=== duplicate upsert keeps one row (TestUpsertIOCEntityDedup) ===
+=== RUN   TestUpsertIOCEntityDedup
+--- PASS: TestUpsertIOCEntityDedup (0.26s)
+PASS
+ok  	forge/db	0.359s
+
+=== SQL proof: unique constraint present ===
+CREATE UNIQUE INDEX uq_ioc_entities_task_type_value ON public.ioc_entities USING btree (task_id, type, value)
+

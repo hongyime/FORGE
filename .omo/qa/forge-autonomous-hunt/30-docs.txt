@@ -1,0 +1,70 @@
+# todo 30 — README/cairn docs QA
+date: 2026-11-01T08:14:48Z
+
+## README grep (campaign, egress_gate, 7 phase)
+116:## Seven-phase deterministic ladder
+143:The campaign loops grow the engagement from the operator's target list without
+144:per-target approval, behind one kill switch (`campaignEnabled`, `campaign_enabled` /
+148:  campaign scheduler before creating a task; rejected/over-cap lines stay queued.
+159:- **Admission budget** (`campaignAdmitTarget`, `campaignFanoutSlots`) caps active
+161:  (`campaignTiming`) and a burst pause, with the provider breaker able to override
+163:- **Egress gate** (`egressGateCheck`) runs before campaign admission; see
+166:`killCampaign` flips the durable switch off and records `kind=campaign_kill`; the
+264:NordVPN tunnel path, the `egress_gate` modes (`off`/`warn`/`enforce`), the
+
+## Code symbol checks (each documented claim)
+typedLadderRunner 2
+runTypedRecon 3
+runTypedURLRecon 2
+runTypedEnumerate 3
+runTypedURLEnumerate 2
+runTypedVuln 2
+runTypedURLVuln 2
+runTypedExploit 2
+runTypedPost 4
+runTypedReport 2
+markTypedLadderTerminal 3
+processFeedOnce 2
+feedTick 2
+enqueueDiscoveredTargets 3
+rediscoveryTick 2
+cloudDiscoveryTick 2
+ingestRSS 1
+ingestUrlscan 1
+ingestNucleiTemplates 1
+ingestThreatIntelRecords 2
+feedAssetLinked 2
+megaDomainDecide 2
+campaignAdmitTarget 3
+campaignFanoutSlots 3
+campaignTiming 6
+scheduleCampaignStart 2
+killCampaign 2
+campaignEnabled 13
+shouldSkipRoot 2
+egressGateCheck 3
+
+## Recipe pack directories
+recon-recipes present
+service-enum-recipes present
+web-discovery-recipes present
+nuclei-recipes present
+web-attack-recipes present
+service-attack-recipes present
+persistence-recipes present
+privesc-recipes present
+lateral-recipes-ad present
+credential-recipes present
+exfil-recipes present
+cleanup-recipes present
+
+## docs/cairn-autonomy.md campaign section
+98:## 5. Campaign loop (autonomy surface)
+
+## Verification
+
+- go test ./config/ -run TestCampaignConfigKeys|TestInvalidCampaignConfigs -count=1: ok (exit 0)
+- go test ./config/ ./server/ -run TestCampaignConfig|TestCampaignEnabled|TestInvalidCampaign -count=1: ok (exit 0)
+- go build -o /tmp/forge-w6 ./cmd/forge: exit 0
+- gofmt -l config/ server/: empty
+- Every documented runner/symbol above resolves to a non-test symbol (counts >=1); every recipe pack directory exists.

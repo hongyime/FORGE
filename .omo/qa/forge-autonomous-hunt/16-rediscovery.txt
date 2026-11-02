@@ -1,0 +1,38 @@
+# todo 16 — rediscovery QA
+date: 2026-11-01T07:38:23Z
+
+## go test ./server/ -run TestRediscovery -count=1 -v
+=== RUN   TestRediscoveryEnqueuesNewSubdomains
+2026/11/01 15:38:24 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:38:25 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:38:25 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:38:25 [feed] enqueued 1 discovered target(s) (kind=subdomain cap=25)
+2026/11/01 15:38:25 [rediscovery] scanned rediscover-1793518704839973838.example.com: 2 new host(s)
+    rediscovery_test.go:117: scanned=1 feed=[new.rediscover-1793518704839973838.example.com] cursor=1793518705
+--- PASS: TestRediscoveryEnqueuesNewSubdomains (0.35s)
+=== RUN   TestRediscoverySkipsDeadLetteredRoot
+2026/11/01 15:38:25 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:38:25 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:38:25 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestRediscoverySkipsDeadLetteredRoot (0.31s)
+=== RUN   TestRediscoveryRespectsCooldown
+2026/11/01 15:38:25 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:38:25 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:38:25 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:38:25 [rediscovery] scanned rediscover-cool-1793518705500339856.example.com: 0 new host(s)
+--- PASS: TestRediscoveryRespectsCooldown (0.30s)
+=== RUN   TestRediscoveryStopsWhenCampaignDisabled
+2026/11/01 15:38:25 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:38:26 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:38:26 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestRediscoveryStopsWhenCampaignDisabled (0.29s)
+PASS
+ok  	forge/server	1.313s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4a ./cmd/forge
+exit_code=0

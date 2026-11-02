@@ -1,0 +1,16 @@
+# Runtime invisibility proof (todo 22, branch feat/english-console-deterministic-front)
+# Shipped pack directories: 32
+# An agent with no agent_skill_visibility rows must get no Skill meta-tool
+# and no shipped pack name may leak through any assembled tool.
+
+=== RUN   TestFSListSkillsListsShippedPacksFromDistRuntime
+    skills_list_test.go:73: pack "scopesentry" has no parsable frontmatter (content defect, description empty)
+--- PASS: TestFSListSkillsListsShippedPacksFromDistRuntime (0.01s)
+=== RUN   TestSkillVisibilityTogglePersistsAndCounts
+--- PASS: TestSkillVisibilityTogglePersistsAndCounts (0.34s)
+=== RUN   TestUnassignedShippedSkillsHiddenFromAssembly
+--- PASS: TestUnassignedShippedSkillsHiddenFromAssembly (0.31s)
+PASS
+
+# skill_count / toggle parity is asserted in TestSkillVisibilityTogglePersistsAndCounts
+# 32-pack listing count is asserted in TestFSListSkillsListsShippedPacksFromDistRuntime

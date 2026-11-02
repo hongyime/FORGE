@@ -1,0 +1,36 @@
+=== RUN   TestClassifyTypedGoal
+--- PASS: TestClassifyTypedGoal (0.00s)
+=== RUN   TestTypedGoalPhaseLadderCreatesRowsWithoutLLM
+2026/10/31 01:39:52 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:39:52 [mcp] browser MCP recording proxy setting removed
+2026/10/31 01:39:53 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_goal_test.go:115: task_phases row: phase=scope status=done attempts=1 evidence=[scope]
+    typed_goal_test.go:115: task_phases row: phase=recon status=done attempts=1 evidence=[recon]
+    typed_goal_test.go:115: task_phases row: phase=enumerate status=done attempts=1 evidence=[enumerate]
+    typed_goal_test.go:115: task_phases row: phase=vuln status=done attempts=1 evidence=[vuln]
+    typed_goal_test.go:115: task_phases row: phase=exploit status=done attempts=1 evidence=[exploit]
+    typed_goal_test.go:115: task_phases row: phase=post status=done attempts=1 evidence=[post]
+    typed_goal_test.go:115: task_phases row: phase=report status=done attempts=1 evidence=[report]
+--- PASS: TestTypedGoalPhaseLadderCreatesRowsWithoutLLM (0.58s)
+=== RUN   TestFreeTextGoalKeepsLegacyPathWithoutPhaseRows
+2026/10/31 01:39:53 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:39:53 [mcp] browser MCP recording proxy setting removed
+2026/10/31 01:39:53 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_goal_test.go:150: free-text task_phases rows = 0
+--- PASS: TestFreeTextGoalKeepsLegacyPathWithoutPhaseRows (0.36s)
+=== RUN   TestTypedGoalPhaseResumesAfterRestart
+2026/10/31 01:39:53 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:39:53 [mcp] browser MCP recording proxy setting removed
+2026/10/31 01:39:53 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/10/31 01:39:53 [phase] task 80: autopilot stopped: autopilot: task 80 reached max cycles (1)
+2026/10/31 01:39:53 [rules] loaded 69 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_goal_test.go:217: resumed task_phases row: phase=scope status=done attempts=1
+    typed_goal_test.go:217: resumed task_phases row: phase=recon status=done attempts=1
+    typed_goal_test.go:217: resumed task_phases row: phase=enumerate status=done attempts=1
+    typed_goal_test.go:217: resumed task_phases row: phase=vuln status=done attempts=1
+    typed_goal_test.go:217: resumed task_phases row: phase=exploit status=done attempts=1
+    typed_goal_test.go:217: resumed task_phases row: phase=post status=done attempts=1
+    typed_goal_test.go:217: resumed task_phases row: phase=report status=done attempts=1
+--- PASS: TestTypedGoalPhaseResumesAfterRestart (0.48s)
+PASS
+ok  	forge/server	1.625s

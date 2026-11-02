@@ -1,0 +1,26 @@
+# todo 35 — source audit NO-GO QA
+date: 2026-11-01T08:19:18Z
+
+verdict: NO-GO (see .omo/qa/forge-autonomous-hunt/35-research.md and docs/source-audit.md)
+reason: no pinned scanner versions/checksums, versioned output adapters or hermetic real-binary fixture; wrapping unpinned third-party scanners adds supply-chain surface. No tool/pack/rule registered.
+
+## go test ./server/ -run TestSourceAudit -count=1 -v
+=== RUN   TestSourceAuditMemoRecordsNoGo
+--- PASS: TestSourceAuditMemoRecordsNoGo (0.01s)
+PASS
+ok  	forge/server	0.110s
+
+exit_code=0
+
+## go test ./server/ ./server/feedsources/ ./config/ -run TestFeedSourcesLoop|TestNVDFetch|TestCampaignConfigKeys|TestSourceAudit -count=1
+ok  	forge/server	0.092s
+ok  	forge/server/feedsources	0.006s
+ok  	forge/config	0.004s
+
+exit_code=0
+
+## gofmt -l server/ config/
+exit_code=0
+
+## go build -o /tmp/forge-w7a ./cmd/forge
+exit_code=0

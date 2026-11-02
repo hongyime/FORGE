@@ -1,0 +1,29 @@
+=== RUN   TestFrontierHonorsDependsOn
+=== RUN   TestFrontierHonorsDependsOn/open_prerequisite_blocks
+    exploration_test.go:358: dependent claimable=true, want false
+=== RUN   TestFrontierHonorsDependsOn/running_prerequisite_blocks
+    exploration_test.go:358: dependent claimable=true, want false
+=== RUN   TestFrontierHonorsDependsOn/paused_prerequisite_blocks
+    exploration_test.go:358: dependent claimable=true, want false
+=== RUN   TestFrontierHonorsDependsOn/done_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/blocked_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/exhausted_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/stopped_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/deleted_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/prerequisite_terminal_releases_dependent_then_claims_once
+    exploration_test.go:383: dependent must not be claimable while prerequisite is open
+=== RUN   TestFrontierHonorsDependsOn/unknown_and_empty_dependencies_stay_claimable
+--- FAIL: TestFrontierHonorsDependsOn (0.56s)
+    --- FAIL: TestFrontierHonorsDependsOn/open_prerequisite_blocks (0.04s)
+    --- FAIL: TestFrontierHonorsDependsOn/running_prerequisite_blocks (0.03s)
+    --- FAIL: TestFrontierHonorsDependsOn/paused_prerequisite_blocks (0.03s)
+    --- PASS: TestFrontierHonorsDependsOn/done_prerequisite_releases (0.03s)
+    --- PASS: TestFrontierHonorsDependsOn/blocked_prerequisite_releases (0.03s)
+    --- PASS: TestFrontierHonorsDependsOn/exhausted_prerequisite_releases (0.04s)
+    --- PASS: TestFrontierHonorsDependsOn/stopped_prerequisite_releases (0.03s)
+    --- PASS: TestFrontierHonorsDependsOn/deleted_prerequisite_releases (0.05s)
+    --- FAIL: TestFrontierHonorsDependsOn/prerequisite_terminal_releases_dependent_then_claims_once (0.02s)
+    --- PASS: TestFrontierHonorsDependsOn/unknown_and_empty_dependencies_stay_claimable (0.04s)
+FAIL
+FAIL	forge/db	0.578s
+FAIL

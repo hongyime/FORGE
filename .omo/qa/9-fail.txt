@@ -1,0 +1,10 @@
+canonIP("2001:0db8::1") -> 2001:db8::1 (asserted in TestCanonIP)
+canonDomain("WWW.Example.COM.") -> www.example.com (asserted in TestCanonDomain)
+
+=== RUN   TestCanonDomain
+--- PASS: TestCanonDomain (0.00s)
+=== RUN   TestCanonIP
+--- PASS: TestCanonIP (0.00s)
+PASS
+ok  	forge/server	0.241s
+

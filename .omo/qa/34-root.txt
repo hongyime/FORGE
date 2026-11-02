@@ -1,0 +1,179 @@
+=== BEFORE: root ls ===
+add-cli-i18n.mjs
+agent
+AGENTS.md
+bootstrap.ps1
+bootstrap.sh
+build-cloud.ps1
+build-cloud.sh
+build.ps1
+build.sh
+capabilities
+cmd
+competitive-sources.txt
+competitive-upgrade-report.md
+config
+config.example.json
+CONTRIBUTING.md
+data
+db
+detections
+dev.ps1
+dev.sh
+dist
+docker-compose.bench.yml
+docker-compose.yml
+Dockerfile
+docs
+enrich
+evidence
+extract
+feed
+forge
+forge-throughput-plan.md
+forge_toolkit.egg-info
+go.mod
+go.sum
+guard
+imports
+install.ps1
+install.sh
+INTEGRATION_NOTES.md
+intercept
+internal
+jwt.key
+LICENSE
+llmpool
+llmrec
+logs
+mcphttp
+NOTICE
+notify
+obfuscated
+policy
+__pycache__
+README.md
+references
+report
+reports
+reset-password.ps1
+reset-password.sh
+sbom
+screenshots
+scripts
+SECURITY.md
+server
+sidequestion
+skills
+stack-up.ps1
+stack-up.sh
+STANDARDS.md
+start.bat
+start-cloud.ps1
+start-cloud.sh
+start.ps1
+start.sh
+tests
+tools
+traffic
+update.ps1
+update.sh
+web
+
+=== BEFORE: git status --short ===
+?? competitive-sources.txt
+?? competitive-upgrade-report.md
+?? forge-throughput-plan.md
+
+=== AFTER: root ls ===
+agent
+AGENTS.md
+bootstrap.ps1
+bootstrap.sh
+build-cloud.ps1
+build-cloud.sh
+build.ps1
+build.sh
+capabilities
+cmd
+config
+config.example.json
+CONTRIBUTING.md
+data
+db
+detections
+dev.ps1
+dev.sh
+dist
+docker-compose.bench.yml
+docker-compose.yml
+Dockerfile
+docs
+enrich
+evidence
+extract
+feed
+forge
+forge_toolkit.egg-info
+go.mod
+go.sum
+guard
+imports
+install.ps1
+install.sh
+INTEGRATION_NOTES.md
+intercept
+internal
+jwt.key
+LICENSE
+llmpool
+llmrec
+logs
+mcphttp
+NOTICE
+notify
+obfuscated
+policy
+__pycache__
+README.md
+references
+report
+reports
+reset-password.ps1
+reset-password.sh
+sbom
+screenshots
+scripts
+SECURITY.md
+server
+sidequestion
+skills
+stack-up.ps1
+stack-up.sh
+STANDARDS.md
+start.bat
+start-cloud.ps1
+start-cloud.sh
+start.ps1
+start.sh
+tests
+tools
+traffic
+update.ps1
+update.sh
+web
+
+=== AFTER: git status --short ===
+A  docs/forge-throughput-plan.md
+M  docs/repo-layout.md
+A  docs/research/competitive-sources.txt
+A  docs/research/competitive-upgrade-report.md
+R  add-cli-i18n.mjs -> scripts/add-cli-i18n.mjs
+
+=== AFTER: git diff --cached --stat ===
+ docs/forge-throughput-plan.md                | 128 +++++++++++++++++++++++++++
+ docs/repo-layout.md                          |   2 +-
+ docs/research/competitive-sources.txt        | Bin 0 -> 1756 bytes
+ docs/research/competitive-upgrade-report.md  | 126 ++++++++++++++++++++++++++
+ add-cli-i18n.mjs => scripts/add-cli-i18n.mjs |   0
+ 5 files changed, 255 insertions(+), 1 deletion(-)

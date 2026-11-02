@@ -1,0 +1,14 @@
+{
+  "todo": 20,
+  "commit": "ac3d4aea (feat(cli): verify agy by probe, adapt arkcli, expose kiro-cli in the UI)",
+  "command": "go test ./agent/cli -run Agy -count=1 -v",
+  "result": "PASS",
+  "tests": [
+    {"name": "TestAgyUnprobedStaysNeedsProbe", "result": "PASS", "assertion": "deep=0: present+configured, verified=false, needs_probe=true, only --version invoked, no model turn"},
+    {"name": "TestAgyStatusProbeFlipsVerified", "result": "PASS", "assertion": "deep=1: `agy models` flips verified=true, no model turn, provider gate usable=true"},
+    {"name": "TestAgyLoggedOutIsDefinitiveRefusal", "result": "PASS", "assertion": "logged-out: verified=false, needs_probe=false, remediation=`run: agy`, provider gate refuses"}
+  ],
+  "cache_ttl_seconds": 60,
+  "cache_file": "agent/cli/readiness_cache.go",
+  "autoprovision": "server/provider_autoprovision.go calls cli.CheckUsable per adapter (deep=1), so agy is eligible once the probe verifies it"
+}

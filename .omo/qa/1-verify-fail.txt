@@ -1,0 +1,8 @@
+=== verify with mutated AGENTS.md (expect non-zero) ===
+protected: AGENTS.md changed (expected 3e3bda13f1061ed7f8b8d687376f27c8cb011ab5bfc4c92b0622799acb3c7fca, got a6a63a25df507dfa81c71e4dff74adfa599f5101ab17c02b1c60872952a150cd)
+policy check failed: agent-behaviour files are protected. Owner must update policy/protected-files.sha256 in a reviewed commit.
+
+exit=1
+=== reverted: verify again (expect 0) ===
+
+exit=0

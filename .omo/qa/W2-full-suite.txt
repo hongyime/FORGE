@@ -1,0 +1,46 @@
+ok  	forge/agent	8.858s
+ok  	forge/agent/cli	(cached)
+ok  	forge/agent/creds	(cached)
+ok  	forge/agent/honeypot	(cached)
+ok  	forge/agent/recipes	14.388s
+ok  	forge/agent/rules	0.141s
+ok  	forge/cmd/forge	0.208s
+ok  	forge/config	(cached)
+--- FAIL: TestCompanyScopeAttribution (0.47s)
+    company_scope_test.go:366: in-CIDR ip (insert-time) company_id = 27, want 73
+2026/10/28 02:18:43 [notify] σåÖσàÑµÄ¿ΘÇüΣ║ïΣ╗╢σñ▒Φ┤Ñ finding=1∩╝êµ╝Åµ┤₧Φ«░σ╜òΣ╕ìσÅùσ╜▒σôì∩╝ë: ERROR: new row for relation "notification_events" violates check constraint "notify_test_never" (SQLSTATE 23514)
+FAIL
+FAIL	forge/db	82.606s
+ok  	forge/enrich	4.968s
+ok  	forge/evidence	4.349s
+ok  	forge/guard	0.058s
+ok  	forge/intercept	0.056s
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	(cached)
+ok  	forge/llmrec	0.314s
+ok  	forge/mcphttp	(cached)
+ok  	forge/notify	(cached)
+ok  	forge/report	0.159s
+ok  	forge/server	139.964s
+ok  	forge/server/autopilot	0.041s
+ok  	forge/server/connectors	0.060s
+ok  	forge/server/phase	(cached)
+ok  	forge/sidequestion	(cached)
+ok  	forge/traffic	5.011s
+FAIL
+

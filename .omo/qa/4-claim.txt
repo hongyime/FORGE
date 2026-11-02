@@ -1,0 +1,50 @@
+=== RUN   TestFrontierHonorsDependsOn
+=== RUN   TestFrontierHonorsDependsOn/open_prerequisite_blocks
+=== RUN   TestFrontierHonorsDependsOn/running_prerequisite_blocks
+=== RUN   TestFrontierHonorsDependsOn/paused_prerequisite_blocks
+=== RUN   TestFrontierHonorsDependsOn/done_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/blocked_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/exhausted_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/stopped_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/deleted_prerequisite_releases
+=== RUN   TestFrontierHonorsDependsOn/prerequisite_terminal_releases_dependent_then_claims_once
+=== RUN   TestFrontierHonorsDependsOn/unknown_and_empty_dependencies_stay_claimable
+--- PASS: TestFrontierHonorsDependsOn (0.98s)
+    --- PASS: TestFrontierHonorsDependsOn/open_prerequisite_blocks (0.07s)
+    --- PASS: TestFrontierHonorsDependsOn/running_prerequisite_blocks (0.04s)
+    --- PASS: TestFrontierHonorsDependsOn/paused_prerequisite_blocks (0.05s)
+    --- PASS: TestFrontierHonorsDependsOn/done_prerequisite_releases (0.05s)
+    --- PASS: TestFrontierHonorsDependsOn/blocked_prerequisite_releases (0.04s)
+    --- PASS: TestFrontierHonorsDependsOn/exhausted_prerequisite_releases (0.04s)
+    --- PASS: TestFrontierHonorsDependsOn/stopped_prerequisite_releases (0.05s)
+    --- PASS: TestFrontierHonorsDependsOn/deleted_prerequisite_releases (0.04s)
+    --- PASS: TestFrontierHonorsDependsOn/prerequisite_terminal_releases_dependent_then_claims_once (0.05s)
+    --- PASS: TestFrontierHonorsDependsOn/unknown_and_empty_dependencies_stay_claimable (0.05s)
+=== RUN   TestClaimRealtimeDeliveriesHonorsLeaseAndMode
+--- PASS: TestClaimRealtimeDeliveriesHonorsLeaseAndMode (0.58s)
+=== RUN   TestClaimExpiredLeaseRecovers
+--- PASS: TestClaimExpiredLeaseRecovers (0.55s)
+=== RUN   TestClaimSkipsDisabledChannel
+--- PASS: TestClaimSkipsDisabledChannel (0.63s)
+=== RUN   TestClaimDigestBatchHonorsCallerLimit
+--- PASS: TestClaimDigestBatchHonorsCallerLimit (0.60s)
+=== RUN   TestTargetLeaseClaimIsOnce
+--- PASS: TestTargetLeaseClaimIsOnce (0.56s)
+PASS
+ok  	forge/db	3.961s
+=== RUN   TestDeleteCancellationReturnsRunningIntentToFrontier
+--- PASS: TestDeleteCancellationReturnsRunningIntentToFrontier (0.00s)
+=== RUN   TestSchedulerIntervalClaimsExactlyOnce
+2026/10/31 01:28:32 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:28:33 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestSchedulerIntervalClaimsExactlyOnce (0.28s)
+=== RUN   TestSchedulerFindingClaimsExactlyOnce
+2026/10/31 01:28:33 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:28:33 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestSchedulerFindingClaimsExactlyOnce (0.30s)
+=== RUN   TestAdmissionLosesToForeignOwnerClaim
+2026/10/31 01:28:33 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 01:28:33 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestAdmissionLosesToForeignOwnerClaim (0.27s)
+PASS
+ok  	forge/server	0.925s

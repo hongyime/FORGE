@@ -1,0 +1,18 @@
+=== intercept route dir / tab file (expect False) ===
+web/src/app/(main)/system/intercept exists: False
+intercept-tab.tsx exists: False
+=== nav entries (expect no intercept/asset-intercept) ===
+
+=== ApprovalRecords removed from approval-records.tsx ===
+export function ApprovalDetail({
+=== npm run check ===
+Found 117 warnings.
+Found 520 infos.
+check exit=0
+=== npm run build:static exit ===
+build exit=0
+=== npm run test ===
+Test Files  7 passed (7)
+Tests  29 passed (29)
+Duration  7.60s (environment 91%, transform 4%, import 3%, tests 1%, worker 1%)
+test exit=0

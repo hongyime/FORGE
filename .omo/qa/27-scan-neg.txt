@@ -1,0 +1,10 @@
+=== FAILURE-SIDE QA: scan pacing / no concurrency ===
+--- PASS: TestScanRecipesReconScopeFlagsAndNoise (0.01s)
+    scan_recipes_test.go:242: in-hours delays=[1.564464ms 1.605126ms] maxActive=1 calls=2 max_concurrency=2
+    scan_recipes_test.go:256: off-hours delays=[51.564464ms 51.605126ms] maxActive=1 calls=2 (inter-host throttle added)
+--- PASS: TestScanRecipesRunSequentiallyAndThrottleOffHours (0.01s)
+PASS
+ok  	forge/server	0.105s
+
+assert: off-hours delays >= inter_host_pause_min (50ms)
+assert: maxActive=1 for both scan recipes (no concurrent bursts), max_concurrency=2

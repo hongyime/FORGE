@@ -1,0 +1,23 @@
+=== RUN   TestRunResumesAtPersistedPhase
+--- PASS: TestRunResumesAtPersistedPhase (0.00s)
+=== RUN   TestRunAdvancesWithEvidence
+--- PASS: TestRunAdvancesWithEvidence (0.00s)
+=== RUN   TestRunRetriesThenTripsBreaker
+    autopilot_test.go:172: breaker: runner calls = [scope scope] (no retry storm); events = [phase_failed phase_failed blocked]; blocked detail = "circuit breaker: 2 consecutive failures"
+--- PASS: TestRunRetriesThenTripsBreaker (0.00s)
+=== RUN   TestRunRespectsContextCancellation
+=== RUN   TestRunRespectsContextCancellation/before_first_cycle
+=== RUN   TestRunRespectsContextCancellation/during_a_phase
+--- PASS: TestRunRespectsContextCancellation (0.00s)
+    --- PASS: TestRunRespectsContextCancellation/before_first_cycle (0.00s)
+    --- PASS: TestRunRespectsContextCancellation/during_a_phase (0.00s)
+=== RUN   TestRunEmitsDeterministicEventSequence
+--- PASS: TestRunEmitsDeterministicEventSequence (0.00s)
+=== RUN   TestRunResumesAcrossNewLoop
+--- PASS: TestRunResumesAcrossNewLoop (0.00s)
+=== RUN   TestRunThrottlesOutsideWorkHours
+--- PASS: TestRunThrottlesOutsideWorkHours (0.00s)
+=== RUN   TestRunPausesAfterLoudPhase
+--- PASS: TestRunPausesAfterLoudPhase (0.00s)
+PASS
+ok  	forge/server/autopilot	0.013s

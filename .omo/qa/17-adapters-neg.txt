@@ -1,0 +1,18 @@
+Todo 17 — LLM Providers: discovery-down fallback
+
+Surface: static export of web/out served on 127.0.0.1:8799 with a local
+fixture API. The CLI discovery request was forced to HTTP 500 through
+Playwright route interception; the page was reloaded.
+
+Observed page state after failure:
+- Alert: "CLI discovery unavailable" / "Adapter states are unknown until the next recheck. Model profiles are unaffected."
+- HTTP profile cards still render and stay functional.
+- Every required adapter card renders grayed with data-state="unknown":
+
+  codex=unknown claude=unknown gemini=unknown opencode=unknown pi=unknown
+  agy=unknown copilot=unknown kiro-cli=unknown arkcli=unknown
+
+Screenshot: .omo/qa/17-adapters-neg.png
+Happy-path screenshot: .omo/qa/17-adapters.png (auto_provision skipped:
+profiles_exist (2); codex/claude/gemini ready; opencode/pi needs_setup;
+agy/kiro-cli needs_probe; copilot not_installed; arkcli not_adapted).

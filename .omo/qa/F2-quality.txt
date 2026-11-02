@@ -1,0 +1,25 @@
+F2 code quality
+$ go vet ./...
+vet_exit=0
+$ gofmt -l (tracked Go files)
+internal/norma/llm/openai.go
+internal/norma/tool/shell_session.go
+internal/norma/tool/task.go
+server/reference_skills_test.go
+gofmt_done
+$ npm run check
+
+> forge-web@2.2.0 check
+> biome check
+
+Checked 160 files in 3s. No fixes applied.
+$ tsc
+tsc_exit=0
+
+--- final gate (after 9f426f9f) ---
+$ go vet ./... -> exit 0
+$ gofmt -l $(git ls-files '*.go') -> empty
+$ npm run check -> 0 errors / 0 warnings (Checked 160 files)
+$ npx tsc --noEmit -> exit 0
+$ grep console.log/debugger web/src -> only scripts/extract-i18n.ts (intentional CLI output)
+VERDICT: APPROVE

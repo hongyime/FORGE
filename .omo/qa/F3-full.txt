@@ -1,0 +1,1347 @@
+﻿=== go build ./... ===
+
+build exit=0
+
+=== go vet ./... ===
+
+vet exit=0
+
+=== go test -p 1 ./... ===
+ok  	forge/agent	24.059s
+ok  	forge/agent/cli	7.952s
+ok  	forge/agent/creds	0.231s
+ok  	forge/agent/honeypot	0.068s
+ok  	forge/agent/recipes	0.220s
+ok  	forge/agent/rules	0.139s
+ok  	forge/cmd/forge	0.216s
+ok  	forge/config	0.074s
+--- FAIL: TestCompanyScopeAttribution (0.39s)
+    company_scope_test.go:366: in-CIDR ip (insert-time) company_id = 26, want 58
+--- FAIL: TestPoolProfilesOrder (0.33s)
+    config_test.go:28: ERROR: duplicate key value violates unique constraint "llm_profiles_name_key" (SQLSTATE 23505)
+--- FAIL: TestProfileRetryRoundTrip (0.27s)
+    llmretry_test.go:28: ERROR: duplicate key value violates unique constraint "llm_profiles_name_key" (SQLSTATE 23505)
+--- FAIL: TestProfileRetryClampedOnSave (0.28s)
+    llmretry_test.go:81: ERROR: duplicate key value violates unique constraint "llm_profiles_name_key" (SQLSTATE 23505)
+2026/10/27 15:34:13 [notify] σåÖσàÑµÄ¿ΘÇüΣ║ïΣ╗╢σñ▒Φ┤Ñ finding=1∩╝êµ╝Åµ┤₧Φ«░σ╜òΣ╕ìσÅùσ╜▒σôì∩╝ë: ERROR: new row for relation "notification_events" violates check constraint "notify_test_never" (SQLSTATE 23514)
+FAIL
+FAIL	forge/db	72.159s
+ok  	forge/enrich	2.661s
+ok  	forge/evidence	4.521s
+ok  	forge/guard	0.048s
+ok  	forge/intercept	0.069s
+?   	forge/internal/norma/agentcore	[no test files]
+?   	forge/internal/norma/compaction	[no test files]
+?   	forge/internal/norma/coordinator	[no test files]
+?   	forge/internal/norma/harness	[no test files]
+?   	forge/internal/norma/hook	[no test files]
+?   	forge/internal/norma/llm	[no test files]
+?   	forge/internal/norma/mcp	[no test files]
+?   	forge/internal/norma/memory	[no test files]
+?   	forge/internal/norma/noa	[no test files]
+?   	forge/internal/norma/noaadapter	[no test files]
+?   	forge/internal/norma/permission	[no test files]
+?   	forge/internal/norma/plan	[no test files]
+?   	forge/internal/norma/skill	[no test files]
+?   	forge/internal/norma/subagent	[no test files]
+?   	forge/internal/norma/tool	[no test files]
+?   	forge/internal/norma/transcript	[no test files]
+ok  	forge/llmpool	0.141s
+ok  	forge/llmrec	0.446s
+ok  	forge/mcphttp	0.080s
+ok  	forge/notify	0.547s
+ok  	forge/report	0.143s
+2026/10/27 15:35:09 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:10 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:11 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:12 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:13 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:14 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:15 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:16 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:16 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:17 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:17 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:18 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:18 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:19 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:19 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:20 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:22 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:25 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:25 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:27 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:27 [auth] could not read the password state; skipping first-run initialisation: sql: database is closed
+2026/10/27 15:35:28 [auth] initialised the admin password from environment variable FORGE_ADMIN_PASSWORD (username FORGE)
+2026/10/27 15:35:29 [auth] ignoring FORGE_ADMIN_PASSWORD because it exceeds 72 bytes; initialise at /setup
+2026/10/27 15:35:29 [auth] admin password initialised (client=127.0.0.1:40000)
+2026/10/27 15:35:31 [auth] admin password initialised (client=198.51.100.7:40000)
+2026/10/27 15:35:31 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:31 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:32 [auth] password change rejected: current password mismatch (client=127.0.0.1:40000)
+2026/10/27 15:35:32 [auth] admin password changed; all existing sessions are invalidated (client=127.0.0.1:40000)
+2026/10/27 15:35:33 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:35 [auth] admin password initialised (client=198.51.100.9:40000)
+2026/10/27 15:35:36 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:36 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:36 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:37 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:37 [auth] login failed (client=127.0.0.1:40000)
+2026/10/27 15:35:38 [auth] initialised the admin password from environment variable FORGE_ADMIN_PASSWORD (username FORGE)
+2026/10/27 15:35:38 [auth] ignoring FORGE_ADMIN_PASSWORD because it is shorter than 8 characters; initialise at /setup
+2026/10/27 15:35:38 [auth] admin password initialised (client=127.0.0.1:40000)
+2026/10/27 15:35:39 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:39 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:39 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:35:39 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:35:40 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:35:40 [engine] no LLM provider configured ΓÇö engine idle until set via /api/llm or env
+2026/10/27 15:35:40 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:35:40 [engine] task 77 Θçìτ╜« 1 Σ╕¬µ«ïτòÖ running µäÅσ¢╛Σ╕║ open
+2026/10/27 15:35:42 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:42 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:42 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:35:42 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:35:43 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:35:43 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:35:43 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:35:43 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:35:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:44 [engine] built provider for LLM profile 51 (anthropic / claude-x)
+2026/10/27 15:35:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:49 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:50 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:50 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:35:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:50 [tools] Φ»╗σÅûσ╖Ñσà╖Φí¿σñ▒Φ┤Ñ∩╝îµîëΣ╗úτáüΘ╗ÿΦ«ñµö╛Φíî: sql: database is closed
+2026/10/27 15:35:51 [worker chat] task 143 µäÅσ¢╛ #653 τ╗ôµ¥ƒ: done (σåÖσ¢₧ Σ║ïσ«₧0 Φ╡äΣ║º0 µ╝Åµ┤₧0)
+2026/10/27 15:35:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:56 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:35:57 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:35:57 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:35:57 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:35:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:57 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:35:57 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:35:57 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:35:57 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:35:58 [task] µû░σ╗║Σ╗╗σèí #144 ┬½smoke┬╗ τ¢«µáç: µ╡ïΦ»ò SQLi/XSS
+2026/10/27 15:35:58 [seed] task 144: µ£¬Φâ╜Σ╗Ä "smoke µ╡ïΦ»ò SQLi/XSS" Φºúµ₧Éσç║τ¢«µáç host/IP∩╝îΣ╕ìσê¢σ╗║τ½Öτé╣∩╝êΦ»╖µëïσè¿Θàìτ╜« scope∩╝ë
+2026/10/27 15:35:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:58 [goals] task 144: LLM τ¢«µáçµïåΦºúµùáΣ║ºσç║∩╝îσ¢₧ΘÇÇΣ╕║πÇîσÄƒσºïτ¢«µáçΣ╜£Σ╕║σìòτ¢«µáçπÇì
+2026/10/27 15:35:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:35:59 [planner] task 144 round (edge)
+2026/10/27 15:36:00 [planner] task 144 planner error: anthropic: status 401: {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011CgSMgkbTfk31qcTMQugmF"}
+2026/10/27 15:36:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:00 [corpus-search] index unavailable: open C:\Users\bryan\AppData\Local\Temp\TestCorpusSearchMissingIndexIsSafe1984266989\001\no-such-index\bm25.json: The system cannot find the path specified.
+2026/10/27 15:36:00 [corpus-search] index invalid: empty document or term table
+2026/10/27 15:36:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:01 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:02 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:02 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:02 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:02 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:02 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:02 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:02 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:03 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:03 [engine] LLM reapplied from active profile: anthropic / claude-x
+2026/10/27 15:36:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:03 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:03 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:03 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:03 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:04 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:04 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:04 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:04 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:05 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:05 [engine] LLM reapplied from active profile: anthropic / claude-x
+2026/10/27 15:36:05 [engine] built provider for LLM profile 54 (anthropic / claude-opus-4-8)
+2026/10/27 15:36:05 [engine] LLM reapplied from active profile: anthropic / claude-opus-4-8
+2026/10/27 15:36:05 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:05 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:05 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:05 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:06 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:06 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:06 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:06 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:07 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:09 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:09 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:09 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:09 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:09 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:09 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:10 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:13 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:14 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:14 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:14 [planner] task 145 round (edge)
+2026/10/27 15:36:14 [planner] task 145 planning round done
+2026/10/27 15:36:14 [planner] task 145 round (edge)
+2026/10/27 15:36:14 [rules] task 145 matched web-service-enumeration score=130
+2026/10/27 15:36:14 [rules] task 145 rule web-service-enumeration matched -> intent #657 (no planner LLM call)
+2026/10/27 15:36:14 [planner] task 145 round (edge)
+2026/10/27 15:36:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:15 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:16 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:16 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:16 [planner] task 146 round (edge)
+2026/10/27 15:36:16 [rules] task 146 matched web-service-enumeration score=130
+2026/10/27 15:36:16 [rules] task 146 rule web-service-enumeration matched -> intent #659 (no planner LLM call)
+2026/10/27 15:36:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:16 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:17 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:17 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:17 [planner] task 147 round (edge)
+2026/10/27 15:36:18 [planner] task 147 planning round done
+2026/10/27 15:36:18 [planner] task 147 round (edge)
+2026/10/27 15:36:18 [planner] task 147 planning round done
+2026/10/27 15:36:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [work worker-1 ┬╖ #1] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)∩╝îµ│¿σàÑτ╗¡Φ╖æµîçΣ╗ñ (1/2)
+2026/10/27 15:36:18 [work ] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)∩╝îµ│¿σàÑτ╗¡Φ╖æµîçΣ╗ñ (1/5)
+2026/10/27 15:36:18 [work ] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)∩╝îµ│¿σàÑτ╗¡Φ╖æµîçΣ╗ñ (2/5)
+2026/10/27 15:36:18 [work ] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)∩╝îµ│¿σàÑτ╗¡Φ╖æµîçΣ╗ñ (3/5)
+2026/10/27 15:36:18 [work ] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)∩╝îµ│¿σàÑτ╗¡Φ╖æµîçΣ╗ñ (4/5)
+2026/10/27 15:36:18 [work ] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)∩╝îµ│¿σàÑτ╗¡Φ╖æµîçΣ╗ñ (5/5)
+2026/10/27 15:36:18 [work ] τ⌐║Φ╜¼σ¢₧σÉê(Σ╗àµÇ¥ΦÇâπÇüµùáµ¡úµûçµùáσ╖Ñσà╖)σ╖▓Φ╛╛τ╗¡Φ╖æΣ╕èΘÖÉ 5∩╝îµö╛Φíîµö╢σ£║
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:18 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:19 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:19 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:19 [planner] task 148 round (edge)
+2026/10/27 15:36:19 [rules] task 148 matched web-service-enumeration score=130
+2026/10/27 15:36:19 [rules] task 148 rule web-service-enumeration matched -> intent #662 (no planner LLM call)
+2026/10/27 15:36:19 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:21 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:21 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:21 [planner] task 149 round (edge)
+2026/10/27 15:36:21 [planner] task 149 planning round done
+2026/10/27 15:36:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:32 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:34 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:34 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:34 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:34 [btw] recover: context canceled
+2026/10/27 15:36:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:35 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:35 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:35 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:35 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:37 [task-archive] worker: context canceled
+2026/10/27 15:36:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:38 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:39 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:39 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:39 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:39 [btw] recover: context canceled
+2026/10/27 15:36:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:40 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:40 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:40 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:40 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:43 [task-archive] worker: context canceled
+2026/10/27 15:36:43 [task-archive] worker: context canceled
+2026/10/27 15:36:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:45 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:46 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:47 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:47 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:47 [btw] recover: context canceled
+2026/10/27 15:36:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:47 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:47 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:47 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:47 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:49 [task-archive] worker: context canceled
+2026/10/27 15:36:49 [task-archive] worker: sql: database is closed
+--- FAIL: TestFindingTrafficArchiveV3RoundTripAndRetry (4.71s)
+    finding_traffic_test.go:291: archive retained hot finding
+2026/10/27 15:36:50 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:50 [task-archive] worker: archive job 17 (archiving): open C:\Users\bryan\AppData\Local\Temp\TestCredsDiscoverDisabledRefuses3984627606\001\evidence\blobs\e3\e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.bin: The system cannot find the path specified.
+2026/10/27 15:36:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:51 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:51 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:51 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:51 [btw] recover: context canceled
+2026/10/27 15:36:51 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:52 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:52 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:52 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:53 [task-archive] worker: context canceled
+2026/10/27 15:36:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:53 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:54 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:55 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:55 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:55 [btw] recover: context canceled
+2026/10/27 15:36:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:55 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:36:55 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:36:55 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:36:55 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:36:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:58 [task-archive] worker: context canceled
+2026/10/27 15:36:58 [task-archive] worker: context canceled
+2026/10/27 15:36:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:58 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:36:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:36:59 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:36:59 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:36:59 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:36:59 [btw] recover: context canceled
+2026/10/27 15:37:00 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:00 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:00 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:00 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:37:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:02 [task-archive] worker: context canceled
+2026/10/27 15:37:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:04 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:05 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:05 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:05 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:05 [btw] recover: context canceled
+2026/10/27 15:37:05 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:05 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:05 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:05 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:37:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:07 [task-archive] worker: context canceled
+2026/10/27 15:37:07 [task-archive] worker: context canceled
+2026/10/27 15:37:08 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:09 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:09 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:09 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:09 [btw] recover: context canceled
+2026/10/27 15:37:09 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:09 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:10 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:10 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:37:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:12 [task-archive] worker: context canceled
+2026/10/27 15:37:12 [task-archive] worker: context canceled
+2026/10/27 15:37:13 [mcp] browser MCP capture proxy attached: http://127.0.0.1:0 (CA C:\Users\bryan\AppData\Local\Temp\TestFindingWorkflowReporterBindsBeforeWritingReport2109666815\001\traffic\_ca\mitmproxy-ca-cert.pem)
+2026/10/27 15:37:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:13 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:14 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:16 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:17 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:18 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:19 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:20 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:22 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:22 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:23 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:24 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:24 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:24 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:24 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:24 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:24 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:24 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:37:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:28 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:29 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:29 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:29 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:29 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:30 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:30 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:30 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:37:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:32 [engine] built provider for LLM profile 55 (anthropic / claude-opus-4-8)
+2026/10/27 15:37:32 [engine] LLM reapplied from active profile: anthropic / claude-opus-4-8
+2026/10/27 15:37:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:32 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:33 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:34 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:34 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:34 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:34 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:34 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:34 [manager] reloaded 71 task(s) from PG
+2026/10/27 15:37:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:39 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:39 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:39 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:40 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:40 [seed] task 169: τ¢«µáçτ½Öτé╣ https://seed-169.example.test
+2026/10/27 15:37:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:40 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:41 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:42 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:43 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:43 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:43 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:44 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:44 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:44 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:44 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:37:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:48 [mcp] t-itest µ╖╗σèáσÉÄσ╖Ñσà╖σÅæτÄ░σñ▒Φ┤Ñ: exec: "x": executable file not found in %PATH%
+2026/10/27 15:37:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:48 [notify] µ▒çµÇ╗µë╣µ¼íΣ╕¡Φ╖│Φ┐çµùáµ│òΦºúµ₧ÉτÜäσ┐½τàº delivery=1: The event snapshot for delivery item #1 is empty
+2026/10/27 15:37:48 [notify] µ▒çµÇ╗µë╣µ¼íΣ╕¡Φ╖│Φ┐çµùáµ│òΦºúµ₧ÉτÜäσ┐½τàº delivery=2: The event snapshot for delivery item #2 is empty
+2026/10/27 15:37:48 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:50 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:51 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:51 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:51 [btw] recover: context canceled
+2026/10/27 15:37:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:52 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:52 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:52 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:52 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:37:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:57 [task-archive] worker: context canceled
+2026/10/27 15:37:57 [task-archive] worker: context canceled
+2026/10/27 15:37:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:58 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:37:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:58 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:37:58 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:37:58 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:37:58 [btw] recover: context canceled
+2026/10/27 15:37:59 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:37:59 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:37:59 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:37:59 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:37:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:37:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:00 [task-archive] worker: context canceled
+2026/10/27 15:38:00 [task-archive] worker: context canceled
+2026/10/27 15:38:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:00 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:01 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:02 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:02 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:02 [btw] recover: context canceled
+2026/10/27 15:38:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:02 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:03 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:03 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:03 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:04 [task-archive] worker: context canceled
+2026/10/27 15:38:05 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:06 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:07 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:07 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:07 [btw] recover: context canceled
+2026/10/27 15:38:07 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:07 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:07 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:07 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:08 [task-archive] worker: context canceled
+2026/10/27 15:38:08 [task-archive] worker: context canceled
+2026/10/27 15:38:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:08 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:09 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:09 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:09 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:09 [btw] recover: context canceled
+2026/10/27 15:38:10 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:10 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:10 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:10 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:11 [task-archive] worker: context canceled
+2026/10/27 15:38:11 [task-archive] worker: context canceled
+2026/10/27 15:38:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:12 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:13 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:13 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:13 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:13 [btw] recover: context canceled
+2026/10/27 15:38:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:14 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:14 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:14 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:14 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:16 [task-archive] worker: context canceled
+2026/10/27 15:38:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:16 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:18 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:18 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:18 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:18 [btw] recover: context canceled
+2026/10/27 15:38:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:18 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:18 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:18 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:19 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:20 [task-archive] worker: context canceled
+2026/10/27 15:38:20 [task-archive] worker: context canceled
+2026/10/27 15:38:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:21 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:22 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:22 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:22 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:22 [btw] recover: context canceled
+2026/10/27 15:38:23 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:23 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:23 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:23 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:27 [task-archive] worker: context canceled
+2026/10/27 15:38:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:28 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:29 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:29 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:29 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:29 [btw] recover: context canceled
+2026/10/27 15:38:30 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:30 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:30 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:30 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:30 [task-archive] worker: context canceled
+2026/10/27 15:38:31 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:31 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:31 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:31 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:31 [btw] recover: context canceled
+2026/10/27 15:38:32 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:32 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:32 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:32 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:32 [task-archive] worker: context canceled
+2026/10/27 15:38:33 [notify] µèòΘÇÆσñ▒Φ┤Ñ channel=42 kind=dingtalk µ░╕Σ╣àσñ▒Φ┤Ñ=0 ΘçìΦ»òΦÇùσ░╜=1 σ╛àΘçìΦ»ò=0: ∞Üö∞▓¡∞ùÉ ∞ïñφî¿φûê∞è╡δïêδïñ: Post 127.0.0.1:1: dial tcp 127.0.0.1:1: connectex: No connection could be made because the target machine actively refused it.
+2026/10/27 15:38:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:33 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:33 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:34 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:34 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:34 [btw] recover: context canceled
+2026/10/27 15:38:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:34 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:34 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:34 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:34 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:35 [task-archive] worker: context canceled
+2026/10/27 15:38:35 [task-archive] worker: context canceled
+2026/10/27 15:38:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:35 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:35 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:36 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:36 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:36 [btw] recover: context canceled
+2026/10/27 15:38:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:36 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:36 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:36 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:36 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:37 [task-archive] worker: context canceled
+2026/10/27 15:38:37 [task-archive] worker: context canceled
+2026/10/27 15:38:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:37 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:37 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:38 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:38 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:38 [btw] recover: context canceled
+2026/10/27 15:38:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:38 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:38 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:38 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:38 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:39 [task-archive] worker: context canceled
+2026/10/27 15:38:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:39 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:40 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:40 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:40 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:40 [btw] recover: context canceled
+2026/10/27 15:38:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:40 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:41 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:41 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:41 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:43 [task-archive] worker: context canceled
+2026/10/27 15:38:43 [task-archive] worker: context canceled
+2026/10/27 15:38:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:52 [task-archive] worker: sql: database is closed
+--- FAIL: TestNotifyDigestSegmentsAndDefersRemainder (13.66s)
+    notify_api_test.go:837: τ¼¼ 1 Φ╜«µ▓íµ£ëΣ╗╗Σ╜òΦ┐¢σ▒ò∩╝îσë⌐Σ╜Ö 46 µ¥íΣ╝Üµ░╕Σ╣àσìíΣ╜Å
+2026/10/27 15:38:53 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:54 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:54 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:38:54 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:54 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:38:55 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:38:55 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:38:55 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:38:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:57 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:58 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:38:58 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:38:58 [planner] task 199 round (edge)
+2026/10/27 15:38:59 [rules] task 199 matched fixture-skill-rule score=130
+2026/10/27 15:38:59 [recipe] task 199: fixture-handoff score=60
+2026/10/27 15:38:59 [recipe] task 199 rule fixture-skill-rule recipe fixture-handoff handoff -> intent #827 (LLM allowed from here)
+2026/10/27 15:38:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:59 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:38:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:38:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:00 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:00 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:00 [planner] task 200 round (edge)
+2026/10/27 15:39:01 [rules] task 200 matched fixture-skill-rule score=130
+2026/10/27 15:39:01 [recipe] task 200: fixture-two-step score=70
+2026/10/27 15:39:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:01 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:03 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:03 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:03 [planner] task 201 round (edge)
+2026/10/27 15:39:03 [rules] task 201 matched fixture-skill-rule score=130
+2026/10/27 15:39:03 [recipe] task 201: fixture-two-step score=70
+2026/10/27 15:39:03 [recipe] task 201 skill fixture-recipes recipe fixture-two-step aborted: fixture step failure
+2026/10/27 15:39:03 [planner] task 201 round (edge)
+2026/10/27 15:39:03 [rules] task 201 matched fixture-skill-rule score=130
+2026/10/27 15:39:03 [recipe] task 201: fixture-two-step score=70
+2026/10/27 15:39:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:07 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:11 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:11 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:14 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:16 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:16 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:19 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:22 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:22 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:23 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:26 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:26 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:32 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:33 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:33 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:34 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:36 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:36 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:36 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:38 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:38 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:40 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:41 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:42 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:42 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:42 [manager] reloaded 73 task(s) from PG
+2026/10/27 15:39:42 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:43 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:44 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:45 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:46 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:47 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:48 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:49 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:50 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:51 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:51 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:52 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:53 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:53 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:53 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:53 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:54 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:54 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:54 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:55 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:55 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:55 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:56 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:56 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:56 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:57 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:57 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:57 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:57 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:58 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:59 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:39:59 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:39:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:39:59 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:39:59 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:00 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:00 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:00 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:00 [task] #215 resumed
+2026/10/27 15:40:00 [task] #215 paused
+2026/10/27 15:40:01 [task] #215 resumed
+2026/10/27 15:40:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:01 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:01 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:02 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:03 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:04 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:04 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:04 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:05 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:06 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:06 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:07 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:08 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:09 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:10 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:10 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:10 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:11 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:11 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:12 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:13 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:13 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:13 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:14 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:14 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:15 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:16 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:16 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:17 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:17 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:17 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:18 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:19 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:19 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:20 [engine] build provider for LLM profile 57 failed: llm: proxy "invalid-proxy-without-scheme" missing scheme (use http://, https:// or socks5://)
+2026/10/27 15:40:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:20 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:20 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:21 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:22 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:22 [engine] built provider for LLM profile 59 (openai / chain-model)
+2026/10/27 15:40:22 [engine] built provider for LLM profile 58 (openai / bound-model)
+2026/10/27 15:40:22 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:23 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:23 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:24 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:24 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:24 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:25 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:25 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:25 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:25 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:26 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:26 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:26 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:26 [task] #227 paused
+2026/10/27 15:40:26 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:27 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:27 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:27 [task] #228 paused
+2026/10/27 15:40:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:27 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:27 [task-archive] Φ╖│Φ┐çτ¼ªσÅ╖Θô╛µÄÑ∩╝êσ╜ÆµíúΣ╕ìµö»µîü∩╝îΣ╕ìσ╜▒σôìσà╢σ«âµûçΣ╗╢∩╝ë∩╝ÜC:\Users\bryan\AppData\Local\Temp\TestTaskArchivePackageSkipsSymlink2837789217\001\payload\link.txt
+2026/10/27 15:40:27 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:28 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:28 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:28 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:28 [btw] recover: context canceled
+2026/10/27 15:40:28 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:28 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:28 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:28 [manager] reloaded 74 task(s) from PG
+2026/10/27 15:40:28 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:29 [task-archive] worker: context canceled
+2026/10/27 15:40:29 [task-archive] worker: context canceled
+2026/10/27 15:40:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:29 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:29 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:30 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:30 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:30 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:30 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:30 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:30 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:30 [manager] reloaded 74 task(s) from PG
+2026/10/27 15:40:30 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:31 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:31 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:31 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:31 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:31 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:31 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:31 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:31 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:31 [manager] reloaded 74 task(s) from PG
+2026/10/27 15:40:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:32 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:32 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:32 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:32 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:32 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:32 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:32 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:33 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:33 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:33 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:33 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:33 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:33 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (1/2): openai: status 429: rate limit exceeded
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (2/2): openai: status 429: rate limit exceeded
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (1/2): openai: status 500: internal server error
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (2/2): openai: status 500: internal server error
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (1/2): dial tcp: network is unreachable
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (2/2): dial tcp: network is unreachable
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (1/2): anthropic: overloaded_error
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (2/2): anthropic: overloaded_error
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (1/2): dial tcp: connection reset by peer
+2026/10/27 15:40:33 [task-llm] task 7 µÅÉΣ║ñσëìµ╡üσñ▒Φ┤Ñ,0s σÉÄσÉî provider ΘçìΦ»ò (2/2): dial tcp: connection reset by peer
+2026/10/27 15:40:33 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:33 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:33 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:33 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:34 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:34 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:34 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:34 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:34 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:34 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:34 [manager] reloaded 75 task(s) from PG
+2026/10/27 15:40:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:34 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:35 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:35 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:35 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:35 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:35 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:36 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:36 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:36 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:36 [manager] reloaded 75 task(s) from PG
+2026/10/27 15:40:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:36 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:37 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:37 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:37 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:37 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:37 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:37 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:37 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:37 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:37 [manager] reloaded 75 task(s) from PG
+2026/10/27 15:40:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:38 [pg] database configuration source: environment variable FORGE_PG_DSN
+2026/10/27 15:40:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:38 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:38 [mcp] browser MCP capture proxy configuration removed
+2026/10/27 15:40:38 [auth] wrote new JWT key to jwt.key
+2026/10/27 15:40:38 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:39 [notify] background notification loop disabled via FORGE_NOTIFY_BACKGROUND_DISABLED (test only) ΓÇö vulnerability IM alerts will not be sent
+2026/10/27 15:40:39 [engine] built provider for LLM profile 50 (anthropic / claude-x)
+2026/10/27 15:40:39 [engine] LLM configured from DB: anthropic / claude-x
+2026/10/27 15:40:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:39 [manager] reloaded 75 task(s) from PG
+2026/10/27 15:40:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:39 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:40 [toolusage] insert list_facts: ledger unavailable
+2026/10/27 15:40:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:40 [task-archive] worker: sql: database is closed
+2026/10/27 15:40:40 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:40 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+2026/10/27 15:40:40 [rules] loaded 3 deterministic rules from C:\Users\bryan\artex-runtime\agent\rules
+FAIL
+FAIL	forge/server	336.135s
+ok  	forge/sidequestion	0.305s
+ok  	forge/traffic	6.519s
+FAIL
+
+test exit=1
+
+=== npm run check ===
+Found 117 warnings.
+Found 520 infos.
+check exit=0
+
+=== npm run check:i18n ===
+[OK] en.json ΓÇö ∞¥╝∞╣ÿ
+[OK] zh.json ΓÇö ∞¥╝∞╣ÿ
+[OK] es.json ΓÇö ∞¥╝∞╣ÿ
+[OK] ja.json ΓÇö ∞¥╝∞╣ÿ
+
+=== npm run test ===
+Test Files  7 passed (7)
+Tests  29 passed (29)
+Duration  11.87s (environment 92%, import 4%, transform 3%, tests 1%)
+
+=== npm run build:static ===
+build exit=0
+
+=== bash scripts/verify-protected-files.sh ===
+
+protected exit=0
+
+=== gofmt -l on every file this plan touched (expect empty) ===
+server/ioc_extract.go
+enrich/enrich.go
+enrich/rdap.go
+agent/tools.go
+agent/tools_insert.go
+gofmt exit=0 (empty list above = clean)
+
+=== pre-existing CRLF note: untouched file count flagged by gofmt ===
+gofmt flags 232 files repo-wide; untouched files such as db/db.go are flagged only because the working tree stores CRLF

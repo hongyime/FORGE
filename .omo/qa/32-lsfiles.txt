@@ -1,0 +1,8 @@
+$ git ls-files | grep -E "imports/.+\\.local\\.json|egg-info|^reports/|^nuclei-templates/|^tools/__pycache__/|^logs/"
+exit=1 (1 = no matches)
+
+$ git status --short
+ M .gitignore
+?? competitive-sources.txt
+?? competitive-upgrade-report.md
+?? forge-throughput-plan.md

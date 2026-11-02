@@ -1,0 +1,38 @@
+# todo 7 — report phase runner QA
+date: 2026-11-01T06:47:21Z
+
+## go test ./server/ -run TestTypedReport -count=1 -v (artifact paths + sha256)
+=== RUN   TestTypedReportGeneratesArtifacts
+2026/11/01 14:47:23 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:47:23 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:47:23 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_report_test.go:87: report evidence=[report markdown: /tmp/TestTypedReportGeneratesArtifacts109316025/001/tasks/3153/report.md sha256=8dabe439ca8f98b3a1ffba396d6db0e9fa4f2fb201ffc96efc0ffc8b504d1aae report html: /tmp/TestTypedReportGeneratesArtifacts109316025/001/tasks/3153/report.html sha256=be219a9ec8a45f7a30363c0cddd237a1e4ea3d5ecd1418bad85a67c9e9583256 report findings=2 findings_report=2 llm_calls=0] md=/tmp/TestTypedReportGeneratesArtifacts109316025/001/tasks/3153/report.md html=/tmp/TestTypedReportGeneratesArtifacts109316025/001/tasks/3153/report.html llm_calls=0
+--- PASS: TestTypedReportGeneratesArtifacts (0.37s)
+=== RUN   TestTypedReportZeroFindingsStillProducesReport
+2026/11/01 14:47:23 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:47:24 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:47:24 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_report_test.go:115: report evidence=[report markdown: /tmp/TestTypedReportZeroFindingsStillProducesReport852327990/001/tasks/3154/report.md sha256=edb611ab8d401a0ef719e4bcc21f55cb49a0bc96c67b2e2dc9d8a18e4e0412f5 report html: /tmp/TestTypedReportZeroFindingsStillProducesReport852327990/001/tasks/3154/report.html sha256=6d4ea23989f2ed47c3f8cb7e4e1d532959436d6c4b4215c0ac4d2e00dd520455 report findings=0 findings_report=0 llm_calls=0 report zero findings; generated with a _No findings_ section] md=/tmp/TestTypedReportZeroFindingsStillProducesReport852327990/001/tasks/3154/report.md llm_calls=0
+--- PASS: TestTypedReportZeroFindingsStillProducesReport (0.33s)
+=== RUN   TestTypedReportNoDBFallsBackToEvidenceOnly
+2026/11/01 14:47:24 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:47:24 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:47:24 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_report_test.go:143: report evidence=[report markdown: /tmp/TestTypedReportNoDBFallsBackToEvidenceOnly1626699968/001/tasks/3155/report.md sha256=ac46627afc4720db045affc40bef3fc3396d6cd8b50b86521cacfe159e3c8210 report html: /tmp/TestTypedReportNoDBFallsBackToEvidenceOnly1626699968/001/tasks/3155/report.html sha256=239c7b2d3f5744cb03cd8feeec250a28f7c737d779ff64b5351f2f8c9a63d7a5 report findings=0 findings_report=0 llm_calls=0 report zero findings; generated with a _No findings_ section report generated from the exploration graph (no database findings available) report generated without database; findings come from the exploration graph] llm_calls=0
+--- PASS: TestTypedReportNoDBFallsBackToEvidenceOnly (0.32s)
+PASS
+ok  	forge/server	1.099s
+
+exit_code=0
+
+## go test ./server/ ./report/ -count=1 (regression)
+ok  	forge/server	162.281s
+ok  	forge/report	0.014s
+
+exit_code=0
+
+## gofmt -l server/typed_report.go server/typed_report_test.go server/typed_goal.go
+exit_code=0
+
+## go build -o /tmp/forge-report ./cmd/forge
+exit_code=0

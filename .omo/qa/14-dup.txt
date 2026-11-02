@@ -1,0 +1,5 @@
+duplicate example.com domain nodes = 1 (want 1)
+CDN node in nodes = 0 (want 0)
+CDN node in rejected = 1 (want >= 1)
+edges with evidence ref = 14
+nodes with first/last seen = 11

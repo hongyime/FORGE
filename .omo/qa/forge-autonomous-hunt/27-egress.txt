@@ -1,0 +1,57 @@
+# todo 27 — egress gate QA
+date: 2026-11-01T07:56:43Z
+
+## go test ./server/ -run (all five todo filters) -count=1
+ok  	forge/server	5.448s
+
+exit_code=0
+
+## go test ./server/ -run TestEgressGate -count=1 -v
+=== RUN   TestEgressGateEnforceRequiresProxyOrTunnelAttestation
+2026/11/01 15:56:52 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:56:52 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:56:52 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestEgressGateEnforceRequiresProxyOrTunnelAttestation (0.32s)
+=== RUN   TestEgressGateWarnContinuesWithRecord
+2026/11/01 15:56:52 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:56:52 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:56:52 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestEgressGateWarnContinuesWithRecord (0.30s)
+=== RUN   TestEgressGateRefusesOnBaselineMatch
+2026/11/01 15:56:52 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:56:53 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:56:53 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestEgressGateRefusesOnBaselineMatch (0.33s)
+=== RUN   TestEgressGateDetectsIneffectiveProxy
+2026/11/01 15:56:53 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:56:53 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:56:53 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 15:56:53 [mcp] browser MCP recording proxy attached: http://127.0.0.1:65535 (CA )
+2026/11/01 15:56:53 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestEgressGateDetectsIneffectiveProxy (0.36s)
+=== RUN   TestEgressGateOffSkipsProbe
+2026/11/01 15:56:53 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:56:53 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:56:53 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestEgressGateOffSkipsProbe (0.34s)
+PASS
+ok  	forge/server	1.724s
+
+exit_code=0
+
+## go test ./server/ -run TestCampaign|TestFeed|TestEgress -count=1 (regression)
+ok  	forge/server	6.359s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w5 ./cmd/forge
+exit_code=0
+
+## Wiring fix (follow-up)
+
+Previously: default `warn` did not probe because `egressGateActive` required an explicit env/setting; probe failure was a refusal even in warn mode.
+
+Now: only `off` skips the preflight; the default warn mode probes `https://api.ipify.org?format=json` (5s, no retries) with an optional second proxy probe and baseline comparison. Probe failure records `kind=egress_warn` with `ip_hash="unavailable"` and continues in warn; enforce still refuses. Tests inject the probe; the suite-wide `FORGE_TEST_DISABLE_EGRESS_PROBE=1` keeps unit tests offline. `TestEgressGateDefaultWarnProbeFailureContinues` asserts default warn + failing probe admits and records the unavailable marker; the existing enforce/baseline/proxy/off tests still pass.

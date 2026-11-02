@@ -1,0 +1,34 @@
+# todo 8 — serve deterministic report QA
+date: 2026-11-01T06:53:05Z
+
+## go test ./server/ -run TestGetReport -count=1 -v
+=== RUN   TestGetReportPrefersStoredArtifact
+2026/11/01 14:53:07 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:53:07 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:53:07 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    report_serve_test.go:61: stored markdown + html preferred; masked body="# stored\n\npassword=Supe…2345 (len=21)\n"
+--- PASS: TestGetReportPrefersStoredArtifact (0.37s)
+=== RUN   TestGetReportFallbackLegacy
+2026/11/01 14:53:07 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:53:08 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:53:08 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    report_serve_test.go:96: legacy fallback markdown bytes=341 html bytes=476
+--- PASS: TestGetReportFallbackLegacy (0.43s)
+PASS
+ok  	forge/server	0.895s
+
+exit_code=0
+
+## gofmt -l server/server.go server/report_serve_test.go
+exit_code=0
+
+## go build -o /tmp/forge-w2a ./cmd/forge
+exit_code=0
+
+## cd web && npm run check
+
+> forge-web@2.2.0 check
+> biome check
+
+Checked 160 files in 3s. No fixes applied.
+web check exit=0

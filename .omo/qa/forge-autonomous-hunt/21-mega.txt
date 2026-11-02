@@ -1,0 +1,29 @@
+# todo 21 — mega-domain filter QA
+date: 2026-11-01T07:48:17Z
+
+## go test ./server/ -run TestMegaDomain -count=1 -v
+=== RUN   TestMegaDomainSkipOldLarge
+--- PASS: TestMegaDomainSkipOldLarge (0.00s)
+=== RUN   TestMegaDomainEngageYoung
+--- PASS: TestMegaDomainEngageYoung (0.00s)
+=== RUN   TestMegaDomainEngageOldSmall
+--- PASS: TestMegaDomainEngageOldSmall (0.00s)
+=== RUN   TestMegaDomainNeverStartListAlwaysSkips
+--- PASS: TestMegaDomainNeverStartListAlwaysSkips (0.00s)
+=== RUN   TestMegaDomainUnknownSignalsFailOpen
+--- PASS: TestMegaDomainUnknownSignalsFailOpen (0.00s)
+PASS
+ok  	forge/server	0.075s
+
+exit_code=0
+
+## go test ./server/ -run TestFeed -count=1 (regression)
+ok  	forge/server	1.132s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4b ./cmd/forge
+exit_code=0

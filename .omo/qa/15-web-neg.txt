@@ -1,0 +1,32 @@
+### Remaining CJK literals in web/src after todo 15, classified
+Scan method: TypeScript AST string/template/JSX-text nodes (comments excluded).
+Raw grep line count is ~1.1k because most CJK in web/src is code comments (헌장/注释),
+which are explicitly out of scope. All literal hits are listed below.
+
+WIRE (backend protocol constant, never rendered as UI copy)
+- lib/chat-mentions.ts:2-10   mentionKinds[].label
+    Chinese labels are the server wire format for @-mention tokens; server/chat_mentions.go
+    chatMentionKinds/chatMentionPattern only accept these Chinese labels. The UI renders a
+    localized kind via t(`kind.${kind}`); the label is only inserted into the message syntax.
+- lib/chat-mentions.ts:46     default label "资产" in mentionToken (wire token construction)
+- lib/chat-mentions.ts:66     regex literal matching received wire tokens (not a rendered string)
+- components/approval-records.tsx:57  "[模型]" prefix check
+- lib/mock/handler.ts:2299    "[模型]" prefix check
+    Legacy model-decision marker emitted by the Go backend (db/intercept.go checks
+    "[模型]%"). The frontend must keep recognizing it to classify approval source; it is
+    not displayed as its own string. Mock data reasons now use "[Model]" and the checks
+    accept both prefixes.
+
+UNDECIDED-AS-UI? none. No string/template/JSX-text literal with CJK remains in a
+component render path.
+
+OUT OF SCOPE (not counted by the AST literal scan)
+- Comments containing CJK in many files (e.g. lib/agent-i18n.ts, hooks/use-mobile.ts,
+  mock/data.ts section comments). Task allows comments to remain.
+- web/src/scripts/** owned by another worker (extract-i18n.ts, i18n-keys.ts, tests).
+- Regex literals other than chat-mentions.ts:66 (none found).
+- Server-side Go emitting "[模型]" / Chinese wire labels: not web/src.
+
+### Verification
+$ node <scanner> web/src | grep -v wire-format rows
+NONE

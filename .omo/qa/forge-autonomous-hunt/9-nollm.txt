@@ -1,0 +1,53 @@
+# todo 9 — no-LLM terminal path QA
+date: 2026-11-01T06:58:04Z
+
+## go test ./server/ -run TestGetReport|TestTypedLadderTerminatesWithoutLLM|TestPlannerRuntimeErrorTerminatesTask -count=1 -v
+=== RUN   TestGetReportPrefersStoredArtifact
+2026/11/01 14:58:07 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:58:07 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:58:07 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    report_serve_test.go:61: stored markdown + html preferred; masked body="# stored\n\npassword=Supe…2345 (len=21)\n"
+--- PASS: TestGetReportPrefersStoredArtifact (0.49s)
+=== RUN   TestGetReportFallbackLegacy
+2026/11/01 14:58:07 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:58:08 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:58:08 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    report_serve_test.go:96: legacy fallback markdown bytes=341 html bytes=476
+--- PASS: TestGetReportFallbackLegacy (0.71s)
+=== RUN   TestTypedLadderTerminatesWithoutLLM
+2026/11/01 14:58:08 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:58:09 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:58:09 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 14:58:09 [phase] task 3538 typed-ladder handoff -> intent #11677 (LLM allowed from here)
+2026/11/01 14:58:09 [phase] task 3538: ladder complete; LLM budget exhausted, planner handoff queued for a later resume
+    typed_terminal_test.go:105: phases=7 report=/tmp/TestTypedLadderTerminatesWithoutLLM1152821245/001/tasks/3538/report.md status=done llm_calls=0 terminal=map[decision_source:recipe llm_calls:0 phase:ladder planner_started:false reason:llm unavailable; deterministic report is final recipe_id:typed-ladder recipe_status:terminal report_html:/tmp/TestTypedLadderTerminatesWithoutLLM1152821245/001/tasks/3538/report.html report_md:/tmp/TestTypedLadderTerminatesWithoutLLM1152821245/001/tasks/3538/report.md]
+--- PASS: TestTypedLadderTerminatesWithoutLLM (0.88s)
+=== RUN   TestPlannerRuntimeErrorTerminatesTask
+2026/11/01 14:58:09 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 14:58:09 [mcp] browser MCP recording proxy setting removed
+2026/11/01 14:58:09 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+2026/11/01 14:58:10 [planner] task 3539 round (edge)
+2026/11/01 14:58:10 [planner] task 3539 planner error: provider unreachable
+    typed_terminal_test.go:131: status=done terminal=map[decision_source:recipe llm_calls:0 phase:ladder planner_started:true reason:planner failed: provider unreachable; deterministic report is final recipe_id:typed-ladder recipe_status:terminal report_html:/tmp/TestPlannerRuntimeErrorTerminatesTask2318769628/001/tasks/3539/report.html report_md:/tmp/TestPlannerRuntimeErrorTerminatesTask2318769628/001/tasks/3539/report.md]
+--- PASS: TestPlannerRuntimeErrorTerminatesTask (0.54s)
+PASS
+ok  	forge/server	2.791s
+
+exit_code=0
+
+## go test ./server/ -run TestTyped|TestGetReport -count=1 (regression)
+ok  	forge/server	12.332s
+
+exit_code=0
+
+## gofmt -l (changed Go files)
+exit_code=0
+
+## go build -o /tmp/forge-w2a ./cmd/forge
+exit_code=0
+
+## go test ./server/ ./report/ -count=1 (full package regression)
+ok  	forge/server	177.020s
+ok  	forge/report	0.006s
+
+exit_code=0

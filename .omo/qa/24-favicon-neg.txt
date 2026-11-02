@@ -1,0 +1,45 @@
+FORGE favicon verification
+============================================================
+
+[1] file(1) metadata
+ /home/bryan/Projects/forge/web/src/app/favicon.ico: MS Windows icon resource - 3 icons, 16x16, 32 bits/pixel, 32x32, 32 bits/pixel
+ /home/bryan/Projects/forge/web/src/app/icon.svg: SVG Scalable Vector Graphics image, ASCII text
+
+[2] favicon.ico directory entries
+  entry 0: 16x16 bpp=32 bytes=1128 offset=54 BITMAPINFOHEADER=True
+  entry 1: 32x32 bpp=32 bytes=4264 offset=1182 BITMAPINFOHEADER=True
+  entry 2: 48x48 bpp=32 bytes=9640 offset=5446 BITMAPINFOHEADER=True
+
+[3] old template vs new asset
+  old (HEAD) size=15086 sha256=8b567c0244f2dbee787165aea9c4ddabaaafb0fdb3b29899ac898c60a589856b
+  new        size=15086 sha256=dc03039a799b78d3c2f5550f78f5f0f8d4c8b51fda8dfb8201ea7a5116c095ca
+  bytes identical: False  (expected False; old 16/32/48 white-bg monogram template replaced)
+
+[4] icon.svg parses and carries the accent fill
+  XML parse: OK
+  accent fill #DF5E3A (tangerine --primary oklch(0.64 0.17 36.44)) present: True
+  fill-rule evenodd (F knockout): True
+
+[5] static export metadata link tags (out/index.html)
+  <link rel="icon" href="/favicon.ico?favicon.1as4hmru1zt2e.ico" sizes="48x48" type="image/x-icon"/>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml"/>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"/>
+
+[6] served asset responses (python http.server on the static export)
+  /favicon.ico: HTTP 200  Content-Type: image/vnd.microsoft.icon  Content-Length: 15086
+  /icon.svg: HTTP 200  Content-Type: image/svg+xml  Content-Length: 273
+  /apple-icon.png: HTTP 404 (not used; optional PNG omitted because *.png is gitignored)
+
+[7] layout.tsx icons metadata
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+    ],
+  },
+
+[8] gates (isolated worktree at HEAD + these changes, so sibling wave-3 edits do not interfere)
+  npx tsc --noEmit     : exit 0
+  npm run check:i18n   : exit 0
+  npm run test -- --run: 10 files / 50 tests passed
+  npm run build:static : exit 0, /icon.svg and /favicon.ico emitted

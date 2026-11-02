@@ -1,0 +1,63 @@
+# todo 38 — verification/coverage discipline QA
+date: 2026-11-01T08:56:50Z
+
+## Schema additions
+492:ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS fingerprint TEXT NOT NULL DEFAULT '';
+1174:ALTER TABLE findings ADD COLUMN IF NOT EXISTS verdict TEXT NOT NULL DEFAULT 'confirmed';
+1176:ALTER TABLE findings ADD COLUMN IF NOT EXISTS fingerprint TEXT NOT NULL DEFAULT '';
+1185:CREATE TABLE IF NOT EXISTS coverage_ledger (
+
+## go test ./db/ ./server/ ./report/ -run (verification filters) -count=1 -v
+=== RUN   TestVerdictDefaultsAndFingerprintDedupe
+    verification_test.go:16: cleanup task: sql: database is closed
+--- PASS: TestVerdictDefaultsAndFingerprintDedupe (0.43s)
+=== RUN   TestFingerprintStableAcrossRuns
+--- PASS: TestFingerprintStableAcrossRuns (0.00s)
+=== RUN   TestObjectiveExcludesNeedsValidation
+    verification_test.go:16: cleanup task: sql: database is closed
+--- PASS: TestObjectiveExcludesNeedsValidation (0.36s)
+=== RUN   TestObjectiveExcludesFalsePositiveEvenWhenConfirmed
+    verification_test.go:16: cleanup task: sql: database is closed
+--- PASS: TestObjectiveExcludesFalsePositiveEvenWhenConfirmed (0.44s)
+=== RUN   TestLedgerValidatorFailsOnMissingClass
+    verification_test.go:16: cleanup task: sql: database is closed
+--- PASS: TestLedgerValidatorFailsOnMissingClass (0.49s)
+=== RUN   TestCoverageLedgerSeededGrid
+    verification_test.go:16: cleanup task: sql: database is closed
+--- PASS: TestCoverageLedgerSeededGrid (0.43s)
+=== RUN   TestCoveragePctSemanticsUnchanged
+    verification_test.go:16: cleanup task: sql: database is closed
+--- PASS: TestCoveragePctSemanticsUnchanged (0.48s)
+PASS
+ok  	forge/db	2.668s
+=== RUN   TestCoverageLedgerSeededAtScope
+2026/11/01 16:56:56 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 16:56:56 [mcp] browser MCP recording proxy setting removed
+2026/11/01 16:56:56 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestCoverageLedgerSeededAtScope (0.44s)
+=== RUN   TestNeedsValidationRenderedSeparately
+--- PASS: TestNeedsValidationRenderedSeparately (0.00s)
+PASS
+ok  	forge/server	2.208s
+testing: warning: no tests to run
+PASS
+ok  	forge/report	0.012s [no tests to run]
+
+exit_code=0
+
+## go test ./db/ ./report/ -count=1 (regression)
+ok  	forge/db	88.827s
+ok  	forge/report	0.010s
+
+exit_code=0
+
+## go test ./server/ -count=1 (full regression)
+ok  	forge/server	332.957s
+
+exit_code=0
+
+## gofmt -l (touched)
+exit_code=0
+
+## go build -o /tmp/forge-w7c ./cmd/forge
+exit_code=0

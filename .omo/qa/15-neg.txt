@@ -1,0 +1,6 @@
+=== negative: id is always present, so no row can lack one ===
+=== RUN   TestCaseEventExposesActivityIDAndTool
+--- PASS: TestCaseEventExposesActivityIDAndTool (0.22s)
+PASS
+ok  	forge/server	0.390s
+

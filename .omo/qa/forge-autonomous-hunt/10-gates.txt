@@ -1,0 +1,21 @@
+# todo 10 — phase gates QA
+date: 2026-11-01T07:08:20Z
+
+## go test ./server/ ./server/phase/ ./server/autopilot/ -run TestPhaseGate|TestGateConstants|TestTyped|TestCanEnter -count=1
+ok  	forge/server	17.517s
+ok  	forge/server/phase	0.007s [no tests to run]
+ok  	forge/server/autopilot	0.006s [no tests to run]
+
+exit_code=0
+
+## go test ./server/phase/ ./server/autopilot/ -count=1 (regression)
+ok  	forge/server/phase	0.004s
+ok  	forge/server/autopilot	0.004s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w2b ./cmd/forge
+exit_code=0

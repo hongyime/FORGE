@@ -1,0 +1,20 @@
+{
+  "todo": 5,
+  "surface": "POST /api/mcp with a broken stdio command, then POST /api/mcp/{id}/refresh",
+  "command": "FORGE_PG_DSN=<redacted> go test ./server -run MCP -count=1 -v",
+  "result": "PASS",
+  "cases": [
+    {
+      "name": "TestMCPDiscoveryErrorStatus",
+      "given": "MCP server whose stdio command does not exist, added with enabled=false",
+      "when": "the server is toggled enabled, then refreshed",
+      "then": "save returns HTTP 200 with status=error and the real failure in status_message; the row stores status=error with the message; refresh reuses discovery and returns HTTP 502 carrying the failure; no crash"
+    }
+  ],
+  "observed_output": [
+    "=== RUN   TestMCPDiscoveryErrorStatus",
+    "--- PASS: TestMCPDiscoveryErrorStatus (0.36s)",
+    "PASS",
+    "ok  \tforge/server\t0.833s"
+  ]
+}

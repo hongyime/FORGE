@@ -1,0 +1,12 @@
+# todo 42 research QA
+deliverable: .omo/qa/forge-autonomous-hunt/42-research.md (tracked: docs/research/memory-client-feasibility.md)
+date: 2026-11-01T09:07:04Z
+
+DECISION: NO-GO for memory-safety/binary, desktop/mobile, IPC in this wave.
+Reasons: no acquisition model, no sandbox/containment, no crash-evidence class, unbounded first slice.
+Acquisition comparison:
+33:| Source ingestion (operator supplies repo/commit) | Yes, best signal | needs build system + sandbox + dependency/network policy |
+34:| Binary fetch (operator supplies artifact) | Partial (triage only) | needs hash/verification + sandbox + symbol acquisition |
+35:| Bug-bounty assets | No (authorization/scope varies per programme) | legal/ROE mapping not in FORGE's target list |
+
+First bounded slice if revisited: metadata-only binary triage (S/M), sandboxed sanitizer harness (L).

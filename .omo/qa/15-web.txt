@@ -1,0 +1,59 @@
+### app config title/description (English, acceptance string)
+$ sed -n '10,14p' web/src/config/app-config.ts
+    title: "FORGE — Autonomous Penetration Testing Console",
+    description: "An LLM-driven system console for autonomous penetration testing",
+
+### CJK literal scan over web/src (AST; comments excluded)
+Method: TypeScript AST walk over web/src (excluding src/scripts, owned by another
+worker). Reports string literals, no-substitution template literals, template
+head/middle/tail, and JSX text nodes that match
+[\u4e00-\u9fff\uac00-\ud7af\u3040-\u30ff\uff01-\uff60]. Comments and regex literals are
+not AST string/JSX nodes and are out of scope per AGENTS/task.
+
+$ node <scanner> web/src   # full literal result
+TOTAL 11
+components/approval-records.tsx:57  string  [模型]
+lib/chat-mentions.ts:2   string  漏洞
+lib/chat-mentions.ts:3   string  资产
+lib/chat-mentions.ts:4   string  企业
+lib/chat-mentions.ts:5   string  接口
+lib/chat-mentions.ts:7   string  应用
+lib/chat-mentions.ts:8   string  域名
+lib/chat-mentions.ts:9   string  子域名
+lib/chat-mentions.ts:10  string  服务
+lib/chat-mentions.ts:46  string  资产
+lib/mock/handler.ts:2299  string  [模型]
+
+### Clean scan after filtering backend wire-format constants (see 15-web-neg.txt)
+$ node <scanner> web/src | grep -vE 'approval-records.tsx:57|chat-mentions.ts:(2|3|4|5|7|8|9|10|46)|mock/handler.ts:2299'
+NONE
+
+No user-visible CJK string literal (string/template/JSX text) renders in web/src.
+The 11 remaining literals are backend wire-format tokens/prefixes that are never
+displayed as UI copy; any CJK shown from them would come from server data, not from
+this frontend (see negative evidence).
+
+### User-visible literals translated (was CJK -> English)
+- navigation/sidebar/sidebar-items.ts: nav group + item labels
+- app/(main)/system/logs/page.tsx: 4 mock log lines
+- lib/api.ts: auth/download/upload error messages + demo report body
+- lib/company-scope.ts: scope validation messages used by the mock handler
+- lib/mock/data.ts: agent prompt, 2 prompt-version templates, 5 approval reasons
+- lib/chat-mentions.ts: mention label bracket replacement now ASCII parens
+- lib/api-auth.test.ts: 3 test names + 1 error-message fixture
+
+### Types / tests / build
+$ cd web && npx tsc --noEmit
+EXIT=0
+$ cd web && npm run test
+ Test Files  8 passed (8)
+      Tests  38 passed (38)
+EXIT=0
+$ cd web && npm run build:static
+✓ Compiled successfully in 42s
+✓ Generating static pages using 7 workers (22/22)
+EXIT=0
+
+Note: a stale untracked `web/tsconfig.tsbuildinfo` left by an earlier worker
+referenced a deleted `src/__i18n_negative_probe.tsx` and broke the first build;
+removing that build artifact let the clean build pass. No source change involved.

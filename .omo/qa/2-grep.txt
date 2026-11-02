@@ -1,0 +1,8 @@
+=== grep /logo.(png|svg) in web/src (expect none) ===
+none
+=== web/public contents (expect empty) ===
+<empty>
+=== npm run check ===
+Found 121 warnings.
+Found 645 infos.
+exit=0

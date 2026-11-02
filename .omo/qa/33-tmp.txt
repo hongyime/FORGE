@@ -1,0 +1,29 @@
+$ git log --oneline --all --diff-filter=D -- tests/core/test_bootstrap_osint_isolation.py
+a4b2688c Remove deleted project files
+
+$ git cat-file -e HEAD:tests/core/test_bootstrap_osint_isolation.py
+fatal: path 'tests/core/test_bootstrap_osint_isolation.py' does not exist in 'HEAD'
+
+$ find tests -name "*.py" | wc -l
+0
+
+$ git show 5999cffe:tests/core/test_bootstrap_osint_isolation.py | grep -n "tmp_path\|platform.system" | head
+23:def test_resolve_osint_tool_venv_honors_tool_env(monkeypatch, tmp_path: Path) -> None:
+24:    configured = tmp_path / "custom-ghunt-venv"
+27:    assert bootstrap.resolve_osint_tool_venv_dir(tmp_path, "ghunt") == configured.resolve()
+32:    tmp_path: Path,
+38:        bootstrap.resolve_osint_tool_venv_dir(tmp_path, "ghunt")
+39:        == (tmp_path / ".venv-osint" / "ghunt").resolve()
+43:def test_connector_tool_installer_is_best_effort(monkeypatch, tmp_path: Path) -> None:
+62:    bootstrap.install_connector_tools(root=tmp_path, vpy=tmp_path / ".venv" / "Scripts" / "python.exe")
+65:        str(tmp_path / ".venv" / "Scripts" / "python.exe"),
+76:def test_connector_tool_installer_stops_timed_out_tools(monkeypatch, tmp_path: Path) -> None:
+
+$ find . -maxdepth 3 -name "*\\\\*" -not -path "./.git/*"
+(no output = none)
+
+$ go test ./server -run TestTypedLadderHandoff -count=1
+ok  	forge/server	1.344s
+
+$ find . -maxdepth 3 -name "*\\\\*" -not -path "./.git/*" (after fresh test run)
+(no output = none)

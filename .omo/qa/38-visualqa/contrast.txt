@@ -1,0 +1,27 @@
+Automated WCAG contrast audit (canvas-resolved sRGB, visible text nodes)
+Pages: /dashboard, /function/tasks, /function/tasks/detail (Progress), /system/settings, /system/llm, /system/mcp, /system/skills
+Viewport: 1440x900, themes: light + dark, tangerine preset
+Result after fixes: 0 violations below 4.5:1 (body) / 3:1 (large) on every page in both themes.
+
+Final audit output (violations arrays):
+dashboard-light: []
+tasks-light: []
+tasks-progress-light: []
+settings-light: []
+llm-light: []
+mcp-light: []
+skills-light: []
+dashboard-dark: []
+tasks-dark: []
+tasks-progress-dark: []
+settings-dark: []
+llm-dark: []
+mcp-dark: []
+skills-dark: []
+
+Token changes enabling this:
+- tangerine --muted-foreground 0.55 -> 0.52 (light)
+- tangerine --primary-foreground white -> oklch(0.1 0 0) (white on orange was 3.62:1)
+- tangerine --destructive light/dark -> default accessible red values
+- status tone text -700 light / -300 dark (emerald/amber/blue/red/violet/slate)
+- tabs/tab labels text-muted-foreground; sidebar group label /85 opacity

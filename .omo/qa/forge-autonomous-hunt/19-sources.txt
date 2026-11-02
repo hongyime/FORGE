@@ -1,0 +1,50 @@
+# todo 19 — RSS/urlscan/nuclei sources QA
+date: 2026-11-01T07:45:47Z
+
+## go test ./server/ -run TestRSS|TestUrlscan|TestNucleiTemplate -count=1 -v
+=== RUN   TestRSSIngestClassifiesObservation
+2026/11/01 15:45:49 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:45:49 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:45:49 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestRSSIngestClassifiesObservation (0.27s)
+=== RUN   TestUrlscanPromotionViaAssetLink
+2026/11/01 15:45:49 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:45:50 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:45:50 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestUrlscanPromotionViaAssetLink (0.32s)
+=== RUN   TestNucleiTemplateMetadataNeverBecomesTarget
+2026/11/01 15:45:50 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:45:50 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:45:50 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestNucleiTemplateMetadataNeverBecomesTarget (0.28s)
+=== RUN   TestUrlscanKeyMaskedInErrors
+2026/11/01 15:45:50 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:45:50 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:45:50 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestUrlscanKeyMaskedInErrors (0.27s)
+=== RUN   TestUrlscanPromotionRequiresAssetLink
+2026/11/01 15:45:50 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 15:45:51 [mcp] browser MCP recording proxy setting removed
+2026/11/01 15:45:51 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+--- PASS: TestUrlscanPromotionRequiresAssetLink (0.36s)
+PASS
+ok  	forge/server	1.574s
+
+exit_code=0
+
+## go test ./server/feedsources/ -count=1 (regression)
+ok  	forge/server/feedsources	0.036s
+
+exit_code=0
+
+## gofmt -l (touched files)
+exit_code=0
+
+## go build -o /tmp/forge-w4b ./cmd/forge
+exit_code=0
+
+## Scheduling fix (follow-up)
+
+Previously: `ingestRSS`, `ingestUrlscan` and `ingestNucleiTemplates` existed but were only exercised by unit tests.
+
+Now: the same `feedSourcesLoop` pass invokes them after the threat-intel sources, each with its persisted cursor and its own error isolation. `TestFeedSourcesLoopRunsAllSourcesWhenEnabled` asserts every source runs once when enabled (and survives another source failing); `TestFeedSourcesLoopSkipsWhenCampaignDisabled` asserts none run while the campaign switch is off.

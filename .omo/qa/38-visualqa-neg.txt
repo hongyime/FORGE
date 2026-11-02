@@ -1,0 +1,81 @@
+Todo 38 - keyboard-only QA (Playwright, no mouse input)
+Harness: static mock build (NEXT_PUBLIC_MOCK=1) on http://127.0.0.1:4173
+Route: /system/mcp/ and /system/skills/, viewport 1440x900, tangerine theme.
+
+FLOW A - add an MCP server (PASS)
+Tab order observed (labels/roles from document.activeElement):
+1 a "FORGE"
+2 a "Dashboard"
+3 a "Tasks"
+4 a "Findings"
+5 a "Traffic"
+6 a "Assets"
+7 a "LLM"
+8 a "Agents"
+9 a "MCP"
+10 a "Skills"
+11 a "Tools"
+12 a "Notifications"
+13 a "Logs"
+14 a "System settings"
+15 button "F FORGE" (account switcher)
+16 a [FORGE] "FORGE"
+17 button "Toggle Sidebar"
+18 button "Search Cmd J"
+19 button [Open layout preferences]  <- new aria-label
+20 button [Current theme: light. Click to cycle themes]
+21 button "Add MCP"                  <- focus ring verified (focus-add-mcp.png)
+Enter -> sheet opens, first focus button "stdio (local)"
+Tab 1 button "http (remote)"
+Tab 2 button "sse (legacy)"
+Tab 3 input#m-name
+type: keyboard-server
+Tab  input#m-cmd
+type: npx -y @modelcontextprotocol/server-filesystem /tmp
+Tab 1 input#m-args
+Tab 2 textarea#m-env
+Tab 3 button "Add"
+Enter -> two success toasts: "Discovered 0 tools", "MCP server added"
+Toast computed colours (light): bg rgb(236,253,243), text rgb(0,138,46) = green.
+Screenshot: .omo/qa/38-visualqa/keyboard-mcp-success-toast.png
+
+Escape focus return (PASS, separate run)
+pre: button "Add MCP" (dialog=false)
+Enter: focus button "stdio (local)" (dialog=true)
+Escape after 800ms: focus button "Add MCP" (dialog=false)
+Screenshot of card focus ring: .omo/qa/38-visualqa/focus-mcp-card.png
+
+FLOW B - toggle skill visibility on /system/skills (PASS)
+Tab order to tree and selection:
+1..20 same shell order as above
+21 button "1 unmatched calls"
+22 button "New skill"
+23 button "Upload archive"
+24 div[treeitem] "api-recon 24"
+Enter -> selects api-recon; right panel shows Call statistics / Linked MCP / Visibility scope
+Tab 1 div[treeitem] "scripts"
+Tab 2 div[treeitem] "SKILL.md"
+Tab 3 div[treeitem] "playwright-cli 7"
+Tab 4 div[treeitem] "scopesentry"
+Tab 5 checkbox "shodan" state=unchecked
+Tab 6 checkbox "playwright" state=unchecked
+Tab 7 checkbox "Vulnerability Retest" state=unchecked
+Tab 8 checkbox "Goal Decomposition" state=unchecked
+Tab 9 checkbox "Planning" state=unchecked
+Tab 10 checkbox "Main" state=unchecked
+Space on "Main" -> aria-checked data-state unchecked -> checked
+Toast: "Granted visibility to \"Main\"" (success)
+Screenshot: .omo/qa/38-visualqa/keyboard-skills-visibility-toast.png
+Note: the mock handler now persists visibility grants so the checkbox flips (web/src/lib/mock/handler.ts).
+
+TOAST SEVERITY (PASS)
+Success (light):  bg rgb(236,253,243) text rgb(0,138,46)  - green
+Error   (dark):   bg rgb(45,6,7)     text rgb(255,158,161) - dark red
+Screenshots: keyboard-mcp-success-toast.png, keyboard-mcp-error-toast-dark.png
+Rich colours via sonner.tsx `richColors` + resolved app theme (no change to call sites).
+
+KEYBOARD TRAPS: none observed; Escape closes the MCP sheet and returns focus to the trigger.
+
+OUT OF SCOPE / PRE-EXISTING
+- Skills tree row action buttons (new file/folder/delete) are hidden with display:none until hover, so they are not tab stops. Names were added (aria-label) but making hover-only actions keyboard-reachable is a separate UX change.
+- Dashboard token chart shows "No data" with the mock fixture; not a layout defect.

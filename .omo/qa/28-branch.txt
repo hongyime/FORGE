@@ -1,0 +1,8 @@
+=== RUN   TestTypedEnumerateBranchOpenPortRunsWebAndNuclei
+2026/10/31 12:50:46 [pg] database config source: environment variable FORGE_PG_DSN
+2026/10/31 12:50:46 [mcp] browser MCP recording proxy setting removed
+2026/10/31 12:50:46 [rules] loaded 70 deterministic rules from /home/bryan/Projects/forge/agent/rules
+    typed_enumerate_test.go:181: evidence=[enumerate tcp/22 service ok enumerate tcp/80 service ok enumerate fingerprint http://example.com ok enumerate nuclei example.com:22 ok findings=1 enumerate nuclei http://example.com ok findings=1] findings=1 services=2 endpoints=1 llm_calls=0
+--- PASS: TestTypedEnumerateBranchOpenPortRunsWebAndNuclei (0.59s)
+PASS
+ok  	forge/server	0.699s

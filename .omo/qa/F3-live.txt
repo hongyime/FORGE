@@ -1,0 +1,21 @@
+F3 real manual QA
+SERVER: /tmp/opencode/forge -addr 127.0.0.1:8787 -open=false -proxy= on fresh DB forge_f3; FORGE_ADMIN_PASSWORD ignored (<8 chars), admin initialized via POST /api/auth/init; server stopped and DB dropped after QA.
+
+FULL SUITES: go test -p 1 ./... exit 0 (server 192.813s); npm run test 12 files/62 tests; npm run build:static 23/23; npm run check 0 errors/0 warnings; tsc 0.
+
+LIVE CURLS (Bearer JWT):
+  GET /api/tasks -> 40 tasks; feed names e.g. 'el-button--danger.is-plain.is — recon' (IS-7 naming).
+  GET /api/llm/profiles -> 2 profiles (deepseek); GET /api/llm -> configured active provider.
+  GET /api/skills -> 32 packs.
+  GET /api/agents -> 8 agents, English names (Goal Decomposer, Planner, Operator Console, Executor, Platform Assistant, Solo Pentest).
+  GET /api/mcp -> 2 seeded servers.
+  POST /api/mcp {name:f3-bad,stdio,sh -c exit 1} -> id 3; POST /api/mcp/3/refresh -> 502 {"error":"Failed to discover tools: mcp: connection closed"}; GET /api/mcp -> status=error, message surfaced.
+
+TYPED GOAL: POST /api/tasks {description:'F3 typed local', goal:'127.0.0.1'} -> task 56.
+  Activity poll: 14 kind=phase rows; scope/recon/enumerate/vuln/exploit/post/report each entered+done (report done seq 812).
+  All metadata llm_calls values = [0].
+  Handoff decision: 'Deterministic typed-ladder (ladder): handoff, llm_calls=0'.
+  Raw: .omo/qa/F3-typed.json, F3-taskcreate.json, F3-tasks.json, F3-mcp.json.
+  OPSEC pacing: covered by .omo/qa/27-scan.txt and .omo/qa/30-autopilot.txt (paced sequential steps, jitter/breaker/resume); the live fixture was localhost so phases were short.
+
+VERDICT: APPROVE

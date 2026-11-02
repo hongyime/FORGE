@@ -1,0 +1,17 @@
+=== npm run check ===
+Found 117 warnings.
+Found 520 infos.
+exit=0 (0 errors, 117 warnings <= 124 pre-existing)
+=== npm run check:i18n ===
+[OK] en.json ΓÇö ∞¥╝∞╣ÿ
+[OK] zh.json ΓÇö ∞¥╝∞╣ÿ
+[OK] es.json ΓÇö ∞¥╝∞╣ÿ
+[OK] ja.json ΓÇö ∞¥╝∞╣ÿ
+exit=0
+=== npm run test ===
+Test Files  7 passed (7)
+Tests  29 passed (29)
+Duration  5.93s (environment 89%, transform 5%, import 4%, tests 1%, worker 1%)
+exit=0
+=== npm run build:static ===
+exit=0

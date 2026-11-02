@@ -1,0 +1,15 @@
+=== route dir removed ===
+web/src/app/(main)/chat exists: False
+=== nav entry removed ===
+
+=== non-task-scoped /chat hrefs left (expect none) ===
+web\src\lib\mock\handler.ts:2255: if (path === "/chat")
+web\src\lib\api.ts:894: post<{ reply: string; mode: string }>(`/chat${tq(task)}`, { message, attachments, seg }),
+web\src\lib\chat-mentions.ts:63: // (server/chat_mentions.go 의 chatMentionPattern 과 동일). 화면에 보이는 분류명은
+=== npm run check ===
+Found 118 warnings.
+Found 617 infos.
+check exit=0
+=== npm run build:static exit ===
+build exit=0
+

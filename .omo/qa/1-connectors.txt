@@ -1,0 +1,26 @@
+# todo 1 — connector tools (go test ./server -run Connector -count=1 -v)
+# 2026-10-30T17:13:06Z
+=== RUN   TestConnectorToolsRegisterEveryConnector
+    connector_tools_test.go:81: registered 7 connector tools: [connector_crtsh connector_wayback connector_commoncrawl connector_urlscan connector_github connector_gitlab connector_shodan]
+--- PASS: TestConnectorToolsRegisterEveryConnector (0.00s)
+=== RUN   TestConnectorToolKeyedIsInertWithoutKey
+    connector_tools_test.go:113: connector_shodan without key: status=not_configured configured=false network_call=none payload={"source":"shodan","target":"example.com","status":"not_configured","configured":false,"count":0,"values":[]}
+    connector_tools_test.go:113: connector_urlscan without key: status=not_configured configured=false network_call=none payload={"source":"urlscan","target":"example.com","status":"not_configured","configured":false,"count":0,"values":[]}
+--- PASS: TestConnectorToolKeyedIsInertWithoutKey (0.00s)
+=== RUN   TestConnectorGateCachesRateLimitsAndJitters
+=== RUN   TestConnectorGateCachesRateLimitsAndJitters/same_target_is_served_from_cache
+=== RUN   TestConnectorGateCachesRateLimitsAndJitters/cache_expires_with_the_ttl
+=== RUN   TestConnectorGateCachesRateLimitsAndJitters/requests_stay_at_or_above_the_floor_with_jitter
+--- PASS: TestConnectorGateCachesRateLimitsAndJitters (0.00s)
+    --- PASS: TestConnectorGateCachesRateLimitsAndJitters/same_target_is_served_from_cache (0.00s)
+    --- PASS: TestConnectorGateCachesRateLimitsAndJitters/cache_expires_with_the_ttl (0.00s)
+    --- PASS: TestConnectorGateCachesRateLimitsAndJitters/requests_stay_at_or_above_the_floor_with_jitter (0.00s)
+=== RUN   TestConnectorToolPathLookup
+    connector_tools_test.go:228: connector_crtsh: values=2 cached_second_call=true origin_hits=1
+--- PASS: TestConnectorToolPathLookup (0.00s)
+=== RUN   TestConnectorToolsWiring
+    connector_tools_test.go:337: wiring: seeded=7 host_injected=50 bound_resolved=7 unbound_resolved=0
+--- PASS: TestConnectorToolsWiring (0.53s)
+PASS
+ok  	forge/server	0.635s
+EXIT=0

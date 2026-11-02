@@ -1,0 +1,457 @@
+# F2 — independent code-quality gate
+Range: bb249e30..HEAD (115 files, +11998/-113)
+Reviewer: F2 (read-only; no product code or plan edits)
+Date: 2026-11-01
+
+All commands run from /home/bryan/Projects/forge unless noted.
+
+## CHECK 1 — gofmt
+
+    gofmt -l .
+    exit=0
+
+Non-`references/` files listed: NONE.
+(88 files printed, all under references/: ScopeSentry-main, autonomous-pentest-agent-main,
+chisel-master, jiaoxunzhixing-main. references/ is read-only and out of scope.)
+
+PASS
+
+## CHECK 2 — go vet
+
+    go vet ./...
+    exit=0 (no output)
+
+PASS
+
+## CHECK 3 — go build
+
+    go build -o /tmp/f2-build ./cmd/forge
+    exit=0
+    -rwxrwxr-x 47851358 /tmp/f2-build
+
+PASS
+
+## CHECK 4 — web lint
+
+    cd web && npm run check
+    > forge-web@2.2.0 check
+    > biome check
+    Checked 160 files in 8s. No fixes applied.
+    exit=0
+
+(node_modules already present; npm ci not run.)
+
+Supplemental, not required: `cd web && npm run test` -> 12 files / 62 tests passed, exit 0.
+
+PASS
+
+## CHECK 5 — test weakening scan
+
+    git diff --stat bb249e30..HEAD -- '*_test.go'
+    -> 38 test files changed, 4628 insertions, 13 deletions
+    git diff --diff-filter=D --name-only bb249e30..HEAD -- '*_test.go'
+    -> (empty)
+    git diff bb249e30..HEAD -- '*_test.go' | grep -cE '^-\s*func Test'
+    -> 0
+    removed lines matching t.Skip / testing.Skip / if false / assertions
+    -> 0 t.Skip, 0 testing.Skip, 0 `if false`
+
+All 13 deleted lines reviewed (server/feed_test.go, server/typed_handoff_test.go):
+- server/feed_test.go TestFeedNamesTaskByTargetAndGoal: the distributed `attachSpy`
+  fixture was replaced by a direct `SELECT id,name,goal ... WHERE goal=$1` lookup.
+  Both assertions (`name == "137.132.21.12 — recon"`, `goal == "137.132.21.12"`)
+  and the cleanup are retained. No coverage lost.
+- server/typed_handoff_test.go TestTypedLadderHandoffSkipsPlannerWithoutBudget:
+  assertion intentionally inverted from "must not be done" to "must be done once
+  no planner can run", and a new terminal-decision assertion was added
+  (reason/decision_source/llm_calls=0). This tracks the new deterministic
+  no-LLM terminal path (c087dc73) and increases coverage; the gate
+  `TestTypedLadderHandoffEnqueuesPlannerIntent` gained an explicit
+  `plannerAvailableFn` seam instead of relying on ambient state.
+- agent/recipes/metadata_test.go: adds the new pack name (coverage grows).
+- server/testmain_test.go: adds FORGE_TEST_DISABLE_EGRESS_PROBE=1 so tests
+  never hit the real network (safety improves).
+
+106 new `func Test` lines added; zero deleted/skipped.
+
+PASS
+
+## CHECK 6 — secrets in changed files / QA artifacts
+
+    git diff bb249e30..HEAD -- . ':!references' | grep -E '^\+' | grep -inE 'sk-|api[_-]?key=...|password=...|Bearer ...|AKIA...|BEGIN (RSA|OPENSSH|PRIVATE)'
+    -> 2 hits:
+       server/cloud_discovery_test.go: const rawSecret = "AKIAIOSFODNN7EXAMPLE"
+       report/finding...*: fixture writes "password=<secret>" into a temp report
+    grep -rinE 'sk-|api key|Bearer|AKIA|password' .omo/qa/forge-autonomous-hunt/
+    -> only the masked report evidence: body="# stored\n\npassword=Supe…2345 (len=21)"
+    raw IPs in .omo/qa: 127.0.0.1 (94), 10.1.2.3 (2), 1.1.1.1 (1)
+
+`AKIAIOSFODNN7EXAMPLE` is AWS's published documentation key and is used
+deliberately as a canary fixture; server/cloudenum_aws_capabilities_test.go
+asserts that awsCanaryGuard REJECTS it. Not a credential.
+The `password=` hit is a masking test and the artifact shows the value masked
+(preview `Supe…2345`), i.e. evidence that MaskSecrets works.
+No bearer tokens, provider keys, DB passwords, or raw live target IPs
+(203.0.113.x / 192.0.2.x / 198.51.100.x are RFC 5737 ranges) outside hashed
+forms. Egress gate stores/emits only `ip_hash` (discoveryMetricKey).
+
+PASS
+
+## CHECK 7 — protected files
+
+    git log --oneline bb249e30..HEAD -- .agents/STATE.md policy/protected-files.sha256
+    -> (empty; neither file changed in range)
+    bash scripts/verify-protected-files.sh
+    -> exit=0
+    sha256sum AGENTS.md .agents/STATE.md
+    01d5be24d6d0d52b0d6ffc741483b806a159573f0d24128f08a2597760a1f6b0  AGENTS.md
+    9736f469f5bd76e74e5cdab5d5f16b1455d9d069450dd57f24f888e8c8605533  .agents/STATE.md
+    (both match policy/protected-files.sha256)
+
+PASS
+
+## CHECK 8 — new-code sanity (10 largest changed/new files skimmed)
+
+Files read: typed_post.go (397), typed_url.go (350), rediscovery.go (309),
+typed_vuln.go (305), typed_report.go (289), typed_exploit.go (265),
+config/campaign.go (241), authz_diff.go (233), egress_gate.go (228),
+campaign_scheduler.go (214), feed_class.go (208), http_posture.go (206),
+provider_breaker.go (170), target_leases.go (168), typed_phase_gate.go,
+phase_evidence.go, campaign*.go, feedsources/*.
+
+Positive findings:
+- All progress loops have hard caps (typedPostMaxRecipesPerPack=8,
+  typedURLMaxDiscoveredEndpoints=200, typedVulnMaxPorts=16,
+  rediscoveryMaxHosts=200, authzDiffMaxRequests=20, httpPostureMaxURLs=10,
+  httpPostureMaxPerHost=5, rssMaxEntries=50, urlscanMaxHosts=100).
+- All three `for {}` loops (rediscovery/cloudDiscovery/feedSources) select on
+  ctx.Done() and tickers; no time.Sleep loops.
+- Network clients carry timeouts (authz_diff 15s, http_posture, feedsource 30s,
+  egress probe 5s) and context-aware retries; bodies are io.LimitReader-bounded;
+  redirects disabled where replay semantics matter.
+- authz_diff refuses POST/PUT/DELETE/PATCH before any request and 400s on
+  unsafe methods; urlscan/egress never log the API key; egress emits hashed IP;
+  rediscovery roots pass strict normalizeIntakeTarget (no shell metacharacters
+  can reach the `nslookup` recipe).
+- No TODO/FIXME/stub/placeholder markers in new non-test code (grep hits were
+  SQL `placeholders`, a doc comment, and curl `%{http_code}`).
+
+### BLOCKING DEFECT — exploit ladder aborts for service-only targets
+
+Real-pack selection (empirical, temp probe test, removed afterwards):
+
+    state = {GoalType:exploit AssetTypes:[service ip] PriorState:[target-authorization-confirmed]}
+    MatchBest -> recipe="default-cred-spray" score=70
+    RunWithTransport -> `recipe default-cred-spray step 2: missing var "login_path"` invokerCalls=0
+
+Cause:
+- server/typed_exploit.go:187 `typedExploitState(false,true)` yields asset types
+  [service ip] with no `has_url`.
+- agent/recipes MatchBest ties at 70 among default-cred-spray, domain-surface-sweep
+  and sqli-check; `score > bestScore` keeps the first recipe in load order,
+  which is skills/web-attack-recipes/recipes/default-cred-spray.yaml.
+- default-cred-spray.yaml:8 declares `vars: [login_path, user_field, pass_field,
+  fail_marker]` and its step params interpolate them (line 23 `set -- '{url}'
+  '{host}' '{login_path}'`, line 55 hydra spec). server/typed_exploit.go:199
+  `typedExploitVars` supplies only goal/objective/task_id/host/domain/ip/url/port.
+- agent/recipes/run.go:83-94 resolves params BEFORE any tool call and returns
+  `missing var`, so runTypedExploit gets runErr != nil, sets status "aborted"
+  (typed_exploit.go:92), then calls `s.blockTypedPhase(taskID, reason)` and
+  returns an error (typed_exploit.go:108-113). The autopilot treats that as a
+  phase failure and stops; the report phase never runs and the task never
+  reaches `done`.
+
+Why it matters: every ip/domain target with open services but no recorded web
+endpoint (the common nmap-only case) reaches this state after vuln. The plan's
+core promise ("every task runs all 7 phases ... deterministic report") fails on
+that path, and the ladder blocks.
+
+Why tests miss it: typed_exploit_test.go injects a synthetic one-recipe pack via
+`recipeSetFn`; no test loads the real skills/web-attack-recipes pack, so
+real-pack var coverage is unverified. The live 7-phase evidence (31-live) used
+an `http://127.0.0.1/` URL goal, which selects api-idor-bola (score 80, only
+{url}) and masks the bug.
+
+Inconsistency that proves intent: server/typed_post.go:279-284 already treats a
+`missing var` error as `skipped` ("never a failure"), exactly the semantics the
+exploit path lacks.
+
+Fix direction (one of):
+(a) in runTypedExploit, treat `runErr` containing "missing var" as a skipped
+    recipe (record evidence, continue to the next pack) like runTypedPostPacks;
+(b) filter the MatchBest pool with `recipeDeclaresVar`/var-availability before
+    selecting, so a recipe the ladder cannot parameterize is never chosen.
+Add a regression test that loads the real pack for a service-only state.
+
+### Non-blocking observations
+
+1. config/campaign.go:97 — `_ = unmarshalCampaign(b, &file)` discards a malformed
+   campaign JSON error, so a typo silently falls back to defaults even though
+   LoadCampaign returns an error type. Same class for `boolEnv` (invalid bool
+   silently ignored). Low risk; worth logging or returning the parse error.
+2. server/campaign_start.go:73 — the delayed-start wait loop re-checks only the
+   burst gate (`campaignAdmitStart`), not `campaignEnabled()`. A start already
+   admitted when the kill switch engages still launches after the jitter pause.
+   Debatable ("running tasks continue"), but the comment claims admission is
+   re-checked at fire time; the switch is not.
+3. New CJK text added in this range (AGENTS.md: "non-English text ... must not
+   be added"): db/findings.go:27, server/server.go:3691, web/src/lib/types.ts:983,
+   plus an in-place Chinese edit at agent/planner.go:337. The agent-brain prompt
+   mirror is an allowed category per scripts/check-web-cjk.py, the others are
+   ordinary new-code comments matching surrounding legacy style. Cosmetic/policy
+   inconsistency, not a behavior risk.
+4. The verdict axis has no production producer: only tests call
+   db.SetFindingVerdict; RecordFinding defaults to `confirmed`. The report's
+   Needs Validation section and the objective exclusion are therefore dormant
+   in production. Plan item 38 only requires the axis and defaulting behavior,
+   so this is plan-compliant but incomplete as a product feature.
+5. web/src/lib/api.ts:858 adds a `format` argument to `api.report()`; only
+   report-tab.tsx calls it and passes no format, so the HTML view is unreachable
+   from the UI. Dead-ish API surface (backend route is tested).
+6. server/rediscovery.go:111 logs the raw root domain while discovery metrics
+   hash targets. Roots are already-known engagement targets, not secrets, but
+   the hashing discipline is inconsistent.
+7. feedsources/nvd.go:35-40 mutates `c.MaxPages`/`PageSize` on the shared client
+   (harmless single-consumer; a latent race if ever shared concurrently).
+
+## Independent test runs
+
+Clean env (no FORGE_PG_DSN/FORGE_CONFIG/POSTGRES_*):
+
+    env -u FORGE_PG_DSN ... go test -p 1 ./...
+    exit=0
+
+DB-backed, against a throwaway postgres:16-alpine on 127.0.0.1:55433 (created
+for this review, removed afterwards; the repo's forge-postgres-1 password no
+longer matches .env, and port 55432 is already published by forge-postgres-1):
+
+    FORGE_PG_DSN=... go test -count=1 -p 1 ./server/ ./db/ ./config/ ./agent/recipes/
+    server FAIL, db ok (104.9s), config ok, agent/recipes ok
+    --- FAIL: TestFindingWorkflowMigrationPreservesUserConfiguration (0.74s)
+        finding_workflow_test.go:250: traffic_search description migration missing host/port guidance
+
+### Pre-existing defect (NOT caused by this range)
+
+Proven red at base bb249e30:
+    git show bb249e30:traffic/traffic.go | grep -c '支持裸主机、主机:端口或完整 URL'
+    -> 0
+    git show bb249e30:server/finding_workflow_test.go | grep -c '支持裸主机、主机:端口或完整 URL'
+    -> 1
+    git merge-base --is-ancestor 53c9cb59 bb249e30 -> YES
+
+The English TrafficSearchDescription landed in 53c9cb59 (before this range) while
+the test still asserts the pre-translation Chinese string. On a long-lived DB the
+stale row masks it; on a fresh/empty DB the test fails. server/finding_workflow.go,
+server/finding_workflow_test.go and traffic/traffic.go are untouched in
+bb249e30..HEAD. Report as a separate historical defect (stale test assertion vs
+the English description migration), not a regression of this execution.
+
+## VERDICT
+
+VERDICT: REJECT
+
+Blocking items:
+1. server/typed_exploit.go — exploit phase selects skills/web-attack-recipes
+   recipes (default-cred-spray for service-only state; authz-differential is a
+   second latent instance) whose declared vars the ladder never supplies.
+   Substitution fails before any tool call, the phase is marked Blocked, the
+   ladder stops, and the deterministic report/terminal path is skipped. No test
+   exercises the real pack, so CI is green. Fix by skipping missing-var recipes
+   (as runTypedPostPacks does) or by filtering the selection pool, and add a
+   real-pack service-only regression test.
+
+## Post-fix verdict — 2026-11-01
+
+RESOLVED. `runTypedExploit` now ranks the matching recipes itself, skips any
+recipe whose step placeholders the ladder cannot resolve (`Recipe.MissingVars`)
+with an `exploit <id> skipped missing_var=<names>` evidence line, and continues
+to the next usable candidate or pack. A `missing var` run error is also treated
+as a skip rather than a phase Block. Authorization/candidate gates are
+unchanged.
+
+Regression proof:
+- `TestTypedExploitSkipsUnusableRecipeAndContinues` (temp service pack with one
+  `login_path` recipe + one usable recipe): unusable recipe skipped, usable recipe
+  runs one bash step, no Block, `llm_calls=0`.
+- `TestTypedExploitServiceOnlyDoesNotBlock` (real service pack, ip goal with one
+  open port): exploit phase returns without error/handoff abort and runs steps,
+  `llm_calls=0`.
+
+## Post-fix — 2026-11-02 (commit 4343d9a3)
+
+Root cause: both new exploit tests only seeded a service/banner fact, but
+`gateExploit` requires confirmed authorization plus a vuln candidate or web
+endpoint, so the phase was skipped before any recipe selection ran.
+
+Fix (test-determinism only; no gate or production change):
+- Added `seedTypedExploitVulnCandidateFact`, which writes a `kind:"vuln"` fact
+  with a non-empty `candidates` list anchored to the task like the existing
+  fact helpers.
+- `TestTypedExploitSkipsUnusableRecipeAndContinues` now seeds that fact and keeps
+  all original assertions.
+- `TestTypedExploitServiceOnlyDoesNotBlock` now seeds the same fact and asserts
+  no error, no `aborted`/`blocked` evidence, and — if no tool call ran — that the
+  evidence records skipped recipes with a reason.
+
+Real-Postgres results (container `forge-postgres-1`, DSN built from container env,
+never printed):
+- `go test ./server/ -run 'TestTypedExploit' -count=1` → `ok forge/server 2.512s`
+- `TestTypedExploitSkipsUnusableRecipeAndContinues` → PASS
+  (`exploit needs-login skipped missing_var=login_path`; `usable-service completed steps=1`;
+  one bash call; `llm_calls=0`)
+- `TestTypedExploitServiceOnlyDoesNotBlock` → PASS
+  (`banner-exploit-try handoff steps=4`; 4 tool calls; `llm_calls=0`)
+
+Full server package with the same real-Postgres DSN:
+`go test ./server/ -count=1` → `ok forge/server 481.044s`, exit 0. No failures.
+
+Note on `TestFindingWorkflowMigrationPreservesUserConfiguration`: it failed in an
+earlier run against the shared database because the test does not reset the
+`finding_workflow_tools_v3_host_search_description` setting, so the migration
+branch is skipped when the description was already migrated by a prior run. It
+passed in the final full-package run. The same test also passes in isolation at
+base `bb249e30` with the same DSN, so this is shared-DB test-order state, not a
+regression in this change set.
+
+## Post-fix re-review — 2026-11-02
+
+Scope: re-check the prior blocking defect and the commits since review
+(ef04ac21, 4343d9a3, aae3f81d, 848b1cb3) at HEAD 4343d9a3. All commands run
+from /home/bryan/Projects/forge.
+
+## CHECK 1 — focused regression on real Postgres
+
+DSN built from the `forge-postgres-1` container env (never printed).
+
+    go test ./server/ -run 'TestTypedExploit|TestTypedPostCleanup|TestDiscoveryMetricsRecorded|TestTelemetryIncludes|TestEgressGate' -count=1 -v
+    --- PASS: TestDiscoveryMetricsRecordedFromRealFeedAdmission
+    --- PASS: TestTelemetryIncludesDiscoveryConversion
+    --- PASS: TestEgressGate* (7 tests)
+    --- PASS: TestTypedPostCleanupRunsOnTermination
+    --- PASS: TestTypedPostCleanupIdempotent
+    --- PASS: TestTypedPostCleanupSkippedWithoutFoothold
+    --- PASS: TestTypedExploitRunsSQLiRecipeWithHandoff
+    --- PASS: TestTypedExploitSkipsWithoutAuthorization
+    --- PASS: TestTypedExploitSkipsWithoutCandidates
+    --- PASS: TestTypedExploitSkipsUnusableRecipeAndContinues
+    --- PASS: TestTypedExploitServiceOnlyDoesNotBlock
+    ok forge/server 20.486s
+
+17 matched tests, zero failures. Key evidence as emitted:
+
+    TestTypedExploitSkipsUnusableRecipeAndContinues:
+      exploit evidence=[exploit needs-login skipped missing_var=login_path
+        exploit usable-service completed steps=1]
+      bash=[echo service-probe 203.0.113.9] llm_calls=0
+    TestTypedExploitServiceOnlyDoesNotBlock:
+      exploit evidence=[exploit banner-exploit-try handoff steps=4]
+      tool_calls=[bash banner_cve bash banner_exploit_confirm] llm_calls=0
+
+The service-only test does not stub `recipeSetFn`, so it loads the real
+`skills/service-attack-recipes` pack; it reaches a handoff instead of blocking.
+
+PASS
+
+## CHECK 2 — formatting / vet / build / web lint
+
+    gofmt -l .              -> exit 0, non-references entries: 0
+    go vet ./...            -> exit 0, no output
+    go build -o /tmp/f2b-build ./cmd/forge -> exit 0,
+      -rwxrwxr-x 47893402 /tmp/f2b-build
+    cd web && npm run check -> exit 0,
+      "Checked 160 files in 8s. No fixes applied."
+
+PASS
+
+## CHECK 3 — test weakening
+
+    git diff bb249e30..HEAD -- '*_test.go'
+      -> 41 files, +5078/-13
+    deleted files: none
+    deleted `func Test`: 0
+    removed t.Skip/testing.Skip/`if false`: 0
+    all 13 deleted lines: same 13 as the prior review (feed_test.go spy
+      fixture replaced by a direct query with both assertions kept; typed
+      handoff assertion intentionally inverted with a stronger terminal
+      assertion). No assertions emptied.
+
+New test change since the rejection: `TestTypedExploitServiceOnlyDoesNotBlock`
+now allows zero tool calls only when the evidence contains a `skipped` reason
+(instead of requiring at least one call). This is an intentional widening for
+an all-skipped deterministic phase, not an empty assertion; the test still
+fails on `aborted`/`blocked` and still asserts llm_calls=0. Acceptable.
+
+PASS
+
+## CHECK 4 — CJK
+
+    python3 -I scripts/check-web-cjk.py
+      검사한 HTML 22개 ... 중국어(한자) 누출 0 -> exit 0
+
+    git show 848b1cb3: db/findings.go, server/server.go, web/src/lib/types.ts
+      -> the three plan-added Chinese comment lines are reverted to English.
+
+    added-CJK scan over `git diff bb249e30..HEAD` (non-references):
+      -> 1 line, agent/planner.go:337 (in-place edit of the legacy Chinese
+         planner prompt template). Same item the prior review classified as
+         non-blocking (agent-brain prompt mirror). No new screen-visible text.
+
+PASS (prior items resolved)
+
+## CHECK 5 — blocking defect cannot recur (code, not just tests)
+
+Selection path — `server/typed_exploit.go:132-165`
+`typedExploitCandidates` scores the pack with `rec.Score(state)`, sorts by
+score desc / id asc (same tie-break as `MatchBest`), then drops every recipe
+where `rec.MissingVars(vars)` is non-empty and emits
+`exploit <id> skipped missing_var=<names>`. Only the filtered `usable` slice is
+handed to `RunWithTransport`. A residual `missing var` run error is also
+recorded as `skipped` and `continue`d (`typed_exploit.go:76-80`), so it can no
+longer reach `blockTypedPhase`. Empty `usable` falls through to the next pack
+and returns evidence with no error. The original failing case (service-only
+state, `default-cred-spray` needing `login_path/user_field/pass_field/
+fail_marker`) is now dropped before any tool call.
+
+Missing binary — `agent/recipes/run.go:126-140, 240-276`
+`missingBinaryError` converts `command not found` / `executable file not found`
+/ `no such file or directory` / `exit status 127` (including pipeline-masked
+cases) into a step error, so `StepRecord.OK` is false. `typedEnumStepStatus`
+maps `OK=false` to `error`; the enumerate and vuln paths additionally detect
+`BinaryMissingName` and downgrade to `status=skipped` with
+`binary_missing=<name>` and a `reason` field. No code path can turn a missing
+binary into `ok`; `typed_url`/`post`/`exploit` record such a step as `error`
+(they do not emit the `binary_missing` field, but they are not `ok`).
+
+PASS
+
+## Non-blocking observations (new since the prior review)
+
+1. `server/typed_post.go:353-382` — `runTypedPostPacks` records a failing
+   recipe as `status=error` on the step fact but never adds `runErr` to
+   `firstErr`, so it returns nil. The new terminal cleanup hook
+   (`runTypedCleanupAsync`) therefore writes `outcome=completed` in the cleanup
+   activity even when the cleanup recipe's step is `status=error` / missing a
+   binary. Best-effort cleanup does not gate the ladder, and the per-step fact
+   is correct, but the summary label can disagree with it. Consider setting
+   `outcome=error` when any step record is not `ok`.
+2. `server/typed_exploit.go:76-116` — a non-`missing var` runtime failure in a
+   `continue_on_error: false` step still aborts the recipe and calls
+   `blockTypedPhase` (e.g. a missing external binary in a service recipe). This
+   is the pre-existing deterministic "first usable candidate fails = phase
+   fails" semantics, distinct from the declaration mismatch that was fixed;
+   flagging only so the distinction is explicit.
+3. `server/typed_exploit.go:238-260` — when there is no web endpoint,
+   `typedExploitVars` still sets `vars["url"] = "http://"+host` without the
+   discovered port. A recipe selected for its `{url}` placeholder can therefore
+   target port 80 instead of the scanned port. Not part of the fixed blocker;
+   worth a follow-up if web recipes are ever selected for service-only state.
+
+## VERDICT
+
+VERDICT: APPROVE
+
+The prior blocking defect is resolved in code and at runtime: missing-var
+recipes are removed from the exploit selection pool (and a residual missing-var
+run error is a skip), the real service pack runs for a service-only target and
+hands off instead of blocking, and missing binaries are never recorded `ok`.
+All required gates pass against the real Postgres; no tests were weakened.

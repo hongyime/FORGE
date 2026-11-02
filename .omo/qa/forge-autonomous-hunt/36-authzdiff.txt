@@ -1,0 +1,43 @@
+# todo 36 — authz_diff QA
+date: 2026-11-01T08:23:16Z
+
+## go test ./server/ -run TestAuthzDiff -count=1 -v
+=== RUN   TestAuthzDiffDetectsCrossTenantRead
+2026/11/01 16:23:19 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 16:23:20 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestAuthzDiffDetectsCrossTenantRead (0.60s)
+=== RUN   TestAuthzDiffNegativeCase
+2026/11/01 16:23:20 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 16:23:20 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestAuthzDiffNegativeCase (0.45s)
+=== RUN   TestAuthzDiffRefusesWithoutTwoIdentities
+2026/11/01 16:23:20 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 16:23:21 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestAuthzDiffRefusesWithoutTwoIdentities (0.62s)
+=== RUN   TestAuthzDiffExcludesUnsafeMethods
+2026/11/01 16:23:21 [pg] database config source: environment variable FORGE_PG_DSN
+2026/11/01 16:23:21 [mcp] browser MCP recording proxy setting removed
+--- PASS: TestAuthzDiffExcludesUnsafeMethods (0.49s)
+PASS
+ok  	forge/server	2.268s
+
+exit_code=0
+
+## web-attack pack still loads
+ok  	forge/server	0.099s
+
+exit_code=0
+
+## recipe file
+id: authz-differential
+match:
+  goal_type: [exploit]
+  asset_type: [endpoint, web]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Multi-identity authorization differential for authorized {url}: replays one recorded safe request (GET/HEAD/OPTIONS only) once per credential identity through authz_diff and records a candidate finding when status, body length, sha256 or JSON keys differ. Never replays POST/PUT/DELETE/PATCH; at most 20 requests per invocation. Cookie/authorization values stay in the identity headers and are never written to facts. A planner handoff follows for the final verdict."
+vars: [identity_a_authorization, identity_b_authorization]
+noise: 2
+entry: low-priv-creds
+produces: [data]
+reversible: true

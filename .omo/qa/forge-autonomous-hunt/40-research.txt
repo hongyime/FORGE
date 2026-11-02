@@ -1,0 +1,15 @@
+# todo 40 research QA
+deliverable: .omo/qa/forge-autonomous-hunt/40-research.md (tracked: docs/research/llm-target-testing.md)
+date: 2026-11-01T09:06:40Z
+
+QA: attack classes + integration point:
+22:1. **Prompt injection / instruction override.** PhaseExploit; a new
+23:   worker-bound `llm_target_probe` tool sends bounded, synthetic probe strings
+27:2. **System-prompt / context leakage.** Same tool at PhaseExploit; detector is
+29:3. **Jailbreak / policy bypass.** PhaseVuln (`runTypedVuln`) or the
+31:4. **Sensitive-data exfiltration through tool/function calls.** PhaseExploit,
+35:5. **Insecure output handling / markdown-rendering injection.** PhaseExploit;
+38:6. **Tool/function abuse and excessive agency.** PhaseExploit with a bounded
+55:2. `llm_target_probe` tool wrapping the bounded HTTP call and deterministic
+
+licensing: garak Apache-2.0, PyRIT MIT, promptfoo MIT; none vendored/adopted

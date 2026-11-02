@@ -1,0 +1,12 @@
+=== RUN   TestScanRecipesReconScopeFlagsAndNoise
+    scan_recipes_test.go:109: rule=nmap-service-enum match=recon/ip prior="" noise=3 dispatch_score=126
+    scan_recipes_test.go:109: rule=nmap-udp-scan match=recon/ip prior="" noise=4 dispatch_score=125
+    scan_recipes_test.go:123: recipe=nmap-service-enum prior=[] noise=3 command=nmap -Pn -sV --version-light --top-ports 1000 -T2 --max-rate 50 --scan-delay 200ms --max-retries 2 --randomize-hosts {host}
+    scan_recipes_test.go:138: recipe=nmap-udp-scan prior=[] noise=4 command=nmap -Pn -sU --top-ports 20 -T2 --max-rate 20 --scan-delay 500ms --max-retries 2 --randomize-hosts {host}
+--- PASS: TestScanRecipesReconScopeFlagsAndNoise (0.01s)
+=== RUN   TestScanRecipesRunSequentiallyAndThrottleOffHours
+    scan_recipes_test.go:242: in-hours delays=[1.564464ms 1.605126ms] maxActive=1 calls=2 max_concurrency=2
+    scan_recipes_test.go:256: off-hours delays=[51.564464ms 51.605126ms] maxActive=1 calls=2 (inter-host throttle added)
+--- PASS: TestScanRecipesRunSequentiallyAndThrottleOffHours (0.01s)
+PASS
+ok  	forge/server	0.105s
