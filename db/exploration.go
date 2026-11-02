@@ -1406,6 +1406,21 @@ func (d *DB) TaskListMetricsAll() (map[int64]TaskListMetrics, error) {
 	return out, rows.Err()
 }
 
+// FindingSeverityCountsForTask returns one task's findings split by severity,
+// using the same whitelist semantics as TaskListMetricsAll so the single-task
+// endpoint matches the task list.
+func (d *DB) FindingSeverityCountsForTask(taskID int64) (FindingSeverityCounts, error) {
+	var c FindingSeverityCounts
+	err := d.QueryRow(`
+		SELECT COUNT(*) FILTER (WHERE severity='critical'),
+		       COUNT(*) FILTER (WHERE severity='high'),
+		       COUNT(*) FILTER (WHERE severity='medium'),
+		       COUNT(*) FILTER (WHERE severity='low')
+		FROM findings
+		WHERE task_id=$1`, taskID).Scan(&c.Critical, &c.High, &c.Medium, &c.Low)
+	return c, err
+}
+
 // GoalCountsAll returns goal totals (total / met) per exploration id, one query
 // for all tasks — used by listTasks so the task list shows progress for every task.
 func (d *DB) GoalCountsAll() (map[int64]GoalCounts, error) {

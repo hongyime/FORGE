@@ -2050,6 +2050,18 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
 	applyTaskArchiveBlocker(&dto, archiveBlockers)
+	if taskID, err := strconv.ParseInt(t.ID, 10, 64); err == nil {
+		if counts, err := s.m.PG().FindingSeverityCountsForTask(taskID); err != nil {
+			log.Printf("[task] task %s: failed to load finding severity counts: %v", t.ID, err)
+		} else {
+			dto.Findings = FindingSeverityDTO{
+				Critical: counts.Critical,
+				High:     counts.High,
+				Medium:   counts.Medium,
+				Low:      counts.Low,
+			}
+		}
+	}
 	writeJSON(w, 200, dto)
 }
 
