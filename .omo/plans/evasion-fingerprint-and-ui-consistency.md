@@ -72,11 +72,12 @@ Every layer here is governed by the existing gates: target must be in scope (AGE
 - Commit: `feat(realism): Chrome TLS/HTTP2 impersonation at the recording proxy`.
 
 ### L2-2. Route external tools through the proxy; honest fallback otherwise
-- Point proxy-aware external tools (nuclei, httpx, ffuf — all honor `HTTP(S)_PROXY`) at the recording proxy so they inherit L2-1 impersonation with zero tool-specific TLS code; set the proxy env/flag where `httprealism.go flagsFor` already assembles per-tool flags.
-- A tool that cannot be pointed at the proxy records a `fingerprint: header-only (tool X)` downgrade fact — an honest, visible gap, never a silent pretend.
-- Acceptance: a nuclei/httpx invocation through the proxy presents the persona JA3 (same echo fixture); a tool with no proxy support emits the downgrade fact; `llm_calls=0`.
-- References: `httprealism.go:120 flagsFor` (per-tool flag assembly), `evasion-ua-rotation-probe.yaml` (curl probe shape), L2-1 proxy.
-- Commit: `feat(realism): route external tools through impersonating proxy with honest fallback`.
+- Point proxy-capable external tools at the recording proxy via their **explicit proxy flag** (NOT `HTTP_PROXY` env — verified 2026-11-02 these tools take flags): **nuclei** `-proxy <url>` (+ `-proxy-internal`) [v3.11.1], **ffuf** `-x <url>` [2.1.0-dev]. **httpx** (ProjectDiscovery web prober) is NOT installed on this host and FORGE references no httpx recipe — drop it from the assumed set until it is actually a dependency; `/usr/bin/httpx` is the unrelated Python library. Set the flag where `httprealism.go flagsFor` already assembles per-tool flags.
+- **Build-time proxy-capability assertion:** a small check (test or `forge-work preflight` extension) parses each tool's `-h` for its proxy flag and records `{tool, version, proxy_flag}`; if a pinned tool's help no longer advertises the flag (new major version dropped/renamed it), fail loudly rather than silently sending header-only traffic. This replaces the blind "all honor HTTP_PROXY" assumption.
+- A tool with no proxy flag records a `fingerprint: header-only (tool X)` downgrade fact — an honest, visible gap, never a silent pretend.
+- Acceptance: a nuclei (`-proxy`) and an ffuf (`-x`) invocation through the proxy present the persona JA3 (same echo fixture); the capability assertion passes for installed tools and fails on a flag-rename fixture; a tool with no proxy flag emits the downgrade fact; `llm_calls=0`.
+- References: `httprealism.go:120 flagsFor` (per-tool flag assembly), `evasion-ua-rotation-probe.yaml` (curl probe shape), L2-1 proxy; verified flags: nuclei `-proxy`/`-proxy-internal`, ffuf `-x`.
+- Commit: `feat(realism): route nuclei/ffuf through impersonating proxy with per-tool flag + capability assertion`.
 
 ## L3 — Browser stealth (medium risk; isolated to capture path)
 
@@ -130,7 +131,7 @@ Every layer here is governed by the existing gates: target must be in scope (AGE
 6. UI consistency + named surfaces → UI-1, UI-2, UI-3.
 
 ## Decisions (resolved — were open questions)
-1. **Impersonation mechanism (L2):** the recording proxy is the single impersonating chokepoint — uTLS inside the proxy re-originates each upstream connection with a Chrome ClientHello + HTTP/2 SETTINGS. Chosen over per-client uTLS or a `curl-impersonate` binary because the proxy already exists (`httprealism`/`customtool.go httpProxyTransport`, CA already trusted) and covers FORGE-origin Go clients AND proxy-aware external tools (nuclei/httpx/ffuf honor `HTTP_PROXY`) in one implementation. Proven precedent: musicstream's `curl_cffi` Chrome impersonation (AGENTS.md). Honest header-only fallback for any tool that can't use the proxy. This merged the old L2-1/L2-2 split into one mechanism and dropped the "FORGE-origin first" shortcut.
+1. **Impersonation mechanism (L2):** the recording proxy is the single impersonating chokepoint — uTLS inside the proxy re-originates each upstream connection with a Chrome ClientHello + HTTP/2 SETTINGS. Chosen over per-client uTLS or a `curl-impersonate` binary because the proxy already exists (`httprealism`/`customtool.go httpProxyTransport`, CA already trusted) and covers FORGE-origin Go clients AND proxy-capable external tools (nuclei `-proxy`, ffuf `-x` — explicit flags, verified 2026-11-02; NOT via `HTTP_PROXY` env) in one implementation. Proven precedent: musicstream's `curl_cffi` Chrome impersonation (AGENTS.md). Honest header-only fallback for any tool that can't use the proxy. This merged the old L2-1/L2-2 split into one mechanism and dropped the "FORGE-origin first" shortcut.
 2. **Persona breadth:** 3-5 curated real personas, no generator. Each hand-verified internally consistent (UA ↔ Sec-CH-UA ↔ platform ↔ `TLSTarget`); a generator reintroduces the exact mismatch this plan fixes. Persona 0 stays byte-identical to today's `DefaultHTTPProfile()`.
 3. **Rotation granularity:** per-task, seeded by task ID (stable across resume). Per-request breaks session coherence on stateful targets; per-burst is an optional later knob on the campaign-scheduler jitter hooks, not the default and not a blocker.
 
