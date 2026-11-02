@@ -12,7 +12,7 @@ Why it reads as patchwork: the realism is **header-only**. Every request still s
 
 This plan closes the gap in layers, lowest-risk first, each independently shippable:
 - **L1 — Profile model**: turn the single static `HTTPProfile` into a coherent, rotatable *persona* (UA + client-hints + header order + TLS target + accept-language) so every layer below agrees with the UA we advertise.
-- **L2 — TLS/HTTP fingerprint parity**: route tool HTTP through a client that impersonates a real Chrome ClientHello (JA3/JA4 + HTTP/2 SETTINGS), so the TLS layer matches the header layer.
+- **L2 — TLS/HTTP fingerprint parity**: impersonate a real Chrome ClientHello (JA3/JA4 + HTTP/2 SETTINGS) at the recording proxy — one chokepoint for FORGE-origin clients and proxy-aware external tools — so the TLS layer matches the header layer.
 - **L3 — Browser stealth**: launch the capture browser with automation signals masked (webdriver, canvas/WebGL noise, consistent navigator surface) matching the active persona.
 - **L4 — Coordinated rotation & telemetry**: one persona per task (or per burst), rotated on a schedule, recorded in evidence so a run is reproducible and a defender sees a consistent-but-changing identity, not a static tell.
 - **UI**: a consistency pass (shared card/label/toggle patterns across System surfaces) plus the two "new surfaces" the backend already exposes but the UI under-renders (CLI-adapter readiness, evasion/persona status), not a redesign.
@@ -61,19 +61,22 @@ Every layer here is governed by the existing gates: target must be in scope (AGE
 
 ## L2 — TLS / HTTP-2 fingerprint parity (the core gap; medium risk)
 
-### L2-1. Impersonating HTTP client for FORGE-origin requests
-- For HTTP that FORGE itself issues (not the external tools), use a TLS client that presents a Chrome-matching ClientHello and HTTP/2 SETTINGS (uTLS-style in Go, or route through a local impersonating proxy). The client's impersonation target is driven by the active persona's `TLSTarget`.
-- Scope this to FORGE-origin probes first (e.g. the evasion/recon HTTP in `server/*recon*`, `bannercve`, `egressprobe`) where we control the client; external Go tools (nuclei/ffuf) are L2-2.
-- Acceptance: a test (or live capture against a JA3-echo endpoint on an authorized target / local fixture) shows the presented JA3/JA4 matches the Chrome target, not Go-default; persona switch changes the fingerprint accordingly.
-- References: `server/httprealism.go` (persona source), FORGE-origin `http.Client`/`RoundTrip` sites (grep `http.Transport` / `http.Client` in `server/`, excluding tests).
-- Commit: `feat(realism): Chrome-matching TLS/HTTP2 fingerprint for FORGE requests`.
-- Shortcut candidate: `shortcut: FORGE-origin only, external tools in L2-2` if the client swap is large.
+> **Mechanism (decided — see Decisions #1):** impersonate at the recording proxy, one chokepoint for FORGE-origin Go clients AND proxy-aware external tools. No per-client TLS swap, no `curl-impersonate` binary. uTLS lives inside the proxy only.
 
-### L2-2. Fingerprint parity for external CLI tools (curl/httpx)
-- Where a tool supports it, route through the impersonating path: curl via `--ciphers`/HTTP2 settings or the `curl-impersonate` binary when present (discovered like other CLIs, commit 931ad838 pattern); httpx/nuclei through the local impersonating proxy from L2-1. Record which tools got parity and which fell back to header-only (honest downgrade, not a silent gap).
-- Acceptance: for each supported tool, the emitted fingerprint matches the persona; unsupported tools log a recorded `fingerprint: header-only (tool X cannot impersonate)` downgrade fact rather than pretending.
-- References: `httprealism.go:120 flagsFor` (per-tool flag logic), `evasion-ua-rotation-probe.yaml` (curl probe shape), CLI discovery from commit 931ad838.
-- Commit: `feat(realism): route external tool HTTP through impersonating path with honest fallback`.
+### L2-1. Chrome TLS/HTTP2 impersonation at the recording proxy
+- Teach the recording proxy (`m.ProxyAddr()`, the transport `server/customtool.go:479-497 httpProxyTransport` already dials) to re-originate each upstream connection with a Chrome-matching ClientHello + HTTP/2 SETTINGS using uTLS, driven by the active persona's `TLSTarget`. MITM is already in place (callers trust the proxy CA), so the proxy terminates the client TLS and opens a fresh impersonated TLS leg to the target.
+- Point FORGE-origin clients that issue outbound HTTP at this proxy by default: `siteinspect.go` (`newSiteInspectClient`), `cloudrecon_bucket.go` (`bucketProbeHTTPClient`), `httprealism_canary.go` (URLGuard transport), `bannercve`, `egressprobe`, `cloudrecon_leak.go`. Each already takes an injectable client/transport or a package var — set it to the proxy transport, no signature churn.
+- uTLS is the only new Go dependency; it is a pure-Go library (no cgo, no binary), consistent with the musicstream `curl_cffi` Chrome-impersonation precedent recorded in AGENTS.md.
+- Acceptance: a test drives the proxy to a local JA3/JA4-echo fixture and asserts the presented JA3 matches the persona's Chrome target, not Go-default; switching persona changes the JA3; direct (proxy-bypassed) requests are unchanged so the fallback path stays observable.
+- References: `server/customtool.go:479-497` (`httpProxyTransport`, `UseRecordingProxy`, CA trust), `m.ProxyAddr()`, the FORGE-origin clients listed above, `server/httprealism.go` (persona `TLSTarget`).
+- Commit: `feat(realism): Chrome TLS/HTTP2 impersonation at the recording proxy`.
+
+### L2-2. Route external tools through the proxy; honest fallback otherwise
+- Point proxy-aware external tools (nuclei, httpx, ffuf — all honor `HTTP(S)_PROXY`) at the recording proxy so they inherit L2-1 impersonation with zero tool-specific TLS code; set the proxy env/flag where `httprealism.go flagsFor` already assembles per-tool flags.
+- A tool that cannot be pointed at the proxy records a `fingerprint: header-only (tool X)` downgrade fact — an honest, visible gap, never a silent pretend.
+- Acceptance: a nuclei/httpx invocation through the proxy presents the persona JA3 (same echo fixture); a tool with no proxy support emits the downgrade fact; `llm_calls=0`.
+- References: `httprealism.go:120 flagsFor` (per-tool flag assembly), `evasion-ua-rotation-probe.yaml` (curl probe shape), L2-1 proxy.
+- Commit: `feat(realism): route external tools through impersonating proxy with honest fallback`.
 
 ## L3 — Browser stealth (medium risk; isolated to capture path)
 
@@ -126,10 +129,13 @@ Every layer here is governed by the existing gates: target must be in scope (AGE
 5. Gates intact → every layer's QA includes a "scope/guard refusal is a recorded no-op" negative test; no `needs_llm` bypass auto-executes.
 6. UI consistency + named surfaces → UI-1, UI-2, UI-3.
 
-## Open questions for the operator (decide before Wave B)
-1. **Impersonation mechanism for L2:** uTLS in-process (Go, no binary) vs. a bundled `curl-impersonate` binary vs. a local impersonating proxy all tools route through. The proxy is the cleanest single chokepoint (covers Go tools too) but adds a hop; uTLS is dependency-light but only covers FORGE-origin Go requests. Recommend: local impersonating proxy as the chokepoint, uTLS for FORGE-origin, header-only honest fallback elsewhere.
-2. **Persona breadth:** 3-5 curated real personas (recommended — maintainable, each verified consistent) vs. a larger generated pool (higher variety, higher drift/maintenance risk).
-3. **Rotation granularity:** per-task (recommended default) vs. per-burst vs. per-request (per-request breaks session coherence against stateful targets — not recommended).
+## Decisions (resolved — were open questions)
+1. **Impersonation mechanism (L2):** the recording proxy is the single impersonating chokepoint — uTLS inside the proxy re-originates each upstream connection with a Chrome ClientHello + HTTP/2 SETTINGS. Chosen over per-client uTLS or a `curl-impersonate` binary because the proxy already exists (`httprealism`/`customtool.go httpProxyTransport`, CA already trusted) and covers FORGE-origin Go clients AND proxy-aware external tools (nuclei/httpx/ffuf honor `HTTP_PROXY`) in one implementation. Proven precedent: musicstream's `curl_cffi` Chrome impersonation (AGENTS.md). Honest header-only fallback for any tool that can't use the proxy. This merged the old L2-1/L2-2 split into one mechanism and dropped the "FORGE-origin first" shortcut.
+2. **Persona breadth:** 3-5 curated real personas, no generator. Each hand-verified internally consistent (UA ↔ Sec-CH-UA ↔ platform ↔ `TLSTarget`); a generator reintroduces the exact mismatch this plan fixes. Persona 0 stays byte-identical to today's `DefaultHTTPProfile()`.
+3. **Rotation granularity:** per-task, seeded by task ID (stable across resume). Per-request breaks session coherence on stateful targets; per-burst is an optional later knob on the campaign-scheduler jitter hooks, not the default and not a blocker.
+
+## Refresh cadence (operational note)
+uTLS impersonation targets and the persona UAs track Chrome stable and go stale over months (JA3 drifts back into mismatch). Bump the persona set and uTLS target in the same change that bumps `DefaultHTTPProfile`'s UA string — one place, one cadence.
 
 ## Estimated effort
-~11 todos across 4 backend layers + 3 UI items. L2 (TLS parity) is the one genuinely hard piece (the impersonation mechanism choice drives it); everything else is incremental on existing code. Each todo is independently shippable and leaves the stack working if the plan is paused.
+~10 todos (L2 is now one mechanism + one routing todo) across 4 backend layers + 3 UI items. L2 is the one genuinely hard piece but is now a single well-bounded component (uTLS in the proxy) rather than scattered per-client TLS swaps. Each todo is independently shippable and leaves the stack working if the plan is paused.
