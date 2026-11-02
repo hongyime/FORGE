@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -1776,6 +1777,14 @@ type createTaskReq struct {
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
+	// VPN check before creating a task that will scan external targets.
+	// Skip with FORGE_SKIP_VPN_CHECK=1 or when the setting vpn_check_enabled=false.
+	if !config.SkipVPNCheck() {
+		if _, err := checkVPNForTask(); err != nil {
+			writeErr(w, 403, fmt.Sprintf("VPN check failed: %v (disable in system settings or set FORGE_SKIP_VPN_CHECK=1)", err))
+			return
+		}
+	}
 	var req createTaskReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
@@ -4412,4 +4421,25 @@ func atoiDefault(s string, d int) int {
 		return n
 	}
 	return d
+}
+
+// checkVPNForTask verifies that NordVPN is connected before creating a task
+// that will scan external targets. This prevents accidental exposure of the
+// operator's real IP address.
+func checkVPNForTask() (string, error) {
+	output, err := exec.Command("nordvpn", "status").CombinedOutput()
+	text := string(output)
+	if err != nil {
+		return "", fmt.Errorf("nordvpn status failed: %v", err)
+	}
+	if !strings.Contains(text, "Status: Connected") {
+		return "", fmt.Errorf("VPN is not connected (nordvpn status shows: %s)", strings.TrimSpace(text))
+	}
+	// Extract the server name if present.
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "Hostname:") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "Hostname:")), nil
+		}
+	}
+	return "Connected", nil
 }

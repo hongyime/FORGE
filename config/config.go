@@ -143,6 +143,11 @@ func CredentialsDiscoveryEnabled() bool {
 	return boolDefault(Load().CredentialsDiscoveryEnabled, true)
 }
 
+// SkipVPNCheck returns true if FORGE_SKIP_VPN_CHECK=1 (disables VPN check on task creation).
+func SkipVPNCheck() bool {
+	return strings.TrimSpace(os.Getenv("FORGE_SKIP_VPN_CHECK")) == "1"
+}
+
 // BrowserCredentialsConsent reports whether the operator explicitly allowed
 // browser password-store reads. It is independent of the discovery gate and
 // defaults to false: enabling discovery alone never grants browser consent.

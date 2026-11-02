@@ -255,6 +255,10 @@ func resolveDiscoveryExe(name, exePath string) (exe string, lead []string, from 
 		from = strings.TrimSpace(exePath)
 		if from == "" {
 			from, _ = exec.LookPath("codex")
+			if from == "" {
+				// PATH lookup failed — try user-local install paths.
+				from = lookupUserLocalBin("codex")
+			}
 		}
 		exe, lead, err = Options{ExePath: exePath}.resolveLaunch()
 		return exe, lead, from, err
@@ -266,6 +270,10 @@ func resolveDiscoveryExe(name, exePath string) (exe string, lead []string, from 
 	from = strings.TrimSpace(exePath)
 	if from == "" {
 		from, _ = exec.LookPath(bin)
+		if from == "" {
+			// PATH lookup failed — try user-local install paths.
+			from = lookupUserLocalBin(bin)
+		}
 	}
 	exe, lead, err = resolveAdapterLaunch(exePath, bin)
 	return exe, lead, from, err

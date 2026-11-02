@@ -121,9 +121,62 @@ func resolveAdapterLaunch(exePath, bin string) (string, []string, error) {
 	}
 	found, err := exec.LookPath(bin)
 	if err != nil {
+		// PATH lookup failed — try user-local install paths before giving up.
+		if p := lookupUserLocalBin(bin); p != "" {
+			return launchTarget(p)
+		}
 		return "", nil, fmt.Errorf("%w: %s not found in PATH (install the CLI or set cli_exe_path)", ErrProcessFailed, bin)
 	}
 	return launchTarget(found)
+}
+
+// lookupUserLocalBin searches common user-local installation paths for bin.
+// This handles CLIs installed via cargo, go install, pip --user, npm -g, etc.
+// that place binaries in ~/.local/bin, ~/go/bin, ~/.cargo/bin, etc. but those
+// paths may not be in PATH when FORGE starts.
+func lookupUserLocalBin(bin string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	// Common user-local bin directories in priority order.
+	candidates := []string{
+		filepath.Join(home, ".local", "bin"),          // pip --user, manual installs
+		filepath.Join(home, "go", "bin"),              // go install
+		filepath.Join(home, ".cargo", "bin"),          // cargo install
+		filepath.Join(home, ".npm-global", "bin"),     // npm -g (custom prefix)
+		filepath.Join(home, ".fnm", "bin"),            // fnm node version manager
+	}
+	// Add platform-specific paths.
+	switch runtime.GOOS {
+	case "darwin":
+		candidates = append(candidates,
+			filepath.Join(home, "Library", "Application Support", "Coursier", "bin"), // cs install
+		)
+	case "windows":
+		// On Windows, also check AppData paths.
+		if appData := os.Getenv("LOCALAPPDATA"); appData != "" {
+			candidates = append(candidates,
+				filepath.Join(appData, "Programs"),                   // scoop, manual
+				filepath.Join(appData, "Microsoft", "WindowsApps"),   // winget
+			)
+		}
+	}
+	for _, dir := range candidates {
+		p := filepath.Join(dir, bin)
+		if runtime.GOOS == "windows" {
+			// Try .exe suffix on Windows.
+			for _, suffix := range []string{"", ".exe", ".cmd", ".bat"} {
+				cand := p + suffix
+				if regularFile(cand) {
+					return cand
+				}
+			}
+		} else if regularFile(p) {
+			return p
+		}
+	}
+	return ""
 }
 
 func launchTarget(p string) (string, []string, error) {

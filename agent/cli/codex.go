@@ -62,6 +62,10 @@ func (o Options) resolveLaunch() (string, []string, error) {
 	}
 	path, err := exec.LookPath("codex")
 	if err != nil {
+		// PATH lookup failed — try user-local install paths before giving up.
+		if p := lookupUserLocalBin("codex"); p != "" {
+			return launchTarget(p)
+		}
 		return "", nil, fmt.Errorf("%w: codex not found in PATH (install the CLI or set cli_exe_path)", ErrProcessFailed)
 	}
 	return launchTarget(path)
