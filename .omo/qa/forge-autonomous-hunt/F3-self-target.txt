@@ -1,0 +1,46 @@
+# F3 — self-target live run with nuclei and ffuf (operator-owned LAN IP)
+date: 2026-11-02T09:10:09Z (run start) / 2026-11-02T09:11:10Z (task terminal)
+
+## Target (self-scan only, non-loopback)
+target_url: http://192.168.18.230:19880/
+target_ip: 192.168.18.230 (this host, interface eno1, default route)
+loopback_target: false
+fixture: python3 ThreadingHTTPServer bound to 0.0.0.0:19880, `Server: nginx/1.24.0`
+paths: / /admin /api/v1/users /api/v1/orders /login /.well-known/security.txt /robots.txt /sitemap.xml /openapi.json /health /docs /status /.env /.git/config
+third_party_targets: none. Campaign admission was disabled (`FORGE_CAMPAIGN_ENABLED=0`), credential auto-provision disabled (`FORGE_AUTO_PROVISION=0`), and nuclei's automatic update check was disabled via `~/.config/nuclei/config.yaml` (`disable-update-check: true`). NordVPN was connected the whole run (nordlynx 10.5.0.2).
+
+## Proof the target was the LAN IP, not loopback
+- task.goal: http://192.168.18.230:19880/
+- task.description: Intake target 192.168.18.230 (ip): http://192.168.18.230:19880/
+- task scope: kind=ip net=192.168.18.230/32 source=auto
+- fixture request log: 81 requests, all from 192.168.18.230 (non-LAN lines: 0)
+- server log: no external http(s) URL outside 192.168.18.230 / 127.0.0.1 / localhost
+
+## Run result
+server: /tmp/forge-ev (version dev), addr 127.0.0.1:19881, proxy 127.0.0.1:19882, fresh data dir, PostgreSQL temp DB forge_ev_20261102b (dropped after run).
+config: llm_budget_per_task=0, llm profiles=0, auto-provision off, campaign off.
+intake: POST /api/intake target+goal = http://192.168.18.230:19880/ -> task 1, status=done.
+phases: scope/recon/enumerate/vuln/exploit/post/report all done, each with numeric llm_calls=0.
+tool steps (all status=ok, is_error=false):
+  recon     http-fingerprint       WebFetch  ok
+  enumerate ffuf-content-discovery bash      ok  (ffuf 2.1.0-dev; 9 paths)
+  enumerate http-wellknown-harvest bash      ok
+  vuln      nuclei-exposure-pack   bash      ok  (nuclei v3.11.1; 3 matches emitted)
+  exploit   api-idor-bola          bash      ok  (step 1 tool check)
+  exploit   api-idor-bola          bash      ok  (step 2 openapi status=200)
+  exploit   api-idor-bola          bash      ok  (step 3 IDOR probes; no-length-diff)
+missing_binary_markers: none.
+vuln/exploit tool steps: 4 (1 vuln + 3 exploit), executed ok 4; 5-target not reached by 1 (single-port URL goal has no service asset). Total ladder tool steps: 7, all ok.
+nuclei matches observed (not persisted as findings): forge-git-config-exposed (medium), forge-missing-security-headers (low), forge-swagger-openapi-exposed (low). task findings stayed 0; report states no confirmed findings.
+
+## Report artifacts
+/tmp/forge-ev-run/data/tasks/1/report.md   560 B  sha256 337892c6a8079e705f21b71be3bcfac34f4700b64b3fe9245cfebeb764e07b30
+/tmp/forge-ev-run/data/tasks/1/report.html 3975 B sha256 e0d595d2b346d70c4ba856fbd972c223450b6c4d093aa199ae79a570c342eb73
+preserved: .omo/qa/forge-autonomous-hunt/31-live-report.md / 31-live-report.html
+API: GET /api/report?task=1 -> 200 md, 560 B, identical=yes; GET /api/report?task=1&format=html -> 200 html, 3975 B, identical=yes.
+preserved API copies: 31-live-api-report.md / 31-live-api-report.html.
+
+## Cleanup receipt
+server + fixture stopped; ports 19880/19881/19882 closed; temp DB forge_ev_20261102b dropped (catalog count 0); /app/skills shim removed; nuclei config.yaml + reporting-config.yaml removed; /tmp/forge-ev and /tmp/forge-ev-run removed; no /tmp/forge-ev or fixture.py process remains.
+
+Full evidence: .omo/qa/forge-autonomous-hunt/31-live-7phase.json and 31-live.txt (dated section).

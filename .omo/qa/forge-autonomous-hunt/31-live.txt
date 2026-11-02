@@ -53,3 +53,63 @@ Commit: skipped (no tracked file changes). All refreshed evidence and preserved 
 
 ## Cleanup receipt
 server process killed (ports 19791/19792 closed); local python HTTP fixture killed (port 19790 closed); temporary database forge_ev_20261102 dropped (pg_database count 0); temp dirs/files removed (/tmp/forge-ev, /tmp/forge-ev-run, /tmp/forge-ev-web.py, logs/pid/header files, /tmp/forge-openapi-1.json, /tmp/forge-idor-1.body). Port check: none of 19790/19791/19792 listening. Process check: no forge-ev process; no forge-ev-web python process.
+
+# todo 47 refresh — live 7-phase evidence with nuclei v3.11.1 and ffuf 2.1.0-dev (LAN self-target)
+date: 2026-11-02T09:10:09Z (run start) / 2026-11-02T09:11:10Z (task terminal) / 2026-11-02T09:12Z (evidence written)
+Environment: NordVPN `Status: Connected` (nordlynx 10.5.0.2). Target was this host's own LAN IPv4 192.168.18.230 (interface eno1, default route), NOT loopback: benign HTTP fixture bound to 0.0.0.0:19880 serving `/`, `/admin`, `/api/v1/users`, `/api/v1/orders`, `/login`, `/.well-known/security.txt`, `/robots.txt`, `/sitemap.xml`, `/openapi.json`, `/health`, `/docs`, `/status`, `/.env`, `/.git/config` with `Server: nginx/1.24.0`. No third-party or internet target was contacted. Campaign admission disabled (`FORGE_CAMPAIGN_ENABLED=0`), credential auto-provision disabled (`FORGE_AUTO_PROVISION=0`), nuclei update check disabled via `~/.config/nuclei/config.yaml` (`disable-update-check: true`). PostgreSQL: temporary database `forge_ev_20261102b` in container `forge-postgres-1` (host 127.0.0.1:55432), dropped after the run. DSN/password/JWT never printed.
+
+Build: `go build -o /tmp/forge-ev ./cmd/forge` -> exit 0 (no product/test changes).
+Server: version=dev, addr=127.0.0.1:19881, proxy=127.0.0.1:19882, data=/tmp/forge-ev-run/data, config llm_budget_per_task=0, llm configured=false profiles=0, campaign enabled=false.
+Intake: `POST /api/intake` target `http://192.168.18.230:19880/` with explicit goal `http://192.168.18.230:19880/` -> task 1, status=done. Scope auto 192.168.18.230/32; authorization `target_authorization` granted_by=recipe. Task goal/description both carry the LAN URL.
+JSON evidence: .omo/qa/forge-autonomous-hunt/31-live-7phase.json
+
+Phases observed (all done, numeric llm_calls=0 per phase, not null):
+phase=scope     status=done llm_calls=0
+phase=recon     status=done llm_calls=0
+phase=enumerate status=done llm_calls=0
+phase=vuln      status=done llm_calls=0
+phase=exploit   status=done llm_calls=0
+phase=post      status=done llm_calls=0
+phase=report    status=done llm_calls=0
+
+Deterministic tool steps (real status per phase; missing-binary steps are never ok):
+phase=recon     http-fingerprint          WebFetch  status=ok  is_error=false  first_line="[200 OK] http://192.168.18.230:19880/"
+phase=enumerate ffuf-content-discovery    bash      status=ok  is_error=false  first_line="admin" (9 paths discovered)
+phase=enumerate http-wellknown-harvest    bash      status=ok  is_error=false  first_line="== robots.txt"
+phase=vuln      nuclei-exposure-pack      bash      status=ok  is_error=false  first_line="WARNING: sonic/ast ... fallback to encoding/json" (then 3 matches)
+phase=exploit   api-idor-bola             bash      status=ok  is_error=false  first_line="tool_curl=present"
+phase=exploit   api-idor-bola             bash      status=ok  is_error=false  first_line="api_spec=/openapi.json status=200"
+phase=exploit   api-idor-bola             bash      status=ok  is_error=false  first_line="idor_base=/api/v1/orders"
+phase=scope/post/report: no deterministic tool steps (decision rows only).
+
+ffuf/nuclei result: both binaries were found on PATH and both steps are `status=ok`. `ffuf 2.1.0-dev` mapped 9 paths (admin, api, docs, health, login, sitemap.xml, status, .env). `nuclei v3.11.1` ran the local forge template pack and emitted 3 matches: forge-git-config-exposed (medium), forge-missing-security-headers (low), forge-swagger-openapi-exposed (low). Honest caveat: the deterministic counter persisted 0 findings (task findings all 0 and the report says no confirmed findings), so the nuclei output was not promoted to findings. No missing-binary marker appears in this run.
+
+Vuln/exploit tool-step count: 4 total (vuln 1, exploit 3); executed ok: 4. Target >=5: NOT reached (shortfall 1). Total ladder tool steps including recon/enumerate: 7, all ok. Exact shortfall: a URL-kind typed goal exposes one HTTP port, so the vuln phase runs `nuclei-exposure-pack` exactly once and the web exploit pack selects exactly one recipe (`api-idor-bola`, 3 non-handoff steps). A URL goal records no service/ip open-port asset, so the service pack (banner-exploit-try, 2 tool steps) does not run. 1+3=4. No product/test change was made to manufacture a fifth step.
+
+Nuclei IDOR probe detail: openapi spec `/openapi.json` status=200; base `/api/v1/orders`; all five identifier params (id, user_id, account_id, tenant_id, object_id) returned 200/200 with equal byte length (54 each) -> verdict=no-length-diff, no candidate.
+
+Terminal decision: llm unavailable; deterministic report is final (planner_started=false, llm_calls=0; budget decision 0/0 LLM calls used).
+
+Report artifacts:
+/tmp/forge-ev-run/data/tasks/1/report.md   560 B  sha256 337892c6a8079e705f21b71be3bcfac34f4700b64b3fe9245cfebeb764e07b30
+/tmp/forge-ev-run/data/tasks/1/report.html 3975 B sha256 e0d595d2b346d70c4ba856fbd972c223450b6c4d093aa199ae79a570c342eb73
+Preserved copies (temp data dir was cleaned):
+.omo/qa/forge-autonomous-hunt/31-live-report.md     sha256 337892c6...
+.omo/qa/forge-autonomous-hunt/31-live-report.html   sha256 e0d595d2...
+
+Report API responses (byte-identical to stored):
+GET /api/report?task=1               -> 200 text/markdown; charset=utf-8, 560 B,  sha256 337892c6..., identical=yes
+GET /api/report?task=1&format=html   -> 200 text/html; charset=utf-8,     3975 B, sha256 e0d595d2..., identical=yes
+Preserved API copies: .omo/qa/forge-autonomous-hunt/31-live-api-report.md / 31-live-api-report.html (same sha256).
+
+LAN target proof / no third-party traffic:
+- task.goal == task.description == http://192.168.18.230:19880/ (not 127.0.0.1, not loopback).
+- task scope row: kind=ip net=192.168.18.230/32 source=auto.
+- fixture log: 81 requests, client histogram 192.168.18.230=81; non-LAN lines=0 (no loopback and no third-party clients).
+- server log contains no external http(s) URL (grep excluding 192.168.18.230/127.0.0.1/localhost is empty).
+- campaign admission off, credential discovery off, nuclei update check off; the only scanner target was the LAN fixture.
+
+## Cleanup receipt
+server process killed (ports 19881/19882 closed); fixture killed (port 19880 closed); temporary database forge_ev_20261102b dropped (pg_database count 0); /app/skills shim and /app directory removed; nuclei config.yaml + reporting-config.yaml removed (pre-existing .templates-config.json untouched); temp files removed (/tmp/forge-ev, /tmp/forge-ev-run, /tmp/forge-idor-*.body, /tmp/forge-openapi-*.json, /tmp/forge-idor-test*.body). Port check: none of 19880/19881/19882 listening. Process check: no /tmp/forge-ev process and no fixture.py process.
+
+Commit: `test(server): refresh live 7-phase evidence with nuclei and ffuf` (refreshed evidence tracks under .omo/qa; SHA reported in the task transcript).
