@@ -23,6 +23,8 @@ Read `.agents/STATE.md` when it exists before starting work, and read the releva
 ```sh
 go test ./...
 go build ./cmd/forge
+./scripts/test-clean-env.sh [go test args]   # Go suite with ambient DB env unset
+./scripts/test-with-pg.sh [go test args]     # DB-backed packages against forge-postgres-1 (DSN never printed)
 ```
 
 In `web/`:
