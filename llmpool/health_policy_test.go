@@ -44,8 +44,11 @@ func TestSetPolicyDisablesSoftTrip(t *testing.T) {
 	if !reg.Trip(1, "no credit", true) {
 		t.Fatal("a hard failure must still trip immediately")
 	}
-	if d := time.Until(reg.Get(1).OpenUntil); d < 50*time.Second || d > 60*time.Second {
-		t.Fatalf("cooldown=%v, want the default first rung (~1min)", d)
+	// Hard failures latch onto the longest rung (won't self-heal); see
+	// TestHardFailureLatchesLongCooldown.
+	longest := backoff[len(backoff)-1]
+	if d := time.Until(reg.Get(1).OpenUntil); d < longest-time.Minute || d > longest+time.Second {
+		t.Fatalf("cooldown=%v, want the longest rung (~%v)", d, longest)
 	}
 }
 
@@ -63,5 +66,37 @@ func TestZeroPolicyKeepsDefaults(t *testing.T) {
 	}
 	if d := time.Until(reg.Get(1).OpenUntil); d < 50*time.Second || d > 60*time.Second {
 		t.Fatalf("cooldown=%v, want the first ladder rung (~1min)", d)
+	}
+}
+
+// A hard failure latches onto the longest ladder rung on its FIRST trip (it won't
+// self-heal, so it sticks out of rotation), while a transient one starts at the
+// gentle first rung. This is the "switch to the next provider and stick" behavior.
+func TestHardFailureLatchesLongCooldown(t *testing.T) {
+	longest := backoff[len(backoff)-1]
+	first := backoff[0]
+
+	hard := NewRegistry(nil, nil)
+	if !hard.Trip(1, "no credit", true) {
+		t.Fatal("hard failure should trip on the first call")
+	}
+	if d := time.Until(hard.Get(1).OpenUntil); d < longest-time.Minute || d > longest+time.Second {
+		t.Fatalf("hard-trip cooldown=%v, want ~%v (longest rung)", d, longest)
+	}
+
+	soft := NewRegistry(nil, nil)
+	for i := 0; i < softTripAfter; i++ {
+		soft.Trip(2, "429", false)
+	}
+	if d := time.Until(soft.Get(2).OpenUntil); d < first-time.Second || d > first+time.Second {
+		t.Fatalf("first soft-trip cooldown=%v, want ~%v (first rung)", d, first)
+	}
+
+	// A fixed operator override still wins for hard failures.
+	fixed := NewRegistry(nil, nil)
+	fixed.SetPolicy(0, 2*time.Minute)
+	fixed.Trip(3, "bad key", true)
+	if d := time.Until(fixed.Get(3).OpenUntil); d < 110*time.Second || d > 120*time.Second {
+		t.Fatalf("hard-trip with override cooldown=%v, want ~2m", d)
 	}
 }

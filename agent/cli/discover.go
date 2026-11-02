@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // Discovery is one row of the host-wide installed-CLI report. Presence,
@@ -95,10 +96,20 @@ func DiscoverWithOptions(ctx context.Context, opts DiscoverOptions) []Discovery 
 
 func discoverWith(ctx context.Context, opts DiscoverOptions, seam discoverySeam) []Discovery {
 	names := discoveryCandidates()
-	out := make([]Discovery, 0, len(names))
-	for _, name := range names {
-		out = append(out, discoverOne(ctx, name, opts, seam))
+	out := make([]Discovery, len(names))
+	// Probe adapters concurrently: a deep status probe can take up to
+	// statusTimeout each, so a sequential loop would make the LLM page wait
+	// len(names)*timeout. Each discoverOne is independent (own child process,
+	// no shared mutable state), so fan out and fill by index to keep order.
+	var wg sync.WaitGroup
+	for i, name := range names {
+		wg.Add(1)
+		go func(i int, name string) {
+			defer wg.Done()
+			out[i] = discoverOne(ctx, name, opts, seam)
+		}(i, name)
 	}
+	wg.Wait()
 	return out
 }
 

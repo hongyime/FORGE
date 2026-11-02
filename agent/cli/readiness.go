@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,7 +15,21 @@ import (
 // statusTimeout is a hard bound: a status probe must never hang discovery
 // (opencode auth list blocks forever without a TTY). stdin is always closed by
 // the runner, and the child gets a non-interactive environment.
-const statusTimeout = 3 * time.Second
+//
+// Default 8s (was 3s): agy/codex fetch their account catalog over the network on
+// the status call, which intermittently exceeds a tight 3s and flips a logged-in
+// CLI to "needs probe". 8s absorbs a cold catalog fetch without hanging the page
+// (discovery probes adapters concurrently). Override with FORGE_CLI_PROBE_TIMEOUT_SECONDS.
+var statusTimeout = cliProbeTimeout()
+
+func cliProbeTimeout() time.Duration {
+	if v := strings.TrimSpace(os.Getenv("FORGE_CLI_PROBE_TIMEOUT_SECONDS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 60 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 8 * time.Second
+}
 
 // cliConfigPaths mirrors the credential-discovery path knowledge in
 // agent/creds: only file presence is inspected, never a file's contents.
@@ -131,7 +146,7 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 func codexStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
 	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "login", "status"), codexHome)
 	if timedOut {
-		return statusOutcome{note: "codex login status timed out after 3s; not verified"}
+		return statusOutcome{note: "codex login probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
@@ -148,7 +163,7 @@ func codexStatus(ctx context.Context, exe string, lead []string, codexHome strin
 func claudeStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
 	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "status"), codexHome)
 	if timedOut {
-		return statusOutcome{note: "claude auth status timed out after 3s; not verified"}
+		return statusOutcome{note: "claude auth probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
@@ -187,7 +202,7 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 func agyStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
 	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "models"), codexHome)
 	if timedOut {
-		return statusOutcome{note: "agy models timed out after 3s; not verified"}
+		return statusOutcome{note: "agy models probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
@@ -204,7 +219,7 @@ func agyStatus(ctx context.Context, exe string, lead []string, codexHome string)
 func ghStatus(ctx context.Context, gh, codexHome string) statusOutcome {
 	_, ok, timedOut := runStatusCmd(ctx, gh, []string{"auth", "status"}, codexHome)
 	if timedOut {
-		return statusOutcome{note: "gh auth status timed out after 3s; not verified"}
+		return statusOutcome{note: "gh auth probe timed out; not verified"}
 	}
 	if ok {
 		return statusOutcome{definitive: true, loggedIn: true}

@@ -168,7 +168,7 @@ func TestSmartConfiguredVerifiedMatrix(t *testing.T) {
 }
 
 // TestSmartHangingStatusBounded proves a hanging status command never blocks
-// discovery: the 3s bound fires and the row degrades to needs_probe.
+// discovery: the statusTimeout bound fires and the row degrades to needs_probe.
 func TestSmartHangingStatusBounded(t *testing.T) {
 	seam, marker, home := smartSeam(t, "codex")
 	writeFixture(t, home, ".codex/auth.json")
@@ -176,8 +176,10 @@ func TestSmartHangingStatusBounded(t *testing.T) {
 	start := time.Now()
 	r := discoveryRow(t, discoverWith(context.Background(), DiscoverOptions{Deep: 1}, seam), "codex")
 	elapsed := time.Since(start)
-	if elapsed > 6*time.Second {
-		t.Fatalf("hanging status was not bounded: %v", elapsed)
+	// Bound is statusTimeout plus a scheduling margin — asserts the timeout
+	// fired, independent of its exact configured value.
+	if elapsed > statusTimeout+3*time.Second {
+		t.Fatalf("hanging status was not bounded: %v (statusTimeout=%v)", elapsed, statusTimeout)
 	}
 	if !r.Configured || r.Verified || !r.NeedsProbe {
 		t.Fatalf("hang row: %+v", r)
@@ -351,5 +353,28 @@ func TestLiveSmartCLIMatrix(t *testing.T) {
 			t.Logf("LIVE deep=%d name=%s present=%v supported=%v configured=%v verified=%v needs_probe=%v remediation=%q note=%q",
 				opt.Deep, r.Name, r.Present, r.Supported, r.Configured, r.Verified, r.NeedsProbe, r.Remediation, r.ProbeNote)
 		}
+	}
+}
+
+func TestCliProbeTimeoutEnvOverride(t *testing.T) {
+	cases := []struct {
+		name string
+		env  string
+		want time.Duration
+	}{
+		{"default when unset", "", 8 * time.Second},
+		{"valid override", "15", 15 * time.Second},
+		{"zero ignored", "0", 8 * time.Second},
+		{"negative ignored", "-3", 8 * time.Second},
+		{"over-cap ignored", "120", 8 * time.Second},
+		{"garbage ignored", "soon", 8 * time.Second},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("FORGE_CLI_PROBE_TIMEOUT_SECONDS", tc.env)
+			if got := cliProbeTimeout(); got != tc.want {
+				t.Fatalf("cliProbeTimeout() with env=%q = %v, want %v", tc.env, got, tc.want)
+			}
+		})
 	}
 }

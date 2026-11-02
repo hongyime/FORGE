@@ -88,6 +88,17 @@ func (r *Registry) coolFor(trips int) time.Duration {
 	return backoff[len(backoff)-1]
 }
 
+// coolForHard is the cooling-off window for a deterministic (hard) failure: the
+// fixed operator override when set, else the longest ladder rung. A hard failure
+// won't self-heal, so it starts at the top of the ladder rather than climbing —
+// the provider stays out of rotation until it recovers or the operator resets it.
+func (r *Registry) coolForHard() time.Duration {
+	if r.cooldown > 0 {
+		return r.cooldown
+	}
+	return backoff[len(backoff)-1]
+}
+
 // NewRegistry builds an empty registry. persist/forget may be nil.
 func NewRegistry(persist func(id int64, st State), forget func(id int64)) *Registry {
 	return &Registry{m: map[int64]*State{}, persist: persist, forget: forget}
@@ -148,7 +159,16 @@ func (r *Registry) Trip(id int64, errMsg string, hard bool) (tripped bool) {
 	softTrip := r.tripAfter()
 	if hard || (softTrip > 0 && st.Fails >= softTrip) {
 		st.Trips++
-		st.OpenUntil = time.Now().Add(r.coolFor(st.Trips))
+		// A hard failure (no credit, bad key, missing model) will not self-heal,
+		// so it latches onto the LONGEST cooldown immediately instead of the gentle
+		// first ladder rung — the chain switches to the next provider and sticks
+		// there, rather than re-probing a dead backend every minute and burning a
+		// call each time. Transient failures still climb the ladder by trip count.
+		if hard {
+			st.OpenUntil = time.Now().Add(r.coolForHard())
+		} else {
+			st.OpenUntil = time.Now().Add(r.coolFor(st.Trips))
+		}
 		st.Fails = 0 // counted into this trip; start fresh for the half-open probe
 		tripped = true
 	}
