@@ -202,11 +202,18 @@ export default function SystemSettingsPage() {
       .setSettings({ llm_budget_per_task: value })
       .then((s) => {
         apply(s);
-        toast.success(value === 0 ? t("toast.llmBudgetOff") : value === -1 ? t("toast.llmBudgetUnlimited") : t("toast.llmBudgetSet", { count: value }));
+        let msg: string;
+        if (value === 0) msg = t("toast.llmBudgetOff");
+        else if (value === -1) msg = t("toast.llmBudgetUnlimited");
+        else msg = t("toast.llmBudgetSet", { count: value });
+        toast.success(msg);
       })
       .catch((e) => {
         toast.error(t("toast.saveFailed", { error: (e as Error).message }));
-        api.settings().then(apply).catch(() => undefined);
+        api
+          .settings()
+          .then(apply)
+          .catch(() => undefined);
       })
       .finally(() => setSavingLLMBudget(false));
   };
@@ -301,6 +308,11 @@ export default function SystemSettingsPage() {
 
   // brave-free selected but no key stored and none being entered → tool stays off.
   const braveNeedsKey = webSearch && backend === "brave-free" && !braveKeySet;
+
+  let llmBudgetLabel: string;
+  if (llmBudget === 0) llmBudgetLabel = t("llmBudget.off");
+  else if (llmBudget && llmBudget > 0) llmBudgetLabel = t("llmBudget.limited", { count: llmBudget });
+  else llmBudgetLabel = t("llmBudget.unlimited");
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
@@ -468,7 +480,7 @@ export default function SystemSettingsPage() {
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="llm-budget" className="font-normal text-muted-foreground text-sm">
-              {llmBudget === 0 ? t("llmBudget.off") : llmBudget && llmBudget > 0 ? t("llmBudget.limited", { count: llmBudget }) : t("llmBudget.unlimited")}
+              {llmBudgetLabel}
             </Label>
             <Switch
               id="llm-budget"
