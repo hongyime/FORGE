@@ -174,8 +174,9 @@ const DefaultLLMBudgetPerTask = -1
 
 // LLMBudgetPerTask resolves the per-task LLM-call budget from the config file:
 // -1/unset = unlimited, 0 = no LLM calls at all, N>0 = at most N calls per task.
-// Negative values are normalized to unlimited. There is no settings-table
-// override for this gate; the config file is the single source.
+// Negative values are normalized to unlimited. This is the fallback when the
+// settings-table key llm_budget_per_task is unset (Engine.llmBudgetLimit reads
+// the DB first, then falls back here).
 func LLMBudgetPerTask() int {
 	c := Load()
 	if c.LLMBudget == nil || *c.LLMBudget < 0 {

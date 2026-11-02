@@ -505,7 +505,7 @@ export default function SystemSettingsPage() {
                   className="w-32 font-mono text-sm"
                   placeholder={t("llmBudget.limitPlaceholder")}
                   value={llmBudgetInput}
-                  disabled={!loaded || savingLLMBudget || llmBudget === -1}
+                  disabled={!loaded || savingLLMBudget}
                   onChange={(e) => setLlmBudgetInput(e.target.value)}
                 />
                 <Button
@@ -516,7 +516,7 @@ export default function SystemSettingsPage() {
                       saveLLMBudget(n);
                     }
                   }}
-                  disabled={!loaded || savingLLMBudget || llmBudget === -1}
+                  disabled={!loaded || savingLLMBudget}
                 >
                   {t("save")}
                 </Button>

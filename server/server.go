@@ -1778,10 +1778,10 @@ type createTaskReq struct {
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	// VPN check before creating a task that will scan external targets.
-	// Skip with FORGE_SKIP_VPN_CHECK=1 or when the setting vpn_check_enabled=false.
+	// Skip with FORGE_SKIP_VPN_CHECK=1.
 	if !config.SkipVPNCheck() {
 		if _, err := checkVPNForTask(); err != nil {
-			writeErr(w, 403, fmt.Sprintf("VPN check failed: %v (disable in system settings or set FORGE_SKIP_VPN_CHECK=1)", err))
+			writeErr(w, 403, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
 			return
 		}
 	}
