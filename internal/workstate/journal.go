@@ -19,8 +19,18 @@ type Event struct {
 	TS    time.Time `json:"ts"`
 }
 
-// AppendEvent appends one JSON line to path with O_APPEND and fsyncs it.
+// DefaultJournalMaxBytes is the size at which the ledger rotates to
+// ledger.jsonl.1 before the next append.
+const DefaultJournalMaxBytes int64 = 8 << 20
+
+// AppendEvent appends one JSON line to path with O_APPEND and fsyncs it,
+// rotating to path+".1" first when the file has reached DefaultJournalMaxBytes.
 func AppendEvent(path string, ev Event) error {
+	return AppendEventLimit(path, ev, DefaultJournalMaxBytes)
+}
+
+// AppendEventLimit is AppendEvent with a configurable rotation threshold.
+func AppendEventLimit(path string, ev Event, maxBytes int64) error {
 	if ev.Task == "" || ev.Event == "" {
 		return fmt.Errorf("journal event requires task and event")
 	}
@@ -36,6 +46,9 @@ func AppendEvent(path string, ev Event) error {
 	data = append(data, '\n')
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := rotateIfFull(path, maxBytes); err != nil {
 		return err
 	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -82,14 +95,52 @@ func Replay(r io.Reader) (last map[string]Event, completed map[string]bool, skip
 	return last, completed, skipped, sc.Err()
 }
 
-// ReplayFile replays a ledger file.
+// ReplayFile replays the rotated ledger and the live ledger in order.
 func ReplayFile(path string) (last map[string]Event, completed map[string]bool, skipped int, err error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, nil, 0, fmt.Errorf("read journal %s: %w", path, err)
+	var files []*os.File
+	defer func() {
+		for _, f := range files {
+			f.Close()
+		}
+	}()
+
+	var readers []io.Reader
+	for _, p := range []string{path + ".1", path} {
+		f, openErr := os.Open(p)
+		if openErr != nil {
+			if os.IsNotExist(openErr) {
+				continue
+			}
+			return nil, nil, 0, fmt.Errorf("read journal %s: %w", p, openErr)
+		}
+		files = append(files, f)
+		readers = append(readers, f)
 	}
-	defer f.Close()
-	return Replay(f)
+	if len(readers) == 0 {
+		return nil, nil, 0, fmt.Errorf("read journal %s: %w", path, os.ErrNotExist)
+	}
+	return Replay(io.MultiReader(readers...))
+}
+
+func rotateIfFull(path string, maxBytes int64) error {
+	if maxBytes <= 0 {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if info.Size() < maxBytes {
+		return nil
+	}
+	rotated := path + ".1"
+	if err := os.Remove(rotated); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return os.Rename(path, rotated)
 }
 
 func isCompletion(event string) bool {

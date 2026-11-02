@@ -84,3 +84,60 @@ func TestAppendEventRequiresFields(t *testing.T) {
 		t.Fatal("missing event accepted")
 	}
 }
+
+func TestJournalRotationAndReplayAcrossFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ledger.jsonl")
+
+	if err := AppendEventLimit(path, Event{Task: "1", Event: "task-completed"}, 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendEventLimit(path, Event{Task: "2", Event: "task-completed"}, 10); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(path + ".1"); err != nil {
+		t.Fatalf("rotated ledger missing: %v", err)
+	}
+	rotated, err := os.ReadFile(path + ".1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rotated), `"task":"1"`) {
+		t.Fatalf("rotated ledger should hold task 1:\n%s", rotated)
+	}
+	live, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(live), `"task":"2"`) {
+		t.Fatalf("live ledger should hold task 2:\n%s", live)
+	}
+
+	f, err := os.OpenFile(path+".1", os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("{not json\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	last, completed, skipped, err := ReplayFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skipped != 1 {
+		t.Fatalf("skipped = %d, want 1", skipped)
+	}
+	if !completed["1"] || !completed["2"] {
+		t.Fatalf("completed = %+v, want 1 and 2", completed)
+	}
+	if last["1"].TS.IsZero() || last["2"].TS.IsZero() {
+		t.Fatalf("last = %+v, want timestamps", last)
+	}
+	if got := last["1"].TS.Location().String(); got != "UTC" {
+		t.Fatalf("timestamp location = %q, want UTC", got)
+	}
+}

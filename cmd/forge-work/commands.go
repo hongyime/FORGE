@@ -176,7 +176,7 @@ func cmdHeartbeat(args []string, out, errw io.Writer) int {
 
 func cmdJournal(args []string, out, errw io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(errw, "Usage: forge-work journal append --task T --event E [--note N]")
+		fmt.Fprintln(errw, "Usage: forge-work journal append --task T --event E [--note N] [--max-bytes N]")
 		fmt.Fprintln(errw, "       forge-work journal replay")
 		return 2
 	}
@@ -186,7 +186,7 @@ func cmdJournal(args []string, out, errw io.Writer) int {
 	case "replay":
 		return journalReplay(args[1:], out, errw)
 	case "-h", "--help", "help":
-		fmt.Fprintln(out, "Usage: forge-work journal append --task T --event E [--note N]")
+		fmt.Fprintln(out, "Usage: forge-work journal append --task T --event E [--note N] [--max-bytes N]")
 		fmt.Fprintln(out, "       forge-work journal replay")
 		return 0
 	default:
@@ -201,8 +201,9 @@ func journalAppend(args []string, out, errw io.Writer) int {
 	task := fs.String("task", "", "task id")
 	event := fs.String("event", "", "event name, e.g. task-completed")
 	note := fs.String("note", "", "optional note")
+	maxBytes := fs.Int64("max-bytes", workstate.DefaultJournalMaxBytes, "rotate the ledger to .1 once it reaches this size")
 	fs.Usage = func() {
-		fmt.Fprintln(errw, "Usage: forge-work journal append --task T --event E [--note N]")
+		fmt.Fprintln(errw, "Usage: forge-work journal append --task T --event E [--note N] [--max-bytes N]")
 	}
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -222,7 +223,7 @@ func journalAppend(args []string, out, errw io.Writer) int {
 		return 1
 	}
 	path := filepath.Join(root, ".omo", "ulw-execute", "ledger.jsonl")
-	if err := workstate.AppendEvent(path, workstate.Event{Task: *task, Event: *event, Note: *note}); err != nil {
+	if err := workstate.AppendEventLimit(path, workstate.Event{Task: *task, Event: *event, Note: *note}, *maxBytes); err != nil {
 		fmt.Fprintf(errw, "forge-work: append journal: %v\n", err)
 		return 1
 	}

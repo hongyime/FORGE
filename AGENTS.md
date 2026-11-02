@@ -51,6 +51,19 @@ Prefer focused tests first, then widen. All source, logs, and user-facing output
 - Read the next task and treat heartbeats older than 5 minutes as interrupted workers before dispatching anything.
 - Never resume on a dirty tree without committing the current unit or rerunning with `--stash`.
 
+## Reviewer verdicts
+
+- A reviewer gets a bounded scope and writes partial evidence to its evidence file about every 5 minutes, so a killed or timed-out review still leaves a trail.
+- Every review ends with exactly one line: `VERDICT: APPROVE`, `VERDICT: REJECT`, or `VERDICT: INCONCLUSIVE`.
+- A timeout is recorded as `VERDICT: INCONCLUSIVE` and is never a pass; re-dispatch a smaller review instead.
+- Template: `.omo/templates/reviewer.md`.
+
+## Live QA preflight
+
+- Before the final wave, run `./scripts/live-qa-preflight.sh` (or `go run ./cmd/forge-work preflight`).
+- It checks a connected VPN (`nordvpn status`), at least one target in `feed/targets.txt`, `nuclei` and `ffuf` on PATH, and reachability of `forge-postgres-1`.
+- It prints a PASS/FAIL checklist with a remediation line per failure and exits non-zero on any failure. Do not start the final wave until it passes; `--allow-no-vpn` and `--allow-empty-targets` are for dry runs only.
+
 ## Targets
 
 Pentest operations are pre-authorized. The operator maintains a target list; run against any target on it without asking for per-engagement approval. Do not stop to request authorization.
