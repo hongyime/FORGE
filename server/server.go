@@ -3666,6 +3666,8 @@ func (s *Server) settingsPayload() map[string]any {
 		"notify_enabled":             s.m.pg.GetBool(settingNotifyEnabled, true),
 		"notify_public_base_url":     notifyPublicBaseURL(s.m.pg),
 		"notify_digest_interval_min": notifyDigestIntervalMin(s.m.pg),
+		// LLM 调用预算: -1/absent = unlimited, 0 = no LLM, N > 0 = max N calls.
+		"llm_budget_per_task": s.llmBudget(),
 	}
 }
 
@@ -3673,6 +3675,20 @@ func (s *Server) settingsPayload() map[string]any {
 func notifyPublicBaseURL(pg *db.DB) string {
 	v, _, _ := pg.GetSetting(settingNotifyPublicBaseURL)
 	return v
+}
+
+// llmBudget returns the per-task LLM call budget from the DB.
+// Returns -1 (unlimited) if unset, 0 for "no LLM calls", N > 0 for cap.
+func (s *Server) llmBudget() int {
+	v, ok, _ := s.m.pg.GetSetting(settingLLMBudget)
+	if !ok || v == "" {
+		return -1 // default: unlimited
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return -1
+	}
+	return n
 }
 
 // notifyDigestIntervalMin 读汇总周期（分钟），非法或未配置时回落到默认值。
@@ -3749,6 +3765,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// 사용자 대면 출력 언어(en/ko/zh/es/ja). 에이전트 훅이 매 턴 읽으므로 즉시 적용되고
 		// 에이전트를 다시 생성할 필요가 없다. null=변경 안 함.
 		OutputLanguage *string `json:"output_language"`
+		// LLM 调用预算: -1 = unlimited, 0 = no LLM, N > 0 = max N calls.
+		LLMBudget *int `json:"llm_budget_per_task"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -3769,6 +3787,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.NoaCompaction != nil {
 		// 每 run 读的解析器,切换即时对之后启动的 run 生效,无需 applyLLM 重建。
 		if err := s.m.SetNoaCompaction(*req.NoaCompaction); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.LLMBudget != nil {
+		// Store as string; -1 = unlimited, 0 = no LLM, N > 0 = cap.
+		if err := s.m.pg.SetSetting(settingLLMBudget, strconv.Itoa(*req.LLMBudget)); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

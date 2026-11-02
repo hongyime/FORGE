@@ -2659,6 +2659,9 @@
       "bindingOff": "Turned off automatic agent traffic binding",
       "noaOn": "Turned on noa context compression (applies to runs started afterward)",
       "noaOff": "Turned off noa context compression (restored built-in compression)",
+      "llmBudgetOff": "LLM disabled – tasks will run deterministic rules only",
+      "llmBudgetUnlimited": "LLM calls unlimited",
+      "llmBudgetSet": "LLM budget set to {count} calls per task",
       "webSearchSaved": "Saved the web search settings",
       "braveKeySaved": "Saved the Brave API Key",
       "tavilyKeySaved": "Saved the Tavily API Key",
@@ -2709,6 +2712,16 @@
       "title": "Experimental Features",
       "desc": "These features are still under validation and default to off. They may change agent behavior or affect stability, so turn them on only after you understand the impact.<br></br><b>noa context compression</b>: the model compresses long conversation history directly (norma v0.4.0). When on, the four kinds of agents connected to the platform (<b>planner / worker / main agent / conversation</b>) hand off context to noa instead of using the built-in compression, and the raw compression output is kept in the task's working directory for easy review. Changes apply immediately (to runs started afterward) with no need to regenerate the agents. Turning it off restores the built-in compression immediately.",
       "noaLabel": "noa context compression"
+    },
+    "llmBudget": {
+      "title": "LLM Calls",
+      "desc": "Controls whether tasks use the LLM planner. <b>Off</b> = no LLM calls at all; tasks run deterministic rules and recipes only. <b>On</b> = unlimited LLM calls (default). You can also set a per-task call limit. Changes apply to new tasks only.",
+      "off": "Off · Deterministic rules/recipes only, no LLM",
+      "unlimited": "On · Unlimited LLM calls",
+      "limited": "On · Max {count} calls per task",
+      "limitLabel": "Per-task call limit",
+      "limitPlaceholder": "e.g. 10",
+      "unlimitedButton": "Unlimited"
     },
     "webSearch": {
       "title": "Web Search",

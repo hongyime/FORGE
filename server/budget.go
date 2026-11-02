@@ -3,6 +3,8 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"forge/config"
 	"forge/db"
@@ -28,6 +30,16 @@ func (e *Engine) LLMBudgetExhausted(taskID string) bool { return e.llmBudgetExha
 func (e *Engine) llmBudgetLimit() int {
 	if e.llmBudgetFn != nil {
 		return e.llmBudgetFn()
+	}
+	// Read from DB settings first, fall back to config file.
+	if e.m != nil && e.m.pg != nil {
+		v, ok, _ := e.m.pg.GetSetting(settingLLMBudget)
+		if ok && v != "" {
+			n, err := strconv.Atoi(strings.TrimSpace(v))
+			if err == nil {
+				return n
+			}
+		}
 	}
 	return config.LLMBudgetPerTask()
 }

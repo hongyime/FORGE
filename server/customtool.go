@@ -196,6 +196,10 @@ func (s *Server) pgTestCustomTool(w http.ResponseWriter, r *http.Request) {
 
 const settingPythonInterp = "python_interpreter"
 
+// settingLLMBudget is the DB key for per-task LLM call budget.
+// -1 or absent = unlimited, 0 = no LLM calls, N > 0 = at most N calls per task.
+const settingLLMBudget = "llm_budget_per_task"
+
 // detectPython finds a python interpreter absolute path (python3 preferred).
 func detectPython() string {
 	for _, c := range []string{"python3", "python"} {

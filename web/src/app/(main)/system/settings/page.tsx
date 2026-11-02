@@ -50,6 +50,10 @@ export default function SystemSettingsPage() {
   const [injectWorker, setInjectWorker] = React.useState(true);
   // 实验功能:noa 上下文压缩(默认关)。
   const [noaCompaction, setNoaCompaction] = React.useState(false);
+  // LLM 调用预算: undefined/-1 = 无限, 0 = 禁用, N = 最多 N 次。
+  const [llmBudget, setLlmBudget] = React.useState<number | undefined>(undefined);
+  const [llmBudgetInput, setLlmBudgetInput] = React.useState("");
+  const [savingLLMBudget, setSavingLLMBudget] = React.useState(false);
   // 纯前端偏好：不走 /api/settings，直接读写 localStorage。
   const sendMode = useChatSendMode();
   const sendModeOptions = useChatSendModeOptions();
@@ -70,6 +74,10 @@ export default function SystemSettingsPage() {
     setInjectPlanner(s.constraints_inject_planner !== false);
     setInjectWorker(s.constraints_inject_worker !== false);
     setNoaCompaction(!!s.noa_compaction);
+    setLlmBudget(s.llm_budget_per_task);
+    if (s.llm_budget_per_task && s.llm_budget_per_task > 0) {
+      setLlmBudgetInput(String(s.llm_budget_per_task));
+    }
   }, []);
 
   const saveWorkers = () => {
@@ -186,6 +194,21 @@ export default function SystemSettingsPage() {
         setNoaCompaction(!v); // revert on failure
         toast.error(t("toast.saveFailed", { error: (e as Error).message }));
       });
+  };
+
+  const saveLLMBudget = (value: number) => {
+    setSavingLLMBudget(true);
+    api
+      .setSettings({ llm_budget_per_task: value })
+      .then((s) => {
+        apply(s);
+        toast.success(value === 0 ? t("toast.llmBudgetOff") : value === -1 ? t("toast.llmBudgetUnlimited") : t("toast.llmBudgetSet", { count: value }));
+      })
+      .catch((e) => {
+        toast.error(t("toast.saveFailed", { error: (e as Error).message }));
+        api.settings().then(apply).catch(() => undefined);
+      })
+      .finally(() => setSavingLLMBudget(false));
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -433,6 +456,72 @@ export default function SystemSettingsPage() {
               />
             </div>
           </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CpuIcon className="size-4" />
+              {t("llmBudget.title")}
+            </CardTitle>
+            <CardDescription>{t.rich("llmBudget.desc", richTags)}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="llm-budget" className="font-normal text-muted-foreground text-sm">
+              {llmBudget === 0 ? t("llmBudget.off") : llmBudget && llmBudget > 0 ? t("llmBudget.limited", { count: llmBudget }) : t("llmBudget.unlimited")}
+            </Label>
+            <Switch
+              id="llm-budget"
+              checked={llmBudget !== 0}
+              disabled={!loaded || savingLLMBudget}
+              onCheckedChange={(v) => {
+                setLlmBudget(v ? -1 : 0); // on = unlimited, off = 0 (no LLM)
+                saveLLMBudget(v ? -1 : 0);
+              }}
+            />
+          </CardContent>
+          {llmBudget !== 0 && (
+            <CardContent className="flex flex-col gap-3 border-t pt-4">
+              <Label htmlFor="llm-budget-limit" className="font-normal text-muted-foreground text-sm">
+                {t("llmBudget.limitLabel")}
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="llm-budget-limit"
+                  type="number"
+                  min={1}
+                  className="w-32 font-mono text-sm"
+                  placeholder={t("llmBudget.limitPlaceholder")}
+                  value={llmBudgetInput}
+                  disabled={!loaded || savingLLMBudget || llmBudget === -1}
+                  onChange={(e) => setLlmBudgetInput(e.target.value)}
+                />
+                <Button
+                  onClick={() => {
+                    const n = parseInt(llmBudgetInput, 10);
+                    if (n > 0) {
+                      setLlmBudget(n);
+                      saveLLMBudget(n);
+                    }
+                  }}
+                  disabled={!loaded || savingLLMBudget || llmBudget === -1}
+                >
+                  {t("save")}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setLlmBudget(-1);
+                    setLlmBudgetInput("");
+                    saveLLMBudget(-1);
+                  }}
+                  disabled={!loaded || savingLLMBudget || llmBudget === -1}
+                >
+                  {t("llmBudget.unlimitedButton")}
+                </Button>
+              </div>
+            </CardContent>
+          )}
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
