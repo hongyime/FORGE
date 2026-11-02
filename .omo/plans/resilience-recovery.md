@@ -80,15 +80,15 @@ What it will NOT do: no new database, no external orchestrator, no change to FOR
 - No product tests change; the existing `go test ./...` + web suite remain the regression gate.
 
 ## Todos
-- [ ] 1. Track `.omo/plans`, ledger and evidence in git; stop empty commits
-- [ ] 2. Add the small-checkpoint contract to every delegation prompt
-- [ ] 3. Add `scripts/test-clean-env.sh` and `scripts/test-with-pg.sh`; document in AGENTS.md
-- [ ] 4. Add `forge-work resume` (boulder + plan + git state, dirty-tree guard)
-- [ ] 5. Add worker heartbeat files and stale-run reporting on startup
-- [ ] 6. Bound reviewer scopes and record `inconclusive` on timeout
-- [ ] 7. Per-wave worktree execution with auto-commit and verified merge
-- [ ] 8. Durable append-only journal with replay on startup
-- [ ] 9. Live-QA readiness preflight (VPN/targets/binaries/Postgres)
+- [x] 1. Track `.omo/plans`, ledger and evidence in git; stop empty commits
+- [x] 2. Add the small-checkpoint contract to every delegation prompt
+- [x] 3. Add `scripts/test-clean-env.sh` and `scripts/test-with-pg.sh`; document in AGENTS.md
+- [x] 4. Add `forge-work resume` (boulder + plan + git state, dirty-tree guard)
+- [x] 5. Add worker heartbeat files and stale-run reporting on startup
+- [x] 6. Bound reviewer scopes and record `inconclusive` on timeout
+- [x] 7. Per-wave worktree execution with auto-commit and verified merge
+- [x] 8. Durable append-only journal with replay on startup
+- [x] 9. Live-QA readiness preflight (VPN/targets/binaries/Postgres)
 
 ## Success criteria
 | Goal | Delivered by | Proof |
