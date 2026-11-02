@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"forge/internal/vpn"
 	"forge/internal/workstate"
 )
 
@@ -22,7 +23,7 @@ type preflightDeps struct {
 
 func defaultPreflightDeps() preflightDeps {
 	return preflightDeps{
-		vpn:      checkVPN,
+		vpn:      vpn.Status,
 		targets:  checkTargetsFile,
 		binaries: checkBinaries,
 		postgres: checkPostgres,
@@ -140,18 +141,6 @@ func cmdPreflightWith(args []string, out, errw io.Writer, deps preflightDeps) in
 	}
 	fmt.Fprintln(out, "Preflight: OK")
 	return 0
-}
-
-func checkVPN() (string, error) {
-	output, err := exec.Command("nordvpn", "status").CombinedOutput()
-	text := string(output)
-	if err != nil {
-		return "", fmt.Errorf("nordvpn status failed: %v", err)
-	}
-	if !strings.Contains(text, "Status: Connected") {
-		return "", fmt.Errorf("VPN is not connected")
-	}
-	return "Connected", nil
 }
 
 func checkTargetsFile(root string) (int, error) {

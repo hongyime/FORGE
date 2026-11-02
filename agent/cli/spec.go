@@ -141,11 +141,11 @@ func lookupUserLocalBin(bin string) string {
 	}
 	// Common user-local bin directories in priority order.
 	candidates := []string{
-		filepath.Join(home, ".local", "bin"),          // pip --user, manual installs
-		filepath.Join(home, "go", "bin"),              // go install
-		filepath.Join(home, ".cargo", "bin"),          // cargo install
-		filepath.Join(home, ".npm-global", "bin"),     // npm -g (custom prefix)
-		filepath.Join(home, ".fnm", "bin"),            // fnm node version manager
+		filepath.Join(home, ".local", "bin"),      // pip --user, manual installs
+		filepath.Join(home, "go", "bin"),          // go install
+		filepath.Join(home, ".cargo", "bin"),      // cargo install
+		filepath.Join(home, ".npm-global", "bin"), // npm -g (custom prefix)
+		filepath.Join(home, ".fnm", "bin"),        // fnm node version manager
 	}
 	// Add platform-specific paths.
 	switch runtime.GOOS {
@@ -157,8 +157,8 @@ func lookupUserLocalBin(bin string) string {
 		// On Windows, also check AppData paths.
 		if appData := os.Getenv("LOCALAPPDATA"); appData != "" {
 			candidates = append(candidates,
-				filepath.Join(appData, "Programs"),                   // scoop, manual
-				filepath.Join(appData, "Microsoft", "WindowsApps"),   // winget
+				filepath.Join(appData, "Programs"),                 // scoop, manual
+				filepath.Join(appData, "Microsoft", "WindowsApps"), // winget
 			)
 		}
 	}
@@ -168,11 +168,11 @@ func lookupUserLocalBin(bin string) string {
 			// Try .exe suffix on Windows.
 			for _, suffix := range []string{"", ".exe", ".cmd", ".bat"} {
 				cand := p + suffix
-				if regularFile(cand) {
+				if executableFile(cand) {
 					return cand
 				}
 			}
-		} else if regularFile(p) {
+		} else if executableFile(p) {
 			return p
 		}
 	}
@@ -184,7 +184,7 @@ func launchTarget(p string) (string, []string, error) {
 	case ".js", ".mjs", ".cjs":
 		return nodeLaunch(p)
 	case ".cmd", ".bat", ".btm", ".ps1":
-		if sib := strings.TrimSuffix(p, filepath.Ext(p)) + ".exe"; regularFile(sib) {
+		if sib := strings.TrimSuffix(p, filepath.Ext(p)) + ".exe"; executableFile(sib) {
 			return sib, nil, nil
 		}
 		raw, err := os.ReadFile(p)
@@ -260,6 +260,22 @@ func shimTarget(shim string, raw []byte, ext string) string {
 func regularFile(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+// executableFile reports whether p is a launchable binary. On Unix it requires
+// a regular file with any execute bit set, so lookupUserLocalBin does not return
+// a non-executable match that exec.LookPath would have rejected. Windows has no
+// execute bit (runnability is governed by extension), so it falls back to
+// regularFile there.
+func executableFile(p string) bool {
+	st, err := os.Stat(p)
+	if err != nil || st.IsDir() {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return true
+	}
+	return st.Mode()&0o111 != 0
 }
 
 // turnArgv assembles the child argv for one text turn. A missing model flag
