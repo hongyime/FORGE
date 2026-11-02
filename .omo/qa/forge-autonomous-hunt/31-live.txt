@@ -113,3 +113,59 @@ LAN target proof / no third-party traffic:
 server process killed (ports 19881/19882 closed); fixture killed (port 19880 closed); temporary database forge_ev_20261102b dropped (pg_database count 0); /app/skills shim and /app directory removed; nuclei config.yaml + reporting-config.yaml removed (pre-existing .templates-config.json untouched); temp files removed (/tmp/forge-ev, /tmp/forge-ev-run, /tmp/forge-idor-*.body, /tmp/forge-openapi-*.json, /tmp/forge-idor-test*.body). Port check: none of 19880/19881/19882 listening. Process check: no /tmp/forge-ev process and no fixture.py process.
 
 Commit: `test(server): refresh live 7-phase evidence with nuclei and ffuf` (refreshed evidence tracks under .omo/qa; SHA reported in the task transcript).
+
+# nuclei findings fix — live 7-phase re-run (LAN self-target, before 0 / after 4)
+date: 2026-11-02T09:49:44Z (task created) / 2026-11-02T09:52:35Z (task terminal) / 2026-11-02T09:55Z (evidence written)
+Fix under test: `skills/nuclei-recipes/recipes/nuclei-exposure-pack.yaml` now runs `nuclei -silent -jsonl -ot -or ... | head -n 400`. `-jsonl` makes the output parseable by `recordConfirmedNuclei`; `-ot`/`-or` drop the encoded template and raw request/response so four JSONL records stay under the 8 KB recipe step-output bound.
+Environment: NordVPN `Status: Connected` (nordlynx 10.5.0.2). Target was this host's own LAN IPv4 192.168.18.230 (interface eno1), NOT loopback: benign HTTP fixture bound to 0.0.0.0:19890 serving `/`, `/admin`, `/api/v1/users`, `/api/v1/orders`, `/login`, `/.well-known/security.txt`, `/robots.txt`, `/sitemap.xml`, `/openapi.json`, `/v2/api-docs`, `/.git/config` with `Server: nginx/1.24.0`. No third-party or internet target was contacted. Campaign disabled (`FORGE_CAMPAIGN_ENABLED=0`), credential auto-provision disabled (`FORGE_AUTO_PROVISION=0`), nuclei update check disabled via `~/.config/nuclei/config.yaml`. PostgreSQL: temporary database `forge_nuclei_fix_20261102` in container `forge-postgres-1` (host 127.0.0.1:55432), dropped after the run. DSN/password/JWT never printed.
+
+Build: `go build -o /tmp/forge-nuclei ./cmd/forge` -> exit 0.
+Server: version=dev, addr=127.0.0.1:19891, proxy=127.0.0.1:19892, data=/tmp/forge-nuclei-run/data, FORGE_NUCLEI_TEMPLATES=/home/bryan/Projects/forge/skills/nuclei-templates (host path, no /app shim), config llm_budget_per_task=0, llm profiles=0, campaign=false.
+Intake: `POST /api/intake` target+goal `http://192.168.18.230:19890/` -> task 1, status=done.
+
+BEFORE (pre-fix run recorded in the dated section above, 2026-11-02T09:10:09Z):
+  nuclei matches emitted: 3 (forge-git-config-exposed, forge-missing-security-headers, forge-swagger-openapi-exposed)
+  persisted findings: 0; report said no confirmed findings.
+AFTER (this run, recipe fixed):
+  nuclei JSONL records: 4
+    forge-swagger-openapi-exposed (low)  http://192.168.18.230:19890/v2/api-docs
+    forge-git-config-exposed (medium)    http://192.168.18.230:19890/.git/config
+    forge-swagger-openapi-exposed (low)  http://192.168.18.230:19890/openapi.json
+    forge-missing-security-headers (low) http://192.168.18.230:19890/
+  persisted findings: 4 (finding ids 1-4; vuln phase evidence `vuln http://192.168.18.230:19890/ ok findings=4`)
+  report total: 4; report lists all four findings. Verdict stays NOT MET (exposure findings are low/medium; objective requires one high+).
+
+Phases observed (all done, numeric llm_calls=0 per phase):
+phase=scope     status=done llm_calls=0
+phase=recon     status=done llm_calls=0
+phase=enumerate status=done llm_calls=0
+phase=vuln      status=done llm_calls=0
+phase=exploit   status=done llm_calls=0
+phase=post      status=done llm_calls=0
+phase=report    status=done llm_calls=0
+
+Deterministic tool steps (real status per phase):
+phase=recon     http-fingerprint          WebFetch  status=ok  is_error=false
+phase=enumerate ffuf-content-discovery    bash      status=error (handoff; not masked ok)
+phase=enumerate http-wellknown-harvest    bash      status=ok  is_error=false
+phase=vuln      nuclei-exposure-pack      bash      status=ok  is_error=false  (4 JSONL matches -> 4 findings)
+phase=exploit   api-idor-bola             bash      status=ok  is_error=false  (3 steps)
+phase=scope/post/report: no deterministic tool steps (decision rows only).
+
+Report artifacts (refreshed copies):
+.omo/qa/forge-autonomous-hunt/31-live-report.md    3846 B  sha256 026aee1bd46f21c622b72862f9220d90813dc0501858a7c5510dafc16c3d0da0
+.omo/qa/forge-autonomous-hunt/31-live-report.html  6089 B  sha256 bd5cb2650b47b74c712a2b16e0205b2307cc60df745dcf2c94784f81cf5713fa
+API copies are byte-identical to the stored files:
+GET /api/report?task=1               -> 200 text/markdown; charset=utf-8, 3846 B, sha256 026aee1b..., identical=yes
+GET /api/report?task=1&format=html   -> 200 text/html; charset=utf-8,     6089 B, sha256 bd5cb265..., identical=yes
+
+LAN target proof / no third-party traffic:
+- task.goal == task.description goal == http://192.168.18.230:19890/ (not loopback).
+- task scope row: kind=ip net=192.168.18.230/32 source=auto.
+- fixture log: 146 requests, client histogram 192.168.18.230=146; non-LAN lines=0.
+- campaign admission off, credential discovery off, nuclei update check off.
+
+## Cleanup receipt
+server killed (ports 19891/19892 closed); fixture killed (port 19890 closed); temporary database forge_nuclei_fix_20261102 dropped (pg_database count 0); ~/.config/nuclei/config.yaml restored/removed; temp files removed (/tmp/forge-nuclei, /tmp/forge-nuclei-fixture.py, /tmp/forge-nuclei-run). Port check: none of 19890/19891/19892 listening. Process check: no /tmp/forge-nuclei or fixture process remains.
+
+Commit: `fix(server): persist nuclei matches from the exposure recipe` (recipe + guard test + server test + refreshed evidence; SHA reported in the task transcript).

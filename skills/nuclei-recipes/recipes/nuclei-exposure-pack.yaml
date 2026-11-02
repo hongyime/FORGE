@@ -4,13 +4,13 @@ match:
   asset_type: [web, service]
   prior_state:
     - target-authorization-confirmed
-notes: "Runs nuclei against the authorized targets in {targets_file}. The image ships the official nuclei-templates collection at /opt/nuclei-templates plus the self-authored forge-* pack; set FORGE_NUCLEI_TEMPLATES to use a different root. Fuzz and DoS templates are excluded to keep the run bounded."
+notes: "Runs nuclei against the authorized targets in {targets_file}. The image ships the official nuclei-templates collection at /opt/nuclei-templates plus the self-authored forge-* pack; set FORGE_NUCLEI_TEMPLATES to use a different root. Fuzz and DoS templates are excluded to keep the run bounded. Output is JSONL without the encoded template or raw request/response (-ot, -or) so several matches stay inside the server's 8 KB step-output bound."
 vars: [targets_file]
 steps:
   - tool: bash
     params:
       command: >-
-        nuclei -silent -t "${FORGE_NUCLEI_TEMPLATES:-/app/skills/nuclei-templates}"
+        nuclei -silent -jsonl -ot -or -t "${FORGE_NUCLEI_TEMPLATES:-/app/skills/nuclei-templates}"
         -etags fuzz,fuzzing,dos -rate-limit 150 -timeout 10 -retries 1
         -l {targets_file} | head -n 400
     needs_llm: false

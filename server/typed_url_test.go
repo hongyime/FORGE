@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"forge/agent/recipes"
+	"forge/db"
 	"forge/server/phase"
 )
 
@@ -181,4 +182,57 @@ func TestTypedURLGoalMissingPackBlocks(t *testing.T) {
 		t.Fatalf("llm_calls = %d, want 0", n)
 	}
 	t.Logf("url blocked reason=%q status=%s llm_calls=%d", recon.BlockedReason, recon.Status, s.engine.TotalLLMCalls(task.ID))
+}
+
+func TestTypedURLVulnPersistsNucleiMatches(t *testing.T) {
+	s, task, _, cleanup := typedGoalFixture(t, "http://example.com/")
+	defer cleanup()
+
+	pack := writeTypedURLPack(t, typedVulnSkill, map[string]string{
+		"nuclei-exposure-pack": `id: nuclei-exposure-pack
+notes: "Test exposure scan over {targets_file}."
+vars: [targets_file]
+steps:
+  - tool: bash
+    params:
+      command: 'nuclei -silent -jsonl -l {targets_file}'
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: true
+`,
+	})
+	s.engine.recipeSetFn = func(skill string) (*recipes.Set, error) {
+		if skill == typedVulnSkill {
+			return pack, nil
+		}
+		return nil, os.ErrNotExist
+	}
+	hit := `{"template-id":"CVE-2021-41773","type":"http","host":"example.com","matched-at":"http://example.com/","matcher-status":true,"info":{"name":"Path Traversal","severity":"high"}}`
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		if strings.HasPrefix(cmd, "nuclei") {
+			return hit
+		}
+		return ""
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	evidence, err := s.runTypedURLVuln(context.Background(), task)
+	if err != nil {
+		t.Fatalf("run typed url vuln: %v", err)
+	}
+	if len(evidence) != 1 || !strings.Contains(evidence[0], "findings=1") {
+		t.Fatalf("evidence = %v, want findings=1 from the step output", evidence)
+	}
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("findings = %d, want 1 persisted nuclei match", len(findings))
+	}
+	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+		t.Fatalf("llm_calls = %d, want 0", n)
+	}
 }

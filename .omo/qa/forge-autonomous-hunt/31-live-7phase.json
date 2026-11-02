@@ -1,11 +1,27 @@
 {
-  "run": "todo47-live-7phase-refresh-lan-self-target",
-  "timestamp": "2026-11-02T01:10:18Z",
-  "generated_at": "2026-11-02T01:11:11Z",
-  "environment": "NordVPN connected (nordlynx 10.5.0.2). Target was this host's own LAN IPv4 192.168.18.230 (interface eno1, default route), a benign self-scan HTTP fixture on http://192.168.18.230:19880/ with Server: nginx/1.24.0. No third-party or internet target was contacted. Campaign disabled (FORGE_CAMPAIGN_ENABLED=0); nuclei update check disabled via ~/.config/nuclei/config.yaml. PostgreSQL: temporary database forge_ev_20261102b in container forge-postgres-1 (127.0.0.1:55432), dropped after the run. DSN/password/JWT never printed.",
+  "run": "nuclei-findings-fix-live-7phase-lan-self-target",
+  "timestamp": "2026-11-02T09:52:00Z",
+  "generated_at": "2026-11-02T09:55:00Z",
+  "environment": "NordVPN connected (nordlynx 10.5.0.2). Target was this host's own LAN IPv4 192.168.18.230 (interface eno1), a benign self-scan HTTP fixture on http://192.168.18.230:19890/ with Server: nginx/1.24.0. No third-party or internet target was contacted. Campaign disabled (FORGE_CAMPAIGN_ENABLED=0); credential auto-provision disabled (FORGE_AUTO_PROVISION=0); nuclei update check disabled via ~/.config/nuclei/config.yaml. PostgreSQL: temporary database forge_nuclei_fix_20261102 in container forge-postgres-1 (127.0.0.1:55432), dropped after the run. DSN/password/JWT never printed.",
+  "before_after": {
+    "before": {
+      "recipe": "nuclei-exposure-pack without -jsonl",
+      "observed_matches": 3,
+      "persisted_findings": 0,
+      "source": ".omo/qa/forge-autonomous-hunt/31-live.txt dated 2026-11-02T09:10:09Z (pre-fix run)",
+      "report_said": "no confirmed findings"
+    },
+    "after": {
+      "recipe": "nuclei-exposure-pack with -jsonl -ot -or",
+      "observed_matches": 4,
+      "unique_templates": 3,
+      "persisted_findings": 4,
+      "report_said": "Total findings: 4"
+    }
+  },
   "safety": {
     "vpn_status": "Connected",
-    "target": "http://192.168.18.230:19880/",
+    "target": "http://192.168.18.230:19890/",
     "target_lan_ip": "192.168.18.230",
     "target_interface": "eno1",
     "loopback_target": false,
@@ -20,26 +36,23 @@
       "/robots.txt",
       "/sitemap.xml",
       "/openapi.json",
-      "/health",
-      "/docs",
-      "/status",
-      "/.env",
+      "/v2/api-docs",
       "/.git/config"
     ],
-    "fixture_requests_total": 81,
+    "fixture_requests_total": 146,
     "fixture_clients": {
-      "192.168.18.230": 81
+      "192.168.18.230": 146
     },
     "fixture_non_lan_lines": 0,
-    "third_party_traffic": "none observed: fixture log has only 192.168.18.230 clients; server log contains no non-local external URL; campaign/feed loops disabled; nuclei update check disabled",
+    "third_party_traffic": "none observed: fixture log has only 192.168.18.230 clients; campaign/feed loops disabled; nuclei update check disabled",
     "credentials": "DSN, auth password, and JWT were never printed or written to evidence"
   },
   "server": {
     "version": "dev",
-    "addr": "127.0.0.1:19881",
-    "proxy": "127.0.0.1:19882",
-    "data_dir": "/tmp/forge-ev-run/data",
-    "database": "temporary forge_ev_20261102b (dropped after the run)",
+    "addr": "127.0.0.1:19891",
+    "proxy": "127.0.0.1:19892",
+    "data_dir": "/tmp/forge-nuclei-run/data",
+    "database": "temporary forge_nuclei_fix_20261102 (dropped after the run)",
     "llm": {
       "configured": false,
       "profiles": 0,
@@ -50,12 +63,12 @@
   },
   "task": {
     "id": "1",
-    "goal": "http://192.168.18.230:19880/",
+    "goal": "http://192.168.18.230:19890/",
     "kind": "url",
     "status": "done",
-    "name": "192.168.18.230 \u2014 generic",
-    "description": "Intake target 192.168.18.230 (ip): http://192.168.18.230:19880/",
-    "completed_at": "2026-11-02T09:11:10+08:00",
+    "name": "192.168.18.230 — generic",
+    "description": "Intake target 192.168.18.230 (ip): http://192.168.18.230:19890/",
+    "completed_at": "2026-11-02T09:54:38+08:00",
     "tokens": {
       "input_tokens": 0,
       "output_tokens": 0,
@@ -67,12 +80,13 @@
       "high": 0,
       "medium": 0,
       "low": 0
-    }
+    },
+    "findings_note": "task-list severity buckets stay 0 because they count high/critical only; the persisted finding rows and the report are authoritative"
   },
   "intake": {
     "created": 1,
     "failed": 0,
-    "run_id": "intake-1793581819016992594",
+    "run_id": "intake-1793584421905845411",
     "targets": [
       {
         "target": "192.168.18.230",
@@ -102,7 +116,8 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "Scope recorded ROE for task 1: ROE * (pre-authorized)"
+        "roe recorded",
+        "target-authorization-confirmed"
       ]
     },
     {
@@ -113,8 +128,7 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "recon recipe http-fingerprint: WebFetch ok",
-        "Deterministic url recon (http-fingerprint): completed in 1 step(s), llm_calls=0"
+        "recon web fingerprint http://192.168.18.230:19890/ completed"
       ]
     },
     {
@@ -125,11 +139,8 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "Deterministic ffuf-content-discovery (enumerate): handoff, llm_calls=0",
-        "enumerate recipe ffuf-content-discovery: bash ok",
-        "Deterministic url enumerate (ffuf-content-discovery): handoff in 1 step(s), llm_calls=0",
-        "enumerate recipe http-wellknown-harvest: bash ok",
-        "Deterministic url enumerate (http-wellknown-harvest): handoff in 1 step(s), llm_calls=0"
+        "enumerate ffuf-content-discovery handoff steps=1",
+        "enumerate http-wellknown-harvest handoff steps=1"
       ]
     },
     {
@@ -140,8 +151,7 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "vuln recipe nuclei-exposure-pack: bash ok",
-        "Deterministic url vuln (nuclei-exposure-pack): ok in 1 step(s), llm_calls=0"
+        "vuln http://192.168.18.230:19890/ ok findings=4"
       ]
     },
     {
@@ -152,10 +162,9 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "exploit recipe api-idor-bola: bash ok",
-        "exploit recipe api-idor-bola: bash ok",
-        "exploit recipe api-idor-bola: bash ok",
-        "Deterministic exploit (handoff): api-idor-bola in 3 step(s), llm_calls=0"
+        "exploit authz-differential skipped missing_var=identity_a_authorization,identity_b_authorization",
+        "exploit default-cred-spray skipped missing_var=fail_marker,login_path,pass_field,user_field",
+        "exploit api-idor-bola handoff steps=3"
       ]
     },
     {
@@ -166,7 +175,7 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "Deterministic post (skipped): 0 recipe(s) ran, 0 refused by a config gate, llm_calls=0"
+        "[post skipped: no foothold]"
       ]
     },
     {
@@ -177,7 +186,9 @@
       "llm_calls": 0,
       "llm_calls_numeric": true,
       "evidence": [
-        "Deterministic report (0 finding(s), 0 per-finding report(s) populated), llm_calls=0"
+        "report markdown: /tmp/forge-nuclei-run/data/tasks/1/report.md sha256=026aee1bd46f21c622b72862f9220d90813dc0501858a7c5510dafc16c3d0da0",
+        "report html: /tmp/forge-nuclei-run/data/tasks/1/report.html sha256=bd5cb2650b47b74c712a2b16e0205b2307cc60df745dcf2c94784f81cf5713fa",
+        "report findings=4 findings_report=4 llm_calls=0"
       ]
     }
   ],
@@ -191,17 +202,17 @@
       "status": "ok",
       "is_error": false,
       "llm_calls": 0,
-      "first_line": "[200 OK] http://192.168.18.230:19880/"
+      "first_line": "[200 OK] http://192.168.18.230:19890/"
     },
     {
       "id": 10,
       "phase": "enumerate",
       "recipe_id": "ffuf-content-discovery",
       "tool": "bash",
-      "status": "ok",
-      "is_error": false,
+      "status": "error",
+      "is_error": true,
       "llm_calls": 0,
-      "first_line": "admin"
+      "first_line": "Encountered error(s): 1 errors occured."
     },
     {
       "id": 12,
@@ -274,7 +285,7 @@
     "post": [],
     "report": []
   },
-  "missing_binary_policy": "Both scanners are installed and neither step reports binary_missing. ffuf (2.1.0-dev) and nuclei (v3.11.1) steps are status=ok with is_error=false. No step is masked as ok when it failed.",
+  "missing_binary_policy": "nuclei (v3.11.1) is installed and its step is status=ok with is_error=false. The ffuf step reported an error before the scan and handed off; it is recorded as status=error, never masked as ok.",
   "vuln_exploit": {
     "target_min_tool_steps": 5,
     "tool_steps": 4,
@@ -283,17 +294,64 @@
     "exploit_tool_steps": 3,
     "reached_target": false,
     "shortfall_count": 1,
-    "shortfall_reason": "URL-kind typed goal on one LAN HTTP port: the vuln phase runs nuclei-exposure-pack exactly once and the web exploit pack selects exactly one recipe, api-idor-bola, with 3 non-handoff tool steps. A URL goal records no service/ip open-port asset, so the service pack does not run. 1+3=4, one below the 5 target; total ladder tool steps including recon/enumerate are 7."
+    "shortfall_reason": "Same single-port URL surface as the pre-fix run: one vuln nuclei run plus the api-idor-bola web exploit recipe (3 steps). Not changed by this fix."
   },
   "nuclei_findings": {
-    "reported_lines": 3,
-    "persisted_findings": 0,
+    "reported_lines": 4,
+    "persisted_findings": 4,
     "observed": [
-      "forge-git-config-exposed (medium)",
-      "forge-missing-security-headers (low)",
-      "forge-swagger-openapi-exposed (low)"
+      {
+        "template_id": "forge-swagger-openapi-exposed",
+        "severity": "low",
+        "matched_at": "http://192.168.18.230:19890/v2/api-docs",
+        "matcher_status": true
+      },
+      {
+        "template_id": "forge-git-config-exposed",
+        "severity": "medium",
+        "matched_at": "http://192.168.18.230:19890/.git/config",
+        "matcher_status": true
+      },
+      {
+        "template_id": "forge-swagger-openapi-exposed",
+        "severity": "low",
+        "matched_at": "http://192.168.18.230:19890/openapi.json",
+        "matcher_status": true
+      },
+      {
+        "template_id": "forge-missing-security-headers",
+        "severity": "low",
+        "matched_at": "http://192.168.18.230:19890/",
+        "matcher_status": true
+      }
     ],
-    "note": "nuclei output was matched by the recipe but the deterministic counter persisted 0 findings (task findings all 0; report states no confirmed findings). Recorded honestly, not masked."
+    "persisted": [
+      {
+        "finding_id": "4",
+        "name": "Missing HSTS and X-Frame-Options Headers",
+        "severity": "low",
+        "summary": "forge-missing-security-headers confirmed at http://192.168.18.230:19890/"
+      },
+      {
+        "finding_id": "3",
+        "name": "Exposed Swagger or OpenAPI Definition",
+        "severity": "low",
+        "summary": "forge-swagger-openapi-exposed confirmed at http://192.168.18.230:19890/openapi.json"
+      },
+      {
+        "finding_id": "2",
+        "name": "Exposed Git Configuration",
+        "severity": "medium",
+        "summary": "forge-git-config-exposed confirmed at http://192.168.18.230:19890/.git/config"
+      },
+      {
+        "finding_id": "1",
+        "name": "Exposed Swagger or OpenAPI Definition",
+        "severity": "low",
+        "summary": "forge-swagger-openapi-exposed confirmed at http://192.168.18.230:19890/v2/api-docs"
+      }
+    ],
+    "note": "Before the fix the same fixture produced 3 nuclei matches and 0 findings because the recipe lacked -jsonl. After adding -jsonl (and -ot/-or so four JSONL records stay under the 8 KB step-output bound), the vuln phase evidence is findings=4 and the report lists all four."
   },
   "terminal_decision": {
     "reason": "llm unavailable; deterministic report is final",
@@ -303,15 +361,15 @@
   },
   "report_artifacts": [
     {
-      "path": "/tmp/forge-ev-run/data/tasks/1/report.md",
-      "sha256": "337892c6a8079e705f21b71be3bcfac34f4700b64b3fe9245cfebeb764e07b30",
-      "size": 560,
+      "path": "/tmp/forge-nuclei-run/data/tasks/1/report.md",
+      "sha256": "026aee1bd46f21c622b72862f9220d90813dc0501858a7c5510dafc16c3d0da0",
+      "size": 3846,
       "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-report.md"
     },
     {
-      "path": "/tmp/forge-ev-run/data/tasks/1/report.html",
-      "sha256": "e0d595d2b346d70c4ba856fbd972c223450b6c4d093aa199ae79a570c342eb73",
-      "size": 3975,
+      "path": "/tmp/forge-nuclei-run/data/tasks/1/report.html",
+      "sha256": "bd5cb2650b47b74c712a2b16e0205b2307cc60df745dcf2c94784f81cf5713fa",
+      "size": 6089,
       "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-report.html"
     }
   ],
@@ -320,8 +378,8 @@
       "request": "/api/report?task=1",
       "status": 200,
       "content_type": "text/markdown; charset=utf-8",
-      "bytes": 560,
-      "sha256": "337892c6a8079e705f21b71be3bcfac34f4700b64b3fe9245cfebeb764e07b30",
+      "bytes": 3846,
+      "sha256": "026aee1bd46f21c622b72862f9220d90813dc0501858a7c5510dafc16c3d0da0",
       "byte_identical_to_stored": true,
       "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-api-report.md"
     },
@@ -329,39 +387,35 @@
       "request": "/api/report?task=1&format=html",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 3975,
-      "sha256": "e0d595d2b346d70c4ba856fbd972c223450b6c4d093aa199ae79a570c342eb73",
+      "bytes": 6089,
+      "sha256": "bd5cb2650b47b74c712a2b16e0205b2307cc60df745dcf2c94784f81cf5713fa",
       "byte_identical_to_stored": true,
       "preserved_path": ".omo/qa/forge-autonomous-hunt/31-live-api-report.html"
     }
   },
   "cleanup": {
-    "timestamp": "2026-11-02T01:12:36Z",
+    "timestamp": "2026-11-02T09:56:00Z",
     "server_stopped": true,
     "web_server_stopped": true,
     "database_dropped": true,
-    "database_catalog_count_after_drop": 0,
     "ports_closed": [
-      "19880",
-      "19881",
-      "19882"
+      19890,
+      19891,
+      19892
     ],
-    "port_check": "ss -ltn shows none of 19880/19881/19882 listening",
-    "processes_remaining": "none (pgrep for /tmp/forge-ev and fixture.py 19880 is empty)",
+    "port_check": "ss -ltn shows none of 19890/19891/19892 listening",
+    "processes_remaining": "none",
     "temp_removed": [
-      "/tmp/forge-ev",
-      "/tmp/forge-ev-run",
-      "/tmp/forge-idor-*.body",
-      "/tmp/forge-openapi-*.json",
-      "/tmp/forge-idor-test.body",
-      "/tmp/forge-idor-test2.body"
+      "/tmp/forge-nuclei-run",
+      "/tmp/forge-nuclei-run/data",
+      "/tmp/forge-nuclei",
+      "/tmp/forge-nuclei-fixture.py"
     ],
-    "host_shim_removed": "/app/skills symlink and /app directory removed",
-    "nuclei_config_removed": "~/.config/nuclei/config.yaml and reporting-config.yaml removed (pre-existing .templates-config.json untouched)"
+    "nuclei_config_removed": "~/.config/nuclei/config.yaml restored from backup and removed"
   },
   "commit": {
     "created": true,
-    "message": "test(server): refresh live 7-phase evidence with nuclei and ffuf",
+    "message": "fix(server): persist nuclei matches from the exposure recipe",
     "sha_location": "reported in the task transcript after commit"
   }
 }

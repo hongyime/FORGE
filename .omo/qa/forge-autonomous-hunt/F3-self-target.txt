@@ -44,3 +44,19 @@ preserved API copies: 31-live-api-report.md / 31-live-api-report.html.
 server + fixture stopped; ports 19880/19881/19882 closed; temp DB forge_ev_20261102b dropped (catalog count 0); /app/skills shim removed; nuclei config.yaml + reporting-config.yaml removed; /tmp/forge-ev and /tmp/forge-ev-run removed; no /tmp/forge-ev or fixture.py process remains.
 
 Full evidence: .omo/qa/forge-autonomous-hunt/31-live-7phase.json and 31-live.txt (dated section).
+
+# F3 follow-up — nuclei findings fix verified on the same self-target (2026-11-02T09:49Z-09:55Z)
+Cause: `nuclei-exposure-pack` ran `nuclei -silent ... | head -n 400` without `-jsonl`, so `recordConfirmedNuclei` parsed text as JSONL and persisted 0 findings. The same fixture emitted 3 matches.
+Fix: recipe now runs `nuclei -silent -jsonl -ot -or ... | head -n 400`. `-jsonl` makes hits parseable; `-ot`/`-or` keep four records under the 8 KB step-output bound.
+Target: this host's LAN IPv4 192.168.18.230:19890 (non-loopback, interface eno1), same benign fixture paths. VPN connected. No third-party traffic. Temporary DB forge_nuclei_fix_20261102, dropped after the run.
+Before (2026-11-02T09:10 run): 3 nuclei matches, 0 persisted findings, report said no confirmed findings.
+After  (this run): 4 nuclei JSONL records, 4 persisted findings, report `Total findings: 4`.
+  finding 1 low    forge-swagger-openapi-exposed /v2/api-docs
+  finding 2 medium forge-git-config-exposed /.git/config
+  finding 3 low    forge-swagger-openapi-exposed /openapi.json
+  finding 4 low    forge-missing-security-headers /
+vuln phase evidence: `vuln http://192.168.18.230:19890/ ok findings=4`; all seven phases done with numeric llm_calls=0.
+Tool statuses: recon WebFetch ok; enumerate ffuf error/handoff (not masked ok), well-known ok; vuln nuclei ok; exploit api-idor-bola 3x ok.
+Report: .omo/qa/forge-autonomous-hunt/31-live-report.md 3846 B sha256 026aee1b...; html 6089 B sha256 bd5cb265...; API copies byte-identical.
+Fixture log: 146 requests, all from 192.168.18.230, non-LAN 0.
+Cleanup: server/fixture killed; ports 19890/19891/19892 closed; temp DB dropped; nuclei config restored; temp dirs/files removed.
