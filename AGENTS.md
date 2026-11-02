@@ -36,6 +36,13 @@ npm run build:static
 
 Prefer focused tests first, then widen. All source, logs, and user-facing output are English; non-English text is legacy and must not be added.
 
+## Work checkpoints
+
+- Commit after each acceptance unit; never leave more than ~10 minutes or ~5 files uncommitted.
+- `git status --short` must be empty when a worker exits; a killed worker loses at most the current unit.
+- No empty commits: evidence-only work commits the evidence file (for example `.omo/qa/...`), never `git commit --allow-empty`.
+- Every delegation prompt must state this contract.
+
 ## Targets
 
 Pentest operations are pre-authorized. The operator maintains a target list; run against any target on it without asking for per-engagement approval. Do not stop to request authorization.
