@@ -461,6 +461,160 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 	return len(scored), nil
 }
 
+// ingestCVEDiscovery queries FOFA and Shodan for CVEs due for rescan, collects
+// matching hosts, and enqueues them for neighborhood expansion. The query
+// variants are derived from the CVE ID; future versions may incorporate nuclei
+// template tags and NVD CPE data.
+func (s *Server) ingestCVEDiscovery(ctx context.Context, taskID int64) (int, error) {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return 0, nil
+	}
+
+	// Read the prioritized CVE queue.
+	queueJSON, _ := s.m.pg.GetSchedState("kev:queue")
+	if queueJSON == "" {
+		return 0, nil
+	}
+	var cves []string
+	if err := json.Unmarshal([]byte(queueJSON), &cves); err != nil {
+		return 0, nil
+	}
+	if len(cves) == 0 {
+		return 0, nil
+	}
+
+	// Read hot-tier for rescan interval decision.
+	hotJSON, _ := s.m.pg.GetSchedState("kev:hot-tier")
+	var hotTier []string
+	_ = json.Unmarshal([]byte(hotJSON), &hotTier)
+	hotSet := make(map[string]struct{})
+	for _, c := range hotTier {
+		hotSet[c] = struct{}{}
+	}
+
+	env := config.LoadEnv()
+	hotDays := env.CVEHotRescanDays
+	if hotDays <= 0 {
+		hotDays = 7
+	}
+	warmDays := env.CVEWarmRescanDays
+	if warmDays <= 0 {
+		warmDays = 30
+	}
+
+	reg := connectors.NewRegistry(env)
+	fofaConn, hasFofa := reg.Get("fofa")
+	shodanConn, hasShodan := reg.Get("shodan")
+	if !hasFofa && !hasShodan {
+		return 0, nil
+	}
+
+	now := time.Now()
+	total := 0
+	batch := env.ExpandBatchSize
+	if batch <= 0 {
+		batch = 20
+	}
+
+	for _, cve := range cves {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+		// Check rescan interval.
+		rescanDays := warmDays
+		if _, isHot := hotSet[cve]; isHot {
+			rescanDays = hotDays
+		}
+		queriedAt, _ := s.m.pg.GetSchedState("kev:queried-at:" + hashFeedTarget(cve))
+		if queriedAt != "" {
+			if t, err := time.Parse(time.RFC3339, queriedAt); err == nil {
+				if now.Sub(t) < time.Duration(rescanDays)*24*time.Hour {
+					continue // Not due yet.
+				}
+			}
+		}
+
+		// Derive query variants: simple CVE lookup.
+		// Future: incorporate nuclei template tags + NVD CPE for richer queries.
+		queries := []string{
+			fmt.Sprintf(`cve:"%s"`, cve),
+			fmt.Sprintf(`vuln:"%s"`, cve),
+		}
+
+		var hosts []string
+		if hasFofa && fofaConn.Configured() {
+			for _, q := range queries {
+				res, err := fofaConn.LookupQuery(ctx, q)
+				if err != nil {
+					continue
+				}
+				for _, v := range res.Values {
+					host, _, err := net.SplitHostPort(v)
+					if err != nil {
+						host = v // Not host:port.
+					}
+					if net.ParseIP(host) != nil {
+						hosts = append(hosts, host)
+					}
+				}
+			}
+		}
+		if hasShodan && shodanConn.Configured() {
+			for _, q := range queries {
+				res, err := shodanConn.LookupQuery(ctx, q)
+				if err != nil {
+					continue
+				}
+				for _, v := range res.Values {
+					host, _, err := net.SplitHostPort(v)
+					if err != nil {
+						host = v
+					}
+					if net.ParseIP(host) != nil {
+						hosts = append(hosts, host)
+					}
+				}
+			}
+		}
+
+		// Dedupe hosts.
+		seen := make(map[string]struct{})
+		var unique []string
+		for _, h := range hosts {
+			if _, ok := seen[h]; !ok {
+				seen[h] = struct{}{}
+				unique = append(unique, h)
+			}
+		}
+
+		if len(unique) == 0 {
+			continue
+		}
+
+		// Enqueue for neighborhood expansion.
+		expandKey := "expand:queue:" + hashFeedTarget(cve)
+		expandJSON, _ := json.Marshal(unique)
+		_ = s.m.pg.SetSchedState(expandKey, string(expandJSON))
+
+		// Record query timestamp.
+		_ = s.m.pg.SetSchedState("kev:queried-at:"+hashFeedTarget(cve), now.Format(time.RFC3339))
+
+		// Record result count for observability.
+		_ = s.m.pg.SetSchedState("kev:result-count:"+hashFeedTarget(cve), fmt.Sprintf("%d", len(unique)))
+
+		// Store query variants for debugging.
+		variantsJSON, _ := json.Marshal(queries)
+		_ = s.m.pg.SetSchedState("kev:query-variants:"+hashFeedTarget(cve), string(variantsJSON))
+
+		total += len(unique)
+		if total >= batch {
+			break // One batch per cycle.
+		}
+	}
+
+	return total, nil
+}
+
 // parseCIDRList splits a comma-separated CIDR/IP list and validates each entry.
 func parseCIDRList(raw string) []string {
 	var out []string

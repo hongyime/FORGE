@@ -94,6 +94,10 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 			n, err := s.ingestKEVPrioritize(ctx, taskID)
 			return n, 0, 0, err
 		}},
+		{"cve-discovery", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestCVEDiscovery(ctx, taskID)
+			return n, 0, n, err
+		}},
 	}
 }
 

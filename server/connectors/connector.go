@@ -26,6 +26,8 @@ var (
 	ErrOfflineStrict = errors.New("connectors: offline-strict forbids network access")
 	// ErrEmptyTarget means the caller supplied no target to look up.
 	ErrEmptyTarget = errors.New("connectors: empty target")
+	// ErrNotSupported means the connector does not implement the requested operation.
+	ErrNotSupported = errors.New("connectors: operation not supported")
 	// ErrCollectionIDRequired means the Common Crawl collection id could not be
 	// discovered (the collinfo.json call failed or returned nothing usable).
 	ErrCollectionIDRequired = errors.New("connectors: Common Crawl collection id required")
@@ -53,6 +55,9 @@ type Connector interface {
 	RequiresKey() bool
 	Configured() bool
 	Lookup(ctx context.Context, target string) (Result, error)
+	// LookupQuery searches with an arbitrary query expression. Implementations
+	// that do not support free-form queries should return ErrNotConfigured.
+	LookupQuery(ctx context.Context, query string) (Result, error)
 }
 
 const (

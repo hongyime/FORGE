@@ -61,6 +61,15 @@ type Env struct {
 	// KEVQueryLimit caps the number of top-scoring CVEs returned by the KEV
 	// prioritization query. Default 50.
 	KEVQueryLimit int
+	// CVEHotRescanDays is the rescan interval for hot-tier CVEs (top 50).
+	// Default 7 days.
+	CVEHotRescanDays int
+	// CVEWarmRescanDays is the rescan interval for warm-tier CVEs.
+	// Default 30 days.
+	CVEWarmRescanDays int
+	// ExpandBatchSize is the number of seed IPs to enqueue per CVE discovery cycle.
+	// Default 20.
+	ExpandBatchSize int
 	// WebUserAgent is the User-Agent sent by the web fetcher.
 	WebUserAgent string
 	// WebTimeoutSeconds is the web request timeout in seconds.
@@ -113,6 +122,9 @@ func LoadEnv() Env {
 	e.SecurityHeadersHSTSMaxAge = envInt("FORGE_SECURITY_HEADERS_HSTS_MAX_AGE", 0, 0, int(^uint(0)>>1), &w)
 	e.ConnectorPluginDirs = envList("FORGE_CONNECTOR_PLUGIN_DIRS")
 	e.KEVQueryLimit = envInt("FORGE_KEV_QUERY_LIMIT", 50, 1, 500, &w)
+	e.CVEHotRescanDays = envInt("FORGE_CVE_HOT_RESCAN_DAYS", 7, 1, 365, &w)
+	e.CVEWarmRescanDays = envInt("FORGE_CVE_WARM_RESCAN_DAYS", 30, 1, 365, &w)
+	e.ExpandBatchSize = envInt("FORGE_EXPAND_BATCH", 20, 1, 100, &w)
 	e.warnings = w
 	return e
 }

@@ -32,6 +32,10 @@ func (c *urlScan) Configured() bool {
 	return strings.TrimSpace(c.env.URLScanAPIKey) != ""
 }
 
+func (c *urlScan) LookupQuery(ctx context.Context, query string) (Result, error) {
+	return Result{}, ErrNotSupported
+}
+
 func (c *urlScan) Lookup(ctx context.Context, target string) (Result, error) {
 	if c.env.OfflineStrict {
 		return Result{}, ErrOfflineStrict

@@ -29,6 +29,10 @@ func (c *gitHub) Name() string      { return "github" }
 func (c *gitHub) RequiresKey() bool { return false }
 func (c *gitHub) Configured() bool  { return true }
 
+func (c *gitHub) LookupQuery(ctx context.Context, query string) (Result, error) {
+	return Result{}, ErrNotSupported
+}
+
 func (c *gitHub) Lookup(ctx context.Context, target string) (Result, error) {
 	if err := c.preflight(target); err != nil {
 		return Result{}, err

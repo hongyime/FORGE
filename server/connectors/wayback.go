@@ -33,6 +33,10 @@ func (c *wayback) Name() string      { return "wayback" }
 func (c *wayback) RequiresKey() bool { return false }
 func (c *wayback) Configured() bool  { return true }
 
+func (c *wayback) LookupQuery(ctx context.Context, query string) (Result, error) {
+	return Result{}, ErrNotSupported
+}
+
 func (c *wayback) Lookup(ctx context.Context, target string) (Result, error) {
 	if err := c.preflight(target); err != nil {
 		return Result{}, err

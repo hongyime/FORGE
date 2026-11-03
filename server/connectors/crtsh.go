@@ -31,6 +31,10 @@ func (c *crtSh) Name() string      { return "crtsh" }
 func (c *crtSh) RequiresKey() bool { return false }
 func (c *crtSh) Configured() bool  { return true }
 
+func (c *crtSh) LookupQuery(ctx context.Context, query string) (Result, error) {
+	return Result{}, ErrNotSupported
+}
+
 func (c *crtSh) Lookup(ctx context.Context, target string) (Result, error) {
 	if err := c.preflight(target); err != nil {
 		return Result{}, err

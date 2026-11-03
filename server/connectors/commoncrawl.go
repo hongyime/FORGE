@@ -39,6 +39,10 @@ func (c *commonCrawl) Name() string      { return "commoncrawl" }
 func (c *commonCrawl) RequiresKey() bool { return false }
 func (c *commonCrawl) Configured() bool  { return true }
 
+func (c *commonCrawl) LookupQuery(ctx context.Context, query string) (Result, error) {
+	return Result{}, ErrNotSupported
+}
+
 func (c *commonCrawl) Lookup(ctx context.Context, target string) (Result, error) {
 	if err := c.preflight(target); err != nil {
 		return Result{}, err

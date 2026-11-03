@@ -28,6 +28,10 @@ func (c *gitLab) Name() string      { return "gitlab" }
 func (c *gitLab) RequiresKey() bool { return false }
 func (c *gitLab) Configured() bool  { return true }
 
+func (c *gitLab) LookupQuery(ctx context.Context, query string) (Result, error) {
+	return Result{}, ErrNotSupported
+}
+
 func (c *gitLab) Lookup(ctx context.Context, target string) (Result, error) {
 	if err := c.preflight(target); err != nil {
 		return Result{}, err
