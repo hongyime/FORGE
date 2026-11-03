@@ -103,6 +103,7 @@ func newHTTPClient(env config.Env) *httpClient {
 			"github":      defaultMinInterval,
 			"gitlab":      defaultMinInterval,
 			"shodan":      defaultMinInterval,
+			"fofa":        defaultMinInterval,
 		},
 		last: map[string]time.Time{},
 	}
@@ -199,6 +200,7 @@ func NewRegistry(env config.Env) *Registry {
 		newGitHub(env, hc),
 		newGitLab(env, hc),
 		newShodan(env, hc),
+		newFofa(env, hc),
 	}}
 }
 

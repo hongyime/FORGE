@@ -2,6 +2,7 @@ package server
 
 import (
 	"log"
+	"sort"
 	"time"
 
 	"forge/agent"
@@ -177,15 +178,28 @@ type LLMPoolMemberStatus struct {
 // profiles are listed too (flagged), so the user can see why one isn't in line.
 func (s *Server) llmPoolStatus() map[string]any {
 	out := map[string]any{
-		"enabled":       false,
-		"bind_fallback": false,
-		"chain":         []LLMPoolMemberStatus{},
+		"enabled":            false,
+		"bind_fallback":      false,
+		"cli_auto_fallback":  true,
+		"suppressed_adapters": []string{},
+		"chain":              []LLMPoolMemberStatus{},
 	}
 	if s.m == nil || s.m.pg == nil {
 		return out
 	}
 	out["enabled"] = s.m.LLMPoolEnabled()
 	out["bind_fallback"] = s.m.LLMPoolBindFallback()
+	out["cli_auto_fallback"] = s.m.CLIAutoFallbackEnabled()
+
+	// Suppressed adapters — adapters the operator manually removed so the
+	// auto-enroller won't re-add them.
+	sup := s.m.cliFallbackSuppressed()
+	names := make([]string, 0, len(sup))
+	for n := range sup {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	out["suppressed_adapters"] = names
 
 	all, err := s.m.pg.ListProfiles()
 	if err != nil {

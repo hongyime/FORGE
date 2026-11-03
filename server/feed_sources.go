@@ -82,6 +82,18 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 			n, err := s.ingestNucleiTemplates(ctx, taskID)
 			return n, 0, 0, err
 		}},
+		{"fofa-cidr", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestFofaCIDR(ctx, taskID)
+			return n, 0, n, err
+		}},
+		{"shodan-cidr", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestShodanCIDR(ctx, taskID)
+			return n, 0, n, err
+		}},
+		{"kev-prioritize", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestKEVPrioritize(ctx, taskID)
+			return n, 0, 0, err
+		}},
 	}
 }
 

@@ -22,6 +22,10 @@ type Env struct {
 	AuditDBURL string
 	// ShodanAPIKey is the Shodan API credential.
 	ShodanAPIKey string
+	// FofaEmail is the FOFA account email for API authentication.
+	FofaEmail string
+	// FofaAPIKey is the FOFA API credential.
+	FofaAPIKey string
 	// HIBPAPIKey is the Have I Been Pwned API credential.
 	HIBPAPIKey string
 	// DehashedAPIKey is the DeHashed API credential.
@@ -81,6 +85,8 @@ func LoadEnv() Env {
 	e.StateDBURL = envString("FORGE_STATE_DB_URL", "")
 	e.AuditDBURL = envString("FORGE_AUDIT_DB_URL", "")
 	e.ShodanAPIKey = envString("FORGE_SHODAN_API_KEY", "")
+	e.FofaEmail = envString("FORGE_FOFA_EMAIL", "")
+	e.FofaAPIKey = envString("FORGE_FOFA_API_KEY", "")
 	e.HIBPAPIKey = envString("FORGE_HIBP_API_KEY", "")
 	e.DehashedAPIKey = envString("FORGE_DEHASHED_API_KEY", "")
 	e.URLScanAPIKey = envString("FORGE_URLSCAN_API_KEY", "")
@@ -136,6 +142,8 @@ func (e Env) Redacted() map[string]string {
 	}
 	secrets := map[string]string{
 		"FORGE_SHODAN_API_KEY":   e.ShodanAPIKey,
+		"FORGE_FOFA_EMAIL":       e.FofaEmail,
+		"FORGE_FOFA_API_KEY":     e.FofaAPIKey,
 		"FORGE_HIBP_API_KEY":     e.HIBPAPIKey,
 		"FORGE_DEHASHED_API_KEY": e.DehashedAPIKey,
 		"FORGE_URLSCAN_API_KEY":  e.URLScanAPIKey,

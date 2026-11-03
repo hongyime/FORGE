@@ -1213,6 +1213,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/llm/retry-policy", s.pgSaveLLMRetryPolicy)
 	mux.HandleFunc("GET /api/llm/pool", s.pgLLMPoolStatus)
 	mux.HandleFunc("POST /api/llm/pool/reset", s.pgLLMPoolReset)
+	mux.HandleFunc("POST /api/llm/cli-fallback/unsuppress", s.pgUnsuppressCLIFallback)
 	mux.HandleFunc("POST /api/llm/models", s.pgListModels)
 
 	// 拦截规则管理
@@ -3655,6 +3656,9 @@ func (s *Server) settingsPayload() map[string]any {
 		// 自动切到下一个配置。bind_fallback 仅在轮询开启时有意义(默认关)。
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
 		"llm_pool_bind_fallback": s.m.LLMPoolBindFallback(),
+		// CLI 自动注册(默认开):把本机已登录的 CLI 工具(codex、claude CLI 等)自动加进故障转移链。
+		// 操作员手动删除某个 CLI 配置后,该 CLI 被压制,直到运营者主动解除或在 UI 重新添加。
+		"cli_auto_fallback_enabled": s.m.CLIAutoFallbackEnabled(),
 		// 操作约束注入范围(默认都开):把本任务的 allow/deny 约束拼进对应 agent 的系统提示。
 		"constraints_inject_planner": s.constraintInjectPlanner(),
 		"constraints_inject_worker":  s.constraintInjectWorker(),
@@ -3752,6 +3756,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// 重建 provider 链才生效，走下面的 changed → applyLLM 路径。
 		LLMPoolEnabled      *bool `json:"llm_pool_enabled"`
 		LLMPoolBindFallback *bool `json:"llm_pool_bind_fallback"`
+		// CLI 自动注册开关(默认开):把本机已登录的 CLI 工具自动加进故障转移链。即时生效。
+		CLIAutoFallbackEnabled *bool `json:"cli_auto_fallback_enabled"`
 		// 操作约束注入范围开关(默认都开);即时生效(planner/worker 每轮读),无需重建 agent。
 		ConstraintsInjectPlanner *bool `json:"constraints_inject_planner"`
 		ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
@@ -3921,6 +3927,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changed = true
+	}
+	if req.CLIAutoFallbackEnabled != nil {
+		if err := s.m.SetCLIAutoFallbackEnabled(*req.CLIAutoFallbackEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
 	}
 	if req.LLMPoolEnabled != nil || req.LLMPoolBindFallback != nil {
 		// Pinned tasks' planner/worker and per-profile chat agents hold providers

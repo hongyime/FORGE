@@ -336,7 +336,7 @@ func TestRegistry(t *testing.T) {
 	env := testEnv()
 	reg := NewRegistry(env)
 
-	want := []string{"crtsh", "wayback", "commoncrawl", "urlscan", "github", "gitlab", "shodan"}
+	want := []string{"crtsh", "wayback", "commoncrawl", "urlscan", "github", "gitlab", "shodan", "fofa"}
 	if got := strings.Join(reg.Names(), ","); got != strings.Join(want, ",") {
 		t.Fatalf("names = %q, want %q", got, strings.Join(want, ","))
 	}

@@ -568,6 +568,11 @@ func (m *Manager) LLMPoolEnabled() bool {
 // (applyLLM) afterwards so it takes effect.
 func (m *Manager) SetLLMPoolEnabled(on bool) error { return m.pg.SetBool(settingLLMPoolOn, on) }
 
+// SetCLIAutoFallbackEnabled persists the auto-enroll CLI toggle. When disabled
+// the ingest ticker stops re-adding CLIs that have been manually removed.
+func (m *Manager) SetCLIAutoFallbackEnabled(on bool) error {
+	return m.pg.SetBool(settingCLIAutoFallback, on)
+}
 // LLMPoolBindFallback reports whether an agent/task that is BOUND to a specific
 // profile still falls back to the chain when that profile fails (默认关：绑定即
 // 独占，失败即失败). Only meaningful while LLMPoolEnabled.

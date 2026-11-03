@@ -2977,6 +2977,16 @@
         "hint": "Off by default: when an agent or task pins a specific profile, only that profile is used and a failure just fails (no silent switch to another model). When on, a pinned profile that fails falls back to the rotation chain below.",
         "aria": "Pinned-profile failure fallback toggle"
       },
+      "cliAutoFallback": {
+        "label": "Auto-enroll ready CLI adapters",
+        "hint": "On by default. Automatically adds logged-in local CLI tools (Codex, Claude CLI, etc.) to the failover chain. Turn off to stop new CLIs from being added; manually deleted adapters are suppressed regardless.",
+        "aria": "CLI auto-fallback toggle"
+      },
+      "suppressed": {
+        "label": "Suppressed adapters",
+        "hint": "Adapters you manually removed. They won't be auto-enrolled again unless you re-add them here.",
+        "unsuppress": "Re-enable auto-enroll for this adapter"
+      },
       "order": {
         "label": "Rotation order",
         "tooFew": "Only {n} profile(s) are currently usable, so rotation won't work. You need API Keys filled in and at least 2 profiles taking part in the rotation."
@@ -2987,6 +2997,7 @@
         "excluded": "Excluded"
       },
       "cooldown": "Cooldown {cooldown}",
+      "benched": "Benched {cooldown}",
       "consecutiveFails": "{fails} consecutive failures",
       "recoverNow": {
         "aria": "Recover now",
@@ -2999,6 +3010,8 @@
         "enabled": "LLM rotation turned on",
         "disabled": "LLM rotation turned off",
         "fallbackUpdated": "Fallback setting updated",
+        "cliAutoFallbackUpdated": "CLI auto-fallback setting updated",
+        "unsuppressed": "Re-enabled auto-enroll for {adapter}",
         "setFailed": "Update failed: {msg}",
         "recoveredOne": "Profile recovered",
         "recoveredAll": "All profiles recovered",

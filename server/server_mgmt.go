@@ -2342,6 +2342,27 @@ func (s *Server) pgLLMPoolReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.llmPoolStatus())
 }
 
+// pgUnsuppressCLIFallback removes an adapter from the suppressed list so the
+// auto-enroller can add it back on the next tick when it becomes ready.
+func (s *Server) pgUnsuppressCLIFallback(w http.ResponseWriter, r *http.Request) {
+	if s.pg(w) == nil {
+		return
+	}
+	var body struct {
+		Adapter string `json:"adapter"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if strings.TrimSpace(body.Adapter) == "" {
+		writeErr(w, 400, "adapter is required")
+		return
+	}
+	s.m.unsuppressCLIFallback(body.Adapter)
+	writeJSON(w, 200, s.llmPoolStatus())
+}
+
 // pgListModels fetches available models from the provider's API endpoint.
 // Supports OpenAI-format (GET /models) and Anthropic-format (GET /v1/models); for
 // Anthropic-compatible third parties (e.g. DeepSeek) whose model list lives only on

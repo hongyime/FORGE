@@ -37,7 +37,20 @@ type CampaignConfig struct {
 	CloudDiscoveryIntervalMinutes   int
 	DiscoverySourcesIntervalMinutes int
 	NVDMaxPages                     int
+	// FofaCIDRs is a comma-separated list of CIDR ranges to query via FOFA for
+	// CVE-fingerprint-matching hosts. Requires FofaEmail + FORGE_FOFA_API_KEY.
+	FofaCIDRs string
+	// ShodanCIDRs is a comma-separated list of CIDR ranges to query via Shodan
+	// for CVE-fingerprint-matching hosts. Requires FORGE_SHODAN_API_KEY.
+	ShodanCIDRs string
 }
+
+// defaultRSSFeeds is the default set of security advisory feeds ingested at
+// campaign startup. Operators can override with FORGE_RSS_FEEDS or rss_feeds in
+// the campaign config file; an empty string disables RSS ingestion entirely.
+const defaultRSSFeeds = "https://www.cisa.gov/uscert/ncas/all.xml," +
+	"https://www.exploit-db.com/rss.xml," +
+	"https://seclists.org/rss/fulldisclosure.rss"
 
 // DefaultCampaignConfig returns the documented defaults.
 func DefaultCampaignConfig() CampaignConfig {
@@ -55,6 +68,7 @@ func DefaultCampaignConfig() CampaignConfig {
 		RateLimitWindowSeconds:          600,
 		ProviderCooldownSeconds:         900,
 		EgressGate:                      "warn",
+		RSSFeeds:                        defaultRSSFeeds,
 		CloudDiscoveryIntervalMinutes:   1440,
 		DiscoverySourcesIntervalMinutes: 1440,
 		NVDMaxPages:                     5,
@@ -85,6 +99,8 @@ type campaignFile struct {
 	CloudDiscoveryIntervalMinutes    *int    `json:"cloud_discovery_interval_minutes"`
 	DiscoverySourcesIntervalMinutes  *int    `json:"discovery_sources_interval_minutes"`
 	NVDMaxPages                      *int    `json:"nvd_max_pages"`
+	FofaCIDRs                        *string `json:"fofa_cidrs"`
+	ShodanCIDRs                      *string `json:"shodan_cidrs"`
 }
 
 // LoadCampaign resolves the campaign config with env > JSON file > defaults and
@@ -145,6 +161,8 @@ func applyCampaignFile(cfg *CampaignConfig, f campaignFile) {
 	setInt(f.CloudDiscoveryIntervalMinutes, &cfg.CloudDiscoveryIntervalMinutes)
 	setInt(f.DiscoverySourcesIntervalMinutes, &cfg.DiscoverySourcesIntervalMinutes)
 	setInt(f.NVDMaxPages, &cfg.NVDMaxPages)
+	setStr(f.FofaCIDRs, &cfg.FofaCIDRs)
+	setStr(f.ShodanCIDRs, &cfg.ShodanCIDRs)
 }
 
 func applyCampaignEnv(cfg *CampaignConfig) error {
@@ -213,6 +231,8 @@ func applyCampaignEnv(cfg *CampaignConfig) error {
 	strEnv("FORGE_EGRESS_RESIDENTIAL_BASELINE", &cfg.EgressResidentialBaseline)
 	strEnv("FORGE_RSS_FEEDS", &cfg.RSSFeeds)
 	strEnv("FORGE_URLSCAN_API_KEY", &cfg.URLScanAPIKey)
+	strEnv("FORGE_FOFA_CIDRS", &cfg.FofaCIDRs)
+	strEnv("FORGE_SHODAN_CIDRS", &cfg.ShodanCIDRs)
 	return nil
 }
 

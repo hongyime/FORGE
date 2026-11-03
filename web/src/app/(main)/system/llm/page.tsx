@@ -107,14 +107,24 @@ function PoolSheet({
     return () => clearInterval(t);
   }, [open, pool, onReload]);
 
-  async function toggle(patch: { llm_pool_enabled?: boolean; llm_pool_bind_fallback?: boolean }) {
+  async function toggle(patch: {
+    llm_pool_enabled?: boolean;
+    llm_pool_bind_fallback?: boolean;
+    cli_auto_fallback?: boolean;
+  }) {
     if (busy) return;
     setBusy(true);
     try {
-      await api.setSettings(patch);
+      if (patch.cli_auto_fallback !== undefined) {
+        await api.setSettings({ cli_auto_fallback_enabled: patch.cli_auto_fallback });
+      } else {
+        await api.setSettings(patch);
+      }
       await onReload();
       if (patch.llm_pool_enabled !== undefined) {
         toast.success(patch.llm_pool_enabled ? t("pool.toast.enabled") : t("pool.toast.disabled"));
+      } else if (patch.cli_auto_fallback !== undefined) {
+        toast.success(t("pool.toast.cliAutoFallbackUpdated"));
       } else {
         toast.success(t("pool.toast.fallbackUpdated"));
       }
@@ -122,6 +132,16 @@ function PoolSheet({
       toast.error(t("pool.toast.setFailed", { msg: (e as Error).message }));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function unsuppress(adapter: string) {
+    try {
+      await api.unsuppressCLIAdapter(adapter);
+      await onReload();
+      toast.success(t("pool.toast.unsuppressed", { adapter }));
+    } catch (e) {
+      toast.error(t("pool.toast.setFailed", { msg: (e as Error).message }));
     }
   }
 
@@ -180,6 +200,43 @@ function PoolSheet({
                 />
               </div>
 
+              <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+                <div className="grid gap-0.5">
+                  <Label className="text-sm">{t("pool.cliAutoFallback.label")}</Label>
+                  <p className="text-muted-foreground text-xs">{t("pool.cliAutoFallback.hint")}</p>
+                </div>
+                <Switch
+                  checked={pool?.cli_auto_fallback ?? true}
+                  disabled={busy}
+                  onCheckedChange={(v) => void toggle({ cli_auto_fallback: v })}
+                  aria-label={t("pool.cliAutoFallback.aria")}
+                />
+              </div>
+
+              {(pool?.suppressed_adapters ?? []).length > 0 && (
+                <div className="grid gap-1.5 rounded-lg border p-3">
+                  <Label className="text-sm">{t("pool.suppressed.label")}</Label>
+                  <p className="text-muted-foreground text-xs">{t("pool.suppressed.hint")}</p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(pool?.suppressed_adapters ?? []).map((adapter) => (
+                      <div key={adapter} className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
+                        <span className="font-mono opacity-75">{adapter}</span>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-4"
+                          title={t("pool.suppressed.unsuppress")}
+                          aria-label={t("pool.suppressed.unsuppress")}
+                          onClick={() => void unsuppress(adapter)}
+                        >
+                          <PlusIcon className="size-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <Separator />
 
               <div className="grid gap-2">
@@ -219,9 +276,9 @@ function PoolSheet({
                         {excluded && <Badge variant="outline">{t("pool.badge.excluded")}</Badge>}
                         <div className="ml-auto flex items-center gap-2">
                           {m.state === "tripped" && m.cooldown_secs > 0 && (
-                            <span className="text-muted-foreground text-xs">
-                              {t("pool.cooldown", { cooldown: cooldownText(m.cooldown_secs) })}
-                            </span>
+                            <Badge variant="destructive" className="gap-1 font-normal text-xs">
+                              {t("pool.benched", { cooldown: cooldownText(m.cooldown_secs) })}
+                            </Badge>
                           )}
                           {m.state === "degraded" && (
                             <span className="text-muted-foreground text-xs">
