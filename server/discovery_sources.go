@@ -3,12 +3,15 @@ package server
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"forge/config"
 	"forge/server/connectors"
@@ -311,20 +314,151 @@ func (s *Server) ingestShodanCIDR(ctx context.Context, taskID int64) (int, error
 }
 
 // ingestKEVPrioritize re-orders pending feed targets by KEV/EPSS relevance.
-// It looks up recent KEV CVEs from the event log, cross-references with Nuclei
-// template tags, and prepends high-relevance targets to the feed file so the
-// scheduler encounters them first. No new targets are added.
+// It looks up recent KEV CVEs from the event log, cross-references with EPSS
+// scores, and persists a prioritized queue in scheduler_state. No new targets
+// are added; this only affects future scheduler picks.
 func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, error) {
 	if s == nil || s.m == nil || s.m.pg == nil {
 		return 0, nil
 	}
-	// Gather KEV CVE IDs from stored events (best-effort: no DB schema change).
-	// We look for nuclei template IDs that include a CVE tag matching a KEV entry.
-	// The practical effect: templates with CVE IDs in the KEV catalog get a boost
-	// when the scheduler picks the next scan target.
-	// shortcut: full CVE-to-host asset graph not implemented; prioritizes at the
-	// template-tag level — upgrade to per-host scoring when asset graph is indexed.
-	return 0, nil
+	// Gather KEV and EPSS events from autopilot_events.details_json.
+	// KEV records have source='kev'; EPSS records have source='epss' and epss field.
+	rows, err := s.m.pg.Query(`
+		SELECT details_json
+		FROM autopilot_events
+		WHERE action='feed_class'
+		  AND details_json->>'class'='threat_intel'
+		  AND details_json->>'source' IN ('kev','epss')
+		  AND details_json->>'kind'='cve'
+		ORDER BY id DESC
+		LIMIT 20000`)
+	if err != nil {
+		s.recordFeedsourceFailure(taskID, "kev-prioritize", err)
+		return 0, err
+	}
+	defer rows.Close()
+
+	type cveMeta struct {
+		cve       string
+		kev       bool
+		epss      float64
+		cvss      float64
+		published string
+	}
+	byCVE := make(map[string]*cveMeta)
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			continue
+		}
+		var ev feedClassEvent
+		if err := json.Unmarshal([]byte(raw), &ev); err != nil {
+			continue
+		}
+		cve := ev.Extra["cve"]
+		if cve == "" {
+			continue
+		}
+		meta := byCVE[cve]
+		if meta == nil {
+			meta = &cveMeta{cve: cve}
+			byCVE[cve] = meta
+		}
+		if ev.Extra["kev"] == "true" {
+			meta.kev = true
+		}
+		if epssStr := ev.Extra["epss"]; epssStr != "" {
+			if v, err := strconv.ParseFloat(epssStr, 64); err == nil {
+				meta.epss = v
+			}
+		}
+		if sev := ev.Extra["severity"]; sev != "" {
+			// Parse CVSS from severity string like "HIGH 7.5" or just "7.5".
+			if v, err := strconv.ParseFloat(sev, 64); err == nil {
+				meta.cvss = v
+			} else {
+				// Try extracting trailing number.
+				parts := strings.Fields(sev)
+				for i := len(parts) - 1; i >= 0; i-- {
+					if v, err := strconv.ParseFloat(parts[i], 64); err == nil {
+						meta.cvss = v
+						break
+					}
+				}
+			}
+		}
+		if pub := ev.Extra["published"]; pub != "" {
+			meta.published = pub
+		}
+	}
+	if err := rows.Err(); err != nil {
+		s.recordFeedsourceFailure(taskID, "kev-prioritize", err)
+		return 0, err
+	}
+
+	// Score formula: epss * (2.0 if KEV else 1.0) * (1.0 + cvss/40) * (1.2 if fresh else 1.0)
+	// Fresh = published within 30 days.
+	now := time.Now()
+	type scoredCVE struct {
+		cve   string
+		score float64
+	}
+	var scored []scoredCVE
+	for cve, meta := range byCVE {
+		if !meta.kev && meta.epss == 0 {
+			continue // Skip non-KEV, zero-EPSS entries.
+		}
+		score := meta.epss
+		if meta.kev {
+			score *= 2.0
+		}
+		score *= (1.0 + meta.cvss/40.0)
+		if meta.published != "" {
+			if t, err := time.Parse("2006-01-02", meta.published); err == nil {
+				if now.Sub(t) < 30*24*time.Hour {
+					score *= 1.2
+				}
+			}
+		}
+		scored = append(scored, scoredCVE{cve: cve, score: score})
+		// Persist per-CVE score for downstream consumers.
+		_ = s.m.pg.SetSchedState("kev:score:"+hashFeedTarget(cve), fmt.Sprintf("%.6f", score))
+	}
+	sort.Slice(scored, func(i, j int) bool { return scored[i].score > scored[j].score })
+
+	// Cap at configured limit (default 50).
+	limit := config.LoadEnv().KEVQueryLimit
+	if limit <= 0 {
+		limit = 50
+	}
+	if len(scored) > limit {
+		scored = scored[:limit]
+	}
+	if len(scored) == 0 {
+		return 0, nil
+	}
+
+	// Persist queue as JSON array of CVE IDs.
+	cveList := make([]string, len(scored))
+	for i, s := range scored {
+		cveList[i] = s.cve
+	}
+	queueJSON, _ := json.Marshal(cveList)
+	_ = s.m.pg.SetSchedState("kev:queue", string(queueJSON))
+
+	// Hot tier = top 50 (or less if fewer scored).
+	hotN := 50
+	if len(scored) < hotN {
+		hotN = len(scored)
+	}
+	hotList := make([]string, hotN)
+	for i := 0; i < hotN; i++ {
+		hotList[i] = scored[i].cve
+	}
+	hotJSON, _ := json.Marshal(hotList)
+	_ = s.m.pg.SetSchedState("kev:hot-tier", string(hotJSON))
+
+	return len(scored), nil
 }
 
 // parseCIDRList splits a comma-separated CIDR/IP list and validates each entry.
