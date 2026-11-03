@@ -165,7 +165,7 @@ func checkTargetsFile(root string) (int, error) {
 
 func checkBinaries() (string, error) {
 	var missing []string
-	for _, name := range []string{"nuclei", "ffuf"} {
+	for _, name := range []string{"nuclei", "ffuf", "masscan", "nmap"} {
 		if _, err := exec.LookPath(name); err != nil {
 			missing = append(missing, name)
 		}
@@ -173,7 +173,7 @@ func checkBinaries() (string, error) {
 	if len(missing) > 0 {
 		return "", fmt.Errorf("missing from PATH: %s", strings.Join(missing, ", "))
 	}
-	return "nuclei and ffuf found", nil
+	return "nuclei, ffuf, masscan, nmap found", nil
 }
 
 func checkPostgres() (string, error) {

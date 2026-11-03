@@ -98,6 +98,10 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 			n, err := s.ingestCVEDiscovery(ctx, taskID)
 			return n, 0, n, err
 		}},
+		{"neighborhood-expansion", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestNeighborhood(ctx, taskID)
+			return n, n, 0, err
+		}},
 	}
 }
 

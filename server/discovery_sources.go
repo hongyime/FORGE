@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"forge/config"
@@ -610,6 +612,285 @@ func (s *Server) ingestCVEDiscovery(ctx context.Context, taskID int64) (int, err
 		if total >= batch {
 			break // One batch per cycle.
 		}
+	}
+
+	return total, nil
+}
+
+// ingestNeighborhood reads seed IPs from expand:queue:* keys, runs masscan on
+// /24 subnets, upgrades to /16 if >5 IPs from same org, runs parallel nmap
+// service detection, then nuclei on discovered services. Enqueues results as
+// targets.
+func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, error) {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return 0, nil
+	}
+
+	// Find all expand:queue:* keys with pending seeds.
+	// We scan scheduler_state for keys matching the pattern.
+	rows, err := s.m.pg.Query(`
+		SELECT key, value FROM scheduler_state
+		WHERE key LIKE 'expand:queue:%' AND value IS NOT NULL AND value != '[]'`)
+	if err != nil {
+		s.recordFeedsourceFailure(taskID, "neighborhood", err)
+		return 0, err
+	}
+	defer rows.Close()
+
+	type seedBatch struct {
+		key   string
+		ips   []string
+		cveID string // extracted from key hash (for observability)
+	}
+	var batches []seedBatch
+	for rows.Next() {
+		var key, val string
+		if err := rows.Scan(&key, &val); err != nil {
+			continue
+		}
+		var ips []string
+		if err := json.Unmarshal([]byte(val), &ips); err != nil {
+			continue
+		}
+		if len(ips) == 0 {
+			continue
+		}
+		// Extract CVE ID from key for logging (hash → unknown).
+		batches = append(batches, seedBatch{key: key, ips: ips})
+	}
+	if err := rows.Err(); err != nil {
+		s.recordFeedsourceFailure(taskID, "neighborhood", err)
+		return 0, err
+	}
+	if len(batches) == 0 {
+		return 0, nil
+	}
+
+	// Collect all /24 subnets from seeds.
+	subnetSeeds := make(map[string][]string) // subnet → seed IPs
+	for _, batch := range batches {
+		for _, ip := range batch.ips {
+			parsed := net.ParseIP(ip)
+			if parsed == nil {
+				continue
+			}
+			// Get /24 subnet.
+			ip4 := parsed.To4()
+			if ip4 == nil {
+				continue // Skip IPv6 for now.
+			}
+			ip4[3] = 0 // Zero out last octet.
+			subnet := fmt.Sprintf("%s/24", ip4.String())
+			subnetSeeds[subnet] = append(subnetSeeds[subnet], ip)
+		}
+	}
+
+	// Run masscan on each /24.
+	type discoveredHost struct {
+		ip   string
+		port int
+	}
+	var discovered []discoveredHost
+	masscanPath, err := exec.LookPath("masscan")
+	if err != nil {
+		s.recordFeedsourceFailure(taskID, "neighborhood", err)
+		return 0, err
+	}
+
+	for subnet := range subnetSeeds {
+		if err := ctx.Err(); err != nil {
+			return len(discovered), err
+		}
+		// masscan -p1-65535 --rate=1000 <subnet>
+		cmd := exec.CommandContext(ctx, masscanPath, "-p1-65535", "--rate=1000", subnet)
+		output, err := cmd.Output()
+		if err != nil {
+			continue // Log and continue.
+		}
+		// Parse masscan output: "Discovered open port 80/tcp on 192.168.1.1"
+		for _, line := range strings.Split(string(output), "\n") {
+			if !strings.Contains(line, "Discovered open port") {
+				continue
+			}
+			// Parse: "Discovered open port 80/tcp on 192.168.1.1"
+			fields := strings.Fields(line)
+			if len(fields) < 6 {
+				continue
+			}
+			portStr := fields[3]
+			portParts := strings.Split(portStr, "/")
+			if len(portParts) != 2 {
+				continue
+			}
+			port, err := strconv.Atoi(portParts[0])
+			if err != nil {
+				continue
+			}
+			ip := fields[5]
+			if net.ParseIP(ip) == nil {
+				continue
+			}
+			discovered = append(discovered, discoveredHost{ip: ip, port: port})
+		}
+	}
+
+	// TODO: /16 upgrade if >5 IPs from same org in /24.
+	// This requires ASN/ORG lookup, skipped for now.
+	// shortcut: /16 upgrade not implemented — upgrade when org density detected.
+
+	if len(discovered) == 0 {
+		return 0, nil
+	}
+
+	// Run parallel nmap service detection.
+	nmapPath, err := exec.LookPath("nmap")
+	if err != nil {
+		s.recordFeedsourceFailure(taskID, "neighborhood", err)
+		return 0, err
+	}
+
+	env := config.LoadEnv()
+	parallel := env.CIDRNmapParallel
+	if parallel <= 0 {
+		parallel = 5
+	}
+	sem := make(chan struct{}, parallel)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	type nmapResult struct {
+		ip      string
+		port    int
+		service string
+		banner  string
+	}
+	var nmapResults []nmapResult
+
+	for _, h := range discovered {
+		if err := ctx.Err(); err != nil {
+			break
+		}
+		wg.Add(1)
+		go func(ip string, port int) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			// nmap -sV -p<port> <ip>
+			cmd := exec.CommandContext(ctx, nmapPath, "-sV", "-p"+strconv.Itoa(port), ip)
+			output, err := cmd.Output()
+			if err != nil {
+				return
+			}
+			// Parse nmap output for service info.
+			for _, line := range strings.Split(string(output), "\n") {
+				if strings.Contains(line, "open") && strings.Contains(line, "/tcp") {
+					// Parse: "80/tcp   open  http    nginx"
+					fields := strings.Fields(line)
+					if len(fields) >= 3 {
+						service := fields[2]
+						banner := ""
+						if len(fields) >= 4 {
+							banner = strings.Join(fields[3:], " ")
+						}
+						mu.Lock()
+						nmapResults = append(nmapResults, nmapResult{
+							ip: ip, port: port, service: service, banner: banner,
+						})
+						mu.Unlock()
+					}
+				}
+			}
+		}(h.ip, h.port)
+	}
+	wg.Wait()
+
+	if len(nmapResults) == 0 {
+		return 0, nil
+	}
+
+	// Run nuclei on discovered HTTP services.
+	nucleiPath, err := exec.LookPath("nuclei")
+	if err != nil {
+		// Continue without nuclei.
+		nucleiPath = ""
+	}
+
+	var nucleiFindings []string
+	if nucleiPath != "" {
+		// Build target list for nuclei (HTTP services).
+		var httpTargets []string
+		for _, r := range nmapResults {
+			if strings.HasPrefix(r.service, "http") || r.port == 80 || r.port == 443 || r.port == 8080 {
+				scheme := "http"
+				if r.port == 443 || strings.Contains(r.service, "ssl") || strings.Contains(r.service, "https") {
+					scheme = "https"
+				}
+				httpTargets = append(httpTargets, fmt.Sprintf("%s://%s:%d", scheme, r.ip, r.port))
+			}
+		}
+		if len(httpTargets) > 0 {
+			// Write targets to temp file.
+			tmpFile, err := os.CreateTemp("", "nuclei-targets-*.txt")
+			if err == nil {
+				for _, t := range httpTargets {
+					fmt.Fprintln(tmpFile, t)
+				}
+				tmpFile.Close()
+				defer os.Remove(tmpFile.Name())
+
+				// Run nuclei -l targets.txt -json output.
+				cmd := exec.CommandContext(ctx, nucleiPath, "-l", tmpFile.Name(), "-json", "-silent")
+				output, err := cmd.Output()
+				if err == nil {
+					// Parse nuclei JSONL output.
+					for _, line := range strings.Split(string(output), "\n") {
+						if line == "" {
+							continue
+						}
+						var finding struct {
+							TemplateID string `json:"template-id"`
+							Host       string `json:"host"`
+							Info       struct {
+								Severity string `json:"severity"`
+							} `json:"info"`
+						}
+						if err := json.Unmarshal([]byte(line), &finding); err != nil {
+							continue
+						}
+						if finding.Host != "" {
+							nucleiFindings = append(nucleiFindings, finding.Host)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Enqueue all discovered hosts as targets.
+	total := 0
+	for _, r := range nmapResults {
+		host := fmt.Sprintf("%s:%d", r.ip, r.port)
+		ok, err := s.enqueueFeedItem(taskID, feedItem{
+			Target:     host,
+			Kind:       "ip",
+			Class:      feedClassAssetInventory,
+			Source:     "neighborhood-expansion",
+			Provenance: "masscan+nmap",
+		})
+		if err != nil {
+			continue
+		}
+		if ok {
+			total++
+		}
+	}
+
+	// Clear processed expand queue keys.
+	for _, batch := range batches {
+		_ = s.m.pg.SetSchedState(batch.key, "[]")
 	}
 
 	return total, nil

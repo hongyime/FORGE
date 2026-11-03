@@ -70,6 +70,9 @@ type Env struct {
 	// ExpandBatchSize is the number of seed IPs to enqueue per CVE discovery cycle.
 	// Default 20.
 	ExpandBatchSize int
+	// CIDRNmapParallel is the max concurrent nmap processes during neighborhood expansion.
+	// Default 5.
+	CIDRNmapParallel int
 	// WebUserAgent is the User-Agent sent by the web fetcher.
 	WebUserAgent string
 	// WebTimeoutSeconds is the web request timeout in seconds.
@@ -125,6 +128,7 @@ func LoadEnv() Env {
 	e.CVEHotRescanDays = envInt("FORGE_CVE_HOT_RESCAN_DAYS", 7, 1, 365, &w)
 	e.CVEWarmRescanDays = envInt("FORGE_CVE_WARM_RESCAN_DAYS", 30, 1, 365, &w)
 	e.ExpandBatchSize = envInt("FORGE_EXPAND_BATCH", 20, 1, 100, &w)
+	e.CIDRNmapParallel = envInt("FORGE_CIDR_NMAP_PARALLEL", 5, 1, 50, &w)
 	e.warnings = w
 	return e
 }
