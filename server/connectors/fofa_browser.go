@@ -61,6 +61,9 @@ func (c *fofaBrowser) Lookup(ctx context.Context, target string) (Result, error)
 // - Logged-in Chrome profile (FORGE_FOFA_BROWSER_PROFILE)
 // - Headless Chrome with remote debugging enabled (--remote-debugging-port=9222)
 func (c *fofaBrowser) LookupQuery(ctx context.Context, query string) (Result, error) {
+	if c.env.OfflineStrict {
+		return Result{}, ErrOfflineStrict
+	}
 	if err := c.preflight(query); err != nil {
 		return Result{}, err
 	}
