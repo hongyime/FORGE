@@ -206,6 +206,7 @@ func NewRegistry(env config.Env) *Registry {
 		newGitLab(env, hc),
 		newShodan(env, hc),
 		newFofa(env, hc),
+		newFofaBrowser(env, hc),
 	}}
 }
 
