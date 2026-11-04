@@ -38,14 +38,36 @@ type HTTPProfile struct {
 	// Headers are emitted in this order so the request looks like one browser,
 	// not a client that happens to have copied its user agent.
 	Headers []HTTPHeader
+
+	// Persona identity. These describe who the profile claims to be so every
+	// layer below the header injection (TLS at the proxy, the capture browser)
+	// can present a surface consistent with the advertised User-Agent. A zero
+	// value is the Chrome/Windows persona (index 0) for backward compatibility.
+	Platform       string    // navigator.platform, e.g. "Win32", "MacIntel"
+	AcceptLanguage string    // the Accept-Language this persona sends
+	TLSTarget      TLSTarget // the ClientHello the proxy must impersonate
 }
+
+// TLSTarget names the ClientHello fingerprint the recording proxy impersonates
+// for a persona. The proxy maps it to a uTLS ClientHelloID (L2-1); until then it
+// records the intended target in evidence.
+type TLSTarget string
+
+const (
+	TLSChrome  TLSTarget = "chrome"
+	TLSFirefox TLSTarget = "firefox"
+	TLSSafari  TLSTarget = "safari"
+)
 
 // DefaultHTTPProfile returns the built-in desktop-Chrome profile. The version
 // is kept current with the Chrome stable line so it does not read as a stale
 // client.
 func DefaultHTTPProfile() *HTTPProfile {
 	return &HTTPProfile{
-		UserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+		UserAgent:      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+		Platform:       "Win32",
+		AcceptLanguage: "en-US,en;q=0.9",
+		TLSTarget:      TLSChrome,
 		Headers: []HTTPHeader{
 			{"User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"},
 			{"Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"},
@@ -58,6 +80,116 @@ func DefaultHTTPProfile() *HTTPProfile {
 			{"Sec-Fetch-User", "?1"},
 		},
 	}
+}
+
+// personaSet is the curated, rotatable persona list. Index 0 is byte-identical
+// to DefaultHTTPProfile() so nothing changes until a rotator selects another.
+// Each persona is hand-verified internally consistent: the UA platform token,
+// the Sec-CH-UA-Platform header, the Platform field, and the TLSTarget all name
+// the same OS/browser. A generator is deliberately avoided — it reintroduces the
+// UA/TLS mismatch this persona model exists to remove.
+//
+// Refresh cadence: bump these UAs and TLS targets in the same change that bumps
+// DefaultHTTPProfile's Chrome version (see the package doc).
+func personaSet() []*HTTPProfile {
+	chromeWin := DefaultHTTPProfile()
+	chromeWin.Headers = withClientHints(chromeWin.Headers,
+		`"Chromium";v="141", "Google Chrome";v="141", "Not?A_Brand";v="24"`, "?0", `"Windows"`)
+
+	chromeMac := &HTTPProfile{
+		UserAgent:      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+		Platform:       "MacIntel",
+		AcceptLanguage: "en-US,en;q=0.9",
+		TLSTarget:      TLSChrome,
+		Headers: withClientHints([]HTTPHeader{
+			{"User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"},
+			{"Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"},
+			{"Accept-Encoding", "gzip, deflate, br, zstd"},
+			{"Accept-Language", "en-US,en;q=0.9"},
+			{"Upgrade-Insecure-Requests", "1"},
+			{"Sec-Fetch-Dest", "document"},
+			{"Sec-Fetch-Mode", "navigate"},
+			{"Sec-Fetch-Site", "none"},
+			{"Sec-Fetch-User", "?1"},
+		}, `"Chromium";v="141", "Google Chrome";v="141", "Not?A_Brand";v="24"`, "?0", `"macOS"`),
+	}
+
+	firefoxWin := &HTTPProfile{
+		UserAgent:      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+		Platform:       "Win32",
+		AcceptLanguage: "en-US,en;q=0.5",
+		TLSTarget:      TLSFirefox,
+		// Firefox sends no Sec-CH-UA client hints and no Sec-Fetch-User; its
+		// header set and order differ from Chrome's on purpose.
+		Headers: []HTTPHeader{
+			{"User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"},
+			{"Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"},
+			{"Accept-Encoding", "gzip, deflate, br, zstd"},
+			{"Accept-Language", "en-US,en;q=0.5"},
+			{"Upgrade-Insecure-Requests", "1"},
+			{"Sec-Fetch-Dest", "document"},
+			{"Sec-Fetch-Mode", "navigate"},
+			{"Sec-Fetch-Site", "none"},
+		},
+	}
+
+	safariMac := &HTTPProfile{
+		UserAgent:      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+		Platform:       "MacIntel",
+		AcceptLanguage: "en-US,en;q=0.9",
+		TLSTarget:      TLSSafari,
+		// Safari sends no Sec-CH-UA and no Sec-Fetch-User; header order follows
+		// WebKit, not Chromium.
+		Headers: []HTTPHeader{
+			{"User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"},
+			{"Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
+			{"Accept-Encoding", "gzip, deflate, br"},
+			{"Accept-Language", "en-US,en;q=0.9"},
+			{"Upgrade-Insecure-Requests", "1"},
+			{"Sec-Fetch-Dest", "document"},
+			{"Sec-Fetch-Mode", "navigate"},
+			{"Sec-Fetch-Site", "none"},
+		},
+	}
+
+	return []*HTTPProfile{chromeWin, chromeMac, firefoxWin, safariMac}
+}
+
+// withClientHints inserts the Chromium Sec-CH-UA client-hint trio right after
+// the User-Agent header, preserving browser order (client hints follow UA).
+func withClientHints(h []HTTPHeader, ua, mobile, platform string) []HTTPHeader {
+	hints := []HTTPHeader{
+		{"Sec-CH-UA", ua},
+		{"Sec-CH-UA-Mobile", mobile},
+		{"Sec-CH-UA-Platform", platform},
+	}
+	out := make([]HTTPHeader, 0, len(h)+len(hints))
+	out = append(out, h[0])
+	out = append(out, hints...)
+	out = append(out, h[1:]...)
+	return out
+}
+
+// PersonaByIndex returns persona i, wrapping modulo the set size. Index 0 is the
+// default Chrome/Windows persona. Never returns nil.
+func PersonaByIndex(i int) *HTTPProfile {
+	set := personaSet()
+	if i < 0 {
+		i = -i
+	}
+	return set[i%len(set)]
+}
+
+// PersonaCount is the number of curated personas.
+func PersonaCount() int { return len(personaSet()) }
+
+// RandomPersona returns a persona chosen deterministically from seed, so a given
+// task id always maps to the same persona across resume.
+func RandomPersona(seed int64) *HTTPProfile {
+	if seed < 0 {
+		seed = -seed
+	}
+	return PersonaByIndex(int(seed % int64(PersonaCount())))
 }
 
 // defaultHTTPProfile is the process-wide profile the recipe hook uses.

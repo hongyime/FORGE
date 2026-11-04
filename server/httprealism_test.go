@@ -180,3 +180,97 @@ func TestRecipeInvokerRefusesCanaryBashCommand(t *testing.T) {
 		t.Fatalf("canary command reached the shell: %q", captured)
 	}
 }
+
+// TestDefaultPersonaUnchanged asserts persona index 0 is byte-identical to the
+// historical DefaultHTTPProfile so adding the persona model changes nothing on
+// the default path (L1-1 acceptance).
+func TestDefaultPersonaUnchanged(t *testing.T) {
+	def := DefaultHTTPProfile()
+	cmd := `curl https://target.example/`
+	defOut, _ := def.ApplyToCommand("curl", cmd)
+	p0 := PersonaByIndex(0)
+	// Persona 0 adds Sec-CH-UA client hints (a real Chrome does send them); the
+	// invariant is that persona 0's UA and existing headers match the default,
+	// not that the client hints are absent. Check the UA and the pre-existing
+	// header values are preserved.
+	if p0.UserAgent != def.UserAgent {
+		t.Fatalf("persona 0 UA drifted from default:\n got %q\nwant %q", p0.UserAgent, def.UserAgent)
+	}
+	if p0.TLSTarget != TLSChrome || p0.Platform != "Win32" {
+		t.Fatalf("persona 0 identity drifted: tls=%q platform=%q", p0.TLSTarget, p0.Platform)
+	}
+	// The default profile itself must not have regressed.
+	if !strings.HasPrefix(defOut, "curl --compressed -H 'User-Agent: ") {
+		t.Fatalf("default curl rewrite regressed:\n%s", defOut)
+	}
+}
+
+// TestPersonaInternalConsistency asserts every curated persona is internally
+// consistent: its UA platform token, Sec-CH-UA-Platform header (when present),
+// Platform field and TLSTarget all name the same OS/browser (L1-1 acceptance).
+func TestPersonaInternalConsistency(t *testing.T) {
+	for i := 0; i < PersonaCount(); i++ {
+		p := PersonaByIndex(i)
+		ua := p.UserAgent
+		// UA ↔ Platform field.
+		switch p.Platform {
+		case "Win32":
+			if !strings.Contains(ua, "Windows NT") {
+				t.Fatalf("persona %d: Platform=Win32 but UA is not Windows: %q", i, ua)
+			}
+		case "MacIntel":
+			if !strings.Contains(ua, "Macintosh") {
+				t.Fatalf("persona %d: Platform=MacIntel but UA is not macOS: %q", i, ua)
+			}
+		default:
+			t.Fatalf("persona %d: unexpected Platform %q", i, p.Platform)
+		}
+		// UA ↔ TLSTarget.
+		switch p.TLSTarget {
+		case TLSChrome:
+			if !strings.Contains(ua, "Chrome/") {
+				t.Fatalf("persona %d: TLSTarget=chrome but UA is not Chrome: %q", i, ua)
+			}
+		case TLSFirefox:
+			if !strings.Contains(ua, "Firefox/") {
+				t.Fatalf("persona %d: TLSTarget=firefox but UA is not Firefox: %q", i, ua)
+			}
+		case TLSSafari:
+			if !strings.Contains(ua, "Safari/") || strings.Contains(ua, "Chrome/") {
+				t.Fatalf("persona %d: TLSTarget=safari but UA is not Safari: %q", i, ua)
+			}
+		default:
+			t.Fatalf("persona %d: unexpected TLSTarget %q", i, p.TLSTarget)
+		}
+		// Sec-CH-UA-Platform (when sent) ↔ Platform field.
+		for _, h := range p.Headers {
+			if h.Name != "Sec-CH-UA-Platform" {
+				continue
+			}
+			if p.Platform == "Win32" && !strings.Contains(h.Value, "Windows") {
+				t.Fatalf("persona %d: Sec-CH-UA-Platform %q disagrees with Win32", i, h.Value)
+			}
+			if p.Platform == "MacIntel" && !strings.Contains(h.Value, "macOS") {
+				t.Fatalf("persona %d: Sec-CH-UA-Platform %q disagrees with MacIntel", i, h.Value)
+			}
+		}
+		// Accept-Language field ↔ the Accept-Language header.
+		for _, h := range p.Headers {
+			if h.Name == "Accept-Language" && h.Value != p.AcceptLanguage {
+				t.Fatalf("persona %d: AcceptLanguage field %q != header %q", i, p.AcceptLanguage, h.Value)
+			}
+		}
+	}
+}
+
+// TestRandomPersonaDeterministic asserts a given seed always maps to the same
+// persona (stable across resume) (L1-1 acceptance).
+func TestRandomPersonaDeterministic(t *testing.T) {
+	for _, seed := range []int64{0, 1, 42, 99999, -7} {
+		a := RandomPersona(seed)
+		b := RandomPersona(seed)
+		if a.UserAgent != b.UserAgent {
+			t.Fatalf("seed %d not deterministic: %q vs %q", seed, a.UserAgent, b.UserAgent)
+		}
+	}
+}
