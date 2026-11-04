@@ -738,7 +738,26 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 	// This requires ASN/ORG lookup, skipped for now.
 	// shortcut: /16 upgrade not implemented — upgrade when org density detected.
 
-	if len(discovered) == 0 {
+	// Check subnet rescanning interval.
+	subnetRescanDays := 7
+	env := config.LoadEnv()
+	if d := env.CVEHotRescanDays; d > 0 {
+		subnetRescanDays = d
+	}
+	now := time.Now()
+	for subnet := range subnetSeeds {
+		subnetKey := "kev:subnet:" + hashFeedTarget(subnet)
+		lastScan, _ := s.m.pg.GetSchedState(subnetKey)
+		if lastScan != "" {
+			if t, err := time.Parse(time.RFC3339, lastScan); err == nil {
+				if now.Sub(t) < time.Duration(subnetRescanDays)*24*time.Hour {
+					delete(subnetSeeds, subnet) // Skip recently scanned.
+				}
+			}
+		}
+	}
+
+	if len(subnetSeeds) == 0 {
 		return 0, nil
 	}
 
@@ -749,7 +768,6 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 		return 0, err
 	}
 
-	env := config.LoadEnv()
 	parallel := env.CIDRNmapParallel
 	if parallel <= 0 {
 		parallel = 5
@@ -888,9 +906,12 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 		}
 	}
 
-	// Clear processed expand queue keys.
+	// Clear processed expand queue keys and record subnet scan times.
 	for _, batch := range batches {
 		_ = s.m.pg.SetSchedState(batch.key, "[]")
+	}
+	for subnet := range subnetSeeds {
+		_ = s.m.pg.SetSchedState("kev:subnet:"+hashFeedTarget(subnet), now.Format(time.RFC3339))
 	}
 
 	return total, nil

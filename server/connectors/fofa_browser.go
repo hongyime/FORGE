@@ -53,6 +53,13 @@ func (c *fofaBrowser) Lookup(ctx context.Context, target string) (Result, error)
 // LookupQuery scrapes FOFA search results for an arbitrary query.
 // It connects to a running Chrome instance via CDP, navigates to FOFA,
 // and extracts results from the page. Requires the user to be logged in.
+//
+// shortcut: CDP implementation deferred — requires websocket + Chrome DevTools Protocol.
+// Use fofa API connector for now. To implement: connect to CDP endpoint, navigate to
+// FOFA search URL, wait for results, extract host/port from DOM. Requires:
+// - github.com/chromedp/chromedp or similar CDP client
+// - Logged-in Chrome profile (FORGE_FOFA_BROWSER_PROFILE)
+// - Headless Chrome with remote debugging enabled (--remote-debugging-port=9222)
 func (c *fofaBrowser) LookupQuery(ctx context.Context, query string) (Result, error) {
 	if err := c.preflight(query); err != nil {
 		return Result{}, err
@@ -69,11 +76,6 @@ func (c *fofaBrowser) LookupQuery(ctx context.Context, query string) (Result, er
 	qb64 := base64.StdEncoding.EncodeToString([]byte(query))
 	_ = c.base + "/result?qbase64=" + qb64 // searchURL for future CDP use
 
-	// CDP approach: connect to Chrome, navigate, extract results.
-	// This is a simplified implementation that uses HTTP to a Chrome extension
-	// or a local proxy. Full CDP implementation requires websocket connection.
-	// For now, return ErrNotSupported and document the limitation.
-	// shortcut: CDP implementation deferred — use fofa API connector for now.
 	return Result{}, ErrNotSupported
 }
 
