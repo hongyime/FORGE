@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -107,7 +108,37 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 			byName[alias] = tool
 		}
 	}
-	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile()}, cleanup
+	// One persona per task, seeded by task id so it is stable across resume, and
+	// recorded once in evidence so the run is auditable (which identity FORGE
+	// wore). PersonaByIndex wraps modulo the set, matching RandomPersona.
+	personaIdx := 0
+	if n := PersonaCount(); n > 0 {
+		personaIdx = int(((taskID % int64(n)) + int64(n)) % int64(n))
+	}
+	persona := PersonaByIndex(personaIdx)
+	e.recordTaskPersona(t, personaIdx, persona)
+	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile(), persona: persona}, cleanup
+}
+
+// recordTaskPersona writes the persona FORGE presents for this task to the
+// activity log exactly once, so an evasion run is reproducible: the operator can
+// see which persona, UA and language every tool request wore. No secrets.
+func (e *Engine) recordTaskPersona(t *Task, idx int, p *HTTPProfile) {
+	if t == nil || p == nil {
+		return
+	}
+	meta, _ := json.Marshal(map[string]any{
+		"persona_index":   idx,
+		"ua":              p.UserAgent,
+		"accept_language": p.AcceptLanguage,
+		"tls_target":      string(p.TLSTarget),
+	})
+	e.emitActivity(t, db.Activity{
+		Worker:   "system",
+		Kind:     "persona",
+		Summary:  fmt.Sprintf("HTTP persona %d (%s)", idx, p.TLSTarget),
+		Metadata: meta,
+	})
 }
 
 // tryRuleRecipe executes a skill action's matching recipe deterministically.

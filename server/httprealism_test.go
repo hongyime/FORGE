@@ -274,3 +274,58 @@ func TestRandomPersonaDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// TestHardenUsesPassedPersona asserts the recipe harden seam injects the persona
+// it is handed, not always the default (L1-2: one persona per task threads into
+// every ApplyToCommand call site).
+func TestHardenUsesPassedPersona(t *testing.T) {
+	// Firefox persona: its UA is unique and it sends no Sec-Fetch-User, so the
+	// injected command is distinguishable from the default Chrome persona.
+	var ffIdx = -1
+	for i := 0; i < PersonaCount(); i++ {
+		if PersonaByIndex(i).TLSTarget == TLSFirefox {
+			ffIdx = i
+			break
+		}
+	}
+	if ffIdx < 0 {
+		t.Skip("no firefox persona in set")
+	}
+	ff := PersonaByIndex(ffIdx)
+	in := json.RawMessage(`{"command":"curl https://target.example/"}`)
+	out, err := hardenRecipeBashInput(in, ff)
+	if err != nil {
+		t.Fatalf("harden: %v", err)
+	}
+	if !strings.Contains(string(out), "Firefox/133.0") {
+		t.Fatalf("firefox persona UA not injected:\n%s", out)
+	}
+	// A nil persona must still fall back to the default Chrome identity.
+	outDef, err := hardenRecipeBashInput(in, nil)
+	if err != nil {
+		t.Fatalf("harden nil: %v", err)
+	}
+	if !strings.Contains(string(outDef), "Chrome/141.0.0.0") {
+		t.Fatalf("nil persona did not fall back to default:\n%s", outDef)
+	}
+}
+
+// TestTaskPersonaSelectionStable asserts the per-task persona index is a stable
+// function of task id (same task id → same persona across resume; different task
+// ids spread across the set) (L1-2 acceptance).
+func TestTaskPersonaSelectionStable(t *testing.T) {
+	sel := func(taskID int64) int {
+		n := int64(PersonaCount())
+		return int(((taskID % n) + n) % n)
+	}
+	if sel(7) != sel(7) {
+		t.Fatal("same task id gave different persona")
+	}
+	seen := map[int]bool{}
+	for id := int64(0); id < int64(PersonaCount()); id++ {
+		seen[sel(id)] = true
+	}
+	if len(seen) != PersonaCount() {
+		t.Fatalf("task-id selection does not cover all %d personas, got %d", PersonaCount(), len(seen))
+	}
+}

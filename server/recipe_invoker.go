@@ -22,6 +22,10 @@ type recipeToolInvoker struct {
 	workDir   string
 	maxOutput int
 	behavior  *behavior.Profile
+	// persona is the HTTP identity injected into scanner commands for this task.
+	// nil means the process-wide default (persona 0). One persona per task,
+	// seeded by task id, so all of a task's tool traffic presents one identity.
+	persona *HTTPProfile
 }
 
 func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[string]any) (string, error) {
@@ -77,7 +81,7 @@ func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[st
 	// Human-emulation HTTP realism: rewrite scanner commands and refuse canary
 	// URLs before the shell can resolve them. Default-on, no approval gate.
 	if strings.EqualFold(tool.Name(), "bash") {
-		hardened, err := hardenRecipeBashInput(input)
+		hardened, err := hardenRecipeBashInput(input, i.persona)
 		if err != nil {
 			return "", err
 		}

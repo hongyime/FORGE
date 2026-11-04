@@ -276,7 +276,14 @@ func hasExplicitUserAgent(tool, command string) bool {
 // Bash tool input. It is the single seam at the recipe step boundary: a command
 // that touches a canary host is refused before the shell runs, and an HTTP
 // scanner command is rewritten in place. Non-Bash inputs pass through.
-func hardenRecipeBashInput(input json.RawMessage) (json.RawMessage, error) {
+//
+// profile selects the persona whose headers are injected; a nil profile falls
+// back to the process-wide default (persona 0), so existing callers are
+// unchanged.
+func hardenRecipeBashInput(input json.RawMessage, profile *HTTPProfile) (json.RawMessage, error) {
+	if profile == nil {
+		profile = defaultHTTPProfile
+	}
 	var in map[string]any
 	if err := json.Unmarshal(input, &in); err != nil {
 		return input, nil
@@ -292,7 +299,7 @@ func hardenRecipeBashInput(input json.RawMessage) (json.RawMessage, error) {
 	if tool == "" {
 		return input, nil
 	}
-	rewritten, applied := defaultHTTPProfile.ApplyToCommand(tool, command)
+	rewritten, applied := profile.ApplyToCommand(tool, command)
 	if !applied || rewritten == command {
 		return input, nil
 	}
