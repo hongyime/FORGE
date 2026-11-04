@@ -1778,14 +1778,6 @@ type createTaskReq struct {
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
-	// VPN check before creating a task that will scan external targets.
-	// Skip with FORGE_SKIP_VPN_CHECK=1.
-	if !config.SkipVPNCheck() {
-		if _, err := vpn.Status(); err != nil {
-			writeErr(w, 403, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
-			return
-		}
-	}
 	var req createTaskReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
@@ -1833,6 +1825,14 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, 400, trMsg(errCreateTaskInterceptRules)+err.Error())
 		return
+	}
+	// VPN check before creating a task that will scan external targets.
+	// Skip with FORGE_SKIP_VPN_CHECK=1.
+	if !config.SkipVPNCheck() {
+		if _, err := vpn.Status(); err != nil {
+			writeErr(w, 403, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
+			return
+		}
 	}
 	t, err := s.m.CreateTaskWithOptions(req.Description, req.Goal, db.TaskCreateOptions{
 		Name: strings.TrimSpace(req.Name), CategoryID: req.CategoryID,

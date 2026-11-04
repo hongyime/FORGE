@@ -6,14 +6,14 @@ import (
 	"time"
 )
 
-// 签名基准值由 OpenSSL 独立算出，不是用本包自己的实现生成的——
-// 否则只能证明「代码没变」，证明不了「算法对」。
+// Reference values computed independently by OpenSSL, not by this package's own implementation —
+// otherwise the tests would only prove "code hasn't changed", not "algorithm is correct".
 //
 //	TS=1700000000000, SECRET=SECtest123
-//	钉钉: printf '%s\n%s' "$TS" "$SECRET" | openssl dgst -sha256 -hmac "$SECRET" -binary | openssl base64 -A
-//	      -> w3RMHXzixTMdzr8OHJUmVLS4IoPJVdu+Ut1LE48MePE=
-//	飞书: printf '' | openssl dgst -sha256 -hmac "$(printf '%s\n%s' "$TS" "$SECRET")" -binary | openssl base64 -A
-//	      -> Hd4xFWQU6R6ad4nzy4ETIznzlqebqH7xcTFVmONTudo=
+//	DingTalk: printf '%s\n%s' "$TS" "$SECRET" | openssl dgst -sha256 -hmac "$SECRET" -binary | openssl base64 -A
+//	          -> w3RMHXzixTMdzr8OHJUmVLS4IoPJVdu+Ut1LE48MePE=
+//	Feishu:   printf '' | openssl dgst -sha256 -hmac "$(printf '%s\n%s' "$TS" "$SECRET")" -binary | openssl base64 -A
+//	          -> Hd4xFWQU6R6ad4nzy4ETIznzlqebqH7xcTFVmONTudo=
 const (
 	signTestTSMillis = int64(1700000000000)
 	signTestSecret   = "SECtest123"

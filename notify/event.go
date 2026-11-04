@@ -1,12 +1,14 @@
 package notify
 
-// Snapshot 是 notification_events.snapshot 这一 JSONB 列的契约。写方是 db 层的
-// 漏洞落库事务，读方是 server 层的投递引擎与过滤匹配。定义放在本包是因为它是
-// 「通知领域」的载荷：db 只负责序列化，不理解字段含义。
+// Snapshot is the contract for the notification_events.snapshot JSONB column. The writer is
+// the db-layer finding transaction; readers are the server-layer delivery engine and filter
+// matcher. Defined in this package because it is a "notification domain" payload: db only
+// serialises it without understanding the field semantics.
 //
-// 为什么冗余存漏洞字段而不在渲染时回查：漏洞事后会被改名、改级别、改状态，
-// 而推送内容应当反映**事发当时**的结论——回查会得到「事后被改成 low」的
-// 危险误导。另外 fan-out 与渲染因此不必 JOIN findings/tasks/assets 三张表。
+// Why redundantly store finding fields rather than re-querying at render time: findings can
+// later be renamed, re-severitied, or status-changed, but a push should reflect the conclusion
+// at the time of the event — a re-query would return "severity was later downgraded to low",
+// a dangerous mislabel. Fan-out and rendering also need not JOIN findings/tasks/assets.
 type Snapshot struct {
 	// 事件类型：finding_created / finding_status_changed
 	Kind      string  `json:"kind"`
@@ -17,7 +19,7 @@ type Snapshot struct {
 	Severity  string  `json:"severity"`
 	Summary   string  `json:"summary"`
 	AssetIDs  []int64 `json:"asset_ids"`
-	// 仅 kind=finding_status_changed 时非空。
+	// Non-empty only when kind=finding_status_changed.
 	FromStatus string `json:"from_status,omitempty"`
 	ToStatus   string `json:"to_status,omitempty"`
 }
@@ -29,12 +31,13 @@ type Item struct {
 	VulnClass string
 	Severity  string
 	Summary   string
-	// Assets 是解析后的资产展示名（如域名/IP）。由 server 层填充——
-	// 本包不碰数据库，拿不到名字。
+	// Assets is the resolved asset display names (e.g. domain/IP). Populated by the server
+	// layer — this package does not touch the database.
 	Assets []string
-	// DetailURL 是漏洞详情回链；为空表示未配 public_base_url，渲染时省略。
+	// DetailURL is the finding detail deep-link; empty means public_base_url is not configured
+	// and the link is omitted from rendering.
 	DetailURL string
-	// 状态变更事件专用；两项均非空时渲染成「待处理 → 已修复」。
+	// Status-change event fields; both non-empty renders as "Open → Fixed".
 	FromStatus string
 	ToStatus   string
 }
@@ -42,8 +45,8 @@ type Item struct {
 // IsStatusChange 报告该条目是否为状态变更事件。
 func (i Item) IsStatusChange() bool { return i.FromStatus != "" || i.ToStatus != "" }
 
-// Title 返回条目的展示标题：优先人工命名的 name，回退漏洞类型 vulnclass，
-// 两者都空时用一个占位符——绝不输出空标题。
+// Title returns the display title: prefers a human-assigned name, falls back to vuln class,
+// then a placeholder — never returns an empty string.
 func (i Item) Title() string {
 	if i.Name != "" {
 		return i.Name
@@ -56,14 +59,16 @@ func (i Item) Title() string {
 
 // Message 是一次渠道发送的完整内容。
 type Message struct {
-	// 单条推送时长度为 1；汇总推送（digest）时为一整批。
-	// 空切片是非法的，调用方须保证至少一条。
+	// Single-item push: len 1; digest push: a full batch.
+	// An empty slice is illegal; callers must ensure at least one item.
 	Items []Item
 	// Batch=true 时按汇总消息渲染（换标题、带上时间窗与条数）。
 	Batch bool
-	// WindowMinutes 是汇总周期（分钟），仅 Batch=true 时用于文案「近 N 分钟」。
-	// 刻意由配置显式传入而不是渲染时算 time.Since：渲染保持确定性，才好测。
+	// WindowMinutes is the digest period in minutes, only used in Batch=true messages for the
+	// "last N minutes" copy. Passed explicitly from config rather than computed as time.Since
+	// so rendering stays deterministic (and testable).
 	WindowMinutes int
-	// HomeURL 是平台面板地址（全局 public_base_url）；空则不带面板入口。
+	// HomeURL is the platform dashboard address (global public_base_url); empty means the
+	// platform entry point is not included in the message.
 	HomeURL string
 }

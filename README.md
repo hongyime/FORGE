@@ -1,5 +1,5 @@
 
-FORGE is a system in which multiple LLM agents autonomously perform penetration testing: they **decompose the target themselves, invoke real tools, and continuously accumulate the assets and vulnerabilities they discover into a graph as they go**. A single Go binary embeds the Next.js frontend, and all data is stored in PostgreSQL.
+FORGE is an automated penetration-testing system built around a deterministic 7-phase recipe ladder that runs real security tools (nmap, nuclei, ffuf, sqlmap, and others) against pre-authorized targets. An LLM steps in only when no deterministic rule matches the current state; the number of LLM calls can be set to zero entirely. A single Go binary embeds the Next.js frontend, and all data is stored in PostgreSQL.
 
 ## Quick start (Docker Compose)
 
