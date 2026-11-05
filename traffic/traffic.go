@@ -180,6 +180,12 @@ type Traffic struct {
 	// upstream TLS fingerprint per host rather than racing a single process-wide
 	// target. Populated as recipes run commands against hosts; read per dial.
 	hostTargets sync.Map // host(string) -> target(string)
+
+	capCh     chan *capFlow
+	capWg     sync.WaitGroup
+	capOnce   sync.Once
+	capMu     sync.RWMutex
+	capClosed bool
 }
 
 // Open initializes the traffic tree, blob store and SQLite index under dir.
@@ -205,15 +211,28 @@ func Open(dir, addr string) (*Traffic, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &Traffic{dir: dir, addr: addr, db: db, closed: make(chan struct{})}
+	t := &Traffic{
+		dir:    dir,
+		addr:   addr,
+		db:     db,
+		closed: make(chan struct{}),
+		capCh:  make(chan *capFlow, 1024),
+	}
+	t.capWg.Add(1)
+	go func() {
+		defer t.capWg.Done()
+		for cf := range t.capCh {
+			t.record(cf)
+		}
+	}()
 	if err := t.initIndex(); err != nil {
-		db.Close()
+		_ = t.Close()
 		return nil, err
 	}
 
 	p, err := newMITMProxy(t, dir, addr)
 	if err != nil {
-		db.Close()
+		_ = t.Close()
 		return nil, err
 	}
 	// The listener bound a concrete port (addr may have been :0); adopt it so
@@ -411,8 +430,33 @@ func (t *Traffic) Close() error {
 	if t.proxy != nil {
 		_ = t.proxy.close()
 	}
+	t.capOnce.Do(func() {
+		t.capMu.Lock()
+		t.capClosed = true
+		if t.capCh != nil {
+			close(t.capCh)
+		}
+		t.capMu.Unlock()
+	})
+	t.capWg.Wait()
 	t.reaping.Wait()
-	return t.db.Close()
+	if t.db != nil {
+		return t.db.Close()
+	}
+	return nil
+}
+
+// enqueueCapture enqueues a captured flow to the background writer channel.
+func (t *Traffic) enqueueCapture(cf *capFlow) {
+	if t == nil || cf == nil {
+		return
+	}
+	t.capMu.RLock()
+	defer t.capMu.RUnlock()
+	if t.capClosed || t.capCh == nil {
+		return
+	}
+	t.capCh <- cf
 }
 
 // stopping reports whether Close has been called. A nil channel (the zero value)

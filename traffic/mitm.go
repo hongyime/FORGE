@@ -108,7 +108,7 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 			return resp
 		}
 		if cf := flowFromGoproxy(ctx.Req, resp); cf != nil {
-			t.record(cf)
+			t.enqueueCapture(cf)
 		}
 		return resp
 	})

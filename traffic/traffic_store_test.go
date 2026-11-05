@@ -1,6 +1,7 @@
 package traffic
 
 import (
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -568,4 +569,64 @@ func TestClearBlobRefsOnOverwrite(t *testing.T) {
 		t.Fatalf("expected 0 blob_ref after clear, got %d", count)
 	}
 }
+
+func TestAsyncCaptureDrainOnClose(t *testing.T) {
+	dir := t.TempDir()
+	tr, err := Open(dir, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const n = 25
+	for i := 0; i < n; i++ {
+		tr.enqueueCapture(newFlow("async.example.com", "GET", fmt.Sprintf("/item/%d", i), nil, []byte("ok")))
+	}
+
+	if err := tr.Close(); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+
+	// Calling enqueueCapture after Close must safely return without panicking
+	tr.enqueueCapture(newFlow("async.example.com", "GET", "/post-close", nil, []byte("ok")))
+
+	dbPath := filepath.Join(dir, "_index", "index.sqlite")
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawDB.Close()
+
+	var count int
+	if err := rawDB.QueryRow(`SELECT COUNT(*) FROM exchanges WHERE host='async.example.com'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != n {
+		t.Fatalf("drain on close wrote %d exchanges, want %d", count, n)
+	}
+}
+
+func TestDeleteHostSerializesWithAsyncRecord(t *testing.T) {
+	tr, _ := openTraffic(t)
+	var wg sync.WaitGroup
+	const n = 30
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < n; i++ {
+			tr.enqueueCapture(newFlow("concurrent.example.com", "GET", fmt.Sprintf("/item/%d", i), nil, []byte("ok")))
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 5; i++ {
+			_, _ = tr.DeleteHost("concurrent.example.com")
+		}
+	}()
+
+	wg.Wait()
+}
+
 
