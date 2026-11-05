@@ -1008,6 +1008,9 @@ export interface Settings {
   llm_pool_enabled?: boolean; // 默认 false
   // 绑定了指定配置的 agent/任务失败时是否也回落到轮询链。默认 false = 绑定即独占。
   llm_pool_bind_fallback?: boolean;
+  // When LLM pooling is on, also auto-fail over between CLI adapters (not just
+  // HTTP providers). Write-only on PUT; GET reflects the current value.
+  cli_auto_fallback_enabled?: boolean;
   // 操作约束注入范围(默认都开):把任务的 allow/deny 约束拼进对应 agent 的系统提示。
   constraints_inject_planner?: boolean;
   constraints_inject_worker?: boolean;

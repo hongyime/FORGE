@@ -3475,6 +3475,8 @@ export const settings: Settings = {
 export const llmPool: LLMPoolStatus = {
   enabled: true,
   bind_fallback: false,
+  cli_auto_fallback: true,
+  suppressed_adapters: [],
   chain: [
     {
       profile_id: "1",
