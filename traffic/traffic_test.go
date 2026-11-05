@@ -8,16 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
 )
 
 func TestRequestHeaderLinesIncludesHost(t *testing.T) {
-	req := &mproxy.Request{
-		URL:    &url.URL{Host: "target.example:8443"},
-		Header: http.Header{"Accept": []string{"application/json"}},
+	f := &capFlow{
+		URL:       &url.URL{Host: "target.example:8443"},
+		ReqHeader: http.Header{"Accept": []string{"application/json"}},
 	}
-	got := requestHeaderLines(req)
+	got := requestHeaderLines(f)
 	if !strings.Contains(got, "Host: target.example:8443\n") {
 		t.Fatalf("request headers missing Host: %q", got)
 	}

@@ -393,23 +393,51 @@ func (s *sink) Response(f *mproxy.Flow) {
 	if f.Request == nil || f.Response == nil {
 		return
 	}
-	s.t.record(f)
+	s.t.record(flowFromMproxy(f))
 }
 
 // RequestError fires when a request through an established MITM tunnel fails. If
 // the failure looks proxy/protocol-caused (h2 quirks, HEAD-with-body, protocol
 // errors) — not a plain target-unreachable error — we flag the host for
 // transparent passthrough so future requests to it succeed instead of dying.
-func (s *sink) RequestError(f *mproxy.Flow, err error) { s.t.maybePassthrough(f, err) }
+func (s *sink) RequestError(f *mproxy.Flow, err error) {
+	if f == nil || f.Request == nil {
+		return
+	}
+	s.t.maybePassthrough(flowFromMproxy(f), err)
+}
+
+// flowFromMproxy adapts a go-mitmproxy flow into the library-agnostic capFlow.
+// It is the only place that reads mproxy types, so swapping the proxy library
+// means replacing this one function, not the recording layer.
+func flowFromMproxy(f *mproxy.Flow) *capFlow {
+	cf := &capFlow{}
+	if f.Request != nil {
+		cf.Method = f.Request.Method
+		cf.URL = f.Request.URL
+		cf.Proto = f.Request.Proto
+		cf.ReqHeader = f.Request.Header
+		cf.ReqBody = f.Request.Body
+		if raw := f.Request.Raw(); raw != nil {
+			cf.HostOverride = strings.TrimSpace(raw.Host)
+		}
+	}
+	if f.Response != nil {
+		cf.Status = f.Response.StatusCode
+		cf.RespHeader = f.Response.Header
+		cf.RespBody = f.Response.Body
+	}
+	return cf
+}
 
 // maybePassthrough marks a host to be tunneled transparently on the next
 // connection, but only for errors the proxy itself caused — a target that is
 // simply down/filtered would fail without us too, and must stay MITM'd+recorded.
-func (t *Traffic) maybePassthrough(f *mproxy.Flow, err error) {
-	if err == nil || f == nil || f.Request == nil || f.Request.URL == nil || !proxyCausedErr(err) {
+func (t *Traffic) maybePassthrough(f *capFlow, err error) {
+	if err == nil || f == nil || f.URL == nil || !proxyCausedErr(err) {
 		return
 	}
-	host := f.Request.URL.Hostname()
+	host := f.URL.Hostname()
 	if host == "" {
 		return
 	}
@@ -433,26 +461,26 @@ func proxyCausedErr(err error) bool {
 // record persists one exchange entirely in SQLite: metadata, bodies and the
 // full-text index. Nothing is written to a per-request directory — only bodies
 // above maxInlineBody spill to the content-addressed blob store.
-func (t *Traffic) record(f *mproxy.Flow) {
+func (t *Traffic) record(f *capFlow) {
 	// The write lock covers blob + index writes, so DeleteHost (and its blob GC)
 	// can run under the same lock without racing a concurrent record.
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
-	host := f.Request.URL.Hostname()
-	method := f.Request.Method
-	tmpl := db.TemplatePath(f.Request.URL.EscapedPath())
+	host := f.URL.Hostname()
+	method := f.Method
+	tmpl := db.TemplatePath(f.URL.EscapedPath())
 	n := t.seq.Add(1)
 	now := time.Now()
 	id := fmt.Sprintf("%d-%04d", now.Unix(), n%10000)
 
-	ct := f.Response.Header.Get("Content-Type")
-	url := f.Request.URL.String()
-	reqHead := fmt.Sprintf("%s %s %s\n%s", method, f.Request.URL.RequestURI(), f.Request.Proto, requestHeaderLines(f.Request))
-	respHead := fmt.Sprintf("HTTP %d\n%s", f.Response.StatusCode, headerLines(f.Response.Header))
+	ct := f.RespHeader.Get("Content-Type")
+	url := f.URL.String()
+	reqHead := fmt.Sprintf("%s %s %s\n%s", method, f.URL.RequestURI(), f.Proto, requestHeaderLines(f))
+	respHead := fmt.Sprintf("HTTP %d\n%s", f.Status, headerLines(f.RespHeader))
 	// Bodies are spilled before the transaction opens: blob writes are filesystem
 	// work and must not sit inside the SQLite write lock.
-	reqB := t.spill(f.Request.Body, f.Request.Header.Get("Content-Type"))
-	respB := t.spill(f.Response.Body, ct)
+	reqB := t.spill(f.ReqBody, f.ReqHeader.Get("Content-Type"))
+	respB := t.spill(f.RespBody, ct)
 
 	tx, err := t.db.Begin()
 	if err != nil {
@@ -465,8 +493,8 @@ func (t *Traffic) record(f *mproxy.Flow) {
 	// row whose bodies still live in the old on-disk tree (see Get).
 	res, err := tx.Exec(`INSERT OR REPLACE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
 VALUES(?,?,?,?,?,?,?,?,?,?,'')`,
-		id, now.Unix(), host, method, tmpl, url, f.Response.StatusCode, ct,
-		len(f.Request.Body), len(f.Response.Body))
+		id, now.Unix(), host, method, tmpl, url, f.Status, ct,
+		len(f.ReqBody), len(f.RespBody))
 	if err != nil {
 		log.Printf("[traffic] failed to record %s (write index): %v", url, err)
 		return
@@ -650,12 +678,18 @@ func headerLines(h map[string][]string) string {
 // requestHeaderLines restores the HTTP Host header, which net/http stores on
 // Request.Host rather than in Header. Keeping it in request.http makes the raw
 // capture complete and directly replayable.
-func requestHeaderLines(req *mproxy.Request) string {
-	headers := req.Header.Clone()
+func requestHeaderLines(f *capFlow) string {
+	headers := f.ReqHeader.Clone()
+	if headers == nil {
+		headers = http.Header{}
+	}
 	headers.Del("Host")
-	host := req.URL.Host
-	if raw := req.Raw(); raw != nil && strings.TrimSpace(raw.Host) != "" {
-		host = raw.Host
+	host := ""
+	if f.URL != nil {
+		host = f.URL.Host
+	}
+	if f.HostOverride != "" {
+		host = f.HostOverride
 	}
 	var b strings.Builder
 	if host = strings.TrimSpace(host); host != "" {
