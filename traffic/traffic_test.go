@@ -90,6 +90,63 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 	}
 }
 
+func TestDeleteHostEscapesSQLWildcards(t *testing.T) {
+	dir := t.TempDir()
+	tr, err := Open(dir, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+
+	hosts := []string{
+		"foo_bar.example.com",
+		"foo-bar.example.com",
+		"foo%bar.example.com",
+		"fooxbar.example.com",
+	}
+	for i, h := range hosts {
+		id := fmt.Sprintf("1-%04d", i+1)
+		if _, err := tr.DB().Exec(`INSERT INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
+VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+			id, i+1, h, "GET", "/", "http://"+h+"/", 200, "text/html", 0, 0, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Deleting "foo_bar" must match "foo_bar.example.com" literally and NOT "foo-bar" or "fooxbar".
+	n, err := tr.DeleteHost("foo_bar")
+	if err != nil {
+		t.Fatalf("DeleteHost(foo_bar): %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("deleted=%d, want 1", n)
+	}
+
+	var count int
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM exchanges WHERE host='foo-bar.example.com' OR host='fooxbar.example.com'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("wildcard _ accidentally matched other hosts, remaining=%d, want 2", count)
+	}
+
+	// Deleting "foo%bar" must match "foo%bar.example.com" literally and NOT other hosts.
+	n, err = tr.DeleteHost("foo%bar")
+	if err != nil {
+		t.Fatalf("DeleteHost(foo%%bar): %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("deleted=%d, want 1", n)
+	}
+
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM exchanges`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("remaining exchanges=%d, want 2", count)
+	}
+}
+
 // TestHosts verifies the target picker contract: distinct hosts with counts,
 // most recent activity first.
 func TestHosts(t *testing.T) {
