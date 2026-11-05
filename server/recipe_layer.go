@@ -113,6 +113,14 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 	// wore).
 	personaIdx, persona := PersonaForTaskID(taskID)
 	e.recordTaskPersona(t, personaIdx, persona)
+	// When traffic capture is on, route proxy-capable tools (curl/nuclei/ffuf)
+	// through the recording proxy so their upstream TLS gets the persona uTLS
+	// ClientHello too (L2-2). Empty proxy addr (capture off) = header-only.
+	if e.m != nil {
+		if addr := e.m.ProxyAddr(); addr != "" {
+			persona = persona.withProxy(addr)
+		}
+	}
 	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile(), persona: persona}, cleanup
 }
 

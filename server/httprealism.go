@@ -46,6 +46,12 @@ type HTTPProfile struct {
 	Platform       string    // navigator.platform, e.g. "Win32", "MacIntel"
 	AcceptLanguage string    // the Accept-Language this persona sends
 	TLSTarget      TLSTarget // the ClientHello the proxy must impersonate
+
+	// ProxyURL, when set, routes proxy-capable tools (curl/nuclei/ffuf) through
+	// the recording proxy via their explicit proxy flag, so their upstream TLS
+	// also gets the persona's uTLS ClientHello (L2-2). Empty = no proxy flag
+	// (honest header-only fallback).
+	ProxyURL string
 }
 
 // TLSTarget names the ClientHello fingerprint the recording proxy impersonates
@@ -205,6 +211,17 @@ func PersonaForTaskID(taskID int64) (int, *HTTPProfile) {
 	return idx, PersonaByIndex(idx)
 }
 
+// withProxy returns a shallow copy of the persona with ProxyURL set, so routing
+// is per-task without mutating the shared curated persona in personaSet().
+func (p *HTTPProfile) withProxy(proxyURL string) *HTTPProfile {
+	if p == nil {
+		return nil
+	}
+	cp := *p
+	cp.ProxyURL = proxyURL
+	return &cp
+}
+
 // defaultHTTPProfile is the process-wide profile the recipe hook uses.
 var defaultHTTPProfile = DefaultHTTPProfile()
 
@@ -263,9 +280,19 @@ func (p *HTTPProfile) ApplyToCommand(tool, command string) (string, bool) {
 // --compressed, which negotiates and decodes. Upgrade if a target is shown to
 // fingerprint header order on those tools.
 func (p *HTTPProfile) flagsFor(tool string) string {
-	parts := make([]string, 0, 2*len(p.Headers)+1)
+	parts := make([]string, 0, 2*len(p.Headers)+3)
 	if tool == "curl" {
 		parts = append(parts, "--compressed")
+	}
+	// Route proxy-capable tools through the recording proxy via their EXPLICIT
+	// proxy flag (verified 2026-11-02: these take flags, not HTTP_PROXY env), so
+	// their upstream TLS gets the persona's uTLS ClientHello too (L2-2). A tool
+	// with no known proxy flag silently keeps header-only realism; the capability
+	// assertion (ProxyFlagForTool) is what makes that gap visible to the caller.
+	if p.ProxyURL != "" {
+		if flag := proxyFlagForTool(tool); flag != "" {
+			parts = append(parts, flag, shellQuote(p.ProxyURL))
+		}
 	}
 	for _, h := range p.Headers {
 		if h.Name == "Accept-Encoding" {
@@ -274,6 +301,20 @@ func (p *HTTPProfile) flagsFor(tool string) string {
 		parts = append(parts, "-H", shellQuote(h.Name+": "+h.Value))
 	}
 	return strings.Join(parts, " ")
+}
+
+// proxyFlagForTool returns the explicit proxy flag for a tool, or "" when the
+// tool has no known proxy flag (→ honest header-only fallback). Verified flags:
+// curl -x, nuclei -proxy, ffuf -x.
+func proxyFlagForTool(tool string) string {
+	switch strings.ToLower(tool) {
+	case "curl", "ffuf":
+		return "-x"
+	case "nuclei":
+		return "-proxy"
+	default:
+		return ""
+	}
 }
 
 // hasExplicitUserAgent reports whether the command already chooses a user agent.

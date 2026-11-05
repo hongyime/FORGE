@@ -329,3 +329,73 @@ func TestTaskPersonaSelectionStable(t *testing.T) {
 		t.Fatalf("task-id selection does not cover all %d personas, got %d", PersonaCount(), len(seen))
 	}
 }
+
+// TestProxyFlagPerTool asserts each proxy-capable tool gets its verified proxy
+// flag when the persona carries a ProxyURL, and a tool with no proxy flag gets
+// none (header-only fallback) (L2-2 acceptance).
+func TestProxyFlagPerTool(t *testing.T) {
+	p := PersonaByIndex(0).withProxy("http://127.0.0.1:8899")
+	cases := map[string]string{
+		"curl":   "-x 'http://127.0.0.1:8899'",
+		"ffuf":   "-x 'http://127.0.0.1:8899'",
+		"nuclei": "-proxy 'http://127.0.0.1:8899'",
+	}
+	for tool, want := range cases {
+		got := p.flagsFor(tool)
+		if !strings.Contains(got, want) {
+			t.Fatalf("%s flags missing %q:\n%s", tool, want, got)
+		}
+	}
+	// No ProxyURL → no proxy flag anywhere.
+	noProxy := PersonaByIndex(0).flagsFor("nuclei")
+	if strings.Contains(noProxy, "-proxy") {
+		t.Fatalf("nuclei got a proxy flag without a ProxyURL:\n%s", noProxy)
+	}
+}
+
+// TestProxyFlagForTool asserts the verified flag map and that an unknown tool
+// yields no flag (honest downgrade, not a wrong flag).
+func TestProxyFlagForTool(t *testing.T) {
+	if proxyFlagForTool("curl") != "-x" || proxyFlagForTool("ffuf") != "-x" {
+		t.Fatal("curl/ffuf proxy flag should be -x")
+	}
+	if proxyFlagForTool("nuclei") != "-proxy" {
+		t.Fatal("nuclei proxy flag should be -proxy")
+	}
+	if proxyFlagForTool("httpx") != "" {
+		t.Fatal("unknown tool must yield no proxy flag (header-only)")
+	}
+}
+
+// TestProxyDowngradeFact asserts the honest downgrade fact names the tool and is
+// visible, not a silent pretend.
+func TestProxyDowngradeFact(t *testing.T) {
+	f := proxyDowngradeFact("somehttpxlike")
+	if !strings.Contains(f, "somehttpxlike") || !strings.Contains(f, "header-only") {
+		t.Fatalf("downgrade fact not honest/visible: %q", f)
+	}
+}
+
+// TestAssertProxyCapabilitiesNoInstalledFailure asserts the assertion treats a
+// not-installed tool as non-fatal (no false alarm in minimal environments).
+func TestAssertProxyCapabilitiesNoInstalledFailure(t *testing.T) {
+	caps, err := AssertProxyCapabilities(context.Background())
+	if len(caps) == 0 {
+		t.Fatal("expected capability rows")
+	}
+	// err is only non-nil when an INSTALLED tool dropped its flag; in CI the
+	// tools may be absent, so we only assert the rows carry the expected flags.
+	for _, c := range caps {
+		switch c.Tool {
+		case "curl", "ffuf":
+			if c.ProxyFlag != "-x" {
+				t.Fatalf("%s proxy flag = %q", c.Tool, c.ProxyFlag)
+			}
+		case "nuclei":
+			if c.ProxyFlag != "-proxy" {
+				t.Fatalf("nuclei proxy flag = %q", c.ProxyFlag)
+			}
+		}
+	}
+	_ = err
+}
