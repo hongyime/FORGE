@@ -66,8 +66,6 @@ describe("System settings persona/evasion card (UI-3)", () => {
 
     renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByText(/No persona recorded yet/)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/No persona recorded yet/)).toBeInTheDocument());
   });
 });
