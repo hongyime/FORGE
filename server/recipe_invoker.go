@@ -26,6 +26,11 @@ type recipeToolInvoker struct {
 	// nil means the process-wide default (persona 0). One persona per task,
 	// seeded by task id, so all of a task's tool traffic presents one identity.
 	persona *HTTPProfile
+	// registerHostTarget, when set, registers a target host → persona TLS target
+	// with the recording proxy before a command runs, so the upstream uTLS
+	// ClientHello for that host matches this task's persona even under
+	// concurrency. nil = no per-host registration (process-wide default applies).
+	registerHostTarget func(host, target string)
 }
 
 func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[string]any) (string, error) {
@@ -81,6 +86,12 @@ func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[st
 	// Human-emulation HTTP realism: rewrite scanner commands and refuse canary
 	// URLs before the shell can resolve them. Default-on, no approval gate.
 	if strings.EqualFold(tool.Name(), "bash") {
+		// Register the target hosts this command will hit with this task's
+		// persona TLS target, so the proxy presents the matching uTLS ClientHello
+		// per host (no cross-task race). Best-effort; harmless if capture is off.
+		if i.registerHostTarget != nil && i.persona != nil {
+			registerCommandHosts(input, string(i.persona.TLSTarget), i.registerHostTarget)
+		}
 		hardened, err := hardenRecipeBashInput(input, i.persona)
 		if err != nil {
 			return "", err

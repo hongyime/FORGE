@@ -73,7 +73,7 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 		DialContext:           t.egressDialContext,
 		DialTLSContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			d := &impersonate.Dialer{
-				Target:             t.impersonateTargetOrDefault(),
+				Target:             t.impersonateTargetForHost(addr),
 				InsecureSkipVerify: true, // MITM against arbitrary targets, mirrors prior SslInsecure
 				NetDial:            t.egressDialContext,
 			}
@@ -277,7 +277,9 @@ func loadMITMCA(dir string) (*tls.Certificate, error) {
 		}
 		return &cert, nil
 	}
-	// No CA yet: generate, persist combined + cert-only, return it.
+	// No CA yet: generate, persist combined + cert-only, return it. Use O_EXCL so
+	// a concurrent first-start on a shared dir cannot have two processes both
+	// generate and overwrite each other; the loser reloads the winner's CA.
 	cert, certPEM, keyPEM, err := generateMITMCA()
 	if err != nil {
 		return nil, err
@@ -285,7 +287,25 @@ func loadMITMCA(dir string) (*tls.Certificate, error) {
 	if err := os.MkdirAll(caDir, 0o755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(combined, append(append([]byte{}, keyPEM...), certPEM...), 0o600); err != nil {
+	f, err := os.OpenFile(combined, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if os.IsExist(err) {
+			// Another starter won the race; reload its CA.
+			if pem, rerr := os.ReadFile(combined); rerr == nil {
+				if c, perr := tls.X509KeyPair(pem, pem); perr == nil {
+					if lerr := ensureLeafParsed(&c); lerr == nil {
+						return &c, nil
+					}
+				}
+			}
+		}
+		return nil, err
+	}
+	if _, err := f.Write(append(append([]byte{}, keyPEM...), certPEM...)); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
 		return nil, err
 	}
 	if err := os.WriteFile(certOnly, certPEM, 0o644); err != nil {

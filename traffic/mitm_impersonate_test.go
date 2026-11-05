@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"forge/traffic/impersonate"
 )
 
 // TestProxyPresentsChromeClientHello is the L2-1 acceptance test: a request
@@ -250,3 +252,38 @@ func TestFailOpenRoundTripDemotesProxyErrors(t *testing.T) {
 type errorString string
 
 func (e errorString) Error() string { return string(e) }
+
+// TestPerHostImpersonateTarget asserts per-host TLS target resolution: a host
+// with a specific registration gets that target, an unregistered host falls
+// back to the process-wide default, and with no default it is Chrome. This is
+// what lets concurrent mixed-persona tasks avoid racing one process-wide value.
+func TestPerHostImpersonateTarget(t *testing.T) {
+	tr := &Traffic{}
+
+	// No default, no per-host → Chrome.
+	if got := tr.impersonateTargetForHost("a.example.com:443"); got != impersonate.Chrome {
+		t.Fatalf("default resolution = %q, want chrome", got)
+	}
+
+	// Process-wide default applies to unregistered hosts.
+	tr.SetImpersonateTarget("firefox")
+	if got := tr.impersonateTargetForHost("a.example.com:443"); got != impersonate.Firefox {
+		t.Fatalf("unregistered host = %q, want firefox (the default)", got)
+	}
+
+	// A per-host registration wins over the default (port is stripped).
+	tr.SetImpersonateTargetForHost("b.example.com", "safari")
+	if got := tr.impersonateTargetForHost("b.example.com:8443"); got != impersonate.Safari {
+		t.Fatalf("registered host = %q, want safari", got)
+	}
+	// The other host still uses the default — no cross-host bleed.
+	if got := tr.impersonateTargetForHost("a.example.com:443"); got != impersonate.Firefox {
+		t.Fatalf("host a changed to %q after registering host b", got)
+	}
+
+	// Clearing a per-host entry falls back to the default.
+	tr.SetImpersonateTargetForHost("b.example.com", "")
+	if got := tr.impersonateTargetForHost("b.example.com:443"); got != impersonate.Firefox {
+		t.Fatalf("cleared host = %q, want firefox (the default)", got)
+	}
+}

@@ -399,3 +399,22 @@ func TestAssertProxyCapabilitiesNoInstalledFailure(t *testing.T) {
 	}
 	_ = err
 }
+
+// TestRegisterCommandHosts asserts the per-host persona TLS registration
+// extracts every target host from a command's URLs and registers each with the
+// persona's TLS target (per-request persona TLS, not a process-wide race).
+func TestRegisterCommandHosts(t *testing.T) {
+	got := map[string]string{}
+	reg := func(host, target string) { got[host] = target }
+	in := json.RawMessage(`{"command":"nuclei -u https://a.example.com/x -u http://b.example.com:8080/y && curl https://c.example.com/"}`)
+	registerCommandHosts(in, "firefox", reg)
+
+	for _, h := range []string{"a.example.com", "b.example.com", "c.example.com"} {
+		if got[h] != "firefox" {
+			t.Fatalf("host %s not registered firefox (got %q)", h, got[h])
+		}
+	}
+	// A nil registrar or empty target is a no-op, never a panic.
+	registerCommandHosts(in, "", reg)
+	registerCommandHosts(in, "chrome", nil)
+}

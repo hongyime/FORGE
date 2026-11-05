@@ -172,9 +172,14 @@ type Traffic struct {
 	upstream atomic.Pointer[url.URL]
 	// impersonateTarget is the browser ClientHello the upstream uTLS dialer
 	// presents (plan L2). Settable at runtime from the active persona's TLS
-	// target; empty/unset means Chrome (the default persona). Process-wide: per
-	// persona-per-request TLS would need per-host transports and is a later knob.
+	// target; empty/unset means Chrome (the default persona). It is the fallback
+	// used when a host has no specific registration in hostTargets.
 	impersonateTarget atomic.Pointer[string]
+	// hostTargets maps a target host (no port) to the uTLS ClientHello to present
+	// for it, so concurrent tasks wearing different personas each get their own
+	// upstream TLS fingerprint per host rather than racing a single process-wide
+	// target. Populated as recipes run commands against hosts; read per dial.
+	hostTargets sync.Map // host(string) -> target(string)
 }
 
 // Open initializes the traffic tree, blob store and SQLite index under dir.
@@ -317,12 +322,45 @@ func (t *Traffic) SetUpstreamProxy(raw string) error {
 // SetImpersonateTarget sets the browser ClientHello the upstream uTLS dialer
 // presents ("chrome"/"firefox"/"safari"). An empty or unknown value keeps the
 // Chrome default. Takes effect on the next upstream connection — no restart.
+// This is the process-wide fallback; per-host registrations (see
+// SetImpersonateTargetForHost) win over it so concurrent mixed-persona tasks do
+// not race a single value.
 func (t *Traffic) SetImpersonateTarget(target string) {
 	target = strings.TrimSpace(strings.ToLower(target))
 	t.impersonateTarget.Store(&target)
 }
 
-// impersonateTargetOrDefault returns the configured target, or Chrome.
+// SetImpersonateTargetForHost registers the uTLS ClientHello to present for one
+// target host (port stripped), so a task's upstream TLS fingerprint matches its
+// persona even while another task with a different persona hits a different
+// host. An empty target clears the per-host entry (falls back to the default).
+func (t *Traffic) SetImpersonateTargetForHost(host, target string) {
+	host = hostOnly(strings.TrimSpace(strings.ToLower(host)))
+	if host == "" {
+		return
+	}
+	target = strings.TrimSpace(strings.ToLower(target))
+	if target == "" {
+		t.hostTargets.Delete(host)
+		return
+	}
+	t.hostTargets.Store(host, target)
+}
+
+// impersonateTargetForHost resolves the target for a dial: the per-host
+// registration if present, else the process-wide default, else Chrome.
+func (t *Traffic) impersonateTargetForHost(addr string) impersonate.Target {
+	host := hostOnly(strings.ToLower(addr))
+	if v, ok := t.hostTargets.Load(host); ok {
+		if s, _ := v.(string); s != "" {
+			return impersonate.Target(s)
+		}
+	}
+	return t.impersonateTargetOrDefault()
+}
+
+// impersonateTargetOrDefault returns the configured process-wide target, or
+// Chrome.
 func (t *Traffic) impersonateTargetOrDefault() impersonate.Target {
 	if p := t.impersonateTarget.Load(); p != nil && *p != "" {
 		return impersonate.Target(*p)

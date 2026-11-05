@@ -116,12 +116,21 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 	// When traffic capture is on, route proxy-capable tools (curl/nuclei/ffuf)
 	// through the recording proxy so their upstream TLS gets the persona uTLS
 	// ClientHello too (L2-2). Empty proxy addr (capture off) = header-only.
+	var registerHostTarget func(host, target string)
 	if e.m != nil {
 		if addr := e.m.ProxyAddr(); addr != "" {
 			persona = persona.withProxy(addr)
 		}
+		// Per-host persona TLS: registered as each command runs (see
+		// registerCommandHosts), so concurrent tasks with different personas each
+		// get their own upstream fingerprint instead of racing a single value.
+		registerHostTarget = e.m.SetImpersonateTargetForHost
+		// Keep the process-wide default in sync too, as the fallback for hosts
+		// not yet registered (e.g. a FORGE-origin Go client dialing before any
+		// recipe command named the host).
+		e.m.SetImpersonateTarget(string(persona.TLSTarget))
 	}
-	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile(), persona: persona}, cleanup
+	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile(), persona: persona, registerHostTarget: registerHostTarget}, cleanup
 }
 
 // recordTaskPersona writes the persona FORGE presents for this task to the
@@ -149,9 +158,6 @@ func (e *Engine) recordTaskPersona(t *Task, idx int, p *HTTPProfile) {
 		if tid, ok := taskIDInt(t); ok {
 			e.m.recordPersonaTelemetry(tid, idx, p)
 		}
-		// Point the recording proxy's upstream uTLS handshake at this persona's
-		// TLS target so the JA3 the target sees matches the advertised UA (L2).
-		e.m.SetImpersonateTarget(string(p.TLSTarget))
 	}
 }
 

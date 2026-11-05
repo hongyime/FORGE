@@ -794,10 +794,21 @@ func (m *Manager) Traffic() *traffic.Traffic { return m.traffic }
 
 // SetImpersonateTarget points the recording proxy's upstream uTLS dialer at the
 // active persona's TLS target ("chrome"/"firefox"/"safari"), so the TLS layer
-// matches the advertised User-Agent. No-op when traffic capture is off.
+// matches the advertised User-Agent. No-op when traffic capture is off. This is
+// the process-wide fallback; prefer SetImpersonateTargetForHost per task so
+// concurrent mixed-persona tasks do not race.
 func (m *Manager) SetImpersonateTarget(target string) {
 	if m.traffic != nil {
 		m.traffic.SetImpersonateTarget(target)
+	}
+}
+
+// SetImpersonateTargetForHost registers the uTLS ClientHello to present for one
+// target host, so a task's upstream TLS matches its persona even under
+// concurrency. No-op when traffic capture is off.
+func (m *Manager) SetImpersonateTargetForHost(host, target string) {
+	if m.traffic != nil {
+		m.traffic.SetImpersonateTargetForHost(host, target)
 	}
 }
 

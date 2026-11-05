@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -324,6 +325,29 @@ func hasExplicitUserAgent(tool, command string) bool {
 		return true
 	}
 	return tool == "curl" && curlUAFlag.MatchString(command)
+}
+
+// registerCommandHosts extracts the target hosts a bash command will contact
+// (from http(s):// URLs in the command) and registers each with the given TLS
+// target via reg, so the recording proxy presents the matching uTLS ClientHello
+// per host. Best-effort: a command with no parseable URL registers nothing.
+func registerCommandHosts(input json.RawMessage, target string, reg func(host, target string)) {
+	if reg == nil || target == "" {
+		return
+	}
+	var in map[string]any
+	if err := json.Unmarshal(input, &in); err != nil {
+		return
+	}
+	command, _ := in["command"].(string)
+	if command == "" {
+		return
+	}
+	for _, raw := range urlToken.FindAllString(command, -1) {
+		if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+			reg(u.Hostname(), target)
+		}
+	}
 }
 
 // hardenRecipeBashInput applies the HTTP profile and the canary guard to one
