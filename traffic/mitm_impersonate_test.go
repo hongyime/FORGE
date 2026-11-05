@@ -206,3 +206,47 @@ func testServerTLS(t *testing.T) *tls.Config {
 	}
 	return &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
 }
+
+// failingRT is a RoundTripper that always returns a fixed error.
+type failingRT struct{ err error }
+
+func (f failingRT) RoundTrip(*http.Request) (*http.Response, error) { return nil, f.err }
+
+// TestFailOpenRoundTripDemotesProxyErrors is the fail-open regression test: a
+// proxy/protocol-caused upstream error must demote the host to passthrough (so
+// the next CONNECT tunnels it), while a plain target-down error must NOT — it
+// stays MITM'd and fails loudly. goproxy does not surface MITM RoundTrip errors
+// to ConnectionErrHandler, so this seam is the only fail-open path.
+func TestFailOpenRoundTripDemotesProxyErrors(t *testing.T) {
+	req := func(host string) *http.Request {
+		r, _ := http.NewRequest("GET", "https://"+host+"/x", nil)
+		return r
+	}
+
+	// Proxy-caused error → host flagged for passthrough.
+	tr := &Traffic{}
+	_, _ = tr.failOpenRoundTrip(failingRT{err: errorString("http2: stream error: protocol_error")}, req("proto.test"))
+	if _, ok := tr.pass.Load("proto.test"); !ok {
+		t.Fatal("proxy/protocol error must demote the host to passthrough")
+	}
+
+	// Target-down error → NOT flagged (stays MITM'd, fails loudly).
+	tr2 := &Traffic{}
+	_, _ = tr2.failOpenRoundTrip(failingRT{err: errorString("dial tcp 1.2.3.4:443: connect: connection refused")}, req("down.test"))
+	if _, ok := tr2.pass.Load("down.test"); ok {
+		t.Fatal("target-down error must NOT flag passthrough")
+	}
+
+	// An egress-proxy failure must also NOT silently demote to direct dial (which
+	// would leak the source IP): "connection refused" from the egress hop is a
+	// target-class error, not an interception fault.
+	tr3 := &Traffic{}
+	_, _ = tr3.failOpenRoundTrip(failingRT{err: errorString("egress proxy CONNECT down.test:443: 503 Service Unavailable")}, req("egress.test"))
+	if _, ok := tr3.pass.Load("egress.test"); ok {
+		t.Fatal("egress-proxy failure must NOT demote the host to direct dial")
+	}
+}
+
+type errorString string
+
+func (e errorString) Error() string { return string(e) }

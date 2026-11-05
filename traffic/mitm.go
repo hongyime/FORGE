@@ -57,9 +57,16 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 	// uTLS; the NetDial hook routes the raw TCP through the global egress proxy
 	// when one is set, so no host leaks the real source IP. HTTP (non-TLS)
 	// upstream uses DialContext with the same egress routing.
-	p.Tr = &http.Transport{
+	//
+	// HTTP/2 upstream is deliberately NOT forced: the client-facing MITM leg is
+	// HTTP/1.1 (goproxy's default), and an upstream h2 stream error would be a
+	// "protocol error" the fail-open path below demotes to passthrough — keeping
+	// both legs h1 avoids that whole failure class. The uTLS ClientHello still
+	// advertises h2 in ALPN (so the handshake looks like a real browser); the Go
+	// transport simply speaks h1 over it.
+	tr := &http.Transport{
 		Proxy:                 nil, // egress handled by our dialers, not env
-		ForceAttemptHTTP2:     true,
+		ForceAttemptHTTP2:     false,
 		MaxIdleConns:          100,
 		TLSHandshakeTimeout:   15_000_000_000,
 		ExpectContinueTimeout: 1_000_000_000,
@@ -73,6 +80,21 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 			return d.DialTLSContext(ctx, network, addr)
 		},
 	}
+	p.Tr = tr
+	// Fail-open at the RoundTrip seam. goproxy does NOT call ConnectionErrHandler
+	// when a MITM'd request's upstream RoundTrip fails, so wrapping the round
+	// tripper (per request, via ctx.RoundTripper) is the only place that observes
+	// those errors. A proxy/protocol error (h2/HEAD/malformed — see
+	// proxyCausedErr) demotes the host to transparent passthrough, exactly as the
+	// old go-mitmproxy RequestError hook did; a plain target-down error is
+	// returned unchanged (fails loudly, stays MITM'd+recorded on retry).
+	rt := goproxy.RoundTripperFunc(func(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Response, error) {
+		return t.failOpenRoundTrip(tr, req)
+	})
+	p.OnRequest().DoFunc(func(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Request, *http.Response) {
+		ctx.RoundTripper = rt
+		return req, nil
+	})
 	// CONNECT tunnels for passthrough hosts also honor the egress proxy.
 	p.ConnectDial = func(network, addr string) (net.Conn, error) {
 		return t.egressDialContext(context.Background(), network, addr)
@@ -119,6 +141,21 @@ func (m *mitmProxy) close() error {
 	return nil
 }
 
+// failOpenRoundTrip runs the upstream request and, on error, demotes the host to
+// transparent passthrough when the failure is proxy/protocol-caused (not a plain
+// target-down). This is the RoundTrip seam goproxy's ConnectionErrHandler misses
+// for MITM'd requests. roundTripper is an interface so tests can inject a failing
+// transport without a live server.
+func (t *Traffic) failOpenRoundTrip(rt interface {
+	RoundTrip(*http.Request) (*http.Response, error)
+}, req *http.Request) (*http.Response, error) {
+	resp, err := rt.RoundTrip(req)
+	if err != nil {
+		t.maybePassthrough(&capFlow{URL: req.URL}, err)
+	}
+	return resp, err
+}
+
 // egressDialContext dials a raw TCP connection, through the global egress proxy
 // (CONNECT for http/https, direct otherwise) when one is set, else directly. A
 // nil upstream means direct — never http.ProxyFromEnvironment, so a system
@@ -144,7 +181,7 @@ func dialViaHTTPProxy(ctx context.Context, proxyURL *url.URL, addr string) (net.
 	var raw net.Conn
 	var err error
 	if proxyURL.Scheme == "https" {
-		raw, err = tls.Dial("tcp", proxyURL.Host, &tls.Config{ServerName: hostOnly(proxyURL.Host)})
+		raw, err = (&tls.Dialer{Config: &tls.Config{ServerName: hostOnly(proxyURL.Host)}}).DialContext(ctx, "tcp", proxyURL.Host)
 	} else {
 		raw, err = d.DialContext(ctx, "tcp", proxyURL.Host)
 	}
@@ -201,8 +238,12 @@ func flowFromGoproxy(req *http.Request, resp *http.Response) *capFlow {
 
 // drainAndRestore reads a body fully and replaces it with a fresh reader so the
 // caller (and goproxy's downstream write to the client) still sees the bytes. A
-// nil body yields nil. Bodies are already bounded upstream by the recording
-// layer's spill/clip; this keeps the capture complete without truncating here.
+// nil body yields nil.
+//
+// shortcut: the whole body is buffered in memory before the client write
+// continues (the recording layer's spill/clip bounds storage, not this read).
+// Matches the prior go-mitmproxy behaviour. Upgrade to a streaming tee with a
+// read-time cap if large-artifact targets OOM the recorder.
 func drainAndRestore(body *io.ReadCloser) []byte {
 	if body == nil || *body == nil {
 		return nil
