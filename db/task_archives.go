@@ -239,7 +239,7 @@ WHERE t.id=$1 AND t.deleted_at IS NULL FOR UPDATE OF t`, taskID).Scan(
 	if err != nil {
 		return nil, err
 	}
-	if queued {
+	if queued && !paused {
 		return nil, ErrTaskArchiveQueued
 	}
 	if !paused && !IsTerminal(status) {

@@ -413,6 +413,56 @@ func TestRecoverInterruptedArchiveRequiresManualRetry(t *testing.T) {
 	}
 }
 
+func TestQueueTaskArchivePausedQueuedEligibility(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	task, err := d.CreateTaskWithOptions("paused queued eligibility", "test archiving queued tasks once paused", TaskCreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = d.Exec(`DELETE FROM task_archives WHERE task_id=$1`, task.ID)
+		_ = d.DeleteTask(task.ID)
+	}()
+
+	// 1. Queued and not paused -> ErrTaskArchiveQueued
+	if _, err := d.Exec(`UPDATE tasks SET queued=true, paused=false, status='running' WHERE id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.QueueTaskArchive(task.ID); !errors.Is(err, ErrTaskArchiveQueued) {
+		t.Fatalf("QueueTaskArchive(queued, unpaused)=%v, want ErrTaskArchiveQueued", err)
+	}
+
+	// 2. Queued and paused -> eligible
+	if _, err := d.Exec(`UPDATE tasks SET queued=true, paused=true, status='running' WHERE id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	archive, err := d.QueueTaskArchive(task.ID)
+	if err != nil {
+		t.Fatalf("QueueTaskArchive(queued, paused) failed: %v", err)
+	}
+	if archive == nil || archive.TaskID != task.ID {
+		t.Fatalf("unexpected archive: %+v", archive)
+	}
+
+	// Clean up created archive
+	if _, err := d.Exec(`DELETE FROM task_archives WHERE id=$1`, archive.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. Not queued, not paused, non-terminal -> ErrTaskArchiveIneligible
+	if _, err := d.Exec(`UPDATE tasks SET queued=false, paused=false, status='running' WHERE id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.QueueTaskArchive(task.ID); !errors.Is(err, ErrTaskArchiveIneligible) {
+		t.Fatalf("QueueTaskArchive(unpaused, running)=%v, want ErrTaskArchiveIneligible", err)
+	}
+}
+
 func assertArchiveGlobalStats(t *testing.T, d *DB, profileName, skillName, toolName, vulnclass string) {
 	t.Helper()
 	profiles, err := d.UsageByProfile()
