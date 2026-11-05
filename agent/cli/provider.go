@@ -1,5 +1,5 @@
-// Package cli implements the explicit CLI provider category (work package C,
-// INTEGRATION_NOTES.md §5) as a plug-in llm.Provider backend (norma FR-03.7):
+// Package cli implements the explicit CLI provider category (work package C)
+// as a plug-in llm.Provider backend (norma FR-03.7):
 // a locally installed coding-agent CLI drives model calls, in the first
 // instance OpenAI Codex CLI via its non-interactive `codex exec` JSONL path.
 //
