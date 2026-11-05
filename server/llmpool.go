@@ -178,11 +178,11 @@ type LLMPoolMemberStatus struct {
 // profiles are listed too (flagged), so the user can see why one isn't in line.
 func (s *Server) llmPoolStatus() map[string]any {
 	out := map[string]any{
-		"enabled":            false,
-		"bind_fallback":      false,
-		"cli_auto_fallback":  true,
+		"enabled":             false,
+		"bind_fallback":       false,
+		"cli_auto_fallback":   true,
 		"suppressed_adapters": []string{},
-		"chain":              []LLMPoolMemberStatus{},
+		"chain":               []LLMPoolMemberStatus{},
 	}
 	if s.m == nil || s.m.pg == nil {
 		return out

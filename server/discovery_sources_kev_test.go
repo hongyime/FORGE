@@ -83,12 +83,12 @@ func TestIngestKEVPrioritizeScoresCVEs(t *testing.T) {
 
 func TestIngestKEVPrioritizeFormula(t *testing.T) {
 	tests := []struct {
-		name      string
-		epss      float64
-		kev       bool
-		cvss      float64
-		fresh     bool
-		wantHigh  bool
+		name     string
+		epss     float64
+		kev      bool
+		cvss     float64
+		fresh    bool
+		wantHigh bool
 	}{
 		{"KEV+high EPSS", 0.9, true, 9.0, true, true},
 		{"KEV+low EPSS", 0.1, true, 3.0, false, false}, // score=0.215 < 0.5

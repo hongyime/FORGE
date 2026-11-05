@@ -71,14 +71,14 @@ func TestPersonaStealthScript(t *testing.T) {
 	// Chrome/Windows persona 0.
 	s := personaStealthScript(PersonaByIndex(0))
 	for _, want := range []string{
-		"navigator, 'webdriver'",     // webdriver masked
-		"get: () => undefined",       // ... to undefined
-		"navigator, 'platform'",      // platform aligned
-		"'Win32'",                    // ... to the persona platform
-		"setExtraHTTPHeaders",        // Accept-Language aligned
-		"'en-US,en;q=0.9'",           // persona Accept-Language
-		"toDataURL",                  // canvas noise
-		"getParameter",               // WebGL vendor/renderer
+		"navigator, 'webdriver'", // webdriver masked
+		"get: () => undefined",   // ... to undefined
+		"navigator, 'platform'",  // platform aligned
+		"'Win32'",                // ... to the persona platform
+		"setExtraHTTPHeaders",    // Accept-Language aligned
+		"'en-US,en;q=0.9'",       // persona Accept-Language
+		"toDataURL",              // canvas noise
+		"getParameter",           // WebGL vendor/renderer
 	} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("stealth script missing %q:\n%s", want, s)
