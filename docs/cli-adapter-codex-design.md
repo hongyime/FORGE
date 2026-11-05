@@ -1,6 +1,6 @@
 # FORGE CLI 提供方集成设计 — Codex(工作包 C 设计记录)
 
-状态:设计记录(不构成实现授权)。依据 `INTEGRATION_NOTES.md` §5 CLI 提供方(工作包 C)与 §7 "Phase 3:单个 CLI 原型",并落实拥有者已批准决策 4(首个 CLI = Codex)与 6(支持 CLI 可恢复会话)。所有证据见 §12。
+状态:设计记录(不构成实现授权)。落实拥有者已批准决策 4(首个 CLI = Codex)与 6(支持 CLI 可恢复会话)。所有证据见 §12。
 
 负面清单:审计 §9 的澄清清单逐条执行;不整包导入参考项目,不复制任何代码;行为学习仅限模式与语义记录。许可证状态:RETAINED(拥有者指令)—— 集成时凡获准复用的版权/LICENSE/NOTICE 文本原样保留,不得新增或改写许可(决策 7)。
 
@@ -176,4 +176,4 @@ len(req.Messages) == len(prev.Messages)+1
 - MIT 源码摘录(仅作证据):feiskyer/claude-code-settings、steipete/agent-scripts(resume flag 差异 0.153.4 实测、JSONL `thread.started`→thread_id、会话存于 `~/.codex/sessions/`)。
 - AGPL-3.0 Chorus 模式:锚点→thread_id 即时持久化 + 失败降级 fresh——行为学习仅记录,未复制代码。
 - norma SDK:`go doc` 实探(`llm.Provider`/`CompletionRequest`/`StreamEvent`/`agentcore Run`)。
-- 本仓:`INTEGRATION_NOTES.md`(C 契约原文),`db/config.go`(LLMProfile / 列清单),`server/server_mgmt.go`(:1860/:1990/:2049),`server/server.go`(:1475/:1047),`server/customtool.go`(:188 LookPath / 解释器解析链),`agent/provider.go`(agent.Config),`agent/cancelcause.go`,`llmpool/pool.go`。
+- 本仓:`db/config.go`(LLMProfile / 列清单),`server/server_mgmt.go`(:1860/:1990/:2049),`server/server.go`(:1475/:1047),`server/customtool.go`(:188 LookPath / 解释器解析链),`agent/provider.go`(agent.Config),`agent/cancelcause.go`,`llmpool/pool.go`。

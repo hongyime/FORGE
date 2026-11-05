@@ -580,7 +580,7 @@ func (s *Server) agentRunSeconds(key string) int {
 // dispatching on the explicit provider category: a kind=cli row builds a CLI
 // config (adapter / exe / home + the thread anchor store) and never flows
 // through agent.ConfigFrom — a CLI provider is never disguised as an HTTP
-// endpoint (INTEGRATION_NOTES §5 / audit §9). Rate, token, thinking, streaming
+// endpoint (audit §9). Rate, token, thinking, streaming
 // and retry fields are shared by both categories.
 func (s *Server) profileConfig(p *db.LLMProfile) agent.Config {
 	if p == nil {

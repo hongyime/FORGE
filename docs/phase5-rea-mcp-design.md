@@ -1,6 +1,6 @@
 # FORGE 集成设计记录 — REA(逆向工程)MCP 互操作(Phase 5)
 
-状态:设计记录(文档 only),待拥有者在 Phase 5 按项目逐项批准后实施。依据 `INTEGRATION_NOTES.md` §5 D、§7 Phase 5 与 §4 参考矩阵(rea-main 行)。许可复核:MIT。
+状态:设计记录(文档 only),待拥有者在 Phase 5 按项目逐项批准后实施。依据 §4 参考矩阵(rea-main 行)。许可复核:MIT。
 
 ## 1. 授权
 

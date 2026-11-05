@@ -68,7 +68,7 @@ type LLMProfile struct {
 	// Kind selects the provider category: "" / "http" (zero value) = the
 	// historical HTTP-compatible endpoint path; "cli" = a locally installed CLI
 	// adapter (CLIAdapter names the backend, currently "codex"). An explicit
-	// category, NOT a disguised base URL (INTEGRATION_NOTES §5 / audit §9).
+	// category, NOT a disguised base URL (audit §9).
 	// Old databases scan as http via COALESCE in profileCols.
 	Kind string `json:"kind"`
 	// CLIAdapter names the CLI backend when Kind=="cli"; empty for HTTP profiles.

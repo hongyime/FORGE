@@ -1,6 +1,6 @@
 # FORGE 集成设计记录 — 资产同步(ScopeSentry 方向)(Phase 5)
 
-状态:设计记录(文档 only),待拥有者逐项批准后实施。依据 `INTEGRATION_NOTES.md` §5 D(“需先定义资产同步契约及来源”)与 §4 矩阵(ScopeSentry Value 3 / Risk 4,仅有前端 license、根许可未明;scopeweaver-dev Value 4 / Risk 4,缺根许可证,Go 模块明示上游 FORGE)。
+状态:设计记录(文档 only),待拥有者逐项批准后实施。依据 §4 矩阵(ScopeSentry Value 3 / Risk 4,仅有前端 license、根许可未明;scopeweaver-dev Value 4 / Risk 4,缺根许可证,Go 模块明示上游 FORGE),资产同步契约及来源需先定义。
 
 ## 1. 授权
 

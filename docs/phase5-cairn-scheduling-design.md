@@ -1,6 +1,6 @@
 # FORGE 集成设计记录 — Cairn 调度适配(Phase 5)
 
-状态:设计记录(文档 only),待拥有者逐项批准后实施。依据 `INTEGRATION_NOTES.md` §5 D(Cairn 行)与 §7 Phase 5。许可复核:AGPL-3.0(Value 5 / Risk 3,审计建议“研究调度与状态约定,复制需标注”)。
+状态:设计记录(文档 only),待拥有者逐项批准后实施。许可复核:AGPL-3.0(Value 5 / Risk 3,审计建议“研究调度与状态约定,复制需标注”)。
 
 ## 1. 授权
 

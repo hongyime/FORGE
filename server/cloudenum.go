@@ -15,8 +15,8 @@ import (
 	actool "forge/internal/norma/tool"
 )
 
-// 本文件实现 Phase 5「云枚举器」外部工具包装(依据 docs/phase5-cloud-enum-design.md
-// 与 INTEGRATION_NOTES.md §5 D / §7 Phase 5)。aws-enumerator 是一个只读 AWS 枚举
+// 本文件实现 Phase 5「云枚举器」外部工具包装(依据 docs/phase5-cloud-enum-design.md)。
+// aws-enumerator 是一个只读 AWS 枚举
 // 二进制(600+ Get/List/Describe API,不含写入)。FORGE 以 host 工具方式把它包成
 // `aws_enum`,遵循与 Phase 3 CLI 工作包相同的进程纪律:exec.LookPath 发现、参数数组
 // 禁 shell、有界 stdout/stderr、ctx 取消 kills 进程树、env 严格白名单(不转发任何

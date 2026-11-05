@@ -1,6 +1,6 @@
 # FORGE 集成设计记录 — 云枚举器(aws-enumerator 外部工具化)(Phase 5)
 
-状态:**已实现(2026-10-24)**。`server/cloudenum.go` 落地 `aws_enum` host 工具(默认绑定 worker,经 `hostTools` 注入 + `seedCloudEnum` 播种):exec.LookPath 发现 → 参数数组禁 shell → 有界输出 → ctx 取消 kills 进程树 → env 严格白名单注入凭证;三态就绪(present/supported/ready)由 `cloudEnumProbe` 报告;凭证存于系统设置 `aws_enum_creds`(仅提示,不回显/不落日志)。配套 `server/cloudenum_test.go` 假二进制测试(成功/失败/超时/无 shell/不泄密)。依据 `INTEGRATION_NOTES.md` §5 D(“云枚举:需云专属授权、最小权限凭证、干跑语义及预算限制”)、§4 矩阵,以及拥有者决策 5(2026-10-22)**已批准**云枚举集成:授权范围 wildcard、无干跑门、无预算上限。决策 7(许可 RETAINED)适用。
+状态:**已实现(2026-10-24)**。`server/cloudenum.go` 落地 `aws_enum` host 工具(默认绑定 worker,经 `hostTools` 注入 + `seedCloudEnum` 播种):exec.LookPath 发现 → 参数数组禁 shell → 有界输出 → ctx 取消 kills 进程树 → env 严格白名单注入凭证;三态就绪(present/supported/ready)由 `cloudEnumProbe` 报告;凭证存于系统设置 `aws_enum_creds`(仅提示,不回显/不落日志)。配套 `server/cloudenum_test.go` 假二进制测试(成功/失败/超时/无 shell/不泄密)。依据 §4 矩阵与拥有者决策 5(2026-10-22)**已批准**云枚举集成(云专属授权、最小权限凭证、干跑语义及预算限制):授权范围 wildcard、无干跑门、无预算上限。决策 7(许可 RETAINED)适用。
 
 ## 1. 授权
 
