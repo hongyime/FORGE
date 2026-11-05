@@ -2,19 +2,28 @@
 
 import * as React from "react";
 
-import { CpuIcon, FlaskConicalIcon, KeyboardIcon, RadioTowerIcon, SearchIcon, ShieldAlertIcon } from "lucide-react";
+import {
+  CpuIcon,
+  FingerprintIcon,
+  FlaskConicalIcon,
+  KeyboardIcon,
+  RadioTowerIcon,
+  SearchIcon,
+  ShieldAlertIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SettingCard, SettingToggleRow } from "@/components/ui/setting-card";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { type ChatSendMode, setChatSendMode, useChatSendMode, useChatSendModeOptions } from "@/lib/chat-send-mode";
-import type { Settings } from "@/lib/types";
+import type { CurrentPersona, Settings } from "@/lib/types";
 
 export default function SystemSettingsPage() {
   const t = useTranslations("settingsPage");
@@ -57,6 +66,8 @@ export default function SystemSettingsPage() {
   // 纯前端偏好：不走 /api/settings，直接读写 localStorage。
   const sendMode = useChatSendMode();
   const sendModeOptions = useChatSendModeOptions();
+  // Read-only persona/evasion status (plan UI-3); from campaign telemetry.
+  const [persona, setPersona] = React.useState<CurrentPersona | null>(null);
 
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
@@ -123,6 +134,13 @@ export default function SystemSettingsPage() {
       .catch(() => undefined)
       .finally(() => setLoaded(true));
   }, [apply]);
+
+  React.useEffect(() => {
+    api
+      .campaignTelemetry()
+      .then((tele) => setPersona(tele.current_persona ?? null))
+      .catch(() => undefined);
+  }, []);
 
   const toggleTraffic = (v: boolean) => {
     setTrafficCapture(v); // optimistic
@@ -326,59 +344,41 @@ export default function SystemSettingsPage() {
           多列则自动按内容高度平衡填充。卡片间距靠 mb 而非 gap——多列布局下
           column-gap 只管列间距，行间距要由子元素自己给。 */}
       <div className="columns-1 gap-4 md:gap-6 lg:columns-2">
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <RadioTowerIcon className="size-4" />
-              {t("trafficCapture.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("trafficCapture.desc", richTags)}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="traffic-capture" className="font-normal text-muted-foreground text-sm">
-              {trafficCapture ? t("trafficCapture.on") : t("trafficCapture.off")}
-            </Label>
-            <Switch
-              id="traffic-capture"
-              checked={trafficCapture}
-              disabled={!loaded || saving}
-              onCheckedChange={toggleTraffic}
-            />
-          </CardContent>
-        </Card>
+        <SettingCard
+          icon={<RadioTowerIcon className="size-4" />}
+          title={t("trafficCapture.title")}
+          description={t.rich("trafficCapture.desc", richTags)}
+        >
+          <SettingToggleRow
+            id="traffic-capture"
+            label={trafficCapture ? t("trafficCapture.on") : t("trafficCapture.off")}
+            checked={trafficCapture}
+            disabled={!loaded || saving}
+            onCheckedChange={toggleTraffic}
+          />
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <RadioTowerIcon className="size-4" />
-              {t("agentBinding.title")}
-            </CardTitle>
-            <CardDescription id="agent-traffic-binding-description">
-              {t.rich("agentBinding.desc", richTags)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="agent-traffic-binding" className="font-normal text-muted-foreground text-sm">
-              {agentTrafficBinding ? t("agentBinding.on") : t("agentBinding.off")}
-            </Label>
-            <Switch
-              id="agent-traffic-binding"
-              aria-describedby="agent-traffic-binding-description"
-              checked={agentTrafficBinding}
-              disabled={!loaded || saving}
-              onCheckedChange={toggleAgentTrafficBinding}
-            />
-          </CardContent>
-        </Card>
+        <SettingCard
+          icon={<RadioTowerIcon className="size-4" />}
+          title={t("agentBinding.title")}
+          description={t.rich("agentBinding.desc", richTags)}
+          descriptionId="agent-traffic-binding-description"
+        >
+          <SettingToggleRow
+            id="agent-traffic-binding"
+            label={agentTrafficBinding ? t("agentBinding.on") : t("agentBinding.off")}
+            checked={agentTrafficBinding}
+            disabled={!loaded || saving}
+            describedById="agent-traffic-binding-description"
+            onCheckedChange={toggleAgentTrafficBinding}
+          />
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <RadioTowerIcon className="size-4" />
-              {t("globalProxy.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("globalProxy.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<RadioTowerIcon className="size-4" />}
+          title={t("globalProxy.title")}
+          description={t.rich("globalProxy.desc", richTags)}
+        >
           <CardContent className="flex flex-col gap-2">
             <Label htmlFor="global-proxy" className="font-normal text-muted-foreground text-sm">
               {t("globalProxy.addrLabel")}
@@ -400,48 +400,46 @@ export default function SystemSettingsPage() {
               {globalProxyInput.trim() ? t("globalProxy.configured") : t("globalProxy.notConfigured")}
             </p>
           </CardContent>
-        </Card>
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <RadioTowerIcon className="size-4" />
-              {t("feed.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("feed.desc", richTags)}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="feed-enabled" className="font-normal text-muted-foreground text-sm">
-              {t("feed.label")}
-              {feedEnabled ? t("onSuffix") : t("offSuffix")}
-            </Label>
-            <Switch id="feed-enabled" checked={feedEnabled} disabled={!loaded} onCheckedChange={toggleFeed} />
-          </CardContent>
-          <CardContent className="flex items-center justify-between gap-4 border-t pt-4">
-            <div>
-              <Label htmlFor="campaign-enabled" className="font-normal text-muted-foreground text-sm">
+        <SettingCard
+          icon={<RadioTowerIcon className="size-4" />}
+          title={t("feed.title")}
+          description={t.rich("feed.desc", richTags)}
+        >
+          <SettingToggleRow
+            id="feed-enabled"
+            label={
+              <>
+                {t("feed.label")}
+                {feedEnabled ? t("onSuffix") : t("offSuffix")}
+              </>
+            }
+            checked={feedEnabled}
+            disabled={!loaded}
+            onCheckedChange={toggleFeed}
+          />
+          <SettingToggleRow
+            id="campaign-enabled"
+            bordered
+            label={
+              <>
                 {t("campaign.label")}
                 {campaignEnabled ? t("onSuffix") : t("offSuffix")}
-              </Label>
-              <p className="mt-1 text-muted-foreground text-xs">{t("campaign.hint")}</p>
-            </div>
-            <Switch
-              id="campaign-enabled"
-              checked={campaignEnabled}
-              disabled={!loaded}
-              onCheckedChange={toggleCampaign}
-            />
-          </CardContent>
-        </Card>
+              </>
+            }
+            hint={t("campaign.hint")}
+            checked={campaignEnabled}
+            disabled={!loaded}
+            onCheckedChange={toggleCampaign}
+          />
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldAlertIcon className="size-4" />
-              {t("constraints.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("constraints.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<ShieldAlertIcon className="size-4" />}
+          title={t("constraints.title")}
+          description={t.rich("constraints.desc", richTags)}
+        >
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="inject-planner" className="font-normal text-muted-foreground text-sm">
@@ -468,16 +466,13 @@ export default function SystemSettingsPage() {
               />
             </div>
           </CardContent>
-        </Card>
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CpuIcon className="size-4" />
-              {t("llmBudget.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("llmBudget.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<CpuIcon className="size-4" />}
+          title={t("llmBudget.title")}
+          description={t.rich("llmBudget.desc", richTags)}
+        >
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="llm-budget" className="font-normal text-muted-foreground text-sm">
               {llmBudgetLabel}
@@ -534,38 +529,32 @@ export default function SystemSettingsPage() {
               </div>
             </CardContent>
           )}
-        </Card>
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <FlaskConicalIcon className="size-4" />
-              {t("experimental.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("experimental.desc", richTags)}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="noa-compaction" className="font-normal text-muted-foreground text-sm">
-              {t("experimental.noaLabel")}
-              {noaCompaction ? t("onSuffix") : t("offSuffix")}
-            </Label>
-            <Switch
-              id="noa-compaction"
-              checked={noaCompaction}
-              disabled={!loaded}
-              onCheckedChange={toggleNoaCompaction}
-            />
-          </CardContent>
-        </Card>
+        <SettingCard
+          icon={<FlaskConicalIcon className="size-4" />}
+          title={t("experimental.title")}
+          description={t.rich("experimental.desc", richTags)}
+        >
+          <SettingToggleRow
+            id="noa-compaction"
+            label={
+              <>
+                {t("experimental.noaLabel")}
+                {noaCompaction ? t("onSuffix") : t("offSuffix")}
+              </>
+            }
+            checked={noaCompaction}
+            disabled={!loaded}
+            onCheckedChange={toggleNoaCompaction}
+          />
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <SearchIcon className="size-4" />
-              {t("webSearch.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("webSearch.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<SearchIcon className="size-4" />}
+          title={t("webSearch.title")}
+          description={t.rich("webSearch.desc", richTags)}
+        >
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="web-search" className="font-normal text-muted-foreground text-sm">
@@ -722,16 +711,13 @@ export default function SystemSettingsPage() {
               </div>
             )}
           </CardContent>
-        </Card>
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <RadioTowerIcon className="size-4" />
-              {t("python.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("python.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<RadioTowerIcon className="size-4" />}
+          title={t("python.title")}
+          description={t.rich("python.desc", richTags)}
+        >
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <Input
@@ -749,16 +735,13 @@ export default function SystemSettingsPage() {
               </Button>
             </div>
           </CardContent>
-        </Card>
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CpuIcon className="size-4" />
-              {t("workers.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("workers.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<CpuIcon className="size-4" />}
+          title={t("workers.title")}
+          description={t.rich("workers.desc", richTags)}
+        >
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <Input
@@ -775,16 +758,13 @@ export default function SystemSettingsPage() {
               </Button>
             </div>
           </CardContent>
-        </Card>
+        </SettingCard>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <KeyboardIcon className="size-4" />
-              {t("sendKey.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("sendKey.desc", richTags)}</CardDescription>
-          </CardHeader>
+        <SettingCard
+          icon={<KeyboardIcon className="size-4" />}
+          title={t("sendKey.title")}
+          description={t.rich("sendKey.desc", richTags)}
+        >
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="chat-send-mode" className="font-normal text-muted-foreground text-sm">
               {t("sendKey.label")}
@@ -802,7 +782,43 @@ export default function SystemSettingsPage() {
               </SelectContent>
             </Select>
           </CardContent>
-        </Card>
+        </SettingCard>
+        <SettingCard
+          icon={<FingerprintIcon className="size-4" />}
+          title={t("persona.title")}
+          description={t("persona.desc")}
+        >
+          <CardContent className="flex flex-col gap-2 text-sm">
+            {persona ? (
+              <>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-muted-foreground">{t("persona.indexLabel")}</span>
+                  <span className="font-mono">
+                    {persona.persona_index} ({persona.tls_target})
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-muted-foreground">{t("persona.langLabel")}</span>
+                  <span className="font-mono">{persona.accept_language}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">{t("persona.uaLabel")}</span>
+                  <span className="break-all font-mono text-xs">{persona.user_agent}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-muted-foreground">{t("persona.uaFpLabel")}</span>
+                  <span className="font-mono text-xs">{persona.ua_fingerprint}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-muted-foreground">{t("persona.ja3Label")}</span>
+                  <span className="font-mono text-xs">{persona.ja3 ? persona.ja3 : t("persona.ja3Pending")}</span>
+                </div>
+              </>
+            ) : (
+              <p className="text-muted-foreground">{t("persona.empty")}</p>
+            )}
+          </CardContent>
+        </SettingCard>
       </div>
     </div>
   );

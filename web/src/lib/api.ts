@@ -18,6 +18,7 @@ import type {
   Audit,
   BatchCategoryItem,
   BatchControlItem,
+  CampaignTelemetry,
   ChatAttachment,
   Company,
   CompanyScopeMutation,
@@ -955,6 +956,7 @@ export const api = {
       { cli_adapter: adapter },
     ),
   cliDiscover: () => get<CLIDiscoverResult>("/system/cli/discover?deep=1"),
+  campaignTelemetry: () => get<CampaignTelemetry>("/system/campaign/telemetry"),
   llmProfiles: () => get<{ profiles: LLMProfile[] }>("/llm/profiles").then((r) => arr(r.profiles)),
   saveLLMProfile: (p: {
     id?: number; // omit/0 = create; set = update that profile

@@ -2769,6 +2769,17 @@
       "title": "Session input box send key",
       "desc": "The conversation page and the main agent session input box in the task details share this setting; selecting it applies immediately with no need to save.<br></br>This setting is <b>saved only in this browser</b> and is not synced to your account, so if you change browsers or clear site data you'll need to set it again.",
       "label": "Send method"
+    },
+    "persona": {
+      "title": "HTTP persona · Evasion status",
+      "desc": "The browser identity FORGE last presented to a target: its User-Agent, language and TLS fingerprint. Read-only; rotated per task.",
+      "indexLabel": "Persona",
+      "langLabel": "Accept-Language",
+      "uaLabel": "User-Agent",
+      "uaFpLabel": "UA fingerprint",
+      "ja3Label": "JA3 (TLS)",
+      "ja3Pending": "pending",
+      "empty": "No persona recorded yet — run a task to populate this."
     }
   },
   "llmGuide": {

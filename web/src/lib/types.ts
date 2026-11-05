@@ -1654,3 +1654,21 @@ export interface InterceptExecution {
   seq: number;
   items: Activity[];
 }
+
+// CurrentPersona is the HTTP identity FORGE last presented, surfaced read-only
+// so an operator can audit which persona/fingerprint a run wore (plan UI-3).
+export interface CurrentPersona {
+  persona_index: number;
+  tls_target: string;
+  accept_language: string;
+  user_agent: string;
+  ua_fingerprint: string;
+  ja3?: string;
+  at: number;
+}
+
+// CampaignTelemetry is the system campaign scoreboard. Only the fields the UI
+// reads are typed; current_persona is omitted until a task has run.
+export interface CampaignTelemetry {
+  current_persona?: CurrentPersona;
+}
