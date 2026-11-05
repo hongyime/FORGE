@@ -251,21 +251,21 @@ func workerTrafficBlock(recording bool) string {
 	if !recording {
 		return ""
 	}
-	return "\n\n**流量工具**：\n- traffic_search / traffic_get / traffic_blob：回看响应、找已访问过的资源，**先查流量、不要重复 curl 同一 URL**。traffic_search **必须指定 host**、默认只回 3 条极轻量索引(id/method/url/status/resp_len，无响应内容)，需要更多显式调大 limit；可用 body_contains 在请求/响应正文里做全文搜索(至少 3 字符，支持子串和中文，如找密码/密钥/报错/内网地址)；要看某条原文用 traffic_get(id)，其中超大正文显示为 @blob sha256:<hash>，用 traffic_blob(hash) 分段取全文。"
+	return "\n\n**Traffic tools**:\n- traffic_search / traffic_get / traffic_blob: Review responses and inspect already-visited resources. **Always check traffic first; do not redundantly curl the same URL**. traffic_search **requires host**; by default it returns only 3 lightweight index entries (id/method/url/status/resp_len, no response bodies). Explicitly increase limit if you need more; body_contains performs full-text search across request/response bodies (at least 3 characters, supports substrings, e.g. finding passwords/keys/errors/internal IPs); use traffic_get(id) to inspect the raw exchange, where large bodies appear as @blob sha256:<hash>, and retrieve them in chunks using traffic_blob(hash)."
 }
 
 // artifactSpec is 段 [C]: the code-owned, non-editable tail appended to every
 // pentest agent's prompt — intermediate artifacts must land in the shared work
 // dir, never /tmp. Guaranteed present regardless of how the DB body is edited.
 func artifactSpec(dir string) string {
-	return "\n\n**中间产物输出规约**：脚本、payload、抓到的响应体、临时数据等一切中间产物，**一律写到本任务工作目录 " + dir + "**（相对路径即写在这里，也可用该绝对路径）——**不要写 /tmp、不要用其它绝对路径**。"
+	return "\n\n**Artifact output specification**: Scripts, payloads, captured response bodies, temporary data, and all other intermediate artifacts **must be written to this task working directory " + dir + "** (relative paths write here, or use this absolute path) — **do NOT write to /tmp or use other absolute paths**."
 }
 
 // workerArtifactSpec is the worker's 段 [C]: its per-intent run dir is pre-created
 // by the engine (ensureRunDir), so it just writes relative paths there — no manual
 // mkdir, no cross-worker name collisions.
 func workerArtifactSpec(runDir string) string {
-	return "\n\n**中间产物输出规约**：脚本、payload、抓到的响应体、临时数据等一切中间产物，**一律写到本次意图的专属工作目录 " + runDir + "**（已自动建好，直接用相对路径写在这里即可，无需再手动建目录）——**不要写 /tmp、不要用其它绝对路径**。"
+	return "\n\n**Artifact output specification**: Scripts, payloads, captured response bodies, temporary data, and all other intermediate artifacts **must be written to this intent's dedicated working directory " + runDir + "** (already created; write here using relative paths without creating extra subdirectories) — **do NOT write to /tmp or use other absolute paths**."
 }
 
 // ensureRunDir builds and creates an agent's working directory under base:
