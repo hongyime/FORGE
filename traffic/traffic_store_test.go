@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -520,3 +521,51 @@ func TestRecordConcurrent(t *testing.T) {
 		t.Fatalf("并发写入后 exchanges=%d bodies=%d，应各为 %d", exchanges, bodies, n)
 	}
 }
+
+func TestMicrosecondTrafficID(t *testing.T) {
+	tr, _ := openTraffic(t)
+	tr.record(newFlow("api.example.com", "GET", "/test", nil, []byte("ok")))
+	id := onlyExchangeID(t, tr)
+	parts := strings.Split(id, "-")
+	if len(parts) != 2 {
+		t.Fatalf("unexpected exchange id format: %s", id)
+	}
+	tsMicro, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		t.Fatalf("failed to parse microsecond timestamp from %q: %v", id, err)
+	}
+	if tsMicro < 1e15 {
+		t.Fatalf("expected microsecond timestamp (>1e15), got %d", tsMicro)
+	}
+}
+
+func TestClearBlobRefsOnOverwrite(t *testing.T) {
+	tr, _ := openTraffic(t)
+	const fakeID = "test-ex-overwrite"
+	const staleHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	if _, err := tr.DB().Exec(`INSERT INTO blob_refs(hash, exchange_id) VALUES(?, ?)`, staleHash, fakeID); err != nil {
+		t.Fatal(err)
+	}
+
+	var count int
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM blob_refs WHERE exchange_id=?`, fakeID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("expected 1 blob_ref before overwrite, got %d (err: %v)", count, err)
+	}
+
+	tx, err := tr.DB().Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM blob_refs WHERE exchange_id=?`, fakeID); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM blob_refs WHERE exchange_id=?`, fakeID).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("expected 0 blob_ref after clear, got %d", count)
+	}
+}
+

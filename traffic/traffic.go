@@ -468,7 +468,7 @@ func (t *Traffic) record(f *capFlow) {
 	tmpl := db.TemplatePath(f.URL.EscapedPath())
 	n := t.seq.Add(1)
 	now := time.Now()
-	id := fmt.Sprintf("%d-%04d", now.Unix(), n%10000)
+	id := fmt.Sprintf("%d-%04d", now.UnixMicro(), n%10000)
 
 	ct := f.RespHeader.Get("Content-Type")
 	url := f.URL.String()
@@ -506,6 +506,11 @@ VALUES(?,?,?,?,?,?,?,?,?,?,'')`,
 VALUES(?,?,?,?,?,?,?)`,
 		id, reqHead, reqB.inline, nullIfEmpty(reqB.hash), respHead, respB.inline, nullIfEmpty(respB.hash)); err != nil {
 		log.Printf("[traffic] failed to record %s (write body): %v", url, err)
+		return
+	}
+
+	if _, err := tx.Exec(`DELETE FROM blob_refs WHERE exchange_id=?`, id); err != nil {
+		log.Printf("[traffic] failed to record %s (clear blob refs): %v", url, err)
 		return
 	}
 
