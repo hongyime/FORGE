@@ -141,6 +141,9 @@ func (e *Engine) recordTaskPersona(t *Task, idx int, p *HTTPProfile) {
 		if tid, ok := taskIDInt(t); ok {
 			e.m.recordPersonaTelemetry(tid, idx, p)
 		}
+		// Point the recording proxy's upstream uTLS handshake at this persona's
+		// TLS target so the JA3 the target sees matches the advertised UA (L2).
+		e.m.SetImpersonateTarget(string(p.TLSTarget))
 	}
 }
 

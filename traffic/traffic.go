@@ -33,7 +33,7 @@ import (
 	"forge/db"
 	"forge/internal/norma/permission"
 	actool "forge/internal/norma/tool"
-	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
+	"forge/traffic/impersonate"
 	_ "modernc.org/sqlite"
 )
 
@@ -140,7 +140,7 @@ type Traffic struct {
 	db    *sql.DB
 	wmu   sync.Mutex // serializes record() vs DeleteHost (incl. blob GC)
 	seq   atomic.Int64
-	proxy *mproxy.Proxy
+	proxy *mitmProxy
 	// fts reports whether the full-text index is available. False on a driver
 	// build without FTS5: recording and metadata search still work, body search
 	// degrades to unsupported rather than erroring.
@@ -170,6 +170,11 @@ type Traffic struct {
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn),
 	// so no host escapes it. Hot-swappable at runtime via SetUpstreamProxy.
 	upstream atomic.Pointer[url.URL]
+	// impersonateTarget is the browser ClientHello the upstream uTLS dialer
+	// presents (plan L2). Settable at runtime from the active persona's TLS
+	// target; empty/unset means Chrome (the default persona). Process-wide: per
+	// persona-per-request TLS would need per-host transports and is a later knob.
+	impersonateTarget atomic.Pointer[string]
 }
 
 // Open initializes the traffic tree, blob store and SQLite index under dir.
@@ -201,32 +206,14 @@ func Open(dir, addr string) (*Traffic, error) {
 		return nil, err
 	}
 
-	p, err := mproxy.NewProxy(&mproxy.Options{
-		Addr:        addr,
-		SslInsecure: true,
-		CaRootPath:  filepath.Join(dir, "_ca"),
-	})
+	p, err := newMITMProxy(t, dir, addr)
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
-	// Upstream selection. By default (no global egress proxy set) targets are
-	// dialed DIRECTLY: go-mitmproxy's own default upstream uses
-	// http.ProxyFromEnvironment, so an HTTP_PROXY/HTTPS_PROXY in the environment
-	// (a VPN/system proxy) would make it forward target requests through that
-	// external proxy — which can't reach the target → 502. Returning nil forces
-	// a direct dial. When a global egress proxy IS configured (SetUpstreamProxy),
-	// every captured request — intercepted AND transparently tunneled — is
-	// forwarded through it instead, so no host leaks the real source IP.
-	p.SetUpstreamProxy(func(*http.Request) (*url.URL, error) { return t.upstream.Load(), nil })
-	// Fail-open: MITM every host by default, EXCEPT ones a prior request proved we
-	// can't intercept without breaking (see maybePassthrough). Those are tunneled
-	// transparently so the request still reaches the target instead of being killed.
-	p.SetShouldInterceptRule(func(req *http.Request) bool {
-		_, tunnel := t.pass.Load(hostOnly(req.Host))
-		return !tunnel
-	})
-	p.AddAddon(&sink{t: t})
+	// The listener bound a concrete port (addr may have been :0); adopt it so
+	// ProxyAddr reports where clients should actually connect.
+	t.addr = p.addr
 	t.proxy = p
 	return t, nil
 }
@@ -327,6 +314,22 @@ func (t *Traffic) SetUpstreamProxy(raw string) error {
 	return nil
 }
 
+// SetImpersonateTarget sets the browser ClientHello the upstream uTLS dialer
+// presents ("chrome"/"firefox"/"safari"). An empty or unknown value keeps the
+// Chrome default. Takes effect on the next upstream connection — no restart.
+func (t *Traffic) SetImpersonateTarget(target string) {
+	target = strings.TrimSpace(strings.ToLower(target))
+	t.impersonateTarget.Store(&target)
+}
+
+// impersonateTargetOrDefault returns the configured target, or Chrome.
+func (t *Traffic) impersonateTargetOrDefault() impersonate.Target {
+	if p := t.impersonateTarget.Load(); p != nil && *p != "" {
+		return impersonate.Target(*p)
+	}
+	return impersonate.Chrome
+}
+
 // ValidateProxyURL parses and checks a proxy URL (http/https/socks5, optional
 // user:pass), returning the parsed URL. Exposed so callers can validate a global
 // proxy before persisting it even when the traffic proxy itself is disabled.
@@ -356,7 +359,7 @@ func (t *Traffic) CACertPath() string {
 }
 
 // Start runs the proxy (blocking); run in a goroutine.
-func (t *Traffic) Start() error { return t.proxy.Start() }
+func (t *Traffic) Start() error { return t.proxy.serve() }
 
 // Close waits for background tree reclamation to finish before closing the
 // index, so shutdown never leaves a goroutine unlinking files out from under a
@@ -366,6 +369,9 @@ func (t *Traffic) Start() error { return t.proxy.Start() }
 func (t *Traffic) Close() error {
 	if t.closed != nil {
 		t.closeOnce.Do(func() { close(t.closed) })
+	}
+	if t.proxy != nil {
+		_ = t.proxy.close()
 	}
 	t.reaping.Wait()
 	return t.db.Close()
@@ -382,53 +388,6 @@ func (t *Traffic) stopping() bool {
 	}
 }
 func (t *Traffic) DB() *sql.DB { return t.db }
-
-// sink is the go-mitmproxy addon that records completed exchanges.
-type sink struct {
-	mproxy.BaseAddon
-	t *Traffic
-}
-
-func (s *sink) Response(f *mproxy.Flow) {
-	if f.Request == nil || f.Response == nil {
-		return
-	}
-	s.t.record(flowFromMproxy(f))
-}
-
-// RequestError fires when a request through an established MITM tunnel fails. If
-// the failure looks proxy/protocol-caused (h2 quirks, HEAD-with-body, protocol
-// errors) — not a plain target-unreachable error — we flag the host for
-// transparent passthrough so future requests to it succeed instead of dying.
-func (s *sink) RequestError(f *mproxy.Flow, err error) {
-	if f == nil || f.Request == nil {
-		return
-	}
-	s.t.maybePassthrough(flowFromMproxy(f), err)
-}
-
-// flowFromMproxy adapts a go-mitmproxy flow into the library-agnostic capFlow.
-// It is the only place that reads mproxy types, so swapping the proxy library
-// means replacing this one function, not the recording layer.
-func flowFromMproxy(f *mproxy.Flow) *capFlow {
-	cf := &capFlow{}
-	if f.Request != nil {
-		cf.Method = f.Request.Method
-		cf.URL = f.Request.URL
-		cf.Proto = f.Request.Proto
-		cf.ReqHeader = f.Request.Header
-		cf.ReqBody = f.Request.Body
-		if raw := f.Request.Raw(); raw != nil {
-			cf.HostOverride = strings.TrimSpace(raw.Host)
-		}
-	}
-	if f.Response != nil {
-		cf.Status = f.Response.StatusCode
-		cf.RespHeader = f.Response.Header
-		cf.RespBody = f.Response.Body
-	}
-	return cf
-}
 
 // maybePassthrough marks a host to be tunneled transparently on the next
 // connection, but only for errors the proxy itself caused — a target that is

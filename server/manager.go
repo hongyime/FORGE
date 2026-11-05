@@ -573,6 +573,7 @@ func (m *Manager) SetLLMPoolEnabled(on bool) error { return m.pg.SetBool(setting
 func (m *Manager) SetCLIAutoFallbackEnabled(on bool) error {
 	return m.pg.SetBool(settingCLIAutoFallback, on)
 }
+
 // LLMPoolBindFallback reports whether an agent/task that is BOUND to a specific
 // profile still falls back to the chain when that profile fails (默认关：绑定即
 // 独占，失败即失败). Only meaningful while LLMPoolEnabled.
@@ -790,6 +791,15 @@ func (m *Manager) HostTools() []actool.CoreTool {
 func (m *Manager) Assets() *pgdb.AssetStore  { return m.assets }
 func (m *Manager) PG() *pgdb.DB              { return m.pg }
 func (m *Manager) Traffic() *traffic.Traffic { return m.traffic }
+
+// SetImpersonateTarget points the recording proxy's upstream uTLS dialer at the
+// active persona's TLS target ("chrome"/"firefox"/"safari"), so the TLS layer
+// matches the advertised User-Agent. No-op when traffic capture is off.
+func (m *Manager) SetImpersonateTarget(target string) {
+	if m.traffic != nil {
+		m.traffic.SetImpersonateTarget(target)
+	}
+}
 
 // ProxyAddr returns the egress proxy address agents route target traffic through:
 //   - capture ON  → the recording MITM proxy (which itself exits via the global
