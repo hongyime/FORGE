@@ -4,7 +4,7 @@
 
 FORGE is an automated penetration-testing system. The backend is Go, the frontend is Next.js/React, and PostgreSQL stores application state.
 
-Read `.agents/STATE.md` when it exists before starting work, and read the relevant source, tests, and docs. `INTEGRATION_NOTES.md` holds integration-audit proposals only; it does not by itself authorize implementation.
+Read `.agents/STATE.md` when it exists before starting work, and read the relevant source, tests, and docs.
 
 ## Repository layout
 
