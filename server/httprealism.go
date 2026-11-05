@@ -192,6 +192,19 @@ func RandomPersona(seed int64) *HTTPProfile {
 	return PersonaByIndex(int(seed % int64(PersonaCount())))
 }
 
+// PersonaForTaskID returns the persona index and persona for a task, seeded by
+// task id and stable across resume. It is the single selection rule shared by
+// the recipe harden seam (L1-2) and the browser capture path (L3-1) so a task's
+// tool traffic and its browser capture wear the same identity.
+func PersonaForTaskID(taskID int64) (int, *HTTPProfile) {
+	n := PersonaCount()
+	if n == 0 {
+		return 0, DefaultHTTPProfile()
+	}
+	idx := int(((taskID % int64(n)) + int64(n)) % int64(n))
+	return idx, PersonaByIndex(idx)
+}
+
 // defaultHTTPProfile is the process-wide profile the recipe hook uses.
 var defaultHTTPProfile = DefaultHTTPProfile()
 

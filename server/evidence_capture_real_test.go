@@ -36,7 +36,7 @@ func TestCaptureWebEvidenceReal(t *testing.T) {
 
 	dir := t.TempDir()
 	target := "http://" + ln.Addr().String() + "/"
-	files, err := captureWebEvidence(context.Background(), cli, "forge-capture-test", target, dir)
+	files, err := captureWebEvidence(context.Background(), cli, "forge-capture-test", target, dir, DefaultHTTPProfile())
 	if err != nil {
 		t.Fatalf("capture: %v", err)
 	}
@@ -61,5 +61,55 @@ func TestCaptureWebEvidenceReal(t *testing.T) {
 	}
 	if !htmlOK {
 		t.Fatal("html capture missing the page marker")
+	}
+}
+
+// TestPersonaStealthScript asserts the capture stealth script masks the
+// automation signals and aligns the browser surface with the persona (L3-1
+// acceptance), without needing a real browser.
+func TestPersonaStealthScript(t *testing.T) {
+	// Chrome/Windows persona 0.
+	s := personaStealthScript(PersonaByIndex(0))
+	for _, want := range []string{
+		"navigator, 'webdriver'",     // webdriver masked
+		"get: () => undefined",       // ... to undefined
+		"navigator, 'platform'",      // platform aligned
+		"'Win32'",                    // ... to the persona platform
+		"setExtraHTTPHeaders",        // Accept-Language aligned
+		"'en-US,en;q=0.9'",           // persona Accept-Language
+		"toDataURL",                  // canvas noise
+		"getParameter",               // WebGL vendor/renderer
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("stealth script missing %q:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "HeadlessChrome") {
+		t.Fatalf("stealth script must not reintroduce HeadlessChrome token")
+	}
+	// A non-Chrome persona must delete userAgentData so the surface matches its
+	// (non-Chromium) UA.
+	var ffIdx = -1
+	for i := 0; i < PersonaCount(); i++ {
+		if PersonaByIndex(i).TLSTarget == TLSFirefox {
+			ffIdx = i
+			break
+		}
+	}
+	if ffIdx >= 0 {
+		ff := personaStealthScript(PersonaByIndex(ffIdx))
+		if !strings.Contains(ff, "delete navigator.userAgentData") {
+			t.Fatalf("firefox persona must delete userAgentData:\n%s", ff)
+		}
+	}
+}
+
+// TestJSStringEscaping asserts the JS string helper is injection-safe for a UA
+// containing a quote (defensive; real UAs do not, but the helper must hold).
+func TestJSStringEscaping(t *testing.T) {
+	got := jsString(`a'b\c`)
+	want := `'a\'b\\c'`
+	if got != want {
+		t.Fatalf("jsString = %q, want %q", got, want)
 	}
 }

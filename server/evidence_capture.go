@@ -49,7 +49,9 @@ func (s *Server) taskEvidenceCapture(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	files, err := captureWebEvidence(ctx, cli, "forge-"+t.ID, target, root)
+	tid, _ := taskIDInt(t)
+	_, persona := PersonaForTaskID(tid)
+	files, err := captureWebEvidence(ctx, cli, "forge-"+t.ID, target, root, persona)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "capture failed: "+err.Error())
 		return
@@ -113,7 +115,10 @@ func findPlaywrightCLI() (string, error) {
 	return "", fmt.Errorf("not found")
 }
 
-func captureWebEvidence(ctx context.Context, cli, session, target, dir string) ([]collectedEvidence, error) {
+func captureWebEvidence(ctx context.Context, cli, session, target, dir string, persona *HTTPProfile) ([]collectedEvidence, error) {
+	if persona == nil {
+		persona = DefaultHTTPProfile()
+	}
 	run := func(args ...string) ([]byte, error) {
 		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -125,11 +130,23 @@ func captureWebEvidence(ctx context.Context, cli, session, target, dir string) (
 		}
 		return out, nil
 	}
-	if _, err := run("open", "--browser", "chromium", target); err != nil {
+	// Open a blank browser first so the persona + stealth init script are
+	// installed on the context BEFORE the target page loads: an init script added
+	// after navigation would not have masked navigator for the page we capture.
+	if _, err := run("open", "--browser", "chromium"); err != nil {
 		return nil, fmt.Errorf("open failed: %w", err)
 	}
-	time.Sleep(600 * time.Millisecond)
 	defer func() { _, _ = run("close") }()
+	// Align the HTTP layer (UA + Accept-Language) and install the stealth init
+	// script on the context. run-code receives `page`; context().addInitScript
+	// runs in every frame before any page script.
+	if _, err := run("run-code", personaStealthScript(persona)); err != nil {
+		return nil, fmt.Errorf("persona setup failed: %w", err)
+	}
+	if _, err := run("goto", target); err != nil {
+		return nil, fmt.Errorf("goto failed: %w", err)
+	}
+	time.Sleep(600 * time.Millisecond)
 	shot := filepath.Join(dir, fmt.Sprintf("shot-%d.png", time.Now().UnixNano()))
 	if _, err := run("screenshot", "--filename", shot); err != nil {
 		time.Sleep(600 * time.Millisecond)
@@ -162,4 +179,55 @@ func captureWebEvidence(ctx context.Context, cli, session, target, dir string) (
 		return nil, fmt.Errorf("no artifacts produced")
 	}
 	return out, nil
+}
+
+// personaStealthScript renders a run-code function expression that aligns the
+// browser context with the active persona (UA, Accept-Language) and installs an
+// init script masking the automation signals a JS fingerprint script reads:
+// navigator.webdriver, the HeadlessChrome UA token (already absent once we set a
+// real UA), navigator.platform, Sec-CH userAgentData, and minimal canvas/WebGL
+// noise so the hardware hash is not the Playwright default. Prefers native
+// Playwright context options + addInitScript over a third-party stealth plugin.
+func personaStealthScript(p *HTTPProfile) string {
+	ua := jsString(p.UserAgent)
+	al := jsString(p.AcceptLanguage)
+	platform := jsString(p.Platform)
+	// The browser-brand list for userAgentData: only Chromium personas send it;
+	// for Firefox/Safari we delete userAgentData so the surface matches the UA.
+	isChrome := p.TLSTarget == TLSChrome
+	return fmt.Sprintf(`async page => {
+  const ctx = page.context();
+  await ctx.setExtraHTTPHeaders({ 'Accept-Language': %s, 'User-Agent': %s });
+  await ctx.addInitScript(() => {
+    try { Object.defineProperty(navigator, 'webdriver', { get: () => undefined }); } catch (e) {}
+    try { Object.defineProperty(navigator, 'platform', { get: () => %s }); } catch (e) {}
+    try { Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] }); } catch (e) {}
+    const isChrome = %t;
+    if (!isChrome) { try { delete navigator.userAgentData; } catch (e) {} }
+    // Minimal canvas noise: perturb one subpixel so the hash is not the default.
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function(...args) {
+      try {
+        const ctx2 = this.getContext('2d');
+        if (ctx2) { ctx2.fillStyle = 'rgba(0,0,0,0.01)'; ctx2.fillRect(0, 0, 1, 1); }
+      } catch (e) {}
+      return origToDataURL.apply(this, args);
+    };
+    // WebGL vendor/renderer consistent with a real GPU rather than SwiftShader.
+    const getParam = WebGLRenderingContext.prototype.getParameter;
+    WebGLRenderingContext.prototype.getParameter = function(p) {
+      if (p === 37445) return 'Intel Inc.';
+      if (p === 37446) return 'Intel Iris OpenGL Engine';
+      return getParam.apply(this, arguments);
+    };
+  });
+  return 'persona-installed';
+}`, al, ua, platform, isChrome)
+}
+
+// jsString renders a Go string as a safe single-quoted JS string literal.
+func jsString(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `'`, `\'`)
+	return "'" + s + "'"
 }

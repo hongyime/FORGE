@@ -110,12 +110,8 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 	}
 	// One persona per task, seeded by task id so it is stable across resume, and
 	// recorded once in evidence so the run is auditable (which identity FORGE
-	// wore). PersonaByIndex wraps modulo the set, matching RandomPersona.
-	personaIdx := 0
-	if n := PersonaCount(); n > 0 {
-		personaIdx = int(((taskID % int64(n)) + int64(n)) % int64(n))
-	}
-	persona := PersonaByIndex(personaIdx)
+	// wore).
+	personaIdx, persona := PersonaForTaskID(taskID)
 	e.recordTaskPersona(t, personaIdx, persona)
 	return &recipeToolInvoker{tools: byName, guard: t.Guard, workDir: workDir, maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile(), persona: persona}, cleanup
 }
