@@ -519,7 +519,7 @@ func TestRecordConcurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if exchanges != n || bodies != n {
-		t.Fatalf("并发写入后 exchanges=%d bodies=%d，应各为 %d", exchanges, bodies, n)
+		t.Fatalf("after concurrent writes exchanges=%d bodies=%d, want %d each", exchanges, bodies, n)
 	}
 }
 
