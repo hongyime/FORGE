@@ -135,6 +135,13 @@ func (e *Engine) recordTaskPersona(t *Task, idx int, p *HTTPProfile) {
 		Summary:  fmt.Sprintf("HTTP persona %d (%s)", idx, p.TLSTarget),
 		Metadata: meta,
 	})
+	// Fingerprint ledger: one row per task in autopilot_events so a run's
+	// persona rotation is reproducible and auditable (L4-1).
+	if e.m != nil {
+		if tid, ok := taskIDInt(t); ok {
+			e.m.recordPersonaTelemetry(tid, idx, p)
+		}
+	}
 }
 
 // tryRuleRecipe executes a skill action's matching recipe deterministically.

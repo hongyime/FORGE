@@ -57,6 +57,9 @@ type campaignTelemetryScoreboard struct {
 	Breakers         []campaignBreaker  `json:"breakers"`
 	// DiscoveryConversion is the 7-day feed-to-engagement conversion (additive).
 	DiscoveryConversion DiscoveryMetrics `json:"discovery_conversion"`
+	// CurrentPersona is the identity FORGE last presented (L4-1). Nil until a
+	// task has run; carries no secrets (public UA + a TLS-target label).
+	CurrentPersona *personaTelemetry `json:"current_persona,omitempty"`
 }
 
 type campaignQueueTimes struct {
@@ -81,6 +84,7 @@ func (m *Manager) campaignTelemetryScoreboard() campaignTelemetryScoreboard {
 	if metrics, err := m.discoveryConversionMetrics(discoveryMetricsDays); err == nil {
 		board.DiscoveryConversion = metrics
 	}
+	board.CurrentPersona = m.currentPersonaTelemetry()
 	_ = m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE deleted_at IS NULL
 AND status='done' AND completed_at >= now() - interval '1 hour'`).Scan(&board.CompletedPerHour)
 
