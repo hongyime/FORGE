@@ -23,10 +23,18 @@ func TestCoreTaskLifecyclePG(t *testing.T) {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
 	defer m.Close()
+	defer restoreConcurrencySetting(t, m)()
+	if err := m.SetConcurrency(false, defaultConcurrencyLimit); err != nil {
+		t.Fatal(err)
+	}
 	td := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	s := New(ctx, m, td, td, td, "")
+	s.cfgMu.Lock()
+	s.llmProv = &scriptedLLMProvider{}
+	s.llmOn = true
+	s.cfgMu.Unlock()
 	h := s.Handler()
 	tok, err := signJWT(s.jwtKey)
 	if err != nil {

@@ -23,5 +23,6 @@ hostport=$(docker port "$container" 5432/tcp 2>/dev/null | head -n 1)
 
 FORGE_PG_DSN="postgres://${user}:${password}@${hostport}/${dbname}?sslmode=disable"
 export FORGE_PG_DSN
+export FORGE_SKIP_VPN_CHECK=1
 
 exec go test -p 1 ./db/ ./server/ ./evidence/ ./traffic/ "$@"
