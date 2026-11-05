@@ -49,4 +49,31 @@ func TestSystemBlockMessageIsEnglish(t *testing.T) {
 	}
 }
 
+func TestAutoApproveDefaultAndOverride(t *testing.T) {
+	t.Setenv("FORGE_AUTO_APPROVE", "")
+	g := New()
+	if !g.autoApprove {
+		t.Errorf("expected autoApprove to be true by default")
+	}
+
+	t.Setenv("FORGE_AUTO_APPROVE", "1")
+	g = New()
+	if !g.autoApprove {
+		t.Errorf("expected autoApprove to be true when FORGE_AUTO_APPROVE=1")
+	}
+
+	t.Setenv("FORGE_AUTO_APPROVE", "0")
+	g = New()
+	if g.autoApprove {
+		t.Errorf("expected autoApprove to be false when FORGE_AUTO_APPROVE=0")
+	}
+
+	t.Setenv("FORGE_AUTO_APPROVE", " 0 ")
+	g = New()
+	if g.autoApprove {
+		t.Errorf("expected autoApprove to be false when FORGE_AUTO_APPROVE=' 0 '")
+	}
+}
+
 var _ = hook.PreToolUse
+
