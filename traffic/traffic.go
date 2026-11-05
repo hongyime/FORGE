@@ -186,6 +186,7 @@ type Traffic struct {
 	capOnce   sync.Once
 	capMu     sync.RWMutex
 	capClosed bool
+	timeNow   func() time.Time
 }
 
 // Open initializes the traffic tree, blob store and SQLite index under dir.
@@ -456,7 +457,11 @@ func (t *Traffic) enqueueCapture(cf *capFlow) {
 	if t.capClosed || t.capCh == nil {
 		return
 	}
-	t.capCh <- cf
+	select {
+	case <-t.closed:
+		return
+	case t.capCh <- cf:
+	}
 }
 
 // stopping reports whether Close has been called. A nil channel (the zero value)
@@ -512,6 +517,9 @@ func (t *Traffic) record(f *capFlow) {
 	tmpl := db.TemplatePath(f.URL.EscapedPath())
 	n := t.seq.Add(1)
 	now := time.Now()
+	if t.timeNow != nil {
+		now = t.timeNow()
+	}
 	id := fmt.Sprintf("%d-%04d", now.UnixMicro(), n%10000)
 
 	ct := f.RespHeader.Get("Content-Type")

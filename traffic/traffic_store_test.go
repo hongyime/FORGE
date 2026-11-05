@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // flowOpt tweaks the synthetic flow built by newFlow.
@@ -542,31 +543,31 @@ func TestMicrosecondTrafficID(t *testing.T) {
 
 func TestClearBlobRefsOnOverwrite(t *testing.T) {
 	tr, _ := openTraffic(t)
-	const fakeID = "test-ex-overwrite"
-	const staleHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if _, err := tr.DB().Exec(`INSERT INTO blob_refs(hash, exchange_id) VALUES(?, ?)`, staleHash, fakeID); err != nil {
-		t.Fatal(err)
-	}
+	fixedTime := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	tr.timeNow = func() time.Time { return fixedTime }
+
+	// 1. Record an exchange with a large body (> maxInlineBody = 256KB)
+	// so that it spills to a blob and registers an entry in blob_refs.
+	bigBody := []byte(strings.Repeat("A", maxInlineBody+1024))
+	flow1 := newFlow("overwrite.example.com", "POST", "/api/upload", nil, bigBody)
+	tr.record(flow1)
+
+	id := onlyExchangeID(t, tr)
 
 	var count int
-	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM blob_refs WHERE exchange_id=?`, fakeID).Scan(&count); err != nil || count != 1 {
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM blob_refs WHERE exchange_id=?`, id).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("expected 1 blob_ref before overwrite, got %d (err: %v)", count, err)
 	}
 
-	tx, err := tr.DB().Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM blob_refs WHERE exchange_id=?`, fakeID); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
+	// 2. Overwrite the exact same exchange ID with a small inline body.
+	// Reset sequence counter so the exact same ID is generated.
+	tr.seq.Store(0)
+	flow2 := newFlow("overwrite.example.com", "GET", "/api/upload", nil, []byte("small inline body"))
+	tr.record(flow2)
 
-	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM blob_refs WHERE exchange_id=?`, fakeID).Scan(&count); err != nil || count != 0 {
-		t.Fatalf("expected 0 blob_ref after clear, got %d", count)
+	// Verify that blob_refs for this exchange ID was cleared by tr.record.
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM blob_refs WHERE exchange_id=?`, id).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("expected 0 blob_ref after overwrite by small body, got %d", count)
 	}
 }
 
@@ -606,8 +607,15 @@ func TestAsyncCaptureDrainOnClose(t *testing.T) {
 }
 
 func TestDeleteHostSerializesWithAsyncRecord(t *testing.T) {
-	tr, _ := openTraffic(t)
+	dir := t.TempDir()
+	tr, err := Open(dir, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	var wg sync.WaitGroup
+	var delErrors []error
+	var delMu sync.Mutex
 	const n = 30
 
 	wg.Add(1)
@@ -622,11 +630,36 @@ func TestDeleteHostSerializesWithAsyncRecord(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := 0; i < 5; i++ {
-			_, _ = tr.DeleteHost("concurrent.example.com")
+			if _, err := tr.DeleteHost("concurrent.example.com"); err != nil {
+				delMu.Lock()
+				delErrors = append(delErrors, err)
+				delMu.Unlock()
+			}
 		}
 	}()
 
 	wg.Wait()
+
+	if len(delErrors) > 0 {
+		t.Fatalf("DeleteHost failed during concurrent writes: %v", delErrors)
+	}
+
+	if err := tr.Close(); err != nil {
+		t.Fatalf("Close failed after concurrent activity: %v", err)
+	}
+
+	// Verify database integrity
+	dbPath := filepath.Join(dir, "_index", "index.sqlite")
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawDB.Close()
+
+	var integrity string
+	if err := rawDB.QueryRow(`PRAGMA integrity_check`).Scan(&integrity); err != nil || integrity != "ok" {
+		t.Fatalf("database integrity check failed: %s (err: %v)", integrity, err)
+	}
 }
 
 

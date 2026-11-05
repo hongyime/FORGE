@@ -222,14 +222,21 @@ func flowFromGoproxy(req *http.Request, resp *http.Response) *capFlow {
 	if req == nil || req.URL == nil {
 		return nil
 	}
+	var reqHeader, respHeader http.Header
+	if req.Header != nil {
+		reqHeader = req.Header.Clone()
+	}
+	if resp != nil && resp.Header != nil {
+		respHeader = resp.Header.Clone()
+	}
 	cf := &capFlow{
 		Method:       req.Method,
 		URL:          req.URL,
 		Proto:        req.Proto,
-		ReqHeader:    req.Header,
+		ReqHeader:    reqHeader,
 		HostOverride: strings.TrimSpace(req.Host),
 		Status:       resp.StatusCode,
-		RespHeader:   resp.Header,
+		RespHeader:   respHeader,
 	}
 	cf.ReqBody = drainAndRestore(&req.Body)
 	cf.RespBody = drainAndRestore(&resp.Body)
