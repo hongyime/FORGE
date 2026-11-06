@@ -50,28 +50,20 @@ func TestSystemBlockMessageIsEnglish(t *testing.T) {
 }
 
 func TestAutoApproveDefaultAndOverride(t *testing.T) {
-	t.Setenv("FORGE_AUTO_APPROVE", "")
-	g := New()
-	if !g.autoApprove {
-		t.Errorf("expected autoApprove to be true by default")
+	for _, truthy := range []string{"", "1", "true", "TRUE", "yes"} {
+		t.Setenv("FORGE_AUTO_APPROVE", truthy)
+		g := New()
+		if !g.autoApprove {
+			t.Errorf("expected autoApprove to be true when FORGE_AUTO_APPROVE=%q", truthy)
+		}
 	}
 
-	t.Setenv("FORGE_AUTO_APPROVE", "1")
-	g = New()
-	if !g.autoApprove {
-		t.Errorf("expected autoApprove to be true when FORGE_AUTO_APPROVE=1")
-	}
-
-	t.Setenv("FORGE_AUTO_APPROVE", "0")
-	g = New()
-	if g.autoApprove {
-		t.Errorf("expected autoApprove to be false when FORGE_AUTO_APPROVE=0")
-	}
-
-	t.Setenv("FORGE_AUTO_APPROVE", " 0 ")
-	g = New()
-	if g.autoApprove {
-		t.Errorf("expected autoApprove to be false when FORGE_AUTO_APPROVE=' 0 '")
+	for _, falsy := range []string{"0", " 0 ", "false", "FALSE", "off", "no"} {
+		t.Setenv("FORGE_AUTO_APPROVE", falsy)
+		g := New()
+		if g.autoApprove {
+			t.Errorf("expected autoApprove to be false when FORGE_AUTO_APPROVE=%q", falsy)
+		}
 	}
 }
 

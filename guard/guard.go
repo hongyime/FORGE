@@ -46,8 +46,16 @@ func New() *Guard { return newGuard(nil) }
 // NewWithInterceptor creates a Guard with user-configured intercept rules.
 func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic) }
 
+func isFalsy(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "0", "false", "off", "no":
+		return true
+	}
+	return false
+}
+
 func newGuard(ic *intercept.Interceptor) *Guard {
-	autoApprove := strings.TrimSpace(os.Getenv("FORGE_AUTO_APPROVE")) != "0"
+	autoApprove := !isFalsy(os.Getenv("FORGE_AUTO_APPROVE"))
 	g := &Guard{attrib: map[string]int{}, interceptor: ic, autoApprove: autoApprove}
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).

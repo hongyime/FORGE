@@ -40,7 +40,9 @@ Thumbs.db
 /forge.failed
 /forge.upgrade.json
 /server/webui/dist/
+/bin/
 /dist/
+/bin/
 
 # JWT signing key (generated at runtime, stored in the project root, never commit)
 /jwt.key
