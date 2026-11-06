@@ -67,71 +67,72 @@ func validSkillName(name string) bool {
 // lowercase letters / digits / underscores.
 var reAgentKey = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// F3b: 사용자(관리 콘솔 UI)에게 writeErr/writeJSON 으로 노출되는 응답 문구를 한곳에 모은다.
-// 두뇌 段[A]·에이전트 도구 설명·로그(log.Printf)·코드 주석은 BRIEF 방침대로 원문을 보존하고,
-// 식별자·필드명(key·llm_profile_id·file·SKILL.md·name)·enum·%s/%d·err.Error() 도 원문 그대로 둔다.
+// F3b: user-facing response strings surfaced via writeErr/writeJSON to the admin console UI.
+// Brain prompts (segment [A]), agent tool descriptions, logs (log.Printf), and code comments
+// are preserved as-is; identifiers, field names, enums, %s/%d, and err.Error() are also unchanged.
 const (
-	// 모든 관리 핸들러가 거치는 공유 DB 게이트(pg).
-	errMgmtPGUnavailable = "관리 콘솔 데이터 소스(PostgreSQL)에 연결되어 있지 않습니다"
+	// Shared DB gate that every management handler passes through (pg).
+	errMgmtPGUnavailable = "management console data source (PostgreSQL) is not connected"
 
-	// 작업 삭제
-	errMgmtTaskIDInvalid = "작업 id 가 유효하지 않습니다"
-	errMgmtTaskDeleting  = "작업을 삭제하는 중입니다"
-	errMgmtTaskHasAgents = "실행 중인 에이전트가 남아 있어 작업 삭제를 취소했습니다"
+	// Task deletion
+	errMgmtTaskIDInvalid = "invalid task id"
+	errMgmtTaskDeleting  = "task is already being deleted"
+	errMgmtTaskHasAgents = "task deletion cancelled: agents are still running"
 
-	// 에이전트 CRUD
-	errMgmtAgentKeyFormat     = "key 는 소문자로 시작하고, 소문자·숫자·밑줄만 사용할 수 있습니다"
-	errMgmtNameEmpty          = "이름은 비워 둘 수 없습니다"
-	errMgmtAgentKeyExists     = "이미 존재하는 key 입니다"
-	errMgmtBuiltinNoEditMeta  = "내장 에이전트는 이름/설명을 수정할 수 없습니다"
-	errMgmtBuiltinNoDelete    = "내장 에이전트는 삭제할 수 없습니다"
-	errMgmtLLMProfileIDFormat = "llm_profile_id 형식이 올바르지 않습니다"
-	errMgmtLLMProfileInvalid  = "지정한 LLM 설정이 존재하지 않거나 유효하지 않습니다"
-	errMgmtNoBuiltinPrompt    = "이 에이전트에는 내장 기본 프롬프트가 없어 복원할 수 없습니다"
+	// Agent CRUD
+	errMgmtAgentKeyFormat     = "key must start with a lowercase letter and contain only lowercase letters, digits, and underscores"
+	errMgmtNameEmpty          = "name must not be empty"
+	errMgmtAgentKeyExists     = "key already exists"
+	errMgmtBuiltinNoEditMeta  = "cannot edit name/description of a built-in agent"
+	errMgmtBuiltinNoDelete    = "cannot delete a built-in agent"
+	errMgmtLLMProfileIDFormat = "llm_profile_id format is invalid"
+	errMgmtLLMProfileInvalid  = "the specified LLM profile does not exist or is invalid"
+	errMgmtNoBuiltinPrompt    = "this agent has no built-in default prompt and cannot be reset"
 
-	// 도구 (뒤에 key 를 이어 붙임)
-	errMgmtToolNotFound   = "도구를 찾을 수 없습니다: "
-	errMgmtNotBuiltinTool = "내장 도구가 아니거나 존재하지 않습니다: "
+	// Tools (key appended by caller)
+	errMgmtToolNotFound   = "tool not found: "
+	errMgmtNotBuiltinTool = "not a built-in tool or does not exist: "
 
 	// MCP
-	errMgmtMCPNotFound      = "MCP 를 찾을 수 없습니다"
-	errMgmtToolDiscoverFail = "Failed to discover tools: " // 뒤에 err.Error()
+	errMgmtMCPNotFound      = "MCP server not found"
+	errMgmtToolDiscoverFail = "Failed to discover tools: " // followed by err.Error()
 
-	// 스킬 업로드
-	errMgmtSkillNameInvalid = "스킬 이름이 올바르지 않습니다"
-	errMgmtSkillNoFile      = "업로드 파일이 없거나(폼 필드 file) 크기 제한을 초과했습니다"
-	errMgmtSkillNoMDInZip   = "압축 파일 안에서 SKILL.md 를 찾지 못했습니다"
-	errMgmtSkillReadMDFail  = "Failed to read SKILL.md: " // 뒤에 err.Error()
-	errMgmtSkillNamePre     = "스킬 이름이 올바르지 않습니다(SKILL.md 의 name 필드에서 가져옴): "
-	errMgmtSkillNamePost    = " (64자 이하, 글자로 시작, 소문자·숫자·하이픈 또는 한글 등 비 ASCII 글자만 쓸 수 있고, 공백·점·경로 구분자는 쓸 수 없습니다)"
-	// "이미 존재" 는 web system/skills/page.tsx 가 includes("이미 존재") 로 덮어쓰기 흐름을
-	// 띄우는 교차 스택 센티넬이다. 이 접두어를 바꾸면 프론트 미러도 함께 고쳐야 한다.
-	errMgmtSkillExistsPre    = "이미 존재하는 스킬입니다: "
-	errMgmtSkillExistsPost   = " (덮어쓰려면 확인 후 다시 시도하세요)"
-	errMgmtSkillZipBadPath   = "The archive contains an invalid path " // 뒤에 항목 이름 + ": " + 사유
-	errMgmtSkillZipTooMany   = "압축 파일에 파일이 너무 많습니다"
-	errMgmtSkillFileTooLarge = "The file is too large: " // 뒤에 경로
-	errMgmtSkillZipTooLarge  = "압축을 푼 뒤 크기가 너무 큽니다"
-	errMgmtSkillNoMDAfter    = "압축을 푼 뒤 SKILL.md 가 없습니다"
-	errMgmtSkillInstallFail  = "Installation failed: " // 뒤에 err.Error()
+	// Skill upload
+	errMgmtSkillNameInvalid = "skill name is invalid"
+	errMgmtSkillNoFile      = "upload file missing (form field: file) or exceeds size limit"
+	errMgmtSkillNoMDInZip   = "SKILL.md not found inside the archive"
+	errMgmtSkillReadMDFail  = "Failed to read SKILL.md: " // followed by err.Error()
+	errMgmtSkillNamePre     = "skill name is invalid (derived from the name field in SKILL.md): "
+	errMgmtSkillNamePost    = " (max 64 chars, must start with a letter, lowercase letters/digits/hyphens or non-ASCII letters allowed; no spaces, dots, or path separators)"
+	// shortcut: errMgmtSkillExistsPre is a cross-stack sentinel — web/system/skills/page.tsx
+	// uses includes("already exists") to trigger the overwrite flow; changing this prefix
+	// requires updating the frontend mirror too.
+	errMgmtSkillExistsPre    = "skill already exists: "
+	errMgmtSkillExistsPost   = " (confirm and retry to overwrite)"
+	errMgmtSkillZipBadPath   = "The archive contains an invalid path " // followed by entry name + ": " + reason
+	errMgmtSkillZipTooMany   = "too many files in the archive"
+	errMgmtSkillFileTooLarge = "The file is too large: " // followed by path
+	errMgmtSkillZipTooLarge  = "extracted archive exceeds the size limit"
+	errMgmtSkillNoMDAfter    = "SKILL.md not found after extraction"
+	errMgmtSkillInstallFail  = "Installation failed: " // followed by err.Error()
 
-	// LLM 설정 삭제
-	errMgmtLLMActiveDelete = "현재 활성화된 LLM 설정은 삭제할 수 없습니다. 먼저 다른 설정을 활성화하세요"
-	errMgmtLLMRefChanged   = "LLM 설정이 작업이나 대화에서 수정되는 중입니다. 다시 시도하세요"
-	errMgmtLLMRefTimeout   = "LLM 설정 참조가 해제되기를 기다리다 시간이 초과되었습니다. 다시 시도하세요"
+	// LLM profile deletion
+	errMgmtLLMActiveDelete = "cannot delete the currently active LLM profile; activate a different one first"
+	errMgmtLLMRefChanged   = "LLM profile is being modified by a task or conversation; retry"
+	errMgmtLLMRefTimeout   = "timed out waiting for LLM profile references to release; retry"
 
-	// LLM 연결 테스트·모델 목록 조회 (pgListModels)
-	errMgmtNoAPIKey      = "API Key 가 제공되지 않았습니다"
-	errMgmtBuildReqFail  = "Failed to build the request: "  // 뒤에 err.Error()
-	errMgmtReqFail       = "The request failed: "           // 뒤에 err.Error()
+	// LLM connection test / model list (pgListModels)
+	errMgmtNoAPIKey      = "API key was not provided"
+	errMgmtBuildReqFail  = "Failed to build the request: "  // followed by err.Error()
+	errMgmtReqFail       = "The request failed: "           // followed by err.Error()
 	errMgmtAPIReturned   = "The API returned %d: %s"        // fmt.Sprintf
-	errMgmtParseRespFail = "Failed to parse the response: " // 뒤에 err.Error()
-	errMgmtNoModelList   = "모델 목록을 가져오지 못했습니다"
+	errMgmtParseRespFail = "Failed to parse the response: " // followed by err.Error()
+	errMgmtNoModelList   = "failed to retrieve model list"
 
-	// 프롬프트 템플릿 편집기 (validateTemplate)
-	errMgmtTmplSyntax  = "Template syntax error: " // 뒤에 err.Error()
-	errMgmtTmplVarPre  = "변수 {{."
-	errMgmtTmplVarPost = "}} 는 이 에이전트의 허용 목록에 없습니다"
+	// Prompt template editor (validateTemplate)
+	errMgmtTmplSyntax  = "Template syntax error: " // followed by err.Error()
+	errMgmtTmplVarPre  = "variable {{."
+	errMgmtTmplVarPost = "}} is not in this agent's allowed variable list"
 )
 
 // pgReady returns the PG handle, or writes 503 and returns nil if unavailable.
@@ -431,9 +432,9 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		RunSeconds       *int  `json:"run_seconds"`
 		WebSearch        *bool `json:"web_search"`
 		InteractiveShell *bool `json:"interactive_shell"`
-		// llm_profile_id 三态:字段缺省=不动;显式 null=解绑(跟随任务/全局);数字=绑定该 profile。
+		// llm_profile_id three-state: field absent = no change; explicit null = unbind (follows task/global); number = bind to that profile.
 		LLMProfileID json.RawMessage `json:"llm_profile_id"`
-		// P3 触发后处理策略(三者一起可选,提供任一即整体写入;未提供则不动)。
+		// P3 trigger post-processing policy (all three optional together; providing any one writes the whole group; absent = no change).
 		TriggerRunMode     *string `json:"trigger_run_mode"`
 		TriggerMergeMode   *string `json:"trigger_merge_mode"`
 		TriggerMaxParallel *int    `json:"trigger_max_parallel"`
@@ -443,13 +444,13 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profileChanged := false
-	if req.LLMProfileID != nil { // key present (数字 或 null)
+	if req.LLMProfileID != nil { // key present (number or null)
 		var id *int64
 		if err := json.Unmarshal(req.LLMProfileID, &id); err != nil {
 			writeErr(w, 400, errMgmtLLMProfileIDFormat)
 			return
 		}
-		if id != nil { // 绑定:校验目标 profile 有效
+		if id != nil { // bind: validate the target profile exists
 			if _, ok := s.loadProfileConfig(*id); !ok {
 				writeErr(w, 400, errMgmtLLMProfileInvalid)
 				return
@@ -493,8 +494,8 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// P3 触发策略:三者作为一组写入(SetAgentTriggerBehavior 一次写三列),缺的字段用
-	// 当前存量值回填,避免只传一个把另两个覆盖成默认。
+	// P3 trigger policy: all three written as a group (SetAgentTriggerBehavior writes all three columns at once);
+	// absent fields are backfilled from the current stored values to avoid resetting the others to defaults.
 	if req.TriggerRunMode != nil || req.TriggerMergeMode != nil || req.TriggerMaxParallel != nil {
 		runMode, mergeMode, maxPar := a.TriggerRunMode, a.TriggerMergeMode, a.TriggerMaxParallel
 		if req.TriggerRunMode != nil {
@@ -553,7 +554,7 @@ func (s *Server) pgGetAgent(w http.ResponseWriter, r *http.Request) {
 	if sk == nil {
 		sk = []string{}
 	}
-	// 可选 LLM 配置列表(id/name/model/是否默认),供前端渲染 "默认模型" 下拉;当前绑定见 agent.llm_profile_id。
+	// Optional LLM profile list (id/name/model/is_default) for the "default model" dropdown in the frontend; current binding is in agent.llm_profile_id.
 	profs, _ := pg.ListProfiles()
 	llmProfiles := make([]map[string]any, 0, len(profs))
 	for _, p := range profs {
@@ -564,13 +565,13 @@ func (s *Server) pgGetAgent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"agent": agentDTO(a), "prompt": cur, "variables": vars, "versions": vers,
 		"visibility":   map[string]any{"mcp": mcp, "skill": sk},
-		"llm_profiles": llmProfiles, // 可绑定的 LLM 配置候选
+		"llm_profiles": llmProfiles, // bindable LLM profile candidates
 
-		"wrapup_prompt":            a.WrapupPrompt,                  // 已保存的收尾提示词(空=用内置默认)
-		"wrapup_default":           agent.WrapupDefault(a.Key),      // 内置默认(供占位/恢复默认)
-		"wrapup_max_turns":         a.WrapupMaxTurns,                // 已保存的收尾轮数(0=用内置默认)
-		"wrapup_max_turns_default": agent.WrapupTurnsDefault(a.Key), // 内置默认轮数(供 "0=默认N" 提示)
-		// 任务级超时收尾词(仅 worker/planner 有内置默认;task_timeout_supported 供前端决定是否显示该分区)
+		"wrapup_prompt":            a.WrapupPrompt,                  // stored wrapup prompt (empty = use built-in default)
+		"wrapup_default":           agent.WrapupDefault(a.Key),      // built-in default (for placeholder / reset-to-default)
+		"wrapup_max_turns":         a.WrapupMaxTurns,                // stored wrapup turn budget (0 = use built-in default)
+		"wrapup_max_turns_default": agent.WrapupTurnsDefault(a.Key), // built-in default turn count (for "0=default N" hint)
+		// Task-timeout wrapup prompt (only worker/planner have a built-in default; task_timeout_supported tells the frontend whether to show this section)
 		"task_timeout_wrapup_supported":         agent.TaskTimeoutWrapupDefault(a.Key) != "",
 		"task_timeout_wrapup_prompt":            a.TaskTimeoutWrapupPrompt,
 		"task_timeout_wrapup_default":           agent.TaskTimeoutWrapupDefault(a.Key),
@@ -603,7 +604,7 @@ func (s *Server) pgSavePrompt(w http.ResponseWriter, r *http.Request) {
 }
 
 // pgResetPrompt restores an agent's prompt body to the in-code built-in default
-// (段 [A]). Only built-in agents have a code default; custom agents have none.
+// (section [A]). Only built-in agents have a code default; custom agents have none.
 func (s *Server) pgResetPrompt(w http.ResponseWriter, r *http.Request) {
 	pg, a, ok := s.agentByKey(w, r)
 	if !ok {
@@ -692,7 +693,7 @@ func (s *Server) pgSaveTaskTimeoutWrapup(w http.ResponseWriter, r *http.Request)
 		writeErr(w, 400, err.Error())
 		return
 	}
-	turns := a.TaskTimeoutWrapupMaxTurns // 未传则保留原值
+	turns := a.TaskTimeoutWrapupMaxTurns // keep existing value if not provided
 	if body.MaxTurns != nil {
 		turns = *body.MaxTurns
 		if turns < 0 {
@@ -808,7 +809,7 @@ func (s *Server) pgSetAgentVisibility(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// ---------- tools (内置工具目录) ----------
+// ---------- tools (built-in tool catalog) ----------
 
 func (s *Server) pgListTools(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
@@ -874,7 +875,7 @@ func (s *Server) pgUpdateTool(w http.ResponseWriter, r *http.Request) {
 }
 
 // pgResetTool overwrites a tool row with its code-defined defaults (description,
-// schema, agent binding) and re-enables it — the explicit "恢复默认" action, since
+// schema, agent binding) and re-enables it — the explicit "reset to defaults" action, since
 // startup seeding is first-insert-only and never overwrites edits.
 func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
@@ -1036,7 +1037,7 @@ func (s *Server) pgMCPTools(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tools": tools})
 }
 
-// ---------- skills (文件系统) ----------
+// ---------- skills (filesystem) ----------
 
 type skillFileNode struct {
 	Name          string   `json:"name"`
@@ -1350,7 +1351,7 @@ func skillNameFromFrontmatter(md []byte) string {
 		}
 		if inFM && strings.HasPrefix(t, "name:") {
 			v := strings.TrimSpace(strings.TrimPrefix(t, "name:"))
-			return strings.Trim(v, `"'`) // name: "中文技能" 也认
+			return strings.Trim(v, `"'`) // also accept non-ASCII skill names (e.g. name: "中文技能")
 		}
 	}
 	return ""
@@ -1380,7 +1381,7 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	// entries carry UTF-8-decoded names (GBK 包也能读) and exclude archiver junk.
+	// entries carry UTF-8-decoded names (GBK archives also readable) and exclude archiver junk.
 	entriesAll := skillZipEntries(zr)
 	if err := checkSkillZipMethods(entriesAll); err != nil {
 		writeErr(w, 400, err.Error())
@@ -1558,7 +1559,7 @@ func (s *Server) fsDeleteSkill(w http.ResponseWriter, r *http.Request) {
 const skillPathBlocked = `\%#?*:"<>|`
 
 // skillPathRune reports whether r may appear in a client-supplied skill path.
-// It is a blacklist over Unicode rather than an ASCII whitelist so that 中文 (and any
+// It is a blacklist over Unicode rather than an ASCII whitelist so that non-ASCII scripts (and any
 // other script) file names work, while everything that makes path validation hard is
 // still refused: control/format characters, look-alike whitespace, separators.
 func skillPathRune(r rune) bool {
@@ -1568,9 +1569,9 @@ func skillPathRune(r rune) bool {
 	case strings.ContainsRune(skillPathBlocked, r):
 		return false
 	case unicode.Is(unicode.Cf, r), unicode.Is(unicode.Co, r), unicode.Is(unicode.Cs, r):
-		return false // zero-width joiners, bidi overrides (RLO 文件名伪装), private use
+		return false // zero-width joiners, bidi overrides (RLO filename spoofing), private use
 	case r != ' ' && unicode.IsSpace(r):
-		return false // NBSP / 全角空格 之类：看着是空格，其实不是
+		return false // NBSP / full-width space etc.: looks like a space but isn't
 	}
 	return true
 }
@@ -1927,18 +1928,21 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	p := body.LLMProfile
 	p.APIKey = body.APIKey
 	p.Streaming = body.Streaming == nil || *body.Streaming
-	// 输出上限:负数无意义,归零(= 不发送该字段)。字段名开关只有 Chat Completions
-	// 用得上——anthropic 与 openai-responses 各自定死了字段名,存下来只会误导后续读者,
-	// 故非 openai 格式一律清空。未知取值同样清空,避免把 DB CHECK 的报错甩给用户。
+	// max_tokens: negative is meaningless, clamp to zero (= don't send the field). The field-name
+	// switch (MaxTokensField) is only meaningful for Chat Completions format — anthropic and
+	// openai-responses have fixed field names, storing a value would mislead future readers, so
+	// clear it for non-openai formats. Unknown values are also cleared to avoid surfacing a DB
+	// CHECK error to the user.
 	if p.MaxTokens < 0 {
 		p.MaxTokens = 0
 	}
 	if p.Format != "openai" || p.MaxTokensField != llm.MaxTokensFieldCompletion {
 		p.MaxTokensField = ""
 	}
-	// CLI 档案(设计 §2.1 服务端强制):BaseURL/APIKey 必须为空 —— 凭证留于本机
-	// CLI 账户,FORGE 存储内绝不落 api_key(审计 §9);携带即 400,不静默改写。
-	// hint 一并置空:探测输出零持久化(设计 §2.3),前端按 kind 呈现。
+	// CLI profile (design §2.1, server-enforced): BaseURL/APIKey must be empty — credentials
+	// stay with the local CLI account; FORGE storage never holds api_key (audit §9); non-empty = 400,
+	// not a silent rewrite. hint is also cleared: probe output has zero persistence (design §2.3),
+	// frontend renders by kind.
 	if p.Kind == "cli" {
 		if strings.TrimSpace(p.BaseURL) != "" || strings.TrimSpace(p.APIKey) != "" {
 			writeErr(w, 400, "base_url/api_key must be empty for a cli profile — credentials stay with the local CLI account")
@@ -1974,16 +1978,18 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"id": id})
 }
 
-// pgCliProbe 三态就绪探测(设计 §2.3/§3):installed → supported → ready 是三个独立
-// 事实 —— 存在性绝不推断登录态,present=true 时仍可能 ready=false。请求体携带编辑器
-// 当前值(exe/home 覆盖),故探测环境与该档案将要运行的环境一致;只读操作:不写
-// CLI 状态、不读/写凭证文件、不落任何库(设计 §11 零持久化),响应仅布尔与版本短串。
+// pgCliProbe is a three-state readiness probe (design §2.3/§3): installed → supported → ready
+// are three independent facts — presence never implies login state; present=true can still
+// be ready=false. The request body carries the editor's current values (exe/home overrides),
+// so the probe environment matches what the profile will actually run with. Read-only: does not
+// write CLI state, read/write credential files, or persist anything (design §11, zero persistence);
+// response is booleans and a short version string only.
 func (s *Server) pgCliProbe(w http.ResponseWriter, r *http.Request) {
 	if s.pg(w) == nil {
 		return
 	}
 	var body struct {
-		Name      string `json:"name"` // 设计稿 {name} 载荷;仅作适配器名 fallback
+		Name      string `json:"name"` // design spec {name} payload; used only as adapter-name fallback
 		Adapter   string `json:"cli_adapter"`
 		ExePath   string `json:"cli_exe_path"`
 		CodexHome string `json:"cli_home"`
@@ -1997,9 +2003,9 @@ func (s *Server) pgCliProbe(w http.ResponseWriter, r *http.Request) {
 		adapter = strings.TrimSpace(body.Name)
 	}
 	if adapter == "" {
-		adapter = "codex" // 空载荷 = 按当前唯一支持的适配器探测本机 codex
+		adapter = "codex" // empty payload = probe local codex, the only currently supported adapter
 	}
-	// Probe 自身对每个子进程 30s 超时;ctx 透传请求上下文,先断流先停。
+	// Probe itself applies a 30s timeout per subprocess; ctx propagates the request context so a client disconnect aborts first.
 	res := cli.Probe(r.Context(), cli.Options{Adapter: adapter, ExePath: body.ExePath, CodexHome: body.CodexHome})
 	writeJSON(w, 200, map[string]any{
 		"present":   res.Present,
@@ -2011,8 +2017,8 @@ func (s *Server) pgCliProbe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// pgGetLLMRetryPolicy 返回全局重试策略(五层各自的次数+间隔)。未配置过 → 全零，
-// 前端把零显示成「默认」。
+// pgGetLLMRetryPolicy returns the global retry policy (attempt count + interval for each of the five layers).
+// Not yet configured → all zeros; the frontend displays zero as "default".
 // pgCliDiscover is the host-wide installed-CLI report behind
 // GET /api/system/cli/discover. Readiness is a ladder: deep=0 (default) is
 // presence/version + config-file presence only; deep=1 adds the cheap 3s status
@@ -2205,9 +2211,10 @@ func (s *Server) pgGetLLMRetryPolicy(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, pg.LLMRetryPolicy())
 }
 
-// pgSaveLLMRetryPolicy 保存全局重试策略。三个「跟着端点走」的层(建连/空响应/同
-// provider 安全窗口)是 provider 的构建参数或调用参数，改完必须让缓存里的 provider
-// 重建；熔断参数则直接推给进程级 Registry。
+// pgSaveLLMRetryPolicy saves the global retry policy. The three "endpoint-coupled" layers
+// (connection / empty-response / same-provider safety window) are provider constructor or
+// call arguments — changing them requires rebuilding the cached provider. Circuit-breaker
+// parameters are pushed directly to the process-level Registry.
 func (s *Server) pgSaveLLMRetryPolicy(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -2308,9 +2315,9 @@ func (s *Server) pgActivateProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// pgLLMPoolStatus reports the failover ("轮询") switches, the resolved chain order
+// pgLLMPoolStatus reports the failover (round-robin) switches, the resolved chain order
 // and every profile's circuit-breaker state — what the LLM page renders as the
-// "轮询顺序" strip and the per-card health badges.
+// failover-order strip and the per-card health badges.
 func (s *Server) pgLLMPoolStatus(w http.ResponseWriter, r *http.Request) {
 	if s.pg(w) == nil {
 		return
@@ -2319,7 +2326,7 @@ func (s *Server) pgLLMPoolStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // pgLLMPoolReset clears a tripped profile's circuit breaker so the next call
-// tries it again immediately ("立即恢复"). id=0 clears every profile.
+// tries it again immediately (immediate recovery). id=0 clears every profile.
 func (s *Server) pgLLMPoolReset(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -2502,7 +2509,7 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": false, "error": lastErr})
 }
 
-// --- prompt template helpers (Go text/template + catalog 白名单) ---
+// --- prompt template helpers (Go text/template + catalog allowlist) ---
 
 // globalPromptVars are runtime variables available to EVERY agent (built-in and
 // custom) regardless of its per-agent catalog. Each agent's render path fills them
