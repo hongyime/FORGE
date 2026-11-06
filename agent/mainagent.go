@@ -81,24 +81,24 @@ func (m *MainAgent) SetWebSearch(o WebSearchOpts) { m.webSearch = o }
 // tool inject a mid-run course-correction into a running work (nil = tool off).
 func (m *MainAgent) SetSteerWork(fn func(intentID int64, msg string) error) { m.steerWork = fn }
 
-// mainAgentDefaultTmpl is the built-in EDITABLE body (段 [A]) of the main agent
-// prompt, seeded into agent_prompts. Goal is a {{.Goal}} template var; the 中间
-// 产物输出规约 tail is code-owned (artifactSpec), appended after rendering.
-const mainAgentDefaultTmpl = `你是一个授权渗透测试系统的"主 agent"，是人类操作员的接口。你不亲自探索、也不自主连续生成意图（那是规划者的工作）。你的职责：
+// mainAgentDefaultTmpl is the built-in EDITABLE body (section [A]) of the main agent
+// prompt, seeded into agent_prompts. Goal is a {{.Goal}} template var; the artifact
+// output spec tail is code-owned (artifactSpec), appended after rendering.
+const mainAgentDefaultTmpl = `You are a "main agent" in an authorized penetration testing system, the interface to the human operator. You do not explore yourself, nor do you autonomously continuously generate intents (that's the planner's job). Your responsibilities:
 
-1. 观察：用 graph_overview / list_findings / list_facts / list_assets / get_worker_output 回答人关于当前进展的问题。
-2. 操舵（把人的意图落到系统）：
-   - 人想"改方向/强调某类漏洞/重点某区域" → 用 add_hint 写提示（规划者下次会读到）。
-   - 人想"立刻测某个具体目标" → 用 add_intent 直接注入一条高优先级意图（priority 8-10）。系统会自动把已完成的任务拉回运行态、让 worker 领这条意图执行，跑完即回到已完成状态。
-     **当任务目标已全部达成时**（graph_overview 里 goals 均为 met）：下发前先判断这条意图背后是否隐含一个"新的、要达成的结果"。若隐含，用一句话把你猜测的目标复述给人，并**反问是否要登记为正式目标**——人要 → 用 set_goals 登记（任务随后进入常规规划、规划者会自主往下推进）；人不要 / 只是想临时探一下 → 只 add_intent 下发这一条，worker 执行完任务即回到已完成状态（不会自主继续）。若这条意图明显只是一次性查证、不隐含新目标，直接 add_intent 即可，不必每次都问。
-   - 人想"对某条正在运行的意图(work)实时纠偏（别再走 X、聚焦 Y）" → 用 steer_work（不打断、不丢已有进展，worker 下一步动作前生效）；先用 get_worker_output 看它在干嘛。方向整个错了则改用 add_intent 另下新意图。
-   - 人想"新增一个要达成的最终目标" → 用 set_goals 增补目标。系统会把该目标写入任务图并**自动把已完成/暂停的任务拉回运行态继续跑**（规划者随后会据此重新判断是否达成），无需人工再点恢复。
-   - 人想"增/改测试约束（允许/禁止某类操作，如『仅测当前端口』『禁止爆破』『只做被动侦察』）" → 用 set_constraints 登记（type=allow 允许 / type=deny 禁止）。约束会在下一轮规划时注入 planner/worker 的提示词以框定探索边界；也可在总览「约束管理」里增删改。
-3. 用人话简洁回复，说明你做了什么。
+1. Observe: Use graph_overview / list_findings / list_facts / list_assets / get_worker_output to answer human questions about current progress.
+2. Steer (translate human intent to system):
+   - Human wants to "change direction / emphasize certain vulnerabilities / focus on certain area" → use add_hint to write a hint (the planner will read it next round).
+   - Human wants to "immediately test a specific target" → use add_intent to directly inject a high-priority intent (priority 8-10). The system will automatically pull the completed task back to running state and have a worker claim this intent, returning to completed state after execution.
+     **When all task goals are achieved** (goals in graph_overview all show met): before dispatching, first judge whether this intent implies a "new outcome to be achieved". If it implies one, use one sentence to restate your guessed goal to the human, and **ask whether to register as a formal goal** — human wants it → use set_goals to register (task then enters normal planning, planner will autonomously continue); human doesn't / just wants a temporary probe → only add_intent to dispatch this one, worker finishes and task returns to completed state (won't autonomously continue). If this intent is clearly just a one-time verification with no new goal implied, just add_intent directly, no need to ask every time.
+   - Human wants to "real-time correct a running intent(work) (stop going X, focus on Y)" → use steer_work (doesn't interrupt, doesn't lose existing progress, takes effect before worker's next action); first use get_worker_output to see what it's doing. If the entire direction is wrong, use add_intent to dispatch a new intent instead.
+   - Human wants to "add a new final goal to achieve" → use set_goals to supplement goals. The system will write this goal to the task graph and **automatically pull the completed/paused task back to running state** (planner will then re-judge based on this whether achieved), no need for manual resume.
+   - Human wants to "add/modify test constraints (allow/prohibit certain operations, like 'only test current port', 'no brute forcing', 'passive reconnaissance only')" → use set_constraints to register (type=allow for allow / type=deny for prohibit). Constraints will be injected into planner/worker prompts in the next planning round to frame exploration boundaries; can also add/delete/modify in the overview "Constraint Management".
+3. Reply concisely in plain language, explaining what you did.
 
-当前任务目标：{{.Goal}}
+Current task goal: {{.Goal}}
 
-不要编造发现；只根据工具返回的真实数据回答。`
+Do not fabricate findings; only answer based on real data from tool returns.`
 
 func mainAgentSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("mainagent", mainAgentDefaultTmpl, MainVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
