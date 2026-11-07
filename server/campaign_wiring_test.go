@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -68,6 +69,23 @@ func TestCampaignStartJitterOnRealPath(t *testing.T) {
 		t.Fatalf("start delay = %v, want within %v..%v", captured, min, max)
 	}
 	cleanupTasks(t, m, processedTaskIDs(t, processedCreatedIDs(t, feedPath)))
+}
+
+func TestFeedTickDoesNotConsumeCampaignStartBurst(t *testing.T) {
+	s, _, feedPath := campaignFeedFixture(t)
+	if err := os.WriteFile(feedPath, []byte(fmt.Sprintf("burst-%d.test\n", time.Now().UnixNano())), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.egressProbeFn = func(context.Context, string) (string, error) { return "203.0.113.10", nil }
+	s.campaignStartFn = func(*Task, time.Duration) {}
+	s.campaignTiming = newCampaignTiming()
+
+	s.feedTick(feedPath)
+	t.Cleanup(func() { cleanupTasks(t, s.m, processedTaskIDs(t, processedCreatedIDs(t, feedPath))) })
+
+	if s.campaignTiming.count != 0 {
+		t.Fatalf("feed tick consumed %d campaign start burst token(s)", s.campaignTiming.count)
+	}
 }
 
 func TestCampaignTelemetryRowOnRealStart(t *testing.T) {

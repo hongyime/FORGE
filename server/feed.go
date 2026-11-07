@@ -98,9 +98,6 @@ func (s *Server) feedTick(path string) {
 	if !s.campaignEnabled() || !s.feedEnabled() || !s.campaignHasCapacity() {
 		return
 	}
-	if !s.campaignAdmitStart() {
-		return
-	}
 	if ok, _ := s.egressGateCheck(context.Background()); !ok {
 		return
 	}
