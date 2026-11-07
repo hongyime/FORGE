@@ -17,6 +17,20 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 
 The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds.
 
+## Container operation
+
+The default Compose services restart after a host reboot or container failure unless an operator stopped them. PostgreSQL keeps its named `forge-pgdata` volume and Forge keeps its `./data` bind mount. Forge starts only after PostgreSQL is healthy, then its own health check calls the read-only `GET /api/health` endpoint, which reports unhealthy when the database cannot be reached. Both services retain at most three 10 MiB Docker log files.
+
+To inspect the running stack without changing it:
+
+```sh
+docker compose ps
+curl -fsS http://127.0.0.1:8787/api/health
+docker compose logs --tail 100
+```
+
+`forge` is allowed 30 seconds to handle `SIGTERM`; its entrypoint forwards the signal to the server before Docker stops the container.
+
 ## Image and toolset
 
 The runtime stage of the image is based on `kalilinux/kali-rolling`, and nothing is compiled in it: Forge itself remains a prebuilt static Go binary copied into the image by the `Dockerfile`. The move to a Kali base is because metasploit requires glibc>=2.38, libstdc++6>=13.1, and ruby>=3.3, which the older Debian bookworm base cannot satisfy.
