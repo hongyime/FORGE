@@ -279,11 +279,13 @@ func executableFile(p string) bool {
 }
 
 // turnArgv assembles the child argv for one text turn. A missing model flag
-// value falls back to the CLI's own configured default model.
+// value falls back to the CLI's own configured default model. "default" is the
+// placeholder used for auto-enrolled CLIs and must be omitted so the CLI falls
+// back to its account/system default instead of passing the literal name.
 func turnArgv(spec AdapterSpec, lead []string, model, prompt string) []string {
 	argv := append([]string{}, lead...)
 	argv = append(argv, spec.TurnArgs...)
-	if spec.ModelFlag != "" && strings.TrimSpace(model) != "" {
+	if spec.ModelFlag != "" && strings.TrimSpace(model) != "" && !strings.EqualFold(strings.TrimSpace(model), "default") {
 		argv = append(argv, spec.ModelFlag, model)
 	}
 	switch spec.Prompt {

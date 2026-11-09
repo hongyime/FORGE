@@ -85,6 +85,23 @@ func TestPromptFlagAdapterArgv(t *testing.T) {
 	}
 }
 
+func TestTurnArgvDefaultUsesConfiguredModel(t *testing.T) {
+	for _, adapter := range []string{"copilot", "opencode", "claude", "gemini", "pi", "agy"} {
+		spec, ok := LookupAdapter(adapter)
+		if !ok {
+			t.Fatalf("%s adapter missing", adapter)
+		}
+		for _, placeholder := range []string{"default", "DEFAULT", " default "} {
+			got := turnArgv(spec, nil, placeholder, "hello world")
+			for _, arg := range got {
+				if arg == spec.ModelFlag || strings.EqualFold(strings.TrimSpace(arg), "default") {
+					t.Fatalf("%s argv carries placeholder default model for %q: %v", adapter, placeholder, got)
+				}
+			}
+		}
+	}
+}
+
 func TestTextAdaptersFailureClasses(t *testing.T) {
 	cases := []struct {
 		model string
