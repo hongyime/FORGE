@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -16,6 +17,16 @@ import (
 
 	"forge/db"
 )
+
+var feedTargetResolver = func(target string) bool {
+	if net.ParseIP(target) != nil {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	hosts, err := net.DefaultResolver.LookupHost(ctx, target)
+	return err == nil && len(hosts) > 0
+}
 
 const (
 	feedEnv                = "FORGE_TARGET_FEED"
@@ -415,6 +426,16 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 		}
 		target := strings.TrimSpace(rawTarget)
 		if target == "" || strings.HasPrefix(target, "#") {
+			continue
+		}
+		canonical, _, err := normalizeIntakeTarget(target)
+		if err != nil {
+			log.Printf("[feed] rejected invalid target %q: %v", target, err)
+			continue
+		}
+		target = canonical
+		if !feedTargetResolver(target) {
+			log.Printf("[feed] rejected unresolvable target %q", target)
 			continue
 		}
 		key := strings.ToLower(target)

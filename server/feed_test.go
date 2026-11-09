@@ -10,11 +10,27 @@ import (
 
 func newTestFeed(t *testing.T, body string) string {
 	t.Helper()
+	oldResolver := feedTargetResolver
+	feedTargetResolver = func(string) bool { return true }
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
 	path := filepath.Join(t.TempDir(), "targets.txt")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestFeedEnqueueRejectsUnresolvableDomains(t *testing.T) {
+	path := newTestFeed(t, feedHeader+"\n")
+	feedTargetResolver = func(target string) bool { return target == "example.com" }
+
+	n, err := enqueueFeedTargets(path, []string{"example.com", "el-tag.is"}, "root_domain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("enqueued = %d, want only resolvable target", n)
+	}
 }
 
 func readFeedLines(t *testing.T, path string) []string {
@@ -42,6 +58,33 @@ func TestFeedEnqueuePreservesHeader(t *testing.T) {
 	}
 	if lines[1] != "new.example.com" {
 		t.Fatalf("target line = %q", lines[1])
+	}
+}
+
+func TestFeedEnqueueRejectsNonDomainTargetsAndCanonicalizesValidValues(t *testing.T) {
+	path := newTestFeed(t, feedHeader+"\n")
+
+	n, err := enqueueFeedTargets(path, []string{
+		"console.log",
+		"time.time",
+		" https://WWW.Example.COM/login ",
+		"192.0.2.10:8443",
+	}, "root_domain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 valid domain/IP targets", n)
+	}
+	lines := readFeedLines(t, path)
+	want := []string{feedHeader, "www.example.com", "192.0.2.10", ""}
+	if len(lines) != len(want) {
+		t.Fatalf("lines = %#v, want %#v", lines, want)
+	}
+	for i := range want {
+		if lines[i] != want[i] {
+			t.Fatalf("line %d = %q, want %q", i, lines[i], want[i])
+		}
 	}
 }
 
@@ -182,10 +225,7 @@ func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
 
 func TestSeedFeedFromSnapshotBatchesAndAdvancesCursor(t *testing.T) {
 	dir := t.TempDir()
-	feed := filepath.Join(dir, "targets.txt")
-	if err := os.WriteFile(feed, []byte(feedHeader+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	feed := newTestFeed(t, feedHeader+"\n")
 	snap := filepath.Join(dir, "target-feed.json")
 	body := `{"items":[{"canonical_value":"a.example.com"},{"canonical_value":"b.example.com"},{"canonical_value":"c.example.com"}]}`
 	if err := os.WriteFile(snap, []byte(body), 0o600); err != nil {
@@ -219,7 +259,7 @@ func TestSeedFeedFromSnapshotBatchesAndAdvancesCursor(t *testing.T) {
 
 func TestSeedFeedSkipsInvalidValues(t *testing.T) {
 	dir := t.TempDir()
-	feed := filepath.Join(dir, "targets.txt")
+	feed := newTestFeed(t, feedHeader+"\n")
 	snap := filepath.Join(dir, "seeds.txt")
 	if err := os.WriteFile(snap, []byte("# comment\nexample.com\nnot a target\n"), 0o600); err != nil {
 		t.Fatal(err)

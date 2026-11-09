@@ -903,9 +903,6 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			}
 		}
 		planner, _ := e.snapshotFor(t)
-		if planner == nil {
-			return // idle until LLM configured
-		}
 		if e.IsPaused(t.ID) {
 			return // user-paused: don't plan
 		}
@@ -1014,6 +1011,19 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		// Budget exhaustion stops LLM escalation only; the task is not ending, so
 		// no cleanup runs here.
 		return // planner skipped; deterministic work above already had its chance
+	}
+	if planner == nil {
+		// Deterministic rules are independent of model availability. Keep the task
+		// live and retry the model path shortly instead of parking the whole
+		// pipeline until the normal heartbeat or treating the round as terminal.
+		log.Printf("[planner] task %s no planner available after deterministic pass; retrying", t.ID)
+		time.AfterFunc(5*time.Second, func() {
+			if !isTerminalStatus(e.m.TaskStatus(t.ID)) && !e.IsPaused(t.ID) && !e.IsDeleting(t.ID) {
+				t.Notify()
+			}
+		})
+		e.touch(t.ID)
+		return
 	}
 	e.recordDecision(t, planDecision{Source: "llm"})
 	taskIDInt, _ := strconv.ParseInt(t.ID, 10, 64)

@@ -127,6 +127,30 @@ func TestEngineRuleLayerMatchesWithoutLLMCall(t *testing.T) {
 		meta.DecisionSource, meta.RuleID, intent.ID, e.TotalLLMCalls(task.ID))
 }
 
+func TestEngineRuleLayerRunsWhenPlannerUnavailable(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	task := ruleTestTask(t, m, "Recon and enumerate the web service attack surface",
+		fmt.Sprintf("no-planner-%s.example.test", "fixture"))
+	e := NewEngine(m)
+	e.runPlannerRound(context.Background(), task, nil, "edge")
+
+	if got := e.TotalLLMCalls(task.ID); got != 0 {
+		t.Fatalf("llm_calls=%d, want 0", got)
+	}
+	intents, err := task.Store.ListByKind(db.KindIntent, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(intents) != 1 {
+		t.Fatalf("intents=%d, want deterministic route to run without planner", len(intents))
+	}
+}
+
 // TestEngineRuleLayerMissFallsThroughToPlanner proves the unmatched path: the
 // planner seam is invoked exactly once and the LLM counter increments.
 func TestEngineRuleLayerMissFallsThroughToPlanner(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 
 	"forge/agent/rules"
 	"forge/db"
+	"golang.org/x/net/publicsuffix"
 )
 
 const (
@@ -77,7 +78,11 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 			}
 		}
 	}
-	return strings.ToLower(value), "root_domain", nil
+	value = strings.ToLower(value)
+	if _, icann := publicsuffix.PublicSuffix(value); !icann {
+		return "", "", fmt.Errorf("not an ICANN domain")
+	}
+	return value, "root_domain", nil
 }
 
 func (s *Server) intake(w http.ResponseWriter, r *http.Request) {

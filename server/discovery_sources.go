@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -686,11 +688,7 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 	}
 
 	// Run masscan on each /24.
-	type discoveredHost struct {
-		ip   string
-		port int
-	}
-	var discovered []discoveredHost
+	var discovered []neighborhoodHost
 	masscanPath, err := exec.LookPath("masscan")
 	if err != nil {
 		s.recordFeedsourceFailure(taskID, "neighborhood", err)
@@ -730,13 +728,58 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 			if net.ParseIP(ip) == nil {
 				continue
 			}
-			discovered = append(discovered, discoveredHost{ip: ip, port: port})
+			discovered = append(discovered, neighborhoodHost{ip: ip, port: port})
 		}
 	}
 
 	// TODO: /16 upgrade if >5 IPs from same org in /24.
-	// This requires ASN/ORG lookup, skipped for now.
-	// shortcut: /16 upgrade not implemented — upgrade when org density detected.
+	// Use bounded RDAP lookups for the discovered hosts. A /16 expansion is
+	// admitted only when one organization owns more than five distinct hosts in
+	// the same /24, and at most two /16s are expanded per cycle.
+	orgByIP := make(map[string]string)
+	orgBySubnet := make(map[string]map[string]struct{})
+	for _, host := range discovered {
+		if _, seen := orgByIP[host.ip]; seen {
+			continue
+		}
+		org, lookupErr := lookupNeighborhoodOrg(ctx, host.ip)
+		if lookupErr != nil || org == "" {
+			continue
+		}
+		orgByIP[host.ip] = org
+		ip := net.ParseIP(host.ip).To4()
+		if ip == nil {
+			continue
+		}
+		subnet := fmt.Sprintf("%d.%d.%d.0/24", ip[0], ip[1], ip[2])
+		if orgBySubnet[subnet] == nil {
+			orgBySubnet[subnet] = make(map[string]struct{})
+		}
+		orgBySubnet[subnet][org+"|"+host.ip] = struct{}{}
+	}
+	expanded := 0
+	for subnet, orgHosts := range orgBySubnet {
+		org, count, shouldExpand := denseNeighborhoodOrg(orgHosts)
+		if !shouldExpand || expanded >= 2 {
+			continue
+		}
+		log.Printf("[neighborhood] expanding %s to /16: org=%q hosts=%d", subnet, org, count)
+		parts := strings.Split(strings.TrimSuffix(subnet, "/24"), ".")
+		if len(parts) != 4 {
+			continue
+		}
+		expandedSubnet := strings.Join(parts[:2], ".") + ".0.0/16"
+		if _, already := subnetSeeds[expandedSubnet]; already {
+			continue
+		}
+		subnetSeeds[expandedSubnet] = nil
+		expanded++
+		if output, scanErr := runMasscanSubnet(ctx, masscanPath, expandedSubnet); scanErr == nil {
+			discovered = append(discovered, parseMasscanHosts(output)...)
+		} else {
+			log.Printf("[neighborhood] /16 expansion failed subnet=%s: %v", expandedSubnet, scanErr)
+		}
+	}
 
 	// Check subnet rescanning interval.
 	subnetRescanDays := 7
@@ -744,6 +787,7 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 	if d := env.CVEHotRescanDays; d > 0 {
 		subnetRescanDays = d
 	}
+
 	now := time.Now()
 	for subnet := range subnetSeeds {
 		subnetKey := "kev:subnet:" + hashFeedTarget(subnet)
@@ -915,6 +959,82 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 	}
 
 	return total, nil
+}
+
+type rdapNeighborhoodResponse struct {
+	Name string `json:"name"`
+}
+
+type neighborhoodHost struct {
+	ip   string
+	port int
+}
+
+func denseNeighborhoodOrg(hosts map[string]struct{}) (string, int, bool) {
+	counts := make(map[string]int)
+	for key := range hosts {
+		org := strings.SplitN(key, "|", 2)[0]
+		if org != "" {
+			counts[org]++
+		}
+	}
+	var selected string
+	max := 0
+	for org, count := range counts {
+		if count > max {
+			selected, max = org, count
+		}
+	}
+	return selected, max, max > 5
+}
+
+func lookupNeighborhoodOrg(ctx context.Context, ip string) (string, error) {
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return "", fmt.Errorf("invalid IP address")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://rdap.arin.net/registry/ip/"+parsed.String(), nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := (&http.Client{Timeout: 6 * time.Second}).Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("rdap status %d", resp.StatusCode)
+	}
+	var body rdapNeighborhoodResponse
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(body.Name), nil
+}
+
+func runMasscanSubnet(ctx context.Context, path, subnet string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, path, "-p1-65535", "--rate=1000", subnet)
+	return cmd.Output()
+}
+
+func parseMasscanHosts(output []byte) []neighborhoodHost {
+	var out []neighborhoodHost
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || !strings.Contains(line, "Discovered open port") {
+			continue
+		}
+		portParts := strings.Split(fields[3], "/")
+		if len(portParts) != 2 {
+			continue
+		}
+		port, err := strconv.Atoi(portParts[0])
+		if err != nil || net.ParseIP(fields[5]) == nil {
+			continue
+		}
+		out = append(out, neighborhoodHost{ip: fields[5], port: port})
+	}
+	return out
 }
 
 // parseCIDRList splits a comma-separated CIDR/IP list and validates each entry.
