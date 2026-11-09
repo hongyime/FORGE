@@ -18,7 +18,15 @@ func codexExecArgs(resumeMode bool, threadID, model, effort, workdir string) []s
 	if resumeMode && threadID != "" {
 		return []string{"exec", "resume", threadID, "--json", "-c", `sandbox_mode="read-only"`}
 	}
-	argv := []string{"exec", "--json", "--skip-git-repo-check", "-m", model, "-s", "read-only"}
+	argv := []string{"exec", "--json", "--skip-git-repo-check"}
+	// "default" is the profile placeholder used for auto-enrolled CLIs. Let
+	// Codex use its authenticated account's configured model instead of sending
+	// the literal model name "default", which triggers a slow/invalid startup
+	// path in current Codex CLI releases.
+	if strings.TrimSpace(model) != "" && !strings.EqualFold(strings.TrimSpace(model), "default") {
+		argv = append(argv, "-m", model)
+	}
+	argv = append(argv, "-s", "read-only")
 	if effort != "" {
 		argv = append(argv, "-c", fmt.Sprintf("model_reasoning_effort=%q", effort))
 	}

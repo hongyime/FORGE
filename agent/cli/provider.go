@@ -41,6 +41,7 @@ const (
 	defaultSpawnAttempts  = 3        // mirrors llm.Config.MaxRetries default
 	defaultSpawnInterval  = 500 * time.Millisecond
 	spawnReapGrace        = 15 * time.Second // after stdout EOF, kill if the process lingers
+	defaultTurnTimeout    = 120 * time.Second
 )
 
 // Failure taxonomy (design record §7). Every terminal adapter failure maps to
@@ -116,6 +117,10 @@ type Options struct {
 	// SpawnInterval, when > 0, becomes the fixed wait between spawn retries;
 	// 0 keeps the default 500ms.
 	SpawnInterval time.Duration
+	// TurnTimeout bounds a CLI turn when the caller provides no earlier
+	// deadline. Zero uses the safe default; a negative value disables only
+	// this additional bound.
+	TurnTimeout time.Duration
 	// Threads persists thread anchors. nil keeps anchors in memory only.
 	Threads ThreadStore
 	// MaxPromptBytes / MaxStdoutBytes / MaxStderrBytes override the hard
@@ -217,11 +222,8 @@ func (p *Codex) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2
 }
 
 func (p *Codex) turn(ctx context.Context, req llm.CompletionRequest, emit func(llm.StreamEvent)) (llm.Message, string, llm.Usage, error) {
-	if len(req.Tools) > 0 {
-		// No function-calling surface: fail over to the next profile in the
-		// pool instead of approximating tools as prose (design record §4).
-		return llm.Message{}, "", llm.Usage{}, ErrCapabilityUnsupported
-	}
+	ctx, cancel := boundedTurnContext(ctx, p.opts.TurnTimeout)
+	defer cancel()
 	// Per-request sampling knobs (Temperature/Stop/MaxTokens/request-level
 	// Thinking) have no argv representation in codex exec and are ignored;
 	// the noted-ignored-params marker is added by the llmrec layer.
@@ -242,6 +244,10 @@ func (p *Codex) turn(ctx context.Context, req llm.CompletionRequest, emit func(l
 	if err != nil {
 		return llm.Message{}, "", llm.Usage{}, err
 	}
+	prompt, err = toolPrompt(prompt, req.Tools)
+	if err != nil {
+		return llm.Message{}, "", llm.Usage{}, err
+	}
 
 	dir, err := p.newTurnDir()
 	if err != nil {
@@ -249,14 +255,18 @@ func (p *Codex) turn(ctx context.Context, req llm.CompletionRequest, emit func(l
 	}
 	defer os.RemoveAll(dir) // best-effort scratch cleanup; never blocks teardown
 
-	tp, turnErr := p.attemptLoop(ctx, dir, sys, req.Messages, state, prompt, resumeMode, emit)
+	tp, turnErr := p.attemptLoop(ctx, dir, sys, req.Messages, state, prompt, resumeMode, req.Tools, emit)
 	if turnErr != nil {
 		return llm.Message{}, "", llm.Usage{}, turnErr
 	}
-	return llm.Message{
-		Role:    llm.RoleAssistant,
-		Content: []llm.ContentBlock{llm.TextBlock(tp.text)},
-	}, "stop", tp.usage, nil
+	msg, isTool, err := parseToolResponse(tp.text, req.Tools)
+	if err != nil {
+		return llm.Message{}, "", llm.Usage{}, err
+	}
+	if isTool {
+		return msg, "tool_use", tp.usage, nil
+	}
+	return msg, "stop", tp.usage, nil
 }
 
 // attemptLoop runs the spawn-retry ladder for one mode, then downgrades a
@@ -269,6 +279,7 @@ func (p *Codex) attemptLoop(
 	state *sessionState,
 	prompt string,
 	resumeMode bool,
+	tools []llm.ToolSchema,
 	emit func(llm.StreamEvent),
 ) (*turnParse, error) {
 	downgraded := false
@@ -276,7 +287,11 @@ func (p *Codex) attemptLoop(
 		tp, _, runErr := p.attemptWithRetries(ctx, dir, resumeMode, state.threadID, prompt, state)
 		if runErr == nil {
 			p.commitState(state, tp, sys, msgs)
-			p.emitSynthetic(emit, tp.text, tp.usage, tp.usageSeen)
+			if emit != nil {
+				if err := emitToolAware(emit, tp.text, tools, tp.usage); err != nil {
+					return tp, err
+				}
+			}
 			return tp, nil
 		}
 		rr := tp.lastRun // outcome of the terminal attempt (never zero when runErr != nil)
@@ -284,6 +299,11 @@ func (p *Codex) attemptLoop(
 			downgraded = true
 			resumeMode = false
 			prompt, _ = freshPrompt(sys, msgs)
+			var err error
+			prompt, err = toolPrompt(prompt, tools)
+			if err != nil {
+				return tp, err
+			}
 			// Drop the stale anchor in memory; the fresh run's thread.started
 			// overwrites the DB row via upsert, so no delete path is needed.
 			p.mu.Lock()

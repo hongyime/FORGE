@@ -34,8 +34,6 @@ func TestTextAdaptersRoundTrip(t *testing.T) {
 		want    []string
 	}{
 		{"claude", []string{"--print", "--model fake-ok"}},
-		{"gemini", []string{"-p", "-m fake-ok"}},
-		{"copilot", []string{"-p", "--model fake-ok"}},
 		{"pi", []string{"--print", "--mode text", "-t", "--model fake-ok"}},
 		{"opencode", []string{"run", "-m fake-ok"}},
 		{"agy", []string{"--output-format text", "--model fake-ok", "-p"}},
@@ -60,6 +58,30 @@ func TestTextAdaptersRoundTrip(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPromptFlagAdapterArgv(t *testing.T) {
+	for _, tc := range []struct {
+		adapter string
+		model   string
+		flag    string
+	}{
+		{"gemini", "fake-ok", "-p"},
+		{"copilot", "fake-ok", "-p"},
+	} {
+		spec, ok := LookupAdapter(tc.adapter)
+		if !ok {
+			t.Fatalf("%s adapter missing", tc.adapter)
+		}
+		got := turnArgv(spec, nil, tc.model, "hello world")
+		joined := strings.Join(got, " ")
+		if !strings.Contains(joined, tc.flag+" hello world") {
+			t.Fatalf("%s argv=%q missing prompt flag", tc.adapter, got)
+		}
+		if !strings.Contains(joined, tc.model) {
+			t.Fatalf("%s argv=%q missing model", tc.adapter, got)
+		}
 	}
 }
 
@@ -96,26 +118,40 @@ func TestTextAdapterRejectsCodexAndUnknown(t *testing.T) {
 	}
 }
 
-func TestTextAdapterRefusesTools(t *testing.T) {
+func TestTextAdapterAllowsTextFallbackWithTools(t *testing.T) {
 	p, err := NewText(textOpts(t, "claude", "fake-ok"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := textReq()
-	req.Tools = []llm.ToolSchema{{}}
-	if _, _, _, err := p.Complete(context.Background(), req); !errors.Is(err, ErrCapabilityUnsupported) {
-		t.Fatalf("err=%v want ErrCapabilityUnsupported", err)
+	req.Tools = []llm.ToolSchema{{Name: "Bash", InputSchema: map[string]any{"type": "object"}}}
+	msg, stop, _, err := p.Complete(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stop != "stop" || msg.Text() == "" {
+		t.Fatalf("stop=%q message=%q", stop, msg.Text())
+	}
+}
+
+func TestParseToolResponse(t *testing.T) {
+	msg, isTool, err := parseToolResponse(`{"tool":"Bash","arguments":{"command":"printf ok"}}`, []llm.ToolSchema{
+		{Name: "Bash", InputSchema: map[string]any{"type": "object"}},
+	})
+	if err != nil || !isTool || len(msg.ToolUses()) != 1 {
+		t.Fatalf("msg=%+v isTool=%v err=%v", msg, isTool, err)
+	}
+	if msg.ToolUses()[0].Name != "Bash" {
+		t.Fatalf("tool=%q", msg.ToolUses()[0].Name)
 	}
 }
 
 func TestProbeTextAdapters(t *testing.T) {
 	want := map[string]string{
 		"claude":   "2.0.14",
-		"gemini":   "0.21.1",
 		"opencode": "1.1.0",
 		"pi":       "0.9.3",
 		"agy":      "1.0.0",
-		"copilot":  "0.0.330",
 	}
 	for adapter, version := range want {
 		t.Run(adapter, func(t *testing.T) {

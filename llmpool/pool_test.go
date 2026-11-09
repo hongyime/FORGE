@@ -80,6 +80,12 @@ func member(id int64, name string, rank int, p llm.Provider) *Member {
 	return &Member{ID: id, Name: name, Model: "m" + name, Rank: rank, Prov: p}
 }
 
+func cliMember(id int64, name string, rank int, p llm.Provider) *Member {
+	m := member(id, name, rank, p)
+	m.Format = "cli:" + name
+	return m
+}
+
 // drain consumes a stream, returning the concatenated text and terminal error.
 func drain(seq iter.Seq2[llm.StreamEvent, error]) (string, error) {
 	var sb strings.Builder
@@ -127,6 +133,34 @@ func TestHardFailureTripsBreakerImmediately(t *testing.T) {
 	}
 	if b.calls != 2 {
 		t.Fatalf("fallback calls=%d, want 2", b.calls)
+	}
+}
+
+func TestToolRequestsPreferCLIAndRecoverWhenAllBreakersAreOpen(t *testing.T) {
+	http := failProv("http", 402)
+	codex := okProv("codex", "cli-ok")
+	reg := NewRegistry(nil, nil)
+	reg.Restore(1, State{OpenUntil: time.Now().Add(time.Hour)})
+	reg.Restore(2, State{OpenUntil: time.Now().Add(time.Hour)})
+	p := New([]*Member{
+		member(1, "http", 100, http),
+		cliMember(2, "codex", 1, codex),
+	}, reg)
+
+	msg, _, _, err := p.Complete(context.Background(), llm.CompletionRequest{
+		Tools: []llm.ToolSchema{{Name: "Bash", InputSchema: map[string]any{"type": "object"}}},
+	})
+	if err != nil {
+		t.Fatalf("tool request should reach CLI fallback: %v", err)
+	}
+	if msg.Text() != "cli-ok" {
+		t.Fatalf("text=%q, want cli-ok", msg.Text())
+	}
+	if http.calls != 0 {
+		t.Fatalf("HTTP head was probed despite CLI-first tool routing: %d", http.calls)
+	}
+	if codex.calls != 1 {
+		t.Fatalf("CLI calls=%d, want 1", codex.calls)
 	}
 }
 
@@ -297,6 +331,9 @@ func TestShouldFailoverByStatus(t *testing.T) {
 	// A transport error carries no status and must fail over.
 	if !shouldFailover(context.Background(), errors.New("dial tcp: connection reset by peer")) {
 		t.Error("network error should fail over")
+	}
+	if !shouldFailover(context.Background(), fmt.Errorf("cli: turn canceled: %w", context.DeadlineExceeded)) {
+		t.Error("provider-local deadline should fail over while caller context is live")
 	}
 }
 

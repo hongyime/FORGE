@@ -112,6 +112,7 @@ func (c Config) cliOptions() cli.Options {
 		RatePerMinute:   c.RatePerMinute,
 		SpawnAttempts:   c.Retry.ConnectAttempts,
 		SpawnInterval:   c.Retry.ConnectInterval,
+		TurnTimeout:     120 * time.Second,
 		Threads:         c.Threads,
 	}
 }

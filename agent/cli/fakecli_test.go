@@ -53,6 +53,14 @@ func textFakeEntry(a []string) int {
 		}
 	}
 	prompt := strings.TrimSpace(string(stdin))
+	if prompt == "" {
+		for i := 0; i+1 < len(a); i++ {
+			if a[i] == "-p" {
+				prompt = a[i+1]
+				break
+			}
+		}
+	}
 	if prompt == "" && len(a) > 0 {
 		prompt = a[len(a)-1]
 	}

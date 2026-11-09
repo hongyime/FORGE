@@ -33,6 +33,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      # CLI fallback profiles execute on the host's local CLI installations.
+      # Keep the child HOME stable so their existing account stores are found.
+      HOME: ${HOME:-/home/bryan}
+      PATH: /home/bryan/.local/bin:/home/bryan/.local/share/fnm/aliases/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       FORGE_PG_DSN: postgres://${POSTGRES_USER:-forge}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-forge}?sslmode=disable
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -62,6 +66,23 @@ services:
       - ./skills:/app/skills
       # The target feed is both the campaign input and the durable record of discovered targets.
       - ./feed:/app/feed
+      # Read-only mounts expose already-authenticated local CLI installations to
+      # the isolated Forge service; FORGE never writes their credential stores.
+      - ${HOME:-/home/bryan}/.local:/home/bryan/.local:ro
+      - ${HOME:-/home/bryan}/.codex/auth.json:/home/bryan/.codex/auth.json:ro
+      - ${HOME:-/home/bryan}/.codex/config.toml:/home/bryan/.codex/config.toml:ro
+      - ${HOME:-/home/bryan}/.claude:/home/bryan/.claude:ro
+      - ${HOME:-/home/bryan}/.config:/home/bryan/.config:ro
+      - ${HOME:-/home/bryan}/.gemini:/home/bryan/.gemini:ro
+      - ${HOME:-/home/bryan}/.kiro:/home/bryan/.kiro:ro
+      - ${HOME:-/home/bryan}/.opencode:/home/bryan/.opencode:ro
+      - ${HOME:-/home/bryan}/.local/share/opencode/auth.json:/home/bryan/.local/share/opencode/auth.json:ro
+      - /usr/bin/gh:/usr/bin/gh:ro
+    tmpfs:
+      - /home/bryan/.codex
+      - /home/bryan/.local/share/opencode
+      - /home/bryan/.gemini/antigravity-cli/log
+      - /home/bryan/.gemini/antigravity-cli/crashes
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:

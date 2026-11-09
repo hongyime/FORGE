@@ -63,8 +63,12 @@ func (s *Server) poolMember(p *db.LLMProfile, rank int) *llmpool.Member {
 	if !ok {
 		return nil
 	}
+	format := p.Format
+	if p.Kind == "cli" && p.CLIAdapter != "" {
+		format = "cli:" + p.CLIAdapter
+	}
 	return &llmpool.Member{
-		ID: p.ID, Name: p.Name, Model: p.Model, Format: p.Format,
+		ID: p.ID, Name: p.Name, Model: p.Model, Format: format,
 		Priority: p.Priority, Active: p.IsDefault, Rank: rank,
 		WindowTokens: cfg.CompactionWindow(), Prov: prov,
 	}
@@ -101,8 +105,12 @@ func (s *Server) poolChain(headID int64, headProv llm.Provider, headCfg agent.Co
 			return nil
 		}
 	}
+	headFormat := head.Format
+	if head.Kind == "cli" && head.CLIAdapter != "" {
+		headFormat = "cli:" + head.CLIAdapter
+	}
 	members := []*llmpool.Member{{
-		ID: head.ID, Name: head.Name, Model: head.Model, Format: head.Format,
+		ID: head.ID, Name: head.Name, Model: head.Model, Format: headFormat,
 		Priority: head.Priority, Active: head.IsDefault, Rank: llmpool.RankActive,
 		WindowTokens: headCfg.CompactionWindow(), Prov: headProv,
 	}}
@@ -212,8 +220,12 @@ func (s *Server) llmPoolStatus() map[string]any {
 	chain := make([]LLMPoolMemberStatus, 0, len(all))
 	for _, p := range all {
 		st := health[p.ID]
+		format := p.Format
+		if p.Kind == "cli" && p.CLIAdapter != "" {
+			format = "cli:" + p.CLIAdapter
+		}
 		m := LLMPoolMemberStatus{
-			ProfileID: i64s(p.ID), Name: p.Name, Model: p.Model, Format: p.Format,
+			ProfileID: i64s(p.ID), Name: p.Name, Model: p.Model, Format: format,
 			Priority: p.Priority, Active: p.IsDefault, Excluded: p.PoolExclude,
 			State: "ok", Fails: st.Fails, Trips: st.Trips,
 			LastError: st.LastError,

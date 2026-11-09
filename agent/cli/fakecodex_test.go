@@ -61,6 +61,7 @@ func TestMain(m *testing.M) {
 		if os.Args[1] == "auth" || os.Args[1] == "gh" || os.Args[1] == "models" {
 			os.Exit(statusFakeEntry(os.Args[1:]))
 		}
+
 	}
 	os.Exit(m.Run())
 }

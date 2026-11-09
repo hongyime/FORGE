@@ -178,7 +178,26 @@ func (p *Pool) order(req llm.CompletionRequest) []*Member {
 		open = append(open, m)
 	}
 	if len(open) == 0 {
-		return p.members[:1] // last resort: probe the head rather than stall
+		// A persisted breaker can outlive a process restart and every member can
+		// temporarily be cooling down at once. Probing only the head in that
+		// state defeats failover entirely: one dead HTTP profile monopolizes every
+		// planner round while healthy CLI fallbacks are never reached.
+		open = append(open, p.members...)
+	}
+	if len(req.Tools) > 0 {
+		// Planner requests need structured actions. Prefer CLI adapters for the
+		// compatibility tool-call bridge; HTTP remains a fallback for providers
+		// with native function calling or when every CLI adapter is unavailable.
+		cli := make([]*Member, 0, len(open))
+		other := make([]*Member, 0, len(open))
+		for _, m := range open {
+			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(m.Format)), "cli:") {
+				cli = append(cli, m)
+			} else {
+				other = append(other, m)
+			}
+		}
+		open = append(cli, other...)
 	}
 	return rotateGroups(open, p.rr.Add(1)-1)
 }
@@ -232,7 +251,11 @@ func shouldFailover(ctx context.Context, err error) bool {
 	if err == nil {
 		return false
 	}
-	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	// Only the caller's context controls cancellation. Providers may impose
+	// their own turn deadline and return context.DeadlineExceeded; that is a
+	// provider failure and must still fail over while the pool request remains
+	// live.
+	if ctx.Err() != nil {
 		return false
 	}
 	switch code := statusOf(err); {

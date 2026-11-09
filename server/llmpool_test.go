@@ -1,6 +1,11 @@
 package server
 
-import "testing"
+import (
+	"testing"
+
+	"forge/agent"
+	"forge/db"
+)
 
 // The status list drives the "轮询顺序" strip in the UI, so it has to match the
 // order PoolProfiles actually runs: active first, then priority DESC, then id ASC
@@ -39,3 +44,21 @@ func TestActiveProfileHeadsStatusList(t *testing.T) {
 		t.Fatalf("head = %q, want the active profile regardless of priority", in[0].Name)
 	}
 }
+
+func TestPoolMemberFormatForCLI(t *testing.T) {
+	s := &Server{
+		provByProfile: map[int64]*provEntry{
+			1: {prov: nil, cfg: agent.Config{}},
+			2: {prov: nil, cfg: agent.Config{}},
+		},
+	}
+	cliM := s.poolMember(&db.LLMProfile{ID: 1, Kind: "cli", CLIAdapter: "codex", Format: "openai"}, 0)
+	if cliM == nil || cliM.Format != "cli:codex" {
+		t.Fatalf("expected Format 'cli:codex', got %+v", cliM)
+	}
+	httpM := s.poolMember(&db.LLMProfile{ID: 2, Kind: "http", Format: "openai"}, 0)
+	if httpM == nil || httpM.Format != "openai" {
+		t.Fatalf("expected Format 'openai', got %+v", httpM)
+	}
+}
+

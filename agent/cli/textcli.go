@@ -55,10 +55,14 @@ func (p *Text) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Mes
 	if err != nil {
 		return llm.Message{}, "", llm.Usage{}, err
 	}
-	return llm.Message{
-		Role:    llm.RoleAssistant,
-		Content: []llm.ContentBlock{llm.TextBlock(text)},
-	}, "stop", llm.Usage{}, nil
+	msg, isTool, err := parseToolResponse(text, req.Tools)
+	if err != nil {
+		return llm.Message{}, "", llm.Usage{}, err
+	}
+	if isTool {
+		return msg, "tool_use", llm.Usage{}, nil
+	}
+	return msg, "stop", llm.Usage{}, nil
 }
 
 // Stream emits the same synthetic sequence as the codex adapter: the CLI
@@ -101,12 +105,13 @@ func (p *Text) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2[
 }
 
 func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(llm.StreamEvent)) (string, error) {
-	if len(req.Tools) > 0 {
-		// Same rule as codex: no function-calling surface, so the pool fails
-		// over to an HTTP profile instead of approximating tools as prose.
-		return "", ErrCapabilityUnsupported
-	}
+	ctx, cancel := boundedTurnContext(ctx, p.opts.TurnTimeout)
+	defer cancel()
 	prompt, _ := freshPrompt(joinSystem(req.System), req.Messages)
+	prompt, err := toolPrompt(prompt, req.Tools)
+	if err != nil {
+		return "", err
+	}
 	if strings.TrimSpace(prompt) == "" {
 		return "", ErrEmptyResponse
 	}
@@ -120,7 +125,11 @@ func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(ll
 	if err != nil {
 		return "", err
 	}
-	p.emitText(emit, text)
+	if emit != nil {
+		if err := emitToolAware(emit, text, req.Tools, llm.Usage{}); err != nil {
+			return "", err
+		}
+	}
 	return text, nil
 }
 

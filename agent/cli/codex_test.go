@@ -195,9 +195,9 @@ func TestCodexRoundTripFresh(t *testing.T) {
 	}
 }
 
-// Non-empty tool schemas have no CLI surface: both Complete and Stream must
-// refuse before any child spawns, exactly the pool's fail-over trigger.
-func TestCodexToolsRejectedBeforeSpawn(t *testing.T) {
+// CLI turns use the structured compatibility prompt when tools are present;
+// plain output remains a valid text response if the model chooses no action.
+func TestCodexToolsAllowTextFallback(t *testing.T) {
 	p := newTestCodex(t, nil)
 	req := reqFor("sys", "with tool schemas")
 	req.Tools = []llm.ToolSchema{{
@@ -205,15 +205,16 @@ func TestCodexToolsRejectedBeforeSpawn(t *testing.T) {
 		Description: "approved-scan",
 		InputSchema: map[string]any{"type": "object"},
 	}}
-	_, _, _, err := p.Complete(reqCtx(""), req)
-	needErr(t, err, ErrCapabilityUnsupported, "Complete")
-	evs, serr := collectStream(p, reqCtx(""), req)
-	needErr(t, serr, ErrCapabilityUnsupported, "Stream")
-	if len(evs) != 0 {
-		t.Fatalf("stream emitted %d events", len(evs))
+	msg, stop, _, err := p.Complete(reqCtx(""), req)
+	if err != nil || stop != "stop" || msg.Text() == "" {
+		t.Fatalf("complete msg=%+v stop=%q err=%v", msg, stop, err)
 	}
-	if calls := readFakeCalls(t, p.opts); len(calls) != 0 {
-		t.Fatalf("tool rejection must not spawn: %v", calls)
+	evs, serr := collectStream(p, reqCtx(""), req)
+	if serr != nil || len(evs) == 0 {
+		t.Fatalf("stream events=%d err=%v", len(evs), serr)
+	}
+	if calls := readFakeCalls(t, p.opts); len(calls) != 2 {
+		t.Fatalf("expected complete and stream child turns: %v", calls)
 	}
 }
 
@@ -617,6 +618,14 @@ func TestCodexExecArgsShapes(t *testing.T) {
 				t.Fatalf("argv %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestCodexExecArgsDefaultUsesConfiguredModel(t *testing.T) {
+	got := codexExecArgs(false, "", "default", "", "")
+	want := []string{"exec", "--json", "--skip-git-repo-check", "-s", "read-only", "-"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("argv %q, want %q", got, want)
 	}
 }
 
