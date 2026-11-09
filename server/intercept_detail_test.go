@@ -110,9 +110,9 @@ func TestInterceptDetailHTTP(t *testing.T) {
 			t.Fatalf("%s: %d", tc.path, r.Code)
 		}
 	}
-	// The pending-approval workflow was removed: its decision route must be gone.
+	// Pending approvals are part of the authenticated operator workflow.
 	decisionPath := fmt.Sprintf("/api/intercept/pending/%d/decide", id)
-	if r := do(http.MethodPost, decisionPath, `{"decision":"denied"}`, true); r.Code != 404 {
-		t.Fatalf("pending decision route should be removed, got %d", r.Code)
+	if r := do(http.MethodPost, decisionPath, `{"decision":"denied"}`, true); r.Code != 200 {
+		t.Fatalf("pending decision route should be available, got %d: %s", r.Code, r.Body.String())
 	}
 }
