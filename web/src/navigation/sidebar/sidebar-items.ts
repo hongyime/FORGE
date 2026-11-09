@@ -77,6 +77,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "notify", title: "Notifications", url: "/system/notify", icon: BellRing },
       { id: "logs", title: "Logs", url: "/system/logs", icon: ScrollText },
       { id: "settings", title: "Settings", url: "/system/settings", icon: Settings2 },
+      { id: "operations", title: "Operations", url: "/system/operations", icon: Wrench },
     ],
   },
 ];

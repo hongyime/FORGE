@@ -119,7 +119,9 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, {
     ...init,
     headers: {
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.body && !(typeof FormData !== "undefined" && init.body instanceof FormData)
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     },
@@ -261,6 +263,42 @@ export interface CLIDiscoverResult {
 export const api = {
   // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
+
+  // ---- operations surfaces ----
+  workspaceList: (path = "") =>
+    get<import("@/lib/types").WorkspaceListing>(`/workspace/list?path=${encodeURIComponent(path)}`),
+  workspaceRead: (path: string) =>
+    get<import("@/lib/types").WorkspaceFile>(`/workspace/read?path=${encodeURIComponent(path)}`),
+  workspaceWrite: (path: string, content: string) =>
+    post<{ ok: boolean; path: string }>("/workspace/write", { path, content }),
+  workspaceMkdir: (path: string) => post<{ ok: boolean; path: string }>("/workspace/mkdir", { path }),
+  workspaceUpload: (path: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return http<{ uploaded: number }>(`/workspace/upload?path=${encodeURIComponent(path)}`, {
+      method: "POST",
+      body: form,
+    });
+  },
+  workspaceDelete: (path: string) => del<{ ok: boolean }>(`/workspace/delete?path=${encodeURIComponent(path)}`),
+  attackPaths: (task: string) =>
+    get<{
+      task_id: string;
+      tier_zero: string[];
+      paths: Array<{ nodes: string[]; cost: number }>;
+      truncated: boolean;
+    }>(`/attack-paths?task=${encodeURIComponent(task)}`),
+  scopeSentryStatus: () => get<Record<string, unknown>>("/sync/scopesentry/status"),
+  scopeSentryDatasource: (url: string, apiKey: string) =>
+    post<Record<string, unknown>>("/sync/scopesentry/datasource", { url, api_key: apiKey }),
+  scopeSentrySync: (input: {
+    dimension: "project" | "task";
+    targets: string[];
+    asset_types?: string[];
+    create_company?: boolean;
+    page_size?: number;
+  }) => post<Record<string, unknown>>("/sync/scopesentry/sync", input),
+  discoverCredentials: () => get<Record<string, unknown>>("/system/creds/discover"),
 
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean }>("/auth/status"),
