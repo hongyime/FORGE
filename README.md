@@ -19,7 +19,7 @@ The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuste
 
 ## Container operation
 
-The default Compose services restart after a host reboot or container failure unless an operator stopped them. PostgreSQL keeps its named `forge-pgdata` volume and Forge keeps its `./data` bind mount. Forge starts only after PostgreSQL is healthy, then its own health check calls the read-only `GET /api/health` endpoint, which reports unhealthy when the database cannot be reached. Both services retain at most three 10 MiB Docker log files.
+The default Compose services restart after a host reboot or container failure unless an operator stopped them. PostgreSQL keeps its named `forge-pgdata` volume and Forge keeps its `./data` bind mount. Forge starts only after PostgreSQL is healthy, then its own health check calls the read-only `GET /api/health` endpoint, which reports unhealthy when the database cannot be reached. Compose limits Forge to 3 GiB and PostgreSQL to 2 GiB (including swap). Both services retain at most three 10 MiB Docker log files.
 
 To inspect the running stack without changing it:
 

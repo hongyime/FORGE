@@ -3,6 +3,8 @@ name: forge
 services:
   postgres:
     image: postgres:16-alpine
+    mem_limit: 2g
+    memswap_limit: 2g
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-forge}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the .env file}
@@ -29,6 +31,8 @@ services:
       args:
         WITH_METASPLOIT: "1"
     image: forge:local
+    mem_limit: 3g
+    memswap_limit: 3g
     depends_on:
       postgres:
         condition: service_healthy

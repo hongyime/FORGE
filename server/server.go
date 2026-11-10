@@ -524,18 +524,39 @@ func (s *Server) restoreTaskRuntimes() {
 	if !s.isStandalone() {
 		return
 	}
-	// Restore every task that had already been admitted before shutdown. Starting
-	// only the active UI task left other non-queued tasks counted as concurrency
-	// occupants without live loops, which could permanently block the persistent
-	// FIFO. Paused loops remain idle; queued tasks are admitted below as slots allow.
-	for _, t := range m.List() {
-		lifecycle := t.lifecycleSnapshot()
-		if !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
-			if s.launchTypedGoalLadder(t) {
-				continue
-			}
-			s.engine.Run(s.ctx, t)
+	// Restore every task that had already been admitted before shutdown. Keep the
+	// persisted concurrency cap: excess tasks enter the existing FIFO instead of
+	// all starting at once after a restart.
+	tasks := m.List()
+	sort.SliceStable(tasks, func(i, j int) bool {
+		if tasks[i].CreatedAt != tasks[j].CreatedAt {
+			return tasks[i].CreatedAt < tasks[j].CreatedAt
 		}
+		left, leftErr := strconv.ParseInt(tasks[i].ID, 10, 64)
+		right, rightErr := strconv.ParseInt(tasks[j].ID, 10, 64)
+		if leftErr == nil && rightErr == nil {
+			return left < right
+		}
+		return tasks[i].ID < tasks[j].ID
+	})
+	enabled, limit := m.ConcurrencyLimit()
+	restored := 0
+	for _, t := range tasks {
+		lifecycle := t.lifecycleSnapshot()
+		if lifecycle.Queued || isTerminalStatus(lifecycle.Status) {
+			continue
+		}
+		if enabled && restored >= limit {
+			if err := m.EnqueueTask(t.ID, "resume"); err != nil {
+				log.Printf("[engine] task %s queue on restore: %v", t.ID, err)
+			}
+			continue
+		}
+		restored++
+		if s.launchTypedGoalLadder(t) {
+			continue
+		}
+		s.engine.Run(s.ctx, t)
 	}
 }
 

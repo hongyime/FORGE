@@ -111,6 +111,56 @@ func TestStandaloneRoleRestoresTaskRuntimes(t *testing.T) {
 	}
 }
 
+func TestStandaloneRestoreQueuesExcessTasks(t *testing.T) {
+	t.Setenv(testDisableEngineRestoreEnv, "")
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	defer restoreConcurrencySetting(t, m)()
+	if err := m.SetConcurrency(true, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	var tasks []*Task
+	for range 3 {
+		task, err := m.CreateTask("restore queue", "resume one task at a time", nil, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tasks = append(tasks, task)
+	}
+	t.Cleanup(func() {
+		for _, task := range tasks {
+			_, _ = m.DeleteTask(task.ID, DeleteTaskOptions{})
+		}
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, role: "standalone"}
+	defer func() {
+		for _, task := range tasks {
+			s.engine.StopTask(task.ID)
+		}
+	}()
+	s.restoreTaskRuntimes()
+
+	started, queued := 0, 0
+	for _, task := range tasks {
+		if s.engine.Started(task.ID) {
+			started++
+		}
+		if task.lifecycleSnapshot().Queued {
+			queued++
+		}
+	}
+	if started != 1 || queued != 2 {
+		t.Fatalf("started=%d queued=%d, want 1 started and 2 queued", started, queued)
+	}
+}
+
 // A control node must hand every local start to the shared queue: never claim a
 // task owner and never start planner/worker loops.
 func TestControlRoleDoesNotLaunchCreatedTask(t *testing.T) {
