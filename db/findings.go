@@ -568,14 +568,18 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 // and vuln-class filter — computed server-side so it stays exact regardless of
 // pagination.
 type FindingStats struct {
-	Total       int                 `json:"total"`
-	Pending     int                 `json:"pending"`
-	Critical    int                 `json:"critical"`
-	High        int                 `json:"high"`
-	Medium      int                 `json:"medium"`
-	Low         int                 `json:"low"`
-	VulnClasses []string            `json:"vulnclasses"`
-	Tasks       []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
+	Total        int                 `json:"total"`
+	Pending      int                 `json:"pending"`
+	Critical     int                 `json:"critical"`
+	High         int                 `json:"high"`
+	Medium       int                 `json:"medium"`
+	Low          int                 `json:"low"`
+	Complete     int                 `json:"complete"`
+	Incomplete   int                 `json:"incomplete"`
+	EvidenceOnly int                 `json:"evidence_only"`
+	ReportOnly   int                 `json:"report_only"`
+	VulnClasses  []string            `json:"vulnclasses"`
+	Tasks        []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
 }
 
 // FindingTaskOption is one entry in the 发现 page's 任务 filter: a task that has at
@@ -599,8 +603,13 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 		COUNT(*) FILTER (WHERE severity = 'critical'),
 		COUNT(*) FILTER (WHERE severity = 'high'),
 		COUNT(*) FILTER (WHERE severity = 'medium'),
-		COUNT(*) FILTER (WHERE severity = 'low')
-		FROM findings`).Scan(&st.Total, &st.Pending, &st.Critical, &st.High, &st.Medium, &st.Low)
+		COUNT(*) FILTER (WHERE severity = 'low'),
+		COUNT(*) FILTER (WHERE NULLIF(evidence, '') IS NOT NULL AND NULLIF(report, '') IS NOT NULL),
+		COUNT(*) FILTER (WHERE NULLIF(evidence, '') IS NULL OR NULLIF(report, '') IS NULL),
+		COUNT(*) FILTER (WHERE NULLIF(evidence, '') IS NOT NULL AND NULLIF(report, '') IS NULL),
+		COUNT(*) FILTER (WHERE NULLIF(evidence, '') IS NULL AND NULLIF(report, '') IS NOT NULL)
+		FROM findings`).Scan(&st.Total, &st.Pending, &st.Critical, &st.High, &st.Medium, &st.Low,
+		&st.Complete, &st.Incomplete, &st.EvidenceOnly, &st.ReportOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -657,6 +666,10 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 		st.High += cold.High
 		st.Medium += cold.Medium
 		st.Low += cold.Low
+		st.Complete += cold.Complete
+		st.Incomplete += cold.Incomplete
+		st.EvidenceOnly += cold.EvidenceOnly
+		st.ReportOnly += cold.ReportOnly
 		for _, vulnclass := range cold.VulnClasses {
 			if vulnclass != "" {
 				vulnclasses[vulnclass] = true

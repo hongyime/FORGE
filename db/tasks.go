@@ -476,14 +476,24 @@ func (d *DB) SetQueued(id int64, queued bool) error {
 // SetStatus updates a task's lifecycle status. Entering a terminal state
 // (done/failed/timeout) stamps completed_at once (COALESCE keeps the first stamp
 // stable); moving back to a non-terminal state clears it, so a re-run has no stale
-// finish time.
+// finish time. It also synchronizes the linked exploration's status.
 func (d *DB) SetStatus(id int64, status string) error {
 	_, err := d.Exec(`
-UPDATE tasks
-   SET status = $1,
-       completed_at = CASE WHEN $1 IN ('done','failed','timeout') THEN COALESCE(completed_at, now()) ELSE NULL END,
-       owner = CASE WHEN $1 IN ('done','failed','timeout') THEN NULL ELSE owner END
- WHERE id = $2`, status, id)
+WITH upd AS (
+	UPDATE tasks
+	   SET status = $1,
+	       completed_at = CASE WHEN $1 IN ('done','failed','timeout') THEN COALESCE(completed_at, now()) ELSE NULL END,
+	       owner = CASE WHEN $1 IN ('done','failed','timeout') THEN NULL ELSE owner END
+	 WHERE id = $2
+	 RETURNING exploration_id
+)
+UPDATE explorations
+   SET status = CASE
+       WHEN $1 = 'done' THEN 'achieved'
+       WHEN $1 IN ('failed', 'timeout') THEN 'failed'
+       ELSE 'open'
+   END
+ WHERE id IN (SELECT exploration_id FROM upd)`, status, id)
 	return err
 }
 
@@ -491,18 +501,31 @@ UPDATE tasks
 // terminal, so a completed↔timeout race resolves to the first writer (won=true).
 // Returns won=false (no error) when another terminal status already stuck — the
 // caller then leaves it alone. Non-terminal transitions / re-run still use SetStatus.
+// It also synchronizes the linked exploration's status atomically.
 func (d *DB) SetTerminalStatusGuarded(id int64, status string) (won bool, err error) {
-	res, err := d.Exec(`
-UPDATE tasks
-   SET status = $1,
-       completed_at = COALESCE(completed_at, now()),
-       owner = NULL
- WHERE id = $2 AND status NOT IN ('done','failed','timeout')`, status, id)
+	var count int64
+	err = d.QueryRow(`
+WITH upd AS (
+	UPDATE tasks
+	   SET status = $1,
+	       completed_at = COALESCE(completed_at, now()),
+	       owner = NULL
+	 WHERE id = $2 AND status NOT IN ('done','failed','timeout')
+	 RETURNING exploration_id
+), sync_exp AS (
+	UPDATE explorations
+	   SET status = CASE
+	       WHEN $1 = 'done' THEN 'achieved'
+	       WHEN $1 IN ('failed', 'timeout') THEN 'failed'
+	       ELSE 'open'
+	   END
+	 WHERE id IN (SELECT exploration_id FROM upd)
+)
+SELECT count(*) FROM upd`, status, id).Scan(&count)
 	if err != nil {
 		return false, err
 	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
+	return count > 0, nil
 }
 
 // StampFirstRun records a task's first-real-run moment and computes its absolute
