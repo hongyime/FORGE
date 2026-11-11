@@ -70,22 +70,23 @@ services:
       - ./skills:/app/skills
       # The target feed is both the campaign input and the durable record of discovered targets.
       - ./feed:/app/feed
+      # Deployment-owned source registry. Profiles may select only one of these
+      # opaque IDs; the manifest and every credential bind are read-only.
+      - ./config/cli-credential-sources.json:/app/config/cli-credential-sources.json:ro
       # Explicit provider runtimes and credential files only. FORGE never
       # writes or copies a provider credential store; each source is read-only.
       # The Node runtime contains the installed Codex, Claude, and Copilot CLIs.
       - ${HOME:-/home/bryan}/.local/share/fnm/node-versions/v26.11.1/installation:/home/bryan/.local/share/fnm/node-versions/v26.11.1/installation:ro
       - ${HOME:-/home/bryan}/.local/bin/codex:/home/bryan/.local/bin/codex:ro
-      - ${HOME:-/home/bryan}/.codex/auth.json:/home/bryan/.codex/auth.json:ro
-      - ${HOME:-/home/bryan}/.claude.json:/home/bryan/.claude.json:ro
-      - ${HOME:-/home/bryan}/.config/gh/hosts.yml:/home/bryan/.config/gh/hosts.yml:ro
+      - ${HOME:-/home/bryan}/.codex/auth.json:/run/forge-cli/codex/auth.json:ro
+      - ${HOME:-/home/bryan}/.claude.json:/run/forge-cli/claude/.claude.json:ro
+      - ${HOME:-/home/bryan}/.config/gh/hosts.yml:/run/forge-cli/copilot/gh/hosts.yml:ro
       - ${HOME:-/home/bryan}/.opencode/bin/opencode:/home/bryan/.local/bin/opencode:ro
-      - ${HOME:-/home/bryan}/.local/share/opencode/auth.json:/home/bryan/.local/share/opencode/auth.json:ro
+      - ${HOME:-/home/bryan}/.local/share/opencode/auth.json:/run/forge-cli/opencode/opencode/auth.json:ro
       - ${HOME:-/home/bryan}/.local/bin/agy:/home/bryan/.local/bin/agy:ro
-      - ${HOME:-/home/bryan}/.gemini/antigravity-cli/settings.json:/home/bryan/.gemini/antigravity-cli/settings.json:ro
+      - ${HOME:-/home/bryan}/.gemini/antigravity-cli/settings.json:/run/forge-cli/agy/.gemini/antigravity-cli/settings.json:ro
       - ${HOME:-/home/bryan}/.local/bin/kiro-cli:/home/bryan/.local/bin/kiro-cli:ro
-      - ${HOME:-/home/bryan}/.kiro/settings/cli.json:/home/bryan/.kiro/settings/cli.json:ro
-    tmpfs:
-      - /home/bryan/.codex
+      - ${HOME:-/home/bryan}/.kiro/settings/cli.json:/run/forge-cli/kiro/.kiro/settings/cli.json:ro
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:

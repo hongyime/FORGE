@@ -1950,6 +1950,17 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		p.APIKey = ""
 		p.APIKeyHint = ""
+		if p.CredentialSourceRef != "" && p.CredentialSourceRef != "unbound" {
+			manifest, err := cli.LoadCredentialManifest("")
+			if err != nil {
+				writeErr(w, 400, "credential source manifest is unavailable")
+				return
+			}
+			if _, _, err := manifest.ResolveCredentialSource(p.CredentialSourceRef, p.CLIAdapter); err != nil {
+				writeErr(w, 400, "credential source is not an available read-only mount")
+				return
+			}
+		}
 	}
 	id, err := pg.SaveProfile(&p)
 	if err != nil {
@@ -2015,6 +2026,93 @@ func (s *Server) pgCliProbe(w http.ResponseWriter, r *http.Request) {
 		"adapter":   res.Adapter,
 		"hint":      res.Hint,
 	})
+}
+
+// pgCLICredentialAction keeps CLI credential operations narrow and auditable.
+// Login itself remains outside FORGE: Docker mounts are deployment-managed.
+func (s *Server) pgCLICredentialAction(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeErr(w, 400, "invalid profile id")
+		return
+	}
+	p, err := pg.ProfileByID(id)
+	if err != nil || p == nil || p.Kind != "cli" {
+		writeErr(w, 404, "CLI profile not found")
+		return
+	}
+	action := r.PathValue("action")
+	switch action {
+	case "refresh":
+		// Refresh is intentionally non-spending: report the persisted profile
+		// state and the operator command; use verify for a bounded real turn.
+		writeJSON(w, 200, map[string]any{"state": p.CredentialVerificationState, "verified_at": p.CredentialVerifiedAt, "login_command": cliLoginInstruction(p.CLIAdapter)})
+	case "verify":
+		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
+		defer cancel()
+		_, _, verifyErr := agent.TestConnection(ctx, s.profileConfig(p))
+		if verifyErr == nil {
+			err = pg.UpdateLLMCredentialVerification(id, "ready", "")
+		} else {
+			state, class := credentialFailureMetadata(verifyErr.Error())
+			if state == "" {
+				state = "unverified"
+			}
+			err = pg.UpdateLLMCredentialVerification(id, state, class)
+		}
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		s.invalidateProfileAgents()
+		if verifyErr != nil {
+			writeErr(w, 400, "CLI verification failed")
+			return
+		}
+		writeJSON(w, 200, map[string]any{"state": "ready"})
+	case "allow-unverified":
+		var body struct {
+			Allow bool `json:"allow"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		if err := pg.SetLLMAllowUnverifiedDispatch(id, body.Allow); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		s.invalidateProfileAgents()
+		writeJSON(w, 200, map[string]any{"allow_unverified_dispatch": body.Allow})
+	case "revoke":
+		if err := pg.RevokeLLMCredential(id); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		s.invalidateProfileAgents()
+		writeJSON(w, 200, map[string]any{"state": "unbound", "redeploy_required": true})
+	default:
+		writeErr(w, 404, "unknown credential action")
+	}
+}
+
+func cliLoginInstruction(adapter string) string {
+	switch adapter {
+	case "copilot":
+		return "gh auth login"
+	case "opencode":
+		return "opencode auth login"
+	case "kiro-cli":
+		return "kiro-cli login"
+	case "codex":
+		return "codex login"
+	default:
+		return adapter + " login"
+	}
 }
 
 // pgGetLLMRetryPolicy returns the global retry policy (attempt count + interval for each of the five layers).

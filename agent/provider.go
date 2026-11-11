@@ -328,16 +328,21 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", cli.ErrCLINotReady, err)
 		}
-		if row, ok := cliReadinessCheck(opts); !ok {
-			hint := row.Remediation
-			if hint == "" {
-				hint = "install the CLI or configure its credentials"
+		// Persisted profiles are admitted by the server's profile-bound source
+		// and verification gate. Direct package callers retain the legacy cheap
+		// readiness check for safety and testability.
+		if c.ProfileID == 0 {
+			if row, ok := cliReadinessCheck(opts); !ok {
+				hint := row.Remediation
+				if hint == "" {
+					hint = "install the CLI or configure its credentials"
+				}
+				name := strings.TrimSpace(opts.Adapter)
+				if name == "" {
+					name = cli.AdapterCodex
+				}
+				return nil, fmt.Errorf("%w: %s is not dispatch-ready; %s", cli.ErrCLINotReady, name, hint)
 			}
-			name := strings.TrimSpace(opts.Adapter)
-			if name == "" {
-				name = cli.AdapterCodex
-			}
-			return nil, fmt.Errorf("%w: %s is not dispatch-ready; %s", cli.ErrCLINotReady, name, hint)
 		}
 		if opts.Adapter == "" || opts.Adapter == cli.AdapterCodex {
 			return cli.New(opts)
@@ -593,24 +598,32 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	return lat, reply, nil
 }
 
-// testCLIConnection maps the three-state CLI probe onto the test-connection
-// contract. Failure states surface the probe's own hint text (FORGE wording,
-// never raw CLI output); success reports the normalized version line.
+// testCLIConnection is the explicit, bounded spending verification path. It
+// does not retain the prompt or child output; background discovery uses Probe
+// instead and never reaches this function.
 func testCLIConnection(ctx context.Context, c Config) (time.Duration, string, error) {
 	start := time.Now()
 	opts, err := c.cliOptions()
 	if err != nil {
 		return 0, "", err
 	}
-	probe := cli.Probe(ctx, opts)
-	lat := time.Since(start)
-	log.Printf("[llm-test] %s / %s - probe present=%v supported=%v ready=%v version=%q",
-		c.Provider(), c.Model, probe.Present, probe.Supported, probe.Ready, probe.Version)
-	if !probe.Present || !probe.Supported || !probe.Ready {
-		if probe.Hint == "" {
-			return lat, "", fmt.Errorf("cli probe failed (no hint)")
-		}
-		return lat, "", fmt.Errorf("%s", probe.Hint)
+	var prov llm.Provider
+	if opts.Adapter == "" || opts.Adapter == cli.AdapterCodex {
+		prov, err = cli.New(opts)
+	} else {
+		prov, err = cli.NewText(opts)
 	}
-	return lat, fmt.Sprintf("%s ready (adapter %s)", probe.Version, probe.Adapter), nil
+	if err != nil {
+		return time.Since(start), "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	msg, _, _, err := prov.Complete(ctx, llm.CompletionRequest{Messages: []llm.Message{llm.UserText("Reply with OK.")}})
+	if err != nil {
+		return time.Since(start), "", err
+	}
+	if strings.TrimSpace(msg.Text()) == "" {
+		return time.Since(start), "", cli.ErrEmptyResponse
+	}
+	return time.Since(start), "CLI verification succeeded", nil
 }

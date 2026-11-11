@@ -1114,13 +1114,15 @@ export interface LLMProfile {
   api_key_hint?: string;
   // 提供方类别："cli"=本地 CLI 适配器（HTTP 凭证绝不入库）；空/"http"=HTTP 端点。
   kind?: string;
-  // 仅 kind==="cli" 有意义：当前 "codex"；exe 路径与 CODEX_HOME 由运行环境决定。
+  // CLI profiles select a deployment-managed credential source by opaque ID;
+  // no home/config path or token crosses this API.
   cli_adapter?: string;
   cli_exe_path?: string;
-  cli_home?: string;
   credential_source?: "api_key" | "cli_login";
+  credential_source_ref?: string;
+  allow_unverified_dispatch?: boolean;
   credential_account_hint?: string;
-  credential_verification_state?: "unverified" | "ready" | "failed";
+  credential_verification_state?: "unverified" | "ready" | "failed" | "unbound";
   credential_verified_at?: string;
   credential_last_error?: string;
   rate_per_second: number;

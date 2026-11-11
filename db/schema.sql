@@ -493,6 +493,12 @@ ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_account_hint TEXT N
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_verification_state TEXT NOT NULL DEFAULT 'unverified';
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_verified_at TIMESTAMPTZ;
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_last_error TEXT NOT NULL DEFAULT '';
+-- Opaque deployment manifest ID and explicit operator acknowledgement. The
+-- previous cli_home field is scrubbed below; no host path is part of a profile.
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_source_ref TEXT NOT NULL DEFAULT '';
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS allow_unverified_dispatch BOOLEAN NOT NULL DEFAULT false;
+UPDATE llm_profiles SET credential_source_ref='unbound', cli_home=''
+WHERE kind='cli' AND credential_source_ref='';
 UPDATE llm_profiles
 SET credential_source = CASE WHEN kind = 'cli' THEN 'cli_login' ELSE 'api_key' END
 WHERE credential_source = '';
@@ -501,7 +507,9 @@ ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_source_check
     CHECK (credential_source IN ('api_key','cli_login'));
 ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_credential_verification_check;
 ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_verification_check
-    CHECK (credential_verification_state IN ('unverified','ready','failed'));
+    CHECK (credential_verification_state IN ('unverified','ready','failed','unbound'));
+UPDATE llm_profiles SET credential_verification_state='unbound'
+WHERE kind='cli' AND credential_source_ref='unbound';
 
 -- Canonical profile fingerprint. Deliberately NOT unique: this file runs before
 -- the merge, and an old database may already hold duplicate rows, which a unique

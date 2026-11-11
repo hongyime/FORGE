@@ -77,13 +77,14 @@ type LLMProfile struct {
 	// CLIExePath optionally overrides the CLI executable the adapter spawns
 	// (design §8 editor field, cli-adapter-codex-design.md). Empty = LookPath("codex").
 	CLIExePath string `json:"cli_exe_path"`
-	// CLIHome optionally pins CODEX_HOME for the CLI child environment. Empty =
-	// host default location; either way the child env is allowlist-built and
-	// never inherits credential-ish host vars (audit §9).
-	CLIHome string `json:"cli_home"`
+	// CLIHome is retained only to scrub historical rows; profiles no longer
+	// serialize or use a user-supplied credentials path.
+	CLIHome string `json:"-"`
 	// Credential metadata is non-secret: CLI tokens remain owned by the CLI and
 	// are never read or stored by FORGE.
 	CredentialSource            string     `json:"credential_source"`
+	CredentialSourceRef         string     `json:"credential_source_ref,omitempty"`
+	AllowUnverifiedDispatch     bool       `json:"allow_unverified_dispatch"`
 	CredentialAccountHint       string     `json:"credential_account_hint,omitempty"`
 	CredentialVerificationState string     `json:"credential_verification_state"`
 	CredentialVerifiedAt        *time.Time `json:"credential_verified_at,omitempty"`
@@ -107,8 +108,8 @@ type RetryOverride struct {
 // profileCols is the read column list (hint variant, no api key) shared by the
 // list query; profileColsKey is the same with api_key for the single-row loads.
 const profileRetryCols = `COALESCE(retry_connect_attempts,0),COALESCE(retry_connect_interval_ms,0),COALESCE(retry_empty_attempts,0),COALESCE(retry_empty_interval_ms,0),COALESCE(retry_stream_attempts,0),COALESCE(retry_stream_interval_ms,0)`
-const profileCols = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key_hint,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
-const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
+const profileCols = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key_hint,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_source_ref,''),COALESCE(allow_unverified_dispatch,false),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
+const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_source_ref,''),COALESCE(allow_unverified_dispatch,false),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
 
 // scanProfile reads one row in the profileCols / profileColsKey column order. The
 // 7th column lands in APIKeyHint or APIKey depending on which list the caller used.
@@ -126,7 +127,7 @@ func scanProfile(sc interface{ Scan(...any) error }, into *string, p *LLMProfile
 		&p.Retry.Empty.Attempts, &p.Retry.Empty.IntervalMS,
 		&p.Retry.Stream.Attempts, &p.Retry.Stream.IntervalMS,
 		&p.Kind, &p.CLIAdapter, &p.CLIExePath, &p.CLIHome,
-		&p.CredentialSource, &p.CredentialAccountHint, &p.CredentialVerificationState,
+		&p.CredentialSource, &p.CredentialSourceRef, &p.AllowUnverifiedDispatch, &p.CredentialAccountHint, &p.CredentialVerificationState,
 		&p.CredentialVerifiedAt, &p.CredentialLastError)
 }
 
@@ -180,7 +181,10 @@ WHERE id = COALESCE((SELECT merged_into FROM llm_profiles WHERE id=$1), $1)`, id
 func (d *DB) PoolProfiles() ([]*LLMProfile, error) {
 	rows, err := d.Query(`SELECT ` + profileColsKey + ` FROM llm_profiles
 WHERE ((COALESCE(api_key,'') <> '' AND COALESCE(kind,'http') <> 'cli')
-       OR COALESCE(kind,'http') = 'cli')
+       OR (COALESCE(kind,'http') = 'cli'
+           AND COALESCE(credential_verification_state,'unverified') NOT IN ('failed','unbound')
+           AND (COALESCE(credential_verification_state,'unverified') = 'ready'
+                OR COALESCE(allow_unverified_dispatch,false))))
   AND (is_default OR NOT pool_exclude)
   AND merged_into IS NULL
 ORDER BY is_default DESC, priority DESC, id ASC`)
@@ -267,6 +271,8 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		p.CLIAdapter = ""
 		p.CLIExePath = ""
 		p.CLIHome = ""
+		p.CredentialSourceRef = ""
+		p.AllowUnverifiedDispatch = false
 	case "cli":
 		if p.CLIAdapter == "" {
 			p.CLIAdapter = "codex" // 缺省适配器,旧客户端行为不变
@@ -279,6 +285,10 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		// 补合法占位,CLI 行的运行时语义全部由 kind 决定,format 仅作存储约束。
 		p.APIKey = ""
 		p.APIKeyHint = ""
+		p.CLIHome = ""
+		if strings.TrimSpace(p.CredentialSourceRef) == "" {
+			p.CredentialSourceRef = "unbound"
+		}
 		if p.Format == "" {
 			p.Format = "anthropic"
 		}
@@ -307,27 +317,27 @@ ORDER BY id LIMIT 1`, fingerprint, p.ID).Scan(&dupID, &dupName); err {
 	r := p.Retry.Clamped()
 	if p.ID == 0 {
 		var id int64
-		err := d.QueryRow(`INSERT INTO llm_profiles(name,format,base_url,proxy,model,api_key,api_key_hint,rate_per_second,rate_per_minute,context_window_k,reasoning_effort,priority,pool_exclude,thinking_type,streaming,max_tokens,max_tokens_field,session_header_key,kind,cli_adapter,cli_exe_path,cli_home,retry_connect_attempts,retry_connect_interval_ms,retry_empty_attempts,retry_empty_interval_ms,retry_stream_attempts,retry_stream_interval_ms,fingerprint,credential_source,credential_account_hint,credential_verification_state,credential_verified_at,credential_last_error)
-VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34) RETURNING id`,
+		err := d.QueryRow(`INSERT INTO llm_profiles(name,format,base_url,proxy,model,api_key,api_key_hint,rate_per_second,rate_per_minute,context_window_k,reasoning_effort,priority,pool_exclude,thinking_type,streaming,max_tokens,max_tokens_field,session_header_key,kind,cli_adapter,cli_exe_path,cli_home,retry_connect_attempts,retry_connect_interval_ms,retry_empty_attempts,retry_empty_interval_ms,retry_stream_attempts,retry_stream_interval_ms,fingerprint,credential_source,credential_account_hint,credential_verification_state,credential_verified_at,credential_last_error,credential_source_ref,allow_unverified_dispatch)
+VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36) RETURNING id`,
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.APIKey, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
-			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError).Scan(&id)
+			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch).Scan(&id)
 		return id, err
 	}
 	// CLI 行不许走这个「空 key 保留旧值」分支:该 UPDATE 不含 api_key 列,会让
 	// HTTP→CLI 翻转遗留库内凭证(审计 §9)。CLI 更新恒走下方带 key 的 UPDATE,
 	// 以归一为空的 api_key/hint 覆写旧行。
 	if p.APIKey == "" && p.Kind != "cli" {
-		_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,rate_per_second=$6,rate_per_minute=$7,context_window_k=$8,reasoning_effort=$9,priority=$10,pool_exclude=$11,thinking_type=$12,streaming=$13,max_tokens=$14,max_tokens_field=$15,session_header_key=$16,kind=$17,cli_adapter=$18,cli_exe_path=$19,cli_home=$20,retry_connect_attempts=$21,retry_connect_interval_ms=$22,retry_empty_attempts=$23,retry_empty_interval_ms=$24,retry_stream_attempts=$25,retry_stream_interval_ms=$26,fingerprint=$27,credential_source=$28,credential_account_hint=$29,credential_verification_state=$30,credential_verified_at=$31,credential_last_error=$32 WHERE id=$33`,
+		_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,rate_per_second=$6,rate_per_minute=$7,context_window_k=$8,reasoning_effort=$9,priority=$10,pool_exclude=$11,thinking_type=$12,streaming=$13,max_tokens=$14,max_tokens_field=$15,session_header_key=$16,kind=$17,cli_adapter=$18,cli_exe_path=$19,cli_home=$20,retry_connect_attempts=$21,retry_connect_interval_ms=$22,retry_empty_attempts=$23,retry_empty_interval_ms=$24,retry_stream_attempts=$25,retry_stream_interval_ms=$26,fingerprint=$27,credential_source=$28,credential_account_hint=$29,credential_verification_state=$30,credential_verified_at=$31,credential_last_error=$32,credential_source_ref=$33,allow_unverified_dispatch=$34 WHERE id=$35`,
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
-			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.ID)
+			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch, p.ID)
 		return p.ID, err
 	}
-	_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,api_key=$6,api_key_hint=$7,rate_per_second=$8,rate_per_minute=$9,context_window_k=$10,reasoning_effort=$11,priority=$12,pool_exclude=$13,thinking_type=$14,streaming=$15,max_tokens=$16,max_tokens_field=$17,session_header_key=$18,kind=$19,cli_adapter=$20,cli_exe_path=$21,cli_home=$22,retry_connect_attempts=$23,retry_connect_interval_ms=$24,retry_empty_attempts=$25,retry_empty_interval_ms=$26,retry_stream_attempts=$27,retry_stream_interval_ms=$28,fingerprint=$29,credential_source=$30,credential_account_hint=$31,credential_verification_state=$32,credential_verified_at=$33,credential_last_error=$34 WHERE id=$35`,
+	_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,api_key=$6,api_key_hint=$7,rate_per_second=$8,rate_per_minute=$9,context_window_k=$10,reasoning_effort=$11,priority=$12,pool_exclude=$13,thinking_type=$14,streaming=$15,max_tokens=$16,max_tokens_field=$17,session_header_key=$18,kind=$19,cli_adapter=$20,cli_exe_path=$21,cli_home=$22,retry_connect_attempts=$23,retry_connect_interval_ms=$24,retry_empty_attempts=$25,retry_empty_interval_ms=$26,retry_stream_attempts=$27,retry_stream_interval_ms=$28,fingerprint=$29,credential_source=$30,credential_account_hint=$31,credential_verification_state=$32,credential_verified_at=$33,credential_last_error=$34,credential_source_ref=$35,allow_unverified_dispatch=$36 WHERE id=$37`,
 		p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.APIKey, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 		r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
-		p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.ID)
+		p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch, p.ID)
 	return p.ID, err
 }
 
@@ -341,8 +351,9 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 		if err != nil {
 			return err
 		}
-		if existing != nil && existing.Kind == p.Kind && existing.CredentialSource == source {
+		if existing != nil && existing.Kind == p.Kind && existing.CredentialSource == source && existing.CredentialSourceRef == p.CredentialSourceRef {
 			p.CredentialSource = existing.CredentialSource
+			p.AllowUnverifiedDispatch = existing.AllowUnverifiedDispatch
 			p.CredentialAccountHint = existing.CredentialAccountHint
 			p.CredentialVerificationState = existing.CredentialVerificationState
 			p.CredentialVerifiedAt = existing.CredentialVerifiedAt
@@ -353,6 +364,9 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 	p.CredentialSource = source
 	p.CredentialAccountHint = ""
 	p.CredentialVerificationState = "unverified"
+	if p.Kind == "cli" && p.CredentialSourceRef == "unbound" {
+		p.CredentialVerificationState = "unbound"
+	}
 	p.CredentialVerifiedAt = nil
 	p.CredentialLastError = ""
 	return nil
@@ -364,7 +378,7 @@ func (d *DB) UpdateLLMCredentialVerification(profileID int64, state, errorClass 
 	if profileID <= 0 {
 		return errors.New("profile id is required")
 	}
-	if state != "" && state != "ready" && state != "failed" {
+	if state != "" && state != "ready" && state != "failed" && state != "unbound" {
 		return fmt.Errorf("invalid credential verification state %q", state)
 	}
 	if errorClass != "" {
@@ -380,6 +394,37 @@ credential_verified_at=CASE WHEN $2='ready' THEN now() ELSE credential_verified_
 credential_last_error=$3
 WHERE id=$1 AND kind='cli'`, profileID, state, errorClass)
 	return err
+}
+
+// SetLLMAllowUnverifiedDispatch stores the explicit warning acknowledgement.
+// It is deliberately separate from profile save, so an edit cannot silently
+// authorize an unverified credential source.
+func (d *DB) SetLLMAllowUnverifiedDispatch(profileID int64, allow bool) error {
+	_, err := d.Exec(`UPDATE llm_profiles SET allow_unverified_dispatch=$2
+WHERE id=$1 AND kind='cli'`, profileID, allow)
+	return err
+}
+
+// RevokeLLMCredential immediately removes a source from routing. Static Docker
+// mounts are deployment-owned, so the caller must still redeploy to remove it.
+func (d *DB) RevokeLLMCredential(profileID int64) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`UPDATE llm_profiles SET credential_source_ref='unbound',
+allow_unverified_dispatch=false, credential_account_hint='', credential_verification_state='unbound',
+credential_verified_at=NULL, credential_last_error='' WHERE id=$1 AND kind='cli'`, profileID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM llm_cli_threads WHERE profile_id=$1`, profileID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM llm_health WHERE profile_id=$1`, profileID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // MergeDuplicateProfiles folds unmerged profiles that share a fingerprint into

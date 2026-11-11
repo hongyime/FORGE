@@ -610,12 +610,12 @@ func (s *Server) profileConfig(p *db.LLMProfile) agent.Config {
 	var cfg agent.Config
 	if p.Kind == "cli" {
 		cfg = agent.Config{
-			Kind:       "cli",
-			Model:      p.Model,
-			CLIAdapter: p.CLIAdapter,
-			CLIExePath: p.CLIExePath,
-			CLIHome:    p.CLIHome,
-			ProfileID:  p.ID,
+			Kind:                "cli",
+			Model:               p.Model,
+			CLIAdapter:          p.CLIAdapter,
+			CLIExePath:          p.CLIExePath,
+			CredentialSourceRef: p.CredentialSourceRef,
+			ProfileID:           p.ID,
 			// 会话线程锚点存 PG(*db.DB 实现 cli.ThreadStore)。此刻 s.m.pg 已被
 			// 上游 ActiveProfile/ProfileByID 调用证实非 nil;HTTP 档案不携带这两项,
 			// 保持 applyLLM 的相等短路为历史语义。
@@ -644,7 +644,14 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	cfg := s.profileConfig(p)
 	// 空 key 闸门只属 HTTP 档案:CLI 档案的凭证由本机 CLI 账户持有,存储内
 	// api_key 恒空 —— 空 key 对 CLI 不是「未配置」信号。
-	if p.Kind != "cli" && cfg.APIKey == "" {
+	if p.Kind == "cli" {
+		// Failed and unbound credentials never route. An unverified source is
+		// an operator-visible warning state, not implicit permission to spend.
+		if p.CredentialVerificationState == "failed" || p.CredentialVerificationState == "unbound" ||
+			(p.CredentialVerificationState != "ready" && !p.AllowUnverifiedDispatch) {
+			return cfg, false
+		}
+	} else if cfg.APIKey == "" {
 		return cfg, false
 	}
 	s.cfgMu.Lock()
@@ -881,11 +888,6 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 	}
 	// Wrap with recorder, tagged with this profile's name.
 	if p, _ := s.m.pg.ProfileByID(id); p != nil {
-		if p.Kind == "cli" {
-			if err := s.m.pg.UpdateLLMCredentialVerification(id, "ready", ""); err != nil {
-				log.Printf("[llm] record CLI credential readiness for profile %d: %v", id, err)
-			}
-		}
 		prov = llmrec.Wrap(prov, s.m.PG(), cfg.Model, p.Name, cfg.ThinkingType, cfg.ReasoningEffort, s.m.LLMRecordEnabled)
 		prov = bindSideProvider(prov, cfg, id, p.Name)
 	}
@@ -1067,6 +1069,7 @@ func (s *Server) Handler() http.Handler {
 	// CLI 档案(工作包 C):就绪探测(installed→supported→ready)独立于 HTTP 测试
 	// 端点 —— cli 配置绝不借道 HTTP 完成调用测试(设计 §8)。
 	mux.HandleFunc("POST /api/llm/cli-probe", s.pgCliProbe)
+	mux.HandleFunc("POST /api/llm/profiles/{id}/credential/{action}", s.pgCLICredentialAction)
 	// Host-wide installed-CLI discovery: default deep=0 never spends a model
 	// turn; deep=1 opts into readiness probing.
 	mux.HandleFunc("GET /api/system/campaign/telemetry", s.campaignTelemetryEndpoint)

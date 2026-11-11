@@ -85,16 +85,23 @@ CLIs installed via npm resolve their shim directly through argv, without shell i
 
 The compose service exposes the authenticated host stores for Codex, Claude,
 Copilot, OpenCode, Antigravity (`agy`), and Kiro as individual read-only files,
-along with only their required executable/runtime paths. Gemini and Pi are
-included in the image but do not receive credentials until the operator signs
-in on the host. After both credential files exist, enable their exact mounts:
+along with only their required executable/runtime paths. `config/cli-credential-sources.json`
+is the deployment-owned registry: profiles select its opaque source ID, never a
+home directory, host path, environment variable, or token. A source must match
+the adapter and be mounted read-only or FORGE fails it closed. Gemini and Pi
+are included in the image but do not receive credentials until the operator
+signs in on the host. After both credential files exist, enable their exact mounts:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.optional-cli-auth.yml up -d --build forge
 ```
 
 Never replace these entries with a broad home, `.config`, or provider-directory
-mount. FORGE never stores CLI tokens in its database.
+mount. FORGE never stores CLI tokens or credential paths in its database. A CLI
+profile is routable only after an explicit verification turn, unless the operator
+sets its warning acknowledgement; failed and unbound profiles never route.
+Revoking a source/profile immediately removes it from FORGE routing, but a
+Compose redeploy is still required to remove the static mount.
 
 Credential discovery is **off by default**. `credentials_discovery_enabled` is the master switch, and opening the browser password store additionally requires the separate `credentials_browser_consent`; both must be explicitly enabled in `config.json`:
 

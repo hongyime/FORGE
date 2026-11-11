@@ -4,5 +4,5 @@
 services:
   forge:
     volumes:
-      - ${HOME:-/home/bryan}/.gemini/oauth_creds.json:/home/bryan/.gemini/oauth_creds.json:ro
-      - ${HOME:-/home/bryan}/.pi/agent:/home/bryan/.pi/agent:ro
+      - ${HOME:-/home/bryan}/.gemini/oauth_creds.json:/run/forge-cli/gemini/.gemini/oauth_creds.json:ro
+      - ${HOME:-/home/bryan}/.pi/agent:/run/forge-cli/pi/.pi/agent:ro

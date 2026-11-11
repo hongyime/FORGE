@@ -101,8 +101,20 @@ func credentialEnv(adapter, path string) ([]string, bool) {
 	switch adapter {
 	case "codex":
 		return []string{"CODEX_HOME=" + dir}, filepath.Base(path) == "auth.json"
-	case "claude", "agy", "gemini", "pi", "kiro-cli":
-		return []string{"HOME=" + dir}, true
+	case "claude":
+		return []string{"HOME=" + dir}, filepath.Base(path) == ".claude.json"
+	case "agy":
+		root, ok := sourceHomeRoot(path, "/.gemini/antigravity-cli/")
+		return []string{"HOME=" + root}, ok && filepath.Base(path) == "settings.json"
+	case "gemini":
+		root, ok := sourceHomeRoot(path, "/.gemini/")
+		return []string{"HOME=" + root}, ok && filepath.Base(path) == "oauth_creds.json"
+	case "pi":
+		root, ok := sourceHomeRoot(path, "/.pi/")
+		return []string{"HOME=" + root}, ok && filepath.Base(path) == "agent"
+	case "kiro-cli":
+		root, ok := sourceHomeRoot(path, "/.kiro/")
+		return []string{"HOME=" + root}, ok && filepath.Base(path) == "cli.json"
 	case "opencode":
 		return []string{"XDG_DATA_HOME=" + filepath.Dir(dir)}, filepath.Base(path) == "auth.json"
 	case "copilot":
@@ -110,4 +122,11 @@ func credentialEnv(adapter, path string) ([]string, bool) {
 	default:
 		return nil, false
 	}
+}
+
+func sourceHomeRoot(path, marker string) (string, bool) {
+	if i := strings.Index(path, marker); i > 0 {
+		return path[:i], true
+	}
+	return "", false
 }

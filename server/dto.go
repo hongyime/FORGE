@@ -596,11 +596,13 @@ type LLMProfileDTO struct {
 	// 提供方类别(工作包 C 的显式分类)："cli"=本地 CLI 适配器(HTTP 凭证绝不入库,
 	// 运行时经本机 codex 子进程执行);""/"http"=历史 HTTP 兼容档案。
 	Kind string `json:"kind"`
-	// 仅 kind=cli 档案携带:适配器 id、可执行文件覆盖路径、CODEX_HOME 覆盖(HTTP 档案恒空)。
+	// CLI profiles contain an adapter, executable override and opaque mounted
+	// credential-source ID; no credential path is returned to the browser.
 	CLIAdapter                  string     `json:"cli_adapter,omitempty"`
 	CLIExePath                  string     `json:"cli_exe_path,omitempty"`
-	CLIHome                     string     `json:"cli_home,omitempty"`
 	CredentialSource            string     `json:"credential_source"`
+	CredentialSourceRef         string     `json:"credential_source_ref,omitempty"`
+	AllowUnverifiedDispatch     bool       `json:"allow_unverified_dispatch"`
 	CredentialAccountHint       string     `json:"credential_account_hint,omitempty"`
 	CredentialVerificationState string     `json:"credential_verification_state"`
 	CredentialVerifiedAt        *time.Time `json:"credential_verified_at,omitempty"`
@@ -643,8 +645,9 @@ func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
 		Kind:                        p.Kind,
 		CLIAdapter:                  p.CLIAdapter,
 		CLIExePath:                  p.CLIExePath,
-		CLIHome:                     p.CLIHome,
 		CredentialSource:            p.CredentialSource,
+		CredentialSourceRef:         p.CredentialSourceRef,
+		AllowUnverifiedDispatch:     p.AllowUnverifiedDispatch,
 		CredentialAccountHint:       p.CredentialAccountHint,
 		CredentialVerificationState: p.CredentialVerificationState,
 		CredentialVerifiedAt:        p.CredentialVerifiedAt,
