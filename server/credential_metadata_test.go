@@ -1,0 +1,21 @@
+package server
+
+import "testing"
+
+func TestCredentialFailureMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		message string
+		state   string
+		class   string
+	}{
+		{"cli: authentication failed (CLI not logged in)", "failed", "auth"},
+		{"openai: status 402: insufficient balance", "failed", "quota"},
+		{"cli: adapter incompatible with installed CLI", "failed", "adapter_incompatible"},
+		{"cli: process failure: signal killed", "", "host_resource"},
+	} {
+		state, class := credentialFailureMetadata(tc.message)
+		if state != tc.state || class != tc.class {
+			t.Fatalf("credentialFailureMetadata(%q)=%q/%q, want %q/%q", tc.message, state, class, tc.state, tc.class)
+		}
+	}
+}

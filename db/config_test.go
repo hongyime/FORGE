@@ -228,6 +228,23 @@ func TestCLIProfileRowScan(t *testing.T) {
 	if byID.Kind != "cli" || byID.CLIAdapter != "codex" || byID.APIKey != "" {
 		t.Fatalf("by id: %+v", byID)
 	}
+	if byID.CredentialSource != "cli_login" || byID.CredentialVerificationState != "unverified" || byID.CredentialVerifiedAt != nil {
+		t.Fatalf("unexpected CLI credential metadata: %+v", byID)
+	}
+	if err := d.UpdateLLMCredentialVerification(id, "ready", ""); err != nil {
+		t.Fatal(err)
+	}
+	byID, err = d.ProfileByID(id)
+	if err != nil || byID.CredentialVerificationState != "ready" || byID.CredentialVerifiedAt == nil || byID.CredentialLastError != "" {
+		t.Fatalf("credential verification was not persisted: profile=%+v err=%v", byID, err)
+	}
+	if err := d.UpdateLLMCredentialVerification(id, "", "host_resource"); err != nil {
+		t.Fatal(err)
+	}
+	byID, err = d.ProfileByID(id)
+	if err != nil || byID.CredentialVerificationState != "ready" || byID.CredentialLastError != "host_resource" {
+		t.Fatalf("credential error attribution was not persisted: profile=%+v err=%v", byID, err)
+	}
 	if byID.Retry != (RetryOverride{}) {
 		t.Fatalf("fresh CLI row must scan retry as zero: %+v", byID.Retry)
 	}

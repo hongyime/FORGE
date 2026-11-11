@@ -3,6 +3,7 @@ package server
 import (
 	"log"
 	"sort"
+	"strings"
 	"time"
 
 	"forge/agent"
@@ -34,6 +35,12 @@ func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 			if err := pg.SaveLLMHealth(h); err != nil {
 				log.Printf("[llmpool] failed to persist breaker state: %v", err)
 			}
+			state, class := credentialFailureMetadata(st.LastError)
+			if class != "" {
+				if err := pg.UpdateLLMCredentialVerification(id, state, class); err != nil {
+					log.Printf("[llmpool] failed to persist CLI credential state: %v", err)
+				}
+			}
 		}()
 	}
 	forget := func(id int64) {
@@ -53,6 +60,28 @@ func newLLMHealthRegistry(pg *db.DB) *llmpool.Registry {
 		}
 	}
 	return reg
+}
+
+func credentialFailureMetadata(message string) (state, class string) {
+	msg := strings.ToLower(message)
+	switch {
+	case strings.Contains(msg, "authentication failed"), strings.Contains(msg, "not logged in"), strings.Contains(msg, "status 401"):
+		return "failed", "auth"
+	case strings.Contains(msg, "quota"), strings.Contains(msg, "insufficient balance"), strings.Contains(msg, "status 402"):
+		return "failed", "quota"
+	case strings.Contains(msg, "adapter incompatible"):
+		return "failed", "adapter_incompatible"
+	case strings.Contains(msg, "rate limit"), strings.Contains(msg, "status 429"):
+		return "", "rate_limit"
+	case strings.Contains(msg, "canceled"):
+		return "", "canceled"
+	case strings.Contains(msg, "timeout"), strings.Contains(msg, "deadline exceeded"):
+		return "", "timeout"
+	case strings.Contains(msg, "process failure"), strings.Contains(msg, "signal"), strings.Contains(msg, "status 5"):
+		return "", "host_resource"
+	default:
+		return "", ""
+	}
 }
 
 // poolMember builds one chain member from a profile, reusing the per-profile

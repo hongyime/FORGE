@@ -1118,6 +1118,11 @@ export interface LLMProfile {
   cli_adapter?: string;
   cli_exe_path?: string;
   cli_home?: string;
+  credential_source?: "api_key" | "cli_login";
+  credential_account_hint?: string;
+  credential_verification_state?: "unverified" | "ready" | "failed";
+  credential_verified_at?: string;
+  credential_last_error?: string;
   rate_per_second: number;
   rate_per_minute: number;
   context_window_k?: number;

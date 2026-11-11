@@ -597,15 +597,20 @@ type LLMProfileDTO struct {
 	// 运行时经本机 codex 子进程执行);""/"http"=历史 HTTP 兼容档案。
 	Kind string `json:"kind"`
 	// 仅 kind=cli 档案携带:适配器 id、可执行文件覆盖路径、CODEX_HOME 覆盖(HTTP 档案恒空)。
-	CLIAdapter      string  `json:"cli_adapter,omitempty"`
-	CLIExePath      string  `json:"cli_exe_path,omitempty"`
-	CLIHome         string  `json:"cli_home,omitempty"`
-	RatePerSecond   float64 `json:"rate_per_second"`
-	RatePerMinute   float64 `json:"rate_per_minute"`
-	ContextWindowK  int     `json:"context_window_k"`
-	ThinkingType    string  `json:"thinking_type"`
-	ReasoningEffort string  `json:"reasoning_effort"`
-	IsDefault       bool    `json:"is_default"`
+	CLIAdapter                  string     `json:"cli_adapter,omitempty"`
+	CLIExePath                  string     `json:"cli_exe_path,omitempty"`
+	CLIHome                     string     `json:"cli_home,omitempty"`
+	CredentialSource            string     `json:"credential_source"`
+	CredentialAccountHint       string     `json:"credential_account_hint,omitempty"`
+	CredentialVerificationState string     `json:"credential_verification_state"`
+	CredentialVerifiedAt        *time.Time `json:"credential_verified_at,omitempty"`
+	CredentialLastError         string     `json:"credential_last_error,omitempty"`
+	RatePerSecond               float64    `json:"rate_per_second"`
+	RatePerMinute               float64    `json:"rate_per_minute"`
+	ContextWindowK              int        `json:"context_window_k"`
+	ThinkingType                string     `json:"thinking_type"`
+	ReasoningEffort             string     `json:"reasoning_effort"`
+	IsDefault                   bool       `json:"is_default"`
 	// 轮询(故障转移)参数：priority 越大越先被选中(激活配置恒为链首)；
 	// pool_exclude=true 则不作为故障转移目标，但仍可被 agent/任务显式绑定。
 	Priority    int  `json:"priority"`
@@ -628,30 +633,35 @@ type LLMProfileDTO struct {
 
 func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
 	return LLMProfileDTO{
-		ID:               i64s(p.ID),
-		Name:             p.Name,
-		Format:           p.Format,
-		BaseURL:          p.BaseURL,
-		Proxy:            p.Proxy,
-		Model:            p.Model,
-		APIKeyHint:       p.APIKeyHint,
-		Kind:             p.Kind,
-		CLIAdapter:       p.CLIAdapter,
-		CLIExePath:       p.CLIExePath,
-		CLIHome:          p.CLIHome,
-		RatePerSecond:    p.RatePerSecond,
-		RatePerMinute:    p.RatePerMinute,
-		ContextWindowK:   p.ContextWindowK,
-		ThinkingType:     p.ThinkingType,
-		ReasoningEffort:  p.ReasoningEffort,
-		IsDefault:        p.IsDefault,
-		Priority:         p.Priority,
-		PoolExclude:      p.PoolExclude,
-		Streaming:        p.Streaming,
-		MaxTokens:        p.MaxTokens,
-		MaxTokensField:   p.MaxTokensField,
-		SessionHeaderKey: p.SessionHeaderKey,
-		Retry:            p.Retry,
+		ID:                          i64s(p.ID),
+		Name:                        p.Name,
+		Format:                      p.Format,
+		BaseURL:                     p.BaseURL,
+		Proxy:                       p.Proxy,
+		Model:                       p.Model,
+		APIKeyHint:                  p.APIKeyHint,
+		Kind:                        p.Kind,
+		CLIAdapter:                  p.CLIAdapter,
+		CLIExePath:                  p.CLIExePath,
+		CLIHome:                     p.CLIHome,
+		CredentialSource:            p.CredentialSource,
+		CredentialAccountHint:       p.CredentialAccountHint,
+		CredentialVerificationState: p.CredentialVerificationState,
+		CredentialVerifiedAt:        p.CredentialVerifiedAt,
+		CredentialLastError:         p.CredentialLastError,
+		RatePerSecond:               p.RatePerSecond,
+		RatePerMinute:               p.RatePerMinute,
+		ContextWindowK:              p.ContextWindowK,
+		ThinkingType:                p.ThinkingType,
+		ReasoningEffort:             p.ReasoningEffort,
+		IsDefault:                   p.IsDefault,
+		Priority:                    p.Priority,
+		PoolExclude:                 p.PoolExclude,
+		Streaming:                   p.Streaming,
+		MaxTokens:                   p.MaxTokens,
+		MaxTokensField:              p.MaxTokensField,
+		SessionHeaderKey:            p.SessionHeaderKey,
+		Retry:                       p.Retry,
 	}
 }
 

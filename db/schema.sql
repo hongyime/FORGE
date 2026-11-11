@@ -486,6 +486,23 @@ ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_kind_check
     CHECK ((kind = 'http' AND cli_adapter = '')
         OR (kind = 'cli' AND cli_adapter IN ('codex','claude','gemini','opencode','pi','agy','copilot','kiro-cli')));
 
+-- Non-secret credential-source metadata. CLI tokens remain in the provider's
+-- own store and are never copied into this table.
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_source TEXT NOT NULL DEFAULT '';
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_account_hint TEXT NOT NULL DEFAULT '';
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_verification_state TEXT NOT NULL DEFAULT 'unverified';
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_verified_at TIMESTAMPTZ;
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS credential_last_error TEXT NOT NULL DEFAULT '';
+UPDATE llm_profiles
+SET credential_source = CASE WHEN kind = 'cli' THEN 'cli_login' ELSE 'api_key' END
+WHERE credential_source = '';
+ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_credential_source_check;
+ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_source_check
+    CHECK (credential_source IN ('api_key','cli_login'));
+ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_credential_verification_check;
+ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_verification_check
+    CHECK (credential_verification_state IN ('unverified','ready','failed'));
+
 -- Canonical profile fingerprint. Deliberately NOT unique: this file runs before
 -- the merge, and an old database may already hold duplicate rows, which a unique
 -- index would reject. db.MergeDuplicateProfiles folds them using this lookup index.

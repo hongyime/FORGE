@@ -881,6 +881,11 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 	}
 	// Wrap with recorder, tagged with this profile's name.
 	if p, _ := s.m.pg.ProfileByID(id); p != nil {
+		if p.Kind == "cli" {
+			if err := s.m.pg.UpdateLLMCredentialVerification(id, "ready", ""); err != nil {
+				log.Printf("[llm] record CLI credential readiness for profile %d: %v", id, err)
+			}
+		}
 		prov = llmrec.Wrap(prov, s.m.PG(), cfg.Model, p.Name, cfg.ThinkingType, cfg.ReasoningEffort, s.m.LLMRecordEnabled)
 		prov = bindSideProvider(prov, cfg, id, p.Name)
 	}
