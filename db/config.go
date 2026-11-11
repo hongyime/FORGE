@@ -405,6 +405,17 @@ WHERE id=$1 AND kind='cli'`, profileID, allow)
 	return err
 }
 
+// BindUnboundLLMCredentialSource performs the safe half of legacy migration:
+// it records an unambiguous deployment source but deliberately leaves it
+// unverified, so migration can never enable model spending by itself.
+func (d *DB) BindUnboundLLMCredentialSource(profileID int64, sourceRef string) error {
+	_, err := d.Exec(`UPDATE llm_profiles SET credential_source_ref=$2,
+credential_verification_state='unverified', credential_verified_at=NULL,
+credential_last_error='', allow_unverified_dispatch=false
+WHERE id=$1 AND kind='cli' AND credential_source_ref='unbound'`, profileID, sourceRef)
+	return err
+}
+
 // RevokeLLMCredential immediately removes a source from routing. Static Docker
 // mounts are deployment-owned, so the caller must still redeploy to remove it.
 func (d *DB) RevokeLLMCredential(profileID int64) error {

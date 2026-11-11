@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"forge/agent"
+	"forge/agent/cli"
 	pgdb "forge/db"
 	"forge/enrich"
 	"forge/guard"
@@ -75,6 +76,34 @@ type Task struct {
 	// a burst into one round, so several may pile up before drainTriggers() clears them.
 	trigMu          sync.Mutex
 	pendingTriggers []agent.TriggerEvent
+}
+
+// migrateUnboundCLISources binds only adapters with exactly one deployment
+// source. It never marks a profile verified or dispatchable; the operator's
+// explicit verification remains the admission gate.
+func migrateUnboundCLISources(pg *pgdb.DB) {
+	manifest, err := cli.LoadCredentialManifest("")
+	if err != nil {
+		log.Printf("[cli-source] legacy migration skipped: %v", err)
+		return
+	}
+	byAdapter := map[string][]string{}
+	for _, source := range manifest.Sources {
+		byAdapter[source.Adapter] = append(byAdapter[source.Adapter], source.ID)
+	}
+	profiles, err := pg.ListProfiles()
+	if err != nil {
+		log.Printf("[cli-source] list legacy profiles: %v", err)
+		return
+	}
+	for _, p := range profiles {
+		if p.Kind != "cli" || p.CredentialSourceRef != "unbound" || len(byAdapter[p.CLIAdapter]) != 1 {
+			continue
+		}
+		if err := pg.BindUnboundLLMCredentialSource(p.ID, byAdapter[p.CLIAdapter][0]); err != nil {
+			log.Printf("[cli-source] bind profile %d: %v", p.ID, err)
+		}
+	}
 }
 
 // taskLifecycleState is an internally consistent view of the mutable task
@@ -403,6 +432,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err := pg.EnsureCLIAttemptsTable(); err != nil {
 		log.Printf("[cli-attempt] create table: %v", err)
 	}
+	migrateUnboundCLISources(pg)
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
 	}
