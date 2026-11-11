@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"forge/agent/cli"
 )
@@ -17,6 +18,13 @@ func TestCLIPreviewBoundsAndRedactsSecretsAndCredentialPaths(t *testing.T) {
 	}
 	if len(got) > 512 {
 		t.Fatalf("preview length=%d, want <=512", len(got))
+	}
+}
+
+func TestCLIPreviewIsPostgresSafeUTF8(t *testing.T) {
+	got := cliPreview(strings.Repeat("x", 511) + "\xe5\x85\x00")
+	if !utf8.ValidString(got) || strings.ContainsRune(got, 0) {
+		t.Fatalf("preview is not PostgreSQL-safe UTF-8: %q", got)
 	}
 }
 

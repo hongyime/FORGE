@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"forge/agent/cli"
 	"forge/db"
@@ -105,10 +106,15 @@ var (
 )
 
 func cliPreview(s string) string {
+	s = strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), "�")
 	s = cliSecret.ReplaceAllString(s, "$1=[redacted]")
 	s = cliPath.ReplaceAllString(s, "[credential-path]")
 	if len(s) > 512 {
-		s = s[:512]
+		end := 512
+		for end > 0 && !utf8.ValidString(s[:end]) {
+			end--
+		}
+		s = s[:end]
 	}
 	return strings.TrimSpace(s)
 }
