@@ -50,6 +50,10 @@ services:
       FORGE_LLM_PROXY: ${FORGE_LLM_PROXY:-}
       # Set only in the ignored operator .env file to initialize FORGE at startup.
       FORGE_ADMIN_PASSWORD: ${FORGE_ADMIN_PASSWORD:-}
+      # Docker's loopback-published port arrives through a private bridge.
+      # Opt in only for a localhost-only deployment; keep this false when
+      # FORGE_BIND exposes the dashboard outside the host.
+      FORGE_TRUST_DOCKER_GATEWAY: ${FORGE_TRUST_DOCKER_GATEWAY:-0}
       # 브라우저 교차 출처 허용 목록(쉼표 구분). 내장 UI 는 동일 출처라 보통 비워 둡니다.
       FORGE_CORS_ORIGINS: ${FORGE_CORS_ORIGINS:-}
       # 서버 쪽 기본 출력 언어(ko·en·zh·es). 비우면 한국어입니다. 에이전트 출력·오류 메시지는 설정 화면의

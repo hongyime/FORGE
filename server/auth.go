@@ -25,6 +25,9 @@ const (
 	authPassKey    = "auth.password_hash"
 	jwtTTL         = 7 * 24 * time.Hour
 	keyChars       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	// trustDockerGatewayEnv permits a Docker-published loopback dashboard to
+	// perform its setup-status check through the private bridge gateway.
+	trustDockerGatewayEnv = "FORGE_TRUST_DOCKER_GATEWAY"
 
 	// adminPasswordEnv initialises the admin password at startup without the /setup
 	// screen (headless deployments). Ignored once a password is set.
@@ -378,6 +381,21 @@ func isLoopbackAddr(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+func authStatusCallerIsLocal(addr string) bool {
+	if isLoopbackAddr(addr) {
+		return true
+	}
+	if os.Getenv(trustDockerGatewayEnv) != "1" {
+		return false
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsPrivate()
+}
+
 // WarnIfExposed logs a warning when the admin password is still unset and the
 // server accepts connections from other hosts. An uninitialized public endpoint
 // permits the first successful initialization request to claim the admin account.
@@ -455,7 +473,7 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	// Only local callers may learn whether setup is complete; a remote caller must
 	// not learn that the first-run claim window is still open.
-	if !isLoopbackAddr(r.RemoteAddr) {
+	if !authStatusCallerIsLocal(r.RemoteAddr) {
 		writeErr(w, 503, authErrDataSourceUnavailable)
 		return
 	}

@@ -2054,7 +2054,11 @@ func (s *Server) pgCLICredentialAction(w http.ResponseWriter, r *http.Request) {
 	case "verify":
 		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
 		defer cancel()
-		_, _, verifyErr := agent.TestConnection(ctx, s.profileConfig(p))
+		latency, _, verifyErr := agent.TestConnection(ctx, s.profileConfig(p))
+		if err := pg.InsertCLIAttempt(cliVerificationAttempt(p, latency, verifyErr)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
 		if verifyErr == nil {
 			err = pg.UpdateLLMCredentialVerification(id, "ready", "")
 		} else {
@@ -2097,6 +2101,23 @@ func (s *Server) pgCLICredentialAction(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"state": "unbound", "redeploy_required": true})
 	default:
 		writeErr(w, 404, "unknown credential action")
+	}
+}
+
+// cliVerificationAttempt deliberately leaves request/response previews empty:
+// verification runs a child process, whose raw I/O must never enter PostgreSQL.
+func cliVerificationAttempt(p *db.LLMProfile, latency time.Duration, verifyErr error) *db.CLIAttempt {
+	result, class := "success", ""
+	if verifyErr != nil {
+		result = "failure"
+		_, class = credentialFailureMetadata(verifyErr.Error())
+		if class == "" {
+			class = "host_resource"
+		}
+	}
+	return &db.CLIAttempt{
+		ProfileID: p.ID, CredentialSource: p.CredentialSourceRef, Adapter: p.CLIAdapter, Model: p.Model,
+		Worker: "credential_verification", DurationMs: int(latency.Milliseconds()), Result: result, ErrorClass: class,
 	}
 }
 

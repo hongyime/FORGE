@@ -197,6 +197,13 @@ func TestAuthStatusOnlyRevealsSetupStateToLoopbackDB(t *testing.T) {
 	if _, ok := body["initialized"]; ok {
 		t.Fatalf("remote status must not report initialized: %v", body)
 	}
+
+	t.Setenv(trustDockerGatewayEnv, "1")
+	code, body = rig.doFrom("172.18.0.1:40000", http.MethodGet, "/api/auth/status", "", nil)
+	rig.expect(200, code, body, "")
+	if _, ok := body["initialized"]; !ok {
+		t.Fatalf("trusted Docker gateway status must report initialized: %v", body)
+	}
 }
 
 func TestAuthInitRejectsInvalidPasswordsBeforeFirstWriteDB(t *testing.T) {
