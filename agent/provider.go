@@ -91,23 +91,24 @@ type Config struct {
 	// memory-only.
 	CLIAdapter string
 	CLIExePath string
-	CLIHome    string
-	ProfileID  int64
-	Threads    cli.ThreadStore
+	// CredentialSourceRef is an opaque deployment-managed ID. No profile ever
+	// supplies a host path, CLI home, token, or arbitrary child environment.
+	CredentialSourceRef string
+	ProfileID           int64
+	Threads             cli.ThreadStore
 }
 
 // cliOptions maps the shared config onto the cli adapter surface. Spawn-retry
 // semantics line up exactly with what cli.Options already implements:
 // ConnectAttempts 0=default/negative=off, ConnectInterval 0=default/fixed>0.
-func (c Config) cliOptions() cli.Options {
-	return cli.Options{
+func (c Config) cliOptions() (cli.Options, error) {
+	opts := cli.Options{
 		ProfileID:       c.ProfileID,
 		Adapter:         c.CLIAdapter,
 		Model:           c.Model,
 		ReasoningEffort: c.ReasoningEffort,
 		ThinkingType:    c.ThinkingType,
 		ExePath:         c.CLIExePath,
-		CodexHome:       c.CLIHome,
 		RatePerSecond:   c.RatePerSecond,
 		RatePerMinute:   c.RatePerMinute,
 		SpawnAttempts:   c.Retry.ConnectAttempts,
@@ -115,6 +116,19 @@ func (c Config) cliOptions() cli.Options {
 		TurnTimeout:     120 * time.Second,
 		Threads:         c.Threads,
 	}
+	if c.ProfileID == 0 && strings.TrimSpace(c.CredentialSourceRef) == "" {
+		return opts, nil // direct package users/tests have no persisted profile.
+	}
+	m, err := cli.LoadCredentialManifest("")
+	if err != nil {
+		return cli.Options{}, err
+	}
+	_, env, err := m.ResolveCredentialSource(c.CredentialSourceRef, c.CLIAdapter)
+	if err != nil {
+		return cli.Options{}, err
+	}
+	opts.CredentialSourceEnv = env
+	return opts, nil
 }
 
 // RetryConfig 是随一个 LLM 配置走的重试参数。每层的「次数」统一语义:
@@ -310,7 +324,10 @@ var cliReadinessCheck = cli.CheckUsable
 // main agent (which share this provider) are bounded by one shared rate limit.
 func (c Config) NewProvider() (llm.Provider, error) {
 	if c.Kind == "cli" {
-		opts := c.cliOptions()
+		opts, err := c.cliOptions()
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", cli.ErrCLINotReady, err)
+		}
 		if row, ok := cliReadinessCheck(opts); !ok {
 			hint := row.Remediation
 			if hint == "" {
@@ -581,7 +598,11 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 // never raw CLI output); success reports the normalized version line.
 func testCLIConnection(ctx context.Context, c Config) (time.Duration, string, error) {
 	start := time.Now()
-	probe := cli.Probe(ctx, c.cliOptions())
+	opts, err := c.cliOptions()
+	if err != nil {
+		return 0, "", err
+	}
+	probe := cli.Probe(ctx, opts)
 	lat := time.Since(start)
 	log.Printf("[llm-test] %s / %s - probe present=%v supported=%v ready=%v version=%q",
 		c.Provider(), c.Model, probe.Present, probe.Supported, probe.Ready, probe.Version)

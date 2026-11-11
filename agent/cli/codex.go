@@ -102,9 +102,8 @@ var childEnvAllow = map[string]bool{
 	"XDG_CONFIG_HOME": true, "XDG_CACHE_HOME": true, "XDG_DATA_HOME": true,
 }
 
-// buildChildEnv assembles the child environment: allowlisted inheritance plus
-// the single optional CODEX_HOME injection. It never contains *_API_KEY,
-// *_TOKEN or FORGE_* values.
+// buildChildEnv assembles the child environment plus fixed, adapter-owned
+// source resolution. It never contains *_API_KEY, *_TOKEN or FORGE_* values.
 func buildChildEnv(o Options) []string {
 	var out []string
 	for _, kv := range os.Environ() {
@@ -115,6 +114,20 @@ func buildChildEnv(o Options) []string {
 	}
 	if home := strings.TrimSpace(o.CodexHome); home != "" {
 		out = append(out, "CODEX_HOME="+home)
+	}
+	// This is resolved from the deployment manifest, not request/profile JSON.
+	// Replace inherited values so a source always wins deterministically.
+	for _, sourceKV := range o.CredentialSourceEnv {
+		key, _, ok := strings.Cut(sourceKV, "=")
+		if !ok || key == "" {
+			continue
+		}
+		for i := len(out) - 1; i >= 0; i-- {
+			if k, _, _ := strings.Cut(out[i], "="); k == key {
+				out = append(out[:i], out[i+1:]...)
+			}
+		}
+		out = append(out, sourceKV)
 	}
 	return out
 }

@@ -101,8 +101,12 @@ type Options struct {
 	// ExePath optionally overrides PATH resolution of the codex executable.
 	ExePath string
 	// CodexHome optionally sets CODEX_HOME for the child; this is the only
-	// non-inherited variable we ever inject. Never unset/derived secrets.
+	// legacy test-only override. Runtime profiles use CredentialSourceEnv,
+	// resolved from a deployment manifest, rather than storing a home path.
 	CodexHome string
+	// CredentialSourceEnv is produced only by ResolveCredentialSource. Keeping
+	// it as a slice avoids profiles ever carrying a path or arbitrary env map.
+	CredentialSourceEnv []string
 	// RootDir is the base for per-turn scratch directories. Empty falls back
 	// to os.TempDir(). Each turn gets its own subdirectory, removed on return.
 	RootDir string

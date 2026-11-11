@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// CredentialSource is a deployment-owned, read-only provider auth mount. It
+// deliberately names no host path and contains no credential material.
+type CredentialSource struct {
+	ID      string `json:"id"`
+	Adapter string `json:"adapter"`
+	Path    string `json:"path"`
+}
+
+// CredentialManifest is mounted with the deployment. Profiles keep only a
+// source ID, never a path or an environment-variable map.
+type CredentialManifest struct {
+	Sources []CredentialSource `json:"sources"`
+}
+
+const defaultCredentialManifest = "/app/config/cli-credential-sources.json"
+
+// LoadCredentialManifest reads the deployment manifest. The optional path is
+// intentionally process configuration, not a profile setting.
+func LoadCredentialManifest(path string) (CredentialManifest, error) {
+	if strings.TrimSpace(path) == "" {
+		path = os.Getenv("FORGE_CLI_CREDENTIAL_MANIFEST")
+	}
+	if strings.TrimSpace(path) == "" {
+		path = defaultCredentialManifest
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return CredentialManifest{}, fmt.Errorf("read credential-source manifest: %w", err)
+	}
+	var m CredentialManifest
+	if err := json.Unmarshal(b, &m); err != nil {
+		return CredentialManifest{}, fmt.Errorf("parse credential-source manifest: %w", err)
+	}
+	seen := map[string]bool{}
+	for _, s := range m.Sources {
+		if err := validateCredentialSource(s); err != nil {
+			return CredentialManifest{}, err
+		}
+		if seen[s.ID] {
+			return CredentialManifest{}, fmt.Errorf("credential-source manifest has duplicate id %q", s.ID)
+		}
+		seen[s.ID] = true
+	}
+	return m, nil
+}
+
+func validateCredentialSource(s CredentialSource) error {
+	s.ID, s.Adapter, s.Path = strings.TrimSpace(s.ID), strings.TrimSpace(s.Adapter), strings.TrimSpace(s.Path)
+	if s.ID == "" || s.Adapter == "" || s.Path == "" {
+		return fmt.Errorf("credential-source manifest entries need id, adapter and path")
+	}
+	if !filepath.IsAbs(s.Path) || filepath.Clean(s.Path) != s.Path {
+		return fmt.Errorf("credential source %q has an invalid container path", s.ID)
+	}
+	if _, ok := credentialEnv(s.Adapter, s.Path); !ok {
+		return fmt.Errorf("credential source %q has unsupported adapter %q", s.ID, s.Adapter)
+	}
+	return nil
+}
+
+// ResolveCredentialSource validates an adapter/source binding and returns only
+// the fixed, adapter-owned environment. It never reads the auth file.
+func (m CredentialManifest) ResolveCredentialSource(id, adapter string) (CredentialSource, []string, error) {
+	id, adapter = strings.TrimSpace(id), strings.TrimSpace(adapter)
+	if id == "" || id == "unbound" {
+		return CredentialSource{}, nil, fmt.Errorf("credential source is unbound")
+	}
+	for _, s := range m.Sources {
+		if s.ID != id {
+			continue
+		}
+		if s.Adapter != adapter {
+			return CredentialSource{}, nil, fmt.Errorf("credential source %q is for %s, not %s", id, s.Adapter, adapter)
+		}
+		env, ok := credentialEnv(adapter, s.Path)
+		if !ok {
+			return CredentialSource{}, nil, fmt.Errorf("credential source %q has invalid mount path", id)
+		}
+		if err := verifyReadOnlyMount(s.Path); err != nil {
+			return CredentialSource{}, nil, fmt.Errorf("credential source %q: %w", id, err)
+		}
+		return s, env, nil
+	}
+	return CredentialSource{}, nil, fmt.Errorf("credential source %q is not in the deployment manifest", id)
+}
+
+// credentialEnv has no caller-controlled keys or values. The source paths are
+// exact provider-owned locations mounted by Compose.
+func credentialEnv(adapter, path string) ([]string, bool) {
+	dir := filepath.Dir(path)
+	switch adapter {
+	case "codex":
+		return []string{"CODEX_HOME=" + dir}, filepath.Base(path) == "auth.json"
+	case "claude", "agy", "gemini", "pi", "kiro-cli":
+		return []string{"HOME=" + dir}, true
+	case "opencode":
+		return []string{"XDG_DATA_HOME=" + filepath.Dir(dir)}, filepath.Base(path) == "auth.json"
+	case "copilot":
+		return []string{"XDG_CONFIG_HOME=" + filepath.Dir(dir)}, filepath.Base(path) == "hosts.yml"
+	default:
+		return nil, false
+	}
+}
