@@ -71,10 +71,15 @@ func preview(s string, n int) string {
 // blocked 会白丢一条意图，所以这里对该终态额外重跑几次，每次之间退避一下，给
 // provider 恢复的时间；重试期间若被暂停/终止/取消则立即让位给对应分支处理。
 const (
-	modelErrorRetries      = 2               // model_error 收场后额外重试的次数
-	modelErrorRetryBackoff = 3 * time.Second // 每次重试前的退避
+	modelErrorRetries      = 2 // model_error 收场后额外重试的次数
 	workControlWaitTimeout = 30 * time.Second
 )
+
+// modelErrorRetryBackoff spaces whole-intent replays so an unavailable pool
+// cannot turn several workers into a tight provider retry loop.
+var modelErrorRetryBackoff = func(attempt int) time.Duration {
+	return min(3*time.Second*(1<<max(attempt-1, 0)), 30*time.Second)
+}
 
 var errWorkControlConflict = errors.New("work control conflict")
 
@@ -1188,9 +1193,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	for attempt := 1; attempt <= maxRetries &&
 		retryableWorkerModelError(reason, err) &&
 		workCtx.Err() == nil && ectx.Err() == nil && !e.IsPaused(t.ID) && !e.isSettling(t.ID); attempt++ {
+		delay := retryBackoff(attempt)
 		log.Printf("[worker %s] task %s intent #%d settled with model_error, retrying after %v (%d/%d)",
-			name, t.ID, intent.ID, retryBackoff, attempt, maxRetries)
-		if sleepCtx(workCtx, retryBackoff) {
+			name, t.ID, intent.ID, delay, attempt, maxRetries)
+		if sleepCtx(workCtx, delay) {
 			break // 退避期间被取消（终止/暂停）→ 交给下方分支处理
 		}
 		e.BeginLLMCall(t.ID)

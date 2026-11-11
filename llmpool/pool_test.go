@@ -136,7 +136,7 @@ func TestHardFailureTripsBreakerImmediately(t *testing.T) {
 	}
 }
 
-func TestToolRequestsPreferCLIAndRecoverWhenAllBreakersAreOpen(t *testing.T) {
+func TestToolRequestsDoNotBypassOpenBreakers(t *testing.T) {
 	http := failProv("http", 402)
 	codex := okProv("codex", "cli-ok")
 	reg := NewRegistry(nil, nil)
@@ -147,20 +147,14 @@ func TestToolRequestsPreferCLIAndRecoverWhenAllBreakersAreOpen(t *testing.T) {
 		cliMember(2, "codex", 1, codex),
 	}, reg)
 
-	msg, _, _, err := p.Complete(context.Background(), llm.CompletionRequest{
+	_, _, _, err := p.Complete(context.Background(), llm.CompletionRequest{
 		Tools: []llm.ToolSchema{{Name: "Bash", InputSchema: map[string]any{"type": "object"}}},
 	})
-	if err != nil {
-		t.Fatalf("tool request should reach CLI fallback: %v", err)
+	if !errors.Is(err, ErrExhausted) {
+		t.Fatalf("err=%v, want ErrExhausted", err)
 	}
-	if msg.Text() != "cli-ok" {
-		t.Fatalf("text=%q, want cli-ok", msg.Text())
-	}
-	if http.calls != 0 {
-		t.Fatalf("HTTP head was probed despite CLI-first tool routing: %d", http.calls)
-	}
-	if codex.calls != 1 {
-		t.Fatalf("CLI calls=%d, want 1", codex.calls)
+	if http.calls != 0 || codex.calls != 0 {
+		t.Fatalf("cooling providers were called: http=%d cli=%d", http.calls, codex.calls)
 	}
 }
 
@@ -398,20 +392,21 @@ func TestSkipsMembersTooSmallForRequest(t *testing.T) {
 	}
 }
 
-// Everything tripped: probing the head beats stalling the engine outright.
-func TestAllTrippedStillProbesHead(t *testing.T) {
+// Everything tripped: the breaker must prevent another provider process from
+// starting until one cooling window expires.
+func TestAllTrippedDoesNotProbe(t *testing.T) {
 	a, b := okProv("a", "a"), okProv("b", "b")
 	reg := NewRegistry(nil, nil)
 	reg.Trip(1, "402", true)
 	reg.Trip(2, "402", true)
 	p := New([]*Member{member(1, "a", 10, a), member(2, "b", 5, b)}, reg)
 
-	got, err := drain(p.Stream(context.Background(), llm.CompletionRequest{}))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	_, err := drain(p.Stream(context.Background(), llm.CompletionRequest{}))
+	if !errors.Is(err, ErrExhausted) {
+		t.Fatalf("err=%v, want ErrExhausted", err)
 	}
-	if got != "a" || a.calls != 1 {
-		t.Fatalf("text=%q a.calls=%d — want the head probed as a last resort", got, a.calls)
+	if a.calls != 0 || b.calls != 0 {
+		t.Fatalf("cooling providers were called: a=%d b=%d", a.calls, b.calls)
 	}
 }
 

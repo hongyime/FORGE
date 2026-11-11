@@ -95,3 +95,18 @@ func TestRetryRuleClamp(t *testing.T) {
 		t.Fatalf("stream=%d/%v, want the 20-attempt / 1h caps", got.StreamAttempts, got.StreamInterval)
 	}
 }
+
+func TestModelErrorRetryBackoffGrowsAndCaps(t *testing.T) {
+	for _, tc := range []struct {
+		attempt int
+		want    time.Duration
+	}{
+		{1, 3 * time.Second},
+		{2, 6 * time.Second},
+		{5, 30 * time.Second},
+	} {
+		if got := modelErrorRetryBackoff(tc.attempt); got != tc.want {
+			t.Fatalf("backoff(%d)=%v, want %v", tc.attempt, got, tc.want)
+		}
+	}
+}

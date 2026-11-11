@@ -64,7 +64,7 @@ func (s *Server) applyRetryPolicy() {
 
 // modelErrorRetryPolicy resolves the intent-level replay knobs (layer ⑤): how
 // many times a model_error work is re-run and how long to back off between runs.
-func (e *Engine) modelErrorRetryPolicy() (retries int, backoff time.Duration) {
+func (e *Engine) modelErrorRetryPolicy() (retries int, backoff func(int) time.Duration) {
 	retries, backoff = modelErrorRetries, modelErrorRetryBackoff
 	if e == nil || e.m == nil || e.m.pg == nil {
 		return retries, backoff
@@ -74,7 +74,7 @@ func (e *Engine) modelErrorRetryPolicy() (retries int, backoff time.Duration) {
 		retries = max(rule.Attempts, 0)
 	}
 	if d := rule.Interval(); d > 0 {
-		backoff = d
+		backoff = func(int) time.Duration { return d }
 	}
 	return retries, backoff
 }

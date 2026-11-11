@@ -50,10 +50,24 @@ type runStderr struct {
 }
 
 const (
-	stdoutInitBuf = 64 << 10
-	stderrInitBuf = 64 << 10
-	stderrTailCap = 2048
+	stdoutInitBuf   = 64 << 10
+	stderrInitBuf   = 64 << 10
+	stderrTailCap   = 2048
+	maxCLIProcesses = 2
 )
+
+// cliProcessSlots is process-wide: profile failover must not multiply one
+// worker's subprocesses across adapters. Waiting respects the caller deadline.
+var cliProcessSlots = make(chan struct{}, maxCLIProcesses)
+
+func acquireProcessSlot(ctx context.Context, slots chan struct{}) (func(), error) {
+	select {
+	case slots <- struct{}{}:
+		return func() { <-slots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
 
 // runProcess drives one child process to completion. It owns every blocking
 // edge — stdin feeding, stdout scanning, stderr draining, process wait —
@@ -69,6 +83,13 @@ func runProcess(ctx context.Context, ec execCmd) runResult {
 		rr.abortErr = fmt.Errorf("%w: prompt exceeds %d bytes (runner guard)", ErrOverflow, ec.maxPrompt)
 		return rr
 	}
+	release, err := acquireProcessSlot(ctx, cliProcessSlots)
+	if err != nil {
+		rr.startErr = err
+		rr.cancelObserved = ctx.Err() != nil
+		return rr
+	}
+	defer release()
 
 	cmd := exec.Command(ec.exe, ec.argv...)
 	if ec.dir != "" {

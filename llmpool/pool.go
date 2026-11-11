@@ -162,9 +162,9 @@ func (p *Pool) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Mes
 
 // order picks the members to try, in order: skip those in a cooling-off window
 // and those whose context window can't hold this request, then rotate within each
-// equal-priority group so same-priority profiles share the load. Never returns an
-// empty slice — if everything is filtered out, the head of the chain is tried
-// anyway, since stalling the engine is worse than one more failed request.
+// equal-priority group so same-priority profiles share the load. An empty result
+// means every usable profile is cooling down; callers must surface exhaustion
+// without probing a known-bad provider.
 func (p *Pool) order(req llm.CompletionRequest) []*Member {
 	est := estimateTokens(req)
 	var open []*Member
@@ -176,13 +176,6 @@ func (p *Pool) order(req llm.CompletionRequest) []*Member {
 			continue // would 400 on length — not a useful failover target
 		}
 		open = append(open, m)
-	}
-	if len(open) == 0 {
-		// A persisted breaker can outlive a process restart and every member can
-		// temporarily be cooling down at once. Probing only the head in that
-		// state defeats failover entirely: one dead HTTP profile monopolizes every
-		// planner round while healthy CLI fallbacks are never reached.
-		open = append(open, p.members...)
 	}
 	if len(req.Tools) > 0 {
 		// Planner requests need structured actions. Prefer CLI adapters for the
