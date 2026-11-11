@@ -511,6 +511,31 @@ ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_verification_che
 UPDATE llm_profiles SET credential_verification_state='unbound'
 WHERE kind='cli' AND credential_source_ref='unbound';
 
+-- CLI calls have a separate, safe ledger. HTTP llm_records intentionally
+-- retain their existing debugging semantics; CLI child output never enters it.
+CREATE TABLE IF NOT EXISTS cli_attempts (
+    id BIGSERIAL PRIMARY KEY,
+    ts TIMESTAMPTZ NOT NULL DEFAULT now(),
+    profile_id BIGINT NOT NULL REFERENCES llm_profiles(id) ON DELETE CASCADE,
+    credential_source_ref TEXT NOT NULL,
+    adapter TEXT NOT NULL,
+    model TEXT NOT NULL,
+    session_id TEXT NOT NULL DEFAULT '',
+    task_id TEXT NOT NULL DEFAULT '',
+    worker TEXT NOT NULL DEFAULT '',
+    duration_ms INTEGER NOT NULL,
+    native_thread_id TEXT NOT NULL DEFAULT '',
+    result TEXT NOT NULL CHECK (result IN ('success','failure','canceled')),
+    error_class TEXT NOT NULL DEFAULT '' CHECK (error_class IN ('','auth','quota','rate_limit','adapter_incompatible','canceled','timeout','host_resource')),
+    usage_known BOOLEAN NOT NULL DEFAULT false,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    request_preview TEXT NOT NULL DEFAULT '',
+    response_preview TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_cli_attempts_task ON cli_attempts(task_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_cli_attempts_profile ON cli_attempts(profile_id, id DESC);
+
 -- Canonical profile fingerprint. Deliberately NOT unique: this file runs before
 -- the merge, and an old database may already hold duplicate rows, which a unique
 -- index would reject. db.MergeDuplicateProfiles folds them using this lookup index.

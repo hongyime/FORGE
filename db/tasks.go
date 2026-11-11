@@ -661,6 +661,9 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 		result.FindingsDeleted, _ = res.RowsAffected()
 	}
 	if deleteLLMRecords {
+		if _, err := tx.Exec(`DELETE FROM cli_attempts WHERE COALESCE(task_id,'')=$1`, strconv.FormatInt(id, 10)); err != nil {
+			return result, err
+		}
 		res, err := tx.Exec(`DELETE FROM llm_records WHERE COALESCE(task_id,'')=$1`, strconv.FormatInt(id, 10))
 		if err != nil {
 			return result, err
