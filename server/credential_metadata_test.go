@@ -19,3 +19,10 @@ func TestCredentialFailureMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestVerificationFailureMetadataMarksUnknownFailuresFailed(t *testing.T) {
+	state, class := verificationFailureMetadata("cli: process failure: signal killed")
+	if state != "failed" || class != "host_resource" {
+		t.Fatalf("verificationFailureMetadata()=%q/%q, want failed/host_resource", state, class)
+	}
+}

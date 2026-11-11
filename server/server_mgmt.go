@@ -2062,10 +2062,7 @@ func (s *Server) pgCLICredentialAction(w http.ResponseWriter, r *http.Request) {
 		if verifyErr == nil {
 			err = pg.UpdateLLMCredentialVerification(id, "ready", "")
 		} else {
-			state, class := credentialFailureMetadata(verifyErr.Error())
-			if state == "" {
-				state = "unverified"
-			}
+			state, class := verificationFailureMetadata(verifyErr.Error())
 			err = pg.UpdateLLMCredentialVerification(id, state, class)
 		}
 		if err != nil {

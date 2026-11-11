@@ -84,6 +84,14 @@ func credentialFailureMetadata(message string) (state, class string) {
 	}
 }
 
+func verificationFailureMetadata(message string) (state, class string) {
+	state, class = credentialFailureMetadata(message)
+	if state == "" {
+		state = "failed"
+	}
+	return state, class
+}
+
 // poolMember builds one chain member from a profile, reusing the per-profile
 // provider cache so every agent pointing at the same profile shares one provider
 // (hence one rate limiter). Returns nil when the profile can't be built.
