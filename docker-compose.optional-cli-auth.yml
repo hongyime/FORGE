@@ -1,0 +1,8 @@
+# Opt in only after the operator has authenticated these CLIs on the host.
+# Each bind is the provider's documented credential file, never a home or
+# config directory. Do not include this file until both source files exist.
+services:
+  forge:
+    volumes:
+      - ${HOME:-/home/bryan}/.gemini/oauth_creds.json:/home/bryan/.gemini/oauth_creds.json:ro
+      - ${HOME:-/home/bryan}/.pi/agent:/home/bryan/.pi/agent:ro

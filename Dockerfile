@@ -60,7 +60,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # install scripts are not needed. Bump them deliberately.
 RUN npm install -g --ignore-scripts \
       @playwright/mcp@0.0.83 @playwright/cli@0.1.22 playwright@1.64.1 \
-    && playwright-cli --help \
+      @google/gemini-cli@0.68.0 @mariozechner/pi-coding-agent@0.73.1 \
+    && playwright-cli --help && gemini --version && pi --version \
     && playwright install --with-deps chromium \
     && playwright-cli install-browser chrome-for-testing \
     && rm -rf /var/lib/apt/lists/*
@@ -79,8 +80,8 @@ RUN if [ "$WITH_METASPLOIT" = "1" ]; then \
 # build arg, so amd64 and arm64 resolve to their upstream names explicitly.
 RUN set -eux; \
     case "${TARGETARCH}" in \
-      amd64) AWS_ARCH=x86_64; GCLOUD_ARCH=x86_64; KUBECTL_ARCH=amd64; MONGO_ARCH=x64 ;; \
-      arm64) AWS_ARCH=aarch64; GCLOUD_ARCH=arm; KUBECTL_ARCH=arm64; MONGO_ARCH=arm64 ;; \
+      amd64) AWS_ARCH=x86_64; GCLOUD_ARCH=x86_64; KUBECTL_ARCH=amd64; MONGO_ARCH=x64; GH_ARCH=amd64; GH_SHA=4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d ;; \
+      arm64) AWS_ARCH=aarch64; GCLOUD_ARCH=arm; KUBECTL_ARCH=arm64; MONGO_ARCH=arm64; GH_ARCH=arm64; GH_SHA=ee32df2323c8847f5fac6cb6b4b69ca75828e9329a8f22f677021f7b3306ce63 ;; \
       *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
     tmp="$(mktemp -d)"; cd "${tmp}"; \
@@ -96,6 +97,10 @@ RUN set -eux; \
     mkdir -p /opt/mongosh; \
     tar -xzf mongosh.tgz -C /opt/mongosh --strip-components=1; \
     ln -s /opt/mongosh/bin/mongosh /usr/local/bin/mongosh; \
+    curl -fsSLo gh.tgz "https://github.com/cli/cli/releases/download/v2.103.3/gh_2.103.3_linux_${GH_ARCH}.tar.gz"; \
+    echo "${GH_SHA}  gh.tgz" | sha256sum -c -; \
+    tar -xzf gh.tgz --strip-components=2 -C /usr/local/bin "gh_2.103.3_linux_${GH_ARCH}/bin/gh"; \
+    chmod +x /usr/local/bin/gh; \
     rm -rf "${tmp}"
 ENV PATH="/opt/google-cloud-sdk/bin:${PATH}"
 # Python toolset in a venv: Kali's system Python is PEP 668 managed and must

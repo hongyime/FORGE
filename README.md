@@ -19,7 +19,7 @@ The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuste
 
 ## Container operation
 
-The default Compose services restart after a host reboot or container failure unless an operator stopped them. PostgreSQL keeps its named `forge-pgdata` volume and Forge keeps its `./data` bind mount. Forge starts only after PostgreSQL is healthy, then its own health check calls the read-only `GET /api/health` endpoint, which reports unhealthy when the database cannot be reached. Compose limits Forge to 3 GiB and PostgreSQL to 2 GiB (including swap). Both services retain at most three 10 MiB Docker log files.
+The default Compose services restart after a host reboot or container failure unless an operator stopped them. PostgreSQL keeps its named `forge-pgdata` volume and Forge keeps its `./data` bind mount. Forge starts only after PostgreSQL is healthy, then its own health check calls the read-only `GET /api/health` endpoint, which reports unhealthy when the database cannot be reached. Compose limits Forge to 6 GiB and PostgreSQL to 2 GiB (including swap). Both services retain at most three 10 MiB Docker log files.
 
 To inspect the running stack without changing it:
 
@@ -82,6 +82,19 @@ cli: CLI is not ready for dispatch: ...; run: <remediation>
 ```
 
 CLIs installed via npm resolve their shim directly through argv, without shell interpolation.
+
+The compose service exposes the authenticated host stores for Codex, Claude,
+Copilot, OpenCode, Antigravity (`agy`), and Kiro as individual read-only files,
+along with only their required executable/runtime paths. Gemini and Pi are
+included in the image but do not receive credentials until the operator signs
+in on the host. After both credential files exist, enable their exact mounts:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.optional-cli-auth.yml up -d --build forge
+```
+
+Never replace these entries with a broad home, `.config`, or provider-directory
+mount. FORGE never stores CLI tokens in its database.
 
 Credential discovery is **off by default**. `credentials_discovery_enabled` is the master switch, and opening the browser password store additionally requires the separate `credentials_browser_consent`; both must be explicitly enabled in `config.json`:
 
