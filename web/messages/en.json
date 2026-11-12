@@ -2933,7 +2933,7 @@
         "skipped": "Auto-provision skipped: {reason}",
         "disabled": "disabled (FORGE_AUTO_PROVISION=0)",
         "envKey": "an environment API key is already set",
-        "profilesExist": "model profiles already exist ({count})",
+        "profilesExist": "not needed: {count} model profiles already exist",
         "other": "{reason}"
       },
       "status": {

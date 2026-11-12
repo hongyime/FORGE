@@ -865,7 +865,12 @@ export default function LLMPage() {
     (p: LLMProfile, m?: LLMPoolMember): Health => {
       const kind = profileKindFields(p);
       if (kind.kind === "cli") {
-        const r = cliProfileReadiness(kind.cli_adapter, discovery?.discovered, discoveryError !== null);
+        const r = cliProfileReadiness(
+          kind.cli_adapter,
+          discovery?.discovered,
+          discoveryError !== null,
+          p.credential_verification_state === "ready",
+        );
         let cls = "border-muted-foreground/40 text-muted-foreground";
         if (r.status === "ready") cls = "border-emerald-500/50 text-emerald-800 dark:text-emerald-300";
         else if (r.status === "needs_probe") cls = "border-amber-500/50 text-amber-700 dark:text-amber-300";

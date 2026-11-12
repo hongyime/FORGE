@@ -113,6 +113,26 @@ describe("cliProfileReadiness", () => {
     expect(cliProfileReadiness("codex", [discovery("claude")]).status).toBe("unknown");
     expect(cliProfileReadiness("", [discovery("codex")]).status).toBe("unknown");
   });
+
+  it("keeps an explicitly verified profile ready when discovery is transiently unavailable", () => {
+    expect(
+      cliProfileReadiness("agy", [discovery("agy", { supported: false, hint: "version check failed" })], false, true),
+    ).toMatchObject({
+      status: "ready",
+    });
+  });
+});
+
+describe("transient discovery failures", () => {
+  it("does not call a known adapter unadapted when its version command failed", () => {
+    expect(
+      adapterRows([discovery("agy", { supported: false, hint: "version check failed (server log has details)" })]).find(
+        (r) => r.name === "agy",
+      ),
+    ).toMatchObject({
+      status: "unknown",
+    });
+  });
 });
 
 describe("adapterEnrollAction", () => {

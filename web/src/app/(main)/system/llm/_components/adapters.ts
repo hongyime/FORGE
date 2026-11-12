@@ -43,7 +43,9 @@ export function cliProfileReadiness(
   adapter: string | undefined,
   discovered: CLIDiscovery[] | null | undefined,
   failed = false,
+  verified = false,
 ): CliProfileReadiness {
+  if (verified) return { status: "ready" };
   if (failed || !Array.isArray(discovered) || !adapter) return { status: "unknown" };
   const d = discovered.find((x) => x.name === adapter);
   if (!d) return { status: "unknown" };
@@ -52,6 +54,7 @@ export function cliProfileReadiness(
 
 function statusOf(d: CLIDiscovery): AdapterStatus {
   if (!d.present) return "not_installed";
+  if (d.known_adapter && !d.supported && d.hint.includes("version check failed")) return "unknown";
   if (!d.supported) return "not_adapted";
   if (d.needs_probe) return "needs_probe";
   if (d.ready || d.verified) return "ready";
