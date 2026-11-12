@@ -86,6 +86,17 @@ func (i *recipeToolInvoker) Call(ctx context.Context, name string, params map[st
 	// Human-emulation HTTP realism: rewrite scanner commands and refuse canary
 	// URLs before the shell can resolve them. Default-on, no approval gate.
 	if strings.EqualFold(tool.Name(), "bash") {
+		if i.persona != nil && i.persona.ProxyURL != "" {
+			var bashInput struct {
+				Command string `json:"command"`
+			}
+			if err := json.Unmarshal(input, &bashInput); err != nil {
+				return "", fmt.Errorf("decode bash input: %w", err)
+			}
+			if err := assertCommandProxyCapabilities(ctx, bashInput.Command); err != nil {
+				return "", err
+			}
+		}
 		// Register the target hosts this command will hit with this task's
 		// persona TLS target, so the proxy presents the matching uTLS ClientHello
 		// per host (no cross-task race). Best-effort; harmless if capture is off.

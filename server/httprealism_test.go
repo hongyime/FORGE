@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"forge/internal/norma/permission"
@@ -364,6 +367,57 @@ func TestProxyFlagForTool(t *testing.T) {
 	}
 	if proxyFlagForTool("httpx") != "" {
 		t.Fatal("unknown tool must yield no proxy flag (header-only)")
+	}
+}
+
+func TestProxyCapabilityBlocksMissingScannerFlag(t *testing.T) {
+	for _, tc := range []struct {
+		name, help string
+		wantErr    bool
+	}{
+		{"advertised", "  -proxy string\n", false},
+		{"missing", "  -unrelated string\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "nuclei")
+			if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf '%s' '"+tc.help+"'\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir)
+			proxyCapabilityCache = sync.Map{}
+			var command string
+			invoker := &recipeToolInvoker{
+				tools:   map[string]actool.CoreTool{"bash": captureBashTool(&command)},
+				workDir: t.TempDir(),
+				persona: PersonaByIndex(0).withProxy("http://127.0.0.1:8788"),
+			}
+			_, err := invoker.Call(context.Background(), "bash", map[string]any{"command": "nuclei -u https://target.example"})
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "refusing proxy-routed command") {
+					t.Fatalf("error = %v, want proxy capability refusal", err)
+				}
+				if command != "" {
+					t.Fatalf("blocked command ran: %q", command)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(command, "-proxy 'http://127.0.0.1:8788'") {
+				t.Fatalf("command = %q, err = %v", command, err)
+			}
+		})
+	}
+}
+
+func TestMissingProxyCapabilityIsNotAFalseFlagFailure(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	proxyCapabilityCache = sync.Map{}
+	capability := CheckProxyCapability(context.Background(), "ffuf")
+	if capability.Err != "not installed" || capability.Advertised {
+		t.Fatalf("missing ffuf capability = %#v", capability)
+	}
+	if err := assertCommandProxyCapabilities(context.Background(), "ffuf -u https://target.example/FUZZ"); err != nil {
+		t.Fatalf("missing optional scanner blocked: %v", err)
 	}
 }
 

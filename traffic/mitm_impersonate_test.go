@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -111,36 +112,17 @@ type capturingServer struct {
 
 func (s *capturingServer) Close() { _ = s.ln.Close() }
 
-// newClientHelloCapturingHTTPS starts an HTTPS server that, per connection,
-// peeks the ClientHello bytes (via GetConfigForClient) then serves "ok".
+// newClientHelloCapturingHTTPS starts an HTTPS server that records each raw
+// ClientHello before serving "ok".
 func newClientHelloCapturingHTTPS(t *testing.T, out chan<- []byte) *capturingServer {
 	t.Helper()
 	cfg := testServerTLS(t)
 	cfg.NextProtos = []string{"h2", "http/1.1"}
-	cfg.GetConfigForClient = func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
-		// chi does not expose raw bytes; capture them from the underlying conn is
-		// not available here, so record a fingerprint proxy: the ordered cipher
-		// suite list, which differs between uTLS-Chrome and Go-default.
-		b := &bytes.Buffer{}
-		b.WriteByte(0x16) // mark as handshake-like so the length check passes
-		for _, c := range chi.CipherSuites {
-			b.WriteByte(byte(c >> 8))
-			b.WriteByte(byte(c))
-		}
-		for _, v := range chi.SupportedVersions {
-			b.WriteByte(byte(v >> 8))
-			b.WriteByte(byte(v))
-		}
-		select {
-		case out <- append([]byte(nil), b.Bytes()...):
-		default:
-		}
-		return nil, nil
-	}
-	ln, err := tls.Listen("tcp", "127.0.0.1:0", cfg)
+	raw, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	ln := &captureTLSListener{Listener: raw, config: cfg, out: out}
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "ok")
 	})}
@@ -149,6 +131,51 @@ func newClientHelloCapturingHTTPS(t *testing.T, out chan<- []byte) *capturingSer
 	}
 	go srv.Serve(ln)
 	return &capturingServer{ln: ln, addr: ln.Addr().String()}
+}
+
+type captureTLSListener struct {
+	net.Listener
+	config *tls.Config
+	out    chan<- []byte
+}
+
+func (l *captureTLSListener) Accept() (net.Conn, error) {
+	raw, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	captured := &capturingConn{Conn: raw}
+	config := l.config.Clone()
+	config.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) {
+		select {
+		case l.out <- captured.Bytes():
+		default:
+		}
+		return nil, nil
+	}
+	return tls.Server(captured, config), nil
+}
+
+type capturingConn struct {
+	net.Conn
+	mu   sync.Mutex
+	data bytes.Buffer
+}
+
+func (c *capturingConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.mu.Lock()
+		_, _ = c.data.Write(p[:n])
+		c.mu.Unlock()
+	}
+	return n, err
+}
+
+func (c *capturingConn) Bytes() []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]byte(nil), c.data.Bytes()...)
 }
 
 // directGoClientHello dials the target directly with Go's stdlib TLS and returns
