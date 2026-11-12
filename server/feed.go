@@ -550,7 +550,9 @@ func feedSeedSources() []string {
 		})
 	}
 	var out []string
-	for _, p := range []string{"feed/references-seeds.txt", "imports/target-feed.json"} {
+	// Reference extraction is not an engagement target source. Only an explicit
+	// operator import is seeded automatically; other sources require FORGE_FEED_SEEDS.
+	for _, p := range []string{"imports/target-feed.json"} {
 		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
 			out = append(out, p)
 		}

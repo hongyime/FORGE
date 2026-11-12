@@ -273,6 +273,15 @@ func TestSeedFeedSkipsInvalidValues(t *testing.T) {
 	}
 }
 
+func TestFeedSeedSourcesDefaultExcludesReferenceCorpus(t *testing.T) {
+	t.Setenv(feedSeedEnv, "")
+	for _, source := range feedSeedSources() {
+		if source == "feed/references-seeds.txt" {
+			t.Fatal("reference corpus must not be seeded as an engagement target source")
+		}
+	}
+}
+
 func TestFeedEnabledSettingDefaultsOnAndPersists(t *testing.T) {
 	m, d, _ := feedSinkTestManager(t)
 	s := &Server{m: m}
