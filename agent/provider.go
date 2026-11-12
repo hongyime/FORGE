@@ -616,7 +616,7 @@ func testCLIConnection(ctx context.Context, c Config) (time.Duration, string, er
 	if err != nil {
 		return time.Since(start), "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, CLIConnectionTimeout(c))
 	defer cancel()
 	msg, _, _, err := prov.Complete(ctx, llm.CompletionRequest{Messages: []llm.Message{llm.UserText("Reply with OK.")}})
 	if err != nil {
@@ -626,4 +626,13 @@ func testCLIConnection(ctx context.Context, c Config) (time.Duration, string, er
 		return time.Since(start), "", cli.ErrEmptyResponse
 	}
 	return time.Since(start), "CLI verification succeeded", nil
+}
+
+// CLIConnectionTimeout keeps ordinary verification short while allowing the
+// host-owned AgY broker to finish its authenticated print-mode startup.
+func CLIConnectionTimeout(c Config) time.Duration {
+	if c.Kind == "cli" && c.CLIAdapter == "agy" && strings.TrimSpace(os.Getenv(cli.AgyBrokerSocketEnv)) != "" {
+		return 90 * time.Second
+	}
+	return 30 * time.Second
 }

@@ -103,6 +103,25 @@ sets its warning acknowledgement; failed and unbound profiles never route.
 Revoking a source/profile immediately removes it from FORGE routing, but a
 Compose redeploy is still required to remove the static mount.
 
+### AgY host broker
+
+AgY keeps its signed-in session in the desktop secret service, not in its
+settings file. Start the bounded host broker before Compose; it exposes one
+AgY completion operation over a `0600` Unix socket and never exposes the host
+session bus, keyring, home directory, or arbitrary command execution:
+
+```sh
+XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+  ./dist/amd64/forge agy-broker --exe "$HOME/.local/bin/agy"
+```
+
+Leave that process running under the logged-in desktop user (a user service is
+appropriate). Compose mounts only `$XDG_RUNTIME_DIR/forge/agy-broker.sock` and
+sets `FORGE_AGY_BROKER_SOCKET` inside FORGE. The broker accepts only bounded
+prompt text, uses AgY's default model, allows one turn at a time, and enforces
+a 90-second deadline. After it is listening, recreate FORGE and use the normal
+profile verification action; only a successful response marks AgY fallback-ready.
+
 Credential discovery is **off by default**. `credentials_discovery_enabled` is the master switch, and opening the browser password store additionally requires the separate `credentials_browser_consent`; both must be explicitly enabled in `config.json`:
 
 ```json

@@ -2052,9 +2052,10 @@ func (s *Server) pgCLICredentialAction(w http.ResponseWriter, r *http.Request) {
 		// state and the operator command; use verify for a bounded real turn.
 		writeJSON(w, 200, map[string]any{"state": p.CredentialVerificationState, "verified_at": p.CredentialVerifiedAt, "login_command": cliLoginInstruction(p.CLIAdapter)})
 	case "verify":
-		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
+		cfg := s.profileConfig(p)
+		ctx, cancel := context.WithTimeout(r.Context(), agent.CLIConnectionTimeout(cfg)+5*time.Second)
 		defer cancel()
-		latency, _, verifyErr := agent.TestConnection(ctx, s.profileConfig(p))
+		latency, _, verifyErr := agent.TestConnection(ctx, cfg)
 		if err := pg.InsertCLIAttempt(cliVerificationAttempt(p, latency, verifyErr)); err != nil {
 			writeErr(w, 500, err.Error())
 			return

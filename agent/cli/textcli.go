@@ -115,6 +115,18 @@ func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(ll
 	if strings.TrimSpace(prompt) == "" {
 		return "", ErrEmptyResponse
 	}
+	if p.spec.Name == "agy" && strings.TrimSpace(os.Getenv(AgyBrokerSocketEnv)) != "" {
+		text, err := agyBrokerTurn(ctx, os.Getenv(AgyBrokerSocketEnv), prompt)
+		if err != nil {
+			return "", err
+		}
+		if emit != nil {
+			if err := emitToolAware(emit, text, req.Tools, llm.Usage{}); err != nil {
+				return "", err
+			}
+		}
+		return text, nil
+	}
 	dir, err := p.newTurnDir()
 	if err != nil {
 		return "", fmt.Errorf("%w: creating turn workdir: %v", ErrProcessFailed, err)

@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"forge/agent/cli"
 )
@@ -39,5 +40,15 @@ func TestNewProviderAllowsVerifiedCLI(t *testing.T) {
 
 	if _, err := (Config{Kind: "cli", CLIAdapter: "codex", Model: "m", CLIExePath: exe}).NewProvider(); err != nil {
 		t.Fatalf("verified CLI must build a provider: %v", err)
+	}
+}
+
+func TestCLIConnectionTimeoutUsesLongerBoundOnlyForAgyBroker(t *testing.T) {
+	t.Setenv(cli.AgyBrokerSocketEnv, "/tmp/agy.sock")
+	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "agy"}); got != 90*time.Second {
+		t.Fatalf("AgY broker timeout = %v", got)
+	}
+	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "codex"}); got != 30*time.Second {
+		t.Fatalf("Codex timeout = %v", got)
 	}
 }
