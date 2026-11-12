@@ -116,8 +116,9 @@ XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
 ```
 
 Leave that process running under the logged-in desktop user (a user service is
-appropriate). Compose mounts only `$XDG_RUNTIME_DIR/forge/agy-broker.sock` and
-sets `FORGE_AGY_BROKER_SOCKET` inside FORGE. The broker accepts only bounded
+appropriate). Compose mounts only the dedicated `$XDG_RUNTIME_DIR/forge`
+runtime directory (which contains that one socket) and sets
+`FORGE_AGY_BROKER_SOCKET` inside FORGE. The broker accepts only bounded
 prompt text, uses AgY's default model, allows one turn at a time, and enforces
 a 90-second deadline. After it is listening, recreate FORGE and use the normal
 profile verification action; only a successful response marks AgY fallback-ready.
