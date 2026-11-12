@@ -11,7 +11,7 @@ package impersonate
 
 import (
 	"context"
-	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"time"
@@ -30,19 +30,23 @@ const (
 	Safari  Target = "safari"
 )
 
-// helloID maps a Target to a uTLS ClientHelloID. Unknown or empty targets fall
-// back to Chrome (the default persona), never to Go-default — an unrecognised
-// label must not silently reintroduce the mismatch this package exists to fix.
-func helloID(t Target) utls.ClientHelloID {
+// ErrUnknownTarget prevents an unrecognised persona from silently using a
+// different wire fingerprint.
+var ErrUnknownTarget = errors.New("unknown TLS impersonation target")
+
+// helloID maps a Target to a uTLS ClientHelloID. Callers select Chrome before
+// reaching this package when no persona was configured; an unknown configured
+// persona is an error rather than a silent fallback.
+func helloID(t Target) (utls.ClientHelloID, error) {
 	switch t {
 	case Firefox:
-		return utls.HelloFirefox_Auto
+		return utls.HelloFirefox_Auto, nil
 	case Safari:
-		return utls.HelloSafari_Auto
+		return utls.HelloSafari_Auto, nil
 	case Chrome:
-		return utls.HelloChrome_Auto
+		return utls.HelloChrome_Auto, nil
 	default:
-		return utls.HelloChrome_Auto
+		return utls.ClientHelloID{}, fmt.Errorf("%w: %q", ErrUnknownTarget, t)
 	}
 }
 
@@ -80,8 +84,14 @@ func (d *Dialer) DialTLSContext(ctx context.Context, network, addr string) (net.
 	cfg := &utls.Config{
 		ServerName:         host,
 		InsecureSkipVerify: d.InsecureSkipVerify,
+		NextProtos:         []string{"h2", "http/1.1"},
 	}
-	uconn := utls.UClient(raw, cfg, helloID(d.Target))
+	id, err := helloID(d.Target)
+	if err != nil {
+		_ = raw.Close()
+		return nil, err
+	}
+	uconn := utls.UClient(raw, cfg, id)
 	if err := uconn.HandshakeContext(ctx); err != nil {
 		_ = raw.Close()
 		return nil, fmt.Errorf("impersonate handshake %s: %w", host, err)
@@ -105,9 +115,8 @@ func (d *Dialer) dialRaw(ctx context.Context, network, addr string) (net.Conn, e
 // "http/1.1"), so a caller can decide whether to speak HTTP/2 upstream. A nil or
 // non-uTLS conn reports "".
 func NegotiatedProtocol(c net.Conn) string {
-	type stater interface{ ConnectionState() tls.ConnectionState }
-	if s, ok := c.(stater); ok {
-		return s.ConnectionState().NegotiatedProtocol
+	if uconn, ok := c.(*utls.UConn); ok {
+		return uconn.ConnectionState().NegotiatedProtocol
 	}
 	return ""
 }

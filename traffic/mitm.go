@@ -15,8 +15,6 @@ import (
 	"strings"
 
 	"github.com/elazarl/goproxy"
-
-	"forge/traffic/impersonate"
 )
 
 // mitmProxy is the recording MITM proxy, built on goproxy so the upstream TLS
@@ -53,34 +51,11 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 		return &goproxy.ConnectAction{Action: goproxy.ConnectMitm, TLSConfig: tlsConfig}, host
 	})
 
-	// Upstream transport. DialTLSContext performs the browser ClientHello via
-	// uTLS; the NetDial hook routes the raw TCP through the global egress proxy
-	// when one is set, so no host leaks the real source IP. HTTP (non-TLS)
-	// upstream uses DialContext with the same egress routing.
-	//
-	// HTTP/2 upstream is deliberately NOT forced: the client-facing MITM leg is
-	// HTTP/1.1 (goproxy's default), and an upstream h2 stream error would be a
-	// "protocol error" the fail-open path below demotes to passthrough — keeping
-	// both legs h1 avoids that whole failure class. The uTLS ClientHello still
-	// advertises h2 in ALPN (so the handshake looks like a real browser); the Go
-	// transport simply speaks h1 over it.
-	tr := &http.Transport{
-		Proxy:                 nil, // egress handled by our dialers, not env
-		ForceAttemptHTTP2:     false,
-		MaxIdleConns:          100,
-		TLSHandshakeTimeout:   15_000_000_000,
-		ExpectContinueTimeout: 1_000_000_000,
-		DialContext:           t.egressDialContext,
-		DialTLSContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			d := &impersonate.Dialer{
-				Target:             t.impersonateTargetForHost(addr),
-				InsecureSkipVerify: true, // MITM against arbitrary targets, mirrors prior SslInsecure
-				NetDial:            t.egressDialContext,
-			}
-			return d.DialTLSContext(ctx, network, addr)
-		},
-	}
-	p.Tr = tr
+	// Upstream transport. HTTPS uses a narrow fhttp HTTP/2 adapter over the
+	// existing uTLS dialer; plain HTTP retains the standard transport because it
+	// has no TLS/ALPN fingerprint. Egress remains exclusively in our dialer.
+	tr := newImpersonatingTransport(t)
+	p.Tr = tr.http1
 	// Fail-open at the RoundTrip seam. goproxy does NOT call ConnectionErrHandler
 	// when a MITM'd request's upstream RoundTrip fails, so wrapping the round
 	// tripper (per request, via ctx.RoundTripper) is the only place that observes

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"io"
 	"net"
 	"testing"
@@ -118,13 +119,39 @@ func TestClientHelloDiffersByTarget(t *testing.T) {
 	}
 }
 
-// TestUnknownTargetFallsBackToChrome asserts an unknown label never yields the
-// Go-default hello; it maps to Chrome.
-func TestUnknownTargetFallsBackToChrome(t *testing.T) {
-	got := helloID(Target("bogus"))
-	want := helloID(Chrome)
-	if got.Client != want.Client || got.Version != want.Version {
-		t.Fatalf("unknown target did not fall back to Chrome: %s/%s", got.Client, got.Version)
+func TestClientHelloJA3Fixtures(t *testing.T) {
+	want := map[Target]struct{ ja3, hash string }{
+		Chrome:  {"771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53,11-16-65037-10-27-45-23-18-13-5-43-35-65281-17613-51,4588-29-23-24,0", "9f7ddf5cce8a0521a4496849bec981e3"},
+		Firefox: {"771,4865-4867-4866-49195-49199-52393-52392-49196-49200-49162-49161-49171-49172-156-157-47-53,23-65281-10-11-35-16-5-34-51-43-13-45-28-65037,29-23-24-25-256-257,0", "a4a7efb11da858ab9c34dc7fbb241bcb"},
+		Safari:  {"771,4865-4866-4867-49196-49195-52393-49200-49199-52392-49162-49161-49172-49171-157-156-53-47-49160-49170-10,23-65281-10-11-16-5-13-18-51-45-43-27-21,29-23-24-25,0", "5a527c775ff4ae29b4f0c77b113f9625"},
+	}
+	for target, expected := range want {
+		addr, captured := captureClientHello(t)
+		hello := dialHello(t, target, addr, captured)
+		ja3, hash, err := JA3(hello)
+		if err != nil {
+			t.Fatalf("%s JA3: %v", target, err)
+		}
+		// Chrome 106+ intentionally shuffles extensions. Its precise JA3 changes
+		// per connection even after GREASE removal; parsing it here guards that
+		// the emitted ClientHello remains valid without asserting a false constant.
+		if target == Chrome {
+			if ja3 == "" || hash == "" {
+				t.Fatal("Chrome emitted an empty JA3")
+			}
+			continue
+		}
+		if ja3 != expected.ja3 || hash != expected.hash {
+			t.Fatalf("%s JA3 = %q (%s), want %q (%s)", target, ja3, hash, expected.ja3, expected.hash)
+		}
+	}
+}
+
+// TestUnknownTargetIsRejected makes an invalid configured persona explicit;
+// choosing Chrome is done by the caller only when no persona was configured.
+func TestUnknownTargetIsRejected(t *testing.T) {
+	if _, err := helloID(Target("bogus")); !errors.Is(err, ErrUnknownTarget) {
+		t.Fatalf("unknown target error = %v, want ErrUnknownTarget", err)
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"forge/traffic/impersonate"
+	"golang.org/x/net/http2"
 )
 
 // TestProxyPresentsChromeClientHello is the L2-1 acceptance test: a request
@@ -80,6 +81,27 @@ func TestProxyPresentsChromeClientHello(t *testing.T) {
 	}
 }
 
+func TestDirectTrafficBypassesRecordingProxy(t *testing.T) {
+	target := newClientHelloCapturingHTTPS(t, make(chan []byte, 1))
+	defer target.Close()
+	tr, _ := openTraffic(t)
+	defer tr.Close()
+
+	resp, err := (&http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}).Get("https://" + target.addr + "/direct")
+	if err != nil {
+		t.Fatalf("direct request: %v", err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+	var count int
+	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM exchanges`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("direct traffic was recorded: %d exchanges", count)
+	}
+}
+
 // --- helpers ---
 
 type capturingServer struct {
@@ -94,6 +116,7 @@ func (s *capturingServer) Close() { _ = s.ln.Close() }
 func newClientHelloCapturingHTTPS(t *testing.T, out chan<- []byte) *capturingServer {
 	t.Helper()
 	cfg := testServerTLS(t)
+	cfg.NextProtos = []string{"h2", "http/1.1"}
 	cfg.GetConfigForClient = func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
 		// chi does not expose raw bytes; capture them from the underlying conn is
 		// not available here, so record a fingerprint proxy: the ordered cipher
@@ -121,6 +144,9 @@ func newClientHelloCapturingHTTPS(t *testing.T, out chan<- []byte) *capturingSer
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "ok")
 	})}
+	if err := http2.ConfigureServer(srv, &http2.Server{}); err != nil {
+		t.Fatal(err)
+	}
 	go srv.Serve(ln)
 	return &capturingServer{ln: ln, addr: ln.Addr().String()}
 }
