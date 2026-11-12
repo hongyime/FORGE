@@ -40,7 +40,7 @@ services:
       # CLI fallback profiles execute on the host's local CLI installations.
       # Keep the child HOME stable so their existing account stores are found.
       HOME: ${HOME:-/home/bryan}
-      FORGE_AGY_BROKER_SOCKET: /run/forge-cli/agy-broker/agy-broker.sock
+      FORGE_AGY_BROKER_SOCKET: /run/forge-agy-broker/agy-broker.sock
       PATH: /home/bryan/.local/share/fnm/node-versions/v26.11.1/installation/bin:/home/bryan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       FORGE_PG_DSN: postgres://${POSTGRES_USER:-forge}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-forge}?sslmode=disable
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -92,7 +92,7 @@ services:
       - ${HOME:-/home/bryan}/.gemini/antigravity-cli/settings.json:/run/forge-cli/agy/.gemini/antigravity-cli/settings.json:ro
       # This dedicated runtime directory contains only the host-owned AgY socket.
       # Mounting its parent keeps the bridge valid when systemd recreates the socket.
-      - ${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR before starting Compose}/forge:/run/forge-cli/agy:ro
+      - ${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR before starting Compose}/forge:/run/forge-agy-broker:ro
       - ${HOME:-/home/bryan}/.local/bin/kiro-cli:/home/bryan/.local/bin/kiro-cli:ro
       - ${HOME:-/home/bryan}/.kiro/settings/cli.json:/run/forge-cli/kiro/.kiro/settings/cli.json:ro
     restart: unless-stopped
