@@ -16,3 +16,8 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - Allowed files: per .omo/plans/lessons-learned-fixes.md
 - Do-not-touch: policy/protected-files.sha256 (owner only), references/, AGENTS.md
 - Acceptance: each plan todo's acceptance criteria; F1-F4 final wave.
+### 2026-11-14 — approved cleanup items
+- Base SHA: fa2c1278228b03634181fc84fb5fc74921a5092f
+- Allowed files: build.sh, go.mod, go.sum, traffic/impersonate/dialer.go, web/messages/en.json, web/vitest.config.ts, web/vitest.config.mts, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md
+- Acceptance: standardize traffic on Bogdanfinn uTLS; remove only unused translation keys while preserving dynamic lookup families; make build.sh output English; rename Vitest config to .mts; pass approved plan verification.

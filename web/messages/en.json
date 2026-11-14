@@ -1,7 +1,6 @@
 {
   "auth": {
     "login": {
-      "agree": "I have read and agree to the <terms>Usage Notice</terms>",
       "checking": "Checking login status…",
       "errorAgree": "Please read and agree to the Usage Notice first",
       "errorBackend": "Can't connect to the backend service",
@@ -815,7 +814,6 @@
       "denied": "Denied",
       "timeout": "Timed out"
     },
-    "conversationRef": "Conversation #{id}",
     "taskRef": "Task {id}",
     "locateSourceAria": "Go to the source of approval #{id}: {label}",
     "locateFailed": "Can't navigate to that execution",
@@ -980,7 +978,6 @@
       "added": "+ Added"
     },
     "wrapup": {
-      "desc": "When this agent ends due to <b>timeout</b> or <b>running out of steps</b>, the system injects this \"wrap-up prompt\" and runs one final round. It first re-records anything identified but not yet saved, then outputs a one-sentence summary (to avoid leaving things unfinished). Leave blank to use the built-in default.",
       "bodyLabel": "Wrap-up prompt body",
       "custom": "Custom",
       "useDefault": "Use built-in default",
@@ -991,7 +988,6 @@
       "defaultLabel": "Built-in default (read-only, for reference)"
     },
     "taskTimeout": {
-      "desc": "<b>Task timeout wrap-up</b> (a <b>separate set</b> from the per-run wrap-up above): injected when the <b>entire task</b> reaches its timeout limit and is about to end. Its intent is often the opposite of per-run. For example, in per-run a planner says \"don't stop, keep planning,\" but on task timeout it says \"stop on time and make a final judgment.\" Leave blank to use the built-in default.",
       "bodyLabel": "Task timeout wrap-up prompt body",
       "placeholder": "Leave blank to use the built-in default task timeout wrap-up prompt",
       "turnsLabel": "Wrap-up rounds (0 = built-in default of {default} rounds)"
@@ -1031,7 +1027,6 @@
       "none": "(no tools)"
     },
     "triggers": {
-      "desc": "Triggers run this custom agent automatically. Each time one fires, it <b>creates and runs a new session</b> (visible on the \"Conversations\" page). You can select multiple trigger conditions, and the system automatically appends \"the reason it fired this time + the related task/vulnerability/goal\" after the base message you wrote.",
       "policyLabel": "Post-trigger handling policy (determines how triggers are queued, merged, and run)",
       "runMode": "Run mode",
       "serial": "Serial (queued, one at a time)",
@@ -1058,7 +1053,6 @@
       "onTaskTimeout": "Trigger on task timeout",
       "taskTimeoutPlaceholder": "Message to send the agent on task timeout (the system attaches the task number and goal)",
       "onToolCall": "Trigger on tool call",
-      "toolSelectHint": "Select the tools to watch (at least one). During task execution, a trigger fires each time these tools <b>finish a call</b>. {count} selected.",
       "toolListEmpty": "(the tool list is empty)",
       "toolCallPlaceholder": "Message to send the agent when a tool is called (the system attaches the task info, tool input arguments, and return value)",
       "onTaskCreate": "Trigger on task creation",
@@ -1519,11 +1513,6 @@
     "streaming": "Streaming live…",
     "loading": "Loading…",
     "withThinking": "With reasoning",
-    "kind": {
-      "thinking": "Reasoning",
-      "result": "Summary",
-      "note": "Note"
-    },
     "tool": {
       "name": "Tool",
       "running": "Running…",
@@ -1585,15 +1574,6 @@
     "action": {
       "block": "Block",
       "allow": "Allow"
-    },
-    "kind": {
-      "exact_domain": "Domain (exact match)",
-      "exact_ip": "IP (exact match)",
-      "exact_url": "URL (exact match)",
-      "fuzzy_domain": "Domain (partial match)",
-      "fuzzy_ip": "IP (partial match)",
-      "fuzzy_url": "URL (partial match)",
-      "cidr": "CIDR range"
     },
     "notePlaceholder": "Note (optional)",
     "add": "Add rule"
@@ -1698,10 +1678,6 @@
     "enableAria": "Enable",
     "deleteAria": "Delete",
     "toolCount": "{count} tools",
-    "noTools": "No tools discovered yet",
-    "statusOk": "ok",
-    "statusError": "error",
-    "statusUnknown": "unknown",
     "notDiscovered": "Not discovered yet",
     "retry": "Retry",
     "visibilityLabel": "Exposure scope (allow per agent)",
@@ -1764,7 +1740,6 @@
     "callsBadge": "{count} calls",
     "noDescription": "(no description)",
     "noBoundAgents": "(no bound agents)",
-    "trafficGatedNote": "This tool depends on <b>traffic capture</b>. You must first enable traffic capture in \"System settings\" before you can bind it to an agent and enable it.",
     "bindAgentLabel": "Agent binding (determines which agents get this tool)",
     "bindAgentShort": "Agent binding",
     "noAgents": "(no agents)",
@@ -1925,7 +1900,6 @@
   },
   "changePasswordDialog": {
     "title": "Change password",
-    "description": "The username is fixed as <b>FORGE</b>. You must first authenticate by entering your current password, and after changing the password, login Tokens already issued remain valid until they expire.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
@@ -1939,7 +1913,6 @@
   },
   "assets": {
     "title": "Assets",
-    "totalAssets": "<n>{count}</n> total",
     "deleteSelected": "Delete selected ({count})",
     "refresh": "Refresh",
     "companyTable": {
@@ -1989,7 +1962,6 @@
     "loading": "Loading…",
     "deleteDialog": {
       "title": "Confirm deletion",
-      "body": "This permanently deletes <n>{count}</n> asset records. This action cannot be undone.",
       "confirm": "Confirm deletion"
     },
     "deleteCompanyDialog": {
@@ -2078,16 +2050,6 @@
       "duration": "Duration",
       "actions": "Actions"
     },
-    "delete": {
-      "detailAssets": "{n} assets deleted",
-      "detailAssetsDetached": "{n} shared asset links removed",
-      "detailTraffic": "{n} traffic records deleted",
-      "detailFiles": "Task files deleted",
-      "detailFindings": "{n} findings deleted",
-      "detailLlm": "{n} LLM request/response records deleted",
-      "summary": "Task deleted ({details})",
-      "summaryBare": "Task deleted"
-    },
     "toast": {
       "deleteWarn": "{summary}. Some external data could not be cleaned up: {warning}",
       "deleteFailed": "Delete failed: {msg}",
@@ -2123,11 +2085,6 @@
       "controlDisabled": "Can't pause or resume in this state",
       "archiveAria": "Archive task #{id}"
     },
-    "archiveBlock": {
-      "queued": "Queued tasks must be paused first",
-      "running": "Running or unfinished tasks must be paused first",
-      "inherited": "Unarchived task #{id} directly inherits this task; archive the dependent task first"
-    },
     "archiveDialog": {
       "title": "{count, plural, =1 {Archive this task?} other {Archive # tasks?}}",
       "description": "Archiving stops task scheduling and compresses the graph, LLM records, files, and dedicated assets and traffic into local cold storage. Once archiving is done, you can restore it from \"Archived\".",
@@ -2154,8 +2111,6 @@
       "taskGone": "The task no longer exists"
     },
     "upload": {
-      "marker": "[Uploaded files (absolute paths)]",
-      "hint": "The worker can open these paths with Read/Bash:",
       "failed": "Upload failed: {msg}"
     },
     "taskRef": "Task #{id}",
@@ -2190,7 +2145,6 @@
         "deleting": "Deleting",
         "delete_failed": "Delete failed"
       },
-      "compression": "{size} · {percent}% saved",
       "deleteTitle": "Permanently delete {count} archived tasks?",
       "deleteDescription": "Permanently deletes about {size} of archive bundles and {rows} associated data snapshots. This action cannot be undone.",
       "deleteCancel": "Cancel",
@@ -2291,11 +2245,6 @@
       "createFailed": "Failed to create category: {msg}"
     },
     "companyPicker": {
-      "scopeDomain": "Domain",
-      "scopeKeyword": "Keyword",
-      "scopeNone": "No asset scope set",
-      "scopeEntry": "{label}: {value}",
-      "scopeMore": "and {count} more",
       "placeholder": "Search company name or asset scope",
       "empty": "No matching companies",
       "fallback": "Company #{id}",
@@ -2397,7 +2346,6 @@
     "subtitle": "Global recording proxy · all HTTP traffic",
     "recording": "Recording",
     "stopped": "Stopped",
-    "total": "<n></n> total",
     "picker": {
       "selectTarget": "Select target…",
       "selectTargetCount": "Select target ({count})",
@@ -2462,14 +2410,7 @@
       "titlePurge": "Purge all traffic records?",
       "titleSelected": "Delete all traffic for the {count} selected targets?",
       "titleFilter": "Delete all traffic for this target?",
-      "descPurge": "Permanently deletes all <n></n> traffic records (including raw requests/responses), ignoring the current filter. This action cannot be undone. Traffic evidence linked to findings is stored in a separate evidence vault and is unaffected.<br></br><muted>After purging, storage is also compacted, returning disk space held by the index to the system. Traffic recording is briefly paused during this time.</muted>",
-      "descSelected": "Permanently deletes all traffic records (including raw requests/responses) for <n></n> targets (<hosts></hosts>). This action cannot be undone.",
-      "descFilter": "Permanently deletes all traffic records (including raw requests/responses) whose host contains <host></host>. This action cannot be undone.",
-      "cancel": "Cancel",
-      "confirmPurge": "Confirm purge",
-      "confirmDelete": "Confirm delete",
-      "purging": "Purging…",
-      "deleting": "Deleting…"
+      "cancel": "Cancel"
     }
   },
   "linkTraffic": {
@@ -2624,8 +2565,6 @@
     },
     "deleteDialog": {
       "title": "Delete Worker #{id}?",
-      "hardDesc": "<s>Hard delete</s> physically removes the intent and the child nodes that <s>support only that intent</s> (cascading down to the leaves so no orphaned data is left), while preserving shared nodes, goals, and task-root facts. <s>This action can't be undone.</s> The planner receives the deletion notice and re-plans accordingly.",
-      "softDesc": "<s>Soft delete</s> marks the intent as \"Deleted\" and records the reason, while the intent node, execution history, and registered facts and findings are <s>all preserved</s>. The planner receives \"the user deleted this intent + reason\" and re-plans accordingly.",
       "softLabel": "Soft delete",
       "softHint": "Keeps data, traceable",
       "hardLabel": "Hard delete",
@@ -2676,19 +2615,16 @@
     },
     "trafficCapture": {
       "title": "Traffic Capture",
-      "desc": "When on, all agents' HTTP traffic passes through the recording proxy and is fully saved, and the traffic_search / traffic_get tools and proxy settings are injected into the agents (the prompt includes a proxy description).<br></br>When off (default), no traffic is recorded. Agents <b>do not receive</b> the proxy settings or traffic tools, and the prompt <b>does not include</b> any proxy-related content. Toggling regenerates the agents immediately to apply the change.",
       "on": "On · Recording traffic and injecting the proxy",
       "off": "Off · No recording or proxy injection"
     },
     "agentBinding": {
       "title": "Automatic Agent Traffic Binding",
-      "desc": "Off by default. When on, the report agent that runs when a finding is recorded cross-checks existing HTTP requests/responses, links the relevant traffic, and then writes the report. <b>Inspecting packets and making extra tool calls increases token usage.</b><br></br>It can still report normally when the traffic is TCP, no packets were captured, or there is no matching traffic. This switch does not affect traffic capture, manual linking, or viewing saved evidence. It applies starting from the next round of agents, and turning it off immediately rejects new automatic links.",
       "on": "On · Increases token usage",
       "off": "Off · Manual linking still available"
     },
     "globalProxy": {
       "title": "Global Proxy",
-      "desc": "All agents' <b>destination traffic</b> goes out through this proxy (hides the source IP / uses a relay server). It supports <b>http / https / socks5</b> and can include <code>user:pass</code> authentication. Leave empty for a direct connection.<br></br>When <b>Traffic Capture</b> is on, this proxy becomes the <b>upstream</b> of the recording proxy (traffic is still fully saved and then goes out through this proxy again). When capture is off, it is injected directly into the agents' bash / WebFetch output. It is independent of the web search proxy and the LLM proxy.<br></br><b>Note</b>: With <b>capture off</b>, socks5 depends on whether each command-line tool supports <code>ALL_PROXY</code> (curl does, but some tools may ignore it). If you mainly use socks5, it's better to turn on Traffic Capture. On that path the MITM makes the connection directly, so it applies reliably even if a tool doesn't notice.",
       "addrLabel": "Proxy address",
       "placeholder": "socks5://user:pass@host:1080 or http://host:port (empty for direct connection)",
       "configured": "Configured · All destination traffic goes out through this proxy",
@@ -2696,7 +2632,6 @@
     },
     "feed": {
       "title": "Automatic Target Feed",
-      "desc": "When on (default), FORGE tops up the target queue on boot from the engagement snapshot and the references corpus, and discovered targets extend the engagement automatically.<br></br>Turn it off to freeze the target list — no new targets are taken in and the current queue stops draining. Applies on the next feed cycle; no restart needed.",
       "label": "Automatic target intake"
     },
     "campaign": {
@@ -2705,18 +2640,15 @@
     },
     "constraints": {
       "title": "Behavior Constraint Injection",
-      "desc": "When on, each task's <b>behavior constraints</b> (the allow/deny items managed under “Behavior Constraints” in the task overview) are appended to that agent's system prompt to limit the exploration scope (e.g., “Test the current port only”, “No brute forcing”).<br></br>You can control injection separately for the <b>planner</b> and the <b>worker</b>; both default to on. Changes apply immediately (read on the next round) with no need to regenerate the agents. When off, that agent no longer sees the constraints.",
       "injectPlanner": "Inject into the planner",
       "injectWorker": "Inject into the worker"
     },
     "experimental": {
       "title": "Experimental Features",
-      "desc": "These features are still under validation and default to off. They may change agent behavior or affect stability, so turn them on only after you understand the impact.<br></br><b>noa context compression</b>: the model compresses long conversation history directly (norma v0.4.0). When on, the four kinds of agents connected to the platform (<b>planner / worker / main agent / conversation</b>) hand off context to noa instead of using the built-in compression, and the raw compression output is kept in the task's working directory for easy review. Changes apply immediately (to runs started afterward) with no need to regenerate the agents. Turning it off restores the built-in compression immediately.",
       "noaLabel": "noa context compression"
     },
     "llmBudget": {
       "title": "LLM Calls",
-      "desc": "Controls whether tasks use the LLM planner. <b>Off</b> = no LLM calls at all; tasks run deterministic rules and recipes only. <b>On</b> = unlimited LLM calls (default). You can also set a per-task call limit. Changes apply to new tasks only.",
       "off": "Off · Deterministic rules/recipes only, no LLM",
       "unlimited": "On · Unlimited LLM calls",
       "limited": "On · Max {count} calls per task",
@@ -2726,7 +2658,6 @@
     },
     "webSearch": {
       "title": "Web Search",
-      "desc": "The <b>master switch + source settings</b> for web search. Only when it is on can you choose <b>web_search</b> usage individually in <b>each agent's settings</b> (it returns only the title/link/summary and does not fetch the body; body collection is handled by WebFetch). Web search <b>does not go through</b> the recording proxy and is independent of Traffic Capture.<br></br>For the source, you can choose among <b>DuckDuckGo (ddgs)</b> (no Key needed), <b>Brave (free tier)</b> (requires a Brave API Key), <b>Tavily</b> (requires a Tavily API Key), and <b>DeepSeek</b> (reuses the current LLM settings). When the master switch is off, each agent's web search switch is unavailable.",
       "on": "Master switch on · Can be enabled individually in each agent's settings",
       "off": "Off · Web search can't be enabled for any agent",
       "sourceLabel": "Search source",
@@ -2736,8 +2667,6 @@
       "sourceTavily": "Tavily (Key required)",
       "sourceDeepseek": "DeepSeek (official)",
       "deepseekTitle": "DeepSeek official web search",
-      "deepseekDesc1": "This source reuses the <b>currently active LLM settings</b> as-is. So it <b>supports only the official DeepSeek models</b>, and those settings <b>must use the anthropic protocol</b>. DeepSeek's OpenAI-protocol endpoint does not support server-side search. Changing the LLM settings may stop this source from working.",
-      "deepseekDesc2": "Unlike other sources, the search is <b>run by the DeepSeek server</b>. Each search consumes one extra model call (incurring token cost), and the search request <b>does not go through the egress proxy above</b> and <b>is not included in the traffic record</b>. The returned results contain <b>only titles and links</b> (no summary); if you need the body, WebFetch fetches it.",
       "deepseekDesc3": "You must verify yourself that the above conditions are met; the system does not block it. You can use the “Search Test” button below to actually run it once and check.",
       "braveKeyLabel": "Brave Search API Key",
       "braveKeyPlaceholderSet": "Configured (leave empty to keep)",
@@ -2758,17 +2687,14 @@
     },
     "python": {
       "title": "Custom scripts · Python interpreter",
-      "desc": "Custom <b>script</b>-type tools run Python with this interpreter. It is auto-detected at startup (python3 preferred); you can enter an absolute path to a venv or a specific version here, and if left empty it is auto-detected at run time.",
       "placeholder": "/usr/bin/python3 (empty for auto-detection)",
       "detect": "Detect again"
     },
     "workers": {
-      "title": "Task parallelism · Worker agent count",
-      "desc": "The number of worker agents that run in parallel in each task (default 3). A higher value explores more concurrently and consumes more. Changes <b>apply to tasks started afterward</b>; running tasks are unaffected."
+      "title": "Task parallelism · Worker agent count"
     },
     "sendKey": {
       "title": "Session input box send key",
-      "desc": "The conversation page and the main agent session input box in the task details share this setting; selecting it applies immediately with no need to save.<br></br>This setting is <b>saved only in this browser</b> and is not synced to your account, so if you change browsers or clear site data you'll need to set it again.",
       "label": "Send method"
     },
     "persona": {
@@ -2789,52 +2715,6 @@
     "entry": "Setup wizard",
     "skip": "Skip",
     "back": "Back",
-    "provider": {
-      "anthropic": {
-        "name": "Anthropic API",
-        "desc": "Call the official Anthropic endpoint directly"
-      },
-      "openai": {
-        "name": "OpenAI (Chat Completions)",
-        "desc": "Call the official OpenAI endpoint directly"
-      },
-      "openaiResponses": {
-        "name": "OpenAI (Responses API)",
-        "desc": "Call the official OpenAI Responses endpoint directly"
-      },
-      "custom": {
-        "name": "Custom OpenAI-compatible endpoint",
-        "desc": "Enter the Base URL yourself (relay, self-hosted gateway, etc.)"
-      },
-      "codexCli": {
-        "name": "Codex CLI (local)",
-        "desc": "Runs the locally installed codex CLI; uses your codex login, stores no API key"
-      },
-      "claudeCli": {
-        "name": "Claude Code",
-        "desc": "Runs the locally installed Claude Code CLI; uses its own login, stores no API key"
-      },
-      "geminiCli": {
-        "name": "Gemini CLI",
-        "desc": "Runs the locally installed Gemini CLI; uses its own login, stores no API key"
-      },
-      "opencodeCli": {
-        "name": "opencode",
-        "desc": "Runs the locally installed opencode CLI; uses its own login, stores no API key"
-      },
-      "piCli": {
-        "name": "Pi",
-        "desc": "Runs the locally installed Pi CLI; uses its own login, stores no API key"
-      },
-      "agyCli": {
-        "name": "Antigravity",
-        "desc": "Runs the locally installed Antigravity (agy) CLI; uses its own login, stores no API key"
-      },
-      "copilotCli": {
-        "name": "Copilot CLI",
-        "desc": "Runs the locally installed GitHub Copilot CLI; uses its own login, stores no API key"
-      }
-    },
     "name": {
       "label": "Name",
       "placeholder": "e.g. Anthropic"
@@ -2862,11 +2742,6 @@
       "failed": "Failed to fetch models: {error}",
       "hint": "Pick from the list"
     },
-    "error": {
-      "modelRequired": "Enter a model",
-      "baseUrlRequired": "Custom endpoints need a Base URL",
-      "nameRequired": "Enter a name"
-    },
     "test": {
       "run": "Test connection",
       "testing": "Testing…",
@@ -2876,11 +2751,7 @@
       "reply": "Reply: {reply}"
     },
     "cli": {
-      "hint": "Runs your local CLI with its own login — FORGE stores no credentials.",
-      "kiroCli": {
-        "name": "Kiro CLI",
-        "desc": "Runs the locally installed Kiro CLI; uses its own login, stores no API key"
-      }
+      "hint": "Runs your local CLI with its own login — FORGE stores no credentials."
     },
     "cliProbe": {
       "ready": "Codex CLI ready ({version})",
@@ -2978,7 +2849,6 @@
     },
     "pool": {
       "title": "LLM rotation · failover",
-      "desc": "When on, agents that <b>don't specify a model</b> automatically switch to the next profile whenever the current one is unusable (insufficient balance / expired key / rate limit / service error).",
       "enable": {
         "label": "Enable rotation",
         "hint": "Off by default. When off, only the active profile is ever used, and a failure just fails.",
@@ -3008,7 +2878,6 @@
         "active": "Active",
         "excluded": "Excluded"
       },
-      "cooldown": "Cooldown {cooldown}",
       "benched": "Benched {cooldown}",
       "consecutiveFails": "{fails} consecutive failures",
       "recoverNow": {
@@ -3060,8 +2929,7 @@
       },
       "sessionHeader": {
         "label": "Custom session header (optional)",
-        "placeholder": "e.g. x-session-id (not sent if empty)",
-        "hint": "Fill in a header name and this HTTP header is sent on every request, with its value automatically set to the <b>current session's session id</b> (conv-12 for chat sessions, exp3-worker-i87 for workers, etc.). It's for gateways that use a session-id header for prompt caching / sticky routing. The same session stays stable across turns, and different sessions differ from one another. Not sent if empty."
+        "placeholder": "e.g. x-session-id (not sent if empty)"
       },
       "apiKey": {
         "placeholderSet": "Set ({hint}); leave empty to keep it"
@@ -3201,7 +3069,6 @@
         "hint": "Applies to this profile only, overriding the global defaults in \"Retry & backoff.\" Leave a field empty to follow the global value. Enter -1 for the count to turn off this layer's retries. Fill in an interval to use a fixed interval instead of exponential backoff. The circuit breaker and intent re-run are per process, so they can be adjusted only on the global page."
       },
       "loading": "Loading retry policy…",
-      "intro": "A single model-call failure passes through five retry layers in order from innermost to outermost: <chain>connection → empty response → same-provider safe window → rotation circuit breaker → intent re-run</chain>. An outer layer's turn comes only after the inner one is used up, so the counts <emph>multiply together</emph>. Max out every layer and a single hiccup can burn dozens of requests. Leaving them all empty is the current default, exactly the behavior when this page didn't exist. The first three layers can be overridden individually on each model profile.",
       "save": "Save",
       "resetAll": "Reset all to defaults",
       "toast": {
@@ -3429,11 +3296,6 @@
       "noTitle": "(no title)",
       "statusChanged": "Status changed",
       "resend": "Resend"
-    },
-    "unit": {
-      "sec": "{n}s",
-      "min": "{n}min",
-      "hour": "{n}h"
     }
   },
   "builtinAgents": {

@@ -16,7 +16,7 @@ import (
 	"net"
 	"time"
 
-	utls "github.com/refraction-networking/utls"
+	utls "github.com/bogdanfinn/utls"
 )
 
 // Target names the browser ClientHello to impersonate. It mirrors the persona
@@ -40,9 +40,10 @@ var ErrUnknownTarget = errors.New("unknown TLS impersonation target")
 func helloID(t Target) (utls.ClientHelloID, error) {
 	switch t {
 	case Firefox:
-		return utls.HelloFirefox_Auto, nil
+		// Pin profiles because this fork's Auto aliases change fingerprints across releases.
+		return utls.HelloFirefox_120, nil
 	case Safari:
-		return utls.HelloSafari_Auto, nil
+		return utls.HelloSafari_16_0, nil
 	case Chrome:
 		return utls.HelloChrome_Auto, nil
 	default:
@@ -91,7 +92,7 @@ func (d *Dialer) DialTLSContext(ctx context.Context, network, addr string) (net.
 		_ = raw.Close()
 		return nil, err
 	}
-	uconn := utls.UClient(raw, cfg, id)
+	uconn := utls.UClient(raw, cfg, id, false, false, false)
 	if err := uconn.HandshakeContext(ctx); err != nil {
 		_ = raw.Close()
 		return nil, fmt.Errorf("impersonate handshake %s: %w", host, err)
