@@ -6,4 +6,7 @@ set -eu
 unset FORGE_PG_DSN FORGE_CONFIG POSTGRES_HOST POSTGRES_PORT \
 	POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB
 
-exec go test -p 1 ./... "$@"
+packages=$(git ls-files -co --exclude-standard -- '*.go' ':!:references/**' ':!:**/vendor/**' | sed 's|/[^/]*$||' | sort -u | sed 's|^|./|')
+# Tracked and non-ignored Go files avoid traversing runtime data, generated
+# binaries, references, and vendored trees left by older container runs.
+exec go test -p 1 $packages "$@"

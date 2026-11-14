@@ -31,6 +31,7 @@ services:
       args:
         WITH_METASPLOIT: "1"
     image: forge:local
+    user: "${UID:-1000}:${GID:-1000}"
     mem_limit: 6g
     memswap_limit: 6g
     depends_on:

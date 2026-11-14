@@ -438,8 +438,10 @@ func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
-	if c, err := r.Cookie("forge_token"); err == nil && c.Value != "" {
-		return c.Value
+	if r.URL.Path != "/api/tunnel/ws" {
+		if c, err := r.Cookie("forge_token"); err == nil && c.Value != "" {
+			return c.Value
+		}
 	}
 	if isSSETokenPath(r.URL.Path) {
 		return r.URL.Query().Get("token")
@@ -548,7 +550,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	// 밀리초를 쓰는 동안 다른 요청이 먼저 설정할 수 있고, 읽기 검사가 장애로 무력해질 수도 있다.
 	inserted, err := pg.InsertSettingIfAbsent(authPassKey, string(hash))
 	if err != nil {
-		writeErr(w, 500, trMsg(authErrSaveFailedPrefix)+err.Error())
+		writeErr(w, 500, authErrSaveFailedPrefix+err.Error())
 		return
 	}
 	if !inserted {
@@ -626,7 +628,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := pg.SetSetting(authPassKey, string(newHash)); err != nil {
-		writeErr(w, 500, trMsg(authErrSaveFailedPrefix)+err.Error())
+		writeErr(w, 500, authErrSaveFailedPrefix+err.Error())
 		return
 	}
 	s.setPassHash(string(newHash))

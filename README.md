@@ -11,6 +11,8 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 > cd web && npm run build:static && cd ..
 > mkdir -p server/webui && cp -r web/out server/webui/dist
 > CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/forge ./cmd/forge
+
+For a local build, run `go build -o bin/forge ./cmd/forge`.
 > docker compose up -d --build
 > ```
 

@@ -35,6 +35,9 @@ func TestTunnelRouteRequiresAuth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if got := do(func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "forge_token", Value: tok}) }); got != http.StatusUnauthorized {
+		t.Fatalf("cookie-authenticated tunnel = %d, want 401", got)
+	}
 	if got := do(func(r *http.Request) {
 		r.URL.RawQuery = "token=" + tok
 	}); got != http.StatusUnauthorized {

@@ -163,6 +163,22 @@ func TestTunnelDisabledReturns404WithoutUpgrade(t *testing.T) {
 	}
 }
 
+func TestTunnelRejectsCrossOriginWebSocket(t *testing.T) {
+	_, _, ts := newTunnel(t, enabledConfig())
+	dialer := *websocket.DefaultDialer
+	dialer.Subprotocols = []string{"chisel-v3"}
+	dialer.Jar = nil
+	dialer.Proxy = nil
+	dialer.HandshakeTimeout = 5 * time.Second
+	_, resp, err := dialer.Dial(tunnelURL(ts), http.Header{"Origin": []string{"http://attacker.invalid"}})
+	if err == nil {
+		t.Fatal("cross-origin WebSocket was accepted")
+	}
+	if resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-origin response = %v, want 403", resp)
+	}
+}
+
 func TestTunnelOpenValidatesTask(t *testing.T) {
 	_, _, ts := newTunnel(t, enabledConfig())
 	cl := dialClient(t, ts)

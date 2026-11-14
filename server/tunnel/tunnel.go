@@ -154,9 +154,6 @@ func New(cfg Config, store Store) *Server {
 			// Match chisel's protocol negotiation so a chisel-era client and
 			// this server agree on the wire version.
 			Subprotocols: []string{chshare.ProtocolVersion},
-			// Authentication is the Authorization: Bearer JWT, not the Origin
-			// header, so cross-origin browsers get no additional authority.
-			CheckOrigin: func(*http.Request) bool { return true },
 		},
 	}
 	s.sshCfg, s.sshErr = newServerSSHConfig()
