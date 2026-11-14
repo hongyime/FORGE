@@ -81,7 +81,7 @@ func TestServerMgmtAPIReturnedFormat(t *testing.T) {
 // flow. The UI keys off the HTTP status (not the message text), so the message may
 // follow the output language; only its presence and the skill name are pinned.
 func TestServerMgmtSkillExistsSentinel(t *testing.T) {
-	msg := trMsg(errMgmtSkillExistsPre) + "my-skill" + trMsg(errMgmtSkillExistsPost)
+	msg := errMgmtSkillExistsPre + "my-skill" + errMgmtSkillExistsPost
 	assertEnglishOutput(t, "skillExists", msg)
 	if !strings.Contains(msg, "my-skill") {
 		t.Fatalf("스킬 이름이 메시지에 포함돼야 합니다: %q", msg)
@@ -116,7 +116,7 @@ func TestServerMgmtDeleteTaskBadIDLocalized(t *testing.T) {
 	}
 	got := decodeErrorField(t, rec.Body.Bytes())
 	assertEnglishOutput(t, "deleteTask.badID", got)
-	if got != trMsg(errMgmtTaskIDInvalid) {
+	if got != errMgmtTaskIDInvalid {
 		t.Fatalf("errMgmtTaskIDInvalid 와 일치해야 합니다: %q", got)
 	}
 }
@@ -133,7 +133,7 @@ func TestServerMgmtListModelsNoKeyLocalized(t *testing.T) {
 	}
 	got := decodeErrorField(t, rec.Body.Bytes())
 	assertEnglishOutput(t, "listModels.noKey", got)
-	if got != trMsg(errMgmtNoAPIKey) {
+	if got != errMgmtNoAPIKey {
 		t.Fatalf("errMgmtNoAPIKey 와 일치해야 합니다: %q", got)
 	}
 }

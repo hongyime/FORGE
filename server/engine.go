@@ -93,10 +93,10 @@ var errWorkControlConflict = errors.New("work control conflict")
 // (각 지점 주석 참조). 의도가 더 이상 paused 상태가 아니라는 재개 충돌 문구는 task_control.go
 // 의 errIntentCtrlStateConflictFmt 를 재사용해 단일 출처를 유지한다.
 const (
-	errWorkControlNoRunningWorkFmt = "%w: 의도 %d 에 실행 중인 Worker 가 없습니다 (이미 종료되었거나 아직 할당되지 않았을 수 있습니다)"
-	errWorkControlBusyFmt          = "%w: 의도 %d 에 대해 이미 %s 제어가 진행 중입니다"
-	errWorkControlWaitFmt          = "의도 %d 의 %s 마무리를 기다리는 중 오류가 발생했습니다: %w"
-	errDetachedWorkerNotReady      = "Worker 가 아직 준비되지 않았습니다"
+	errWorkControlNoRunningWorkFmt = "%w: no running Worker for intent %d (it may have already stopped or not yet been assigned)"
+	errWorkControlBusyFmt          = "%w: intent %d already has a %s control in progress"
+	errWorkControlWaitFmt          = "An error occurred while waiting for intent %d to complete its %s wrap-up: %w"
+	errDetachedWorkerNotReady      = "Worker is not ready yet"
 )
 
 // retryableWorkerModelError excludes errors already handled by the task router.
@@ -506,11 +506,11 @@ func (e *Engine) ControlWork(ctx context.Context, intentID int64, action string)
 	run := e.work[intentID]
 	if run == nil {
 		e.workMu.Unlock()
-		return fmt.Errorf(trMsg(errWorkControlNoRunningWorkFmt), errWorkControlConflict, intentID)
+		return fmt.Errorf(errWorkControlNoRunningWorkFmt, errWorkControlConflict, intentID)
 	}
 	if run.action != "" {
 		e.workMu.Unlock()
-		return fmt.Errorf(trMsg(errWorkControlBusyFmt), errWorkControlConflict, intentID, run.action)
+		return fmt.Errorf(errWorkControlBusyFmt, errWorkControlConflict, intentID, run.action)
 	}
 	run.action = action
 	done := run.done
@@ -528,10 +528,10 @@ func (e *Engine) ControlWork(ctx context.Context, intentID int64, action string)
 		return err
 	case <-ctx.Done():
 		e.releaseWorkControl(intentID, run, action)
-		return fmt.Errorf(trMsg(errWorkControlWaitFmt), intentID, action, ctx.Err())
+		return fmt.Errorf(errWorkControlWaitFmt, intentID, action, ctx.Err())
 	case <-timer.C:
 		e.releaseWorkControl(intentID, run, action)
-		return fmt.Errorf(trMsg(errWorkControlWaitFmt), intentID, action, context.DeadlineExceeded)
+		return fmt.Errorf(errWorkControlWaitFmt, intentID, action, context.DeadlineExceeded)
 	}
 }
 

@@ -5,9 +5,21 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode"
 
 	actool "forge/internal/norma/tool"
 )
+
+func TestAssetToolDescriptionsAreEnglish(t *testing.T) {
+	ts := NewToolSet(nil, "")
+	for _, tool := range []actool.CoreTool{ts.listAssets(), ts.listCompanies()} {
+		for _, r := range tool.Description() {
+			if unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hangul, r) {
+				t.Fatalf("%s description contains non-English text: %q", tool.Name(), tool.Description())
+			}
+		}
+	}
+}
 
 // The server-level ToolSet behind buildDomainReg carries a nil ExplorationStore,
 // and the tools table can bind any of its tools to any agent — including agents

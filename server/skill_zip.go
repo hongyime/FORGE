@@ -53,8 +53,8 @@ var zipMethodNames = map[uint16]string{
 // 사용자에게 노출되는 스킬 업로드 오류 응답 문구. fsUploadSkill 이
 // writeErr(400, err.Error()) 로 그대로 내보낸다(server_mgmt.go).
 const (
-	errSkillZipParse       = "압축 파일을 해석하지 못했습니다(zip 형식이어야 합니다): %w"
-	errSkillZipEncrypted   = "압축 파일이 암호화되어 있습니다(%s). 암호화하지 않은 zip 파일을 업로드하세요."
+	errSkillZipParse       = "Failed to parse the archive file (must be zip format): %w"
+	errSkillZipEncrypted   = "The archive is encrypted (%s). Please upload an unencrypted zip file."
 	errSkillZipUnsupported = "Unsupported compression method: %s (method %d), file %s. " +
 		"Recompress it with the Store or Deflate method" +
 		"(in 7-Zip or WinRAR select the Deflate method, or use the OS built-in compression or the command-line zip -r)."
@@ -72,7 +72,7 @@ func zipMethodName(m uint16) string {
 func newSkillZipReader(buf []byte) (*zip.Reader, error) {
 	zr, err := zip.NewReader(bytes.NewReader(buf), int64(len(buf)))
 	if err != nil {
-		return nil, fmt.Errorf(trMsg(errSkillZipParse), err)
+		return nil, fmt.Errorf(errSkillZipParse, err)
 	}
 	zr.RegisterDecompressor(zipMethodBzip2, func(r io.Reader) io.ReadCloser {
 		return io.NopCloser(bzip2.NewReader(r))
@@ -127,7 +127,7 @@ func zipEntryName(f *zip.File) string {
 func checkSkillZipMethods(entries []skillZipEntry) error {
 	for _, e := range entries {
 		if e.f.Flags&0x1 != 0 || e.f.Method == zipMethodAES {
-			return fmt.Errorf(trMsg(errSkillZipEncrypted), e.name)
+			return fmt.Errorf(errSkillZipEncrypted, e.name)
 		}
 		switch e.f.Method {
 		case zipMethodStore, zipMethodDeflate, zipMethodBzip2, zipMethodZstd, zipMethodZstdPKW:

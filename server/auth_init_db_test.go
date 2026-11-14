@@ -112,7 +112,7 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	code, body = rig.do(http.MethodGet, "/api/ping", tok1, nil)
 	rig.expect(200, code, body, "")
 	code, body = rig.do(http.MethodGet, "/api/ping", "", nil)
-	rig.expect(401, code, body, trMsg(authErrUnauthorized))
+	rig.expect(401, code, body, authErrUnauthorized)
 	code, body = rig.do(http.MethodGet, "/api/auth/status", "", nil)
 	rig.expect(200, code, body, "")
 	if body["initialized"] != true {
@@ -120,13 +120,13 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	}
 
 	code, body = rig.do(http.MethodPost, "/api/auth/init", "", map[string]any{"password": "second-pass-123"})
-	rig.expect(403, code, body, trMsg(authErrPasswordAlreadySet))
+	rig.expect(403, code, body, authErrPasswordAlreadySet)
 
 	// 로그인: 사용자 이름·비밀번호 모두 맞아야 한다.
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "wrong-pass-123"})
-	rig.expect(401, code, body, trMsg(authErrBadCredential))
+	rig.expect(401, code, body, authErrBadCredential)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "admin", "password": "attacker-set-password-123!"})
-	rig.expect(401, code, body, trMsg(authErrBadCredential))
+	rig.expect(401, code, body, authErrBadCredential)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "attacker-set-password-123!"})
 	rig.expect(200, code, body, "")
 	tok2, _ := body["token"].(string)
@@ -135,9 +135,9 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 
 	// 비밀번호 변경: 이전 토큰은 모두 죽고, 응답의 새 토큰만 살아 있다.
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "nope-nope-123", "new_password": "changed-pass-123"})
-	rig.expect(401, code, body, trMsg(authErrCurrentPasswordWrong))
+	rig.expect(401, code, body, authErrCurrentPasswordWrong)
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "attacker-set-password-123!", "new_password": "short"})
-	rig.expect(400, code, body, trMsg(authErrPasswordTooShort))
+	rig.expect(400, code, body, authErrPasswordTooShort)
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "attacker-set-password-123!", "new_password": "changed-pass-123"})
 	rig.expect(200, code, body, "")
 	tok3, _ := body["token"].(string)
@@ -146,12 +146,12 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	}
 	for _, old := range []string{tok1, tok2} {
 		code, body = rig.do(http.MethodGet, "/api/ping", old, nil)
-		rig.expect(401, code, body, trMsg(authErrTokenInvalid))
+		rig.expect(401, code, body, authErrTokenInvalid)
 	}
 	code, body = rig.do(http.MethodGet, "/api/ping", tok3, nil)
 	rig.expect(200, code, body, "")
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "changed-pass-123", "new_password": "another-pass-123"})
-	rig.expect(401, code, body, trMsg(authErrUnauthorized))
+	rig.expect(401, code, body, authErrUnauthorized)
 
 	// reset-password.sh 처럼 프로세스 밖에서 해시를 바꿔도 재시작 없이 기존 토큰이 죽고
 	// 새 비밀번호로 로그인된다. 캐시 만료 창(passHashCacheTTL) 안에서는 직전 토큰이
@@ -169,9 +169,9 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	passHashCacheTTL = 0
 	t.Cleanup(func() { passHashCacheTTL = prevTTL })
 	code, body = rig.do(http.MethodGet, "/api/ping", tok3, nil)
-	rig.expect(401, code, body, trMsg(authErrTokenInvalid))
+	rig.expect(401, code, body, authErrTokenInvalid)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "changed-pass-123"})
-	rig.expect(401, code, body, trMsg(authErrBadCredential))
+	rig.expect(401, code, body, authErrBadCredential)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "reset-pass-123"})
 	rig.expect(200, code, body, "")
 	tok4, _ := body["token"].(string)
@@ -193,7 +193,7 @@ func TestAuthStatusOnlyRevealsSetupStateToLoopbackDB(t *testing.T) {
 	}
 
 	code, body = rig.doFrom("198.51.100.7:40000", http.MethodGet, "/api/auth/status", "", nil)
-	rig.expect(503, code, body, trMsg(authErrDataSourceUnavailable))
+	rig.expect(503, code, body, authErrDataSourceUnavailable)
 	if _, ok := body["initialized"]; ok {
 		t.Fatalf("remote status must not report initialized: %v", body)
 	}
@@ -213,8 +213,8 @@ func TestAuthInitRejectsInvalidPasswordsBeforeFirstWriteDB(t *testing.T) {
 		password string
 		wantErr  string
 	}{
-		{name: "empty", password: "", wantErr: trMsg(authErrPasswordEmpty)},
-		{name: "short", password: "short", wantErr: trMsg(authErrPasswordTooShort)},
+		{name: "empty", password: "", wantErr: authErrPasswordEmpty},
+		{name: "short", password: "short", wantErr: authErrPasswordTooShort},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code, body := rig.doFrom("198.51.100.7:40000", http.MethodPost, "/api/auth/init", "", map[string]any{"password": tc.password})
@@ -260,7 +260,7 @@ func TestAuthInitConcurrentOnlyOneSucceedsDB(t *testing.T) {
 				t.Fatalf("성공 응답에 token 이 없습니다: %v", got.body)
 			}
 		} else {
-			rig.expect(http.StatusForbidden, got.code, got.body, trMsg(authErrPasswordAlreadySet))
+			rig.expect(http.StatusForbidden, got.code, got.body, authErrPasswordAlreadySet)
 		}
 	}
 	if counts[http.StatusOK] != 1 || counts[http.StatusForbidden] != 1 {
@@ -280,10 +280,10 @@ func TestAuthLoginThrottledDB(t *testing.T) {
 	rig.s.bootstrapAuth()
 	for i := 0; i < authFreeFailures; i++ {
 		code, body := rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "brute-force-attempt"})
-		rig.expect(401, code, body, trMsg(authErrBadCredential))
+		rig.expect(401, code, body, authErrBadCredential)
 	}
 	code, body := rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "operator-pass-123"})
-	rig.expect(429, code, body, trMsg(authErrTooManyAttempts))
+	rig.expect(429, code, body, authErrTooManyAttempts)
 	if _, has := body["token"]; has {
 		t.Fatal("냉각 중에는 올바른 비밀번호라도 토큰을 주면 안 됩니다")
 	}
@@ -304,7 +304,7 @@ func TestAuthBootstrapAdminPasswordEnvDB(t *testing.T) {
 		t.Fatalf("환경 변수로 초기화되어야 합니다: %v", body)
 	}
 	code, body = rig.do(http.MethodPost, "/api/auth/init", "", map[string]any{"password": "attacker-set-password-123!"})
-	rig.expect(403, code, body, trMsg(authErrPasswordAlreadySet))
+	rig.expect(403, code, body, authErrPasswordAlreadySet)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "env-admin-pass-123"})
 	rig.expect(200, code, body, "")
 	tok, _ := body["token"].(string)

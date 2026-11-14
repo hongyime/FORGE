@@ -68,5 +68,5 @@ func TestChatMentionErrorsLocalized(t *testing.T) {
 			t.Fatalf("종류 라벨이 누락되었습니다: %s", kind)
 		}
 	}
-	assertEnglishOutput(t, "notFound", fmt.Sprintf(trMsg(errChatMentionNotFoundFmt), chatMentionKindLabel("finding"), 7))
+	assertEnglishOutput(t, "notFound", fmt.Sprintf(errChatMentionNotFoundFmt, chatMentionKindLabel("finding"), 7))
 }

@@ -853,7 +853,7 @@ func (s *Server) pgUpdateTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cur == nil {
-		writeErr(w, 404, trMsg(errMgmtToolNotFound)+key)
+		writeErr(w, 404, errMgmtToolNotFound+key)
 		return
 	}
 	var body struct {
@@ -910,7 +910,7 @@ func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
-	writeErr(w, 404, trMsg(errMgmtNotBuiltinTool)+key)
+	writeErr(w, 404, errMgmtNotBuiltinTool+key)
 }
 
 // ---------- mcp ----------
@@ -1424,14 +1424,14 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		name = strings.TrimSuffix(base, path.Ext(base))
 	}
 	if !validSkillName(name) {
-		writeErr(w, 400, trMsg(errMgmtSkillNamePre)+name+trMsg(errMgmtSkillNamePost))
+		writeErr(w, 400, errMgmtSkillNamePre+name+errMgmtSkillNamePost)
 		return
 	}
 
 	skillPath := filepath.Join(s.skillDir, name)
 	overwrite := r.URL.Query().Get("overwrite") == "true"
 	if _, err := os.Stat(skillPath); err == nil && !overwrite {
-		writeErr(w, 409, trMsg(errMgmtSkillExistsPre)+name+trMsg(errMgmtSkillExistsPost))
+		writeErr(w, 409, errMgmtSkillExistsPre+name+errMgmtSkillExistsPost)
 		return
 	}
 
@@ -2511,7 +2511,7 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if apiKey == "" {
-		writeJSON(w, 200, map[string]any{"ok": false, "error": trMsg(errMgmtNoAPIKey)})
+		writeJSON(w, 200, map[string]any{"ok": false, "error": errMgmtNoAPIKey})
 		return
 	}
 
@@ -2670,7 +2670,7 @@ func validateTemplate(tmpl string, catalog []db.PromptVar) string {
 	}
 	for _, name := range templateFields(t) {
 		if !allowed[name] {
-			return trMsg(errMgmtTmplVarPre) + name + trMsg(errMgmtTmplVarPost)
+			return errMgmtTmplVarPre + name + errMgmtTmplVarPost
 		}
 	}
 	return ""

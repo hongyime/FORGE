@@ -34,7 +34,7 @@ const (
 // convRetest* 상수·transcriptErrorSummary 로 분리했다(F9). 트리거 메시지 골격은 아직
 // 이 묶음 밖이다(F10·저널 참조). 로그·주석은 BRIEF 방침상 최하위.
 const (
-	convErrRequestTooLarge = "요청 본문이 너무 큽니다"
+	convErrRequestTooLarge = "The request body is too large"
 	convErrAgentKeyEmpty   = "agent_key must not be empty"
 	convErrAgentKeyTooLong = "agent_key can be at most %d characters"
 	convErrAgentNotFound   = "Agent not found"

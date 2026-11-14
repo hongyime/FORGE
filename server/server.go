@@ -46,71 +46,63 @@ import (
 // Defaults to "dev" for local builds. Exposed to the frontend via GET /api/health.
 var BuildVersion = "dev"
 
-// 사용자에게 노출되는 writeErr 응답 문구. 에이전트에 전달되는 프롬프트·도구
-// 설명·payload·로그는 원문을 보존하고, HTTP 핸들러가 writeErr/fmt.Errorf 로 내보내는
-// 최종 사용자 응답만 영어 기본값으로 둔다. (F3b, 번역어는 완료 파일·web i18n 과 동일 표기)
+// Error strings exposed through HTTP responses and method return values.
 const (
-	// 의도 제어·재실행 (controlIntent / rerunIntent / rerunBlocked)
-	errTaskDeletingIntentControl = "작업을 삭제하는 중이라 의도를 제어할 수 없습니다"
-	errTaskDeletingIntentRerun   = "작업을 삭제하는 중이라 의도를 재실행할 수 없습니다"
-	errIntentNotRerunnable       = "재실행할 수 있는 상태가 아닙니다(blocked·exhausted·stopped 만 재실행할 수 있습니다)"
+	// Intent control and rerun operations.
+	errTaskDeletingIntentControl = "The intent cannot be controlled because the task is being deleted"
+	errTaskDeletingIntentRerun   = "The task is being deleted, so the intent cannot be re-run"
+	errIntentNotRerunnable       = "Not in a re-runnable state (only blocked, exhausted, and stopped can be re-run)"
 
-	// 작업 생성 (createTask) — 소스 작업·기업·분류·작업 수준 가로채기 규칙 검증
-	errCreateTaskSourceLimit     = "소스 작업은 최대 %d개까지 연결할 수 있습니다"
-	errCreateTaskSourceInvalid   = "소스 작업 id가 올바르지 않거나 중복되었습니다"
-	errCreateTaskSourceNotFound  = "소스 작업 #%d를 찾을 수 없습니다"
-	errCreateTaskCompanyLimit    = "연결 기업이 올바르지 않습니다: 유효한 기업은 최대 %d개까지 선택할 수 있습니다"
-	errCreateTaskInterceptRules  = "작업 수준 가로채기 규칙이 올바르지 않습니다: "
-	errCreateTaskCategoryInvalid = "작업 분류를 찾을 수 없거나 올바르지 않습니다"
-	errCreateTaskCompanyInvalid  = "연결 기업을 찾을 수 없거나 올바르지 않습니다"
+	// Task creation validation.
+	errCreateTaskSourceLimit     = "You can link up to %d source tasks"
+	errCreateTaskSourceInvalid   = "The source task id is invalid or duplicated"
+	errCreateTaskSourceNotFound  = "Source task #%d not found"
+	errCreateTaskCompanyLimit    = "The linked companies are invalid: you can select at most %d valid companies"
+	errCreateTaskInterceptRules  = "The task-level interception rule is invalid: "
+	errCreateTaskCategoryInvalid = "The task category was not found or is invalid"
+	errCreateTaskCompanyInvalid  = "The linked company could not be found or is invalid"
 
-	// LLM 설정 검증 (validateTaskProfileIDs → createTask/updateTaskLLMProfiles writeErr)
-	errLLMProfileInvalid  = "LLM 설정 id가 올바르지 않거나 중복되었습니다"
-	errLLMProfileNotFound = "LLM 설정 #%d를 찾을 수 없거나 API Key가 설정되어 있지 않습니다"
+	// LLM profile validation.
+	errLLMProfileInvalid  = "The LLM configuration id is invalid or duplicated"
+	errLLMProfileNotFound = "LLM configuration #%d not found, or its API Key is not set"
 
-	// 자산 저장소·커버리지 (taskCoverage / taskCoverageGraph / taskAssetRefs …)
-	errAssetStoreDisabled = "자산 저장소가 활성화되어 있지 않습니다"
-	errAssetIDRequired    = "asset_id가 필요합니다"
+	// Asset store and coverage.
+	errAssetStoreDisabled = "The asset store is not enabled"
+	errAssetIDRequired    = "asset_id is required"
 
-	// 파이썬 인터프리터 탐지 (pgDetectPython)
-	errPythonNotDetected = "python을 찾을 수 없습니다(python3·python 모두 PATH에 없습니다)"
+	// Python interpreter detection.
+	errPythonNotDetected = "python not found (neither python3 nor python is on PATH)"
 
-	// 알림 전역 설정 (링크 기준 주소·요약 주기 — web notify.global 라벨과 동일 표기)
-	errNotifyBaseURLScheme = "링크 기준 주소는 http:// 또는 https://로 시작해야 합니다"
-	errNotifyDigestRange   = "요약 주기는 1~1440분 사이여야 합니다"
+	// Global notification settings.
+	errNotifyBaseURLScheme = "The link base address must start with http:// or https://"
+	errNotifyDigestRange   = "The summary interval must be between 1 and 1440 minutes"
 
 	// User-facing output-language setting (putSettings). English is the only
 	// supported value in this build.
 	errOutputLanguageInvalid = "unsupported output language: only \"en\" is supported"
 
-	// 메인 에이전트 대화·세션 (newMainSession / chat)
-	errTaskDeletingNewSession = "작업을 삭제하는 중이라 새 세션을 만들 수 없습니다"
-	errTaskDeletingNewMessage = "작업을 삭제하는 중이라 새 메시지를 보낼 수 없습니다"
-	errMainAgentBusy          = "메인 에이전트가 이전 메시지를 처리하는 중입니다. 잠시 후 다시 시도해 주세요"
+	// Main agent conversations and sessions.
+	errTaskDeletingNewSession = "Cannot create a new session while the task is being deleted"
+	errTaskDeletingNewMessage = "A new message cannot be sent because the task is being deleted"
+	errMainAgentBusy          = "The main agent is still processing a previous message. Please try again shortly"
 )
 
-// 사용자에게 노출되지만 writeErr 를 거치지 않는 응답 문구. writeJSON 의 error
-// 필드나 메서드 return 으로 화면에 그대로 뜨므로 위 블록과 성격은 같되 경로가 다르다.
-// nav 경로는 web i18n 라벨(nav.system="시스템", llmConfig="LLM 설정")과 동일 표기. (F34)
+// Other user-facing response messages that bypass writeErr.
 const (
-	// 채팅 LLM 부재 사유 (chatUnavailableReason → writeErr 503 / 대화 종료 사유)
-	errChatNoLLMProfile       = "아직 LLM 설정이 없습니다: 시스템 → LLM 설정에서 설정을 하나 추가해 주세요"
-	errChatNoActiveLLMProfile = "활성화된 LLM 설정이 없습니다: 시스템 → LLM 설정에서 하나를 활성화하거나, 이 대화에서 사용할 설정을 지정해 주세요"
-	errChatLLMNotReady        = "LLM이 준비되지 않아 대화할 수 없습니다: 시스템 → LLM 설정에 사용할 수 있고 활성화된 설정이 있는지 확인해 주세요"
+	// Reasons chat cannot start.
+	errChatNoLLMProfile       = "No LLM configuration exists yet: add one under System → LLM settings"
+	errChatNoActiveLLMProfile = "No LLM configuration is enabled: in System → LLM Settings, enable one, or specify the configuration to use for this conversation"
+	errChatLLMNotReady        = "Cannot start a conversation because the LLM is not ready: in System → LLM Settings, make sure there is an available and enabled configuration"
 
-	// LLM 연결 테스트·웹 검색 프로브 (writeJSON {ok:false, error:…}, 설정 화면 점검 결과)
-	errLLMTestNoAPIKey         = "API Key가 제공되지 않았습니다"
-	errWebSearchProbeNoResults = "검색 결과가 0건입니다(요청이 제한되었거나 프록시가 연결되지 않았을 수 있습니다)"
+	// LLM connection and web search probe errors.
+	errLLMTestNoAPIKey         = "No API Key was provided"
+	errWebSearchProbeNoResults = "The search returned 0 results (the request may have been throttled, or the proxy may not be connected)"
 )
 
-// 규칙 모드 채팅(LLM 미설정 시 사람이 직접 조종하는 fallbackChat) 사용자 응답.
-// reply 는 writeJSON 과 대화 로그 양쪽으로 사용자에게 그대로 노출된다. 입력 트리거 키워드는
-// 기존 영어 별칭(intent/hint)과 같은 방식으로 한국어 별칭(의도/힌트)을 추가로 받는다 —
-// 순수 입력 파싱이고 와이어 포맷이 아니므로 중국어·영어 트리거를 유지한 채 더하기만 한다.
-// 용어는 web i18n·GLOSSARY 와 정합: intent→의도, hint→힌트, finding→취약점, planner→플래너. (F34 d)
+// User-facing fallback replies when no LLM profile is configured.
 const (
-	fallbackIntentInjected = "우선순위 높은 의도를 하나 주입했습니다: "
-	fallbackHintRecorded   = "힌트를 기록했습니다. 플래너가 다음에 읽습니다: "
+	fallbackIntentInjected = "Injected one high-priority intent: "
+	fallbackHintRecorded   = "The hint has been recorded. The planner will read it next: "
 	fallbackChatStatus     = "(rule mode, LLM not configured) Current status: %d assets, %d pending intents, %d confirmed vulnerabilities.\nAvailable commands: inject an intent with \"intent ...\", and pass a hint to the planner with \"hint ...\"."
 )
 
@@ -275,6 +267,17 @@ type Server struct {
 	// writeErr, label and agent turn reads it, so it must not hit the settings
 	// table or config.json per call; putSettings refreshes it on change.
 	outputLang atomic.Value
+}
+
+func (s *Server) loadOutputLanguage() string { return config.DefaultLanguage }
+
+func (s *Server) outputLanguage() string {
+	if v, ok := s.outputLang.Load().(string); ok && v != "" {
+		return v
+	}
+	v := s.loadOutputLanguage()
+	s.outputLang.Store(v)
+	return v
 }
 
 // provEntry is a cached provider + its config for one LLM profile id.
@@ -857,13 +860,13 @@ func (s *Server) resolveChatAgent(c *db.Conversation) *agent.ChatAgent {
 func (s *Server) chatUnavailableReason() string {
 	if s.m.pg != nil {
 		if profiles, err := s.m.pg.ListProfiles(); err == nil && len(profiles) == 0 {
-			return trMsg(errChatNoLLMProfile)
+			return errChatNoLLMProfile
 		}
 		if active, err := s.m.pg.ActiveProfile(); err == nil && active == nil {
-			return trMsg(errChatNoActiveLLMProfile)
+			return errChatNoActiveLLMProfile
 		}
 	}
-	return trMsg(errChatLLMNotReady)
+	return errChatLLMNotReady
 }
 
 // providerForProfile returns a cached provider+cfg for a profile id, so every agent
@@ -1767,7 +1770,7 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		s.cfgMu.Unlock()
 	}
 	if cfg.APIKey == "" {
-		writeJSON(w, 200, map[string]any{"ok": false, "error": trMsg(errLLMTestNoAPIKey)})
+		writeJSON(w, 200, map[string]any{"ok": false, "error": errLLMTestNoAPIKey})
 		return
 	}
 	// 重试参数【不】带进连接测试:测试有 30s 硬超时,把配置的重试次数/长间隔叠上去
@@ -1820,7 +1823,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.Description) == "" {
-		req.Description = "未命名任务"
+		req.Description = "Unnamed task"
 	}
 	if len(req.LLMProfileIDs) == 0 && req.LLMProfileID != nil {
 		req.LLMProfileIDs = []int64{*req.LLMProfileID}
@@ -1833,7 +1836,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		req.TimeoutSeconds = 0
 	}
 	if len(req.SourceTaskIDs) > db.MaxTaskSourceCount {
-		writeErr(w, 400, fmt.Sprintf(trMsg(errCreateTaskSourceLimit), db.MaxTaskSourceCount))
+		writeErr(w, 400, fmt.Sprintf(errCreateTaskSourceLimit, db.MaxTaskSourceCount))
 		return
 	}
 	sourceIDs := make([]int64, 0, len(req.SourceTaskIDs))
@@ -1845,7 +1848,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if _, ok := s.m.Task(strconv.FormatInt(id, 10)); !ok {
-			writeErr(w, 400, fmt.Sprintf(trMsg(errCreateTaskSourceNotFound), id))
+			writeErr(w, 400, fmt.Sprintf(errCreateTaskSourceNotFound, id))
 			return
 		}
 		seenSources[id] = true
@@ -1853,13 +1856,13 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	}
 	companyIDs, err := db.NormalizeTaskCompanyIDs(req.CompanyIDs)
 	if err != nil {
-		writeErr(w, 400, fmt.Sprintf(trMsg(errCreateTaskCompanyLimit), db.MaxTaskCompanyCount))
+		writeErr(w, 400, fmt.Sprintf(errCreateTaskCompanyLimit, db.MaxTaskCompanyCount))
 		return
 	}
 	req.CompanyIDs = companyIDs
 	interceptRules, err := buildTaskInterceptRules(req.InterceptRules)
 	if err != nil {
-		writeErr(w, 400, trMsg(errCreateTaskInterceptRules)+err.Error())
+		writeErr(w, 400, errCreateTaskInterceptRules+err.Error())
 		return
 	}
 	// VPN check before creating a task that will scan external targets.
@@ -1904,7 +1907,7 @@ func (s *Server) validateTaskProfileIDs(ids []int64) error {
 		}
 		seen[id] = true
 		if _, ok := s.loadProfileConfig(id); !ok {
-			return fmt.Errorf(trMsg(errLLMProfileNotFound), id)
+			return fmt.Errorf(errLLMProfileNotFound, id)
 		}
 	}
 	return nil
@@ -2075,7 +2078,7 @@ func (s *Server) seed(t *Task, text string) {
 // origin fact (RelDerivedFrom) so it still traces back to a fact node. Best-effort —
 // a failure just falls back to the normal planner-driven flow.
 func (s *Server) seedFirstIntent(t *Task) {
-	summary := fmt.Sprintf("完成任务目标：%s（任务：%s）", t.Goal, t.Description)
+	summary := fmt.Sprintf("Complete task objective: %s (task: %s)", t.Goal, t.Description)
 	id, err := t.Store.AddIntent(map[string]any{"summary": summary}, 8, nil, "seed")
 	if err != nil {
 		log.Printf("[seed] task %s: failed to dispatch seed intent: %v", t.ID, err)
@@ -4097,7 +4100,7 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(results) == 0 {
-		writeJSON(w, 200, map[string]any{"ok": false, "error": trMsg(errWebSearchProbeNoResults), "backend": backend})
+		writeJSON(w, 200, map[string]any{"ok": false, "error": errWebSearchProbeNoResults, "backend": backend})
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "count": len(results), "backend": backend})
@@ -4324,10 +4327,10 @@ func (s *Server) fallbackChat(t *Task, msg string) string {
 	switch cmd, text := fallbackCommand(msg); cmd {
 	case "intent":
 		_, _ = t.Store.AddIntent(map[string]any{"summary": text}, 9, nil, "human")
-		return trMsg(fallbackIntentInjected) + text
+		return fallbackIntentInjected + text
 	case "hint":
 		_, _ = t.Store.AddNode(db.KindHint, map[string]any{"text": text}, 0, "active", "human", nil)
-		return trMsg(fallbackHintRecorded) + text
+		return fallbackHintRecorded + text
 	default:
 		assetCounts, _ := s.m.Assets().CountsByType()
 		assets := 0
@@ -4336,7 +4339,7 @@ func (s *Server) fallbackChat(t *Task, msg string) string {
 		}
 		fnd, _ := t.Store.ListByKind(db.KindFinding, 1000)
 		fr, _ := t.Store.Frontier(1000)
-		return fmt.Sprintf(trMsg(fallbackChatStatus), assets, len(fr), len(fnd))
+		return fmt.Sprintf(fallbackChatStatus, assets, len(fr), len(fnd))
 	}
 }
 
@@ -4486,7 +4489,7 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 	// 한국어 원문 응답 문구를 활성 출력 언어로 치환한다(en/zh/es/ja). 카탈로그에 없거나
 	// 한국어이면 원문 그대로 나간다. 하위 계층에서 전파된 임의 err.Error() 는 보통 키에
 	// 없어 그대로 통과한다.
-	writeJSON(w, code, map[string]any{"error": trMsg(msg)})
+	writeJSON(w, code, map[string]any{"error": msg})
 }
 
 func atoiDefault(s string, d int) int {

@@ -21,8 +21,8 @@ const maxCompanyMutationBodyBytes = 2 << 20
 // 회사·자산 API 가 사용자에게 돌려주는 오류 응답 문구. 용어집 기준으로 company 는
 // "회사"로 둔다. 사람이 읽는 메시지만 사용자 언어로 두고 식별자·필드명은 원문 보존.
 const (
-	errCompanyRequestTooLarge = "요청 본문이 너무 큽니다"
-	errCompanyNameConflict    = "이미 존재하는 회사 이름입니다"
+	errCompanyRequestTooLarge = "The request body is too large"
+	errCompanyNameConflict    = "The company name already exists"
 )
 
 // 자산 출처(provenance) summary 라벨. task_asset_links.source_summary 에 저장돼 작업

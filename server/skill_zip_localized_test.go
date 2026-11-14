@@ -14,9 +14,9 @@ import (
 func TestSkillZipErrorsLocalized(t *testing.T) {
 	// Message constants rendered with sample arguments.
 	assertEnglishOutput(t, "errSkillZipParse",
-		fmt.Errorf(trMsg(errSkillZipParse), fmt.Errorf("boom")).Error())
+		fmt.Errorf(errSkillZipParse, fmt.Errorf("boom")).Error())
 	assertEnglishOutput(t, "errSkillZipEncrypted",
-		fmt.Sprintf(trMsg(errSkillZipEncrypted), "demo/SKILL.md"))
+		fmt.Sprintf(errSkillZipEncrypted, "demo/SKILL.md"))
 	assertEnglishOutput(t, "errSkillZipUnsupported",
 		fmt.Sprintf(errSkillZipUnsupported, "LZMA", 14, "demo/SKILL.md"))
 

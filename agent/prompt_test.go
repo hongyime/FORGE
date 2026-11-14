@@ -84,48 +84,18 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	}
 }
 
-// langMarker is the unambiguous substring that proves langDirective selected a
-// given display language. These are the native-script tokens embedded in the
-// (Chinese) directive, so finding one means the output-language mandate names that
-// language. Used by the directive and role-append tests below.
-var langMarker = map[string]string{
-	"ko": "한국어",
-	"en": "English",
-	"zh": "简体中文",
-	"es": "Español",
-	"ja": "日本語",
-}
-
-// TestLangDirectiveLocalized pins the output-language tail across all
-// four display languages: each language's directive names that language, preserves
-// raw technical strings, forbids mirroring the target/material language, and names
-// the planner situation summary. For every non-Chinese display language the "never
-// emit Chinese to the user" clause is present; for Chinese it is absent (Chinese
-// output is the goal there).
-func TestLangDirectiveLocalized(t *testing.T) {
+// TestLangDirectiveUsesEnglish pins that every language selection is expressed
+// in an English system instruction while preserving raw technical evidence.
+func TestLangDirectiveUsesEnglish(t *testing.T) {
 	for _, code := range SupportedOutputLangs {
 		dir := langDirective(code)
-		if !strings.Contains(dir, langMarker[code]) {
-			t.Fatalf("%s: langDirective must name the display language (%q), got %q", code, langMarker[code], dir)
+		if !strings.Contains(dir, langPhrase[code]) || !strings.Contains(dir, "payloads") || !strings.Contains(dir, "Preserve commands") || !strings.Contains(dir, "planner situation summaries") {
+			t.Fatalf("%s: incomplete English output directive: %q", code, dir)
 		}
-		if !strings.Contains(dir, "payload") || !strings.Contains(dir, "原样逐字保留") {
-			t.Fatalf("%s: langDirective must keep commands/payloads verbatim, got %q", code, dir)
-		}
-		if !strings.Contains(dir, "不要镜像或照抄目标") {
-			t.Fatalf("%s: langDirective must forbid mirroring the target/material language, got %q", code, dir)
-		}
-		if !strings.Contains(dir, "态势") {
-			t.Fatalf("%s: langDirective must name the planner situation summary as user-facing, got %q", code, dir)
-		}
-		// The anti-Chinese-leak clause applies to every non-Chinese display
-		// language (planner situation-summary drift). When the display language IS
-		// Chinese, Chinese output is correct, so the clause must be absent.
-		hasNoZhClause := strings.Contains(dir, "也绝不能把中文输出给用户")
-		if code == "zh" && hasNoZhClause {
-			t.Fatalf("zh: directive must NOT forbid Chinese output when the display language is Chinese, got %q", dir)
-		}
-		if code != "zh" && !hasNoZhClause {
-			t.Fatalf("%s: langDirective must forbid leaking Chinese to the user, got %q", code, dir)
+		for _, r := range dir {
+			if (r >= '\u4e00' && r <= '\u9fff') || (r >= '\uac00' && r <= '\ud7af') {
+				t.Fatalf("%s: non-English instruction text in directive: %q", code, dir)
+			}
 		}
 	}
 }
@@ -153,15 +123,15 @@ func TestResolveOutputLangDefaultsToEnglish(t *testing.T) {
 			t.Fatalf("FORGE_LANG=%q: directive must mention %q, got %q", env, marker, dir)
 		}
 	}
-	want("", "en", langMarker["en"])
-	want("zh", "en", langMarker["en"])
-	want("ko", "en", langMarker["en"])
-	want("fr", "en", langMarker["en"])
+	want("", "en", langPhrase["en"])
+	want("zh", "en", langPhrase["en"])
+	want("ko", "en", langPhrase["en"])
+	want("fr", "en", langPhrase["en"])
 
 	// The settlement prompt must not re-impose a language of its own: with the
 	// English default it carries the English directive.
 	t.Setenv("FORGE_LANG", "")
-	if w := withWrapupLang(settleWrapUpPrompt); !strings.Contains(w, langMarker["en"]) {
+	if w := withWrapupLang(settleWrapUpPrompt); !strings.Contains(w, langPhrase["en"]) {
 		t.Fatalf("default wrap-up prompt must carry the English directive, got %q", w)
 	}
 }
@@ -181,7 +151,7 @@ func TestLangDirectiveAppendedToUserFacingRoles(t *testing.T) {
 
 	for _, code := range SupportedOutputLangs {
 		OutputLanguage = func() string { return code }
-		marker := langMarker[code]
+		marker := langPhrase[code]
 		cases := map[string]string{
 			"worker":    workerSystem("", "", "/data", "/data"),
 			"planner":   plannerSystem("g", "/data", "/data"),

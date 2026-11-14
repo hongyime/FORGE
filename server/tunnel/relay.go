@@ -156,6 +156,7 @@ func (r *Relay) Run(ctx context.Context) (RelayStats, error) {
 
 func (r *Relay) serveTCP(ctx context.Context) error {
 	ln := r.ln
+	defer ln.Close()
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {
@@ -242,6 +243,7 @@ type udpSession struct {
 
 func (r *Relay) serveUDP(ctx context.Context) error {
 	pc := r.pc
+	defer pc.Close()
 	var mu sync.Mutex
 	sessions := map[string]*udpSession{}
 	remove := func(key string, s *udpSession) {

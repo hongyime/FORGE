@@ -7,24 +7,12 @@ import (
 )
 
 // assertEnglishOutput guards the user-facing default output language (English).
-// msg is either an already-resolved runtime message (an HTTP error field, an
-// err.Error(), a log template output) or a raw catalog key — the Korean source
-// constant that writeErr/trMsg translate at emission. A raw key is resolved
-// through trMsg first, so pinning a constant exercises the same path an HTTP
-// response does. The assertion mirrors the previous Korean guard: no Hangul and
-// no CJK Han may survive, and the text must still carry ASCII letters, so
-// reverting a message to Korean or Chinese fails here.
+// msg is a user-facing runtime message. All source messages are English, so this
+// assertion catches accidental Korean or Chinese regressions.
 func assertEnglishOutput(t *testing.T, label, msg string) {
 	t.Helper()
 	if msg == "" {
 		t.Fatalf("%s: empty message", label)
-	}
-	if _, ok := errCatalog[msg]; ok {
-		resolved := trMsg(msg)
-		if resolved == msg {
-			t.Fatalf("%s: catalog key not translated at the English default: %q", label, msg)
-		}
-		msg = resolved
 	}
 	hasLatin := false
 	for _, r := range msg {

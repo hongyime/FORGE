@@ -70,7 +70,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			server:  deletingServer,
 			body:    `{"text":"SQL 인젝션 입증"}`,
 			code:    http.StatusConflict,
-			want:    trMsg(errGoalTaskDeletingAdd),
+			want:    errGoalTaskDeletingAdd,
 		},
 		{
 			name:    "add/text-empty",
@@ -78,7 +78,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			server:  liveServer,
 			body:    `{"text":"   "}`,
 			code:    http.StatusBadRequest,
-			want:    trMsg(errGoalTextEmpty),
+			want:    errGoalTextEmpty,
 		},
 		{
 			name:    "edit/task-deleting",
@@ -87,7 +87,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			body:    `{"text":"수정된 목표"}`,
 			gid:     "5",
 			code:    http.StatusConflict,
-			want:    trMsg(errGoalTaskDeletingEdit),
+			want:    errGoalTaskDeletingEdit,
 		},
 		{
 			name:    "edit/text-empty",
@@ -96,7 +96,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			body:    `{"text":"  "}`,
 			gid:     "5",
 			code:    http.StatusBadRequest,
-			want:    trMsg(errGoalTextEmpty),
+			want:    errGoalTextEmpty,
 		},
 		{
 			name:    "delete/task-deleting",
@@ -105,7 +105,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			body:    ``,
 			gid:     "5",
 			code:    http.StatusConflict,
-			want:    trMsg(errGoalTaskDeletingDelete),
+			want:    errGoalTaskDeletingDelete,
 		},
 	}
 	for _, c := range cases {

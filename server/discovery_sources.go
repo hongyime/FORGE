@@ -703,7 +703,11 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 		cmd := exec.CommandContext(ctx, masscanPath, "-p1-65535", "--rate=1000", subnet)
 		output, err := cmd.Output()
 		if err != nil {
-			continue // Log and continue.
+			if ctx.Err() != nil {
+				return len(discovered), ctx.Err()
+			}
+			s.recordFeedsourceFailure(taskID, "neighborhood", fmt.Errorf("masscan %s: %w", subnet, err))
+			continue
 		}
 		// Parse masscan output: "Discovered open port 80/tcp on 192.168.1.1"
 		for _, line := range strings.Split(string(output), "\n") {
@@ -777,6 +781,7 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 		if output, scanErr := runMasscanSubnet(ctx, masscanPath, expandedSubnet); scanErr == nil {
 			discovered = append(discovered, parseMasscanHosts(output)...)
 		} else {
+			s.recordFeedsourceFailure(taskID, "neighborhood", fmt.Errorf("masscan %s: %w", expandedSubnet, scanErr))
 			log.Printf("[neighborhood] /16 expansion failed subnet=%s: %v", expandedSubnet, scanErr)
 		}
 	}
@@ -812,62 +817,10 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 		return 0, err
 	}
 
-	parallel := env.CIDRNmapParallel
-	if parallel <= 0 {
-		parallel = 5
-	}
-	sem := make(chan struct{}, parallel)
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-	type nmapResult struct {
-		ip      string
-		port    int
-		service string
-		banner  string
-	}
-	var nmapResults []nmapResult
-
-	for _, h := range discovered {
-		if err := ctx.Err(); err != nil {
-			break
-		}
-		wg.Add(1)
-		go func(ip string, port int) {
-			defer wg.Done()
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				return
-			}
-			// nmap -sV -p<port> <ip>
-			cmd := exec.CommandContext(ctx, nmapPath, "-sV", "-p"+strconv.Itoa(port), ip)
-			output, err := cmd.Output()
-			if err != nil {
-				return
-			}
-			// Parse nmap output for service info.
-			for _, line := range strings.Split(string(output), "\n") {
-				if strings.Contains(line, "open") && strings.Contains(line, "/tcp") {
-					// Parse: "80/tcp   open  http    nginx"
-					fields := strings.Fields(line)
-					if len(fields) >= 3 {
-						service := fields[2]
-						banner := ""
-						if len(fields) >= 4 {
-							banner = strings.Join(fields[3:], " ")
-						}
-						mu.Lock()
-						nmapResults = append(nmapResults, nmapResult{
-							ip: ip, port: port, service: service, banner: banner,
-						})
-						mu.Unlock()
-					}
-				}
-			}
-		}(h.ip, h.port)
-	}
-	wg.Wait()
+	nmapResults := scanNeighborhoodHosts(ctx, discovered, env.CIDRNmapParallel, func(ctx context.Context, h neighborhoodHost) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, nmapPath, "-sV", "-p"+strconv.Itoa(h.port), h.ip)
+		return cmd.Output()
+	})
 
 	if len(nmapResults) == 0 {
 		return 0, nil
@@ -968,6 +921,68 @@ type rdapNeighborhoodResponse struct {
 type neighborhoodHost struct {
 	ip   string
 	port int
+}
+
+type neighborhoodNmapResult struct {
+	ip      string
+	port    int
+	service string
+	banner  string
+}
+
+func scanNeighborhoodHosts(ctx context.Context, hosts []neighborhoodHost, parallel int, scan func(context.Context, neighborhoodHost) ([]byte, error)) []neighborhoodNmapResult {
+	if len(hosts) == 0 {
+		return nil
+	}
+	if parallel <= 0 {
+		parallel = 5
+	}
+	if parallel > len(hosts) {
+		parallel = len(hosts)
+	}
+	jobs := make(chan neighborhoodHost)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var results []neighborhoodNmapResult
+	for i := 0; i < parallel; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for h := range jobs {
+				output, err := scan(ctx, h)
+				if err != nil {
+					continue
+				}
+				for _, line := range strings.Split(string(output), "\n") {
+					if !strings.Contains(line, "open") || !strings.Contains(line, "/tcp") {
+						continue
+					}
+					fields := strings.Fields(line)
+					if len(fields) < 3 {
+						continue
+					}
+					banner := ""
+					if len(fields) >= 4 {
+						banner = strings.Join(fields[3:], " ")
+					}
+					mu.Lock()
+					results = append(results, neighborhoodNmapResult{ip: h.ip, port: h.port, service: fields[2], banner: banner})
+					mu.Unlock()
+				}
+			}
+		}()
+	}
+send:
+	for _, h := range hosts {
+		select {
+		case jobs <- h:
+		case <-ctx.Done():
+			break send
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	return results
 }
 
 func denseNeighborhoodOrg(hosts map[string]struct{}) (string, int, bool) {

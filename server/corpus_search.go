@@ -522,10 +522,10 @@ func corpusHeading(line string) string {
 // never writes, fetches, or spawns a process.
 func corpusSearchTool() actool.CoreTool {
 	return roTool("corpus_search",
-		"检索本地蒸馏参考语料库(references/ 下的技术文章、报告与手册),返回最相关的有界片段及出处:source(references/...)、section(片段窗口内最近的 Markdown 标题,否则 document)、score。只读,不联网、不写文件、不执行命令。用于查找注入/绕过/免杀/侦察等背景资料与命令;query 中英文均可,k 为返回条数(1-20,默认 5)。",
+		"Search the local distilled reference corpus under references/ (technical articles, reports, and manuals). Return bounded relevant excerpts with source (references/...), section (nearest Markdown heading in the excerpt, or document), and score. Read-only: no network access, file writes, or command execution. Use for background material and commands on injection, bypasses, evasion, and reconnaissance. Queries may be in English or Chinese; k is the result count (1-20, default 5).",
 		objSchema(map[string]any{
-			"query": strParam("检索关键词,中英文均可,例如 sql注入 / waf bypass / nmap"),
-			"k":     map[string]any{"type": "integer", "minimum": 1, "maximum": 20, "description": "返回条数,默认 5,上限 20"},
+			"query": strParam("Search terms, in English or Chinese; for example, SQL injection, WAF bypass, or nmap."),
+			"k":     map[string]any{"type": "integer", "minimum": 1, "maximum": 20, "description": "Number of results; defaults to 5 and is capped at 20."},
 		}, "query"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var args struct {

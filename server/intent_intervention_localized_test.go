@@ -70,10 +70,10 @@ func TestSendWorkerMessageInputValidationLocalized(t *testing.T) {
 		want string
 	}{
 		// 64KB 한도를 넘기는 유효 JSON 본문. MaxBytesReader 가 읽기 도중 한도 초과를 돌려준다.
-		{"request_too_large", `{"message":"` + strings.Repeat("a", maxWorkerMessageBytes+1024) + `"}`, http.StatusRequestEntityTooLarge, trMsg(errIntentRequestTooLarge)},
-		{"message_empty", `{"message":"  "}`, http.StatusBadRequest, trMsg(errIntentMessageEmpty)},
-		{"message_too_long", `{"message":"` + strings.Repeat("가", 4001) + `"}`, http.StatusBadRequest, trMsg(errIntentMessageTooLong)},
-		{"bad_request_id", `{"message":"안녕","request_id":"공백 포함"}`, http.StatusBadRequest, trMsg(errIntentBadRequestID)},
+		{"request_too_large", `{"message":"` + strings.Repeat("a", maxWorkerMessageBytes+1024) + `"}`, http.StatusRequestEntityTooLarge, errIntentRequestTooLarge},
+		{"message_empty", `{"message":"  "}`, http.StatusBadRequest, errIntentMessageEmpty},
+		{"message_too_long", `{"message":"` + strings.Repeat("가", 4001) + `"}`, http.StatusBadRequest, errIntentMessageTooLong},
+		{"bad_request_id", `{"message":"안녕","request_id":"공백 포함"}`, http.StatusBadRequest, errIntentBadRequestID},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

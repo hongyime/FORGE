@@ -22,14 +22,14 @@ func TestNotifierDeliveryReasonsLocalized(t *testing.T) {
 		label string
 		msg   string
 	}{
-		{"channelKindUnregistered", fmt.Sprintf(trMsg(errDeliveryChannelKindUnregistered), "webhook")},
-		{"snapshotUnrenderable", trMsg(errDeliverySnapshotUnrenderable)},
-		{"channelLengthCapped", fmt.Sprintf(trMsg(errDeliveryChannelLengthCapped), 3)},
-		{"noDeliveredCount", fmt.Sprintf(trMsg(errDeliveryNoDeliveredCount), 0)},
-		{"retryExhausted", fmt.Sprintf(trMsg(errDeliveryRetryExhausted), db.MaxNotifyAttempts, errors.New("boom"))},
-		{"snapshotEmpty", fmt.Sprintf(trMsg(errDeliverySnapshotEmpty), 7)},
-		{"snapshotParse", fmt.Errorf(trMsg(errDeliverySnapshotParse), 9, errors.New("unexpected end of JSON input")).Error()},
-		{"batchAllUnparseable", fmt.Sprintf(trMsg(errDeliveryBatchAllUnparseable), 2)},
+		{"channelKindUnregistered", fmt.Sprintf(errDeliveryChannelKindUnregistered, "webhook")},
+		{"snapshotUnrenderable", errDeliverySnapshotUnrenderable},
+		{"channelLengthCapped", fmt.Sprintf(errDeliveryChannelLengthCapped, 3)},
+		{"noDeliveredCount", fmt.Sprintf(errDeliveryNoDeliveredCount, 0)},
+		{"retryExhausted", fmt.Sprintf(errDeliveryRetryExhausted, db.MaxNotifyAttempts, errors.New("boom"))},
+		{"snapshotEmpty", fmt.Sprintf(errDeliverySnapshotEmpty, 7)},
+		{"snapshotParse", fmt.Errorf(errDeliverySnapshotParse, 9, errors.New("unexpected end of JSON input")).Error()},
+		{"batchAllUnparseable", fmt.Sprintf(errDeliveryBatchAllUnparseable, 2)},
 	}
 	for _, c := range cases {
 		assertEnglishOutput(t, c.label, c.msg)

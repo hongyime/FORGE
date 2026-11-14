@@ -50,9 +50,9 @@ func TestCustomToolCreateValidationLocalized(t *testing.T) {
 	cases := []struct {
 		name, body, want string
 	}{
-		{"bad-key", `{"key":"BadKey","kind":"command"}`, trMsg(errCustomToolKeyFormat)},
-		{"bad-kind", `{"key":"goodkey","kind":"bogus"}`, trMsg(errCustomToolKindInvalid)},
-		{"http-no-schema", `{"key":"goodkey","kind":"http"}`, trMsg(errCustomToolHTTPSchemaRequired)},
+		{"bad-key", `{"key":"BadKey","kind":"command"}`, errCustomToolKeyFormat},
+		{"bad-kind", `{"key":"goodkey","kind":"bogus"}`, errCustomToolKindInvalid},
+		{"http-no-schema", `{"key":"goodkey","kind":"http"}`, errCustomToolHTTPSchemaRequired},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -78,9 +78,9 @@ func TestCustomToolTestRunValidationLocalized(t *testing.T) {
 	cases := []struct {
 		name, body, want string
 	}{
-		{"bad-body", `not-json`, trMsg(errCustomToolBadBody)},
-		{"shell", `{"kind":"shell"}`, trMsg(errCustomToolShellNoExec)},
-		{"unknown-kind", `{"kind":"bogus"}`, trMsg(errCustomToolUnknownKindPrefix) + "bogus"},
+		{"bad-body", `not-json`, errCustomToolBadBody},
+		{"shell", `{"kind":"shell"}`, errCustomToolShellNoExec},
+		{"unknown-kind", `{"kind":"bogus"}`, errCustomToolUnknownKindPrefix + "bogus"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

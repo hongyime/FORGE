@@ -69,9 +69,9 @@ func TestTaskControlApplyResponsesLocalized(t *testing.T) {
 		setup func() (*Server, *Task)
 		want  string
 	}{
-		{"terminal", terminalServer, trMsg(errTaskCtrlTerminalPause)},
-		{"already-paused", pausedServer, trMsg(errTaskCtrlAlreadyPaused)},
-		{"deleting", deletingServer, trMsg(errTaskCtrlDeleting)},
+		{"terminal", terminalServer, errTaskCtrlTerminalPause},
+		{"already-paused", pausedServer, errTaskCtrlAlreadyPaused},
+		{"deleting", deletingServer, errTaskCtrlDeleting},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -104,7 +104,7 @@ func TestControlTasksBatchResponsesLocalized(t *testing.T) {
 			t.Fatalf("상태 코드 = %d, 기대 = 400 (본문 %q)", rec.Code, rec.Body.String())
 		}
 		got := decodeErrorField(t, rec.Body.Bytes())
-		want := fmt.Sprintf(trMsg(errTaskCtrlBatchSizeFmt), maxBatchControlIDs)
+		want := fmt.Sprintf(errTaskCtrlBatchSizeFmt, maxBatchControlIDs)
 		if got != want {
 			t.Fatalf("응답 문구 = %q, 기대 = %q", got, want)
 		}
@@ -137,8 +137,8 @@ func TestControlTasksBatchResponsesLocalized(t *testing.T) {
 		if len(out.Items) != 1 {
 			t.Fatalf("items 개수 = %d, 기대 = 1", len(out.Items))
 		}
-		if out.Items[0].OK || out.Items[0].Error != trMsg(errTaskCtrlTerminalPause) {
-			t.Fatalf("items[0] = %+v, error 기대 = %q", out.Items[0], trMsg(errTaskCtrlTerminalPause))
+		if out.Items[0].OK || out.Items[0].Error != errTaskCtrlTerminalPause {
+			t.Fatalf("items[0] = %+v, error 기대 = %q", out.Items[0], errTaskCtrlTerminalPause)
 		}
 		assertEnglishOutput(t, "item-error", out.Items[0].Error)
 	})
@@ -148,7 +148,7 @@ func TestControlTasksBatchResponsesLocalized(t *testing.T) {
 // db.ErrIntentStateConflict 를 그대로 감싸, errors.Is 식별이 깨지지 않음을 확인한다.
 // enum 값 paused 는 원문대로 보존되어야 한다.
 func TestIntentStateConflictWrapsSentinel(t *testing.T) {
-	err := fmt.Errorf(trMsg(errIntentCtrlStateConflictFmt), db.ErrIntentStateConflict)
+	err := fmt.Errorf(errIntentCtrlStateConflictFmt, db.ErrIntentStateConflict)
 	if !errors.Is(err, db.ErrIntentStateConflict) {
 		t.Fatalf("errors.Is(.., ErrIntentStateConflict) = false, %%w 래핑이 깨졌습니다: %q", err.Error())
 	}

@@ -52,7 +52,7 @@ func TestChatUploadHandlerResponsesLocalized(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("상태 코드 = %d, 기대 = 400 (본문 %q)", rec.Code, rec.Body.String())
 		}
-		if got := decodeErrorField(t, rec.Body.Bytes()); got != trMsg(errChatUploadScopeInvalid) {
+		if got := decodeErrorField(t, rec.Body.Bytes()); got != errChatUploadScopeInvalid {
 			t.Fatalf("응답 문구 = %q, 기대 = %q", got, errChatUploadScopeInvalid)
 		}
 		assertEnglishOutput(t, "scope-invalid", errChatUploadScopeInvalid)
@@ -67,7 +67,7 @@ func TestChatUploadHandlerResponsesLocalized(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("상태 코드 = %d, 기대 = 400 (본문 %q)", rec.Code, rec.Body.String())
 		}
-		if got := decodeErrorField(t, rec.Body.Bytes()); got != trMsg(errChatUploadBadID) {
+		if got := decodeErrorField(t, rec.Body.Bytes()); got != errChatUploadBadID {
 			t.Fatalf("응답 문구 = %q, 기대 = %q", got, errChatUploadBadID)
 		}
 		assertEnglishOutput(t, "bad-id", errChatUploadBadID)
@@ -83,7 +83,7 @@ func TestChatUploadHandlerResponsesLocalized(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("상태 코드 = %d, 기대 = 400 (본문 %q)", rec.Code, rec.Body.String())
 		}
-		if got := decodeErrorField(t, rec.Body.Bytes()); got != trMsg(errChatUploadNoFile) {
+		if got := decodeErrorField(t, rec.Body.Bytes()); got != errChatUploadNoFile {
 			t.Fatalf("응답 문구 = %q, 기대 = %q", got, errChatUploadNoFile)
 		}
 		assertEnglishOutput(t, "no-file", errChatUploadNoFile)
@@ -98,7 +98,7 @@ func TestChatUploadHandlerResponsesLocalized(t *testing.T) {
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("상태 코드 = %d, 기대 = 409 (본문 %q)", rec.Code, rec.Body.String())
 		}
-		if got := decodeErrorField(t, rec.Body.Bytes()); got != trMsg(errChatUploadTaskDeleting) {
+		if got := decodeErrorField(t, rec.Body.Bytes()); got != errChatUploadTaskDeleting {
 			t.Fatalf("응답 문구 = %q, 기대 = %q", got, errChatUploadTaskDeleting)
 		}
 		assertEnglishOutput(t, "task-deleting", errChatUploadTaskDeleting)

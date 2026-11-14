@@ -20,7 +20,7 @@ func TestTaskTemplateErrorConstantsLocalized(t *testing.T) {
 	assertEnglishOutput(t, "rule-invalid", errTaskTemplateRuleInvalid)
 	assertEnglishOutput(t, "no-fields", errTaskTemplateNoFields)
 	assertEnglishOutput(t, "field-too-long",
-		fmt.Sprintf(trMsg(errTaskTemplateFieldTooLongFmt), "name", db.MaxTaskTemplateNameRunes))
+		fmt.Sprintf(errTaskTemplateFieldTooLongFmt, "name", db.MaxTaskTemplateNameRunes))
 }
 
 // TestTaskTemplateResponsesLocalized drives the real response paths that do not

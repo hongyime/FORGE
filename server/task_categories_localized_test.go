@@ -34,7 +34,7 @@ func TestTaskCategoryErrorConstantsLocalized(t *testing.T) {
 		"errTaskCatNameTooLong":     errTaskCatNameTooLong,
 		"errTaskCatNameConflict":    errTaskCatNameConflict,
 		"errTaskCatInvalidID":       errTaskCatInvalidID,
-		"errTaskCatBatchSizeFmt":    fmt.Sprintf(trMsg(errTaskCatBatchSizeFmt), db.MaxTaskCategoryBatchSize),
+		"errTaskCatBatchSizeFmt":    fmt.Sprintf(errTaskCatBatchSizeFmt, db.MaxTaskCategoryBatchSize),
 	}
 	for label, msg := range cases {
 		assertEnglishOutput(t, label, msg)

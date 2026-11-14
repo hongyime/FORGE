@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -362,6 +363,16 @@ func TestCorpusSearchToolContract(t *testing.T) {
 	if !tool.IsConcurrencySafe(nil) {
 		t.Error("tool is not advertised concurrency-safe")
 	}
+	checkEnglish := func(label, value string) {
+		t.Helper()
+		for _, r := range value {
+			if unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hangul, r) {
+				t.Errorf("%s contains non-English text: %q", label, value)
+				return
+			}
+		}
+	}
+	checkEnglish("description", tool.Description())
 	schema := tool.InputSchema()
 	if schema["type"] != "object" {
 		t.Errorf("schema type = %v, want object", schema["type"])
@@ -372,6 +383,13 @@ func TestCorpusSearchToolContract(t *testing.T) {
 	}
 	if _, ok := props["k"]; !ok {
 		t.Error("schema has no k property")
+	}
+	for name, prop := range props {
+		if fields, ok := prop.(map[string]any); ok {
+			if desc, ok := fields["description"].(string); ok {
+				checkEnglish(name+" description", desc)
+			}
+		}
 	}
 	required, _ := schema["required"].([]any)
 	if len(required) != 1 || required[0] != "query" {

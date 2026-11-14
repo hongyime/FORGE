@@ -18,16 +18,16 @@ const maxChatUpload = 128 << 20 // 128 MiB
 // chatUpload 의 사용자 노출 에러 응답(한국어). writeErr 로 그대로 UI 에 노출된다. 用語:
 // 附件→첨부 파일, scope/id/file 은 요청 필드명이라 원문 보존. scope 검증은 intercept.go 의
 // "값은 … 중 하나여야 합니다" 패턴, 作业 삭제 문구는 goals_api.go 와 같은 문형, "잘못된 id"
-// 는 workspace.go errWsIllegalPath("잘못된 경로입니다")와 같은 꼴이다. ...失败 세 종류는
+// 는 workspace.go errWsIllegalPath("Invalid path")와 같은 꼴이다. ...失败 세 종류는
 // task_archives.go:229 선례처럼 접두 상수 + err.Error() 로 이어 붙인다.
 const (
-	errChatUploadScopeInvalid = "scope 값은 task, session, staging 중 하나여야 합니다"
-	errChatUploadBadID        = "잘못된 id입니다"
-	errChatUploadTaskDeleting = "작업을 삭제하는 중이라 첨부 파일을 업로드할 수 없습니다"
-	errChatUploadMkdir        = "디렉터리를 만들지 못했습니다: "
-	errChatUploadParse        = "업로드를 해석하지 못했거나 크기 제한을 초과했습니다: "
-	errChatUploadNoFile       = "업로드할 파일이 없습니다(폼 필드 file)"
-	errChatUploadSaveFailed   = "저장하지 못했습니다: "
+	errChatUploadScopeInvalid = "The scope value must be one of task, session, or staging"
+	errChatUploadBadID        = "Invalid id"
+	errChatUploadTaskDeleting = "The task is being deleted, so attachments cannot be uploaded"
+	errChatUploadMkdir        = "Failed to create directory: "
+	errChatUploadParse        = "Failed to parse the upload, or it exceeded the size limit: "
+	errChatUploadNoFile       = "There is no file to upload (form field file)"
+	errChatUploadSaveFailed   = "Failed to save: "
 )
 
 // safeChatID guards the {id} path segment against traversal — task ids are numeric,
@@ -91,12 +91,12 @@ func (s *Server) chatUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := filepath.Join(s.m.dir, sub, id, "uploads")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		writeErr(w, 500, trMsg(errChatUploadMkdir)+err.Error())
+		writeErr(w, 500, errChatUploadMkdir+err.Error())
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxChatUpload)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeErr(w, 400, trMsg(errChatUploadParse)+err.Error())
+		writeErr(w, 400, errChatUploadParse+err.Error())
 		return
 	}
 	files := r.MultipartForm.File["file"]
@@ -112,7 +112,7 @@ func (s *Server) chatUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		dest := uniqueUploadPath(dir, name)
 		if err := saveUpload(hdr, dest); err != nil {
-			writeErr(w, 500, trMsg(errChatUploadSaveFailed)+err.Error())
+			writeErr(w, 500, errChatUploadSaveFailed+err.Error())
 			return
 		}
 		base := filepath.Base(dest)

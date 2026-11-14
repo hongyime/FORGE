@@ -59,7 +59,7 @@ func TestAuthStatusHidesSetupStateFromRemoteCallers(t *testing.T) {
 	if payload.Initialized != nil {
 		t.Fatalf("remote caller must not receive initialized: %v", *payload.Initialized)
 	}
-	if payload.Error != trMsg(authErrDataSourceUnavailable) {
+	if payload.Error != authErrDataSourceUnavailable {
 		t.Fatalf("error=%q, want generic data-source error", payload.Error)
 	}
 }
@@ -96,7 +96,7 @@ func TestAuthInitRejectsTooLongPasswordDB(t *testing.T) {
 	code, body := rig.do("POST", "/api/auth/init", "", map[string]any{
 		"password": strings.Repeat("a", 73),
 	})
-	rig.expect(400, code, body, trMsg(authErrPasswordTooLong))
+	rig.expect(400, code, body, authErrPasswordTooLong)
 }
 
 // 토큰 검증과 기동 시 첫 실행 처리도 읽기 실패를 "비밀번호 없음"으로 접으면 안 된다. 접으면

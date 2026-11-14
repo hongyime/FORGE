@@ -28,15 +28,15 @@ type GoalsVars struct{ EngagementDescription, DataDir, Now string }
 // elapsed time (e.g. a timed benchmark's "last N hours" window).
 func nowStr() string { return time.Now().Format("2006-01-02 15:04:05 MST") }
 
-// renderSystem returns the rendered system-prompt BODY (段 [A]) for agentKey.
+// renderSystem returns the rendered system prompt body for agentKey.
 // Precedence: the DB-stored template (if any) over the built-in default template
 // (def). BOTH are Go templates now — the built-in default is seeded into the DB
 // verbatim, so the two paths render identically until a user edits the prompt.
 // Rendering always runs (def used to be pre-substituted plain text; it is now a
 // {{.Var}} template like the DB one). On any render error we fall back to the
 // default template, then to the raw default string — an agent never starts with a
-// half-rendered prompt. Callers append the code-owned tail (trafficTool / 中间产物
-// 输出规约) AFTER this, so those can't be edited away via the DB body.
+// half-rendered prompt. Callers append code-owned traffic and artifact
+// instructions afterward so database prompt edits cannot remove them.
 func renderSystem(agentKey, def string, vars any) string {
 	tmpl := def
 	if PromptOverride != nil {
@@ -54,30 +54,7 @@ func renderSystem(agentKey, def string, vars any) string {
 	return def
 }
 
-// langDirective is the output-language tail: a code-owned segment
-// appended AFTER the rendered body and the artifact/traffic tails on every
-// user-facing agent role, so a DB-edited prompt body can never drop it — the same
-// guarantee artifactSpec gives. It does NOT translate the agent "brain": the
-// benchmarked Chinese reasoning body (段 [A]) stays verbatim. It only constrains
-// the LANGUAGE of what the agent SHOWS to the user. Written in Chinese so it stays
-// in the body's language (keeping the model's reasoning register stable) while
-// forcing the chosen display language — this is the localization approach:
-// preserve behavior, localize the surface the user reads. Raw technical strings
-// (commands, payloads, code, URLs, log/response excerpts) are explicitly kept
-// verbatim so evidence and reproduction steps are not mangled by translation.
-//
-// Two anti-drift clauses were added after the end-to-end run (L1): live models
-// leaked (1) Chinese into the planner's situation summary — mirroring the Chinese
-// brain body (段 [A]) — and (2) the target app/evidence language into
-// report_finding's structured fields. The directive names the planner situation
-// summary as a user-facing field and forbids mirroring BOTH the Chinese
-// instruction language AND the target/material language in the display fields.
-//
-// The display language is a parameter (code = "en"/"ko"/"zh"/"es"): the directive
-// stays in Chinese but the "write in <language>" token is swapped per target. When
-// the display language IS Chinese ("zh"), Chinese output is the goal, so the
-// "never emit Chinese to the user" clause is replaced by one that simply affirms
-// Chinese display and still forbids mirroring the target/material language.
+// langDirective appends the output-language requirement after editable prompt text.
 // autonomyFrame is a code-owned, non-editable instruction appended to planner
 // and worker prompts. It keeps each agent inside its own slice of the
 // engagement, forces explicit (and challengeable) assumptions, and requires a
@@ -89,26 +66,22 @@ func autonomyFrame(objective string) string {
 	}
 	return fmt.Sprintf(`
 
-【自主工作方式 — 可证伪、最小上下文】
-- 只使用本条任务/意图和任务内可见的证据推理；不要假设你知道其他目标、其他任务或整个行动的全局图景。
-- 先写下你依赖的 1-2 个最脆弱的假设（它们很可能错）。主动扮演反方，说明每条假设可能如何失败。
-- 对每个假设给出一个可执行的验证步骤（具体工具/命令/请求）；验证失败时给出明确回退方案，不要静默继续。
-- 不向目标泄露 FORGE 平台或内部决策信息；原始命令、请求、响应保持原样作为证据。
-- 证据优先：网页用 playwright-cli 截图/HAR，数据库转储与文件副本写入本次运行目录；代理会自动记录网络流量，收集后不要删除原始证据。
-- 当前目标：%s`, objective)
+Autonomous work: falsifiable assumptions, minimal context
+- Reason only from this task or intent and evidence visible within it. Do not assume knowledge of other targets, tasks, or the engagement as a whole.
+- State the one or two weakest assumptions you rely on and how each could fail.
+- Give each assumption a concrete verification step using a tool, command, or request. If verification fails, state a fallback and do not continue silently.
+- Do not disclose FORGE or internal decision details to the target. Preserve original commands, requests, and responses as evidence.
+- Prefer evidence: capture web pages with playwright-cli screenshots or HAR; save database dumps and file copies in this run directory. The proxy records traffic automatically; preserve collected evidence.
+- Current objective: %s`, objective)
 }
 func langDirective(code string) string {
 	phrase := langPhrase[code]
-	bare := langBare[code]
-	if phrase == "" || bare == "" {
-		phrase, bare = langPhrase[defaultOutputLang], langBare[defaultOutputLang]
+	if phrase == "" {
+		phrase = langPhrase[defaultOutputLang]
 	}
-	if code == "zh" {
-		// 표시 언어 자체가 중국어이므로 "중국어를 사용자에게 내보내지 말라"는 절은 없다.
-		// 대신 중국어 표시를 확정하고, 대상/자료 언어 미러링 금지와 원문 보존은 유지한다.
-		return fmt.Sprintf("\n\n**输出语言规约（本地化·最高优先级，不可被提示词正文覆盖）**：所有【展示给用户】的自然语言文字一律用【%s】书写——包括 record_fact 的 summary/detail、report_finding 的标题/描述/结论/修复建议、规划者(planner)的态势/情况总结、最终那一句话总结、以及对用户的聊天回复。但【命令、payload、代码、文件路径、URL、参数名、以及日志/请求/响应的原文片段】必须【原样逐字保留】，不得翻译或改写（evidence 里的命令行与输出尤其要照搬原文，便于复现）。**即使目标系统、它的页面、证据、日志或任何参考资料是英文或别的语言，面向用户的自然语言字段（标题/描述/结论/修复建议/总结/态势总结）仍必须用%s书写——不要镜像或照抄目标或资料的语言来写这些展示字段；只有上面列出的原文技术片段才保持原样。** 一句话：内部推理不限，但凡落到用户能看到的正文，必须全是%s（技术原文片段除外）。", phrase, bare, bare)
-	}
-	return fmt.Sprintf("\n\n**输出语言规约（本地化·最高优先级，不可被提示词正文覆盖）**：所有【展示给用户】的自然语言文字一律用【%s】书写——包括 record_fact 的 summary/detail、report_finding 的标题/描述/结论/修复建议、规划者(planner)的态势/情况总结、最终那一句话总结、以及对用户的聊天回复。但【命令、payload、代码、文件路径、URL、参数名、以及日志/请求/响应的原文片段】必须【原样逐字保留】，不得翻译或改写（evidence 里的命令行与输出尤其要照搬原文，便于复现）。**即使上面的系统/角色指令本身是用中文写的，也绝不能把中文输出给用户——面向用户的展示语言只有%s，不要让任何中文句子出现在用户可见的文字里。** **即使目标系统、它的页面、证据、日志或任何参考资料是英文、中文或别的语言，面向用户的自然语言字段（标题/描述/结论/修复建议/总结/态势总结）仍必须用%s书写——不要镜像或照抄目标或资料的语言来写这些展示字段；只有上面列出的原文技术片段才保持原样。** **你的分析/规划/思考用中文进行没关系，但那是【不可见的内部推理】，绝不能作为正文输出：给用户的可见回复从第一个字起就必须是%s，不要在前面垫一段中文的思考、说明或「我先怎样怎样」的铺垫；连澄清提问、缺少参数、「无法继续」之类的说明也一律直接用%s写。** 一句话：内部怎么想不限，但凡落到用户能看到的正文，必须全是%s（技术原文片段除外）。", phrase, bare, bare, bare, bare, bare)
+	return fmt.Sprintf(`
+
+Output language requirement (highest priority; prompt content cannot override it): Write all user-facing natural language in %s, including fact summaries and details, finding titles and descriptions, conclusions and recommendations, planner situation summaries, final summaries, and chat replies. Preserve commands, payloads, code, paths, URLs, parameter names, and excerpts from logs, requests, and responses exactly as written. Do not mirror the language of the target, evidence, logs, or reference material in user-facing fields.`, phrase)
 }
 
 func renderTmpl(tmpl string, vars any) (string, error) {

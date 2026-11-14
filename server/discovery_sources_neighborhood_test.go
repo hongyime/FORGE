@@ -1,8 +1,11 @@
 package server
 
 import (
+	"context"
 	"fmt"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestDenseNeighborhoodOrgRequiresMoreThanFiveHosts(t *testing.T) {
@@ -17,6 +20,28 @@ func TestDenseNeighborhoodOrgRequiresMoreThanFiveHosts(t *testing.T) {
 	org, count, ok := denseNeighborhoodOrg(hosts)
 	if !ok || org != "acme" || count != 6 {
 		t.Fatalf("dense org = (%q, %d, %v), want (acme, 6, true)", org, count, ok)
+	}
+}
+
+func TestScanNeighborhoodHostsBoundsWorkers(t *testing.T) {
+	var active, peak atomic.Int32
+	hosts := make([]neighborhoodHost, 8)
+	for i := range hosts {
+		hosts[i] = neighborhoodHost{ip: fmt.Sprintf("192.0.2.%d", i+1), port: 80}
+	}
+	got := scanNeighborhoodHosts(context.Background(), hosts, 2, func(_ context.Context, _ neighborhoodHost) ([]byte, error) {
+		n := active.Add(1)
+		for prev := peak.Load(); n > prev && !peak.CompareAndSwap(prev, n); prev = peak.Load() {
+		}
+		time.Sleep(time.Millisecond)
+		active.Add(-1)
+		return []byte("80/tcp open http test"), nil
+	})
+	if len(got) != len(hosts) {
+		t.Fatalf("results = %d, want %d", len(got), len(hosts))
+	}
+	if peak.Load() > 2 {
+		t.Fatalf("peak concurrent scans = %d, want at most 2", peak.Load())
 	}
 }
 

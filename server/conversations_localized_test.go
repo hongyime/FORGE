@@ -62,8 +62,8 @@ func TestDecodeConversationRequestTooLargeLocalized(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("응답 JSON 파싱 실패: %v (본문=%q)", err, rec.Body.String())
 	}
-	if resp.Error != trMsg(convErrRequestTooLarge) {
-		t.Fatalf("응답 error = %q, 기대 = %q", resp.Error, trMsg(convErrRequestTooLarge))
+	if resp.Error != convErrRequestTooLarge {
+		t.Fatalf("응답 error = %q, 기대 = %q", resp.Error, convErrRequestTooLarge)
 	}
 	assertEnglishOutput(t, "decode.too_large.response", resp.Error)
 }

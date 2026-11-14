@@ -19,7 +19,7 @@ func TestTaskMetadataErrorConstantsLocalized(t *testing.T) {
 		"errTaskMetaRequestTooLarge": errTaskMetaRequestTooLarge,
 		"errTaskMetaNoFields":        errTaskMetaNoFields,
 		"errTaskMetaNameEmpty":       errTaskMetaNameEmpty,
-		"errTaskMetaNameTooLongFmt":  fmt.Sprintf(trMsg(errTaskMetaNameTooLongFmt), maxTaskNameRunes),
+		"errTaskMetaNameTooLongFmt":  fmt.Sprintf(errTaskMetaNameTooLongFmt, maxTaskNameRunes),
 	}
 	for label, msg := range cases {
 		assertEnglishOutput(t, label, msg)
@@ -58,11 +58,11 @@ func TestUpdateTaskMetadataResponsesLocalized(t *testing.T) {
 		want string
 	}{
 		// 16KB 한도를 넘기는 유효 JSON 본문. MaxBytesReader 가 읽기 도중 한도 초과를 돌려준다.
-		{"request_too_large", `{"name":"` + strings.Repeat("a", maxTaskMetadataRequestSize+1024) + `"}`, http.StatusRequestEntityTooLarge, trMsg(errTaskMetaRequestTooLarge)},
+		{"request_too_large", `{"name":"` + strings.Repeat("a", maxTaskMetadataRequestSize+1024) + `"}`, http.StatusRequestEntityTooLarge, errTaskMetaRequestTooLarge},
 		// name·pinned 를 둘 다 빼면 수정할 필드가 없다.
-		{"no_fields", `{}`, http.StatusBadRequest, trMsg(errTaskMetaNoFields)},
-		{"name_empty", `{"name":"  "}`, http.StatusBadRequest, trMsg(errTaskMetaNameEmpty)},
-		{"name_too_long", `{"name":"` + strings.Repeat("가", maxTaskNameRunes+1) + `"}`, http.StatusBadRequest, fmt.Sprintf(trMsg(errTaskMetaNameTooLongFmt), maxTaskNameRunes)},
+		{"no_fields", `{}`, http.StatusBadRequest, errTaskMetaNoFields},
+		{"name_empty", `{"name":"  "}`, http.StatusBadRequest, errTaskMetaNameEmpty},
+		{"name_too_long", `{"name":"` + strings.Repeat("가", maxTaskNameRunes+1) + `"}`, http.StatusBadRequest, fmt.Sprintf(errTaskMetaNameTooLongFmt, maxTaskNameRunes)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

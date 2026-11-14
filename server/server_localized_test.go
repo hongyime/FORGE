@@ -54,12 +54,12 @@ func TestServerErrorConstantsLocalized(t *testing.T) {
 	}
 
 	formatted := map[string]string{
-		"source_limit":     fmt.Sprintf(trMsg(errCreateTaskSourceLimit), 8),
-		"source_not_found": fmt.Sprintf(trMsg(errCreateTaskSourceNotFound), 999),
-		"company_limit":    fmt.Sprintf(trMsg(errCreateTaskCompanyLimit), 32),
-		"llm_profile_404":  fmt.Sprintf(trMsg(errLLMProfileNotFound), 7),
+		"source_limit":     fmt.Sprintf(errCreateTaskSourceLimit, 8),
+		"source_not_found": fmt.Sprintf(errCreateTaskSourceNotFound, 999),
+		"company_limit":    fmt.Sprintf(errCreateTaskCompanyLimit, 32),
+		"llm_profile_404":  fmt.Sprintf(errLLMProfileNotFound, 7),
 		// F34(d): 규칙 모드 현황 요약(자산·대기 의도·확인된 취약점 개수 치환)
-		"fallback_status": fmt.Sprintf(trMsg(fallbackChatStatus), 3, 2, 1),
+		"fallback_status": fmt.Sprintf(fallbackChatStatus, 3, 2, 1),
 	}
 	for label, msg := range formatted {
 		assertEnglishOutput(t, label, msg)
@@ -102,7 +102,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.controlIntent },
 			server:  deletingServer,
 			code:    http.StatusConflict,
-			want:    trMsg(errTaskDeletingIntentControl),
+			want:    errTaskDeletingIntentControl,
 		},
 		{
 			name: "rerunIntent/task-deleting",
@@ -115,7 +115,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.rerunIntent },
 			server:  deletingServer,
 			code:    http.StatusConflict,
-			want:    trMsg(errTaskDeletingIntentRerun),
+			want:    errTaskDeletingIntentRerun,
 		},
 		{
 			name: "rerunBlocked/task-deleting",
@@ -127,7 +127,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.rerunBlocked },
 			server:  deletingServer,
 			code:    http.StatusConflict,
-			want:    trMsg(errTaskDeletingIntentRerun),
+			want:    errTaskDeletingIntentRerun,
 		},
 		{
 			name: "createTask/source-limit",
@@ -140,7 +140,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
 			server:  liveServer,
 			code:    http.StatusBadRequest,
-			want:    fmt.Sprintf(trMsg(errCreateTaskSourceLimit), 8),
+			want:    fmt.Sprintf(errCreateTaskSourceLimit, 8),
 		},
 		{
 			name: "createTask/source-invalid",
@@ -152,7 +152,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
 			server:  liveServer,
 			code:    http.StatusBadRequest,
-			want:    trMsg(errCreateTaskSourceInvalid),
+			want:    errCreateTaskSourceInvalid,
 		},
 		{
 			name: "createTask/source-not-found",
@@ -165,7 +165,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
 			server:  liveServer,
 			code:    http.StatusBadRequest,
-			want:    fmt.Sprintf(trMsg(errCreateTaskSourceNotFound), 999),
+			want:    fmt.Sprintf(errCreateTaskSourceNotFound, 999),
 		},
 		{
 			name: "createTask/company-limit",
@@ -181,7 +181,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
 			server:  liveServer,
 			code:    http.StatusBadRequest,
-			want:    fmt.Sprintf(trMsg(errCreateTaskCompanyLimit), 32),
+			want:    fmt.Sprintf(errCreateTaskCompanyLimit, 32),
 		},
 		{
 			name: "createTask/llm-profile-invalid",
@@ -194,7 +194,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
 			server:  liveServer,
 			code:    http.StatusBadRequest,
-			want:    trMsg(errLLMProfileInvalid),
+			want:    errLLMProfileInvalid,
 		},
 		{
 			name: "taskCoverageGraph/asset-store-disabled",
@@ -206,7 +206,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.taskCoverageGraph },
 			server:  liveServer, // Manager.assets==nil → Assets()==nil → 503
 			code:    http.StatusServiceUnavailable,
-			want:    trMsg(errAssetStoreDisabled),
+			want:    errAssetStoreDisabled,
 		},
 		{
 			name: "taskAssetRefs/asset-id-required",
@@ -219,7 +219,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.taskAssetRefs },
 			server:  liveServer,
 			code:    http.StatusBadRequest,
-			want:    trMsg(errAssetIDRequired),
+			want:    errAssetIDRequired,
 		},
 		{
 			// F34(b): profile_id 를 비우고(=DB 미조회) api_key 도 비우면 TestConnection
@@ -232,7 +232,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			handler: func(s *Server) http.HandlerFunc { return s.testLLM },
 			server:  liveServer,
 			code:    http.StatusOK,
-			want:    trMsg(errLLMTestNoAPIKey),
+			want:    errLLMTestNoAPIKey,
 		},
 	}
 
@@ -261,8 +261,8 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 func TestChatUnavailableReasonLocalized(t *testing.T) {
 	s := &Server{m: &Manager{}} // m.pg == nil → 세 번째 return 경로
 	got := s.chatUnavailableReason()
-	if got != trMsg(errChatLLMNotReady) {
-		t.Fatalf("chatUnavailableReason() = %q, 기대 = %q", got, trMsg(errChatLLMNotReady))
+	if got != errChatLLMNotReady {
+		t.Fatalf("chatUnavailableReason() = %q, 기대 = %q", got, errChatLLMNotReady)
 	}
 	assertEnglishOutput(t, "chat_not_ready", got)
 }

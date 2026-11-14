@@ -45,7 +45,7 @@ func TestNotifyChannelLookupErrLocalized(t *testing.T) {
 		t.Fatalf("상태 코드 = %d, 기대 = 404 (본문 %q)", rec.Code, rec.Body.String())
 	}
 	got := decodeErrorField(t, rec.Body.Bytes())
-	if got != trMsg(notifyErrChannelNotFound) {
+	if got != notifyErrChannelNotFound {
 		t.Fatalf("응답 문구 = %q, 기대 = %q", got, notifyErrChannelNotFound)
 	}
 	assertEnglishOutput(t, "channel_not_found", got)

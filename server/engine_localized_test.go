@@ -46,10 +46,10 @@ func TestEngineUserFacingErrorsLocalized(t *testing.T) {
 	for _, c := range []struct {
 		label, msg string
 	}{
-		{"work_control_busy", fmt.Errorf(trMsg(errWorkControlBusyFmt), errWorkControlConflict, int64(42), "pause").Error()},
-		{"work_control_wait", fmt.Errorf(trMsg(errWorkControlWaitFmt), int64(42), "pause", context.DeadlineExceeded).Error()},
-		{"detached_worker_not_ready", trMsg(errDetachedWorkerNotReady)},
-		{"detached_state_conflict", fmt.Errorf(trMsg(errIntentCtrlStateConflictFmt), db.ErrIntentStateConflict).Error()},
+		{"work_control_busy", fmt.Errorf(errWorkControlBusyFmt, errWorkControlConflict, int64(42), "pause").Error()},
+		{"work_control_wait", fmt.Errorf(errWorkControlWaitFmt, int64(42), "pause", context.DeadlineExceeded).Error()},
+		{"detached_worker_not_ready", errDetachedWorkerNotReady},
+		{"detached_state_conflict", fmt.Errorf(errIntentCtrlStateConflictFmt, db.ErrIntentStateConflict).Error()},
 	} {
 		assertEnglishOutput(t, c.label, c.msg)
 	}

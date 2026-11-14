@@ -17,13 +17,13 @@ const maxTaskCategoryRequestBytes = 16 << 10
 // 작업 분류 API 가 사용자에게 돌려주는 오류 응답 문구. 명령·필드명(task_ids·
 // category_id·id)·enum 은 원문 그대로 두고, 사람이 읽는 메시지만 영어 기본값으로 둔다.
 const (
-	errTaskCatRequestTooLarge = "요청 본문이 너무 큽니다"
-	errTaskCatNameEmpty       = "분류 이름은 비워 둘 수 없습니다"
-	errTaskCatNameTooLong     = "분류 이름은 최대 80자까지 입력할 수 있습니다"
-	errTaskCatNameConflict    = "이미 존재하는 분류 이름입니다"
-	errTaskCatInvalidID       = "작업 분류 id 가 올바르지 않습니다"
+	errTaskCatRequestTooLarge = "The request body is too large"
+	errTaskCatNameEmpty       = "The category name cannot be empty"
+	errTaskCatNameTooLong     = "The category name can be at most 80 characters"
+	errTaskCatNameConflict    = "The category name already exists"
+	errTaskCatInvalidID       = "The task category id is invalid"
 	// errTaskCatBatchSizeFmt 는 fmt.Sprintf 로 상한을 채우는 형식 문자열이다.
-	errTaskCatBatchSizeFmt = "task_ids 개수는 1~%d개여야 합니다"
+	errTaskCatBatchSizeFmt = "The number of task_ids must be between 1 and %d"
 )
 
 type taskCategoryRequest struct {
@@ -211,7 +211,7 @@ func (s *Server) updateTasksCategoryBatch(w http.ResponseWriter, r *http.Request
 	}
 	taskIDs := normalizeBatchTaskIDs(request.TaskIDs)
 	if len(taskIDs) == 0 || len(taskIDs) > db.MaxTaskCategoryBatchSize {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf(trMsg(errTaskCatBatchSizeFmt), db.MaxTaskCategoryBatchSize))
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf(errTaskCatBatchSizeFmt, db.MaxTaskCategoryBatchSize))
 		return
 	}
 	items := make([]batchCategoryItem, 0, len(taskIDs))

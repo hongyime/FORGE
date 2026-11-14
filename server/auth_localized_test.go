@@ -43,8 +43,8 @@ func TestRequireAuthMessagesLocalized(t *testing.T) {
 				t.Fatalf("상태 코드 = %d, 기대 401", rec.Code)
 			}
 			body := rec.Body.String()
-			if !strings.Contains(body, trMsg(c.want)) {
-				t.Errorf("응답 본문에 %q 가 없습니다: %s", trMsg(c.want), body)
+			if !strings.Contains(body, c.want) {
+				t.Errorf("응답 본문에 %q 가 없습니다: %s", c.want, body)
 			}
 			assertEnglishOutput(t, c.name, body)
 		})

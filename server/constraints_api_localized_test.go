@@ -65,7 +65,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			server:  deletingServer,
 			body:    `{"text":"현재 포트만 테스트","kind":"allow"}`,
 			code:    http.StatusConflict,
-			want:    trMsg(errConstraintTaskDeletingAdd),
+			want:    errConstraintTaskDeletingAdd,
 		},
 		{
 			name:    "add/text-empty",
@@ -73,7 +73,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			server:  liveServer,
 			body:    `{"text":"   ","kind":"allow"}`,
 			code:    http.StatusBadRequest,
-			want:    trMsg(errConstraintTextEmpty),
+			want:    errConstraintTextEmpty,
 		},
 		{
 			name:    "add/kind-invalid",
@@ -81,7 +81,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			server:  liveServer,
 			body:    `{"text":"다른 포트 스캔 금지","kind":"maybe"}`,
 			code:    http.StatusBadRequest,
-			want:    trMsg(errConstraintKindInvalid),
+			want:    errConstraintKindInvalid,
 		},
 		{
 			name:    "edit/task-deleting",
@@ -90,7 +90,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			body:    `{"text":"수정된 제약","kind":"deny"}`,
 			cid:     "5",
 			code:    http.StatusConflict,
-			want:    trMsg(errConstraintTaskDeletingEdit),
+			want:    errConstraintTaskDeletingEdit,
 		},
 		{
 			name:    "edit/text-empty",
@@ -99,7 +99,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			body:    `{"text":"  ","kind":"deny"}`,
 			cid:     "5",
 			code:    http.StatusBadRequest,
-			want:    trMsg(errConstraintTextEmpty),
+			want:    errConstraintTextEmpty,
 		},
 		{
 			name:    "edit/kind-invalid",
@@ -108,7 +108,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			body:    `{"text":"수정된 제약","kind":"nope"}`,
 			cid:     "5",
 			code:    http.StatusBadRequest,
-			want:    trMsg(errConstraintKindInvalid),
+			want:    errConstraintKindInvalid,
 		},
 		{
 			name:    "delete/task-deleting",
@@ -117,7 +117,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			body:    ``,
 			cid:     "5",
 			code:    http.StatusConflict,
-			want:    trMsg(errConstraintTaskDeletingDelete),
+			want:    errConstraintTaskDeletingDelete,
 		},
 	}
 	for _, c := range cases {

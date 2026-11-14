@@ -48,13 +48,13 @@ func TestSyncScopeSentryConstantsLocalized(t *testing.T) {
 // strings used by the sync handler so a verb mismatch or a reverted literal is
 // caught by running the real format operation (not just inspecting the constant).
 func TestSyncScopeSentryFormattedLocalized(t *testing.T) {
-	ds := fmt.Errorf(trMsg(errSSDataSourceMissingFmt), scopeSentryMCPName).Error()
+	ds := fmt.Errorf(errSSDataSourceMissingFmt, scopeSentryMCPName).Error()
 	assertEnglishOutput(t, "scopeSentryClient/missing", ds)
 	if !strings.Contains(ds, "ScopeSentry") {
 		t.Fatalf("데이터 소스 이름이 사라졌습니다: %q", ds)
 	}
 
-	noURL := fmt.Errorf(trMsg(errSSDataSourceNoURLFmt), scopeSentryMCPName).Error()
+	noURL := fmt.Errorf(errSSDataSourceNoURLFmt, scopeSentryMCPName).Error()
 	assertEnglishOutput(t, "scopeSentryClient/noURL", noURL)
 	if !strings.Contains(noURL, "URL") {
 		t.Fatalf("URL 토큰이 사라졌습니다: %q", noURL)
@@ -72,7 +72,7 @@ func TestSyncScopeSentryFormattedLocalized(t *testing.T) {
 		t.Fatalf("회사 이름이 치환되지 않았습니다: %q", company)
 	}
 
-	fetch := fmt.Sprintf(trMsg(errSSFetchFmt), "subdomain", "t1", errors.New("boom"))
+	fetch := fmt.Sprintf(errSSFetchFmt, "subdomain", "t1", errors.New("boom"))
 	assertEnglishOutput(t, "errSSFetchFmt", fetch)
 	if !strings.Contains(fetch, "subdomain") || !strings.Contains(fetch, "t1") {
 		t.Fatalf("자산 유형/대상이 치환되지 않았습니다: %q", fetch)

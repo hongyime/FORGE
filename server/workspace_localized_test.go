@@ -60,11 +60,11 @@ func TestWorkspaceHandlerResponsesLocalized(t *testing.T) {
 		code    int
 		want    string
 	}{
-		{"read-missing", s.wsRead, httptest.NewRequest(http.MethodGet, "/api/workspace/read?path=nope.txt", nil), 404, trMsg(errWsFileNotFound)},
-		{"read-dir", s.wsRead, httptest.NewRequest(http.MethodGet, "/api/workspace/read?path=sub", nil), 400, trMsg(errWsIsDir)},
-		{"list-missing", s.wsList, httptest.NewRequest(http.MethodGet, "/api/workspace/list?path=nope", nil), 404, trMsg(errWsPathNotFound)},
-		{"list-not-dir", s.wsList, nil, 400, trMsg(errWsNotDir)}, // req built below (needs a real file)
-		{"delete-root", s.wsDelete, httptest.NewRequest(http.MethodDelete, "/api/workspace/delete?path=", nil), 400, trMsg(errWsCannotDeleteRoot)},
+		{"read-missing", s.wsRead, httptest.NewRequest(http.MethodGet, "/api/workspace/read?path=nope.txt", nil), 404, errWsFileNotFound},
+		{"read-dir", s.wsRead, httptest.NewRequest(http.MethodGet, "/api/workspace/read?path=sub", nil), 400, errWsIsDir},
+		{"list-missing", s.wsList, httptest.NewRequest(http.MethodGet, "/api/workspace/list?path=nope", nil), 404, errWsPathNotFound},
+		{"list-not-dir", s.wsList, nil, 400, errWsNotDir}, // req built below (needs a real file)
+		{"delete-root", s.wsDelete, httptest.NewRequest(http.MethodDelete, "/api/workspace/delete?path=", nil), 400, errWsCannotDeleteRoot},
 	}
 
 	// list-not-dir needs an actual file to point at.

@@ -30,10 +30,10 @@ type mcpClient interface {
 // (stdio/http/sse)과 URL 은 와이어 식별자라 원문을 유지하고, UI mcpPage(전송 방식·명령·
 // 원격 URL)와 표기를 맞춘다.
 const (
-	errMCPStdioNoCommand      = "stdio 전송 방식에 명령이 없습니다"
-	errMCPHTTPNoURL           = "http 전송 방식에 URL 이 없습니다"
-	errMCPSSENoURL            = "sse 전송 방식에 URL 이 없습니다"
-	errMCPUnknownTransportFmt = "알 수 없는 전송 방식입니다: %q"
+	errMCPStdioNoCommand      = "The stdio transport has no command"
+	errMCPHTTPNoURL           = "The http transport has no URL"
+	errMCPSSENoURL            = "The sse transport has no URL"
+	errMCPUnknownTransportFmt = "Unknown transport: %q"
 )
 
 // connectMCP dials one MCP server per its transport. Callers must Close the client.
@@ -56,7 +56,7 @@ func connectMCP(ctx context.Context, m *db.MCPServer) (mcpClient, error) {
 		}
 		return mcphttp.NewSSE(ctx, m.Name, m.URL, jsonStrMap(m.Env), m.Insecure)
 	default:
-		return nil, fmt.Errorf(trMsg(errMCPUnknownTransportFmt), m.Transport)
+		return nil, fmt.Errorf(errMCPUnknownTransportFmt, m.Transport)
 	}
 }
 
