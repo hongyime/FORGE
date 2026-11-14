@@ -32,6 +32,7 @@ Thumbs.db
 .claude/
 
 # Single-binary artifact with the embedded frontend
+/forge
 /bin/forge
 # Intermediate artifacts left next to the executable by one-click update (staging file / backup / failed version / upgrade marker)
 /forge.new
