@@ -145,10 +145,15 @@ func TestStandaloneRestoreQueuesExcessTasks(t *testing.T) {
 			t.Fatalf("admit fixture task %s: %v", task.ID, err)
 		}
 	}
-	for _, existing := range m.List() {
-		if !owned[existing.ID] && !isTerminalStatus(existing.Status) {
-			if err := m.SetTaskStatus(existing.ID, "done"); err != nil {
-				t.Fatalf("finish unrelated task %s: %v", existing.ID, err)
+	existingTasks, err := m.pg.ListTasks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, existing := range existingTasks {
+		id := strconv.FormatInt(existing.ID, 10)
+		if !owned[id] && !isTerminalStatus(existing.Status) {
+			if err := m.SetTaskStatus(id, "done"); err != nil {
+				t.Fatalf("finish unrelated task %s: %v", id, err)
 			}
 		}
 	}
