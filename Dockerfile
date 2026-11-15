@@ -58,12 +58,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Playwright MCP/CLI and the Chromium runtime are preinstalled so the runtime never downloads them.
 # Versions pinned for reproducibility; browsers are installed explicitly below, so
 # install scripts are not needed. Bump them deliberately.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN npm install -g --ignore-scripts \
       @playwright/mcp@0.0.83 @playwright/cli@0.1.22 playwright@1.64.1 \
       @google/gemini-cli@0.68.0 @mariozechner/pi-coding-agent@0.73.1 \
+    && npm cache clean --force \
+    && rm -rf /root/.npm \
     && playwright-cli --help && gemini --version && pi --version \
     && playwright install --with-deps chromium \
-    && playwright-cli install-browser chrome-for-testing \
+    && rev="$(ls -d /opt/ms-playwright/chromium-* 2>/dev/null | head -n 1)" \
+    && if [ -n "$rev" ] && [ ! -d /opt/ms-playwright/chromium-1247 ]; then ln -s "$rev" /opt/ms-playwright/chromium-1247; fi \
+    && mkdir -p /opt/google/chrome \
+    && if [ -n "$rev" ]; then ln -sf "$rev/chrome-linux64/chrome" /opt/google/chrome/chrome; fi \
+    && chmod -R 755 /opt/ms-playwright \
     && rm -rf /var/lib/apt/lists/*
 # Static Go tools from the builder stage.
 COPY --from=gotools /go/bin/nuclei /go/bin/ffuf /go/bin/cloudfox \
@@ -129,10 +136,11 @@ RUN python3 -m venv /opt/pentest-venv \
     && rm -f /opt/pentest-venv/bin/aws \
     && apt-get purge -y build-essential python3-dev libssl-dev libffi-dev \
     && apt-get autoremove -y \
-    && rm -rf /var/lib/apt/lists/* /root/.cache
+    && rm -rf /var/lib/apt/lists/*
 # Kali's /etc/profile rebuilds PATH for login shells (sh -lc / bash -l), dropping
 # the ENV entries above; re-append the venv and gcloud bins for that surface.
-RUN printf '%s\n' 'export PATH="/opt/pentest-venv/bin:/opt/google-cloud-sdk/bin:$PATH"' > /etc/profile.d/forge-path.sh \
+RUN printf '%s\n' 'export PATH="/opt/pentest-venv/bin:/opt/google-cloud-sdk/bin:$PATH"' \
+      'export PLAYWRIGHT_BROWSERS_PATH="/opt/ms-playwright"' > /etc/profile.d/forge-path.sh \
     && chmod 0644 /etc/profile.d/forge-path.sh
 # Script-only upstream tools: no PyPI release (cloud_enum) or no package metadata
 # (jwt_tool), so vendor the pinned tags and expose the expected command names.
