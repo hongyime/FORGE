@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,12 @@ const (
 	cloudDiscoveryBatchSize      = 10
 )
 
+var cloudAccountIDPattern = map[string]*regexp.Regexp{
+	"aws":   regexp.MustCompile(`^[0-9]{12}$`),
+	"gcp":   regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`),
+	"azure": regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`),
+}
+
 // cloudProbeResult is one read-only account-identity probe outcome.
 type cloudProbeResult struct {
 	Provider  string
@@ -27,10 +34,15 @@ type cloudProbeResult struct {
 	Confirmed bool
 }
 
-// cloudDiscoveryLoop runs the bounded cloud-account discovery pass daily.
+// cloudDiscoveryLoop runs once at startup, then repeats the bounded pass daily.
 func (s *Server) cloudDiscoveryLoop(ctx context.Context) {
 	ticker := time.NewTicker(cloudDiscoveryInterval())
 	defer ticker.Stop()
+	if s.campaignEnabled() {
+		if _, err := s.cloudDiscoveryTick(ctx); err != nil {
+			log.Printf("[cloud-discovery] initial cycle failed: %v", err)
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -58,8 +70,8 @@ func cloudDiscoveryInterval() time.Duration {
 }
 
 // cloudDiscoveryTick probes account identity for finished tasks that hold cloud
-// credential facts. Confirmed accounts are recorded but wait for cloud-scope
-// intake instead of entering the domain/IP feed.
+// credential facts. Confirmed accounts become read-only cloud enumeration tasks;
+// account IDs never enter the domain/IP feed.
 func (s *Server) cloudDiscoveryTick(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -91,10 +103,59 @@ func (s *Server) cloudDiscoveryTick(ctx context.Context) (int, error) {
 				s.recordCloudDiscoveryStep(task, provider, "unconfirmed", "", err)
 				continue
 			}
-			s.recordCloudDiscoveryStep(task, provider, "confirmed_not_enqueued", res.AccountID, nil)
+			queued, err := s.enqueueCloudAccountTask(provider, res.AccountID)
+			if err != nil {
+				s.recordCloudDiscoveryStep(task, provider, "enqueue_failed", res.AccountID, err)
+				continue
+			}
+			status := "already_queued"
+			if queued {
+				added++
+				status = "queued"
+			}
+			s.recordCloudDiscoveryStep(task, provider, status, res.AccountID, nil)
 		}
 	}
 	return added, nil
+}
+
+func (s *Server) enqueueCloudAccountTask(provider, accountID string) (bool, error) {
+	if s == nil || s.m == nil || s.m.pg == nil || strings.TrimSpace(accountID) == "" {
+		return false, fmt.Errorf("cloud discovery: missing task manager or account id")
+	}
+	pattern := cloudAccountIDPattern[provider]
+	if pattern == nil || !pattern.MatchString(accountID) {
+		return false, fmt.Errorf("cloud discovery: invalid %s account id", provider)
+	}
+	key := "cloud-account-task:" + hashFeedTarget(provider+"\x00"+accountID)
+	if taskID, err := s.m.pg.GetSchedState(key); err != nil {
+		return false, err
+	} else if taskID != "" {
+		return false, nil
+	}
+	description := fmt.Sprintf("Cloud account %s %s", provider, accountID)
+	goal := fmt.Sprintf("Perform bounded, read-only cloud enumeration of the confirmed %s account %s using the configured %s enumeration credentials. Record permissions and identity facts; do not modify resources.", provider, accountID, provider)
+	task, err := s.m.CreateTask(description, goal, nil, 0, 0)
+	if err != nil {
+		return false, err
+	}
+	cleanup := func() { _, _ = s.m.DeleteTask(task.ID, DeleteTaskOptions{}) }
+	if task.Store == nil {
+		cleanup()
+		return false, fmt.Errorf("cloud discovery: queued task %s has no exploration store", task.ID)
+	}
+	if _, err := task.Store.AddNode(db.KindFact, map[string]any{
+		"kind": "cloud_account_scope", "source": "cloud-discovery", "provider": provider, "account_id": accountID,
+	}, 4, "confirmed", "cloud-discovery", nil); err != nil {
+		cleanup()
+		return false, err
+	}
+	if err := s.m.pg.SetSchedState(key, task.ID); err != nil {
+		cleanup()
+		return false, err
+	}
+	s.launchTask(task, description+" "+goal, false)
+	return true, nil
 }
 
 func (s *Server) cloudDiscoveryTasks() ([]*db.Task, error) {
