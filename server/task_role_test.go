@@ -119,13 +119,6 @@ func TestStandaloneRestoreQueuesExcessTasks(t *testing.T) {
 	}
 	defer m.Close()
 	defer restoreConcurrencySetting(t, m)()
-	for _, existing := range m.List() {
-		if !isTerminalStatus(existing.Status) {
-			if err := m.SetTaskStatus(existing.ID, "done"); err != nil {
-				t.Fatalf("finish unrelated task %s: %v", existing.ID, err)
-			}
-		}
-	}
 	if err := m.SetConcurrency(false, defaultConcurrencyLimit); err != nil {
 		t.Fatal(err)
 	}
@@ -140,11 +133,25 @@ func TestStandaloneRestoreQueuesExcessTasks(t *testing.T) {
 	if err := m.SetConcurrency(true, 1); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
+	defer func() {
 		for _, task := range tasks {
 			_, _ = m.DeleteTask(task.ID, DeleteTaskOptions{})
 		}
-	})
+	}()
+	owned := make(map[string]bool, len(tasks))
+	for _, task := range tasks {
+		owned[task.ID] = true
+		if err := m.ApplyTaskAdmission(task.ID, task.Status, "running", false, "", false); err != nil {
+			t.Fatalf("admit fixture task %s: %v", task.ID, err)
+		}
+	}
+	for _, existing := range m.List() {
+		if !owned[existing.ID] && !isTerminalStatus(existing.Status) {
+			if err := m.SetTaskStatus(existing.ID, "done"); err != nil {
+				t.Fatalf("finish unrelated task %s: %v", existing.ID, err)
+			}
+		}
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
