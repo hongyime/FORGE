@@ -228,7 +228,7 @@ func TestCLIProfileRowScan(t *testing.T) {
 	if byID.Kind != "cli" || byID.CLIAdapter != "codex" || byID.APIKey != "" {
 		t.Fatalf("by id: %+v", byID)
 	}
-	if byID.CredentialSource != "cli_login" || byID.CredentialVerificationState != "unverified" || byID.CredentialVerifiedAt != nil {
+	if byID.CredentialSource != "cli_login" || byID.CredentialVerificationState != "unbound" || byID.CredentialVerifiedAt != nil {
 		t.Fatalf("unexpected CLI credential metadata: %+v", byID)
 	}
 	if err := d.UpdateLLMCredentialVerification(id, "ready", ""); err != nil {

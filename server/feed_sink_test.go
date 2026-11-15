@@ -12,6 +12,7 @@ import (
 
 func feedSinkTestManager(t *testing.T) (*Manager, *db.DB, string) {
 	t.Helper()
+	allowFeedTestTargets(t)
 	dsn, _, err := db.DSN()
 	if err != nil {
 		t.Skip("no test database configured")
@@ -26,6 +27,7 @@ func feedSinkTestManager(t *testing.T) (*Manager, *db.DB, string) {
 	t.Setenv("FORGE_TARGET_FEED", path)
 	t.Setenv("FORGE_SAFE_MODE", "")
 	t.Setenv("FORGE_FEED_MAX_PER_CYCLE", "")
+	t.Setenv(campaignEnabledEnv, "1")
 	return &Manager{pg: d}, d, path
 }
 

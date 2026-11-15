@@ -10,14 +10,19 @@ import (
 
 func newTestFeed(t *testing.T, body string) string {
 	t.Helper()
-	oldResolver := feedTargetResolver
-	feedTargetResolver = func(string) bool { return true }
-	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	allowFeedTestTargets(t)
 	path := filepath.Join(t.TempDir(), "targets.txt")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func allowFeedTestTargets(t *testing.T) {
+	t.Helper()
+	oldResolver := feedTargetResolver
+	feedTargetResolver = func(string) bool { return true }
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
 }
 
 func TestFeedEnqueueRejectsUnresolvableDomains(t *testing.T) {

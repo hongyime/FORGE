@@ -119,10 +119,16 @@ func TestStandaloneRestoreQueuesExcessTasks(t *testing.T) {
 	}
 	defer m.Close()
 	defer restoreConcurrencySetting(t, m)()
-	if err := m.SetConcurrency(true, 1); err != nil {
+	for _, existing := range m.List() {
+		if !isTerminalStatus(existing.Status) {
+			if err := m.SetTaskStatus(existing.ID, "done"); err != nil {
+				t.Fatalf("finish unrelated task %s: %v", existing.ID, err)
+			}
+		}
+	}
+	if err := m.SetConcurrency(false, defaultConcurrencyLimit); err != nil {
 		t.Fatal(err)
 	}
-
 	var tasks []*Task
 	for range 3 {
 		task, err := m.CreateTask("restore queue", "resume one task at a time", nil, 0, 0)
@@ -130,6 +136,9 @@ func TestStandaloneRestoreQueuesExcessTasks(t *testing.T) {
 			t.Fatal(err)
 		}
 		tasks = append(tasks, task)
+	}
+	if err := m.SetConcurrency(true, 1); err != nil {
+		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		for _, task := range tasks {

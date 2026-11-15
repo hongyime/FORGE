@@ -13,6 +13,7 @@ import (
 
 func campaignFeedFixture(t *testing.T) (*Server, *Manager, string) {
 	t.Helper()
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	t.Cleanup(func() { _ = m.Close() })
 	t.Setenv(feedEnv, filepath.Join(t.TempDir(), "targets.txt"))
@@ -33,7 +34,7 @@ func TestFeedCampaignAdmissionPerTarget(t *testing.T) {
 	s, m, feedPath := campaignFeedFixture(t)
 	var body strings.Builder
 	for i := 1; i <= 10; i++ {
-		fmt.Fprintf(&body, "admit-%d-%d.test\n", time.Now().UnixNano(), i)
+		fmt.Fprintf(&body, "admit-%d-%d.example.com\n", time.Now().UnixNano(), i)
 	}
 	if err := os.WriteFile(feedPath, []byte(body.String()), 0o600); err != nil {
 		t.Fatal(err)
@@ -55,7 +56,7 @@ func TestFeedCampaignAdmissionPerTarget(t *testing.T) {
 
 func TestCampaignStartJitterOnRealPath(t *testing.T) {
 	s, m, feedPath := campaignFeedFixture(t)
-	if err := os.WriteFile(feedPath, []byte(fmt.Sprintf("jitter-%d.test\n", time.Now().UnixNano())), 0o600); err != nil {
+	if err := os.WriteFile(feedPath, []byte(fmt.Sprintf("jitter-%d.example.com\n", time.Now().UnixNano())), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var captured time.Duration
@@ -73,7 +74,7 @@ func TestCampaignStartJitterOnRealPath(t *testing.T) {
 
 func TestFeedTickDoesNotConsumeCampaignStartBurst(t *testing.T) {
 	s, _, feedPath := campaignFeedFixture(t)
-	if err := os.WriteFile(feedPath, []byte(fmt.Sprintf("burst-%d.test\n", time.Now().UnixNano())), 0o600); err != nil {
+	if err := os.WriteFile(feedPath, []byte(fmt.Sprintf("burst-%d.example.com\n", time.Now().UnixNano())), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s.egressProbeFn = func(context.Context, string) (string, error) { return "203.0.113.10", nil }
@@ -90,7 +91,7 @@ func TestFeedTickDoesNotConsumeCampaignStartBurst(t *testing.T) {
 
 func TestCampaignTelemetryRowOnRealStart(t *testing.T) {
 	s, m, feedPath := campaignFeedFixture(t)
-	target := fmt.Sprintf("telemetry-real-%d.test", time.Now().UnixNano())
+	target := fmt.Sprintf("telemetry-real-%d.example.com", time.Now().UnixNano())
 	if err := os.WriteFile(feedPath, []byte(target+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

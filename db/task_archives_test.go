@@ -141,7 +141,7 @@ func TestTaskArchiveDatabaseRoundTrip(t *testing.T) {
 		fmt.Sprintf("archive-company-%d", task.ID), fmt.Sprintf("archive-company-%d", task.ID)).Scan(&companyID); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.QueryRow(`INSERT INTO llm_profiles(name,format,model) VALUES($1,'openai','archive-model') RETURNING id`,
+	if err := d.QueryRow(`INSERT INTO llm_profiles(name,format,model,credential_source,credential_verification_state) VALUES($1,'openai','archive-model','api_key','unverified') RETURNING id`,
 		fmt.Sprintf("archive-chain-%d", task.ID)).Scan(&llmProfileID); err != nil {
 		t.Fatal(err)
 	}

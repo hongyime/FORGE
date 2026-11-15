@@ -18,7 +18,7 @@ func cloudDiscoveryFixture(t *testing.T) (*Server, *Manager, int64, string) {
 	t.Cleanup(func() { _ = m.Close() })
 	t.Setenv(feedEnv, filepath.Join(t.TempDir(), "targets.txt"))
 	t.Setenv(campaignEnabledEnv, "")
-	root := fmt.Sprintf("cloud-%d.test", time.Now().UnixNano())
+	root := fmt.Sprintf("cloud-%d.example.com", time.Now().UnixNano())
 	task, err := m.CreateTask("cloud discovery", root, nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +28,6 @@ func cloudDiscoveryFixture(t *testing.T) (*Server, *Manager, int64, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = m.pg.Exec(`DELETE FROM target_leases WHERE kind=$1`, cloudDiscoveryKind)
 		_, _ = m.DeleteTask(task.ID, DeleteTaskOptions{})
 	})
 	s.cloudDiscoveryTasksFn = func() ([]*db.Task, error) {
@@ -60,7 +59,7 @@ func cloudActivities(t *testing.T, m *Manager, taskID int64) []map[string]any {
 	return out
 }
 
-func TestCloudDiscoveryAddsConfirmedAccount(t *testing.T) {
+func TestCloudDiscoveryRecordsConfirmedAccountWithoutReconFeed(t *testing.T) {
 	s, m, taskID, feedPath := cloudDiscoveryFixture(t)
 	s.cloudDiscoveryProbeFn = func(_ context.Context, _ int64, provider string) (cloudProbeResult, error) {
 		return cloudProbeResult{Provider: provider, AccountID: "123456789012", Evidence: "sts:GetCallerIdentity", Confirmed: true}, nil
@@ -72,16 +71,15 @@ func TestCloudDiscoveryAddsConfirmedAccount(t *testing.T) {
 	}
 
 	added, err := s.cloudDiscoveryTick(context.Background())
-	if err != nil || added != 1 {
-		t.Fatalf("added=%d err=%v, want the confirmed account", added, err)
+	if err != nil || added != 0 {
+		t.Fatalf("added=%d err=%v, account IDs must not enter the domain/IP feed", added, err)
 	}
-	targets := feedTargetList(t, feedPath)
-	if len(targets) != 1 || targets[0] != "123456789012" {
-		t.Fatalf("feed targets = %v, want the confirmed account id", targets)
+	if targets := feedTargetList(t, feedPath); len(targets) != 0 {
+		t.Fatalf("cloud account ID reached recon feed: %v", targets)
 	}
 	acts := cloudActivities(t, m, taskID)
-	if len(acts) == 0 || acts[0]["status"] != "enqueued" || acts[0]["provider"] != "aws" {
-		t.Fatalf("activities = %v, want an enqueued aws step", acts)
+	if len(acts) == 0 || acts[0]["status"] != "confirmed_not_enqueued" || acts[0]["provider"] != "aws" {
+		t.Fatalf("activities = %v, want a confirmed aws step", acts)
 	}
 }
 
@@ -125,10 +123,10 @@ func TestCloudDiscoveryMaskedHintsOnly(t *testing.T) {
 	}
 
 	added, err := s.cloudDiscoveryTick(context.Background())
-	if err != nil || added != 1 {
-		t.Fatalf("added=%d err=%v, want the fact-confirmed account", added, err)
+	if err != nil || added != 0 {
+		t.Fatalf("added=%d err=%v, confirmed accounts must not enter the domain/IP feed", added, err)
 	}
-	if targets := feedTargetList(t, feedPath); len(targets) != 1 || targets[0] != "210987654321" {
+	if targets := feedTargetList(t, feedPath); len(targets) != 0 {
 		t.Fatalf("feed targets = %v", targets)
 	}
 	for _, meta := range cloudActivities(t, m, taskID) {

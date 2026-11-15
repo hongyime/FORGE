@@ -83,7 +83,7 @@ WHERE task_id=$1 AND action=$2 ORDER BY id DESC LIMIT $3`, taskID, discoveryMetr
 
 func TestDiscoveryMetricsRecordedFromRealFeedAdmission(t *testing.T) {
 	s, m, feedPath := campaignFeedFixture(t)
-	target := fmt.Sprintf("metrics-admit-%d.test", time.Now().UnixNano())
+	target := fmt.Sprintf("metrics-admit-%d.example.com", time.Now().UnixNano())
 	if err := os.WriteFile(feedPath, []byte(target+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

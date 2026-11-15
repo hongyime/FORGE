@@ -110,7 +110,7 @@ func TestIntakeEnqueuesOneBootstrapJob(t *testing.T) {
 	s, m := newCreationTestServer(t)
 	_, spy := attachSpy(s, string(distributed.RoleControl))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["enqueue-intake.example"]}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["enqueue-intake.example.com"]}`))
 	rec := httptest.NewRecorder()
 	s.intake(rec, req)
 	if rec.Code != http.StatusOK {

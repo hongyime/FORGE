@@ -62,8 +62,8 @@ func TestProfileDedupMergeFoldsIntoLowestID(t *testing.T) {
 
 	insert := func(name string) int64 {
 		var id int64
-		if err := d.QueryRow(`INSERT INTO llm_profiles(name,format,model,base_url,api_key_hint,fingerprint)
-VALUES ($1,'openai',$2,$3,$4,'') RETURNING id`, name, model, base, hint).Scan(&id); err != nil {
+		if err := d.QueryRow(`INSERT INTO llm_profiles(name,format,model,base_url,api_key_hint,fingerprint,credential_source,credential_verification_state)
+VALUES ($1,'openai',$2,$3,$4,'','api_key','unverified') RETURNING id`, name, model, base, hint).Scan(&id); err != nil {
 			t.Fatalf("insert %s: %v", name, err)
 		}
 		return id

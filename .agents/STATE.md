@@ -21,3 +21,9 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - Allowed files: build.sh, go.mod, go.sum, traffic/impersonate/dialer.go, web/messages/en.json, web/vitest.config.ts, web/vitest.config.mts, .agents/STATE.md, policy/protected-files.sha256
 - Do-not-touch: references/, AGENTS.md
 - Acceptance: standardize traffic on Bogdanfinn uTLS; remove only unused translation keys while preserving dynamic lookup families; make build.sh output English; rename Vitest config to .mts; pass approved plan verification.
+
+### 2026-11-15 — approved pause/rebuild/fix/resume plan
+- Base SHA: 590172ad99671c0fcb12de30595e666fe5dc3aac
+- Allowed files: db/config_test.go, db/profile_dedup_test.go, db/task_archives_test.go, scripts/test-with-pg.sh, server/campaign_wiring_test.go, server/cloud_discovery.go, server/cloud_discovery_test.go, server/creds_profile_test.go, server/discovery_metrics_test.go, server/discovery_sources_test.go, server/distributed_creation_test.go, server/feed_class_test.go, server/feed_sink_test.go, server/feed_test.go, server/finding_workflow_test.go, server/intake_test.go, server/rediscovery_test.go, server/task_role_test.go, web/package.json, web/package-lock.json, web/src/app/globals.css, web/src/styles/shadcn-tailwind.css, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, dropping/recreating the live forge database or volume, authorized target feed contents
+- Acceptance: use forge_test for DB-backed tests; resolve npm audit findings; pass Go and web checks; build and deploy the configured full Compose image with rollback available; verify health/version; resume the same paused task IDs and verify persisted task state.

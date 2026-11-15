@@ -53,7 +53,7 @@ func TestRSSIngestClassifiesObservation(t *testing.T) {
 }
 
 func TestUrlscanPromotionViaAssetLink(t *testing.T) {
-	root := fmt.Sprintf("urlscan-%d.test", time.Now().UnixNano())
+	root := fmt.Sprintf("urlscan-%d.example.com", time.Now().UnixNano())
 	host := "app." + root
 	s, m, taskID, feedPath := feedClassFixture(t, root)
 	s.feedClient = fastFeedClient()

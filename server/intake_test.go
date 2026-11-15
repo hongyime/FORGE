@@ -53,7 +53,7 @@ func TestIntakeKeepsExplicitTaskName(t *testing.T) {
 	s, m := newCreationTestServer(t)
 	_, spy := attachSpy(s, string(distributed.RoleControl))
 
-	body := `{"targets":["explicit-name.example"],"name":"  Custom Engagement  ","goal":"recon"}`
+	body := `{"targets":["explicit-name.example.com"],"name":"  Custom Engagement  ","goal":"recon"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	s.intake(rec, req)
@@ -159,7 +159,7 @@ func TestIntakeExplicitFreeTextGoalKeepsLLMPath(t *testing.T) {
 		mu.Unlock()
 	}
 
-	body := `{"targets":["free-text.example"],"goal":"  scan the host and report  "}`
+	body := `{"targets":["free-text.example.com"],"goal":"  scan the host and report  "}`
 	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	s.intake(rec, req)

@@ -15,6 +15,7 @@ import (
 
 func feedClassFixture(t *testing.T, goal string) (*Server, *Manager, int64, string) {
 	t.Helper()
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	t.Cleanup(func() { _ = m.Close() })
 	t.Setenv(feedEnv, filepath.Join(t.TempDir(), "targets.txt"))
@@ -86,7 +87,7 @@ func TestThreatIntelNeverPromoted(t *testing.T) {
 func TestUrlscanPromotionRequiresAssetLink(t *testing.T) {
 	root := uniqueLeaseTarget("feedclass-urlscan")
 	host := "app." + root
-	orphanHost := fmt.Sprintf("app.orphan-%d.test", time.Now().UnixNano())
+	orphanHost := fmt.Sprintf("app.orphan-%d.com", time.Now().UnixNano())
 	s, m, taskID, feedPath := feedClassFixture(t, root)
 	t.Cleanup(func() {
 		_, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target = $1`, host)

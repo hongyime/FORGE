@@ -160,8 +160,19 @@ func TestCredsProfileFromDiscovery(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("GET llm/profiles = %d: %s", code, body)
 	}
-	if bytes.Contains(body, []byte(fakeDiscoveredKey)) || bytes.Contains(body, []byte("\"api_key\"")) {
-		t.Fatalf("profile list leaked a raw key or api_key field (body bytes=%d)", len(body))
+	if bytes.Contains(body, []byte(fakeDiscoveredKey)) {
+		t.Fatal("profile list leaked a raw key")
+	}
+	var profileEnvelope struct {
+		Profiles []map[string]json.RawMessage `json:"profiles"`
+	}
+	if err := json.Unmarshal(body, &profileEnvelope); err != nil {
+		t.Fatalf("decode profile list fields: %v", err)
+	}
+	for _, row := range profileEnvelope.Profiles {
+		if _, exists := row["api_key"]; exists {
+			t.Fatal("profile list exposed an api_key field")
+		}
 	}
 	type profileRow struct {
 		ID         string `json:"id"`

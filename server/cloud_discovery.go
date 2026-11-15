@@ -17,11 +17,9 @@ const (
 	cloudDiscoveryDefaultMinutes = 1440
 	cloudDiscoveryMinMinutes     = 60
 	cloudDiscoveryBatchSize      = 10
-	cloudDiscoveryKind           = "cloud_ref"
 )
 
-// cloudProbeResult is one read-only account-identity probe outcome. Only a
-// Confirmed result may become a feed target.
+// cloudProbeResult is one read-only account-identity probe outcome.
 type cloudProbeResult struct {
 	Provider  string
 	AccountID string
@@ -60,8 +58,8 @@ func cloudDiscoveryInterval() time.Duration {
 }
 
 // cloudDiscoveryTick probes account identity for finished tasks that hold cloud
-// credential facts. Confirmed accounts enqueue a cloud_ref feed target; an
-// unconfirmed probe is recorded and dropped.
+// credential facts. Confirmed accounts are recorded but wait for cloud-scope
+// intake instead of entering the domain/IP feed.
 func (s *Server) cloudDiscoveryTick(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -93,26 +91,7 @@ func (s *Server) cloudDiscoveryTick(ctx context.Context) (int, error) {
 				s.recordCloudDiscoveryStep(task, provider, "unconfirmed", "", err)
 				continue
 			}
-			provenance, _ := json.Marshal(map[string]string{
-				"discoverer": "cloud-discovery",
-				"source":     strconv.FormatInt(task.ID, 10),
-				"evidence":   res.Evidence,
-				"provider":   provider,
-			})
-			ok, enqErr := s.enqueueFeedItem(task.ID, feedItem{
-				Target: res.AccountID, Kind: cloudDiscoveryKind, Class: feedClassAssetInventory,
-				Source: "cloud-discovery", Provenance: string(provenance),
-			})
-			if enqErr != nil {
-				s.recordCloudDiscoveryStep(task, provider, "enqueue_failed", res.AccountID, enqErr)
-				continue
-			}
-			status := "unconfirmed"
-			if ok {
-				status = "enqueued"
-				added++
-			}
-			s.recordCloudDiscoveryStep(task, provider, status, res.AccountID, nil)
+			s.recordCloudDiscoveryStep(task, provider, "confirmed_not_enqueued", res.AccountID, nil)
 		}
 	}
 	return added, nil

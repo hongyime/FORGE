@@ -37,6 +37,7 @@ steps:
 
 func rediscoveryFixture(t *testing.T, root string) (*Server, *Manager, string) {
 	t.Helper()
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	t.Cleanup(func() { _ = m.Close() })
 	dnsSet := writeTypedRecipePack(t, "dns-intel-recipes", rediscoveryCRTShYAML)
