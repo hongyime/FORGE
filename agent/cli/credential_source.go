@@ -24,6 +24,27 @@ type CredentialManifest struct {
 
 const defaultCredentialManifest = "/app/config/cli-credential-sources.json"
 
+func findCredentialManifest() string {
+	if _, err := os.Stat(defaultCredentialManifest); err == nil {
+		return defaultCredentialManifest
+	}
+	dir, err := os.Getwd()
+	if err == nil {
+		for i := 0; i < 5; i++ {
+			candidate := filepath.Join(dir, "config", "cli-credential-sources.json")
+			if _, err := os.Stat(candidate); err == nil {
+				return candidate
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return defaultCredentialManifest
+}
+
 // LoadCredentialManifest reads the deployment manifest. The optional path is
 // intentionally process configuration, not a profile setting.
 func LoadCredentialManifest(path string) (CredentialManifest, error) {
@@ -31,13 +52,7 @@ func LoadCredentialManifest(path string) (CredentialManifest, error) {
 		path = os.Getenv("FORGE_CLI_CREDENTIAL_MANIFEST")
 	}
 	if strings.TrimSpace(path) == "" {
-		if _, err := os.Stat(defaultCredentialManifest); err == nil {
-			path = defaultCredentialManifest
-		} else if _, err := os.Stat("config/cli-credential-sources.json"); err == nil {
-			path = "config/cli-credential-sources.json"
-		} else {
-			path = defaultCredentialManifest
-		}
+		path = findCredentialManifest()
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {

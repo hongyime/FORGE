@@ -44,6 +44,7 @@ func (s *Server) EnrollReadyCLIFallbacks() {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	changed := false
+	manifest, _ := cli.LoadCredentialManifest("")
 	for _, d := range cli.Discover(ctx, true) { // deep=1: readiness is the gate
 		if !d.KnownAdapter || !d.Supported || !d.Present {
 			continue
@@ -56,22 +57,67 @@ func (s *Server) EnrollReadyCLIFallbacks() {
 		if !d.Ready && !d.Verified {
 			continue
 		}
+		sourceRef := d.CredentialSourceRef
+		if sourceRef == "" {
+			if src, ok := manifest.SourceForAdapter(d.Name); ok {
+				sourceRef = src.ID
+			}
+		}
+		if sourceRef == "" {
+			sourceRef = "unbound"
+		}
 		if _, err := pg.SaveProfile(&db.LLMProfile{
-			Name:       "cli-" + d.Name,
-			Kind:       "cli",
-			CLIAdapter: d.Name,
-			CLIExePath: d.Path,
-			Model:      "default",
-			Streaming:  true,
+			Name:                        "cli-" + d.Name,
+			Kind:                        "cli",
+			CLIAdapter:                  d.Name,
+			CLIExePath:                  d.Path,
+			Model:                       "default",
+			Streaming:                   true,
+			CredentialSource:            "cli_login",
+			CredentialSourceRef:         sourceRef,
+			CredentialAccountHint:       d.AccountHint,
+			CredentialVerificationState: "ready",
 		}); err != nil {
 			continue // a racing manual enroll (unique fingerprint) is fine
 		}
 		log.Printf("[llm] auto-enrolled ready CLI fallback %s", d.Name)
 		changed = true
 	}
+	active, _ := pg.ActiveProfile()
+	if active == nil || (active.Kind == "cli" && active.CredentialVerificationState != "ready" && !active.AllowUnverifiedDispatch) || (active.Kind != "cli" && strings.TrimSpace(active.APIKey) == "") {
+		if updatedProfiles, err := pg.ListProfiles(); err == nil {
+			preferred := []string{cli.AdapterCodex, "claude", "opencode", "agy", "copilot", "kiro-cli"}
+			byAdapter := make(map[string]*db.LLMProfile)
+			for _, p := range updatedProfiles {
+				if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) {
+					byAdapter[p.CLIAdapter] = p
+				}
+			}
+			var chosen *db.LLMProfile
+			for _, name := range preferred {
+				if p, ok := byAdapter[name]; ok {
+					chosen = p
+					break
+				}
+			}
+			if chosen == nil && len(byAdapter) > 0 {
+				for _, p := range byAdapter {
+					chosen = p
+					break
+				}
+			}
+			if chosen != nil {
+				if err := pg.SetActiveProfile(chosen.ID); err == nil {
+					log.Printf("[llm] activated ready CLI profile %s as default", chosen.Name)
+					changed = true
+				}
+			}
+		}
+	}
 	if changed {
 		s.invalidateProfileAgents()
 		s.reapplyActiveProfile()
+		go s.reconcileConcurrency()
 	}
 }
 

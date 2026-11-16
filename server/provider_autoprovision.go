@@ -35,7 +35,7 @@ func autoProvisionInfo(disabled, hasEnvKey bool, profileCount int) autoProvision
 }
 
 // AutoProvisionProviders makes a freshly booted server usable without manual
-// setup: when no API key is configured and no LLM profile exists, it picks the
+// setup: when no API key is configured and no usable LLM profile is active, it picks the
 // first CLI that passes the non-interactive readiness probe and activates a
 // kind=cli profile. Set FORGE_AUTO_PROVISION=0 to disable.
 func (s *Server) AutoProvisionProviders() {
@@ -49,36 +49,89 @@ func (s *Server) AutoProvisionProviders() {
 		return
 	}
 	pg := s.m.PG()
-	if profiles, err := pg.ListProfiles(); err == nil && len(profiles) > 0 {
-		return
+	active, err := pg.ActiveProfile()
+	if err == nil && active != nil {
+		if active.Kind == "cli" {
+			if active.CredentialVerificationState == "ready" || active.AllowUnverifiedDispatch {
+				return
+			}
+		} else if strings.TrimSpace(active.APIKey) != "" {
+			return
+		}
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
+	profiles, _ := pg.ListProfiles()
+	for _, p := range profiles {
+		if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) {
+			if err := pg.SetActiveProfile(p.ID); err == nil {
+				s.invalidateProfileAgents()
+				s.reapplyActiveProfile()
+				go s.reconcileConcurrency()
+				log.Printf("[llm] auto-provision activated existing ready CLI profile %s (%d)", p.Name, p.ID)
+				return
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
-	for _, d := range cli.Discover(ctx, false) {
-		if !d.Supported || !d.Configured || !d.Present {
-			continue
+	manifest, _ := cli.LoadCredentialManifest("")
+	discovered := cli.Discover(ctx, true)
+	byAdapter := make(map[string]cli.Discovery, len(discovered))
+	for _, d := range discovered {
+		byAdapter[d.Name] = d
+	}
+	preferred := []string{cli.AdapterCodex, "claude", "opencode", "agy", "copilot", "kiro-cli"}
+	var target *cli.Discovery
+	for _, name := range preferred {
+		if d, ok := byAdapter[name]; ok && d.Supported && d.Configured && d.Present && (d.Ready || d.Verified) {
+			target = &d
+			break
 		}
-		res, usable := cli.CheckUsable(cli.Options{Adapter: d.Name, ExePath: d.Path})
-		if !usable {
-			continue
+	}
+	if target == nil {
+		for _, d := range discovered {
+			if d.Supported && d.Configured && d.Present && (d.Ready || d.Verified) {
+				target = &d
+				break
+			}
 		}
-		id, err := pg.SaveProfile(&db.LLMProfile{
-			Name:       "auto-cli-" + d.Name,
-			Kind:       "cli",
-			CLIAdapter: d.Name,
-			CLIExePath: res.Path,
-			Model:      "default",
-			Streaming:  true,
-		})
-		if err != nil {
-			continue
-		}
-		if err := pg.SetActiveProfile(id); err != nil {
-			continue
-		}
-		s.invalidateProfileAgents()
-		s.reapplyActiveProfile()
-		log.Printf("[llm] auto-provisioned CLI provider %s", d.Name)
+	}
+	if target == nil {
 		return
 	}
+	d := *target
+	res, usable := cli.CheckUsable(cli.Options{Adapter: d.Name, ExePath: d.Path})
+	if !usable {
+		return
+	}
+	sourceRef := d.CredentialSourceRef
+	if sourceRef == "" {
+		if src, ok := manifest.SourceForAdapter(d.Name); ok {
+			sourceRef = src.ID
+		}
+	}
+	if sourceRef == "" {
+		sourceRef = "unbound"
+	}
+	id, err := pg.SaveProfile(&db.LLMProfile{
+		Name:                        "auto-cli-" + d.Name,
+		Kind:                        "cli",
+		CLIAdapter:                  d.Name,
+		CLIExePath:                  res.Path,
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         sourceRef,
+		CredentialAccountHint:       d.AccountHint,
+		CredentialVerificationState: "ready",
+	})
+	if err != nil {
+		return
+	}
+	if err := pg.SetActiveProfile(id); err != nil {
+		return
+	}
+	s.invalidateProfileAgents()
+	s.reapplyActiveProfile()
+	go s.reconcileConcurrency()
+	log.Printf("[llm] auto-provisioned CLI provider %s (profile id %d, source %s)", d.Name, id, sourceRef)
 }

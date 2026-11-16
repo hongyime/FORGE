@@ -231,12 +231,12 @@ func TestCLIProfileRowScan(t *testing.T) {
 	if byID.CredentialSource != "cli_login" || byID.CredentialVerificationState != "unbound" || byID.CredentialVerifiedAt != nil {
 		t.Fatalf("unexpected CLI credential metadata: %+v", byID)
 	}
-	if err := d.UpdateLLMCredentialVerification(id, "ready", ""); err != nil {
+	if err := d.UpdateLLMCredentialVerificationWithHint(id, "ready", "", "ChatGPT"); err != nil {
 		t.Fatal(err)
 	}
 	byID, err = d.ProfileByID(id)
-	if err != nil || byID.CredentialVerificationState != "ready" || byID.CredentialVerifiedAt == nil || byID.CredentialLastError != "" {
-		t.Fatalf("credential verification was not persisted: profile=%+v err=%v", byID, err)
+	if err != nil || byID.CredentialVerificationState != "ready" || byID.CredentialVerifiedAt == nil || byID.CredentialLastError != "" || byID.CredentialAccountHint != "ChatGPT" {
+		t.Fatalf("credential verification with hint was not persisted: profile=%+v err=%v", byID, err)
 	}
 	if err := d.UpdateLLMCredentialVerification(id, "", "host_resource"); err != nil {
 		t.Fatal(err)
@@ -277,12 +277,24 @@ func TestCLIProfileRowScan(t *testing.T) {
 	}
 
 	// A non-codex adapter must pass both the allow-set and the schema CHECK,
-	// while an unknown one must be refused before it reaches the DB.
-	id2, err := d.SaveProfile(&LLMProfile{Name: "t-cli-scan-2", Kind: "cli", CLIAdapter: "claude", Model: fmt.Sprintf("claude-%d", time.Now().UnixNano())})
+	// while an unknown one must be rejected before it reaches the DB.
+	id2, err := d.SaveProfile(&LLMProfile{
+		Name:                        "t-cli-scan-2",
+		Kind:                        "cli",
+		CLIAdapter:                  "claude",
+		Model:                       fmt.Sprintf("claude-%d", time.Now().UnixNano()),
+		CredentialSourceRef:         "claude-main",
+		CredentialAccountHint:       "Claude Pro",
+		CredentialVerificationState: "ready",
+	})
 	if err != nil {
 		t.Fatalf("claude adapter rejected: %v", err)
 	}
 	defer d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id2)
+	byID2, err := d.ProfileByID(id2)
+	if err != nil || byID2.CredentialVerificationState != "ready" || byID2.CredentialVerifiedAt == nil || byID2.CredentialAccountHint != "Claude Pro" {
+		t.Fatalf("ready CLI profile metadata not preserved on save: profile=%+v err=%v", byID2, err)
+	}
 	if _, err := d.SaveProfile(&LLMProfile{Name: "t-cli-bad", Kind: "cli", CLIAdapter: "nope", Model: "m"}); err == nil {
 		t.Fatal("unknown cli adapter must be rejected")
 	}

@@ -462,6 +462,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		logSink.SetDB(ctx, m.pg) // restore last 100 log rows and enable async persistence
 	}
 	// precedence: persisted DB config > env.
+	if m.pg != nil {
+		s.AutoProvisionProviders()
+	}
 	if cfg, ok := s.loadLLMConfig(); ok {
 		if err := s.applyLLM(cfg); err != nil {
 			log.Printf("[engine] saved LLM config init failed - engine idle: %v", err)

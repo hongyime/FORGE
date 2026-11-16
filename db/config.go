@@ -354,17 +354,27 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 		if existing != nil && existing.Kind == p.Kind && existing.CredentialSource == source && existing.CredentialSourceRef == p.CredentialSourceRef {
 			p.CredentialSource = existing.CredentialSource
 			p.AllowUnverifiedDispatch = existing.AllowUnverifiedDispatch
-			p.CredentialAccountHint = existing.CredentialAccountHint
-			p.CredentialVerificationState = existing.CredentialVerificationState
-			p.CredentialVerifiedAt = existing.CredentialVerifiedAt
-			p.CredentialLastError = existing.CredentialLastError
+			if p.CredentialAccountHint == "" {
+				p.CredentialAccountHint = existing.CredentialAccountHint
+			}
+			if p.CredentialVerificationState == "" {
+				p.CredentialVerificationState = existing.CredentialVerificationState
+				p.CredentialVerifiedAt = existing.CredentialVerifiedAt
+				p.CredentialLastError = existing.CredentialLastError
+			}
 			return nil
 		}
 	}
 	p.CredentialSource = source
+	if p.Kind == "cli" && p.CredentialVerificationState == "ready" && p.CredentialSourceRef != "" && p.CredentialSourceRef != "unbound" {
+		now := time.Now().UTC()
+		p.CredentialVerifiedAt = &now
+		p.CredentialLastError = ""
+		return nil
+	}
 	p.CredentialAccountHint = ""
 	p.CredentialVerificationState = "unverified"
-	if p.Kind == "cli" && p.CredentialSourceRef == "unbound" {
+	if p.Kind == "cli" && (p.CredentialSourceRef == "" || p.CredentialSourceRef == "unbound") {
 		p.CredentialVerificationState = "unbound"
 	}
 	p.CredentialVerifiedAt = nil
@@ -372,9 +382,9 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 	return nil
 }
 
-// UpdateLLMCredentialVerification stores only normalized verification data for
-// a CLI profile. Raw CLI output and credentials never cross this boundary.
-func (d *DB) UpdateLLMCredentialVerification(profileID int64, state, errorClass string) error {
+// UpdateLLMCredentialVerificationWithHint stores normalized verification data and
+// account hint for a CLI profile. Raw CLI output and credentials never cross this boundary.
+func (d *DB) UpdateLLMCredentialVerificationWithHint(profileID int64, state, errorClass, accountHint string) error {
 	if profileID <= 0 {
 		return errors.New("profile id is required")
 	}
@@ -391,9 +401,16 @@ func (d *DB) UpdateLLMCredentialVerification(profileID int64, state, errorClass 
 	_, err := d.Exec(`UPDATE llm_profiles SET
 credential_verification_state=CASE WHEN $2='' THEN credential_verification_state ELSE $2 END,
 credential_verified_at=CASE WHEN $2='ready' THEN now() ELSE credential_verified_at END,
-credential_last_error=$3
-WHERE id=$1 AND kind='cli'`, profileID, state, errorClass)
+credential_last_error=$3,
+credential_account_hint=CASE WHEN $4='' THEN credential_account_hint ELSE $4 END
+WHERE id=$1 AND kind='cli'`, profileID, state, errorClass, accountHint)
 	return err
+}
+
+// UpdateLLMCredentialVerification stores only normalized verification data for
+// a CLI profile. Raw CLI output and credentials never cross this boundary.
+func (d *DB) UpdateLLMCredentialVerification(profileID int64, state, errorClass string) error {
+	return d.UpdateLLMCredentialVerificationWithHint(profileID, state, errorClass, "")
 }
 
 // SetLLMAllowUnverifiedDispatch stores the explicit warning acknowledgement.
