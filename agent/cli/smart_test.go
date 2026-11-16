@@ -406,11 +406,39 @@ func TestMaskAccountHint(t *testing.T) {
 		{"user / organization", "u…r / or…on"},
 		{"(John Doe)", "(J…n D…)"},
 		{"prefix:john@example.com", "prefix:j…n@example.com"},
+		{"\x1b]0;Title\x07OpenAI oauth", "OpenAI oauth"},
+		{"\x1b]8;;https://example.com\x1b\\OpenAI oauth\x1b]8;;\x1b\\", "OpenAI oauth"},
+		{"\x1b[90mJohn Doe\x1b[0m", "J…n D…"},
 	}
 	for _, tc := range cases {
 		got := maskAccountHint(tc.input)
 		if got != tc.want {
 			t.Errorf("maskAccountHint(%q) = %q, want %q", tc.input, got, tc.want)
 		}
+	}
+}
+
+func TestStripANSI(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"plain text", "hello world", "hello world"},
+		{"CSI color", "\x1b[32mhello\x1b[0m world", "hello world"},
+		{"CSI high-intensity and dim", "\x1b[90mhello\x1b[0m", "hello"},
+		{"CSI private mode cursor", "\x1b[?25hvisible", "visible"},
+		{"OSC with BEL", "\x1b]0;My Window Title\x07window content", "window content"},
+		{"OSC hyperlink with ST", "\x1b]8;;https://example.com\x1b\\click here\x1b]8;;\x1b\\", "click here"},
+		{"2-byte Fe sequence", "\x1b=keypad", "keypad"},
+		{"combined OSC and CSI", "\x1b]0;Title\x07\x1b[1mBold\x1b[0m Text", "Bold Text"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := stripANSI(tc.input)
+			if got != tc.want {
+				t.Errorf("stripANSI(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+		})
 	}
 }

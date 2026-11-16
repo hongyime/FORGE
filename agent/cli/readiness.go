@@ -77,7 +77,7 @@ type statusOutcome struct {
 	note        string
 }
 
-var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
+var ansiRe = regexp.MustCompile(`(?:\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9:;<=>?]*[ -/]*[@-~]|\x1b[ -~])`)
 
 func stripANSI(s string) string {
 	return ansiRe.ReplaceAllString(s, "")
