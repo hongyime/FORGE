@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -137,6 +138,11 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 	}
 	res.Present = true
 	env := buildChildEnv(opts)
+	tempDir, err := os.MkdirTemp("", "forge-cli-probe-")
+	if err == nil {
+		defer os.RemoveAll(tempDir)
+		env = ensureWritableRuntime(tempDir, env)
+	}
 
 	var vb strings.Builder
 	vctx, vcancel := context.WithTimeout(ctx, probeTimeout)
