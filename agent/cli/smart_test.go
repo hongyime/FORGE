@@ -390,10 +390,22 @@ func TestMaskAccountHint(t *testing.T) {
 		{"ChatGPT", "ChatGPT"},
 		{"Google / Antigravity", "Google / Antigravity"},
 		{"AWS / Kiro", "AWS / Kiro"},
+		{"OpenAI oauth", "OpenAI oauth"},
 		{"", ""},
 		{"a", "a…"},
 		{"ab", "a…"},
+		{"abc", "a…"},
+		{"abcd", "a…d"},
 		{"abcde", "a…e"},
+		// Space-containing hints and multi-word display names
+		{"John Doe", "J…n D…"},
+		{"Jane Alice Smith", "J…e A…e S…h"},
+		{"John Doe github.com:bryanseah234", "J…n D… github.com:br…34"},
+		{"Jane Smith <jane@example.com>", "J…e S…h <j…e@example.com>"},
+		{"Admin (Production)", "A…n (Pr…on)"},
+		{"user / organization", "u…r / or…on"},
+		{"(John Doe)", "(J…n D…)"},
+		{"prefix:john@example.com", "prefix:j…n@example.com"},
 	}
 	for _, tc := range cases {
 		got := maskAccountHint(tc.input)

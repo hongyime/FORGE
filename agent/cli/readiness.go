@@ -77,6 +77,12 @@ type statusOutcome struct {
 	note        string
 }
 
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
+
+func stripANSI(s string) string {
+	return ansiRe.ReplaceAllString(s, "")
+}
+
 // maskIdentifier masks an account username or identifier, e.g. "bryanseah234" -> "br…34".
 func maskIdentifier(id string) string {
 	id = strings.TrimSpace(id)
@@ -94,31 +100,73 @@ func maskIdentifier(id string) string {
 }
 
 // maskAccountHint sanitizes personal usernames or emails in an account hint while preserving provider labels.
+// Every non-static hint is masked token-by-token so full usernames or display names with spaces are never returned raw.
 func maskAccountHint(hint string) string {
-	hint = strings.TrimSpace(hint)
+	hint = stripANSI(strings.TrimSpace(hint))
 	if hint == "" {
 		return ""
 	}
 	switch hint {
-	case "ChatGPT", "Claude Pro", "claude-user", "Google / Antigravity", "AWS / Kiro", "opencode-auth", "OpenAI oauth":
+	case "ChatGPT", "Claude Pro", "claude-user", "Google / Antigravity", "Google / Antigravity (broker)", "AWS / Kiro", "opencode-auth", "OpenAI oauth":
 		return hint
 	}
+	fields := strings.Fields(hint)
+	if len(fields) == 0 {
+		return ""
+	}
+	masked := make([]string, len(fields))
+	for i, f := range fields {
+		masked[i] = maskSingleToken(f)
+	}
+	return strings.Join(masked, " ")
+}
+
+// maskSingleToken masks a single token or segment within an account hint.
+func maskSingleToken(token string) string {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ""
+	}
+	// Pure punctuation or delimiters (e.g. "/", "-", "|", etc.) are preserved.
+	if strings.Trim(token, "()[]{}<>/-|&:;,.#*\"'`") == "" {
+		return token
+	}
+
+	// Strip and preserve surrounding brackets/quotes/punctuation
+	prefix := ""
+	suffix := ""
+	for len(token) > 0 && strings.ContainsRune("([{<\"'`", rune(token[0])) {
+		prefix += string(token[0])
+		token = token[1:]
+	}
+	for len(token) > 0 && strings.ContainsRune(")]}>\"'`,:;.", rune(token[len(token)-1])) {
+		suffix = string(token[len(token)-1]) + suffix
+		token = token[:len(token)-1]
+	}
+	if token == "" {
+		return prefix + suffix
+	}
+
+	// Prefix with separator: prefix:identifier or prefix:email
+	if colon := strings.Index(token, ":"); colon > 0 {
+		pfx := token[:colon+1]
+		rest := token[colon+1:]
+		if at := strings.Index(rest, "@"); at > 0 {
+			user := rest[:at]
+			domain := rest[at:]
+			return prefix + pfx + maskIdentifier(user) + domain + suffix
+		}
+		return prefix + pfx + maskIdentifier(rest) + suffix
+	}
+
 	// Email address: user@domain
-	if at := strings.Index(hint, "@"); at > 0 {
-		user := hint[:at]
-		domain := hint[at:]
-		return maskIdentifier(user) + domain
+	if at := strings.Index(token, "@"); at > 0 {
+		user := token[:at]
+		domain := token[at:]
+		return prefix + maskIdentifier(user) + domain + suffix
 	}
-	// Prefix with separator: prefix:identifier
-	if colon := strings.Index(hint, ":"); colon > 0 {
-		prefix := hint[:colon+1]
-		rest := hint[colon+1:]
-		return prefix + maskIdentifier(rest)
-	}
-	if strings.Contains(hint, " ") {
-		return hint
-	}
-	return maskIdentifier(hint)
+
+	return prefix + maskIdentifier(token) + suffix
 }
 
 func discoveryHome(seam discoverySeam) (string, bool) {
@@ -385,7 +433,7 @@ func runStatusCmd(ctx context.Context, exe string, argv []string, codexHome stri
 	if rr.startErr != nil {
 		return "", false, timedOut
 	}
-	return b.String() + "\n" + rr.stderrTail, rr.exitErr == nil, timedOut
+	return stripANSI(b.String() + "\n" + rr.stderrTail), rr.exitErr == nil, timedOut
 }
 
 // statusEnv is the allowlisted child environment plus explicit non-interactive
