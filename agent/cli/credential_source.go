@@ -31,7 +31,13 @@ func LoadCredentialManifest(path string) (CredentialManifest, error) {
 		path = os.Getenv("FORGE_CLI_CREDENTIAL_MANIFEST")
 	}
 	if strings.TrimSpace(path) == "" {
-		path = defaultCredentialManifest
+		if _, err := os.Stat(defaultCredentialManifest); err == nil {
+			path = defaultCredentialManifest
+		} else if _, err := os.Stat("config/cli-credential-sources.json"); err == nil {
+			path = "config/cli-credential-sources.json"
+		} else {
+			path = defaultCredentialManifest
+		}
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -52,6 +58,17 @@ func LoadCredentialManifest(path string) (CredentialManifest, error) {
 		seen[s.ID] = true
 	}
 	return m, nil
+}
+
+// SourceForAdapter finds the first manifest source configured for this adapter.
+func (m CredentialManifest) SourceForAdapter(adapter string) (CredentialSource, bool) {
+	adapter = strings.ToLower(strings.TrimSpace(adapter))
+	for _, s := range m.Sources {
+		if strings.ToLower(strings.TrimSpace(s.Adapter)) == adapter {
+			return s, true
+		}
+	}
+	return CredentialSource{}, false
 }
 
 func validateCredentialSource(s CredentialSource) error {

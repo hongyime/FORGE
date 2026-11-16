@@ -20,20 +20,22 @@ import (
 //	            probe=1 model turn proved it); Ready mirrors Verified
 //	NeedsProbe  configured but no cheap definitive signal yet
 type Discovery struct {
-	Name         string `json:"name"`
-	Path         string `json:"path"`
-	ResolvedFrom string `json:"resolved_from,omitempty"`
-	KnownAdapter bool   `json:"known_adapter"`
-	Present      bool   `json:"present"`
-	Supported    bool   `json:"supported"`
-	Configured   bool   `json:"configured"`
-	Verified     bool   `json:"verified"`
-	NeedsProbe   bool   `json:"needs_probe"`
-	Ready        bool   `json:"ready"`
-	Version      string `json:"version"`
-	Remediation  string `json:"remediation,omitempty"`
-	ProbeNote    string `json:"probe_note,omitempty"`
-	Hint         string `json:"hint"`
+	Name                string `json:"name"`
+	Path                string `json:"path"`
+	ResolvedFrom        string `json:"resolved_from,omitempty"`
+	KnownAdapter        bool   `json:"known_adapter"`
+	Present             bool   `json:"present"`
+	Supported           bool   `json:"supported"`
+	Configured          bool   `json:"configured"`
+	Verified            bool   `json:"verified"`
+	NeedsProbe          bool   `json:"needs_probe"`
+	Ready               bool   `json:"ready"`
+	Version             string `json:"version"`
+	Remediation         string `json:"remediation,omitempty"`
+	ProbeNote           string `json:"probe_note,omitempty"`
+	Hint                string `json:"hint"`
+	CredentialSourceRef string `json:"credential_source_ref,omitempty"`
+	AccountHint         string `json:"account_hint,omitempty"`
 }
 
 // Usable is the dispatch gate: an unverified CLI is never routed to.
@@ -151,6 +153,11 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		if configPresent(name, home, withAppData) {
 			d.Configured = true
 		}
+		if m, err := LoadCredentialManifest(""); err == nil {
+			if src, ok := m.SourceForAdapter(name); ok {
+				d.CredentialSourceRef = src.ID
+			}
+		}
 		d.Remediation = remediationFor(name)
 	}
 
@@ -221,6 +228,9 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 
 	st := checkStatus(ctx, name, exe, lead, seam)
 	d.ProbeNote = st.note
+	if st.accountHint != "" {
+		d.AccountHint = st.accountHint
+	}
 	switch {
 	case st.definitive && st.loggedIn:
 		d.Verified = true

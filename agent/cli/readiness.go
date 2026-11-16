@@ -69,9 +69,10 @@ var (
 )
 
 type statusOutcome struct {
-	definitive bool
-	loggedIn   bool
-	note       string
+	definitive  bool
+	loggedIn    bool
+	accountHint string
+	note        string
 }
 
 func discoveryHome(seam discoverySeam) (string, bool) {
@@ -86,6 +87,13 @@ func discoveryHome(seam discoverySeam) (string, bool) {
 }
 
 func configPresent(name, home string, withAppData bool) bool {
+	if m, err := LoadCredentialManifest(""); err == nil {
+		for _, s := range m.Sources {
+			if s.Adapter == name && pathExists(s.Path) {
+				return true
+			}
+		}
+	}
 	for _, rel := range cliConfigPaths[name] {
 		if pathExists(filepath.Join(home, filepath.FromSlash(rel))) {
 			return true
@@ -119,15 +127,23 @@ func remediationFor(name string) string {
 }
 
 func checkStatus(ctx context.Context, name, exe string, lead []string, seam discoverySeam) statusOutcome {
+	var credEnv []string
+	if m, err := LoadCredentialManifest(""); err == nil {
+		if src, ok := m.SourceForAdapter(name); ok && pathExists(src.Path) {
+			if env, ok := credentialEnv(name, src.Path); ok {
+				credEnv = env
+			}
+		}
+	}
 	switch name {
 	case AdapterCodex:
-		return codexStatus(ctx, exe, lead, seam.codexHome)
+		return codexStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	case "claude":
-		return claudeStatus(ctx, exe, lead, seam.codexHome)
+		return claudeStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	case "opencode":
-		return opencodeStatus(ctx, exe, lead, seam.codexHome)
+		return opencodeStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	case "agy":
-		return agyStatus(ctx, exe, lead, seam.codexHome)
+		return agyStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	case "copilot":
 		gh := seam.ghPath
 		if gh == "" {
@@ -138,20 +154,26 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 		if gh == "" {
 			return statusOutcome{note: "gh not found; copilot auth cannot be verified"}
 		}
-		return ghStatus(ctx, gh, seam.codexHome)
+		return ghStatus(ctx, gh, seam.codexHome, credEnv...)
+	case "kiro-cli":
+		return kiroStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	}
 	return statusOutcome{}
 }
 
-func codexStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
-	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "login", "status"), codexHome)
+func codexStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "login", "status"), codexHome, extraEnv...)
 	if timedOut {
 		return statusOutcome{note: "codex login probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
 	case ok && strings.Contains(low, "logged in"):
-		return statusOutcome{definitive: true, loggedIn: true}
+		hint := "ChatGPT"
+		if m := regexp.MustCompile(`(?i)logged in (?:using|as)\s+([^\r\n]+)`).FindStringSubmatch(out); m != nil {
+			hint = strings.TrimSpace(m[1])
+		}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint}
 	case !ok:
 		return statusOutcome{definitive: true, note: "codex reports it is not logged in"}
 	case strings.Contains(low, "not logged in"):
@@ -160,27 +182,27 @@ func codexStatus(ctx context.Context, exe string, lead []string, codexHome strin
 	return statusOutcome{note: "codex login status gave no definitive answer"}
 }
 
-func claudeStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
-	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "status"), codexHome)
+func claudeStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "status"), codexHome, extraEnv...)
 	if timedOut {
 		return statusOutcome{note: "claude auth probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
 	case reClaudeLoggedInTrue.MatchString(out):
-		return statusOutcome{definitive: true, loggedIn: true}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "claude-user"}
 	case reClaudeLoggedInFalse.MatchString(out):
 		return statusOutcome{definitive: true, note: "claude reports it is not logged in"}
 	case !ok && containsAny(low, "unknown command", "unexpected argument", "unrecognized", "usage:"):
 		return statusOutcome{note: "claude auth status is unavailable on this version"}
 	case ok && strings.Contains(low, "logged in"):
-		return statusOutcome{definitive: true, loggedIn: true}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "claude-user"}
 	}
 	return statusOutcome{note: "claude auth status gave no definitive answer"}
 }
 
-func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
-	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "list"), codexHome)
+func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "auth", "list"), codexHome, extraEnv...)
 	if timedOut {
 		return statusOutcome{note: "opencode auth list hung; bounded at 3s; not verified, needs_probe"}
 	}
@@ -191,7 +213,13 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 	case containsAny(low, "no credentials", "not logged in", "no auth"):
 		return statusOutcome{definitive: true, note: "opencode reports no credentials"}
 	case containsAny(low, "oauth", "api key", "token", "logged in", "github", "anthropic", "openai", "google"):
-		return statusOutcome{definitive: true, loggedIn: true}
+		hint := "opencode-auth"
+		if strings.Contains(low, "openai oauth") {
+			hint = "OpenAI oauth"
+		} else if m := regexp.MustCompile(`(?m)^\s*[●*]\s+([^\r\n]+)`).FindStringSubmatch(out); m != nil {
+			hint = strings.TrimSpace(m[1])
+		}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint}
 	}
 	return statusOutcome{note: "opencode auth list gave no definitive answer"}
 }
@@ -199,15 +227,20 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 // agyStatus uses `agy models` as the cheap login signal: the command fetches
 // the account catalog, so a parseable model row proves a live signed-in
 // session. It runs no model turn and stays inside the 3s bound.
-func agyStatus(ctx context.Context, exe string, lead []string, codexHome string) statusOutcome {
-	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "models"), codexHome)
+func agyStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
+	if sock := os.Getenv(AgyBrokerSocketEnv); strings.TrimSpace(sock) != "" {
+		if pathExists(sock) {
+			return statusOutcome{definitive: true, loggedIn: true, accountHint: "Google / Antigravity (broker)"}
+		}
+	}
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "models"), codexHome, extraEnv...)
 	if timedOut {
 		return statusOutcome{note: "agy models probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
 	case ok && reAgyModelRow.MatchString(out):
-		return statusOutcome{definitive: true, loggedIn: true}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "Google / Antigravity"}
 	case !ok:
 		return statusOutcome{definitive: true, note: "agy reports it is not logged in"}
 	case containsAny(low, "not logged in", "no models", "unauthenticated", "unauthorized", "authentication required"):
@@ -216,25 +249,58 @@ func agyStatus(ctx context.Context, exe string, lead []string, codexHome string)
 	return statusOutcome{note: "agy models gave no definitive answer"}
 }
 
-func ghStatus(ctx context.Context, gh, codexHome string) statusOutcome {
-	_, ok, timedOut := runStatusCmd(ctx, gh, []string{"auth", "status"}, codexHome)
+func ghStatus(ctx context.Context, gh, codexHome string, extraEnv ...string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, gh, []string{"auth", "status"}, codexHome, extraEnv...)
 	if timedOut {
 		return statusOutcome{note: "gh auth probe timed out; not verified"}
 	}
 	if ok {
-		return statusOutcome{definitive: true, loggedIn: true}
+		hint := "copilot"
+		if m := regexp.MustCompile(`(?i)account\s+([A-Za-z0-9_-]+)`).FindStringSubmatch(out); m != nil {
+			hint = "github.com:" + m[1]
+		}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint}
 	}
 	return statusOutcome{definitive: true, note: "gh reports it is not logged in"}
 }
 
-func runStatusCmd(ctx context.Context, exe string, argv []string, codexHome string) (out string, ok, timedOut bool) {
+func kiroStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "chat", "--list-models"), codexHome, extraEnv...)
+	if timedOut {
+		return statusOutcome{note: "kiro-cli chat probe timed out; not verified"}
+	}
+	low := strings.ToLower(out)
+	switch {
+	case ok && strings.Contains(low, "available models"):
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "AWS / Kiro"}
+	case !ok:
+		return statusOutcome{definitive: true, note: "kiro-cli reports it is not logged in"}
+	case containsAny(low, "not logged in", "login required", "unauthenticated", "unauthorized"):
+		return statusOutcome{definitive: true, note: "kiro-cli reports it is not logged in"}
+	}
+	return statusOutcome{note: "kiro-cli gave no definitive answer"}
+}
+
+func runStatusCmd(ctx context.Context, exe string, argv []string, codexHome string, extraEnv ...string) (out string, ok, timedOut bool) {
 	var b strings.Builder
 	sctx, cancel := context.WithTimeout(ctx, statusTimeout)
 	defer cancel()
+	env := statusEnv(codexHome)
+	for _, e := range extraEnv {
+		if strings.TrimSpace(e) != "" {
+			k, _, _ := strings.Cut(e, "=")
+			for i := len(env) - 1; i >= 0; i-- {
+				if ek, _, _ := strings.Cut(env[i], "="); ek == k {
+					env = append(env[:i], env[i+1:]...)
+				}
+			}
+			env = append(env, e)
+		}
+	}
 	rr := runProcess(sctx, execCmd{
 		exe:       exe,
 		argv:      argv,
-		env:       statusEnv(codexHome),
+		env:       env,
 		maxPrompt: 1 << 20,
 		maxStdout: 1 << 16,
 		maxStderr: 1 << 16,

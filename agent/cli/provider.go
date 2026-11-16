@@ -342,11 +342,12 @@ func (p *Codex) attemptWithRetries(
 		}
 		argv := append(append([]string{}, p.lead...), codexExecArgs(resumeMode, threadID, p.opts.Model, effort, dir)...)
 		tp := newTurnParse()
+		turnEnv := ensureWritableRuntime(dir, p.env)
 		ec := execCmd{
 			exe:       p.exe,
 			argv:      argv,
 			dir:       dir,
-			env:       p.env,
+			env:       turnEnv,
 			prompt:    prompt,
 			maxPrompt: p.opts.maxPromptBytes(),
 			maxStdout: p.opts.maxStdoutBytes(),

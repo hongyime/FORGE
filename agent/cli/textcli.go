@@ -162,11 +162,12 @@ func (p *Text) attempt(ctx context.Context, dir, prompt string) (string, error) 
 			}
 		}
 		var b strings.Builder
+		turnEnv := ensureWritableRuntime(dir, p.env)
 		ec := execCmd{
 			exe:       p.exe,
 			argv:      argv,
 			dir:       dir,
-			env:       p.env,
+			env:       turnEnv,
 			prompt:    stdinPrompt,
 			maxPrompt: p.opts.maxPromptBytes(),
 			maxStdout: p.opts.maxStdoutBytes(),
