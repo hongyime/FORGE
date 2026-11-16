@@ -182,6 +182,9 @@ RUN set -eux; \
     done; \
     test -d /opt/nuclei-templates; \
     find /opt/nuclei-templates -name '*.yaml' | head -n 1 | grep -q .
+# Non-root container user (uid 1000) needs writable HOME cache and configuration directories.
+RUN mkdir -p /home/bryan/.cache /home/bryan/.config /home/bryan/.local/share /home/bryan/.local/bin \
+    && chown -R 1000:1000 /home/bryan
 # Persistence point for data/ (SQLite + jwt.key)
 VOLUME ["/app/data"]
 EXPOSE 8787 8788
