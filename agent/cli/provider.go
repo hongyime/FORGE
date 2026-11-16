@@ -100,6 +100,8 @@ type Options struct {
 	ThinkingType string
 	// ExePath optionally overrides PATH resolution of the codex executable.
 	ExePath string
+	// Proxy optionally configures HTTP/HTTPS proxy for child processes.
+	Proxy string
 	// CodexHome optionally sets CODEX_HOME for the child; this is the only
 	// legacy test-only override. Runtime profiles use CredentialSourceEnv,
 	// resolved from a deployment manifest, rather than storing a home path.

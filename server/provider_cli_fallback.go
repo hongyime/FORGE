@@ -76,11 +76,11 @@ func (s *Server) EnrollReadyCLIFallbacks() {
 			CredentialSource:            "cli_login",
 			CredentialSourceRef:         sourceRef,
 			CredentialAccountHint:       d.AccountHint,
-			CredentialVerificationState: "ready",
+			CredentialVerificationState: "unverified",
 		}); err != nil {
 			continue // a racing manual enroll (unique fingerprint) is fine
 		}
-		log.Printf("[llm] auto-enrolled ready CLI fallback %s", d.Name)
+		log.Printf("[llm] auto-enrolled ready CLI fallback %s (unverified)", d.Name)
 		changed = true
 	}
 	active, _ := pg.ActiveProfile()

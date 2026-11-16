@@ -378,3 +378,27 @@ func TestCliProbeTimeoutEnvOverride(t *testing.T) {
 		})
 	}
 }
+
+func TestMaskAccountHint(t *testing.T) {
+	cases := []struct {
+		input string
+		want  string
+	}{
+		{"bryanseah234", "br…34"},
+		{"github.com:bryanseah234", "github.com:br…34"},
+		{"shotsbyseah234@gmail.com", "sh…34@gmail.com"},
+		{"ChatGPT", "ChatGPT"},
+		{"Google / Antigravity", "Google / Antigravity"},
+		{"AWS / Kiro", "AWS / Kiro"},
+		{"", ""},
+		{"a", "a…"},
+		{"ab", "a…"},
+		{"abcde", "a…e"},
+	}
+	for _, tc := range cases {
+		got := maskAccountHint(tc.input)
+		if got != tc.want {
+			t.Errorf("maskAccountHint(%q) = %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}

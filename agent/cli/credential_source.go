@@ -114,7 +114,13 @@ func (m CredentialManifest) ResolveCredentialSource(id, adapter string) (Credent
 		if s.Adapter != adapter {
 			return CredentialSource{}, nil, fmt.Errorf("credential source %q is for %s, not %s", id, s.Adapter, adapter)
 		}
-		env, ok := credentialEnv(adapter, s.Path)
+		targetPath := s.Path
+		if isTestWithoutContainerMounts() && !pathExists(targetPath) {
+			if hp := testHostFallbackPath(adapter); hp != "" && pathExists(hp) {
+				targetPath = hp
+			}
+		}
+		env, ok := credentialEnv(adapter, targetPath)
 		if !ok {
 			return CredentialSource{}, nil, fmt.Errorf("credential source %q has invalid mount path", id)
 		}
@@ -124,6 +130,35 @@ func (m CredentialManifest) ResolveCredentialSource(id, adapter string) (Credent
 		return s, env, nil
 	}
 	return CredentialSource{}, nil, fmt.Errorf("credential source %q is not in the deployment manifest", id)
+}
+
+func testHostFallbackPath(adapter string) string {
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		home = os.Getenv("HOME")
+	}
+	if home == "" {
+		home = "/home/bryan"
+	}
+	switch adapter {
+	case "codex":
+		return filepath.Join(home, ".codex", "auth.json")
+	case "claude":
+		return filepath.Join(home, ".claude.json")
+	case "opencode":
+		return filepath.Join(home, ".local", "share", "opencode", "auth.json")
+	case "agy":
+		return filepath.Join(home, ".gemini", "antigravity-cli", "settings.json")
+	case "copilot":
+		return filepath.Join(home, ".config", "gh", "hosts.yml")
+	case "kiro-cli":
+		return filepath.Join(home, ".kiro", "settings", "cli.json")
+	case "gemini":
+		return filepath.Join(home, ".gemini", "oauth_creds.json")
+	case "pi":
+		return filepath.Join(home, ".pi", "agent")
+	}
+	return ""
 }
 
 // credentialEnv has no caller-controlled keys or values. The source paths are

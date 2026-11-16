@@ -2052,27 +2052,12 @@ func (s *Server) pgCLICredentialAction(w http.ResponseWriter, r *http.Request) {
 		// state and the operator command; use verify for a bounded real turn.
 		writeJSON(w, 200, map[string]any{"state": p.CredentialVerificationState, "verified_at": p.CredentialVerifiedAt, "login_command": cliLoginInstruction(p.CLIAdapter)})
 	case "verify":
-		cfg := s.profileConfig(p)
-		ctx, cancel := context.WithTimeout(r.Context(), agent.CLIConnectionTimeout(cfg)+5*time.Second)
-		defer cancel()
-		latency, _, verifyErr := agent.TestConnection(ctx, cfg)
-		if err := pg.InsertCLIAttempt(cliVerificationAttempt(p, latency, verifyErr)); err != nil {
+		if err := s.VerifyProfile(r.Context(), id); err != nil {
+			if strings.Contains(err.Error(), "CLI verification failed") {
+				writeErr(w, 400, "CLI verification failed")
+				return
+			}
 			writeErr(w, 500, err.Error())
-			return
-		}
-		if verifyErr == nil {
-			err = pg.UpdateLLMCredentialVerification(id, "ready", "")
-		} else {
-			state, class := verificationFailureMetadata(verifyErr.Error())
-			err = pg.UpdateLLMCredentialVerification(id, state, class)
-		}
-		if err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
-		s.invalidateProfileAgents()
-		if verifyErr != nil {
-			writeErr(w, 400, "CLI verification failed")
 			return
 		}
 		writeJSON(w, 200, map[string]any{"state": "ready"})

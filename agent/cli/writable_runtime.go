@@ -33,6 +33,10 @@ func ensureWritableRuntime(turnDir string, env []string) []string {
 			if strings.TrimSpace(srcDir) == "" {
 				continue
 			}
+			st, err := os.Stat(srcDir)
+			if err != nil || !st.IsDir() {
+				continue // directory does not exist; cannot mirror it
+			}
 			if isDirWritable(srcDir) {
 				continue
 			}

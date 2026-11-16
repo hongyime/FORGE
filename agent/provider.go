@@ -115,6 +115,7 @@ func (c Config) cliOptions() (cli.Options, error) {
 		SpawnInterval:   c.Retry.ConnectInterval,
 		TurnTimeout:     120 * time.Second,
 		Threads:         c.Threads,
+		Proxy:           c.Proxy,
 	}
 	if c.ProfileID == 0 && strings.TrimSpace(c.CredentialSourceRef) == "" {
 		return opts, nil // direct package users/tests have no persisted profile.

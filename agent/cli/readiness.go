@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,7 +73,52 @@ type statusOutcome struct {
 	definitive  bool
 	loggedIn    bool
 	accountHint string
+	quotaStatus string
 	note        string
+}
+
+// maskIdentifier masks an account username or identifier, e.g. "bryanseah234" -> "br…34".
+func maskIdentifier(id string) string {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ""
+	}
+	r := []rune(id)
+	if len(r) <= 3 {
+		return string(r[:1]) + "…"
+	}
+	if len(r) <= 5 {
+		return string(r[:1]) + "…" + string(r[len(r)-1:])
+	}
+	return string(r[:2]) + "…" + string(r[len(r)-2:])
+}
+
+// maskAccountHint sanitizes personal usernames or emails in an account hint while preserving provider labels.
+func maskAccountHint(hint string) string {
+	hint = strings.TrimSpace(hint)
+	if hint == "" {
+		return ""
+	}
+	switch hint {
+	case "ChatGPT", "Claude Pro", "claude-user", "Google / Antigravity", "AWS / Kiro", "opencode-auth", "OpenAI oauth":
+		return hint
+	}
+	// Email address: user@domain
+	if at := strings.Index(hint, "@"); at > 0 {
+		user := hint[:at]
+		domain := hint[at:]
+		return maskIdentifier(user) + domain
+	}
+	// Prefix with separator: prefix:identifier
+	if colon := strings.Index(hint, ":"); colon > 0 {
+		prefix := hint[:colon+1]
+		rest := hint[colon+1:]
+		return prefix + maskIdentifier(rest)
+	}
+	if strings.Contains(hint, " ") {
+		return hint
+	}
+	return maskIdentifier(hint)
 }
 
 func discoveryHome(seam discoverySeam) (string, bool) {
@@ -129,9 +175,15 @@ func remediationFor(name string) string {
 func checkStatus(ctx context.Context, name, exe string, lead []string, seam discoverySeam) statusOutcome {
 	var credEnv []string
 	if m, err := LoadCredentialManifest(""); err == nil {
-		if src, ok := m.SourceForAdapter(name); ok && pathExists(src.Path) {
-			if env, ok := credentialEnv(name, src.Path); ok {
+		if src, ok := m.SourceForAdapter(name); ok {
+			if pathExists(src.Path) {
+				_, env, err := m.ResolveCredentialSource(src.ID, name)
+				if err != nil {
+					return statusOutcome{definitive: true, note: fmt.Sprintf("credential source check failed: %v", err)}
+				}
 				credEnv = env
+			} else if pathExists("/run/forge-cli") {
+				return statusOutcome{definitive: true, note: fmt.Sprintf("credential source %s is not mounted at %s", src.ID, src.Path)}
 			}
 		}
 	}
@@ -171,9 +223,14 @@ func codexStatus(ctx context.Context, exe string, lead []string, codexHome strin
 	case ok && strings.Contains(low, "logged in"):
 		hint := "ChatGPT"
 		if m := regexp.MustCompile(`(?i)logged in (?:using|as)\s+([^\r\n]+)`).FindStringSubmatch(out); m != nil {
-			hint = strings.TrimSpace(m[1])
+			raw := strings.TrimSpace(m[1])
+			if strings.EqualFold(raw, "chatgpt") {
+				hint = "ChatGPT"
+			} else {
+				hint = maskAccountHint(raw)
+			}
 		}
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint, quotaStatus: "unproven", note: "login verified; quota unproven"}
 	case !ok:
 		return statusOutcome{definitive: true, note: "codex reports it is not logged in"}
 	case strings.Contains(low, "not logged in"):
@@ -190,13 +247,13 @@ func claudeStatus(ctx context.Context, exe string, lead []string, codexHome stri
 	low := strings.ToLower(out)
 	switch {
 	case reClaudeLoggedInTrue.MatchString(out):
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: "claude-user"}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "claude-user", quotaStatus: "unproven", note: "login verified; quota unproven"}
 	case reClaudeLoggedInFalse.MatchString(out):
 		return statusOutcome{definitive: true, note: "claude reports it is not logged in"}
 	case !ok && containsAny(low, "unknown command", "unexpected argument", "unrecognized", "usage:"):
 		return statusOutcome{note: "claude auth status is unavailable on this version"}
 	case ok && strings.Contains(low, "logged in"):
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: "claude-user"}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "claude-user", quotaStatus: "unproven", note: "login verified; quota unproven"}
 	}
 	return statusOutcome{note: "claude auth status gave no definitive answer"}
 }
@@ -217,9 +274,9 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 		if strings.Contains(low, "openai oauth") {
 			hint = "OpenAI oauth"
 		} else if m := regexp.MustCompile(`(?m)^\s*[●*]\s+([^\r\n]+)`).FindStringSubmatch(out); m != nil {
-			hint = strings.TrimSpace(m[1])
+			hint = maskAccountHint(strings.TrimSpace(m[1]))
 		}
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint, quotaStatus: "unproven", note: "login verified; quota unproven"}
 	}
 	return statusOutcome{note: "opencode auth list gave no definitive answer"}
 }
@@ -230,7 +287,7 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 func agyStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
 	if sock := os.Getenv(AgyBrokerSocketEnv); strings.TrimSpace(sock) != "" {
 		if pathExists(sock) {
-			return statusOutcome{definitive: true, loggedIn: true, accountHint: "Google / Antigravity (broker)"}
+			return statusOutcome{definitive: true, loggedIn: true, accountHint: "Google / Antigravity (broker)", quotaStatus: "unproven", note: "broker socket verified; quota unproven"}
 		}
 	}
 	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "models"), codexHome, extraEnv...)
@@ -240,7 +297,7 @@ func agyStatus(ctx context.Context, exe string, lead []string, codexHome string,
 	low := strings.ToLower(out)
 	switch {
 	case ok && reAgyModelRow.MatchString(out):
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: "Google / Antigravity"}
+		return statusOutcome{definitive: true, loggedIn: true, accountHint: "Google / Antigravity", quotaStatus: "unproven", note: "catalog verified; quota unproven"}
 	case !ok:
 		return statusOutcome{definitive: true, note: "agy reports it is not logged in"}
 	case containsAny(low, "not logged in", "no models", "unauthenticated", "unauthorized", "authentication required"):
@@ -257,25 +314,39 @@ func ghStatus(ctx context.Context, gh, codexHome string, extraEnv ...string) sta
 	if ok {
 		hint := "copilot"
 		if m := regexp.MustCompile(`(?i)account\s+([A-Za-z0-9_-]+)`).FindStringSubmatch(out); m != nil {
-			hint = "github.com:" + m[1]
+			hint = "github.com:" + maskIdentifier(m[1])
 		}
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint}
+		return statusOutcome{
+			definitive:  true,
+			loggedIn:    true,
+			accountHint: hint,
+			quotaStatus: "unproven",
+			note:        "login verified; quota unproven",
+		}
 	}
 	return statusOutcome{definitive: true, note: "gh reports it is not logged in"}
 }
 
 func kiroStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
-	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "chat", "--list-models"), codexHome, extraEnv...)
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "whoami"), codexHome, extraEnv...)
 	if timedOut {
-		return statusOutcome{note: "kiro-cli chat probe timed out; not verified"}
+		return statusOutcome{note: "kiro-cli whoami probe timed out; not verified"}
 	}
 	low := strings.ToLower(out)
 	switch {
-	case ok && strings.Contains(low, "available models"):
-		return statusOutcome{definitive: true, loggedIn: true, accountHint: "AWS / Kiro"}
-	case !ok:
-		return statusOutcome{definitive: true, note: "kiro-cli reports it is not logged in"}
-	case containsAny(low, "not logged in", "login required", "unauthenticated", "unauthorized"):
+	case ok && (strings.Contains(low, "logged in with") || strings.Contains(low, "email:")):
+		hint := "AWS / Kiro"
+		if m := regexp.MustCompile(`(?i)email:\s*([^\r\n]+)`).FindStringSubmatch(out); m != nil {
+			hint = maskAccountHint(strings.TrimSpace(m[1]))
+		}
+		return statusOutcome{
+			definitive:  true,
+			loggedIn:    true,
+			accountHint: hint,
+			quotaStatus: "unproven",
+			note:        "login verified; quota unproven",
+		}
+	case !ok || strings.Contains(low, "not logged in"):
 		return statusOutcome{definitive: true, note: "kiro-cli reports it is not logged in"}
 	}
 	return statusOutcome{note: "kiro-cli gave no definitive answer"}

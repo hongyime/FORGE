@@ -122,16 +122,10 @@ func (s *Server) AutoProvisionProviders() {
 		CredentialSource:            "cli_login",
 		CredentialSourceRef:         sourceRef,
 		CredentialAccountHint:       d.AccountHint,
-		CredentialVerificationState: "ready",
+		CredentialVerificationState: "unverified",
 	})
 	if err != nil {
 		return
 	}
-	if err := pg.SetActiveProfile(id); err != nil {
-		return
-	}
-	s.invalidateProfileAgents()
-	s.reapplyActiveProfile()
-	go s.reconcileConcurrency()
-	log.Printf("[llm] auto-provisioned CLI provider %s (profile id %d, source %s)", d.Name, id, sourceRef)
+	log.Printf("[llm] auto-enrolled discovered CLI provider %s (profile id %d, source %s, unverified)", d.Name, id, sourceRef)
 }

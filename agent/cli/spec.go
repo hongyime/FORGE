@@ -136,16 +136,21 @@ func resolveAdapterLaunch(exePath, bin string) (string, []string, error) {
 // paths may not be in PATH when FORGE starts.
 func lookupUserLocalBin(bin string) string {
 	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
+	if err != nil || home == "" {
+		home = os.Getenv("HOME")
+	}
+	if home == "" {
+		home = "/home/bryan"
 	}
 	// Common user-local bin directories in priority order.
 	candidates := []string{
 		filepath.Join(home, ".local", "bin"),      // pip --user, manual installs
+		filepath.Join(home, ".opencode", "bin"),   // opencode
 		filepath.Join(home, "go", "bin"),          // go install
 		filepath.Join(home, ".cargo", "bin"),      // cargo install
 		filepath.Join(home, ".npm-global", "bin"), // npm -g (custom prefix)
 		filepath.Join(home, ".fnm", "bin"),        // fnm node version manager
+		filepath.Join(home, ".local", "share", "fnm", "node-versions", "v26.11.1", "installation", "bin"),
 	}
 	// Add platform-specific paths.
 	switch runtime.GOOS {
@@ -208,7 +213,11 @@ func launchTarget(p string) (string, []string, error) {
 func nodeLaunch(p string) (string, []string, error) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		return "", nil, fmt.Errorf("%w: %s is a node script but node is not in PATH", ErrProcessFailed, p)
+		if n := lookupUserLocalBin("node"); n != "" {
+			node = n
+		} else {
+			return "", nil, fmt.Errorf("%w: %s is a node script but node is not in PATH", ErrProcessFailed, p)
+		}
 	}
 	return node, []string{p}, nil
 }

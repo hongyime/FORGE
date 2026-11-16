@@ -100,6 +100,9 @@ var childEnvAllow = map[string]bool{
 	"LC_ALL": true, "LC_CTYPE": true, "TZ": true, "USERNAME": true,
 	"NO_COLOR":        true,
 	"XDG_CONFIG_HOME": true, "XDG_CACHE_HOME": true, "XDG_DATA_HOME": true,
+	"HTTP_PROXY": true, "HTTPS_PROXY": true, "ALL_PROXY": true, "NO_PROXY": true,
+	"http_proxy": true, "https_proxy": true, "all_proxy": true, "no_proxy": true,
+	"SSL_CERT_FILE": true, "SSL_CERT_DIR": true,
 }
 
 // buildChildEnv assembles the child environment plus fixed, adapter-owned
@@ -111,6 +114,9 @@ func buildChildEnv(o Options) []string {
 		if childEnvAllow[k] {
 			out = append(out, kv)
 		}
+	}
+	if proxy := strings.TrimSpace(o.Proxy); proxy != "" {
+		out = append(out, "HTTP_PROXY="+proxy, "HTTPS_PROXY="+proxy)
 	}
 	if home := strings.TrimSpace(o.CodexHome); home != "" {
 		out = append(out, "CODEX_HOME="+home)

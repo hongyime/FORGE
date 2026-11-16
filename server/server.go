@@ -666,6 +666,41 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	return cfg, true
 }
 
+// VerifyProfile executes the explicit "Verify account" action for a CLI profile:
+// it performs one tightly bounded, read-only model turn using the mounted credential
+// source, records the audited CLI attempt, and updates the credential verification state.
+func (s *Server) VerifyProfile(ctx context.Context, id int64) error {
+	if s == nil || s.m == nil || s.m.PG() == nil {
+		return errors.New("database unavailable")
+	}
+	pg := s.m.PG()
+	p, err := pg.ProfileByID(id)
+	if err != nil || p == nil || p.Kind != "cli" {
+		return errors.New("CLI profile not found")
+	}
+	cfg := s.profileConfig(p)
+	tctx, cancel := context.WithTimeout(ctx, agent.CLIConnectionTimeout(cfg)+5*time.Second)
+	defer cancel()
+	latency, _, verifyErr := agent.TestConnection(tctx, cfg)
+	if err := pg.InsertCLIAttempt(cliVerificationAttempt(p, latency, verifyErr)); err != nil {
+		return fmt.Errorf("record CLI attempt: %w", err)
+	}
+	if verifyErr == nil {
+		err = pg.UpdateLLMCredentialVerification(id, "ready", "")
+	} else {
+		state, class := verificationFailureMetadata(verifyErr.Error())
+		err = pg.UpdateLLMCredentialVerification(id, state, class)
+	}
+	if err != nil {
+		return fmt.Errorf("update credential verification: %w", err)
+	}
+	s.invalidateProfileAgents()
+	if verifyErr != nil {
+		return fmt.Errorf("CLI verification failed: %w", verifyErr)
+	}
+	return nil
+}
+
 // saveLLMConfig persists the LLM config as the active "default" profile in PG.
 func (s *Server) saveLLMConfig(cfg agent.Config) error {
 	// cfg.Provider() already returns one of the three valid format strings

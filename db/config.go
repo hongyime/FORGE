@@ -372,7 +372,6 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 		p.CredentialLastError = ""
 		return nil
 	}
-	p.CredentialAccountHint = ""
 	p.CredentialVerificationState = "unverified"
 	if p.Kind == "cli" && (p.CredentialSourceRef == "" || p.CredentialSourceRef == "unbound") {
 		p.CredentialVerificationState = "unbound"

@@ -33,6 +33,7 @@ type Discovery struct {
 	Version             string `json:"version"`
 	Remediation         string `json:"remediation,omitempty"`
 	ProbeNote           string `json:"probe_note,omitempty"`
+	QuotaStatus         string `json:"quota_status,omitempty"`
 	Hint                string `json:"hint"`
 	CredentialSourceRef string `json:"credential_source_ref,omitempty"`
 	AccountHint         string `json:"account_hint,omitempty"`
@@ -228,6 +229,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 
 	st := checkStatus(ctx, name, exe, lead, seam)
 	d.ProbeNote = st.note
+	d.QuotaStatus = st.quotaStatus
 	if st.accountHint != "" {
 		d.AccountHint = st.accountHint
 	}

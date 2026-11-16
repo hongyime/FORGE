@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"testing"
+
+	"forge/db"
 )
 
 func TestAutoProvisionStatusReason(t *testing.T) {
@@ -55,6 +57,11 @@ func TestAutoProvisionDiscoversWorkingCLI(t *testing.T) {
 		t.Skip("postgres unavailable — skipping auto provision test")
 	}
 	defer m.Close()
+	cleanup := func() {
+		_, _ = m.pg.Exec("DELETE FROM llm_profiles")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
 	td := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -62,37 +69,79 @@ func TestAutoProvisionDiscoversWorkingCLI(t *testing.T) {
 	s := New(ctx, m, td, td, td, "")
 	s.AutoProvisionProviders()
 
+	// Finding 1: Startup auto-provision MUST NOT activate a profile without explicit Verify gate.
 	active, err := m.pg.ActiveProfile()
 	if err != nil {
 		t.Fatalf("ActiveProfile failed: %v", err)
 	}
-	if active == nil {
+	if active != nil {
+		t.Fatalf("expected active profile to be nil before explicit verification, got %s (%d)", active.Name, active.ID)
+	}
+
+	profiles, err := m.pg.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+	if len(profiles) == 0 {
 		t.Log("no local working CLI discovered on host; auto-provision remained idle")
 		return
 	}
-	defer func() {
-		_ = m.pg.DeleteProfile(active.ID)
-	}()
 
-	if active.Kind != "cli" {
-		t.Fatalf("expected auto-provisioned profile kind=cli, got %s", active.Kind)
+	var target *db.LLMProfile
+	for _, p := range profiles {
+		if p.Kind == "cli" {
+			target = p
+			break
+		}
 	}
-	if active.CredentialVerificationState != "ready" {
-		t.Fatalf("expected verification state ready, got %s", active.CredentialVerificationState)
+	if target == nil {
+		t.Fatal("no CLI profile enrolled")
 	}
-	if active.CredentialVerifiedAt == nil {
-		t.Fatal("expected credential_verified_at to be set")
+
+	// Verify profile was enrolled as unverified
+	if target.CredentialVerificationState != "unverified" {
+		t.Fatalf("expected verification state unverified, got %s", target.CredentialVerificationState)
 	}
-	if active.CredentialSourceRef == "" || active.CredentialSourceRef == "unbound" {
-		t.Fatalf("expected bound credential_source_ref, got %s", active.CredentialSourceRef)
+	if target.CredentialVerifiedAt != nil {
+		t.Fatal("expected credential_verified_at to be nil before verify")
 	}
+	if target.CredentialSourceRef == "" || target.CredentialSourceRef == "unbound" {
+		t.Fatalf("expected bound credential_source_ref, got %s", target.CredentialSourceRef)
+	}
+
+	// Engine must remain idle
+	if _, ok := s.loadLLMConfig(); ok {
+		t.Fatal("expected loadLLMConfig to fail before explicit verify gate")
+	}
+
+	// Explicit Verify gate (bounded model turn)
+	if err := s.VerifyProfile(ctx, target.ID); err != nil {
+		t.Fatalf("explicit VerifyProfile failed: %v", err)
+	}
+
+	verified, err := m.pg.ProfileByID(target.ID)
+	if err != nil || verified == nil {
+		t.Fatalf("failed to reload profile: %v", err)
+	}
+	if verified.CredentialVerificationState != "ready" {
+		t.Fatalf("expected verification state ready after verify, got %s", verified.CredentialVerificationState)
+	}
+	if verified.CredentialVerifiedAt == nil {
+		t.Fatal("expected credential_verified_at to be set after verify")
+	}
+
+	// Now activate the verified profile
+	if err := m.pg.SetActiveProfile(verified.ID); err != nil {
+		t.Fatalf("SetActiveProfile failed: %v", err)
+	}
+	s.reapplyActiveProfile()
 
 	cfg, ok := s.loadLLMConfig()
 	if !ok {
-		t.Fatal("expected loadLLMConfig to succeed with auto-provisioned active profile")
+		t.Fatal("expected loadLLMConfig to succeed with verified active profile")
 	}
-	if cfg.CLIAdapter != active.CLIAdapter {
-		t.Fatalf("loaded config adapter mismatch: %s != %s", cfg.CLIAdapter, active.CLIAdapter)
+	if cfg.CLIAdapter != verified.CLIAdapter {
+		t.Fatalf("loaded config adapter mismatch: %s != %s", cfg.CLIAdapter, verified.CLIAdapter)
 	}
 }
 
@@ -105,6 +154,11 @@ func TestEnrollReadyCLIFallbacksAllWorkingCLIs(t *testing.T) {
 		t.Skip("postgres unavailable — skipping fallback enroll test")
 	}
 	defer m.Close()
+	cleanup := func() {
+		_, _ = m.pg.Exec("DELETE FROM llm_profiles")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
 	td := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -120,19 +174,14 @@ func TestEnrollReadyCLIFallbacksAllWorkingCLIs(t *testing.T) {
 		t.Log("no local working CLIs discovered on host; 0 profiles enrolled")
 		return
 	}
-	t.Cleanup(func() {
-		for _, p := range profiles {
-			_ = m.pg.DeleteProfile(p.ID)
-		}
-	})
 
 	hasDefault := false
 	for _, p := range profiles {
 		if p.Kind != "cli" {
 			continue
 		}
-		if p.CredentialVerificationState != "ready" {
-			t.Errorf("profile %s (%s) verification state = %s, want ready", p.Name, p.CLIAdapter, p.CredentialVerificationState)
+		if p.CredentialVerificationState != "unverified" {
+			t.Errorf("profile %s (%s) verification state = %s, want unverified", p.Name, p.CLIAdapter, p.CredentialVerificationState)
 		}
 		if p.CredentialSourceRef == "" || p.CredentialSourceRef == "unbound" {
 			t.Errorf("profile %s (%s) credential_source_ref = %s, want bound source", p.Name, p.CLIAdapter, p.CredentialSourceRef)
@@ -146,13 +195,11 @@ func TestEnrollReadyCLIFallbacksAllWorkingCLIs(t *testing.T) {
 		t.Logf("Enrolled CLI profile: id=%d name=%s adapter=%s source_ref=%s hint=%s is_default=%v",
 			p.ID, p.Name, p.CLIAdapter, p.CredentialSourceRef, p.CredentialAccountHint, p.IsDefault)
 	}
-	if !hasDefault {
-		t.Error("expected at least one enrolled profile to be activated as default")
+	if hasDefault {
+		t.Error("expected fallback enroll to not activate default profile before explicit verify")
 	}
 
-	cfg, ok := s.loadLLMConfig()
-	if !ok {
-		t.Fatal("expected loadLLMConfig to succeed after EnrollReadyCLIFallbacks")
+	if _, ok := s.loadLLMConfig(); ok {
+		t.Fatal("expected loadLLMConfig to fail: engine must stay idle without verified profile")
 	}
-	t.Logf("Engine loaded LLM config: provider=%s model=%s adapter=%s", cfg.Provider(), cfg.Model, cfg.CLIAdapter)
 }
