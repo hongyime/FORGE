@@ -69,7 +69,7 @@ RUN npm install -g --ignore-scripts \
     && rev="$(ls -d /opt/ms-playwright/chromium-* 2>/dev/null | head -n 1)" \
     && if [ -n "$rev" ] && [ ! -d /opt/ms-playwright/chromium-1247 ]; then ln -s "$rev" /opt/ms-playwright/chromium-1247; fi \
     && mkdir -p /opt/google/chrome \
-    && if [ -n "$rev" ]; then ln -sf "$rev/chrome-linux64/chrome" /opt/google/chrome/chrome; fi \
+    && if [ -n "$rev" ]; then printf '#!/bin/sh\nexec "%s/chrome-linux64/chrome" --no-sandbox "$@"\n' "$rev" > /opt/google/chrome/chrome && chmod 755 /opt/google/chrome/chrome; fi \
     && chmod -R 755 /opt/ms-playwright \
     && rm -rf /var/lib/apt/lists/*
 # Static Go tools from the builder stage.
