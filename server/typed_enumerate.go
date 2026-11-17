@@ -486,13 +486,26 @@ func typedReconOpenPorts(facts []*db.Node, assets []*db.Asset) []typedOpenPort {
 		}
 	}
 	for _, a := range assets {
-		if a == nil || !strings.EqualFold(strings.TrimSpace(a.Type), "ip") {
+		if a == nil {
 			continue
 		}
-		for _, row := range a.OpenPorts {
-			if p, ok := typedOpenPortFromMap(row); ok {
-				ports = append(ports, p)
+		if strings.EqualFold(strings.TrimSpace(a.Type), "ip") {
+			for _, row := range a.OpenPorts {
+				if p, ok := typedOpenPortFromMap(row); ok {
+					ports = append(ports, p)
+				}
 			}
+		}
+		if strings.EqualFold(strings.TrimSpace(a.Type), "service") && a.Port != nil && *a.Port > 0 && *a.Port <= 65535 {
+			serviceName := a.ServiceName
+			if serviceName == "" {
+				serviceName = a.ServiceType
+			}
+			ports = append(ports, typedOpenPort{
+				Port:     *a.Port,
+				Protocol: "tcp",
+				Service:  serviceName,
+			})
 		}
 	}
 	return normalizeTypedOpenPorts(ports)

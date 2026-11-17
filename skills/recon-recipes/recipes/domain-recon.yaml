@@ -4,7 +4,7 @@ match:
   asset_type: [root_domain, subdomain]
   prior_state:
     - target-authorization-confirmed
-notes: "Deterministic recon for {domain}: bounded DNS A/AAAA/MX/NS/TXT plus the passive crt.sh, Wayback and urlscan connectors. No LLM; a keyed connector without a key reports not_configured and the remaining steps still run."
+notes: "Deterministic recon for {domain}: bounded DNS A/AAAA/MX/NS/TXT, passive crt.sh, Wayback and urlscan connectors, plus a bounded top-ports port scan. No LLM; a keyed connector without a key reports not_configured and the remaining steps still run."
 steps:
   - tool: bash
     params:
@@ -39,3 +39,11 @@ steps:
     timeout_seconds: 60
     continue_on_error: true
     transport: local
+  - tool: bash
+    params:
+      command: >-
+        nmap -sT -Pn --top-ports 100 -T4 --max-retries 1 --host-timeout 60s --open '{domain}'
+    needs_llm: false
+    timeout_seconds: 90
+    continue_on_error: true
+    transport: proxy

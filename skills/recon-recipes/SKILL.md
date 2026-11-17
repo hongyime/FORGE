@@ -21,7 +21,7 @@ end.
 | `bucket-exposure-probe` | `cloud_enum` if installed, then fixed S3/GCS HTTPS probe | N2 | bounded names, no redirects |
 | `code-leak-search` | GitHub code search | N0 | needs `FORGE_GITHUB_TOKEN`, skips cleanly when unset |
 | `ip-recon` | `ptr_correlate` PTR + forward-confirmed A/AAAA | N0 | typed `ip` goal; DNS only, no HTTP |
-| `domain-recon` | bounded `dig` A/AAAA/MX/NS/TXT, then crt.sh/Wayback/urlscan | N0 | typed `domain` goal; LLM-free |
+| `domain-recon` | bounded `dig` A/AAAA/MX/NS/TXT, crt.sh/Wayback/urlscan, bounded `nmap` top-ports | N1 | typed `domain` goal; LLM-free |
 
 ## Typed-goal recon
 

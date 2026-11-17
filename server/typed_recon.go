@@ -43,6 +43,7 @@ type typedReconOutcome struct {
 	status string
 	values []string
 	dns    map[string][]string
+	ports  []typedOpenPort
 }
 
 func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]string, error) {
@@ -171,6 +172,7 @@ func classifyTypedReconStep(step recipes.StepRecord) typedReconOutcome {
 	}
 	if strings.EqualFold(step.Tool, "bash") {
 		out.dns = parseDNSEnumOutput(step.Output)
+		out.ports = typedParseNmapOpenPorts(step.Output)
 	}
 	return out
 }
@@ -262,6 +264,9 @@ func (s *Server) recordTypedReconFact(t *Task, rec recipes.Recipe, step recipes.
 	if len(out.dns) > 0 {
 		payload["dns"] = out.dns
 	}
+	if len(out.ports) > 0 {
+		payload["open_ports"] = out.ports
+	}
 	if step.Output != "" {
 		payload["output"] = boundRecipeText(redactRecipeOutput(step.Output), 2000)
 	}
@@ -330,6 +335,63 @@ func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipe
 				s.recordTypedReconAnchor(t, id)
 			}
 		}
+		if len(out.ports) > 0 {
+			ip := typedParseNmapReportIP(step.Output)
+			if ip == "" && net.ParseIP(host) != nil {
+				ip = host
+			}
+			if ip == "" {
+				if assets, aerr := s.engine.taskAssets(taskID); aerr == nil {
+					for _, a := range assets {
+						if a != nil && strings.EqualFold(strings.TrimSpace(a.Type), "ip") && a.IP != "" {
+							ip = a.IP
+							break
+						}
+					}
+				}
+			}
+			if ip != "" {
+				portServices := make([]db.PortService, 0, len(out.ports))
+				for _, p := range out.ports {
+					name := strings.ToLower(strings.TrimSpace(p.Service))
+					if name == "" {
+						name = "unknown"
+					}
+					portServices = append(portServices, db.PortService{
+						Port:    p.Port,
+						Service: name,
+					})
+				}
+				id, err := as.UpsertIP(db.UpsertIPReq{
+					IP:           ip,
+					BoundDomains: []string{host},
+					OpenPorts:    portServices,
+					TaskID:       taskID,
+				})
+				record(err)
+				if err == nil && id > 0 {
+					s.recordTypedReconAnchor(t, id)
+				}
+			}
+			for _, p := range out.ports {
+				name := strings.ToLower(strings.TrimSpace(p.Service))
+				if name == "" {
+					name = "unknown"
+				}
+				req := db.UpsertOtherServiceReq{
+					Domain:      host,
+					IP:          ip,
+					Port:        p.Port,
+					ServiceName: name,
+					TaskID:      taskID,
+				}
+				id, err := as.UpsertOtherService(req)
+				record(err)
+				if err == nil && id > 0 {
+					s.recordTypedReconAnchor(t, id)
+				}
+			}
+		}
 	case connectorToolPrefix + "crtsh":
 		for _, raw := range out.values {
 			host, ok := typedReconHost(raw)
@@ -377,6 +439,32 @@ func typedReconHost(raw string) (string, bool) {
 		return "", false
 	}
 	return host, true
+}
+
+// typedParseNmapReportIP extracts the target IP address from standard nmap
+// output lines such as "Nmap scan report for example.com (93.184.215.14)" or
+// "Nmap scan report for 127.0.0.1".
+func typedParseNmapReportIP(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "Nmap scan report for ") {
+			continue
+		}
+		target := strings.TrimPrefix(line, "Nmap scan report for ")
+		if idx := strings.Index(target, "("); idx >= 0 {
+			if end := strings.Index(target[idx:], ")"); end >= 0 {
+				candidate := strings.TrimSpace(target[idx+1 : idx+end])
+				if net.ParseIP(candidate) != nil {
+					return candidate
+				}
+			}
+		}
+		candidate := strings.TrimSpace(target)
+		if net.ParseIP(candidate) != nil {
+			return candidate
+		}
+	}
+	return ""
 }
 
 func isHTTPURL(raw string) bool {
