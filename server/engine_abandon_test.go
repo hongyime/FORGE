@@ -66,6 +66,12 @@ func TestEngineSettlement_AllGoalsAbandoned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := task.Store.Link(factID, db.RelProves, goal1); err != nil {
+		t.Fatal(err)
+	}
+	if err := task.Store.Link(factID, db.RelProves, goal2); err != nil {
+		t.Fatal(err)
+	}
 
 	e := NewEngine(m)
 	e.debounce = 5 * time.Millisecond
@@ -130,6 +136,12 @@ func TestEngineSettlement_MixedMetAndAbandoned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := task.Store.Link(factID, db.RelProves, goal1); err != nil {
+		t.Fatal(err)
+	}
+	if err := task.Store.Link(factID, db.RelProves, goal2); err != nil {
+		t.Fatal(err)
+	}
 
 	e := NewEngine(m)
 	e.debounce = 5 * time.Millisecond
@@ -191,6 +203,9 @@ func TestEngineSettlement_ActiveIntentsDrainFirst(t *testing.T) {
 
 	factID, err := task.Store.AddNode(db.KindFact, map[string]any{"summary": "Evidence fact"}, 0, "confirmed", "worker", nil)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := task.Store.Link(factID, db.RelProves, goalID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -298,6 +313,9 @@ func TestEngineSettlement_LeakedTaskShape(t *testing.T) {
 	}
 	factID, err := task.Store.AddNode(db.KindFact, map[string]any{"summary": "No target in scope; exploration impossible"}, 0, "confirmed", "worker", nil)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := task.Store.Link(factID, db.RelProves, goalID); err != nil {
 		t.Fatal(err)
 	}
 	if err := task.Store.SetNodeState(intentID, "done"); err != nil {

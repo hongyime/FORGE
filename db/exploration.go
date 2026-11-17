@@ -271,7 +271,9 @@ func (s *ExplorationStore) SetNodeState(id int64, state string) error {
 }
 
 // AbandonGoal marks an open goal node as abandoned, records the audited reason
-// and evidence IDs in the node's payload, and bumps content_version.
+// and evidence IDs in the node's payload, writes the goal_abandoned activity
+// audit atomically, and bumps content_version. If the activity write or update
+// fails, the transaction rolls back and the goal remains open (fail-closed).
 func (s *ExplorationStore) AbandonGoal(id int64, reason string, evidenceIDs []int64) error {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
@@ -281,11 +283,20 @@ func (s *ExplorationStore) AbandonGoal(id int64, reason string, evidenceIDs []in
 		return fmt.Errorf("evidence_ids is required")
 	}
 
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	var rawPayload []byte
 	var state string
-	err := s.db.QueryRow(`SELECT state, payload FROM exploration_nodes WHERE id=$1 AND exploration_id=$2 AND kind='goal'`, id, s.expID).Scan(&state, &rawPayload)
+	err = tx.QueryRow(`SELECT state, payload FROM exploration_nodes WHERE id=$1 AND exploration_id=$2 AND kind='goal' FOR UPDATE`, id, s.expID).Scan(&state, &rawPayload)
 	if err != nil {
-		return fmt.Errorf("goal not found: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("goal not found")
+		}
+		return fmt.Errorf("query goal: %w", err)
 	}
 	if state != "open" {
 		return fmt.Errorf("goal %d is in state %q; only open goals can be abandoned", id, state)
@@ -303,7 +314,7 @@ func (s *ExplorationStore) AbandonGoal(id int64, reason string, evidenceIDs []in
 		return fmt.Errorf("marshal goal payload: %w", err)
 	}
 
-	res, err := s.db.Exec(`
+	res, err := tx.Exec(`
 UPDATE exploration_nodes
 SET state='abandoned', payload=$1, blocked_reason=NULL, content_version=content_version+1
 WHERE id=$2 AND exploration_id=$3 AND kind='goal' AND state='open'`, string(updatedRaw), id, s.expID)
@@ -314,18 +325,55 @@ WHERE id=$2 AND exploration_id=$3 AND kind='goal' AND state='open'`, string(upda
 	if n == 0 {
 		return fmt.Errorf("goal %d state could not be updated to abandoned", id)
 	}
-	return nil
+
+	meta, err := json.Marshal(map[string]any{
+		"decision_source": "planner",
+		"goal_id":         id,
+		"reason":          reason,
+		"evidence_ids":    evidenceIDs,
+	})
+	if err != nil {
+		return fmt.Errorf("marshal activity metadata: %w", err)
+	}
+
+	summary := fmt.Sprintf("Planner abandoned goal %d: %s", id, reason)
+	_, err = tx.Exec(`
+INSERT INTO activity(exploration_id, node_id, worker, kind, summary, metadata)
+VALUES ($1, $2, 'planner', 'goal_abandoned', $3, $4)`, s.expID, id, summary, string(meta))
+	if err != nil {
+		return fmt.Errorf("insert goal_abandoned activity failed: %w", err)
+	}
+
+	return tx.Commit()
 }
 
 // UpdateGoalPayload rewrites a goal node's payload text (and optional vulnclass);
-// scoped to kind='goal' so it can never mutate an intent/fact by id. Returns an
-// error if no such goal exists in this exploration.
+// scoped to kind='goal' so it can never mutate an intent/fact by id. Preserves
+// abandonment fields (abandon_reason, abandon_evidence_ids, abandoned_at) so that
+// subsequent goal edits do not erase abandonment audit records.
 func (s *ExplorationStore) UpdateGoalPayload(id int64, text, vulnclass string) error {
-	payload := map[string]any{"text": text}
+	var rawExisting []byte
+	err := s.db.QueryRow(`SELECT payload FROM exploration_nodes WHERE id=$1 AND exploration_id=$2 AND kind='goal'`, id, s.expID).Scan(&rawExisting)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("目标不存在")
+		}
+		return err
+	}
+	payload := map[string]any{}
+	if len(rawExisting) > 0 {
+		_ = json.Unmarshal(rawExisting, &payload)
+	}
+	payload["text"] = text
 	if vulnclass != "" {
 		payload["vulnclass"] = vulnclass
+	} else {
+		delete(payload, "vulnclass")
 	}
-	raw, _ := json.Marshal(payload)
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
 	res, err := s.db.Exec(`UPDATE exploration_nodes SET payload=$1 WHERE id=$2 AND exploration_id=$3 AND kind='goal'`, string(raw), id, s.expID)
 	if err != nil {
 		return err
@@ -334,6 +382,64 @@ func (s *ExplorationStore) UpdateGoalPayload(id int64, text, vulnclass string) e
 		return fmt.Errorf("目标不存在")
 	}
 	return nil
+}
+
+// IsEvidenceGoalLinked checks whether evidenceID is linked to goalID in this exploration:
+// 1) Direct edge in exploration_edges between evidence and goal (in either direction);
+// 2) Or edge between evidence's producing intent and goal;
+// 3) Or goal node payload specifies evidenceID in abandon_evidence_ids or evidence_ids;
+// 4) Or evidence node payload references goalID.
+func (s *ExplorationStore) IsEvidenceGoalLinked(evidenceID, goalID int64) (bool, error) {
+	var directOrIntentLinked bool
+	err := s.db.QueryRow(`
+SELECT EXISTS(
+    -- direct edge between evidence and goal
+    SELECT 1 FROM exploration_edges
+    WHERE exploration_id=$1 AND (
+        (src_id=$2 AND dst_id=$3) OR
+        (src_id=$3 AND dst_id=$2)
+    )
+    UNION ALL
+    -- or edge between evidence's producing intent and goal
+    SELECT 1 FROM exploration_edges e1
+    JOIN exploration_edges e2 ON (
+        (e2.src_id=e1.src_id AND e2.dst_id=$3) OR
+        (e2.dst_id=e1.src_id AND e2.src_id=$3)
+    )
+    WHERE e1.exploration_id=$1 AND e1.dst_id=$2 AND e1.rel=$4
+)`, s.expID, evidenceID, goalID, RelYields).Scan(&directOrIntentLinked)
+	if err != nil {
+		return false, err
+	}
+	if directOrIntentLinked {
+		return true, nil
+	}
+
+	// Payload inspection
+	evNode, err := s.GetNode(evidenceID)
+	if err == nil && evNode != nil && len(evNode.Payload) > 0 {
+		var p map[string]any
+		if json.Unmarshal(evNode.Payload, &p) == nil {
+			if gid, ok := p["goal_id"].(float64); ok && int64(gid) == goalID {
+				return true, nil
+			}
+		}
+	}
+	goalNode, err := s.GetNode(goalID)
+	if err == nil && goalNode != nil && len(goalNode.Payload) > 0 {
+		var p map[string]any
+		if json.Unmarshal(goalNode.Payload, &p) == nil {
+			if evList, ok := p["evidence_ids"].([]any); ok {
+				for _, item := range evList {
+					if idf, ok := item.(float64); ok && int64(idf) == evidenceID {
+						return true, nil
+					}
+				}
+			}
+		}
+	}
+
+	return false, nil
 }
 
 // DeleteGoal hard-deletes a goal node; scoped to kind='goal' so it can never drop

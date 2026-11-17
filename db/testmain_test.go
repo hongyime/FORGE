@@ -2,6 +2,8 @@ package db
 
 import (
 	"database/sql"
+	"errors"
+	"log"
 	"os"
 	"testing"
 
@@ -14,11 +16,15 @@ import (
 // avoid cross-package cleanup races (e.g. DELETE FROM assets WHERE id > X
 // from one package deleting assets created by another).
 func TestMain(m *testing.M) {
-	dsn, _, err := DSN()
+	dsn, err := ResolveTestDSN()
 	if err != nil {
-		// No DB configured — tests that need PG will skip themselves.
-		os.Exit(m.Run())
+		if errors.Is(err, ErrNoTestDB) {
+			os.Unsetenv("FORGE_PG_DSN")
+			os.Exit(m.Run())
+		}
+		log.Fatalf("test database rejected: %v", err)
 	}
+	os.Setenv("FORGE_PG_DSN", dsn)
 	conn, err := sql.Open("pgx", dsn)
 	if err != nil || conn.Ping() != nil {
 		os.Exit(m.Run())

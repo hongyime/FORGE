@@ -12,10 +12,7 @@ import (
 
 func rdapTestEngine(t *testing.T) (*Engine, *db.DB, int64) {
 	t.Helper()
-	dsn, _, err := db.DSN()
-	if err != nil {
-		t.Skip("no test database configured")
-	}
+	dsn := db.TestDSN(t)
 	d, err := db.Open(dsn)
 	if err != nil {
 		t.Skipf("postgres unavailable (%v)", err)

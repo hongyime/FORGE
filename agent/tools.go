@@ -1285,13 +1285,12 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 }
 
 func (t *ToolSet) abandonGoal() actool.CoreTool {
-	return t.writeExpTool("abandon_goal", "Transition an unreachable or fully-tested goal from open to abandoned. Requires an audited reason explaining why the goal is unachievable or exhausted, plus supporting evidence (fact or finding IDs proving negative results, host unreachable, defense in depth, or exhausted vectors). Never call without genuine evidence.",
+	return t.writeExpTool("abandon_goal", "Transition an unreachable or fully-tested goal from open to abandoned. Requires an audited reason explaining why the goal is unachievable or exhausted, plus supporting evidence (fact or finding IDs proving negative results, host unreachable, defense in depth, or exhausted vectors). Each evidence item must be confirmed, task-local, goal-linked, and carry non-empty provenance. Never call without genuine evidence.",
 		obj(map[string]any{
 			"goal_id":      idp("Goal node id of this task to abandon"),
 			"reason":       str("Audited explanation of why the goal cannot be achieved or is exhausted"),
 			"evidence_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Supporting fact or finding node IDs proving this goal is unreachable or exhausted"},
-			"evidence_id":  idp("Single fact/finding node ID (alternative to evidence_ids)"),
-		}, "goal_id", "reason"),
+		}, "goal_id", "reason", "evidence_ids"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				GoalID      json.RawMessage   `json:"goal_id"`
@@ -1310,11 +1309,13 @@ func (t *ToolSet) abandonGoal() actool.CoreTool {
 			if reason == "" {
 				return actool.Errorf("reason is required: abandon_goal requires an audited explanation"), nil
 			}
-			rawEvIDs := a.EvidenceIDs
-			if len(rawEvIDs) == 0 && len(a.EvidenceID) > 0 {
-				rawEvIDs = []json.RawMessage{a.EvidenceID}
+
+			// Singular evidence_id is rejected: evidence_ids array is strictly required
+			if len(a.EvidenceID) > 0 {
+				return actool.Errorf("evidence_id is rejected: use evidence_ids array"), nil
 			}
-			evIDs := pidList(rawEvIDs)
+
+			evIDs := pidList(a.EvidenceIDs)
 			if len(evIDs) == 0 {
 				return actool.Errorf("evidence_ids is required: abandon_goal requires supporting fact/finding IDs — never an unaudited give-up"), nil
 			}
@@ -1331,29 +1332,66 @@ func (t *ToolSet) abandonGoal() actool.CoreTool {
 				if ev <= 0 {
 					return actool.Errorf(fmt.Sprintf("invalid evidence ID %d", ev)), nil
 				}
-				evidenceNode, err := t.ts.GetNodeWithSources(ev)
-				if err != nil || evidenceNode == nil || (evidenceNode.Kind != db.KindFact && evidenceNode.Kind != db.KindFinding) {
-					return actool.Errorf(fmt.Sprintf("evidence ID %d must be a fact or finding node of this task or a directly related task", ev)), nil
+				// 1. Task-local validation (GetNode queries task exploration only; cross-task/inherited rejected)
+				evidenceNode, err := t.ts.GetNode(ev)
+				if err != nil || evidenceNode == nil {
+					return actool.Errorf(fmt.Sprintf("evidence ID %d must be a node belonging to this task (cross-task or inherited evidence is rejected)", ev)), nil
+				}
+				if evidenceNode.Kind != db.KindFact && evidenceNode.Kind != db.KindFinding {
+					return actool.Errorf(fmt.Sprintf("evidence ID %d has kind %q; must be a fact or finding node", ev, evidenceNode.Kind)), nil
+				}
+
+				// 2. Confirmed validation
+				if evidenceNode.State != "confirmed" {
+					return actool.Errorf(fmt.Sprintf("evidence ID %d has state %q; only confirmed nodes may serve as abandonment evidence", ev, evidenceNode.State)), nil
+				}
+
+				// 3. Non-empty provenance and fabricated/minimal finding rejection
+				var p map[string]any
+				if len(evidenceNode.Payload) > 0 {
+					_ = json.Unmarshal(evidenceNode.Payload, &p)
+				}
+				if evidenceNode.Kind == db.KindFinding {
+					poc := ""
+					if evMap, ok := p["evidence"].(map[string]any); ok {
+						poc, _ = evMap["poc"].(string)
+					} else if evStr, ok := p["evidence"].(string); ok {
+						poc = evStr
+					}
+					summary, _ := p["summary"].(string)
+					name, _ := p["name"].(string)
+					if strings.TrimSpace(poc) == "" {
+						return actool.Errorf(fmt.Sprintf("evidence ID %d is a finding with empty evidence/PoC text; fabricated or minimal findings are rejected", ev)), nil
+					}
+					if strings.TrimSpace(summary) == "" && strings.TrimSpace(name) == "" {
+						return actool.Errorf(fmt.Sprintf("evidence ID %d is a finding with empty summary; fabricated or minimal findings are rejected", ev)), nil
+					}
+					if strings.TrimSpace(evidenceNode.Origin) == "" {
+						return actool.Errorf(fmt.Sprintf("evidence ID %d has empty origin/worker provenance", ev)), nil
+					}
+				} else if evidenceNode.Kind == db.KindFact {
+					summary, _ := p["summary"].(string)
+					detail, _ := p["detail"].(string)
+					text, _ := p["text"].(string)
+					if strings.TrimSpace(summary) == "" && strings.TrimSpace(detail) == "" && strings.TrimSpace(text) == "" {
+						return actool.Errorf(fmt.Sprintf("evidence ID %d is a fact with empty summary and detail; minimal facts are rejected", ev)), nil
+					}
+					if strings.TrimSpace(evidenceNode.Origin) == "" {
+						return actool.Errorf(fmt.Sprintf("evidence ID %d has empty origin/worker provenance", ev)), nil
+					}
+				}
+
+				// 4. Goal-linked validation
+				linked, err := t.ts.IsEvidenceGoalLinked(ev, goal)
+				if err != nil || !linked {
+					return actool.Errorf(fmt.Sprintf("evidence ID %d is not linked to goal %d; abandonment evidence must be goal-linked", ev, goal)), nil
 				}
 			}
 
+			// Atomic abandonment: state transition + audit activity write executed in a single DB transaction
 			if err := t.ts.AbandonGoal(goal, reason, evIDs); err != nil {
 				return actool.Errorf(fmt.Sprintf("abandon goal: %v", err)), nil
 			}
-
-			meta, _ := json.Marshal(map[string]any{
-				"decision_source": "planner",
-				"goal_id":         goal,
-				"reason":          reason,
-				"evidence_ids":    evIDs,
-			})
-			_, _ = t.ts.AppendActivity(db.Activity{
-				Worker:   "planner",
-				Kind:     "goal_abandoned",
-				NodeID:   &goal,
-				Summary:  fmt.Sprintf("Planner abandoned goal %d: %s", goal, reason),
-				Metadata: meta,
-			})
 
 			if t.notify != nil {
 				t.notify()

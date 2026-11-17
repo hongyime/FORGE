@@ -43,11 +43,21 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	factID, err := store.AddNode(db.KindFact, map[string]any{"summary": "Host is unreachable: connection refused"}, 0, "confirmed", "human", nil)
+	// Fact with full provenance and summary
+	factID, err := store.AddNode(db.KindFact, map[string]any{"summary": "Host is unreachable: connection refused", "detail": "5 connection timeouts on port 443"}, 0, "confirmed", "worker-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	// Link fact to intent (yields) and goal (derived_from/proves)
+	if err := store.Link(intentID, db.RelYields, factID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Link(factID, db.RelProves, goalID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Valid finding with non-empty evidence/PoC text and summary
 	findingRec, err := store.RecordFinding(context.Background(), db.RecordFindingInput{
 		TaskID:        task.ID,
 		ExplorationID: task.ExplorationID,
@@ -56,9 +66,14 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 		Name:          "Recon Finding",
 		Severity:      "low",
 		Summary:       "WAF blocks all traffic",
-		Evidence:      "HTTP 403 Forbidden on all paths",
+		Evidence:      "HTTP 403 Forbidden with Cloudflare block page on all endpoints",
+		Worker:        "worker-1",
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Link finding to goal
+	if err := store.Link(findingRec.NodeID, db.RelProves, goalID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -98,25 +113,60 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 		t.Fatalf("empty evidence_ids want error, got: %+v, err=%v", res, err)
 	}
 
-	// 5. Evidence ID is not a fact or finding (e.g. an intent ID)
+	// 5. Singular evidence_id is strictly REJECTED (no shortcut)
+	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"giving up","evidence_id":`+jsonID(factID)+`}`), nil)
+	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "evidence_id is rejected") {
+		t.Fatalf("singular evidence_id should be rejected, got: %+v, err=%v", res, err)
+	}
+
+	// 6. Evidence ID is not a fact or finding (e.g. an intent ID)
 	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"giving up","evidence_ids":[`+jsonID(intentID)+`]}`), nil)
 	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "must be a fact or finding node") {
 		t.Fatalf("intent evidence want error, got: %+v, err=%v", res, err)
 	}
 
-	// 6. Non-existent evidence ID
+	// 7. Non-existent evidence ID
 	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"giving up","evidence_ids":[99999999]}`), nil)
-	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "must be a fact or finding node") {
+	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "belonging to this task") {
 		t.Fatalf("non-existent evidence want error, got: %+v, err=%v", res, err)
 	}
 
-	// 7. Non-existent goal ID
+	// 8. Non-existent goal ID
 	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":99999999,"reason":"unreachable","evidence_ids":[`+jsonID(factID)+`]}`), nil)
 	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "goal_id must be a goal node") {
 		t.Fatalf("non-existent goal want error, got: %+v, err=%v", res, err)
 	}
 
-	// 8. Valid call with fact evidence
+	// 9. Fabricated / minimal finding (no PoC/evidence text) is REJECTED
+	minimalFindingID, err := store.AddNode(db.KindFinding, map[string]any{
+		"vulnclass": "info",
+		"name":      "minimal",
+		"summary":   "minimal finding",
+		"evidence":  "", // empty evidence / PoC
+	}, 0, "confirmed", "planner", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = store.Link(minimalFindingID, db.RelProves, goalID)
+	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"fabricated finding","evidence_ids":[`+jsonID(minimalFindingID)+`]}`), nil)
+	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "fabricated or minimal findings are rejected") {
+		t.Fatalf("fabricated/minimal finding should be rejected, got: %+v, err=%v", res, err)
+	}
+
+	// 10. Unlinked evidence is REJECTED
+	unlinkedFactID, err := store.AddNode(db.KindFact, map[string]any{
+		"summary": "Unrelated fact on different host",
+		"detail":  "Port 22 open on 192.168.1.1",
+	}, 0, "confirmed", "worker-2", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"unlinked fact","evidence_ids":[`+jsonID(unlinkedFactID)+`]}`), nil)
+	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "not linked to goal") {
+		t.Fatalf("unlinked evidence should be rejected, got: %+v, err=%v", res, err)
+	}
+
+	// 11. Valid call with goal-linked confirmed fact evidence
 	woken = 0
 	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"Host unreachable after exhaustive TCP/ICMP probes","evidence_ids":[`+jsonID(factID)+`]}`), nil)
 	if err != nil || res.IsError {
@@ -144,7 +194,7 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 		t.Fatalf("abandon_reason=%v", payload["abandon_reason"])
 	}
 
-	// Verify activity was appended
+	// Verify activity was appended atomically
 	acts, _, err := store.ActivityList(nil, 0, 10)
 	if err != nil {
 		t.Fatal(err)
@@ -163,21 +213,24 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 		t.Fatal("goal_abandoned activity not found in activity trail")
 	}
 
-	// 9. Abandoning an already abandoned goal must fail
+	// 12. Abandoning an already abandoned goal must fail
 	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goalID)+`,"reason":"redundant","evidence_ids":[`+jsonID(factID)+`]}`), nil)
 	if err != nil || !res.IsError || !strings.Contains(res.Content[0].Text, "only open goals can be abandoned") {
 		t.Fatalf("abandoning already abandoned goal want error, got: %+v, err=%v", res, err)
 	}
 
-	// 10. Valid call with single evidence_id and finding node
+	// 13. Valid call with goal-linked confirmed finding node via evidence_ids array
 	goal2, err := store.AddGoal(map[string]any{"text": "Extract customer database"}, "human")
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := store.Link(findingRec.NodeID, db.RelProves, goal2); err != nil {
+		t.Fatal(err)
+	}
 	woken = 0
-	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goal2)+`,"reason":"WAF blocks all traffic preventing injection","evidence_id":`+jsonID(findingRec.NodeID)+`}`), nil)
+	res, err = tool.Call(ctx, json.RawMessage(`{"goal_id":`+jsonID(goal2)+`,"reason":"WAF blocks all traffic preventing injection","evidence_ids":[`+jsonID(findingRec.NodeID)+`]}`), nil)
 	if err != nil || res.IsError {
-		t.Fatalf("valid single evidence_id abandon_goal failed: %+v, err=%v", res, err)
+		t.Fatalf("valid evidence_ids array abandon_goal failed: %+v, err=%v", res, err)
 	}
 	if woken != 1 {
 		t.Fatalf("woken=%d, want 1", woken)
