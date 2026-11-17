@@ -130,13 +130,10 @@ func (s *Server) AutoProvisionProviders() {
 	log.Printf("[llm] auto-enrolled discovered CLI provider %s (profile id %d, source %s, unverified)", d.Name, id, sourceRef)
 }
 
-// AutoVerifyBootCLI verifies enrolled CLI profiles at boot to activate the engine
-// with zero human intervention. It verifies the best candidate (codex first if
-// enrolled, else the first enrolled CLI profile). If verification succeeds, it sets
-// the profile active so the engine leaves IDLE. If verification fails, it logs why
-// (failure class only, masked hint, timestamp) and leaves the engine idle.
-// Exactly ONE attempt at boot, fail-closed, no retry loop. CLI only (HTTP API-key
-// profiles are never auto-verified).
+// AutoVerifyBootCLI verifies every enrolled CLI profile at boot. Ready profiles
+// are retained; each other profile gets one bounded verification attempt, and a
+// ready Codex profile is selected as the dispatcher. HTTP API-key profiles are
+// never auto-verified.
 func (s *Server) AutoVerifyBootCLI(ctx context.Context) {
 	if strings.TrimSpace(os.Getenv("FORGE_AUTO_PROVISION")) == "0" {
 		return
@@ -158,72 +155,87 @@ func (s *Server) autoVerifyBootCLIOnce(ctx context.Context) {
 		return
 	}
 
-	// If an active profile is already configured and ready/valid, nothing to do.
-	active, err := pg.ActiveProfile()
-	if err == nil && active != nil {
-		if active.Kind == "cli" {
-			if active.CredentialVerificationState == "ready" || active.AllowUnverifiedDispatch {
-				return
-			}
-		} else if strings.TrimSpace(active.APIKey) != "" {
-			return
-		}
-	}
-
 	profiles, err := pg.ListProfiles()
 	if err != nil || len(profiles) == 0 {
 		return
 	}
 
-	// If an enrolled CLI profile is already verified as ready, activate it directly.
-	var readyCandidate *db.LLMProfile
+	// Verify ALL enrolled CLI profiles at boot.
 	for _, p := range profiles {
-		if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) && p.CLIAdapter == cli.AdapterCodex {
-			readyCandidate = p
-			break
+		if p.Kind != "cli" {
+			continue
 		}
-	}
-	if readyCandidate == nil {
-		for _, p := range profiles {
-			if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) {
-				readyCandidate = p
-				break
+		if p.CredentialVerificationState == "ready" {
+			maskedHint := cli.MaskAccountHint(p.CredentialAccountHint)
+			if maskedHint == "" {
+				maskedHint = "none"
 			}
+			log.Printf("[llm] boot auto-verify CLI profile %s (%d, adapter %s): ready/verified (hint=%s)",
+				p.Name, p.ID, p.CLIAdapter, maskedHint)
+			continue
+		}
+
+		verifyErr := s.VerifyProfile(ctx, p.ID)
+		if verifyErr == nil {
+			maskedHint := cli.MaskAccountHint(p.CredentialAccountHint)
+			if maskedHint == "" {
+				maskedHint = "none"
+			}
+			log.Printf("[llm] boot auto-verify CLI profile %s (%d, adapter %s): ready/verified (result=success, hint=%s, timestamp=%s)",
+				p.Name, p.ID, p.CLIAdapter, maskedHint, time.Now().UTC().Format(time.RFC3339))
+		} else {
+			_, class := verificationFailureMetadata(verifyErr.Error())
+			if class == "" {
+				class = "unknown"
+			}
+			maskedHint := cli.MaskAccountHint(p.CredentialAccountHint)
+			if maskedHint == "" {
+				maskedHint = "none"
+			}
+			log.Printf("[llm] boot auto-verify CLI profile %s (%d, adapter %s): verification failed: class=%s hint=%s timestamp=%s",
+				p.Name, p.ID, p.CLIAdapter, class, maskedHint, time.Now().UTC().Format(time.RFC3339))
 		}
 	}
-	if readyCandidate != nil {
-		if err := pg.SetActiveProfile(readyCandidate.ID); err == nil {
+
+	// Ensure active profile is configured. Codex remains the default dispatcher.
+	active, err := pg.ActiveProfile()
+	if err == nil && active != nil {
+		if active.Kind == "cli" {
+			if active.CredentialVerificationState == "ready" || active.AllowUnverifiedDispatch {
+				s.invalidateProfileAgents()
+				s.reapplyActiveProfile()
+				go s.reconcileConcurrency()
+				return
+			}
+		} else if strings.TrimSpace(active.APIKey) != "" {
 			s.invalidateProfileAgents()
 			s.reapplyActiveProfile()
 			go s.reconcileConcurrency()
-			log.Printf("[llm] boot auto-verify activated existing ready CLI profile %s (%d)", readyCandidate.Name, readyCandidate.ID)
 			return
 		}
 	}
 
-	// Select best/default unverified candidate: codex first if enrolled, else first enrolled CLI profile.
+	// Re-fetch profiles to reflect updated verification states.
+	profiles, _ = pg.ListProfiles()
+
+	// Select best ready candidate: codex first if enrolled and ready, else first ready CLI profile.
 	var candidate *db.LLMProfile
 	for _, p := range profiles {
-		if p.Kind == "cli" && p.CLIAdapter == cli.AdapterCodex {
+		if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) && p.CLIAdapter == cli.AdapterCodex {
 			candidate = p
 			break
 		}
 	}
 	if candidate == nil {
 		for _, p := range profiles {
-			if p.Kind == "cli" {
+			if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) {
 				candidate = p
 				break
 			}
 		}
 	}
-	if candidate == nil {
-		return
-	}
 
-	// Exactly ONE verification attempt at boot via VerifyProfile (bounded probe, audited CLIAttempt).
-	verifyErr := s.VerifyProfile(ctx, candidate.ID)
-	if verifyErr == nil {
+	if candidate != nil {
 		if err := pg.SetActiveProfile(candidate.ID); err != nil {
 			log.Printf("[llm] boot auto-verify failed to set active profile %s (%d): %v", candidate.Name, candidate.ID, err)
 			return
@@ -240,16 +252,6 @@ func (s *Server) autoVerifyBootCLIOnce(ctx context.Context) {
 		return
 	}
 
-	// Fail closed: log why (failure class only, masked hint, timestamp) and leave engine idle.
-	// Never log secrets, error messages containing raw output, or raw tokens.
-	_, class := verificationFailureMetadata(verifyErr.Error())
-	if class == "" {
-		class = "unknown"
-	}
-	maskedHint := cli.MaskAccountHint(candidate.CredentialAccountHint)
-	if maskedHint == "" {
-		maskedHint = "none"
-	}
-	log.Printf("[llm] boot auto-verify failed: class=%s hint=%s timestamp=%s - engine idle",
-		class, maskedHint, time.Now().UTC().Format(time.RFC3339))
+	// Fail closed: no ready candidate found.
+	log.Printf("[llm] boot auto-verify failed: no ready CLI profiles - engine idle")
 }

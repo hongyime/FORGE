@@ -152,7 +152,7 @@ func testHostFallbackPath(adapter string) string {
 	case "copilot":
 		return filepath.Join(home, ".config", "gh", "hosts.yml")
 	case "kiro-cli":
-		return filepath.Join(home, ".kiro", "settings", "cli.json")
+		return filepath.Join(home, ".local", "share", "kiro-cli", "data.sqlite3")
 	case "gemini":
 		return filepath.Join(home, ".gemini", "oauth_creds.json")
 	case "pi":
@@ -180,8 +180,8 @@ func credentialEnv(adapter, path string) ([]string, bool) {
 		root, ok := sourceHomeRoot(path, "/.pi/")
 		return []string{"HOME=" + root}, ok && filepath.Base(path) == "agent"
 	case "kiro-cli":
-		root, ok := sourceHomeRoot(path, "/.kiro/")
-		return []string{"HOME=" + root}, ok && filepath.Base(path) == "cli.json"
+		root, ok := sourceHomeRoot(path, "/.local/share/kiro-cli/")
+		return []string{"HOME=" + root}, ok && filepath.Base(path) == "data.sqlite3"
 	case "opencode":
 		return []string{"XDG_DATA_HOME=" + filepath.Dir(dir)}, filepath.Base(path) == "auth.json"
 	case "copilot":

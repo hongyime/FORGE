@@ -36,6 +36,17 @@ func Probe(ctx context.Context, opts Options) ProbeResult {
 	if hint, ok := unsupportedProbes[opts.Adapter]; ok {
 		return ProbeResult{Adapter: opts.Adapter, Present: true, Hint: hint}
 	}
+	if len(opts.CredentialSourceEnv) == 0 {
+		if m, err := LoadCredentialManifest(""); err == nil {
+			if src, ok := m.SourceForAdapter(opts.Adapter); ok {
+				if pathExists(src.Path) {
+					if _, env, err := m.ResolveCredentialSource(src.ID, opts.Adapter); err == nil {
+						opts.CredentialSourceEnv = env
+					}
+				}
+			}
+		}
+	}
 	if opts.Adapter == AdapterCodex {
 		return probeCodex(ctx, opts)
 	}
@@ -122,8 +133,7 @@ func probeCodex(ctx context.Context, opts Options) ProbeResult {
 }
 
 // probeText checks an extended adapter: a --version gate, then one tiny real
-// turn as the only honest readiness signal (these CLIs expose no read-only
-// login-status command). The turn output is discarded, never stored.
+// turn, except opencode's read-only auth status. The output is discarded.
 func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult {
 	res := ProbeResult{Adapter: spec.Name}
 	exe, lead, err := resolveAdapterLaunch(opts.ExePath, spec.Bin)
@@ -171,6 +181,31 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 	}
 	res.Version = spec.Name + " " + v
 	res.Supported = true
+	if spec.Name == "opencode" {
+		var authOut strings.Builder
+		actx, acancel := context.WithTimeout(ctx, probeTimeout)
+		arr := runProcess(actx, execCmd{
+			exe:       exe,
+			argv:      append(append([]string{}, lead...), "auth", "list"),
+			env:       env,
+			maxPrompt: 1 << 20,
+			maxStdout: 1 << 16,
+			maxStderr: 1 << 16,
+			onLine: func(line string) error {
+				authOut.WriteString(line)
+				authOut.WriteByte('\n')
+				return nil
+			},
+		})
+		acancel()
+		low := strings.ToLower(authOut.String() + "\n" + arr.stderrTail)
+		if arr.exitErr == nil && containsAny(low, "oauth", "api key", "token", "logged in", "github", "anthropic", "openai", "google") {
+			res.Ready = true
+			return res
+		}
+		res.Hint = "opencode auth list reported no usable auth"
+		return res
+	}
 
 	const ping = "Reply with the single word OK."
 	stdinPrompt := ""

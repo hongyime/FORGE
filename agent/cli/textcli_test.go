@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -180,6 +181,23 @@ func TestProbeTextAdapters(t *testing.T) {
 				t.Fatalf("%s version=%q want %q", adapter, res.Version, version)
 			}
 		})
+	}
+}
+
+func TestProbeOpencodeUsesReadOnlyAuthStatus(t *testing.T) {
+	home := t.TempDir()
+	opts := textOpts(t, "opencode", "default")
+	opts.CodexHome = home
+	res := Probe(context.Background(), opts)
+	if !res.Present || !res.Supported || !res.Ready {
+		t.Fatalf("opencode probe: %+v", res)
+	}
+	b, err := os.ReadFile(filepath.Join(home, fakeDiscoverLog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "auth list") || strings.Contains(string(b), "run Reply") {
+		t.Fatalf("opencode probe commands = %q; want auth list without a model turn", b)
 	}
 }
 

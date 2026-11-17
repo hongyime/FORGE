@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -336,6 +338,121 @@ func TestAutoVerifyBootCLIFailsClosedAndOneAttempt(t *testing.T) {
 	prof2, _ := m.pg.ProfileByID(id)
 	if prof2.CredentialVerificationState != "unverified" {
 		t.Fatalf("expected sync.Once to prevent second verification attempt, state changed to %q", prof2.CredentialVerificationState)
+	}
+}
+
+func TestAutoVerifyBootCLIVerifiesAllEnrolledProfiles(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v)", err)
+	}
+	if m.pg == nil {
+		t.Skip("postgres unavailable")
+	}
+	defer m.Close()
+	cleanup := func() {
+		_, _ = m.pg.Exec("DELETE FROM llm_profiles")
+		_, _ = m.pg.Exec("DELETE FROM cli_attempts")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+
+	now := time.Now().UTC()
+	codexID, err := m.pg.SaveProfile(&db.LLMProfile{
+		Name:                        "auto-cli-codex",
+		Kind:                        "cli",
+		CLIAdapter:                  "codex",
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         "test-src",
+		CredentialAccountHint:       "codex@example.com",
+		CredentialVerificationState: "ready",
+		CredentialVerifiedAt:        &now,
+	})
+	if err != nil {
+		t.Fatalf("SaveProfile codex failed: %v", err)
+	}
+	if err := m.pg.SetActiveProfile(codexID); err != nil {
+		t.Fatalf("SetActiveProfile codex failed: %v", err)
+	}
+
+	agyID, err := m.pg.SaveProfile(&db.LLMProfile{
+		Name:                        "cli-agy",
+		Kind:                        "cli",
+		CLIAdapter:                  "agy",
+		CLIExePath:                  "/nonexistent/bin/agy",
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         "test-src",
+		CredentialAccountHint:       "agy@example.com",
+		CredentialVerificationState: "unverified",
+	})
+	if err != nil {
+		t.Fatalf("SaveProfile agy failed: %v", err)
+	}
+
+	copilotID, err := m.pg.SaveProfile(&db.LLMProfile{
+		Name:                        "cli-copilot",
+		Kind:                        "cli",
+		CLIAdapter:                  "copilot",
+		CLIExePath:                  "/nonexistent/bin/copilot",
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         "test-src",
+		CredentialAccountHint:       "copilot@example.com",
+		CredentialVerificationState: "unverified",
+	})
+	if err != nil {
+		t.Fatalf("SaveProfile copilot failed: %v", err)
+	}
+
+	td := t.TempDir()
+	fakeCLI := filepath.Join(td, "fake-cli")
+	if err := os.WriteFile(fakeCLI, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'fake-cli 1.0.0'; else echo ok; fi\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.pg.Exec("UPDATE llm_profiles SET cli_exe_path = $1, credential_source_ref = CASE cli_adapter WHEN 'agy' THEN 'agy-enrollment' ELSE 'copilot-main' END WHERE id IN ($2, $3)", fakeCLI, agyID, copilotID); err != nil {
+		t.Fatal(err)
+	}
+	s := New(context.Background(), m, td, td, td, "worker")
+	s.AutoVerifyBootCLI(context.Background())
+
+	// Codex must remain the active dispatcher
+	active, err := m.pg.ActiveProfile()
+	if err != nil || active == nil {
+		t.Fatalf("expected active profile to be set, err=%v active=%v", err, active)
+	}
+	if active.ID != codexID {
+		t.Fatalf("expected active profile ID %d (codex), got %d (%s)", codexID, active.ID, active.Name)
+	}
+
+	// agy must have been verified (state updated from unverified, attempt recorded)
+	agyProf, err := m.pg.ProfileByID(agyID)
+	if err != nil || agyProf == nil {
+		t.Fatalf("ProfileByID agy failed: %v", err)
+	}
+	if agyProf.CredentialVerificationState != "ready" {
+		t.Fatalf("expected agy verification state 'ready', got %q", agyProf.CredentialVerificationState)
+	}
+	agyAttempt, err := m.pg.LatestCLIAttemptForProfile(agyID)
+	if err != nil || agyAttempt == nil {
+		t.Fatalf("expected CLI attempt recorded for agy, got err=%v attempt=%v", err, agyAttempt)
+	}
+
+	// copilot must have been verified (state updated from unverified, attempt recorded)
+	copilotProf, err := m.pg.ProfileByID(copilotID)
+	if err != nil || copilotProf == nil {
+		t.Fatalf("ProfileByID copilot failed: %v", err)
+	}
+	if copilotProf.CredentialVerificationState != "ready" {
+		t.Fatalf("expected copilot verification state 'ready', got %q", copilotProf.CredentialVerificationState)
+	}
+	copilotAttempt, err := m.pg.LatestCLIAttemptForProfile(copilotID)
+	if err != nil || copilotAttempt == nil {
+		t.Fatalf("expected CLI attempt recorded for copilot, got err=%v attempt=%v", err, copilotAttempt)
 	}
 }
 

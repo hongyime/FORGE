@@ -21,7 +21,7 @@ func TestCredentialSourceEnvironmentIsAdapterOwned(t *testing.T) {
 		{"gemini", "/run/gemini/.gemini/oauth_creds.json", "HOME=/run/gemini"},
 		{"pi", "/run/pi/.pi/agent", "HOME=/run/pi"},
 		{"copilot", "/run/copilot/gh/hosts.yml", "XDG_CONFIG_HOME=/run/copilot"},
-		{"kiro-cli", "/run/kiro/.kiro/settings/cli.json", "HOME=/run/kiro"},
+		{"kiro-cli", "/run/kiro/.local/share/kiro-cli/data.sqlite3", "HOME=/run/kiro"},
 	}
 	for _, tc := range cases {
 		env, ok := credentialEnv(tc.adapter, tc.path)

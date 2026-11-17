@@ -42,7 +42,7 @@ var cliConfigPaths = map[string][]string{
 	"agy":        {".gemini/antigravity-cli", ".antigravity-agent/cloud_accounts.db"},
 	"pi":         {".pi/agent"},
 	"copilot":    {".config/gh/hosts.yml"},
-	"kiro-cli":   {".kiro/settings"},
+	"kiro-cli":   {".local/share/kiro-cli/data.sqlite3", ".kiro/settings"},
 }
 
 // cliConfigAppData covers Windows-only stores (APPDATA/LOCALAPPDATA).
@@ -419,6 +419,11 @@ func runStatusCmd(ctx context.Context, exe string, argv []string, codexHome stri
 			}
 			env = append(env, e)
 		}
+	}
+	tempDir, err := os.MkdirTemp("", "forge-cli-status-")
+	if err == nil {
+		defer os.RemoveAll(tempDir)
+		env = ensureWritableRuntime(tempDir, env)
 	}
 	rr := runProcess(sctx, execCmd{
 		exe:       exe,
