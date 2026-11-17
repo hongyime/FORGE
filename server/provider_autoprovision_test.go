@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"testing"
+	"time"
 
 	"forge/db"
 )
@@ -201,5 +202,125 @@ func TestEnrollReadyCLIFallbacksAllWorkingCLIs(t *testing.T) {
 
 	if _, ok := s.loadLLMConfig(); ok {
 		t.Fatal("expected loadLLMConfig to fail: engine must stay idle without verified profile")
+	}
+}
+
+func TestAutoVerifyBootCLISkipsWhenDisabled(t *testing.T) {
+	t.Setenv("FORGE_AUTO_PROVISION", "0")
+	s := &Server{engine: &Engine{}}
+	s.AutoVerifyBootCLI(context.Background())
+	if s.engine.Ready() {
+		t.Fatal("engine unexpectedly became ready when auto provision is disabled")
+	}
+}
+
+func TestAutoVerifyBootCLIActivatesExistingReady(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v)", err)
+	}
+	if m.pg == nil {
+		t.Skip("postgres unavailable")
+	}
+	defer m.Close()
+	cleanup := func() {
+		_, _ = m.pg.Exec("DELETE FROM llm_profiles")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+
+	now := time.Now().UTC()
+	id, err := m.pg.SaveProfile(&db.LLMProfile{
+		Name:                        "cli-codex",
+		Kind:                        "cli",
+		CLIAdapter:                  "codex",
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         "test-src",
+		CredentialAccountHint:       "test-hint",
+		CredentialVerificationState: "ready",
+		CredentialVerifiedAt:        &now,
+	})
+	if err != nil {
+		t.Fatalf("SaveProfile failed: %v", err)
+	}
+
+	td := t.TempDir()
+	s := New(context.Background(), m, td, td, td, "")
+	s.AutoVerifyBootCLI(context.Background())
+
+	active, err := m.pg.ActiveProfile()
+	if err != nil || active == nil {
+		t.Fatalf("expected active profile to be set, err=%v active=%v", err, active)
+	}
+	if active.ID != id {
+		t.Fatalf("expected active profile ID %d, got %d", id, active.ID)
+	}
+	if !s.engine.Ready() {
+		t.Fatal("expected engine to be ready after auto-verifying ready profile")
+	}
+}
+
+func TestAutoVerifyBootCLIFailsClosedAndOneAttempt(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v)", err)
+	}
+	if m.pg == nil {
+		t.Skip("postgres unavailable")
+	}
+	defer m.Close()
+	cleanup := func() {
+		_, _ = m.pg.Exec("DELETE FROM llm_profiles")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+
+	// Enroll an unverified profile with a nonexistent exe path so verification fails
+	id, err := m.pg.SaveProfile(&db.LLMProfile{
+		Name:                        "cli-codex-failing",
+		Kind:                        "cli",
+		CLIAdapter:                  "codex",
+		CLIExePath:                  "/nonexistent/bin/codex",
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         "test-src",
+		CredentialAccountHint:       "user@example.com",
+		CredentialVerificationState: "unverified",
+	})
+	if err != nil {
+		t.Fatalf("SaveProfile failed: %v", err)
+	}
+
+	td := t.TempDir()
+	s := New(context.Background(), m, td, td, td, "")
+	s.AutoVerifyBootCLI(context.Background())
+
+	// Engine must remain idle
+	if s.engine.Ready() {
+		t.Fatal("engine unexpectedly became ready on failed verification")
+	}
+	active, _ := m.pg.ActiveProfile()
+	if active != nil {
+		t.Fatalf("expected no active profile on failed verification, got %v", active)
+	}
+
+	// State should have updated to failed in DB
+	prof, err := m.pg.ProfileByID(id)
+	if err != nil || prof == nil {
+		t.Fatalf("ProfileByID failed: %v", err)
+	}
+	if prof.CredentialVerificationState != "failed" {
+		t.Fatalf("expected verification state 'failed', got %q", prof.CredentialVerificationState)
+	}
+
+	// Second attempt must be a no-op due to sync.Once (no retry loop)
+	_ = m.pg.UpdateLLMCredentialVerification(id, "unverified", "")
+	s.AutoVerifyBootCLI(context.Background())
+	prof2, _ := m.pg.ProfileByID(id)
+	if prof2.CredentialVerificationState != "unverified" {
+		t.Fatalf("expected sync.Once to prevent second verification attempt, state changed to %q", prof2.CredentialVerificationState)
 	}
 }

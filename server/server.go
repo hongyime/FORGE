@@ -163,6 +163,10 @@ type Server struct {
 	vaultOnce sync.Once
 	vaultInst *vault
 
+	// bootAutoVerifyOnce ensures the boot-time CLI profile auto-verification
+	// executes at most once per process start (fail closed, no retry loop).
+	bootAutoVerifyOnce sync.Once
+
 	// authMu guards the cached password hash (tokens are signed with a key derived
 	// from it — see auth.go signingKey) and the failed-attempt limiter. initMu
 	// serialises /api/auth/init check-then-set.

@@ -99,8 +99,12 @@ func maskIdentifier(id string) string {
 	return string(r[:2]) + "…" + string(r[len(r)-2:])
 }
 
-// maskAccountHint sanitizes personal usernames or emails in an account hint while preserving provider labels.
+// MaskAccountHint sanitizes personal usernames or emails in an account hint while preserving provider labels.
 // Every non-static hint is masked token-by-token so full usernames or display names with spaces are never returned raw.
+func MaskAccountHint(hint string) string {
+	return maskAccountHint(hint)
+}
+
 func maskAccountHint(hint string) string {
 	hint = stripANSI(strings.TrimSpace(hint))
 	if hint == "" {

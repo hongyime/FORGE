@@ -129,3 +129,122 @@ func (s *Server) AutoProvisionProviders() {
 	}
 	log.Printf("[llm] auto-enrolled discovered CLI provider %s (profile id %d, source %s, unverified)", d.Name, id, sourceRef)
 }
+
+// AutoVerifyBootCLI verifies enrolled CLI profiles at boot to activate the engine
+// with zero human intervention. It verifies the best candidate (codex first if
+// enrolled, else the first enrolled CLI profile). If verification succeeds, it sets
+// the profile active so the engine leaves IDLE. If verification fails, it logs why
+// (failure class only, masked hint, timestamp) and leaves the engine idle.
+// Exactly ONE attempt at boot, fail-closed, no retry loop. CLI only (HTTP API-key
+// profiles are never auto-verified).
+func (s *Server) AutoVerifyBootCLI(ctx context.Context) {
+	if strings.TrimSpace(os.Getenv("FORGE_AUTO_PROVISION")) == "0" {
+		return
+	}
+	if _, ok := agent.FromEnv(); ok {
+		return
+	}
+	if s == nil || s.m == nil || s.m.PG() == nil {
+		return
+	}
+	s.bootAutoVerifyOnce.Do(func() {
+		s.autoVerifyBootCLIOnce(ctx)
+	})
+}
+
+func (s *Server) autoVerifyBootCLIOnce(ctx context.Context) {
+	pg := s.m.PG()
+	if pg == nil {
+		return
+	}
+
+	// If an active profile is already configured and ready/valid, nothing to do.
+	active, err := pg.ActiveProfile()
+	if err == nil && active != nil {
+		if active.Kind == "cli" {
+			if active.CredentialVerificationState == "ready" || active.AllowUnverifiedDispatch {
+				return
+			}
+		} else if strings.TrimSpace(active.APIKey) != "" {
+			return
+		}
+	}
+
+	profiles, err := pg.ListProfiles()
+	if err != nil || len(profiles) == 0 {
+		return
+	}
+
+	// If an enrolled CLI profile is already verified as ready, activate it directly.
+	var readyCandidate *db.LLMProfile
+	for _, p := range profiles {
+		if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) && p.CLIAdapter == cli.AdapterCodex {
+			readyCandidate = p
+			break
+		}
+	}
+	if readyCandidate == nil {
+		for _, p := range profiles {
+			if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) {
+				readyCandidate = p
+				break
+			}
+		}
+	}
+	if readyCandidate != nil {
+		if err := pg.SetActiveProfile(readyCandidate.ID); err == nil {
+			s.invalidateProfileAgents()
+			s.reapplyActiveProfile()
+			go s.reconcileConcurrency()
+			log.Printf("[llm] boot auto-verify activated existing ready CLI profile %s (%d)", readyCandidate.Name, readyCandidate.ID)
+			return
+		}
+	}
+
+	// Select best/default unverified candidate: codex first if enrolled, else first enrolled CLI profile.
+	var candidate *db.LLMProfile
+	for _, p := range profiles {
+		if p.Kind == "cli" && p.CLIAdapter == cli.AdapterCodex {
+			candidate = p
+			break
+		}
+	}
+	if candidate == nil {
+		for _, p := range profiles {
+			if p.Kind == "cli" {
+				candidate = p
+				break
+			}
+		}
+	}
+	if candidate == nil {
+		return
+	}
+
+	// Exactly ONE verification attempt at boot via VerifyProfile (bounded probe, audited CLIAttempt).
+	verifyErr := s.VerifyProfile(ctx, candidate.ID)
+	if verifyErr == nil {
+		if err := pg.SetActiveProfile(candidate.ID); err != nil {
+			log.Printf("[llm] boot auto-verify failed to set active profile %s (%d): %v", candidate.Name, candidate.ID, err)
+			return
+		}
+		s.invalidateProfileAgents()
+		s.reapplyActiveProfile()
+		go s.reconcileConcurrency()
+		log.Printf("[llm] boot auto-verified and activated CLI profile %s (%d, adapter %s) - engine active", candidate.Name, candidate.ID, candidate.CLIAdapter)
+		return
+	}
+
+	// Fail closed: log why (failure class only, masked hint, timestamp) and leave engine idle.
+	// Never log secrets, error messages containing raw output, or raw tokens.
+	_, class := verificationFailureMetadata(verifyErr.Error())
+	if class == "" {
+		class = "unknown"
+	}
+	maskedHint := cli.MaskAccountHint(candidate.CredentialAccountHint)
+	if maskedHint == "" {
+		maskedHint = "none"
+	}
+	log.Printf("[llm] boot auto-verify failed: class=%s hint=%s timestamp=%s - engine idle",
+		class, maskedHint, time.Now().UTC().Format(time.RFC3339))
+}
