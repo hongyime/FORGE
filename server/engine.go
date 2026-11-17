@@ -972,6 +972,9 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	// planner / rule-layer admissions do not go through Task.Notify, so release
 	// parked workers once the round has written its intents.
 	defer t.notifyWorkers()
+	if planner != nil {
+		planner.SetNotify(t.Notify)
+	}
 	e.stampFirstRun(t)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }

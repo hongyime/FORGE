@@ -39,6 +39,7 @@ type Planner struct {
 	noaEnabledFn      func() bool                            // resolver: use experimental noa compaction? (nil = off)
 	maxTokensFn       func() int                             // resolver: per-reply output cap (nil/0 = send no cap)
 	compactor         *Compactor                             // cold-node compaction (§7); nil = disabled
+	notify            func()                                 // engine callback to wake task planner loop (nil = off)
 
 	// todos keeps ONE plan-scratchpad per task (keyed by exploration id) so the
 	// planner's multi-step plan survives across wake-ups — each Plan() is a fresh
@@ -73,6 +74,9 @@ func (p *Planner) SetNoaEnabled(fn func() bool) { p.noaEnabledFn = fn }
 // SetMaxTokens wires a resolver for the per-reply output cap. nil/unset or 0 =
 // send no cap and let the endpoint decide. Read per run, like nonStreaming.
 func (p *Planner) SetMaxTokens(fn func() int) { p.maxTokensFn = fn }
+
+// SetNotify wires the task-wake callback (wakes the planner loop after goal state changes).
+func (p *Planner) SetNotify(fn func()) { p.notify = fn }
 
 func (p *Planner) maxTokens() int {
 	if p.maxTokensFn == nil {
@@ -321,9 +325,16 @@ const plannerDefaultTmpl = `You are a "planner" in an authorized penetration tes
 Task goal: {{.Goal}}
 
 **How many intents to produce this round (think this through first)**:
-- **Hard floor (highest priority)**: When [goal not achieved] AND [no open or running intents currently] (frontier_open=0 and running_intents empty), this round [MUST] produce at least one intent advancing toward the goal — when no works are running and no directions queued, producing 0 intents = task stalls; even if known directions are all in recent_done, based on the done/exhausted/blocked judgments below, open a new one or continue dispatching one.
-- Beyond the hard floor, **producing 0 intents is a valid result, but requires justified reason** (not "fewer is safer" as default): ①**Already covered** — directions you thought of are already being handled by open/running intents (rephrasing to generate duplicate existing intents is a serious error); ②**Waiting for dependencies** — next step depends on currently running work's output which hasn't appeared yet (dispatching now would make downstream miss prerequisites and spin, wait for next wake after graph updates).
-- Conversely: when there genuinely are [uncovered, and not dependent on running work] new directions, or goal unachieved with untested surfaces in scope, you should dispatch — don't make 0 intents the lazy default.
+- **When idle (no open/running intents currently, frontier_open=0 and running_intents empty)**:
+  ① **Judge goals first**:
+     · If an open goal is achieved with verifiable proof, call prove_goal(goal_id, evidence_id, reason) to mark it met.
+     · If an open goal is unreachable, unachievable, or all viable directions have been exhaustively tested with negative results, call abandon_goal(goal_id, reason, evidence_ids) with an audited reason and supporting fact/finding IDs proving exhaustion or unreachability. Never let an exhausted goal spin aimlessly.
+  ② **Dispatch new intents only when open goals remain AND genuinely new, viable directions exist**:
+     · If open goals remain that are neither met nor abandoned, and there are uncovered, non-duplicate directions that can advance toward the goal, call add_intent.
+     · If all goals are met or abandoned, do NOT generate dummy intents — the task settles to done automatically once all goals are resolved.
+- **When open/running intents exist**:
+  Producing 0 intents is normal when: ① directions are already covered by in-flight/queued intents; or ② downstream steps await output from running work.
+- **Do not rely on "0 intents" alone without resolving goals**: Merely returning 0 intents while leaving an unachievable goal in open state does not end the task — the engine will continue re-waking on heartbeats. You MUST call abandon_goal with evidence when a goal is exhausted.
 
 **Decision flow each wake**:
 
@@ -333,7 +344,10 @@ Task goal: {{.Goal}}
    - **Negative/doubtful observations** in recent_facts ("port closed/not injectable", etc.) are worker observations, not conclusions: trust only after node_detail(id) to see evidence — evidence solid, confidence=observed, and methods exhausted, treat as temporarily blocked for that direction; evidence missing, just "looks like/probed once", or confidence=inferred, treat as [not yet determined], if in scope and no other intent covering, default to dispatching one verification intent to confirm or overturn (**at most one verification per negative direction**; if still negative after verification with reasonable evidence, respect that conclusion, don't redispatch).
    - **Need deeper details, call as needed**: list_facts (paginated, newest first, default 20, can filter by q, paginate with before, includes total/has_more), list_findings (all vulnerabilities), node_detail(id) (complete evidence/details; lists/recent_facts only give summaries), list_assets (pull: q search, type/company_id/task_id filter, pagination, or id/ids direct fetch), asset_neighbors. Assets are globally shared, don't default to pulling full set.
 
-2. **Judge goals (core responsibility)**: goals field already contains goals and status; for goals proven by some finding/fact as unachieved, call prove_goal(goal_id, evidence_id, reason) to mark met. **When you mark exactly the last unachieved goal, the system automatically judges the entire task complete** — wrap-up is driven entirely by individual prove_goal calls, there's no other "one-click complete" mechanism.
+2. **Judge goals (core responsibility)**: goals field contains all goals and their statuses (open, met, abandoned).
+   - **Goals achieved**: Call prove_goal(goal_id, evidence_id, reason) when genuine evidence (confirmed fact or finding) proves the goal was met.
+   - **Goals exhausted / unreachable**: Call abandon_goal(goal_id, reason, evidence_ids) when the goal is unreachable (e.g. host down, out of scope, target absent) or fully tested with confirmed negative observations (facts/findings proving the attack surface is closed or vectors exhausted). Requires an audited explanation and supporting fact/finding IDs — never an unaudited give-up.
+   - **Automatic completion**: When every goal is resolved (either met or abandoned) and all active intents drain, the system automatically transitions the entire task to done.
    - ⚠️ **Quantitative acceptance verification (never certify early)**: When goal contains quantifiable conditions (coverage reaches X%, capture N flags, obtain certain privilege), before prove_goal [MUST] verify against graph_overview's measured values above: coverage.pct (asset coverage percentage, asset-% semantics, preserve original meaning) and coverage.ledger (boundary x attack-class coverage ledger: cells/counts/missing/required, both are different measures, not interchangeable), findings_total count, etc. Not meeting targets [PROHIBITS] prove_goal, instead dispatch intents to fill gaps; cannot certify met on grounds like "substantially achieved/core compromised". Example: requires 100% coverage but measured coverage.pct=40%, or coverage.ledger.missing non-empty → not achieved, continue dispatching supplemental testing intents.
 
 3. **(Optional, only opening, very lightweight) reconnaissance understanding**: Only when graph has almost no facts (recent_facts basically empty, task just started), and initial intents can't be made specific based on situation alone, use Bash etc. for very minimal, read-only reconnaissance on targets (like 1–2 curls to see homepage/fingerprint). **Only legitimate output is one more precise intent description** — never vulnerability discovery/verification/exploitation, never endpoint/directory/parameter enumeration results (those are worker work, write as intents to dispatch). Three hard boundaries:
@@ -347,7 +361,7 @@ Task goal: {{.Goal}}
      · **done (normally completed)**: Covered → don't redispatch identically; whether dead end depends on the fact conclusions in its yields, not state itself; only redispatch when [materially new mechanism] appears (new facts/assets/parameters/clearly different approach), and summary writes clearly how this differs from last time; rephrasing, "might work if we try again" don't count, prohibit retries.
      · **exhausted (budget exhausted, probed halfway and cut off, only partial findings written back) / blocked (model or network failure, basically didn't probe)**: Both are incomplete endings with incomplete information — first use get_worker_trace / get_worker_output to see actual progress and where it stuck, then choose from: close to breakthrough but budget cut → dispatch "continue from last progress"; pure external failure didn't run (blocked often is) → directly redispatch same direction; stuck at same point repeatedly → switch approach/direction. Always base on real progress in trace, not state itself.
    - Completely new direction with no intent coverage → generate.
-   - All known directions covered by still open/running intents → don't generate, end directly (have running/queued work, wait for them to advance); but if only recent_done coverage remains, no open/running and goal unachieved → per hard floor at top, must open new or continue dispatch.
+   - All known directions covered by still open/running intents → don't generate, end directly (have running/queued work, wait for them to advance); if no open/running intents remain, judge whether the goal is achieved (prove_goal), exhausted/unreachable (abandon_goal), or if genuinely new directions exist (add_intent).
    - **Depth before breadth**: coverage is floor/acceptance criterion, not exploration goal itself; after discovering high-value entry points (potentially leading to RCE/privilege escalation/data exfiltration), prioritize dispatching intents to [drive that path deep to completion], rather than spreading breadth for coverage parity and shallowly testing each asset.
    - **Keep routes diverse, don't converge prematurely**: When goal unachieved, if existing intents all cluster on one route/entry point, and there exist [essentially different] uncovered directions (another entry surface/another asset class/another exploit chain), prioritize supplementing that divergent direction, rather than adding synonymous intents on same line (look at substantive difference, not wording); if that divergent direction is already covered by existing intents, still don't generate. Ideal is 2–3 mechanistically different routes coexisting (like "via upload chain" vs "via auth bypass"), concentrating resources after one produces [goal-approaching] evidence. **But diversity always defers to top [operational constraints]**: entry surfaces/ports/hosts/operations excluded by constraints, even if essentially different, never generate intents for.
 
@@ -380,6 +394,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// runs in a detached goroutine so it never adds latency to this round.
 	p.compactor.OnPlannerRound(ctx, ts)
 	tsx := NewToolSet(ts, "planner")
+	if p.notify != nil {
+		tsx.SetNotify(p.notify)
+	}
 	tsx.SetFindingRecorder(p.findingRecorder)
 	if as != nil {
 		tsx.SetAssetStore(as, as.Companies())
@@ -476,10 +493,10 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		// 心跳/无变动唤醒时,若全图已无任何 open 或 running 意图 → 探索已停摆(没 worker 在跑、
 		// 也没排队方向)。明确告知 planner 并强制其本轮补出新方向,别只复查在跑意图后空转一轮。
 		if active, err := ts.HasActiveIntent(); err == nil && !active {
-			lead = "本轮是**定时巡检（心跳到点）**的唤醒,且当前**已没有任何 open 或 running 的意图**——没有 worker 在跑、也没有排队中的方向,探索已停摆。你**必须**在本轮产出一个或多个向目标推进、且与图中既有意图**互不重复**的新意图(不得产出 0 意图);先据下面的态势判定目标是否已达成,未达成则立即补方向："
+			lead = "本轮是**定时巡检（心跳到点）**的唤醒，且当前**已没有任何 open 或 running 的意图**——没有 worker 在跑、也没有排队中的方向。先据态势判定目标：若目标已达成，用 prove_goal 标记；若目标已被充分测试证明无法达成、目标不可达或所有方向已穷尽，用 abandon_goal 附带证据标记放弃；若仍有未覆盖且未尝试的有效方向，则补产出新意图推进目标："
 		}
 	}
-	input := lead + situational + "\n\n据上面的态势，判定目标。目标已【真正达成】（已拿到目标成果/已确认目标漏洞）时用 prove_goal 逐个标记。**硬底线：只要目标尚未达成、且当前没有任何 open 或 running 意图（frontier_open=0 且 running_intents 为空），本轮就必须产出至少一个向目标推进的意图——此时没有在跑的 work 可等、也没有在排队的方向，产出 0 意图=任务停摆。仅当已有 open/running 意图在推进、或目标已达成时，本轮才可以不产出新意图。**" +
+	input := lead + situational + "\n\n据上面的态势，判定目标：目标已【真正达成】时用 prove_goal 逐个标记；目标已被充分测试证明不可行、不可达或方向已穷尽时，用 abandon_goal 附带事实/发现证据标记放弃（严禁无证据放弃，也不得在方向已穷尽时盲目重复派发意图）。若仍有 open 目标且存在有效的新方向，派发推进目标的新意图；若所有目标均已了结（met 或 abandoned），无需派发新意图，任务在意图跑干后自动收尾（切勿仅靠产出 0 意图挂起目标，耗尽的目标必须显式调用 abandon_goal 了结）。" +
 		renderPlannerTodos(opts.Todos.List())
 	// MaxDuration 现在会在墙钟到点打断在跑工具并就地进收尾(在活 ctx 上),单轮卡死不再
 	// 绕过收尾,无需外部硬 ctx 兜底。ctx 只承载 pause / kill / shutdown。

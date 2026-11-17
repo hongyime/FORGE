@@ -270,6 +270,53 @@ func (s *ExplorationStore) SetNodeState(id int64, state string) error {
 	return err
 }
 
+// AbandonGoal marks an open goal node as abandoned, records the audited reason
+// and evidence IDs in the node's payload, and bumps content_version.
+func (s *ExplorationStore) AbandonGoal(id int64, reason string, evidenceIDs []int64) error {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return fmt.Errorf("reason is required")
+	}
+	if len(evidenceIDs) == 0 {
+		return fmt.Errorf("evidence_ids is required")
+	}
+
+	var rawPayload []byte
+	var state string
+	err := s.db.QueryRow(`SELECT state, payload FROM exploration_nodes WHERE id=$1 AND exploration_id=$2 AND kind='goal'`, id, s.expID).Scan(&state, &rawPayload)
+	if err != nil {
+		return fmt.Errorf("goal not found: %w", err)
+	}
+	if state != "open" {
+		return fmt.Errorf("goal %d is in state %q; only open goals can be abandoned", id, state)
+	}
+
+	payload := map[string]any{}
+	if len(rawPayload) > 0 {
+		_ = json.Unmarshal(rawPayload, &payload)
+	}
+	payload["abandon_reason"] = reason
+	payload["abandon_evidence_ids"] = evidenceIDs
+	payload["abandoned_at"] = time.Now().UTC().Format(time.RFC3339)
+	updatedRaw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("marshal goal payload: %w", err)
+	}
+
+	res, err := s.db.Exec(`
+UPDATE exploration_nodes
+SET state='abandoned', payload=$1, blocked_reason=NULL, content_version=content_version+1
+WHERE id=$2 AND exploration_id=$3 AND kind='goal' AND state='open'`, string(updatedRaw), id, s.expID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("goal %d state could not be updated to abandoned", id)
+	}
+	return nil
+}
+
 // UpdateGoalPayload rewrites a goal node's payload text (and optional vulnclass);
 // scoped to kind='goal' so it can never mutate an intent/fact by id. Returns an
 // error if no such goal exists in this exploration.

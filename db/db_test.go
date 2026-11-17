@@ -51,15 +51,11 @@ func TestApplySchemaRetriesOnlyDeadlocks(t *testing.T) {
 	}
 }
 
-// testDSN returns the configured DSN, skipping the test when neither the env var
-// nor a config file supplies one (DSN no longer has a built-in default).
+// testDSN returns the dedicated test DSN, skipping the test when no test
+// database is configured and rejecting any non-test database name.
 func testDSN(t *testing.T) string {
 	t.Helper()
-	dsn, _, err := DSN()
-	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
-	}
-	return dsn
+	return TestDSN(t)
 }
 
 // TestOpenSeed opens the live dev PG, applies schema, seeds, and verifies the

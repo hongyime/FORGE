@@ -2,6 +2,8 @@ package server
 
 import (
 	"database/sql"
+	"errors"
+	"log"
 	"os"
 	"testing"
 
@@ -44,10 +46,15 @@ func TestMain(m *testing.M) {
 	// subject is another locale set FORGE_LANG for themselves with t.Setenv.
 	os.Unsetenv("FORGE_LANG")
 
-	dsn, _, err := db.DSN()
+	dsn, err := db.ResolveTestDSN()
 	if err != nil {
-		os.Exit(m.Run())
+		if errors.Is(err, db.ErrNoTestDB) {
+			os.Unsetenv("FORGE_PG_DSN")
+			os.Exit(m.Run())
+		}
+		log.Fatalf("test database rejected: %v", err)
 	}
+	os.Setenv("FORGE_PG_DSN", dsn)
 	conn, err := sql.Open("pgx", dsn)
 	if err != nil || conn.Ping() != nil {
 		os.Exit(m.Run())

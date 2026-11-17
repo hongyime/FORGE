@@ -3,6 +3,8 @@ package evidence
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"log"
 	"os"
 	"testing"
 
@@ -16,9 +18,15 @@ import (
 // takes ACCESS EXCLUSIVE locks, and running it outside the shared serialization
 // point deadlocks against another package's live transactions (SQLSTATE 40P01).
 func TestMain(m *testing.M) {
-	if os.Getenv("FORGE_PG_DSN") == "" {
-		os.Exit(m.Run())
+	dsn, err := db.ResolveTestDSN()
+	if err != nil {
+		if errors.Is(err, db.ErrNoTestDB) {
+			os.Unsetenv("FORGE_PG_DSN")
+			os.Exit(m.Run())
+		}
+		log.Fatalf("test database rejected: %v", err)
 	}
+	os.Setenv("FORGE_PG_DSN", dsn)
 	os.Exit(runEvidenceSuite(m))
 }
 func runEvidenceSuite(m *testing.M) int {

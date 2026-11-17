@@ -2,6 +2,8 @@ package agent
 
 import (
 	"database/sql"
+	"errors"
+	"log"
 	"os"
 	"testing"
 
@@ -13,10 +15,15 @@ import (
 // agent test suite so cross-package DELETE cleanup races with db/server
 // packages are avoided when running `go test ./...`.
 func TestMain(m *testing.M) {
-	dsn, _, err := db.DSN()
+	dsn, err := db.ResolveTestDSN()
 	if err != nil {
-		os.Exit(m.Run())
+		if errors.Is(err, db.ErrNoTestDB) {
+			os.Unsetenv("FORGE_PG_DSN")
+			os.Exit(m.Run())
+		}
+		log.Fatalf("test database rejected: %v", err)
 	}
+	os.Setenv("FORGE_PG_DSN", dsn)
 	conn, err := sql.Open("pgx", dsn)
 	if err != nil || conn.Ping() != nil {
 		os.Exit(m.Run())

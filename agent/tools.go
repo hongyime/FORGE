@@ -1261,6 +1261,9 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 			}
 			_ = t.ts.Link(ev, db.RelProves, goal)
 			_ = t.ts.SetNodeState(goal, "met")
+			if t.notify != nil {
+				t.notify()
+			}
 			// 每标记一个目标 met，就检查本任务是否【所有目标】都已 met；若是，自动判定
 			// 任务完成（置 GoalMet），无需再依赖模型显式调 goal_met。
 			if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil && len(goals) > 0 {
@@ -1278,6 +1281,85 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 				}
 			}
 			return actool.Text(fmt.Sprintf("goal %d marked met", goal)), nil
+		})
+}
+
+func (t *ToolSet) abandonGoal() actool.CoreTool {
+	return t.writeExpTool("abandon_goal", "Transition an unreachable or fully-tested goal from open to abandoned. Requires an audited reason explaining why the goal is unachievable or exhausted, plus supporting evidence (fact or finding IDs proving negative results, host unreachable, defense in depth, or exhausted vectors). Never call without genuine evidence.",
+		obj(map[string]any{
+			"goal_id":      idp("Goal node id of this task to abandon"),
+			"reason":       str("Audited explanation of why the goal cannot be achieved or is exhausted"),
+			"evidence_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Supporting fact or finding node IDs proving this goal is unreachable or exhausted"},
+			"evidence_id":  idp("Single fact/finding node ID (alternative to evidence_ids)"),
+		}, "goal_id", "reason"),
+		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+			var a struct {
+				GoalID      json.RawMessage   `json:"goal_id"`
+				Reason      string            `json:"reason"`
+				EvidenceIDs []json.RawMessage `json:"evidence_ids"`
+				EvidenceID  json.RawMessage   `json:"evidence_id"`
+			}
+			if err := json.Unmarshal(in, &a); err != nil {
+				return actool.Errorf(fmt.Sprintf("invalid json input: %v", err)), nil
+			}
+			goal := pid(a.GoalID)
+			if goal == 0 {
+				return actool.Errorf("goal_id is required"), nil
+			}
+			reason := strings.TrimSpace(a.Reason)
+			if reason == "" {
+				return actool.Errorf("reason is required: abandon_goal requires an audited explanation"), nil
+			}
+			rawEvIDs := a.EvidenceIDs
+			if len(rawEvIDs) == 0 && len(a.EvidenceID) > 0 {
+				rawEvIDs = []json.RawMessage{a.EvidenceID}
+			}
+			evIDs := pidList(rawEvIDs)
+			if len(evIDs) == 0 {
+				return actool.Errorf("evidence_ids is required: abandon_goal requires supporting fact/finding IDs — never an unaudited give-up"), nil
+			}
+
+			goalNode, err := t.ts.GetNode(goal)
+			if err != nil || goalNode == nil || goalNode.Kind != db.KindGoal {
+				return actool.Errorf("goal_id must be a goal node of this task (related-task goals are read-only)"), nil
+			}
+			if goalNode.State != "open" {
+				return actool.Errorf(fmt.Sprintf("goal %d is in state %q; only open goals can be abandoned", goal, goalNode.State)), nil
+			}
+
+			for _, ev := range evIDs {
+				if ev <= 0 {
+					return actool.Errorf(fmt.Sprintf("invalid evidence ID %d", ev)), nil
+				}
+				evidenceNode, err := t.ts.GetNodeWithSources(ev)
+				if err != nil || evidenceNode == nil || (evidenceNode.Kind != db.KindFact && evidenceNode.Kind != db.KindFinding) {
+					return actool.Errorf(fmt.Sprintf("evidence ID %d must be a fact or finding node of this task or a directly related task", ev)), nil
+				}
+			}
+
+			if err := t.ts.AbandonGoal(goal, reason, evIDs); err != nil {
+				return actool.Errorf(fmt.Sprintf("abandon goal: %v", err)), nil
+			}
+
+			meta, _ := json.Marshal(map[string]any{
+				"decision_source": "planner",
+				"goal_id":         goal,
+				"reason":          reason,
+				"evidence_ids":    evIDs,
+			})
+			_, _ = t.ts.AppendActivity(db.Activity{
+				Worker:   "planner",
+				Kind:     "goal_abandoned",
+				NodeID:   &goal,
+				Summary:  fmt.Sprintf("Planner abandoned goal %d: %s", goal, reason),
+				Metadata: meta,
+			})
+
+			if t.notify != nil {
+				t.notify()
+			}
+
+			return actool.Text(fmt.Sprintf("goal %d marked abandoned: %s", goal, reason)), nil
 		})
 }
 
@@ -2244,7 +2326,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
 		t.expandDigest(),
-		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proposeGoal(), t.proveGoal(), t.goalMet(),
+		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proposeGoal(), t.proveGoal(), t.abandonGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
 		// report_finding：规划态势研判时若自身已确证漏洞，可直接登记（与 worker 同工具）。
 		t.addFinding(),

@@ -32,6 +32,8 @@ docker exec "$container" sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "
 
 FORGE_PG_DSN="postgres://${user}:${password}@${hostport}/${dbname}?sslmode=disable"
 export FORGE_PG_DSN
+FORGE_TEST_PG_DSN="$FORGE_PG_DSN"
+export FORGE_TEST_PG_DSN
 export FORGE_SKIP_VPN_CHECK=1
 
-exec go test -p 1 ./db/ ./server/ ./evidence/ ./traffic/ "$@"
+exec go test -p 1 ./db/ ./agent/ ./server/ ./evidence/ ./traffic/ "$@"
