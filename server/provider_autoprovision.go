@@ -231,7 +231,12 @@ func (s *Server) autoVerifyBootCLIOnce(ctx context.Context) {
 		s.invalidateProfileAgents()
 		s.reapplyActiveProfile()
 		go s.reconcileConcurrency()
-		log.Printf("[llm] boot auto-verified and activated CLI profile %s (%d, adapter %s) - engine active", candidate.Name, candidate.ID, candidate.CLIAdapter)
+		maskedHint := cli.MaskAccountHint(candidate.CredentialAccountHint)
+		if maskedHint == "" {
+			maskedHint = "none"
+		}
+		log.Printf("[llm] boot auto-verified and activated CLI profile %s (%d, adapter %s, result=success, hint=%s, timestamp=%s) - engine active",
+			candidate.Name, candidate.ID, candidate.CLIAdapter, maskedHint, time.Now().UTC().Format(time.RFC3339))
 		return
 	}
 

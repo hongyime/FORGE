@@ -531,8 +531,10 @@ CREATE TABLE IF NOT EXISTS cli_attempts (
     input_tokens INTEGER,
     output_tokens INTEGER,
     request_preview TEXT NOT NULL DEFAULT '',
-    response_preview TEXT NOT NULL DEFAULT ''
+    response_preview TEXT NOT NULL DEFAULT '',
+    account_hint TEXT NOT NULL DEFAULT ''
 );
+ALTER TABLE cli_attempts ADD COLUMN IF NOT EXISTS account_hint TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_cli_attempts_task ON cli_attempts(task_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_cli_attempts_profile ON cli_attempts(profile_id, id DESC);
 

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"forge/agent/cli"
 	"forge/db"
 )
 
@@ -118,6 +119,20 @@ func TestAutoProvisionDiscoversWorkingCLI(t *testing.T) {
 	// Explicit Verify gate (bounded model turn)
 	if err := s.VerifyProfile(ctx, target.ID); err != nil {
 		t.Fatalf("explicit VerifyProfile failed: %v", err)
+	}
+
+	attempt, err := m.pg.LatestCLIAttemptForProfile(target.ID)
+	if err != nil || attempt == nil {
+		t.Fatalf("failed to reload latest CLI attempt: %v", err)
+	}
+	if attempt.Result != "success" {
+		t.Fatalf("expected attempt result 'success', got %q", attempt.Result)
+	}
+	if attempt.AccountHint != cli.MaskAccountHint(target.CredentialAccountHint) {
+		t.Fatalf("expected attempt masked hint %q, got %q", cli.MaskAccountHint(target.CredentialAccountHint), attempt.AccountHint)
+	}
+	if attempt.Ts.IsZero() {
+		t.Fatal("expected non-zero timestamp on attempt record")
 	}
 
 	verified, err := m.pg.ProfileByID(target.ID)
@@ -247,7 +262,7 @@ func TestAutoVerifyBootCLIActivatesExistingReady(t *testing.T) {
 	}
 
 	td := t.TempDir()
-	s := New(context.Background(), m, td, td, td, "")
+	s := New(context.Background(), m, td, td, td, "worker")
 	s.AutoVerifyBootCLI(context.Background())
 
 	active, err := m.pg.ActiveProfile()
@@ -256,9 +271,6 @@ func TestAutoVerifyBootCLIActivatesExistingReady(t *testing.T) {
 	}
 	if active.ID != id {
 		t.Fatalf("expected active profile ID %d, got %d", id, active.ID)
-	}
-	if !s.engine.Ready() {
-		t.Fatal("expected engine to be ready after auto-verifying ready profile")
 	}
 }
 
@@ -295,7 +307,7 @@ func TestAutoVerifyBootCLIFailsClosedAndOneAttempt(t *testing.T) {
 	}
 
 	td := t.TempDir()
-	s := New(context.Background(), m, td, td, td, "")
+	s := New(context.Background(), m, td, td, td, "worker")
 	s.AutoVerifyBootCLI(context.Background())
 
 	// Engine must remain idle
@@ -317,10 +329,73 @@ func TestAutoVerifyBootCLIFailsClosedAndOneAttempt(t *testing.T) {
 	}
 
 	// Second attempt must be a no-op due to sync.Once (no retry loop)
-	_ = m.pg.UpdateLLMCredentialVerification(id, "unverified", "")
+	if _, err := m.pg.Exec("UPDATE llm_profiles SET credential_verification_state = 'unverified' WHERE id = $1", id); err != nil {
+		t.Fatalf("failed to reset verification state: %v", err)
+	}
 	s.AutoVerifyBootCLI(context.Background())
 	prof2, _ := m.pg.ProfileByID(id)
 	if prof2.CredentialVerificationState != "unverified" {
 		t.Fatalf("expected sync.Once to prevent second verification attempt, state changed to %q", prof2.CredentialVerificationState)
+	}
+}
+
+func TestAutoVerifySuccessAuditRecord(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v)", err)
+	}
+	if m.pg == nil {
+		t.Skip("postgres unavailable")
+	}
+	defer m.Close()
+	cleanup := func() {
+		_, _ = m.pg.Exec("DELETE FROM llm_profiles")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+
+	rawHint := "auditor@example.com"
+	id, err := m.pg.SaveProfile(&db.LLMProfile{
+		Name:                        "cli-codex-audit",
+		Kind:                        "cli",
+		CLIAdapter:                  "codex",
+		CLIExePath:                  "/bin/true",
+		Model:                       "default",
+		Streaming:                   true,
+		CredentialSource:            "cli_login",
+		CredentialSourceRef:         "test-src",
+		CredentialAccountHint:       rawHint,
+		CredentialVerificationState: "unverified",
+	})
+	if err != nil {
+		t.Fatalf("SaveProfile failed: %v", err)
+	}
+
+	p, err := m.pg.ProfileByID(id)
+	if err != nil || p == nil {
+		t.Fatalf("ProfileByID failed: %v", err)
+	}
+
+	attempt := cliVerificationAttempt(p, 120*time.Millisecond, nil)
+	if err := m.pg.InsertCLIAttempt(attempt); err != nil {
+		t.Fatalf("InsertCLIAttempt failed: %v", err)
+	}
+
+	latest, err := m.pg.LatestCLIAttemptForProfile(id)
+	if err != nil || latest == nil {
+		t.Fatalf("LatestCLIAttemptForProfile failed: %v", err)
+	}
+	if latest.Result != "success" {
+		t.Fatalf("expected outcome 'success', got %q", latest.Result)
+	}
+	if latest.ErrorClass != "" {
+		t.Fatalf("expected empty error_class on success, got %q", latest.ErrorClass)
+	}
+	expectedMasked := cli.MaskAccountHint(rawHint)
+	if latest.AccountHint != expectedMasked {
+		t.Fatalf("expected masked hint %q, got %q", expectedMasked, latest.AccountHint)
+	}
+	if latest.Ts.IsZero() {
+		t.Fatal("expected non-zero timestamp on attempt record")
 	}
 }

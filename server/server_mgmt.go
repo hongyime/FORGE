@@ -2098,9 +2098,14 @@ func cliVerificationAttempt(p *db.LLMProfile, latency time.Duration, verifyErr e
 			class = "host_resource"
 		}
 	}
+	accountHint := ""
+	if p != nil {
+		accountHint = cli.MaskAccountHint(p.CredentialAccountHint)
+	}
 	return &db.CLIAttempt{
 		ProfileID: p.ID, CredentialSource: p.CredentialSourceRef, Adapter: p.CLIAdapter, Model: p.Model,
 		Worker: "credential_verification", DurationMs: int(latency.Milliseconds()), Result: result, ErrorClass: class,
+		AccountHint: accountHint,
 	}
 }
 

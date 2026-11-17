@@ -23,6 +23,7 @@ type CLIAttempt struct {
 	OutputTokens     *int      `json:"output_tokens,omitempty"`
 	RequestPreview   string    `json:"request_preview,omitempty"`
 	ResponsePreview  string    `json:"response_preview,omitempty"`
+	AccountHint      string    `json:"account_hint,omitempty"`
 }
 
 const cliAttemptsSchema = `
@@ -44,8 +45,10 @@ CREATE TABLE IF NOT EXISTS cli_attempts (
     input_tokens INTEGER,
     output_tokens INTEGER,
     request_preview TEXT NOT NULL DEFAULT '',
-    response_preview TEXT NOT NULL DEFAULT ''
+    response_preview TEXT NOT NULL DEFAULT '',
+    account_hint TEXT NOT NULL DEFAULT ''
 );
+ALTER TABLE cli_attempts ADD COLUMN IF NOT EXISTS account_hint TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_cli_attempts_task ON cli_attempts(task_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_cli_attempts_profile ON cli_attempts(profile_id, id DESC);
 `
@@ -56,10 +59,21 @@ func (d *DB) EnsureCLIAttemptsTable() error {
 }
 
 func (d *DB) InsertCLIAttempt(a *CLIAttempt) error {
-	_, err := d.Exec(`INSERT INTO cli_attempts(profile_id,credential_source_ref,adapter,model,session_id,task_id,worker,duration_ms,native_thread_id,result,error_class,usage_known,input_tokens,output_tokens,request_preview,response_preview)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+	_, err := d.Exec(`INSERT INTO cli_attempts(profile_id,credential_source_ref,adapter,model,session_id,task_id,worker,duration_ms,native_thread_id,result,error_class,usage_known,input_tokens,output_tokens,request_preview,response_preview,account_hint)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
 		a.ProfileID, a.CredentialSource, a.Adapter, a.Model, a.SessionID, a.TaskID, a.Worker,
 		a.DurationMs, a.NativeThreadID, a.Result, a.ErrorClass, a.UsageKnown, a.InputTokens,
-		a.OutputTokens, a.RequestPreview, a.ResponsePreview)
+		a.OutputTokens, a.RequestPreview, a.ResponsePreview, a.AccountHint)
 	return err
+}
+
+func (d *DB) LatestCLIAttemptForProfile(profileID int64) (*CLIAttempt, error) {
+	row := d.QueryRow(`SELECT id, ts, profile_id, credential_source_ref, adapter, model, session_id, task_id, worker, duration_ms, native_thread_id, result, error_class, usage_known, input_tokens, output_tokens, request_preview, response_preview, account_hint
+FROM cli_attempts WHERE profile_id = $1 ORDER BY id DESC LIMIT 1`, profileID)
+	var a CLIAttempt
+	err := row.Scan(&a.ID, &a.Ts, &a.ProfileID, &a.CredentialSource, &a.Adapter, &a.Model, &a.SessionID, &a.TaskID, &a.Worker, &a.DurationMs, &a.NativeThreadID, &a.Result, &a.ErrorClass, &a.UsageKnown, &a.InputTokens, &a.OutputTokens, &a.RequestPreview, &a.ResponsePreview, &a.AccountHint)
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
 }
