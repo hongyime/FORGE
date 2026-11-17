@@ -23,6 +23,7 @@ type ProbeResult struct {
 }
 
 var versionRe = regexp.MustCompile(`(?i)codex[-_ ]?cli\s+v?(\d+\.\d+(?:\.\d+)?)`)
+var opencodeCredentialRe = regexp.MustCompile(`(?mi)^\s*(?:[│|]\s*)?(?:[●*]\s+)?[[:alnum:]][^\r\n]*\s+(oauth|api)\s*$`)
 
 // probeTimeout bounds each probe child run.
 const probeTimeout = 30 * time.Second
@@ -198,8 +199,7 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 			},
 		})
 		acancel()
-		low := strings.ToLower(authOut.String() + "\n" + arr.stderrTail)
-		if arr.exitErr == nil && containsAny(low, "oauth", "api key", "token", "logged in", "github", "anthropic", "openai", "google") {
+		if arr.exitErr == nil && opencodeAuthReady(authOut.String()) {
 			res.Ready = true
 			return res
 		}
@@ -247,4 +247,8 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 		res.Hint = fmt.Sprintf("%s did not complete a test turn; check the CLI login state and model", spec.Name)
 	}
 	return res
+}
+
+func opencodeAuthReady(output string) bool {
+	return opencodeCredentialRe.MatchString(output)
 }

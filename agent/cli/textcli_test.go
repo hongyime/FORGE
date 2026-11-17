@@ -201,6 +201,15 @@ func TestProbeOpencodeUsesReadOnlyAuthStatus(t *testing.T) {
 	}
 }
 
+func TestOpencodeAuthRejectsUnstructuredTokenText(t *testing.T) {
+	if opencodeAuthReady("token available for google") {
+		t.Fatal("generic token text must not count as an authenticated opencode credential")
+	}
+	if !opencodeAuthReady("●  OpenAI oauth\n●  Z.AI Coding Plan api") {
+		t.Fatal("structured opencode credential rows should count as authenticated")
+	}
+}
+
 func TestProbeUnsupportedCLIs(t *testing.T) {
 	for _, name := range []string{"gh", "ollama"} {
 		res := Probe(context.Background(), Options{Adapter: name})
