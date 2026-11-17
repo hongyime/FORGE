@@ -161,8 +161,9 @@ func typedVulnRecipeFrom(set *recipes.Set) (recipes.Recipe, bool) {
 }
 
 // typedVulnCandidates reduces the enumerate facts to bounded open services whose
-// banner the local corpus maps to CVE templates. No candidates means the phase
-// skips before any tool runs.
+// banner the local corpus maps to CVE templates or which present an exposed web
+// service for the exposure scanner. No candidates means the phase skips before
+// any tool runs.
 func typedVulnCandidates(host string, facts []*db.Node, assets []*db.Asset) []typedVulnCandidate {
 	ports := typedReconOpenPorts(facts, assets)
 	var out []typedVulnCandidate
@@ -175,11 +176,8 @@ func typedVulnCandidates(host string, facts []*db.Node, assets []*db.Asset) []ty
 			banner = typedVulnBannerFor(facts, p.Port)
 		}
 		parsed := parseServiceBanner(banner)
-		if parsed.Product == "" {
-			continue
-		}
 		candidates, _, _ := bannerCandidates(parsed, bannerCorpusK)
-		if len(candidates) == 0 {
+		if len(candidates) == 0 && !isTypedVulnWebCandidate(p, parsed) {
 			continue
 		}
 		out = append(out, typedVulnCandidate{
@@ -190,6 +188,18 @@ func typedVulnCandidates(host string, facts []*db.Node, assets []*db.Asset) []ty
 		})
 	}
 	return out
+}
+
+func isTypedVulnWebCandidate(p typedOpenPort, parsed parsedBanner) bool {
+	if parsed.Product == "nginx" || parsed.Product == "apache" {
+		return true
+	}
+	switch p.Port {
+	case 80, 443, 8000, 8080, 8081, 8443, 8888:
+		return true
+	}
+	svc := strings.ToLower(strings.TrimSpace(p.Service))
+	return strings.HasPrefix(svc, "http") || svc == "https" || strings.Contains(svc, "http")
 }
 
 func typedVulnBannerFor(facts []*db.Node, port int) string {
@@ -208,6 +218,11 @@ func typedVulnBannerFor(facts []*db.Node, port int) string {
 			}
 			if _, banner := typedNmapServiceLine(text, port); banner != "" {
 				return banner
+			}
+			if port == 80 || port == 443 {
+				if sv := extractServerHeaderBanner(text); sv != "" {
+					return sv
+				}
 			}
 		}
 	}

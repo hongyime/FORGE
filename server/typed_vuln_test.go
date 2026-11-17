@@ -248,3 +248,66 @@ steps:
 	}
 	t.Logf("vuln evidence=%v facts=%v llm_calls=%d", evidence, facts, s.engine.TotalLLMCalls(task.ID))
 }
+
+func TestTypedVulnFallbackServerHeaderBanner(t *testing.T) {
+	s, task, _, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+	seedTypedEnumReconFact(t, task, "80/tcp open http")
+	_, err := task.Store.AddNode(db.KindFact, map[string]any{
+		"phase": "enumerate", "decision_source": "recipe", "recipe_id": "http-fingerprint",
+		"tool": "WebFetch", "status": "ok", "output": "[200 OK] http://example.com\nServer: Apache/2.4.49\n",
+	}, 1, "confirmed", "recipe", nil)
+	if err != nil {
+		t.Fatalf("create web fact: %v", err)
+	}
+
+	stubBannerCorpus(t, func(string, int) (corpusSearchResponse, error) {
+		return corpusSearchResponse{Results: []corpusHit{{Snippet: "Apache 2.4.49 is CVE-2021-41773"}}}, nil
+	})
+
+	pack := writeTypedRecipePack(t, typedVulnSkill, `id: nuclei-exposure-pack
+notes: "Exposure scan over {targets_file}."
+vars: [targets_file]
+steps:
+  - tool: bash
+    params:
+      command: 'nuclei -silent -l {targets_file}'
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: true
+`)
+	s.engine.recipeSetFn = func(skill string) (*recipes.Set, error) {
+		if skill != typedVulnSkill {
+			return nil, os.ErrNotExist
+		}
+		return pack, nil
+	}
+
+	hit := `{"template-id":"CVE-2021-41773","type":"http","host":"example.com","matched-at":"http://example.com","matcher-status":true,"info":{"name":"Path Traversal","severity":"high"}}`
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		if strings.HasPrefix(cmd, "nuclei") {
+			return hit
+		}
+		return ""
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	evidence, err := s.runTypedVuln(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed vuln: %v", err)
+	}
+	bash, _ := calls.snapshot()
+	if got := countPrefix(bash, "nuclei"); got != 1 {
+		t.Fatalf("nuclei calls = %d, want 1 from fallback server header: %v", got, bash)
+	}
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("findings = %d, want 1 confirmed nuclei hit: %v", len(findings), findings)
+	}
+	t.Logf("vuln evidence=%v findings=%d", evidence, len(findings))
+}

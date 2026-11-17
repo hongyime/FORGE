@@ -166,7 +166,13 @@ COPY skills/nuclei-templates/ /app/skills/nuclei-templates/
 ARG NUCLEI_TEMPLATES_TAG=v10.5.1
 RUN git clone --depth 1 --branch "${NUCLEI_TEMPLATES_TAG}" \
       https://github.com/projectdiscovery/nuclei-templates /opt/nuclei-templates \
-    && rm -rf /opt/nuclei-templates/.git
+    && rm -rf /opt/nuclei-templates/.git \
+    && mkdir -p /opt/nuclei-templates/cves \
+    && for d in http network code javascript dast headless; do \
+         if [ -d "/opt/nuclei-templates/$d/cves" ]; then \
+           cp -rs "/opt/nuclei-templates/$d/cves/." /opt/nuclei-templates/cves/ 2>/dev/null || true; \
+         fi; \
+       done
 # Merge the self-authored FORGE pack into the same root so one -t covers both.
 COPY skills/nuclei-templates/forge-*.yaml /opt/nuclei-templates/forge/
 ENV FORGE_NUCLEI_TEMPLATES=/opt/nuclei-templates

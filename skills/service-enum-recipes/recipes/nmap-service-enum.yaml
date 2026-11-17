@@ -7,7 +7,7 @@ steps:
   - tool: bash
     params:
       command: >-
-        nmap -Pn -sV --version-light --top-ports 1000 -T2
+        nmap -sT -Pn -sV --version-light --top-ports 1000 -T2
         --max-rate 50 --scan-delay 200ms --max-retries 2 --randomize-hosts
         {host}
     needs_llm: false

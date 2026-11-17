@@ -31,10 +31,10 @@ const (
 var bannerCorpusSearch = corpusSearch
 
 var (
-	opensshBannerRE = regexp.MustCompile(`(?i)OpenSSH[ _-]([0-9][0-9A-Za-z.\-]*)`)
-	apacheBannerRE  = regexp.MustCompile(`(?i)\bApache(?:/| httpd )([0-9][0-9A-Za-z.]+)`)
-	nginxBannerRE   = regexp.MustCompile(`(?i)\bnginx/([0-9][0-9A-Za-z.]+)`)
-	mysqlBannerRE   = regexp.MustCompile(`(?i)(?:MySQL|Server version:)\s*([0-9][0-9A-Za-z.\-]*)`)
+	opensshBannerRE = regexp.MustCompile(`(?i)\bOpenSSH(?:[ _-]([0-9][0-9A-Za-z.\-]*))?`)
+	apacheBannerRE  = regexp.MustCompile(`(?i)\bApache(?:(?:/| httpd )([0-9][0-9A-Za-z.]+)|(?:\s+Traffic\s+Server)?)`)
+	nginxBannerRE   = regexp.MustCompile(`(?i)\bnginx(?:/([0-9][0-9A-Za-z.]+))?`)
+	mysqlBannerRE   = regexp.MustCompile(`(?i)(?:Server version:\s*([0-9][0-9A-Za-z.\-]*)|MySQL\s+([0-9][0-9A-Za-z.\-]*)|MySQL\b)`)
 	corpusCVERe     = regexp.MustCompile(`(?i)CVE-(\d{4})-(\d{4,7})`)
 )
 
@@ -59,8 +59,24 @@ func parseServiceBanner(raw string) parsedBanner {
 		{"nginx", nginxBannerRE},
 		{"mysql", mysqlBannerRE},
 	} {
-		if m := probe.re.FindStringSubmatch(raw); len(m) == 2 {
-			return parsedBanner{Product: probe.product, Version: strings.Trim(m[1], ".-")}
+		var best parsedBanner
+		for _, m := range probe.re.FindAllStringSubmatch(raw, -1) {
+			if len(m) >= 1 && m[0] != "" {
+				ver := ""
+				for i := 1; i < len(m); i++ {
+					if m[i] != "" {
+						ver = strings.Trim(m[i], ".-")
+						break
+					}
+				}
+				if ver != "" {
+					return parsedBanner{Product: probe.product, Version: ver}
+				}
+				best = parsedBanner{Product: probe.product, Version: ""}
+			}
+		}
+		if best.Product != "" {
+			return best
 		}
 	}
 	return parsedBanner{}

@@ -169,6 +169,12 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			} else if id > 0 {
 				s.recordTypedReconAnchor(t, id)
 			}
+			if parseServiceBanner(banners[p.key()]).Product == "" {
+				if sv := extractServerHeaderBanner(step.Output); sv != "" {
+					banners[p.key()] = sv
+					p.Banner = sv
+				}
+			}
 		}
 		if missing != "" {
 			evidence = append(evidence, fmt.Sprintf("enumerate fingerprint %s skipped reason=binary_missing:%s", u, missing))
@@ -558,6 +564,16 @@ func typedNmapServiceLine(output string, port int) (service, banner string) {
 		}
 	}
 	return "", ""
+}
+
+func extractServerHeaderBanner(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(strings.ToLower(line), "server:") {
+			return strings.TrimSpace(line[len("server:"):])
+		}
+	}
+	return ""
 }
 
 func typedOpenPortsFromList(v any) []typedOpenPort {

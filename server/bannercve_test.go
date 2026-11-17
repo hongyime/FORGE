@@ -18,9 +18,14 @@ func TestParseServiceBannerFixtures(t *testing.T) {
 		want parsedBanner
 	}{
 		{"openssh", "Starting Nmap 7.94\n22/tcp open ssh OpenSSH 8.9p1 Ubuntu 3ubuntu0.4 (Ubuntu Linux; protocol 2.0)", parsedBanner{"openssh", "8.9p1"}},
+		{"openssh_versionless", "22/tcp open ssh OpenSSH", parsedBanner{"openssh", ""}},
 		{"apache", "80/tcp open http Apache httpd 2.4.49 ((Unix) OpenSSL/1.1.1k)", parsedBanner{"apache", "2.4.49"}},
+		{"apache_traffic_server", "80/tcp open http-proxy Apache Traffic Server", parsedBanner{"apache", ""}},
 		{"nginx", "HTTP/1.1 200 OK\r\nServer: nginx/1.18.0\r\n", parsedBanner{"nginx", "1.18.0"}},
+		{"nginx_versionless", "80/tcp open http nginx", parsedBanner{"nginx", ""}},
+		{"nginx_header", "Server: nginx\r\n", parsedBanner{"nginx", ""}},
 		{"mysql", "3306/tcp open mysql MySQL 5.7.32-0ubuntu0.18.04.1", parsedBanner{"mysql", "5.7.32-0ubuntu0.18.04.1"}},
+		{"mysql_versionless", "3306/tcp open mysql MySQL", parsedBanner{"mysql", ""}},
 		{"unknown", "service noise that names no product", parsedBanner{}},
 		{"garbage", "\x00\x01 not a banner at all", parsedBanner{}},
 	}

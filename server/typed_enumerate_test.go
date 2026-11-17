@@ -304,3 +304,199 @@ func TestEnumerateMissingBinaryNotReportedOK(t *testing.T) {
 	}
 	t.Logf("enumerate evidence=%v facts=%v", evidence, facts)
 }
+
+func TestTypedEnumerateFallbackServerHeaderBannerRunsNuclei(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+	seedTypedEnumReconFact(t, task, "80/tcp open http")
+
+	stubBannerCorpus(t, func(string, int) (corpusSearchResponse, error) {
+		return corpusSearchResponse{Results: []corpusHit{{Snippet: "Apache 2.4.49 is CVE-2021-41773"}}}, nil
+	})
+	nucleiOutput := `{"template-id":"CVE-2021-41773","type":"http","host":"example.com","matched-at":"http://example.com","matcher-status":true,"info":{"name":"Path Traversal","severity":"high"}}`
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		switch {
+		case strings.HasPrefix(cmd, "nmap"):
+			return "80/tcp open http"
+		case strings.HasPrefix(cmd, "nuclei"):
+			return nucleiOutput
+		default:
+			return ""
+		}
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	evidence, err := (typedReconRunner{s: s, t: task, kind: "domain"}).RunPhase(context.Background(), taskID, phase.PhaseEnumerate)
+	if err != nil {
+		t.Fatalf("run typed enumerate: %v", err)
+	}
+	bashCalls, webCalls := calls.snapshot()
+	if got := countPrefix(bashCalls, "nmap"); got != 1 {
+		t.Fatalf("nmap calls = %d, want 1: %v", got, bashCalls)
+	}
+	if len(webCalls) != 1 {
+		t.Fatalf("webfetch calls = %v, want 1", webCalls)
+	}
+	if got := countPrefix(bashCalls, "nuclei"); got != 1 {
+		t.Fatalf("nuclei calls = %d, want 1 from fallback server header: %v", got, bashCalls)
+	}
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatalf("list findings: %v", err)
+	}
+	if len(findings) != 1 {
+		t.Fatalf("findings = %d, want confirmed hit from fallback banner", len(findings))
+	}
+	t.Logf("fallback banner success: evidence=%v findings=%d", evidence, len(findings))
+}
+
+func TestTypedDomainLadderEnumerateToVulnWithNuclei(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+
+	// 1. Target with open port 80 (simulating bounded nmap in Phase 1 Recon)
+	seedTypedEnumReconFact(t, task, "80/tcp open http")
+
+	stubBannerCorpus(t, func(string, int) (corpusSearchResponse, error) {
+		return corpusSearchResponse{Results: []corpusHit{{Snippet: "Apache 2.4.49 is CVE-2021-41773"}}}, nil
+	})
+
+	nucleiHit := `{"template-id":"CVE-2021-41773","type":"http","host":"example.com","matched-at":"http://example.com","matcher-status":true,"info":{"name":"Path Traversal","severity":"high"}}`
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		switch {
+		case strings.HasPrefix(cmd, "nmap"):
+			return "PORT   STATE SERVICE VERSION\n80/tcp open  http    Apache httpd 2.4.49"
+		case strings.HasPrefix(cmd, "nuclei"):
+			return nucleiHit
+		default:
+			return ""
+		}
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	// 2. Enumerate phase runs
+	runner := typedReconRunner{s: s, t: task, kind: "domain"}
+	enumEvidence, err := runner.RunPhase(context.Background(), taskID, phase.PhaseEnumerate)
+	if err != nil {
+		t.Fatalf("run typed enumerate: %v", err)
+	}
+
+	hasServiceOK := false
+	for _, ev := range enumEvidence {
+		if strings.Contains(ev, "enumerate tcp/80 service ok") {
+			hasServiceOK = true
+			break
+		}
+	}
+	if !hasServiceOK {
+		t.Fatalf("expected 'enumerate tcp/80 service ok' in evidence, got: %v", enumEvidence)
+	}
+
+	// 3. gateVuln passes
+	proceed, reason := s.gateVuln(task, "domain")
+	if !proceed {
+		t.Fatalf("gateVuln failed: reason=%s", reason)
+	}
+
+	// 4. Phase 3 (Vuln) runs Nuclei
+	vulnEvidence, err := s.runTypedVuln(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed vuln: %v", err)
+	}
+	if len(vulnEvidence) == 0 {
+		t.Fatalf("expected vuln evidence, got empty")
+	}
+
+	// 5. At least one finding is recorded
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatalf("list findings: %v", err)
+	}
+	if len(findings) < 1 {
+		t.Fatalf("expected at least 1 finding, got %d", len(findings))
+	}
+	t.Logf("domain ladder isolated proof: enumEvidence=%v gateVuln=passed vulnEvidence=%v findings=%d",
+		enumEvidence, vulnEvidence, len(findings))
+}
+
+func TestTypedDomainLadderEnumerateToVulnWithRealBanner(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "system.io")
+	defer cleanup()
+
+	// 1. Simulating bounded nmap in Phase 1 Recon (facts with open port 80)
+	seedTypedEnumReconFact(t, task, "80/tcp open http")
+
+	nucleiHit := `{"template-id":"forge-missing-security-headers","type":"http","host":"system.io","matched-at":"http://system.io:80","matcher-status":true,"info":{"name":"Missing Security Headers","severity":"info"}}`
+	calls := &typedEnumToolCalls{out: func(cmd string) string {
+		switch {
+		case strings.HasPrefix(cmd, "nmap"):
+			// Real live banner output: 80/tcp open http nginx (versionless)
+			return "PORT   STATE SERVICE VERSION\n80/tcp open  http    nginx"
+		case strings.HasPrefix(cmd, "nuclei"):
+			return nucleiHit
+		default:
+			return ""
+		}
+	}}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
+	// 2. Enumerate phase runs
+	runner := typedReconRunner{s: s, t: task, kind: "domain"}
+	enumEvidence, err := runner.RunPhase(context.Background(), taskID, phase.PhaseEnumerate)
+	if err != nil {
+		t.Fatalf("run typed enumerate: %v", err)
+	}
+
+	hasServiceOK := false
+	for _, ev := range enumEvidence {
+		if strings.Contains(ev, "enumerate tcp/80 service ok") {
+			hasServiceOK = true
+			break
+		}
+	}
+	if !hasServiceOK {
+		t.Fatalf("expected 'enumerate tcp/80 service ok' in evidence, got: %v", enumEvidence)
+	}
+
+	// 3. gateVuln passes
+	proceed, reason := s.gateVuln(task, "domain")
+	if !proceed {
+		t.Fatalf("gateVuln failed: reason=%s", reason)
+	}
+
+	// 4. Phase 3 (Vuln) runs Nuclei on live-shaped nginx banner (even with no corpus CVEs)
+	vulnEvidence, err := s.runTypedVuln(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed vuln: %v", err)
+	}
+	if len(vulnEvidence) == 0 {
+		t.Fatalf("expected vuln evidence, got empty")
+	}
+	hasVulnOK := false
+	for _, ev := range vulnEvidence {
+		if strings.Contains(ev, "vuln http://system.io ok findings=1") {
+			hasVulnOK = true
+			break
+		}
+	}
+	if !hasVulnOK {
+		t.Fatalf("expected 'vuln http://system.io ok findings=1' in evidence, got: %v", vulnEvidence)
+	}
+
+	// 5. Finding is recorded
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatalf("list findings: %v", err)
+	}
+	if len(findings) < 1 {
+		t.Fatalf("expected at least 1 finding, got %d", len(findings))
+	}
+	t.Logf("real banner ladder isolated proof: enumEvidence=%v gateVuln=passed vulnEvidence=%v findings=%d",
+		enumEvidence, vulnEvidence, len(findings))
+}
