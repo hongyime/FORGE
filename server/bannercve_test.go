@@ -162,3 +162,65 @@ func TestBannerCVEToolReadsFileAndWritesCandidates(t *testing.T) {
 		t.Fatalf("candidates file = %q", body)
 	}
 }
+
+func TestVersionedNonWebBannerMatchesCVE(t *testing.T) {
+	// Tests that a versioned non-web service banner (e.g. MySQL or OpenSSH)
+	// correctly maps to CVE candidates.
+	cases := []struct {
+		name    string
+		banner  string
+		want    parsedBanner
+		cveText string
+		wantCVE string
+	}{
+		{
+			name:    "mysql_versioned",
+			banner:  "3306/tcp open mysql MySQL 5.7.32-0ubuntu0.18.04.1",
+			want:    parsedBanner{Product: "mysql", Version: "5.7.32-0ubuntu0.18.04.1"},
+			cveText: "MySQL 5.7 vulnerabilities include CVE-2021-2166 and CVE-2020-3331 remote exploit.",
+			wantCVE: "cves/2020/CVE-2020-3331.yaml",
+		},
+		{
+			name:    "openssh_versioned",
+			banner:  "22/tcp open ssh OpenSSH 8.9p1 Ubuntu 3ubuntu0.4",
+			want:    parsedBanner{Product: "openssh", Version: "8.9p1"},
+			cveText: "OpenSSH 8.9p1 advisory mentions CVE-2023-38408 PKCS#11 provider vulnerability.",
+			wantCVE: "cves/2023/CVE-2023-38408.yaml",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			parsed := parseServiceBanner(tc.banner)
+			if parsed != tc.want {
+				t.Fatalf("parseServiceBanner(%q) = %+v, want %+v", tc.banner, parsed, tc.want)
+			}
+
+			stubBannerCorpus(t, func(query string, k int) (corpusSearchResponse, error) {
+				return corpusSearchResponse{
+					Results: []corpusHit{
+						{Source: "references/02/test.md", Section: "Advisory", Snippet: tc.cveText},
+					},
+				}, nil
+			})
+
+			candidates, query, available := bannerCandidates(parsed, bannerCorpusK)
+			if !available {
+				t.Fatal("corpus not available")
+			}
+			if len(candidates) == 0 {
+				t.Fatalf("banner %q query %q produced 0 candidates", tc.banner, query)
+			}
+			found := false
+			for _, c := range candidates {
+				if c == tc.wantCVE {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("candidates = %v, want %s", candidates, tc.wantCVE)
+			}
+		})
+	}
+}

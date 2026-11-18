@@ -10,7 +10,9 @@ server/webui/dist
 data
 pg
 pgdata
-extract
+extract/*
+!extract/index
+!extract/index/bm25.json
 repo
 references
 .omo
