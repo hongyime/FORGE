@@ -44,7 +44,10 @@ func TestIsPlausibleTarget(t *testing.T) {
 		want                      bool
 	}{
 		{name: "placeholder label", target: "xx.example.com", typ: "domain", reason: "placeholder_label"},
+		{name: "long placeholder label", target: "bbbb.xsxxx.com", typ: "domain", reason: "placeholder_label"},
+		{name: "numeric label is exempt", target: "5.11.13.94.liquidtelecom.net", typ: "domain", want: true},
 		{name: "masked IP", target: "xx.xxx.xxx.xxx", typ: "ipv4", reason: "masked_ip"},
+		{name: "malformed IPv4", target: "101.33.23", typ: "ipv4", reason: "invalid_ipv4"},
 		{name: "file-like", target: "banner.svg", typ: "domain", reason: "file_like"},
 		{name: "bracket junk", target: "[example.com]", typ: "domain", reason: "bracket_junk"},
 		{name: "path leftover", target: "example.com/login?next=/", typ: "domain", reason: "url_path_or_query"},
@@ -63,6 +66,19 @@ func TestIsPlausibleTarget(t *testing.T) {
 				t.Fatalf("isPlausibleTarget(%q, %q) = (%v, %q), want (%v, %q)", tt.target, tt.typ, got, reason, tt.want, tt.reason)
 			}
 		})
+	}
+}
+
+func TestCurrentFeedPlausibilityRegression(t *testing.T) {
+	for _, target := range []string{"discord.gg", "www.webscan.cc", "ycg.qq.com", "fcmit.cc", "china.mm"} {
+		if ok, reason := isPlausibleTarget(target, "domain"); !ok {
+			t.Errorf("%s rejected as %q", target, reason)
+		}
+	}
+	for _, target := range []string{"bbbb.xsxxx.com", "flsccc.cccc.com.cn", "wwww.ifidc.com", "wwww.0-sec.org"} {
+		if ok, reason := isPlausibleTarget(target, "domain"); ok || reason != "placeholder_label" {
+			t.Errorf("%s = (%v, %q), want placeholder rejection", target, ok, reason)
+		}
 	}
 }
 

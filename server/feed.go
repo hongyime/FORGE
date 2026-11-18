@@ -109,6 +109,9 @@ func isPlausibleTarget(raw, iocType string) (bool, string) {
 	if isMaskedIPv4(value) {
 		return false, "masked_ip"
 	}
+	if isMalformedIPv4(value) {
+		return false, "invalid_ipv4"
+	}
 	if net.ParseIP(value) != nil || strings.EqualFold(strings.TrimSpace(iocType), "cloud_ref") {
 		return true, ""
 	}
@@ -116,11 +119,38 @@ func isPlausibleTarget(raw, iocType string) (bool, string) {
 		return false, "file_like"
 	}
 	for _, label := range strings.Split(strings.ToLower(value), ".") {
-		if label != "www" && repeatedLabel(label) {
+		if label != "www" && placeholderLabel(label) {
 			return false, "placeholder_label"
 		}
 	}
 	return true, ""
+}
+
+func isMalformedIPv4(value string) bool {
+	if !strings.Contains(value, ".") {
+		return false
+	}
+	parts := strings.Split(value, ".")
+	for _, part := range parts {
+		if part == "" {
+			return false
+		}
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	if len(parts) != 4 {
+		return true
+	}
+	for _, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n > 255 {
+			return true
+		}
+	}
+	return false
 }
 
 func isMaskedIPv4(value string) bool {
@@ -156,6 +186,13 @@ func repeatedLabel(label string) bool {
 		}
 	}
 	return true
+}
+
+func placeholderLabel(label string) bool {
+	if label == "" || label[0] >= '0' && label[0] <= '9' {
+		return false
+	}
+	return repeatedLabel(label) && (label[0] == 'x' || len(label) >= 4)
 }
 
 func isFileLikeTarget(value string) bool {
