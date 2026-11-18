@@ -49,6 +49,32 @@ func TestTaskTerminationReleasesTargetLease(t *testing.T) {
 	t.Logf("target=%s reclaimed=%v", target, won)
 }
 
+func TestDeletingCampaignTaskReleasesAdmission(t *testing.T) {
+	m := leaseTestManager(t)
+	t.Setenv(campaignEnabledEnv, "1")
+	t.Setenv(campaignFanoutEnv, "1")
+	t.Setenv(campaignMaxActiveEnv, "1")
+	target := uniqueLeaseTarget("campaign-delete")
+	next := uniqueLeaseTarget("campaign-delete-next")
+	t.Cleanup(func() {
+		m.campaignReleaseTarget(target)
+		m.campaignReleaseTarget(next)
+	})
+	if ok, reason := m.campaignAdmitTarget(target, 1); !ok {
+		t.Fatalf("admit target: %s", reason)
+	}
+	task, err := m.CreateTask("campaign delete", target, nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.DeleteTask(task.ID, DeleteTaskOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, reason := m.campaignAdmitTarget(next, 1); !ok {
+		t.Fatalf("admit after task deletion: %s", reason)
+	}
+}
+
 func TestLeaseReleaseIsIdempotent(t *testing.T) {
 	m := leaseTestManager(t)
 	target := uniqueLeaseTarget("lease-idem")

@@ -20,6 +20,7 @@ func campaignFeedFixture(t *testing.T) (*Server, *Manager, string) {
 	t.Setenv(campaignEnabledEnv, "1")
 	t.Setenv(campaignFanoutEnv, "3000")
 	t.Setenv(campaignMaxActiveEnv, "2")
+	t.Setenv(feedSeedEnv, filepath.Join(t.TempDir(), "no-seed"))
 	if err := m.SetWorkers(1); err != nil {
 		t.Fatal(err)
 	}

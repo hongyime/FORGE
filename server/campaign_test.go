@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -13,6 +14,7 @@ func campaignFixture(t *testing.T) (*Server, *Manager) {
 	t.Setenv(campaignEnabledEnv, "")
 	t.Setenv(campaignFanoutEnv, "100")
 	t.Setenv(campaignMaxActiveEnv, "10")
+	t.Setenv(feedSeedEnv, filepath.Join(t.TempDir(), "no-seed"))
 	if err := m.SetWorkers(1); err != nil {
 		t.Fatal(err)
 	}
