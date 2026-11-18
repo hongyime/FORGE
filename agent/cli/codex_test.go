@@ -525,6 +525,30 @@ func TestProbeStates(t *testing.T) {
 	})
 }
 
+func TestProbeCodexLoginStatusUsesShortBound(t *testing.T) {
+	banTestEnvSecrets(t)
+	oldTimeout := statusTimeout
+	statusTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { statusTimeout = oldTimeout })
+
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, fakeHangStatusMark), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	res := Probe(context.Background(), Options{
+		Adapter:   AdapterCodex,
+		ExePath:   testExePath(t),
+		CodexHome: home,
+	})
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("hanging login status exceeded short bound: %v", elapsed)
+	}
+	if !res.Present || !res.Supported || res.Ready {
+		t.Fatalf("hanging login status result: %+v", res)
+	}
+}
+
 // Rate limits gate admission through the same wait the attempt loop runs
 // before spawn: first admission free, next spaced by 1/rate, canceled
 // contexts never admitted, and limits-off admits directly (nil limiter).

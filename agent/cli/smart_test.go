@@ -379,6 +379,30 @@ func TestCliProbeTimeoutEnvOverride(t *testing.T) {
 	}
 }
 
+func TestModelTurnTimeoutEnvOverride(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     string
+		adapter string
+		want    time.Duration
+	}{
+		{"minimum valid", "1", "codex", time.Second},
+		{"maximum valid", "300", "opencode", 300 * time.Second},
+		{"zero falls back", "0", "opencode", 90 * time.Second},
+		{"negative falls back", "-1", "codex", 60 * time.Second},
+		{"over-cap falls back", "301", "opencode", 90 * time.Second},
+		{"malformed falls back", "soon", "codex", 60 * time.Second},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(cliModelTurnTimeoutEnv, tc.env)
+			if got := ModelTurnTimeout(tc.adapter); got != tc.want {
+				t.Fatalf("ModelTurnTimeout(%q) with env=%q = %v, want %v", tc.adapter, tc.env, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestMaskAccountHint(t *testing.T) {
 	cases := []struct {
 		input string

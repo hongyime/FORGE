@@ -85,7 +85,7 @@ func probeCodex(ctx context.Context, opts Options) ProbeResult {
 	}
 
 	onVersion, versionOut := collect()
-	vctx, vcancel := context.WithTimeout(ctx, probeTimeout)
+	vctx, vcancel := context.WithTimeout(ctx, statusTimeout)
 	vrr := runProcess(vctx, execCmd{
 		exe:       exe,
 		argv:      append(append([]string{}, lead...), "--version"),
@@ -110,7 +110,7 @@ func probeCodex(ctx context.Context, opts Options) ProbeResult {
 	res.Supported = true
 
 	onLogin, loginOut := collect()
-	lctx, lcancel := context.WithTimeout(ctx, probeTimeout)
+	lctx, lcancel := context.WithTimeout(ctx, statusTimeout)
 	lrr := runProcess(lctx, execCmd{
 		exe:       exe,
 		argv:      append(append([]string{}, lead...), "login", "status"),
