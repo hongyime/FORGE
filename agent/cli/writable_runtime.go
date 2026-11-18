@@ -57,6 +57,9 @@ func isDirWritable(dir string) bool {
 	if err != nil || !st.IsDir() {
 		return false
 	}
+	if st.Mode().Perm()&0o222 == 0 {
+		return false
+	}
 	f, err := os.CreateTemp(dir, ".forge-write-probe-*")
 	if err != nil {
 		return false

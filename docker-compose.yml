@@ -96,6 +96,7 @@ services:
       # Mounting its parent keeps the bridge valid when systemd recreates the socket.
       - ${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR before starting Compose}/forge:/run/forge-agy-broker:ro
       - ${HOME:-/home/bryan}/.local/bin/kiro-cli:/home/bryan/.local/bin/kiro-cli:ro
+      - ${HOME:-/home/bryan}/.local/bin/kiro-cli-chat:/home/bryan/.local/bin/kiro-cli-chat:ro
       - ${HOME:-/home/bryan}/.local/share/kiro-cli/data.sqlite3:/run/forge-cli/kiro/.local/share/kiro-cli/data.sqlite3:ro
     restart: unless-stopped
     stop_grace_period: 30s

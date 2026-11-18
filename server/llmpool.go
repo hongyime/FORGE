@@ -73,10 +73,10 @@ func credentialFailureMetadata(message string) (state, class string) {
 		return "failed", "adapter_incompatible"
 	case strings.Contains(msg, "rate limit"), strings.Contains(msg, "status 429"):
 		return "", "rate_limit"
-	case strings.Contains(msg, "canceled"):
-		return "", "canceled"
 	case strings.Contains(msg, "timeout"), strings.Contains(msg, "deadline exceeded"):
 		return "", "timeout"
+	case strings.Contains(msg, "canceled"):
+		return "", "canceled"
 	case strings.Contains(msg, "process failure"), strings.Contains(msg, "signal"), strings.Contains(msg, "status 5"):
 		return "", "host_resource"
 	default:

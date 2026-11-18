@@ -12,6 +12,7 @@ func TestCredentialFailureMetadata(t *testing.T) {
 		{"openai: status 402: insufficient balance", "failed", "quota"},
 		{"cli: adapter incompatible with installed CLI", "failed", "adapter_incompatible"},
 		{"cli: process failure: signal killed", "", "host_resource"},
+		{"cli: turn canceled: context deadline exceeded", "", "timeout"},
 	} {
 		state, class := credentialFailureMetadata(tc.message)
 		if state != tc.state || class != tc.class {
