@@ -30,6 +30,11 @@ var feedTargetResolver = func(target string) bool {
 }
 
 const (
+	feedResolverWorkers = 8
+	feedResolverTimeout = 2 * time.Second
+)
+
+const (
 	feedEnv                = "FORGE_TARGET_FEED"
 	feedMaxPerCycleEnv     = "FORGE_FEED_MAX_PER_CYCLE"
 	feedSafeModeEnv        = "FORGE_SAFE_MODE"
@@ -85,7 +90,7 @@ func feedSafeMode() bool {
 // support by checking the URL host rather than its path or query.
 func isPlausibleTarget(raw, iocType string) (bool, string) {
 	switch strings.ToLower(strings.TrimSpace(iocType)) {
-	case "", "url", "domain", "ipv4", "ip", "root_domain", "cloud_ref":
+	case "", "url", "domain", "ipv4", "ip", "root_domain", "subdomain", "seed", "cloud_ref":
 	default:
 		return false, "unsupported_ioc_type"
 	}
@@ -296,7 +301,12 @@ func (s *Server) processFeedOnce(path string) int {
 	if limit > len(targets) {
 		limit = len(targets)
 	}
+	type feedCandidate struct {
+		line   int
+		target string
+	}
 	selected := make([]string, 0, limit)
+	candidates := make([]feedCandidate, 0, limit)
 	admissions := map[string]campaignAdmissionSnapshot{}
 	consumed := make([]bool, len(lines))
 	var threatDropped, megaDropped []string
@@ -319,9 +329,20 @@ func (s *Server) processFeedOnce(path string) int {
 			threatDropped = append(threatDropped, trimmed)
 			continue
 		}
-		root := db.DomainKey(trimmed)
+		if ok, reason := isPlausibleTarget(trimmed, "domain"); !ok {
+			consumed[idx] = true
+			s.recordFeedRejection(0, path, trimmed, "domain", reason)
+			continue
+		}
+		target, _, err := normalizeIntakeTarget(trimmed)
+		if err != nil {
+			consumed[idx] = true
+			s.recordFeedRejection(0, path, trimmed, "domain", "invalid_target")
+			continue
+		}
+		root := db.DomainKey(target)
 		if root == "" {
-			root = trimmed
+			root = target
 		}
 		if decision := s.megaDomainDecisionFor(context.Background(), root); decision.Skip {
 			consumed[idx] = true
@@ -335,14 +356,27 @@ func (s *Server) processFeedOnce(path string) int {
 			}
 			continue
 		}
-		if ok, _ := s.m.campaignAdmitTarget(trimmed, workers); !ok {
+		candidates = append(candidates, feedCandidate{line: idx, target: target})
+	}
+	resolvedTargets := make([]string, len(candidates))
+	for i, candidate := range candidates {
+		resolvedTargets[i] = candidate.target
+	}
+	resolved := resolveFeedTargets(resolvedTargets)
+	for _, candidate := range candidates {
+		if !resolved[candidate.target] {
+			consumed[candidate.line] = true
+			s.recordFeedRejection(0, path, candidate.target, "domain", "unresolvable_target")
+			continue
+		}
+		if ok, _ := s.m.campaignAdmitTarget(candidate.target, workers); !ok {
 			// Capacity exhausted: this and every later target line stay queued.
 			break
 		}
-		consumed[idx] = true
-		selected = append(selected, trimmed)
+		consumed[candidate.line] = true
+		selected = append(selected, candidate.target)
 		active, slots, activeLimit, budget := s.m.campaignSchedulerSnapshot()
-		admissions[trimmed] = campaignAdmissionSnapshot{Active: active, Slots: slots, Limit: activeLimit, Budget: budget}
+		admissions[candidate.target] = campaignAdmissionSnapshot{Active: active, Slots: slots, Limit: activeLimit, Budget: budget}
 	}
 	keep := make([]string, 0, len(lines)-len(selected))
 	for idx, line := range lines {
@@ -390,7 +424,8 @@ func (s *Server) processFeedOnce(path string) int {
 	req := intakeRequest{Targets: selected, Start: &start}
 	body, _ := json.Marshal(req)
 	rec := httptest.NewRecorder()
-	s.intake(rec, httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body)))
+	request := httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body))
+	s.intake(rec, request.WithContext(context.WithValue(request.Context(), feedTargetsResolvedKey{}, true)))
 	if rec.Code != 200 && rec.Code != 400 {
 		log.Printf("[feed] intake failed: status=%d", rec.Code)
 		for _, target := range selected {
@@ -472,6 +507,61 @@ func (s *Server) processFeedOnce(path string) int {
 	}
 	log.Printf("[feed] processed %d target(s)", len(selected))
 	return len(selected)
+}
+
+// resolveFeedTargets resolves a bounded batch before an intake tick. A stalled
+// lookup is rejected when the batch deadline expires, leaving the ticker free.
+func resolveFeedTargets(targets []string) map[string]bool {
+	resolved := make(map[string]bool, len(targets))
+	if len(targets) == 0 {
+		return resolved
+	}
+	type result struct {
+		target string
+		ok     bool
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), feedResolverTimeout)
+	defer cancel()
+	resolver := feedTargetResolver
+	jobs := make(chan string, len(targets))
+	results := make(chan result, len(targets))
+	for _, target := range targets {
+		jobs <- target
+	}
+	close(jobs)
+	workers := feedResolverWorkers
+	if workers > len(targets) {
+		workers = len(targets)
+	}
+	for i := 0; i < workers; i++ {
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case target, ok := <-jobs:
+					if !ok {
+						return
+					}
+					result := result{target: target, ok: resolver(target)}
+					select {
+					case results <- result:
+					case <-ctx.Done():
+						return
+					}
+				}
+			}
+		}()
+	}
+	for remaining := len(targets); remaining > 0; remaining-- {
+		select {
+		case result := <-results:
+			resolved[result.target] = result.ok
+		case <-ctx.Done():
+			return resolved
+		}
+	}
+	return resolved
 }
 
 type feedProcessed struct {
@@ -583,6 +673,10 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 			continue
 		}
 		target = canonical
+		if ok, reason := isPlausibleTarget(target, kind); !ok {
+			log.Printf("[feed] rejected implausible target %q: %s", target, reason)
+			continue
+		}
 		if !feedTargetResolver(target) {
 			log.Printf("[feed] rejected unresolvable target %q", target)
 			continue

@@ -50,6 +50,7 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 }
 
 func TestIntakeKeepsExplicitTaskName(t *testing.T) {
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	_, spy := attachSpy(s, string(distributed.RoleControl))
 
@@ -83,6 +84,7 @@ func cleanupIntakeTask(t *testing.T, m *Manager, id int64) {
 }
 
 func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	s.ctx = context.Background()
 	s.phaseRunnerFn = func(*Task, string) autopilot.Runner { return &recordingPhaseRunner{} }
@@ -149,6 +151,7 @@ func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
 }
 
 func TestIntakeExplicitFreeTextGoalKeepsLLMPath(t *testing.T) {
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	s.ctx = context.Background()
 	var mu sync.Mutex
@@ -213,5 +216,29 @@ func TestIntakeExplicitFreeTextGoalKeepsLLMPath(t *testing.T) {
 	t.Logf("task=%s goal=%q decomposition_calls=%d phase_rows=%d", task.ID, task.Goal, n, len(rows))
 	if len(rows) != 0 {
 		t.Fatalf("free-text intake created %d phase rows, want 0", len(rows))
+	}
+}
+
+func TestIntakeRejectsImplausibleTargetBeforeCreate(t *testing.T) {
+	allowFeedTestTargets(t)
+	s, m := newCreationTestServer(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["bbbb.xsxxx.com"]}`))
+	rec := httptest.NewRecorder()
+	s.intake(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Targets) != 1 || out.Targets[0].Error != "placeholder_label" {
+		t.Fatalf("targets = %#v, want plausibility rejection", out.Targets)
+	}
+	var created int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal=$1`, "bbbb.xsxxx.com").Scan(&created); err != nil || created != 0 {
+		t.Fatalf("created tasks = %d err=%v, want zero", created, err)
 	}
 }

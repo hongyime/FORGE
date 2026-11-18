@@ -40,6 +40,16 @@ type intakeTargetResult struct {
 	Error   string `json:"error,omitempty"`
 }
 
+type normalizedIntakeTarget struct {
+	result int
+	value  string
+	kind   string
+}
+
+// feedTargetsResolvedKey marks the process-local feed handoff after its batch
+// resolver completed. It cannot be supplied by an HTTP client.
+type feedTargetsResolvedKey struct{}
+
 // normalizeIntakeTarget accepts a bare domain, URL, host:port or IP and returns
 // the canonical value plus the asset kind.
 func normalizeIntakeTarget(raw string) (string, string, error) {
@@ -120,19 +130,46 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 	}
 	runID := fmt.Sprintf("intake-%d", time.Now().UnixNano())
 	startedAt := time.Now().UTC()
-	results := make([]intakeTargetResult, 0, len(req.Targets))
+	results := make([]intakeTargetResult, len(req.Targets))
 	created, failed := 0, 0
-	seen := map[string]bool{}
-	for _, raw := range req.Targets {
+	candidates := make([]normalizedIntakeTarget, 0, len(req.Targets))
+	for i, raw := range req.Targets {
+		if ok, reason := isPlausibleTarget(raw, "domain"); !ok {
+			failed++
+			results[i] = intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: reason}
+			continue
+		}
 		value, kind, err := normalizeIntakeTarget(raw)
 		if err != nil {
 			failed++
-			results = append(results, intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: err.Error()})
+			results[i] = intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: err.Error()}
+			continue
+		}
+		candidates = append(candidates, normalizedIntakeTarget{result: i, value: value, kind: kind})
+	}
+	resolved := make(map[string]bool, len(candidates))
+	if r.Context().Value(feedTargetsResolvedKey{}) != nil {
+		for _, candidate := range candidates {
+			resolved[candidate.value] = true
+		}
+	} else {
+		targets := make([]string, len(candidates))
+		for i, candidate := range candidates {
+			targets[i] = candidate.value
+		}
+		resolved = resolveFeedTargets(targets)
+	}
+	seen := map[string]bool{}
+	for _, candidate := range candidates {
+		value, kind := candidate.value, candidate.kind
+		if !resolved[value] {
+			failed++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, Status: "rejected", Error: "unresolvable_target"}
 			continue
 		}
 		key := kind + ":" + value
 		if seen[key] {
-			results = append(results, intakeTargetResult{Target: value, Kind: kind, Status: "duplicate"})
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, Status: "duplicate"}
 			continue
 		}
 		seen[key] = true
@@ -140,7 +177,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		assetID, err := s.upsertIntakeAsset(as, value, kind)
 		if err != nil {
 			failed++
-			results = append(results, intakeTargetResult{Target: value, Kind: kind, Status: "error", Error: err.Error()})
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, Status: "error", Error: err.Error()}
 			continue
 		}
 		taskGoal := proseGoal
@@ -158,7 +195,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		t, err := s.m.CreateTaskWithOptions(desc, taskGoal, opts)
 		if err != nil {
 			failed++
-			results = append(results, intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()})
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
 			continue
 		}
 		taskID, _ := strconv.ParseInt(t.ID, 10, 64)
@@ -174,7 +211,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			s.launchTask(t, desc+" "+proseGoal, false)
 		}
 		created++
-		results = append(results, intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: t.ID, Status: "created"})
+		results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: t.ID, Status: "created"}
 	}
 	status := http.StatusOK
 	if created == 0 {

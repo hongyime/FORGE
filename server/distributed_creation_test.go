@@ -107,6 +107,7 @@ func TestCreateTaskEnqueuesOneBootstrapJob(t *testing.T) {
 }
 
 func TestIntakeEnqueuesOneBootstrapJob(t *testing.T) {
+	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)
 	_, spy := attachSpy(s, string(distributed.RoleControl))
 

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,6 +36,21 @@ func TestFeedEnqueueRejectsUnresolvableDomains(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("enqueued = %d, want only resolvable target", n)
+	}
+}
+
+func TestFeedEnqueueRejectsImplausibleTargets(t *testing.T) {
+	path := newTestFeed(t, feedHeader+"\n")
+
+	n, err := enqueueFeedTargets(path, []string{"bbbb.xsxxx.com", "valid.example.com"}, "seed", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("enqueued = %d, want one valid seed", n)
+	}
+	if got := readFeedLines(t, path); len(got) != 3 || got[1] != "valid.example.com" {
+		t.Fatalf("feed = %#v, want only the valid seed", got)
 	}
 }
 
@@ -287,6 +303,69 @@ func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
 	}
 	if goal != "137.132.21.12" {
 		t.Fatalf("task goal = %q, want the typed literal so feed targets enter the ladder", goal)
+	}
+}
+
+func TestProcessFeedOnceGatesJunkBeforeIntake(t *testing.T) {
+	s, m := newCreationTestServer(t)
+	path := newTestFeed(t, "bbbb.xsxxx.com\n203.0.113.9\n")
+
+	if n := s.processFeedOnce(path); n != 1 {
+		t.Fatalf("processed = %d, want one valid target", n)
+	}
+	if got := processedCreatedIDs(t, path); len(got) != 1 {
+		t.Fatalf("created task ids = %v, want one", got)
+	} else {
+		cleanupTasks(t, m, processedTaskIDs(t, got))
+	}
+	rejected, err := os.ReadFile(filepath.Join(filepath.Dir(path), "rejected.log"))
+	if err != nil || !strings.Contains(string(rejected), "placeholder_label") {
+		t.Fatalf("rejected.log = %q err=%v, want placeholder rejection", rejected, err)
+	}
+}
+
+func TestProcessFeedOnceRejectsUnresolvableWithoutStallingTick(t *testing.T) {
+	s, _ := newCreationTestServer(t)
+	path := newTestFeed(t, "unresolvable.example.com\n")
+	feedTargetResolver = func(string) bool { return false }
+
+	if n := s.processFeedOnce(path); n != 0 {
+		t.Fatalf("processed = %d, want no task for unresolvable target", n)
+	}
+	if got := readFeedLines(t, path); len(got) != 1 || got[0] != "" {
+		t.Fatalf("feed = %#v, want rejected target consumed", got)
+	}
+
+	var body strings.Builder
+	for i := 0; i < feedMaxPerCycle(); i++ {
+		fmt.Fprintf(&body, "slow-%d.example.com\n", i)
+	}
+	if err := os.WriteFile(path, []byte(body.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.processFeedOnce(path); n != 0 {
+		t.Fatalf("processed = %d, want no task for unresolvable targets", n)
+	}
+}
+
+func TestResolveFeedTargetsKeepsTickerBudget(t *testing.T) {
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	feedTargetResolver = func(string) bool {
+		time.Sleep(3 * time.Second)
+		return false
+	}
+	targets := make([]string, feedMaxPerCycle())
+	for i := range targets {
+		targets[i] = fmt.Sprintf("slow-%d.example.com", i)
+	}
+	started := time.Now()
+	resolved := resolveFeedTargets(targets)
+	if elapsed := time.Since(started); elapsed > feedResolverTimeout+500*time.Millisecond {
+		t.Fatalf("feed tick took %v, want bounded by resolver timeout", elapsed)
+	}
+	if len(resolved) != 0 {
+		t.Fatalf("resolved = %v, want timed-out lookups rejected", resolved)
 	}
 }
 
