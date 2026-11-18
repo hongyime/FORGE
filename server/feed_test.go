@@ -38,6 +38,52 @@ func TestFeedEnqueueRejectsUnresolvableDomains(t *testing.T) {
 	}
 }
 
+func TestIsPlausibleTarget(t *testing.T) {
+	tests := []struct {
+		name, target, typ, reason string
+		want                      bool
+	}{
+		{name: "placeholder label", target: "xx.example.com", typ: "domain", reason: "placeholder_label"},
+		{name: "masked IP", target: "xx.xxx.xxx.xxx", typ: "ipv4", reason: "masked_ip"},
+		{name: "file-like", target: "banner.svg", typ: "domain", reason: "file_like"},
+		{name: "bracket junk", target: "[example.com]", typ: "domain", reason: "bracket_junk"},
+		{name: "path leftover", target: "example.com/login?next=/", typ: "domain", reason: "url_path_or_query"},
+		{name: "username", target: "alice", typ: "username", reason: "unsupported_ioc_type"},
+		{name: "URL host", target: "https://www.bbc.co.uk/news?x=1", typ: "url", want: true},
+		{name: "single-char label", target: "x.com", typ: "domain", want: true},
+		{name: "domain", target: "yahoo.com", typ: "domain", want: true},
+		{name: "IP", target: "1.1.1.1", typ: "ipv4", want: true},
+		{name: "www host", target: "www.bbc.co.uk", typ: "domain", want: true},
+		{name: "cloud reference", target: "aws:123456789012", typ: "cloud_ref", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, reason := isPlausibleTarget(tt.target, tt.typ)
+			if got != tt.want || reason != tt.reason {
+				t.Fatalf("isPlausibleTarget(%q, %q) = (%v, %q), want (%v, %q)", tt.target, tt.typ, got, reason, tt.want, tt.reason)
+			}
+		})
+	}
+}
+
+func TestRecordFeedRejection(t *testing.T) {
+	s, m, taskID, feedPath := feedClassFixture(t, "rejection.example.com")
+	s.recordFeedRejection(taskID, feedPath, "xx.example.com", "domain", "placeholder_label")
+
+	rejected, err := os.ReadFile(filepath.Join(filepath.Dir(feedPath), "rejected.log"))
+	if err != nil || !strings.Contains(string(rejected), "placeholder_label") {
+		t.Fatalf("rejected.log = %q err=%v, want a reason", rejected, err)
+	}
+	event := latestFeedClassEvent(t, m, taskID)
+	if event["reason"] != "placeholder_label" || event["status"] != "dropped" {
+		t.Fatalf("feed event = %v, want dropped placeholder_label", event)
+	}
+	var n int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM autopilot_events WHERE task_id=$1 AND action=$2`, taskID, discoveryMetricsAction).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("discovery metric count = %d err=%v, want 1", n, err)
+	}
+}
+
 func readFeedLines(t *testing.T, path string) []string {
 	t.Helper()
 	raw, err := os.ReadFile(path)

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -77,6 +78,117 @@ func feedSafeMode() bool {
 		return true
 	}
 	return false
+}
+
+// isPlausibleTarget rejects non-target observables before they can reach intake.
+// It expects callers to normalize the accepted value separately, preserving URL
+// support by checking the URL host rather than its path or query.
+func isPlausibleTarget(raw, iocType string) (bool, string) {
+	switch strings.ToLower(strings.TrimSpace(iocType)) {
+	case "", "url", "domain", "ipv4", "ip", "root_domain", "cloud_ref":
+	default:
+		return false, "unsupported_ioc_type"
+	}
+
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return false, "empty_target"
+	}
+	if strings.ContainsAny(value, "[]") {
+		return false, "bracket_junk"
+	}
+	if strings.Contains(value, "://") {
+		u, err := url.Parse(value)
+		if err != nil || u.Hostname() == "" {
+			return false, "invalid_url"
+		}
+		value = u.Hostname()
+	} else if strings.ContainsAny(value, "/?") {
+		return false, "url_path_or_query"
+	}
+	if isMaskedIPv4(value) {
+		return false, "masked_ip"
+	}
+	if net.ParseIP(value) != nil || strings.EqualFold(strings.TrimSpace(iocType), "cloud_ref") {
+		return true, ""
+	}
+	if isFileLikeTarget(value) {
+		return false, "file_like"
+	}
+	for _, label := range strings.Split(strings.ToLower(value), ".") {
+		if label != "www" && repeatedLabel(label) {
+			return false, "placeholder_label"
+		}
+	}
+	return true, ""
+}
+
+func isMaskedIPv4(value string) bool {
+	parts := strings.Split(value, ".")
+	if len(parts) != 4 {
+		return false
+	}
+	masked := false
+	for _, part := range parts {
+		if part == "" {
+			return false
+		}
+		for _, r := range strings.ToLower(part) {
+			if r == 'x' || r == '*' {
+				masked = true
+				continue
+			}
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return masked
+}
+
+func repeatedLabel(label string) bool {
+	if len(label) < 2 {
+		return false
+	}
+	for i := 1; i < len(label); i++ {
+		if label[i] != label[0] {
+			return false
+		}
+	}
+	return true
+}
+
+func isFileLikeTarget(value string) bool {
+	lower := strings.ToLower(value)
+	for _, ext := range []string{
+		".jpg", ".jpeg", ".png", ".gif", ".css", ".js", ".svg", ".pdf",
+		".html", ".htm", ".txt", ".json", ".xml", ".yaml", ".yml", ".php",
+		".asp", ".aspx", ".jsp", ".py", ".go", ".sh", ".ico", ".woff", ".woff2",
+	} {
+		if strings.HasSuffix(lower, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// recordFeedRejection keeps a rejected candidate auditable without admitting it.
+// The gate is intentionally not wired into the feed loop until its later task.
+func (s *Server) recordFeedRejection(taskID int64, path, target, kind, reason string) {
+	if strings.TrimSpace(reason) == "" {
+		return
+	}
+	logFile, err := os.OpenFile(filepath.Join(filepath.Dir(path), "rejected.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, _ = fmt.Fprintf(logFile, "%s\t%s\t%s\n", target, kind, reason)
+		_ = logFile.Close()
+	}
+	s.recordFeedClassEvent(taskID, target, feedClassEvent{
+		Kind: kind, Class: feedClassAssetInventory, Source: "feed", Status: "dropped", Reason: reason,
+	})
+	if s != nil && s.m != nil {
+		_ = s.m.recordDiscoveryMetric(taskID, "feed", target, "dropped")
+	}
 }
 
 // feedLoop watches the target feed continuously. Lines are removed once they
