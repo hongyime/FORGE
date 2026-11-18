@@ -85,6 +85,11 @@ cli: CLI is not ready for dispatch: ...; run: <remediation>
 
 CLIs installed via npm resolve their shim directly through argv, without shell interpolation.
 
+Real CLI model-turn verification uses provider defaults (90 seconds for OpenCode
+and AgY, 60 seconds for other CLI adapters). Set
+`FORGE_CLI_MODEL_TURN_TIMEOUT_SECONDS` (1-300) to override it; cheap status/auth
+readiness checks keep their shorter bound.
+
 The compose service exposes the authenticated host stores for Codex, Claude,
 Copilot, OpenCode, Antigravity (`agy`), and Kiro as individual read-only files,
 along with only their required executable/runtime paths. `config/cli-credential-sources.json`

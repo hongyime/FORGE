@@ -91,6 +91,10 @@ type Config struct {
 	// memory-only.
 	CLIAdapter string
 	CLIExePath string
+	// CLITurnTimeout overrides the provider-specific model-turn verification
+	// bound when non-zero. Zero uses FORGE_CLI_MODEL_TURN_TIMEOUT_SECONDS or
+	// the adapter default.
+	CLITurnTimeout time.Duration
 	// CredentialSourceRef is an opaque deployment-managed ID. No profile ever
 	// supplies a host path, CLI home, token, or arbitrary child environment.
 	CredentialSourceRef string
@@ -629,11 +633,11 @@ func testCLIConnection(ctx context.Context, c Config) (time.Duration, string, er
 	return time.Since(start), "CLI verification succeeded", nil
 }
 
-// CLIConnectionTimeout keeps ordinary verification short while allowing the
-// host-owned AgY broker to finish its authenticated print-mode startup.
+// CLIConnectionTimeout resolves the model-turn verification bound for one CLI
+// profile. Cheap readiness/status probes use their separate shorter bound.
 func CLIConnectionTimeout(c Config) time.Duration {
-	if c.Kind == "cli" && c.CLIAdapter == "agy" && strings.TrimSpace(os.Getenv(cli.AgyBrokerSocketEnv)) != "" {
-		return 90 * time.Second
+	if c.CLITurnTimeout > 0 {
+		return c.CLITurnTimeout
 	}
-	return 30 * time.Second
+	return cli.ModelTurnTimeout(c.CLIAdapter)
 }

@@ -184,7 +184,7 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 	res.Supported = true
 	if spec.Name == "opencode" {
 		var authOut strings.Builder
-		actx, acancel := context.WithTimeout(ctx, probeTimeout)
+		actx, acancel := context.WithTimeout(ctx, statusTimeout)
 		arr := runProcess(actx, execCmd{
 			exe:       exe,
 			argv:      append(append([]string{}, lead...), "auth", "list"),
@@ -213,7 +213,7 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 		stdinPrompt = ping
 	}
 	var tb strings.Builder
-	tctx, tcancel := context.WithTimeout(ctx, probeTimeout)
+	tctx, tcancel := context.WithTimeout(ctx, ModelTurnTimeout(spec.Name))
 	trr := runProcess(tctx, execCmd{
 		exe:       exe,
 		argv:      turnArgv(spec, lead, opts.Model, ping),

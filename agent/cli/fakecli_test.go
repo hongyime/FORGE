@@ -78,6 +78,10 @@ func textFakeEntry(a []string) int {
 	case "fake-stuck":
 		time.Sleep(60 * time.Second)
 		return 0
+	case "fake-slow":
+		time.Sleep(time.Second)
+		fmt.Fprintln(w, "OK")
+		return 0
 	case "fake-huge":
 		_, _ = w.WriteString(strings.Repeat("z", 20<<20))
 		return 0

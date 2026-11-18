@@ -43,12 +43,19 @@ func TestNewProviderAllowsVerifiedCLI(t *testing.T) {
 	}
 }
 
-func TestCLIConnectionTimeoutUsesLongerBoundOnlyForAgyBroker(t *testing.T) {
-	t.Setenv(cli.AgyBrokerSocketEnv, "/tmp/agy.sock")
-	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "agy"}); got != 90*time.Second {
-		t.Fatalf("AgY broker timeout = %v", got)
+func TestCLIConnectionTimeoutUsesProviderDefaultsAndOverrides(t *testing.T) {
+	t.Setenv("FORGE_CLI_MODEL_TURN_TIMEOUT_SECONDS", "45")
+	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "opencode"}); got != 45*time.Second {
+		t.Fatalf("override timeout = %v", got)
 	}
-	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "codex"}); got != 30*time.Second {
+	t.Setenv("FORGE_CLI_MODEL_TURN_TIMEOUT_SECONDS", "")
+	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "opencode"}); got != 90*time.Second {
+		t.Fatalf("OpenCode timeout = %v", got)
+	}
+	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "codex"}); got != 60*time.Second {
 		t.Fatalf("Codex timeout = %v", got)
+	}
+	if got := CLIConnectionTimeout(Config{Kind: "cli", CLIAdapter: "codex", CLITurnTimeout: 12 * time.Second}); got != 12*time.Second {
+		t.Fatalf("config timeout = %v", got)
 	}
 }

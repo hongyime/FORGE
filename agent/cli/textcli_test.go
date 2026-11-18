@@ -184,6 +184,14 @@ func TestProbeTextAdapters(t *testing.T) {
 	}
 }
 
+func TestModelTurnProbeAllowsSlowFakeWithinProviderBound(t *testing.T) {
+	t.Setenv(cliModelTurnTimeoutEnv, "2")
+	res := Probe(context.Background(), textOpts(t, "claude", "fake-slow"))
+	if !res.Ready {
+		t.Fatalf("slow fake probe timed out or failed: %+v", res)
+	}
+}
+
 func TestProbeOpencodeUsesReadOnlyAuthStatus(t *testing.T) {
 	home := t.TempDir()
 	opts := textOpts(t, "opencode", "default")

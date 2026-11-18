@@ -23,6 +23,30 @@ import (
 // (discovery probes adapters concurrently). Override with FORGE_CLI_PROBE_TIMEOUT_SECONDS.
 var statusTimeout = cliProbeTimeout()
 
+const cliModelTurnTimeoutEnv = "FORGE_CLI_MODEL_TURN_TIMEOUT_SECONDS"
+
+// DefaultModelTurnTimeout is the provider-specific bound for a real CLI model
+// turn. Readiness/status commands use statusTimeout instead.
+func DefaultModelTurnTimeout(adapter string) time.Duration {
+	switch adapter {
+	case "opencode", "agy":
+		return 90 * time.Second
+	default:
+		return 60 * time.Second
+	}
+}
+
+// ModelTurnTimeout resolves the optional process-wide override over the
+// provider default. It applies only to model-turn probes/verification.
+func ModelTurnTimeout(adapter string) time.Duration {
+	if v := strings.TrimSpace(os.Getenv(cliModelTurnTimeoutEnv)); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 300 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return DefaultModelTurnTimeout(adapter)
+}
+
 func cliProbeTimeout() time.Duration {
 	if v := strings.TrimSpace(os.Getenv("FORGE_CLI_PROBE_TIMEOUT_SECONDS")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 60 {
