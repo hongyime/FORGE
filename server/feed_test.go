@@ -86,7 +86,7 @@ func TestIsPlausibleTarget(t *testing.T) {
 }
 
 func TestCurrentFeedPlausibilityRegression(t *testing.T) {
-	for _, target := range []string{"discord.gg", "www.webscan.cc", "ycg.qq.com", "fcmit.cc", "china.mm"} {
+	for _, target := range []string{"discord.gg", "www.webscan.cc", "ycg.qq.com", "fcmit.cc", "china.mm", "5.11.13.94.liquidtelecom.net"} {
 		if ok, reason := isPlausibleTarget(target, "domain"); !ok {
 			t.Errorf("%s rejected as %q", target, reason)
 		}
@@ -96,6 +96,29 @@ func TestCurrentFeedPlausibilityRegression(t *testing.T) {
 			t.Errorf("%s = (%v, %q), want placeholder rejection", target, ok, reason)
 		}
 	}
+}
+
+func TestTargetsFeedPlausibilityDryRun(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "feed", "targets.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	passed, rejected := 0, 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		target := strings.TrimSpace(line)
+		if target == "" || strings.HasPrefix(target, "#") {
+			continue
+		}
+		if ok, _ := isPlausibleTarget(target, "domain"); ok {
+			passed++
+		} else {
+			rejected++
+		}
+	}
+	if passed == 0 {
+		t.Fatal("dry run found no plausible targets")
+	}
+	t.Logf("offline feed dry run: passed=%d rejected=%d", passed, rejected)
 }
 
 func TestRecordFeedRejection(t *testing.T) {
