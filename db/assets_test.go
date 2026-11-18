@@ -539,6 +539,41 @@ func TestQueryByType(t *testing.T) {
 	}
 }
 
+func TestInventoryAssetTypesInsertAndRead(t *testing.T) {
+	d, av2, _ := testSetup(t)
+	defer d.Close()
+
+	types := []string{"tenant", "repo", "runner", "mobile_app", "vendor_org"}
+	prefix := fmt.Sprintf("inventory-%d", time.Now().UnixNano())
+	ids := make([]int64, 0, len(types)+1)
+	for _, typ := range append(types, "root_domain") {
+		var id int64
+		if err := d.QueryRow(`INSERT INTO assets(type,domain,app_name) VALUES ($1,$2,$3) RETURNING id`,
+			typ, prefix+"-"+typ+".test", prefix+"-"+typ).Scan(&id); err != nil {
+			t.Fatalf("insert %s: %v", typ, err)
+		}
+		ids = append(ids, id)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = ANY($1::bigint[])`, ids) })
+
+	for _, typ := range append(types, "root_domain") {
+		assets, err := av2.QueryByType(typ, 10, 0)
+		if err != nil {
+			t.Fatalf("query %s: %v", typ, err)
+		}
+		found := false
+		for _, asset := range assets {
+			if asset.Type == typ && asset.Domain == prefix+"-"+typ+".test" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("QueryByType(%q) did not return inserted asset", typ)
+		}
+	}
+}
+
 // TestDeleteByTaskID: 独有资产被删,与其他任务共享的资产仅解除关联(保留),host 反查正确。
 func TestDeleteByTaskID(t *testing.T) {
 	d, av2, _ := testSetup(t)

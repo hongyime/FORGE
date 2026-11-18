@@ -40,7 +40,8 @@ CREATE TRIGGER trg_companies_upd BEFORE UPDATE ON companies
 CREATE TABLE IF NOT EXISTS assets (
     id              BIGSERIAL PRIMARY KEY,
     type            TEXT NOT NULL CHECK (type IN (
-                        'root_domain','ip','subdomain','app','service','endpoint'
+                        'root_domain','ip','subdomain','app','service','endpoint',
+                        'tenant','repo','runner','mobile_app','vendor_org'
                     )),
     company_id      BIGINT REFERENCES companies(id) ON DELETE SET NULL,
     -- explicit: caller/user selected the company; scope: derived from company_scope.
@@ -108,6 +109,11 @@ ALTER TABLE assets ALTER COLUMN company_source SET NOT NULL;
 ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_company_source_check;
 ALTER TABLE assets ADD CONSTRAINT assets_company_source_check
     CHECK (company_source IN ('explicit','scope'));
+ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_type_check;
+ALTER TABLE assets ADD CONSTRAINT assets_type_check CHECK (type IN (
+    'root_domain','ip','subdomain','app','service','endpoint',
+    'tenant','repo','runner','mobile_app','vendor_org'
+));
 -- Tripwire autonomy state. normal=eligible for autonomous action;
 -- tripwire_suspect=halted (suspected analysis infrastructure) and excluded from
 -- further autonomous actions; excluded=terminal halt. State only moves forward.
@@ -1171,6 +1177,20 @@ CREATE INDEX IF NOT EXISTS idx_campaign_work_target ON campaign_work_items(targe
 DROP TRIGGER IF EXISTS trg_campaign_work_items_upd ON campaign_work_items;
 CREATE TRIGGER trg_campaign_work_items_upd BEFORE UPDATE ON campaign_work_items
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TABLE IF NOT EXISTS capability_checks (
+    id             BIGSERIAL PRIMARY KEY,
+    technique      TEXT NOT NULL,
+    check_id       TEXT NOT NULL,
+    read_only      BOOLEAN NOT NULL,
+    status         TEXT NOT NULL CHECK (status IN ('implemented','tested','unsupported')),
+    duration_ms    BIGINT NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+    failure_reason TEXT NOT NULL DEFAULT '',
+    evidence_ref   TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_capability_checks_technique_check
+    ON capability_checks(technique, check_id, id DESC);
 
 -- =====================================================================
 -- K. 拦截规则

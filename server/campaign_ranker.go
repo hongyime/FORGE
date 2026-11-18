@@ -6,7 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
+
+	pgdb "forge/db"
 )
 
 // campaignReconFacts deliberately contains only observed technical signals.
@@ -17,6 +20,8 @@ type campaignReconFacts struct {
 	OpenPorts         int
 	CVEMatch          bool // supplied by the CVE matcher when available
 	ExploitMatch      bool // supplied by the exploit matcher when available
+	CVEClaims         []campaignP0Claim
+	ExploitClaims     []campaignP0Claim
 	CloudReferences   int
 	APISurface        int
 	ExposedPorts      int
@@ -36,6 +41,12 @@ type campaignReconFacts struct {
 	FindingsPerKToken    float64
 }
 
+// campaignP0Claim identifies the evidence-backed matcher result that promoted work to P0.
+type campaignP0Claim struct {
+	CheckID     string
+	EvidenceRef string
+}
+
 type campaignRank struct {
 	Tier  int
 	Score int
@@ -44,13 +55,15 @@ type campaignRank struct {
 const campaignFreshWindow = 30 * 24 * time.Hour
 
 func rankCampaignWork(f campaignReconFacts, now time.Time) campaignRank {
+	cveMatch := f.CVEMatch || len(f.CVEClaims) > 0
+	exploitMatch := f.ExploitMatch || len(f.ExploitClaims) > 0
 	freshRegistration := f.RegistrationKnown && f.RegistrationAge >= 0 && f.RegistrationAge < campaignFreshWindow
 	freshCertificate := !f.CertificateFirstSeen.IsZero() && now.Sub(f.CertificateFirstSeen) < campaignFreshWindow
 	fresh := freshRegistration || freshCertificate
 
 	tier := 3
 	switch {
-	case f.LiveWeb && (f.CVEMatch || f.ExploitMatch):
+	case f.LiveWeb && (cveMatch || exploitMatch):
 		tier = 0
 	case f.LiveWeb && (f.OpenPorts > 0 || f.ExposedPorts >= 3 || f.APISurface >= 3 || fresh):
 		tier = 1
@@ -61,10 +74,10 @@ func rankCampaignWork(f campaignReconFacts, now time.Time) campaignRank {
 	if f.LiveWeb {
 		score += 100
 	}
-	if f.CVEMatch {
+	if cveMatch {
 		score += 90
 	}
-	if f.ExploitMatch {
+	if exploitMatch {
 		score += 120
 	}
 	score += minCampaignScore(f.OpenPorts, 20) * 4
@@ -92,6 +105,29 @@ func rankCampaignWork(f campaignReconFacts, now time.Time) campaignRank {
 		score += int(math.Min(f.FindingsPerKToken*25, 100))
 	}
 	return campaignRank{Tier: tier, Score: score}
+}
+
+func (f campaignReconFacts) p0CapabilityChecks() ([]pgdb.CapabilityCheck, error) {
+	checks := make([]pgdb.CapabilityCheck, 0, len(f.CVEClaims)+len(f.ExploitClaims))
+	appendClaims := func(technique string, claims []campaignP0Claim) error {
+		for _, claim := range claims {
+			if strings.TrimSpace(claim.CheckID) == "" || strings.TrimSpace(claim.EvidenceRef) == "" {
+				return fmt.Errorf("%s P0 claim requires check ID and evidence reference", technique)
+			}
+			checks = append(checks, pgdb.CapabilityCheck{
+				Technique: technique, CheckID: claim.CheckID, ReadOnly: true,
+				Status: pgdb.CapabilityCheckTested, EvidenceRef: claim.EvidenceRef,
+			})
+		}
+		return nil
+	}
+	if err := appendClaims("cve", f.CVEClaims); err != nil {
+		return nil, err
+	}
+	if err := appendClaims("exploit", f.ExploitClaims); err != nil {
+		return nil, err
+	}
+	return checks, nil
 }
 
 func minCampaignScore(v, ceiling int) int {
@@ -138,7 +174,16 @@ func (m *Manager) rankCampaignWork(ctx context.Context, id int64, facts campaign
 	if m == nil || m.pg == nil {
 		return nil
 	}
+	started := time.Now()
 	rank := rankCampaignWork(facts, time.Now().UTC())
+	var checks []pgdb.CapabilityCheck
+	if rank.Tier == 0 {
+		var err error
+		checks, err = facts.p0CapabilityChecks()
+		if err != nil {
+			return err
+		}
+	}
 	raw, err := json.Marshal(map[string]any{"rank_score": rank.Score, "rank_tier": rank.Tier})
 	if err != nil {
 		return err
@@ -154,6 +199,12 @@ SET priority_tier=$2, priority=$3, payload=payload || $4::jsonb WHERE id=$1`, id
 	}
 	if n == 0 {
 		return fmt.Errorf("campaign work item %d not found", id)
+	}
+	for _, check := range checks {
+		check.Duration = time.Since(started)
+		if _, err := m.pg.CreateCapabilityCheck(check); err != nil {
+			return fmt.Errorf("record P0 %s claim: %w", check.Technique, err)
+		}
 	}
 	return nil
 }

@@ -53,7 +53,7 @@ type caseWorkspace struct {
 	Evidence       evidenceManifest `json:"evidence"`
 }
 
-var caseAssetTypes = []string{"root_domain", "subdomain", "ip", "service", "endpoint", "app"}
+var caseAssetTypes = []string{"root_domain", "subdomain", "ip", "service", "endpoint", "app", "tenant", "repo", "runner", "mobile_app", "vendor_org"}
 
 func (s *Server) taskCase(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))

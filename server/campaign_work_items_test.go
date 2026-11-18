@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -194,6 +195,44 @@ func TestCampaignFreshnessAndDynamicRerank(t *testing.T) {
 	}
 	if tier != 1 {
 		t.Fatalf("ports-found recon tier=%d, want P1", tier)
+	}
+}
+
+func TestCampaignRankerRecordsEvidenceBackedP0Claims(t *testing.T) {
+	m, prefix := campaignWorkFixture(t)
+	target := prefix + "-p0-claim.test"
+	id := insertCampaignWork(t, m, target, "ranker", 3, 0, "pending", 0)
+	evidenceRef := "campaign-work:" + target
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM capability_checks WHERE evidence_ref=$1`, evidenceRef)
+	})
+	if err := m.rankCampaignWork(context.Background(), id, campaignReconFacts{
+		LiveWeb:       true,
+		CVEClaims:     []campaignP0Claim{{CheckID: "CVE-2026-0001", EvidenceRef: evidenceRef}},
+		ExploitClaims: []campaignP0Claim{{CheckID: "exploit/example", EvidenceRef: evidenceRef}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := m.pg.Query(`SELECT technique,check_id,evidence_ref FROM capability_checks WHERE evidence_ref=$1 ORDER BY id`, evidenceRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var technique, checkID, ref string
+		if err := rows.Scan(&technique, &checkID, &ref); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, technique+":"+checkID+":"+ref)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"cve:CVE-2026-0001:" + evidenceRef, "exploit:exploit/example:" + evidenceRef}
+	if !slices.Equal(got, want) {
+		t.Fatalf("P0 capability checks = %v, want %v", got, want)
 	}
 }
 
