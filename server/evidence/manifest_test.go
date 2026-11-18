@@ -81,6 +81,9 @@ func TestToolExecutionProducesManifestRowWithMatchingHashes(t *testing.T) {
 
 	m.TaskID = "task-42"
 	m.StepIndex = 1
+	m.Target = "https://example.target"
+	m.TokenCost = 2500
+	m.FindingCount = 4
 	if err := m.WriteTx(ctx, tx); err != nil {
 		_ = tx.Rollback()
 		t.Fatalf("write manifest in tx: %v", err)
@@ -92,15 +95,18 @@ func TestToolExecutionProducesManifestRowWithMatchingHashes(t *testing.T) {
 
 	// 5. Query the database to assert that exactly one manifest row was persisted with matching hashes.
 	var (
-		count        int
-		storedTool   string
-		storedVer    string
-		storedArgH   string
-		storedOutH   string
-		storedErrH   string
-		storedExit   int
-		storedTaskID string
-		storedStep   int
+		count          int
+		storedTool     string
+		storedVer      string
+		storedArgH     string
+		storedOutH     string
+		storedErrH     string
+		storedExit     int
+		storedTaskID   string
+		storedStep     int
+		storedTarget   string
+		storedTokens   int64
+		storedFindings int
 	)
 
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM execution_manifests`).Scan(&count); err != nil {
@@ -111,10 +117,12 @@ func TestToolExecutionProducesManifestRowWithMatchingHashes(t *testing.T) {
 	}
 
 	err = db.QueryRowContext(ctx, `
-		SELECT tool, version, argument_hash, stdout_hash, stderr_hash, exit_status, task_id, step_index
+		SELECT tool, version, argument_hash, stdout_hash, stderr_hash, exit_status, task_id, step_index,
+		       target, token_cost, finding_count
 		FROM execution_manifests
 		LIMIT 1
-	`).Scan(&storedTool, &storedVer, &storedArgH, &storedOutH, &storedErrH, &storedExit, &storedTaskID, &storedStep)
+	`).Scan(&storedTool, &storedVer, &storedArgH, &storedOutH, &storedErrH, &storedExit, &storedTaskID, &storedStep,
+		&storedTarget, &storedTokens, &storedFindings)
 	if err != nil {
 		t.Fatalf("query manifest row: %v", err)
 	}
@@ -139,6 +147,32 @@ func TestToolExecutionProducesManifestRowWithMatchingHashes(t *testing.T) {
 	}
 	if storedTaskID != "task-42" || storedStep != 1 {
 		t.Errorf("stored taskID=%s step=%d, want task-42 step=1", storedTaskID, storedStep)
+	}
+	if storedTarget != "https://example.target" {
+		t.Errorf("stored target = %q, want https://example.target", storedTarget)
+	}
+	if storedTokens != 2500 {
+		t.Errorf("stored tokens = %d, want 2500", storedTokens)
+	}
+	if storedFindings != 4 {
+		t.Errorf("stored findings = %d, want 4", storedFindings)
+	}
+}
+
+func TestExecutionManifestYieldInterface(t *testing.T) {
+	m := ExecutionManifest{
+		Target:       "target.example.test",
+		TokenCost:    4200,
+		FindingCount: 7,
+	}
+	if m.CampaignTarget() != "target.example.test" {
+		t.Errorf("CampaignTarget() = %q, want %q", m.CampaignTarget(), "target.example.test")
+	}
+	if m.CampaignTokens() != 4200 {
+		t.Errorf("CampaignTokens() = %d, want 4200", m.CampaignTokens())
+	}
+	if m.CampaignFindings() != 7 {
+		t.Errorf("CampaignFindings() = %d, want 7", m.CampaignFindings())
 	}
 }
 

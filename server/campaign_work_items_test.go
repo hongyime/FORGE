@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"forge/server/evidence"
 )
 
 func campaignWorkFixture(t *testing.T) (*Manager, string) {
@@ -133,28 +135,76 @@ func TestCampaignRankerTiersFreshnessYieldAndCutSignals(t *testing.T) {
 	if fresh.Tier != 1 || fresh.Score <= rankCampaignWork(campaignReconFacts{LiveWeb: true}, now).Score {
 		t.Fatalf("fresh target was not promoted: %#v", fresh)
 	}
-	type manifest struct {
-		target   string
-		tokens   int64
-		findings int
-	}
-	funcTarget := func(m manifest) campaignManifestYield { return manifestYield(m) }
-	high := campaignFindingsPerKToken(funcTarget(manifest{"high", 1000, 10}))
-	low := campaignFindingsPerKToken(funcTarget(manifest{"low", 100000, 1}))
+	high := campaignFindingsPerKToken(evidence.ExecutionManifest{Target: "high", TokenCost: 1000, FindingCount: 10})
+	low := campaignFindingsPerKToken(evidence.ExecutionManifest{Target: "low", TokenCost: 100000, FindingCount: 1})
 	if rankCampaignWork(campaignReconFacts{Resolves: true, FindingsPerKToken: high}, now).Score <= rankCampaignWork(campaignReconFacts{Resolves: true, FindingsPerKToken: low}, now).Score {
 		t.Fatal("high-yield cheap target did not outrank low-yield expensive target")
 	}
 }
 
-type manifestYield struct {
-	target   string
-	tokens   int64
-	findings int
-}
+func TestManifestRecordedFromToolRunUpdatesCampaignYield(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)
 
-func (m manifestYield) CampaignTarget() string { return m.target }
-func (m manifestYield) CampaignTokens() int64  { return m.tokens }
-func (m manifestYield) CampaignFindings() int  { return m.findings }
+	// 1. Tool execution via ExecuteTool produces a manifest with real provenance.
+	res, err := evidence.ExecuteTool(ctx, "echo", "1.0", "-n", "manifest-yield-test")
+	if err != nil {
+		t.Fatalf("ExecuteTool: %v", err)
+	}
+
+	// 2. Populate real target, real token cost, and real finding count.
+	target := "target.yield.test"
+	var realTokenCost int64 = 2500
+	realFindingCount := 5
+
+	m := res.Manifest
+	m.Target = target
+	m.TokenCost = realTokenCost
+	m.FindingCount = realFindingCount
+
+	if m.CampaignTarget() != target {
+		t.Errorf("manifest target = %q, want %q", m.CampaignTarget(), target)
+	}
+	if m.CampaignTokens() != realTokenCost {
+		t.Errorf("manifest tokens = %d, want %d", m.CampaignTokens(), realTokenCost)
+	}
+	if m.CampaignFindings() != realFindingCount {
+		t.Errorf("manifest findings = %d, want %d", m.CampaignFindings(), realFindingCount)
+	}
+
+	// 3. Verify ranker calculates findings per kToken and scores it.
+	yield := campaignFindingsPerKToken(m)
+	expectedYield := float64(realFindingCount) * 1000 / float64(realTokenCost) // 2.0
+	if yield != expectedYield {
+		t.Errorf("yield = %v, want %v", yield, expectedYield)
+	}
+
+	baseRank := rankCampaignWork(campaignReconFacts{Resolves: true}, now)
+	yieldRank := rankCampaignWork(campaignReconFacts{Resolves: true, FindingsPerKToken: yield}, now)
+	if yieldRank.Score <= baseRank.Score {
+		t.Fatalf("yield rank score (%d) did not exceed base rank score (%d)", yieldRank.Score, baseRank.Score)
+	}
+
+	// 4. If postgres is available, verify RecordExecutionManifest updates the campaign work queue row.
+	t.Run("Postgres", func(t *testing.T) {
+		mgr, prefix := campaignWorkFixture(t)
+		targetWithPrefix := prefix + "-" + target
+		m.Target = targetWithPrefix
+		id := insertCampaignWork(t, mgr, targetWithPrefix, "yield-org", 2, 0, "pending", 0)
+
+		if err := mgr.RecordExecutionManifest(ctx, &m); err != nil {
+			t.Fatalf("RecordExecutionManifest: %v", err)
+		}
+
+		var updatedScore int
+		if err := mgr.pg.QueryRow(`SELECT priority FROM campaign_work_items WHERE id=$1`, id).Scan(&updatedScore); err != nil {
+			t.Fatalf("query updated priority: %v", err)
+		}
+		if updatedScore <= 0 {
+			t.Fatalf("expected updated campaign work priority > 0, got %d", updatedScore)
+		}
+	})
+}
 
 func TestCampaignFreshnessAndDynamicRerank(t *testing.T) {
 	now := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)

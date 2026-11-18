@@ -8,9 +8,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"forge/agent/recipes"
 	"forge/db"
+	"forge/server/evidence"
 	"forge/server/phase"
 )
 
@@ -272,6 +274,32 @@ func (s *Server) recordTypedReconFact(t *Task, rec recipes.Recipe, step recipes.
 	}
 	if _, err := t.Store.AddNode(db.KindFact, payload, 4, "confirmed", "recipe", anchors); err != nil {
 		return fmt.Errorf("typed recon: record %s step %d fact: %w", rec.ID, step.Index+1, err)
+	}
+	if s.m != nil && t != nil {
+		started := time.Now().UTC().Add(-time.Duration(step.DurationMS) * time.Millisecond)
+		ended := time.Now().UTC()
+		exitStatus := 0
+		if !step.OK {
+			exitStatus = 1
+		}
+		em := evidence.ExecutionManifest{
+			TaskID:       t.ID,
+			StepIndex:    step.Index,
+			Tool:         step.Tool,
+			Version:      "1.0",
+			ArgumentHash: evidence.HashString(step.Tool),
+			StdoutHash:   evidence.HashBytes([]byte(step.Output)),
+			StderrHash:   evidence.HashBytes([]byte(step.Error)),
+			StartedAt:    started,
+			EndedAt:      ended,
+			ExitStatus:   exitStatus,
+			Target:       t.Goal,
+			TokenCost:    s.m.TaskTokenCost(context.Background(), t.ID, t.Store),
+			FindingCount: s.m.TaskFindingCount(context.Background(), t.ID, t.Store),
+		}
+		if err := s.m.RecordExecutionManifest(context.Background(), &em); err != nil {
+			return fmt.Errorf("typed recon: record execution manifest: %w", err)
+		}
 	}
 	if strings.EqualFold(step.Tool, "bash") && s.m != nil {
 		if err := s.m.campaignRecordRecon(context.Background(), t.Goal, campaignReconFacts{

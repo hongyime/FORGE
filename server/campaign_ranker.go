@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
 	pgdb "forge/db"
+	"forge/server/evidence"
 )
 
 // campaignReconFacts deliberately contains only observed technical signals.
@@ -167,6 +169,80 @@ func (m *Manager) campaignRecordManifestYield(ctx context.Context, row campaignM
 		return err
 	}
 	return m.rankCampaignWork(ctx, id, campaignReconFacts{FindingsPerKToken: campaignFindingsPerKToken(row)})
+}
+
+// RecordExecutionManifest writes the execution manifest to the evidence ledger (if persistent DB is configured)
+// and updates campaign work item yield ranking from the manifest's real target, token cost, and finding count.
+func (m *Manager) RecordExecutionManifest(ctx context.Context, em *evidence.ExecutionManifest) error {
+	if m == nil || em == nil {
+		return nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if m.pg != nil {
+		_ = evidence.EnsureTable(ctx, m.pg)
+		if err := em.WriteTx(ctx, m.pg); err != nil {
+			return fmt.Errorf("write execution manifest: %w", err)
+		}
+	}
+	return m.campaignRecordManifestYield(ctx, em)
+}
+
+// TaskTokenCost returns the real token cost recorded for a task from llm_usage or exploration activity.
+// Returns 0 if unavailable or if no LLM calls were recorded for that run.
+func (m *Manager) TaskTokenCost(ctx context.Context, taskID string, store *pgdb.ExplorationStore) int64 {
+	if m == nil {
+		return 0
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var tokens int64
+	if m.pg != nil && strings.TrimSpace(taskID) != "" {
+		_ = m.pg.QueryRowContext(ctx, `
+			SELECT COALESCE(SUM(input_tokens + output_tokens), 0)
+			FROM llm_usage
+			WHERE task_id = $1
+		`, taskID).Scan(&tokens)
+		if tokens > 0 {
+			return tokens
+		}
+	}
+	if store != nil {
+		if usages, err := store.TokenStatsBySession(); err == nil {
+			for _, u := range usages {
+				tokens += int64(u.InputTokens + u.OutputTokens)
+			}
+		}
+	}
+	return tokens
+}
+
+// TaskFindingCount returns the real count of findings produced by a task.
+// Returns 0 if unavailable or if no findings have been produced.
+func (m *Manager) TaskFindingCount(ctx context.Context, taskID string, store *pgdb.ExplorationStore) int {
+	if m == nil {
+		return 0
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var count int
+	if m.pg != nil && strings.TrimSpace(taskID) != "" {
+		if tid, err := strconv.ParseInt(taskID, 10, 64); err == nil && tid > 0 {
+			_ = m.pg.QueryRowContext(ctx, `SELECT COUNT(*) FROM findings WHERE task_id = $1`, tid).Scan(&count)
+			if count > 0 {
+				return count
+			}
+		}
+	}
+	if store != nil {
+		if nodes, err := store.ListByKind("finding", 1000); err == nil {
+			count = len(nodes)
+		}
+	}
+	return count
 }
 
 // rankCampaignWork persists tier and score while preserving the queue payload.

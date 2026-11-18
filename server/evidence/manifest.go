@@ -28,7 +28,19 @@ type ExecutionManifest struct {
 	StartedAt    time.Time `json:"started_at"`
 	EndedAt      time.Time `json:"ended_at"`
 	ExitStatus   int       `json:"exit_status"`
+	Target       string    `json:"target,omitempty"`
+	TokenCost    int64     `json:"token_cost,omitempty"`
+	FindingCount int       `json:"finding_count,omitempty"`
 }
+
+// CampaignTarget implements the campaign manifest yield interface.
+func (m ExecutionManifest) CampaignTarget() string { return m.Target }
+
+// CampaignTokens implements the campaign manifest yield interface.
+func (m ExecutionManifest) CampaignTokens() int64 { return m.TokenCost }
+
+// CampaignFindings implements the campaign manifest yield interface.
+func (m ExecutionManifest) CampaignFindings() int { return m.FindingCount }
 
 // DBTx abstracts *sql.Tx and *sql.DB for transactional manifest writes.
 type DBTx interface {
@@ -86,6 +98,9 @@ func EnsureTable(ctx context.Context, db DBTx) error {
 			started_at TIMESTAMP NOT NULL,
 			ended_at TIMESTAMP NOT NULL,
 			exit_status INTEGER NOT NULL,
+			target TEXT NOT NULL DEFAULT '',
+			token_cost INTEGER NOT NULL DEFAULT 0,
+			finding_count INTEGER NOT NULL DEFAULT 0,
 			created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)`,
 		// PostgreSQL fallback with BIGSERIAL
@@ -101,6 +116,9 @@ func EnsureTable(ctx context.Context, db DBTx) error {
 			started_at TIMESTAMPTZ NOT NULL,
 			ended_at TIMESTAMPTZ NOT NULL,
 			exit_status INTEGER NOT NULL,
+			target TEXT NOT NULL DEFAULT '',
+			token_cost BIGINT NOT NULL DEFAULT 0,
+			finding_count INTEGER NOT NULL DEFAULT 0,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)`,
 	}
@@ -108,6 +126,9 @@ func EnsureTable(ctx context.Context, db DBTx) error {
 	var firstErr error
 	for _, q := range queries {
 		if _, err := db.ExecContext(ctx, q); err == nil {
+			_, _ = db.ExecContext(ctx, `ALTER TABLE execution_manifests ADD COLUMN target TEXT NOT NULL DEFAULT ''`)
+			_, _ = db.ExecContext(ctx, `ALTER TABLE execution_manifests ADD COLUMN token_cost BIGINT NOT NULL DEFAULT 0`)
+			_, _ = db.ExecContext(ctx, `ALTER TABLE execution_manifests ADD COLUMN finding_count INTEGER NOT NULL DEFAULT 0`)
 			return nil
 		} else if firstErr == nil {
 			firstErr = err
@@ -128,29 +149,33 @@ func (m *ExecutionManifest) WriteTx(ctx context.Context, tx DBTx) error {
 		return errors.New("execution manifest: timestamps are required")
 	}
 
-	// Try SQLite-style parameter markers first, then PostgreSQL-style ($1..$10).
+	// Try SQLite-style parameter markers first, then PostgreSQL-style ($1..$13).
 	queryQMark := `INSERT INTO execution_manifests (
 		task_id, step_index, tool, version,
 		argument_hash, stdout_hash, stderr_hash,
-		started_at, ended_at, exit_status
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		started_at, ended_at, exit_status,
+		target, token_cost, finding_count
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	res, err := tx.ExecContext(ctx, queryQMark,
 		m.TaskID, m.StepIndex, m.Tool, m.Version,
 		m.ArgumentHash, m.StdoutHash, m.StderrHash,
 		m.StartedAt.UTC(), m.EndedAt.UTC(), m.ExitStatus,
+		m.Target, m.TokenCost, m.FindingCount,
 	)
 	if err != nil {
 		queryDollar := `INSERT INTO execution_manifests (
 			task_id, step_index, tool, version,
 			argument_hash, stdout_hash, stderr_hash,
-			started_at, ended_at, exit_status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+			started_at, ended_at, exit_status,
+			target, token_cost, finding_count
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
 
 		resDollar, errDollar := tx.ExecContext(ctx, queryDollar,
 			m.TaskID, m.StepIndex, m.Tool, m.Version,
 			m.ArgumentHash, m.StdoutHash, m.StderrHash,
 			m.StartedAt.UTC(), m.EndedAt.UTC(), m.ExitStatus,
+			m.Target, m.TokenCost, m.FindingCount,
 		)
 		if errDollar != nil {
 			return fmt.Errorf("write execution manifest: %w", err)

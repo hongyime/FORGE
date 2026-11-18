@@ -8,10 +8,12 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"forge/agent/recipes"
 	"forge/agent/rules"
 	"forge/db"
+	"forge/server/evidence"
 )
 
 func (e *Engine) recordRecipeDecision(t *Task, rule rules.Rule, rec recipes.Recipe, res recipes.Result, runErr error, status string, intentID int64, score int) {
@@ -70,6 +72,30 @@ func (e *Engine) recordRecipeStep(t *Task, rule rules.Rule, rec recipes.Recipe, 
 		Worker: "recipe", Kind: "tool", Tool: step.Tool, IsError: !step.OK,
 		Summary: summary, Detail: boundRecipeText(redactRecipeOutput(step.Output), recipeStepOutputCap), Metadata: raw,
 	})
+	if e.m != nil && t != nil {
+		started := time.Now().UTC().Add(-time.Duration(step.DurationMS) * time.Millisecond)
+		ended := time.Now().UTC()
+		exitStatus := 0
+		if !step.OK {
+			exitStatus = 1
+		}
+		em := evidence.ExecutionManifest{
+			TaskID:       t.ID,
+			StepIndex:    step.Index,
+			Tool:         step.Tool,
+			Version:      "1.0",
+			ArgumentHash: evidence.HashString(step.Tool),
+			StdoutHash:   evidence.HashBytes([]byte(step.Output)),
+			StderrHash:   evidence.HashBytes([]byte(step.Error)),
+			StartedAt:    started,
+			EndedAt:      ended,
+			ExitStatus:   exitStatus,
+			Target:       t.Goal,
+			TokenCost:    e.m.TaskTokenCost(context.Background(), t.ID, t.Store),
+			FindingCount: e.m.TaskFindingCount(context.Background(), t.ID, t.Store),
+		}
+		_ = e.m.RecordExecutionManifest(context.Background(), &em)
+	}
 }
 
 func (e *Engine) recipeAlreadyApplied(t *Task, ruleID, recipeID string) bool {
