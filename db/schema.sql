@@ -1192,6 +1192,41 @@ CREATE TABLE IF NOT EXISTS capability_checks (
 CREATE INDEX IF NOT EXISTS idx_capability_checks_technique_check
     ON capability_checks(technique, check_id, id DESC);
 
+CREATE TABLE IF NOT EXISTS attack_techniques (
+    id             BIGSERIAL PRIMARY KEY,
+    technique_id   TEXT NOT NULL UNIQUE,
+    name           TEXT NOT NULL,
+    tactic         TEXT NOT NULL,
+    status         TEXT NOT NULL DEFAULT 'unsupported' CHECK (status IN ('implemented','tested','unsupported')),
+    description    TEXT NOT NULL DEFAULT '',
+    url            TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_attack_techniques_tactic ON attack_techniques(tactic);
+CREATE INDEX IF NOT EXISTS idx_attack_techniques_status ON attack_techniques(status);
+
+CREATE TABLE IF NOT EXISTS asset_relationships (
+    id             BIGSERIAL PRIMARY KEY,
+    from_asset_id  BIGINT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    to_asset_id    BIGINT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    from_asset     BIGINT GENERATED ALWAYS AS (from_asset_id) STORED,
+    to_asset       BIGINT GENERATED ALWAYS AS (to_asset_id) STORED,
+    edge_type      TEXT NOT NULL CHECK (edge_type IN (
+                       'subdomain_of','hosts','hosted_on','routes_to',
+                       'accesses','pivots_to','depends_on','same_segment',
+                       'owned_by_company','company_asset','exposes','connects_to'
+                   )),
+    evidence_ref   TEXT NOT NULL DEFAULT '',
+    weight         DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (weight >= 0),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_asset_relationships UNIQUE (from_asset_id, to_asset_id, edge_type)
+);
+CREATE INDEX IF NOT EXISTS idx_asset_relationships_from ON asset_relationships(from_asset_id);
+CREATE INDEX IF NOT EXISTS idx_asset_relationships_to ON asset_relationships(to_asset_id);
+CREATE INDEX IF NOT EXISTS idx_asset_relationships_edge_type ON asset_relationships(edge_type);
+
 -- =====================================================================
 -- K. 拦截规则
 -- =====================================================================

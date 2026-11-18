@@ -1,0 +1,4944 @@
+[
+  {
+    "technique_id": "T1001",
+    "name": "Data Obfuscation",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1001"
+  },
+  {
+    "technique_id": "T1001.001",
+    "name": "Junk Data",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1001/001"
+  },
+  {
+    "technique_id": "T1001.002",
+    "name": "Steganography",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1001/002"
+  },
+  {
+    "technique_id": "T1001.003",
+    "name": "Protocol or Service Impersonation",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1001/003"
+  },
+  {
+    "technique_id": "T1003",
+    "name": "OS Credential Dumping",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003"
+  },
+  {
+    "technique_id": "T1003.001",
+    "name": "LSASS Memory",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/001"
+  },
+  {
+    "technique_id": "T1003.002",
+    "name": "Security Account Manager",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/002"
+  },
+  {
+    "technique_id": "T1003.003",
+    "name": "NTDS",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/003"
+  },
+  {
+    "technique_id": "T1003.004",
+    "name": "LSA Secrets",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/004"
+  },
+  {
+    "technique_id": "T1003.005",
+    "name": "Cached Domain Credentials",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/005"
+  },
+  {
+    "technique_id": "T1003.006",
+    "name": "DCSync",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/006"
+  },
+  {
+    "technique_id": "T1003.007",
+    "name": "Proc Filesystem",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/007"
+  },
+  {
+    "technique_id": "T1003.008",
+    "name": "/etc/passwd and /etc/shadow",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1003/008"
+  },
+  {
+    "technique_id": "T1005",
+    "name": "Data from Local System",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1005"
+  },
+  {
+    "technique_id": "T1006",
+    "name": "Direct Volume Access",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1006"
+  },
+  {
+    "technique_id": "T1007",
+    "name": "System Service Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1007"
+  },
+  {
+    "technique_id": "T1008",
+    "name": "Fallback Channels",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1008"
+  },
+  {
+    "technique_id": "T1010",
+    "name": "Application Window Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1010"
+  },
+  {
+    "technique_id": "T1011",
+    "name": "Exfiltration Over Other Network Medium",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1011"
+  },
+  {
+    "technique_id": "T1011.001",
+    "name": "Exfiltration Over Bluetooth",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1011/001"
+  },
+  {
+    "technique_id": "T1012",
+    "name": "Query Registry",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1012"
+  },
+  {
+    "technique_id": "T1014",
+    "name": "Rootkit",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1014"
+  },
+  {
+    "technique_id": "T1016",
+    "name": "System Network Configuration Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1016"
+  },
+  {
+    "technique_id": "T1016.001",
+    "name": "Internet Connection Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1016/001"
+  },
+  {
+    "technique_id": "T1016.002",
+    "name": "Wi-Fi Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1016/002"
+  },
+  {
+    "technique_id": "T1018",
+    "name": "Remote System Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1018"
+  },
+  {
+    "technique_id": "T1020",
+    "name": "Automated Exfiltration",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1020"
+  },
+  {
+    "technique_id": "T1020.001",
+    "name": "Traffic Duplication",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1020/001"
+  },
+  {
+    "technique_id": "T1021",
+    "name": "Remote Services",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021"
+  },
+  {
+    "technique_id": "T1021.001",
+    "name": "Remote Desktop Protocol",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/001"
+  },
+  {
+    "technique_id": "T1021.002",
+    "name": "SMB/Windows Admin Shares",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/002"
+  },
+  {
+    "technique_id": "T1021.003",
+    "name": "Distributed Component Object Model",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/003"
+  },
+  {
+    "technique_id": "T1021.004",
+    "name": "SSH",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/004"
+  },
+  {
+    "technique_id": "T1021.005",
+    "name": "VNC",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/005"
+  },
+  {
+    "technique_id": "T1021.006",
+    "name": "Windows Remote Management",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/006"
+  },
+  {
+    "technique_id": "T1021.007",
+    "name": "Cloud Services",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/007"
+  },
+  {
+    "technique_id": "T1021.008",
+    "name": "Direct Cloud VM Connections",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1021/008"
+  },
+  {
+    "technique_id": "T1025",
+    "name": "Data from Removable Media",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1025"
+  },
+  {
+    "technique_id": "T1027",
+    "name": "Obfuscated Files or Information",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027"
+  },
+  {
+    "technique_id": "T1027.001",
+    "name": "Binary Padding",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/001"
+  },
+  {
+    "technique_id": "T1027.002",
+    "name": "Software Packing",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/002"
+  },
+  {
+    "technique_id": "T1027.003",
+    "name": "Steganography",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/003"
+  },
+  {
+    "technique_id": "T1027.004",
+    "name": "Compile After Delivery",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/004"
+  },
+  {
+    "technique_id": "T1027.005",
+    "name": "Indicator Removal from Tools",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/005"
+  },
+  {
+    "technique_id": "T1027.006",
+    "name": "HTML Smuggling",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/006"
+  },
+  {
+    "technique_id": "T1027.007",
+    "name": "Dynamic API Resolution",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/007"
+  },
+  {
+    "technique_id": "T1027.008",
+    "name": "Stripped Payloads",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/008"
+  },
+  {
+    "technique_id": "T1027.009",
+    "name": "Embedded Payloads",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/009"
+  },
+  {
+    "technique_id": "T1027.010",
+    "name": "Command Obfuscation",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/010"
+  },
+  {
+    "technique_id": "T1027.011",
+    "name": "Fileless Storage",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/011"
+  },
+  {
+    "technique_id": "T1027.012",
+    "name": "LNK Icon Smuggling",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/012"
+  },
+  {
+    "technique_id": "T1027.013",
+    "name": "Encrypted/Encoded File",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/013"
+  },
+  {
+    "technique_id": "T1027.014",
+    "name": "Polymorphic Code",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/014"
+  },
+  {
+    "technique_id": "T1027.015",
+    "name": "Compression",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/015"
+  },
+  {
+    "technique_id": "T1027.016",
+    "name": "Junk Code Insertion",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/016"
+  },
+  {
+    "technique_id": "T1027.017",
+    "name": "SVG Smuggling",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/017"
+  },
+  {
+    "technique_id": "T1027.018",
+    "name": "Invisible Unicode",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1027/018"
+  },
+  {
+    "technique_id": "T1029",
+    "name": "Scheduled Transfer",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1029"
+  },
+  {
+    "technique_id": "T1030",
+    "name": "Data Transfer Size Limits",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1030"
+  },
+  {
+    "technique_id": "T1033",
+    "name": "System Owner/User Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1033"
+  },
+  {
+    "technique_id": "T1036",
+    "name": "Masquerading",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036"
+  },
+  {
+    "technique_id": "T1036.001",
+    "name": "Invalid Code Signature",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/001"
+  },
+  {
+    "technique_id": "T1036.002",
+    "name": "Right-to-Left Override",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/002"
+  },
+  {
+    "technique_id": "T1036.003",
+    "name": "Rename Legitimate Utilities",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/003"
+  },
+  {
+    "technique_id": "T1036.004",
+    "name": "Masquerade Task or Service",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/004"
+  },
+  {
+    "technique_id": "T1036.005",
+    "name": "Match Legitimate Resource Name or Location",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/005"
+  },
+  {
+    "technique_id": "T1036.006",
+    "name": "Space after Filename",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/006"
+  },
+  {
+    "technique_id": "T1036.007",
+    "name": "Double File Extension",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/007"
+  },
+  {
+    "technique_id": "T1036.008",
+    "name": "Masquerade File Type",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/008"
+  },
+  {
+    "technique_id": "T1036.009",
+    "name": "Break Process Trees",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/009"
+  },
+  {
+    "technique_id": "T1036.010",
+    "name": "Masquerade Account Name",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/010"
+  },
+  {
+    "technique_id": "T1036.011",
+    "name": "Overwrite Process Arguments",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/011"
+  },
+  {
+    "technique_id": "T1036.012",
+    "name": "Browser Fingerprint",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1036/012"
+  },
+  {
+    "technique_id": "T1037",
+    "name": "Boot or Logon Initialization Scripts",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1037"
+  },
+  {
+    "technique_id": "T1037.001",
+    "name": "Logon Script (Windows)",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1037/001"
+  },
+  {
+    "technique_id": "T1037.002",
+    "name": "Login Hook",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1037/002"
+  },
+  {
+    "technique_id": "T1037.003",
+    "name": "Network Logon Script",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1037/003"
+  },
+  {
+    "technique_id": "T1037.004",
+    "name": "RC Scripts",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1037/004"
+  },
+  {
+    "technique_id": "T1037.005",
+    "name": "Startup Items",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1037/005"
+  },
+  {
+    "technique_id": "T1039",
+    "name": "Data from Network Shared Drive",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1039"
+  },
+  {
+    "technique_id": "T1040",
+    "name": "Network Sniffing",
+    "tactic": "credential-access,discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1040"
+  },
+  {
+    "technique_id": "T1041",
+    "name": "Exfiltration Over C2 Channel",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1041"
+  },
+  {
+    "technique_id": "T1046",
+    "name": "Network Service Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1046"
+  },
+  {
+    "technique_id": "T1047",
+    "name": "Windows Management Instrumentation",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1047"
+  },
+  {
+    "technique_id": "T1048",
+    "name": "Exfiltration Over Alternative Protocol",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1048"
+  },
+  {
+    "technique_id": "T1048.001",
+    "name": "Exfiltration Over Symmetric Encrypted Non-C2 Protocol",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1048/001"
+  },
+  {
+    "technique_id": "T1048.002",
+    "name": "Exfiltration Over Asymmetric Encrypted Non-C2 Protocol",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1048/002"
+  },
+  {
+    "technique_id": "T1048.003",
+    "name": "Exfiltration Over Unencrypted Non-C2 Protocol",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1048/003"
+  },
+  {
+    "technique_id": "T1049",
+    "name": "System Network Connections Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1049"
+  },
+  {
+    "technique_id": "T1052",
+    "name": "Exfiltration Over Physical Medium",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1052"
+  },
+  {
+    "technique_id": "T1052.001",
+    "name": "Exfiltration over USB",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1052/001"
+  },
+  {
+    "technique_id": "T1053",
+    "name": "Scheduled Task/Job",
+    "tactic": "execution,persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1053"
+  },
+  {
+    "technique_id": "T1053.002",
+    "name": "At",
+    "tactic": "execution,persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1053/002"
+  },
+  {
+    "technique_id": "T1053.003",
+    "name": "Cron",
+    "tactic": "execution,persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1053/003"
+  },
+  {
+    "technique_id": "T1053.005",
+    "name": "Scheduled Task",
+    "tactic": "execution,persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1053/005"
+  },
+  {
+    "technique_id": "T1053.006",
+    "name": "Systemd Timers",
+    "tactic": "execution,persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1053/006"
+  },
+  {
+    "technique_id": "T1053.007",
+    "name": "Container Orchestration Job",
+    "tactic": "execution,persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1053/007"
+  },
+  {
+    "technique_id": "T1055",
+    "name": "Process Injection",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055"
+  },
+  {
+    "technique_id": "T1055.001",
+    "name": "Dynamic-link Library Injection",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/001"
+  },
+  {
+    "technique_id": "T1055.002",
+    "name": "Portable Executable Injection",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/002"
+  },
+  {
+    "technique_id": "T1055.003",
+    "name": "Thread Execution Hijacking",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/003"
+  },
+  {
+    "technique_id": "T1055.004",
+    "name": "Asynchronous Procedure Call",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/004"
+  },
+  {
+    "technique_id": "T1055.005",
+    "name": "Thread Local Storage",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/005"
+  },
+  {
+    "technique_id": "T1055.008",
+    "name": "Ptrace System Calls",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/008"
+  },
+  {
+    "technique_id": "T1055.009",
+    "name": "Proc Memory",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/009"
+  },
+  {
+    "technique_id": "T1055.011",
+    "name": "Extra Window Memory Injection",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/011"
+  },
+  {
+    "technique_id": "T1055.012",
+    "name": "Process Hollowing",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/012"
+  },
+  {
+    "technique_id": "T1055.013",
+    "name": "Process Doppelg\u00e4nging",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/013"
+  },
+  {
+    "technique_id": "T1055.014",
+    "name": "VDSO Hijacking",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/014"
+  },
+  {
+    "technique_id": "T1055.015",
+    "name": "ListPlanting",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1055/015"
+  },
+  {
+    "technique_id": "T1056",
+    "name": "Input Capture",
+    "tactic": "collection,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1056"
+  },
+  {
+    "technique_id": "T1056.001",
+    "name": "Keylogging",
+    "tactic": "collection,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1056/001"
+  },
+  {
+    "technique_id": "T1056.002",
+    "name": "GUI Input Capture",
+    "tactic": "collection,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1056/002"
+  },
+  {
+    "technique_id": "T1056.003",
+    "name": "Web Portal Capture",
+    "tactic": "collection,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1056/003"
+  },
+  {
+    "technique_id": "T1056.004",
+    "name": "Credential API Hooking",
+    "tactic": "collection,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1056/004"
+  },
+  {
+    "technique_id": "T1057",
+    "name": "Process Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1057"
+  },
+  {
+    "technique_id": "T1059",
+    "name": "Command and Scripting Interpreter",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059"
+  },
+  {
+    "technique_id": "T1059.001",
+    "name": "PowerShell",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/001"
+  },
+  {
+    "technique_id": "T1059.002",
+    "name": "AppleScript",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/002"
+  },
+  {
+    "technique_id": "T1059.003",
+    "name": "Windows Command Shell",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/003"
+  },
+  {
+    "technique_id": "T1059.004",
+    "name": "Unix Shell",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/004"
+  },
+  {
+    "technique_id": "T1059.005",
+    "name": "Visual Basic",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/005"
+  },
+  {
+    "technique_id": "T1059.006",
+    "name": "Python",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/006"
+  },
+  {
+    "technique_id": "T1059.007",
+    "name": "JavaScript",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/007"
+  },
+  {
+    "technique_id": "T1059.008",
+    "name": "Network Device CLI",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/008"
+  },
+  {
+    "technique_id": "T1059.009",
+    "name": "Cloud API",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/009"
+  },
+  {
+    "technique_id": "T1059.010",
+    "name": "AutoHotKey & AutoIT",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/010"
+  },
+  {
+    "technique_id": "T1059.011",
+    "name": "Lua",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/011"
+  },
+  {
+    "technique_id": "T1059.012",
+    "name": "Hypervisor CLI",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/012"
+  },
+  {
+    "technique_id": "T1059.013",
+    "name": "Container CLI/API",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1059/013"
+  },
+  {
+    "technique_id": "T1068",
+    "name": "Exploitation for Privilege Escalation",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1068"
+  },
+  {
+    "technique_id": "T1069",
+    "name": "Permission Groups Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1069"
+  },
+  {
+    "technique_id": "T1069.001",
+    "name": "Local Groups",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1069/001"
+  },
+  {
+    "technique_id": "T1069.002",
+    "name": "Domain Groups",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1069/002"
+  },
+  {
+    "technique_id": "T1069.003",
+    "name": "Cloud Groups",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1069/003"
+  },
+  {
+    "technique_id": "T1070",
+    "name": "Indicator Removal",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070"
+  },
+  {
+    "technique_id": "T1070.003",
+    "name": "Clear Command History",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/003"
+  },
+  {
+    "technique_id": "T1070.004",
+    "name": "File Deletion",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/004"
+  },
+  {
+    "technique_id": "T1070.005",
+    "name": "Network Share Connection Removal",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/005"
+  },
+  {
+    "technique_id": "T1070.006",
+    "name": "Timestomp",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/006"
+  },
+  {
+    "technique_id": "T1070.007",
+    "name": "Clear Network Connection History and Configurations",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/007"
+  },
+  {
+    "technique_id": "T1070.008",
+    "name": "Clear Mailbox Data",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/008"
+  },
+  {
+    "technique_id": "T1070.009",
+    "name": "Clear Persistence",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/009"
+  },
+  {
+    "technique_id": "T1070.010",
+    "name": "Relocate Malware",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1070/010"
+  },
+  {
+    "technique_id": "T1071",
+    "name": "Application Layer Protocol",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1071"
+  },
+  {
+    "technique_id": "T1071.001",
+    "name": "Web Protocols",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1071/001"
+  },
+  {
+    "technique_id": "T1071.002",
+    "name": "File Transfer Protocols",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1071/002"
+  },
+  {
+    "technique_id": "T1071.003",
+    "name": "Mail Protocols",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1071/003"
+  },
+  {
+    "technique_id": "T1071.004",
+    "name": "DNS",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1071/004"
+  },
+  {
+    "technique_id": "T1071.005",
+    "name": "Publish/Subscribe Protocols",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1071/005"
+  },
+  {
+    "technique_id": "T1072",
+    "name": "Software Deployment Tools",
+    "tactic": "execution,lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1072"
+  },
+  {
+    "technique_id": "T1074",
+    "name": "Data Staged",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1074"
+  },
+  {
+    "technique_id": "T1074.001",
+    "name": "Local Data Staging",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1074/001"
+  },
+  {
+    "technique_id": "T1074.002",
+    "name": "Remote Data Staging",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1074/002"
+  },
+  {
+    "technique_id": "T1078",
+    "name": "Valid Accounts",
+    "tactic": "stealth,persistence,privilege-escalation,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1078"
+  },
+  {
+    "technique_id": "T1078.001",
+    "name": "Default Accounts",
+    "tactic": "stealth,persistence,privilege-escalation,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1078/001"
+  },
+  {
+    "technique_id": "T1078.002",
+    "name": "Domain Accounts",
+    "tactic": "stealth,persistence,privilege-escalation,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1078/002"
+  },
+  {
+    "technique_id": "T1078.003",
+    "name": "Local Accounts",
+    "tactic": "stealth,persistence,privilege-escalation,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1078/003"
+  },
+  {
+    "technique_id": "T1078.004",
+    "name": "Cloud Accounts",
+    "tactic": "stealth,persistence,privilege-escalation,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1078/004"
+  },
+  {
+    "technique_id": "T1080",
+    "name": "Taint Shared Content",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1080"
+  },
+  {
+    "technique_id": "T1082",
+    "name": "System Information Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1082"
+  },
+  {
+    "technique_id": "T1083",
+    "name": "File and Directory Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1083"
+  },
+  {
+    "technique_id": "T1087",
+    "name": "Account Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1087"
+  },
+  {
+    "technique_id": "T1087.001",
+    "name": "Local Account",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1087/001"
+  },
+  {
+    "technique_id": "T1087.002",
+    "name": "Domain Account",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1087/002"
+  },
+  {
+    "technique_id": "T1087.003",
+    "name": "Email Account",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1087/003"
+  },
+  {
+    "technique_id": "T1087.004",
+    "name": "Cloud Account",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1087/004"
+  },
+  {
+    "technique_id": "T1090",
+    "name": "Proxy",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1090"
+  },
+  {
+    "technique_id": "T1090.001",
+    "name": "Internal Proxy",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1090/001"
+  },
+  {
+    "technique_id": "T1090.002",
+    "name": "External Proxy",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1090/002"
+  },
+  {
+    "technique_id": "T1090.003",
+    "name": "Multi-hop Proxy",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1090/003"
+  },
+  {
+    "technique_id": "T1090.004",
+    "name": "Domain Fronting",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1090/004"
+  },
+  {
+    "technique_id": "T1091",
+    "name": "Replication Through Removable Media",
+    "tactic": "lateral-movement,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1091"
+  },
+  {
+    "technique_id": "T1092",
+    "name": "Communication Through Removable Media",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1092"
+  },
+  {
+    "technique_id": "T1095",
+    "name": "Non-Application Layer Protocol",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1095"
+  },
+  {
+    "technique_id": "T1098",
+    "name": "Account Manipulation",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098"
+  },
+  {
+    "technique_id": "T1098.001",
+    "name": "Additional Cloud Credentials",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/001"
+  },
+  {
+    "technique_id": "T1098.002",
+    "name": "Additional Email Delegate Permissions",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/002"
+  },
+  {
+    "technique_id": "T1098.003",
+    "name": "Additional Cloud Roles",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/003"
+  },
+  {
+    "technique_id": "T1098.004",
+    "name": "SSH Authorized Keys",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/004"
+  },
+  {
+    "technique_id": "T1098.005",
+    "name": "Device Registration",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/005"
+  },
+  {
+    "technique_id": "T1098.006",
+    "name": "Additional Container Cluster Roles",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/006"
+  },
+  {
+    "technique_id": "T1098.007",
+    "name": "Additional Local or Domain Groups",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1098/007"
+  },
+  {
+    "technique_id": "T1102",
+    "name": "Web Service",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1102"
+  },
+  {
+    "technique_id": "T1102.001",
+    "name": "Dead Drop Resolver",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1102/001"
+  },
+  {
+    "technique_id": "T1102.002",
+    "name": "Bidirectional Communication",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1102/002"
+  },
+  {
+    "technique_id": "T1102.003",
+    "name": "One-Way Communication",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1102/003"
+  },
+  {
+    "technique_id": "T1104",
+    "name": "Multi-Stage Channels",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1104"
+  },
+  {
+    "technique_id": "T1105",
+    "name": "Ingress Tool Transfer",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1105"
+  },
+  {
+    "technique_id": "T1106",
+    "name": "Native API",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1106"
+  },
+  {
+    "technique_id": "T1110",
+    "name": "Brute Force",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1110"
+  },
+  {
+    "technique_id": "T1110.001",
+    "name": "Password Guessing",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1110/001"
+  },
+  {
+    "technique_id": "T1110.002",
+    "name": "Password Cracking",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1110/002"
+  },
+  {
+    "technique_id": "T1110.003",
+    "name": "Password Spraying",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1110/003"
+  },
+  {
+    "technique_id": "T1110.004",
+    "name": "Credential Stuffing",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1110/004"
+  },
+  {
+    "technique_id": "T1111",
+    "name": "Multi-Factor Authentication Interception",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1111"
+  },
+  {
+    "technique_id": "T1112",
+    "name": "Modify Registry",
+    "tactic": "defense-impairment,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1112"
+  },
+  {
+    "technique_id": "T1113",
+    "name": "Screen Capture",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1113"
+  },
+  {
+    "technique_id": "T1114",
+    "name": "Email Collection",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1114"
+  },
+  {
+    "technique_id": "T1114.001",
+    "name": "Local Email Collection",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1114/001"
+  },
+  {
+    "technique_id": "T1114.002",
+    "name": "Remote Email Collection",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1114/002"
+  },
+  {
+    "technique_id": "T1114.003",
+    "name": "Email Forwarding Rule",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1114/003"
+  },
+  {
+    "technique_id": "T1115",
+    "name": "Clipboard Data",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1115"
+  },
+  {
+    "technique_id": "T1119",
+    "name": "Automated Collection",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1119"
+  },
+  {
+    "technique_id": "T1120",
+    "name": "Peripheral Device Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1120"
+  },
+  {
+    "technique_id": "T1123",
+    "name": "Audio Capture",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1123"
+  },
+  {
+    "technique_id": "T1124",
+    "name": "System Time Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1124"
+  },
+  {
+    "technique_id": "T1125",
+    "name": "Video Capture",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1125"
+  },
+  {
+    "technique_id": "T1127",
+    "name": "Trusted Developer Utilities Proxy Execution",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1127"
+  },
+  {
+    "technique_id": "T1127.001",
+    "name": "MSBuild",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1127/001"
+  },
+  {
+    "technique_id": "T1127.002",
+    "name": "ClickOnce",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1127/002"
+  },
+  {
+    "technique_id": "T1127.003",
+    "name": "JamPlus",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1127/003"
+  },
+  {
+    "technique_id": "T1129",
+    "name": "Shared Modules",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1129"
+  },
+  {
+    "technique_id": "T1132",
+    "name": "Data Encoding",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1132"
+  },
+  {
+    "technique_id": "T1132.001",
+    "name": "Standard Encoding",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1132/001"
+  },
+  {
+    "technique_id": "T1132.002",
+    "name": "Non-Standard Encoding",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1132/002"
+  },
+  {
+    "technique_id": "T1133",
+    "name": "External Remote Services",
+    "tactic": "persistence,initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1133"
+  },
+  {
+    "technique_id": "T1134",
+    "name": "Access Token Manipulation",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1134"
+  },
+  {
+    "technique_id": "T1134.001",
+    "name": "Token Impersonation/Theft",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1134/001"
+  },
+  {
+    "technique_id": "T1134.002",
+    "name": "Create Process with Token",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1134/002"
+  },
+  {
+    "technique_id": "T1134.003",
+    "name": "Make and Impersonate Token",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1134/003"
+  },
+  {
+    "technique_id": "T1134.004",
+    "name": "Parent PID Spoofing",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1134/004"
+  },
+  {
+    "technique_id": "T1134.005",
+    "name": "SID-History Injection",
+    "tactic": "stealth,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1134/005"
+  },
+  {
+    "technique_id": "T1135",
+    "name": "Network Share Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1135"
+  },
+  {
+    "technique_id": "T1136",
+    "name": "Create Account",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1136"
+  },
+  {
+    "technique_id": "T1136.001",
+    "name": "Local Account",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1136/001"
+  },
+  {
+    "technique_id": "T1136.002",
+    "name": "Domain Account",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1136/002"
+  },
+  {
+    "technique_id": "T1136.003",
+    "name": "Cloud Account",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1136/003"
+  },
+  {
+    "technique_id": "T1137",
+    "name": "Office Application Startup",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137"
+  },
+  {
+    "technique_id": "T1137.001",
+    "name": "Office Template Macros",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137/001"
+  },
+  {
+    "technique_id": "T1137.002",
+    "name": "Office Test",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137/002"
+  },
+  {
+    "technique_id": "T1137.003",
+    "name": "Outlook Forms",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137/003"
+  },
+  {
+    "technique_id": "T1137.004",
+    "name": "Outlook Home Page",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137/004"
+  },
+  {
+    "technique_id": "T1137.005",
+    "name": "Outlook Rules",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137/005"
+  },
+  {
+    "technique_id": "T1137.006",
+    "name": "Add-ins",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1137/006"
+  },
+  {
+    "technique_id": "T1140",
+    "name": "Deobfuscate/Decode Files or Information",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1140"
+  },
+  {
+    "technique_id": "T1176",
+    "name": "Software Extensions",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1176"
+  },
+  {
+    "technique_id": "T1176.001",
+    "name": "Browser Extensions",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1176/001"
+  },
+  {
+    "technique_id": "T1176.002",
+    "name": "IDE Extensions",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1176/002"
+  },
+  {
+    "technique_id": "T1185",
+    "name": "Browser Session Hijacking",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1185"
+  },
+  {
+    "technique_id": "T1187",
+    "name": "Forced Authentication",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1187"
+  },
+  {
+    "technique_id": "T1189",
+    "name": "Drive-by Compromise",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1189"
+  },
+  {
+    "technique_id": "T1190",
+    "name": "Exploit Public-Facing Application",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1190"
+  },
+  {
+    "technique_id": "T1195",
+    "name": "Supply Chain Compromise",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1195"
+  },
+  {
+    "technique_id": "T1195.001",
+    "name": "Compromise Software Dependencies and Development Tools",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1195/001"
+  },
+  {
+    "technique_id": "T1195.002",
+    "name": "Compromise Software Supply Chain",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1195/002"
+  },
+  {
+    "technique_id": "T1195.003",
+    "name": "Compromise Hardware Supply Chain",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1195/003"
+  },
+  {
+    "technique_id": "T1197",
+    "name": "BITS Jobs",
+    "tactic": "stealth,persistence,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1197"
+  },
+  {
+    "technique_id": "T1199",
+    "name": "Trusted Relationship",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1199"
+  },
+  {
+    "technique_id": "T1200",
+    "name": "Hardware Additions",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1200"
+  },
+  {
+    "technique_id": "T1201",
+    "name": "Password Policy Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1201"
+  },
+  {
+    "technique_id": "T1202",
+    "name": "Indirect Command Execution",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1202"
+  },
+  {
+    "technique_id": "T1203",
+    "name": "Exploitation for Client Execution",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1203"
+  },
+  {
+    "technique_id": "T1204",
+    "name": "User Execution",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1204"
+  },
+  {
+    "technique_id": "T1204.001",
+    "name": "Malicious Link",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1204/001"
+  },
+  {
+    "technique_id": "T1204.002",
+    "name": "Malicious File",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1204/002"
+  },
+  {
+    "technique_id": "T1204.003",
+    "name": "Malicious Image",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1204/003"
+  },
+  {
+    "technique_id": "T1204.004",
+    "name": "Malicious Copy and Paste",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1204/004"
+  },
+  {
+    "technique_id": "T1204.005",
+    "name": "Malicious Library",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1204/005"
+  },
+  {
+    "technique_id": "T1205",
+    "name": "Traffic Signaling",
+    "tactic": "stealth,persistence,command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1205"
+  },
+  {
+    "technique_id": "T1205.001",
+    "name": "Port Knocking",
+    "tactic": "stealth,persistence,command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1205/001"
+  },
+  {
+    "technique_id": "T1205.002",
+    "name": "Socket Filters",
+    "tactic": "stealth,persistence,command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1205/002"
+  },
+  {
+    "technique_id": "T1207",
+    "name": "Rogue Domain Controller",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1207"
+  },
+  {
+    "technique_id": "T1210",
+    "name": "Exploitation of Remote Services",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1210"
+  },
+  {
+    "technique_id": "T1211",
+    "name": "Exploitation for Stealth",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1211"
+  },
+  {
+    "technique_id": "T1212",
+    "name": "Exploitation for Credential Access",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1212"
+  },
+  {
+    "technique_id": "T1213",
+    "name": "Data from Information Repositories",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213"
+  },
+  {
+    "technique_id": "T1213.001",
+    "name": "Confluence",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213/001"
+  },
+  {
+    "technique_id": "T1213.002",
+    "name": "Sharepoint",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213/002"
+  },
+  {
+    "technique_id": "T1213.003",
+    "name": "Code Repositories",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213/003"
+  },
+  {
+    "technique_id": "T1213.004",
+    "name": "Customer Relationship Management Software",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213/004"
+  },
+  {
+    "technique_id": "T1213.005",
+    "name": "Messaging Applications",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213/005"
+  },
+  {
+    "technique_id": "T1213.006",
+    "name": "Databases",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1213/006"
+  },
+  {
+    "technique_id": "T1216",
+    "name": "System Script Proxy Execution",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1216"
+  },
+  {
+    "technique_id": "T1216.001",
+    "name": "PubPrn",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1216/001"
+  },
+  {
+    "technique_id": "T1216.002",
+    "name": "SyncAppvPublishingServer",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1216/002"
+  },
+  {
+    "technique_id": "T1217",
+    "name": "Browser Information Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1217"
+  },
+  {
+    "technique_id": "T1218",
+    "name": "System Binary Proxy Execution",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218"
+  },
+  {
+    "technique_id": "T1218.001",
+    "name": "Compiled HTML File",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/001"
+  },
+  {
+    "technique_id": "T1218.002",
+    "name": "Control Panel",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/002"
+  },
+  {
+    "technique_id": "T1218.003",
+    "name": "CMSTP",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/003"
+  },
+  {
+    "technique_id": "T1218.004",
+    "name": "InstallUtil",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/004"
+  },
+  {
+    "technique_id": "T1218.005",
+    "name": "Mshta",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/005"
+  },
+  {
+    "technique_id": "T1218.007",
+    "name": "Msiexec",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/007"
+  },
+  {
+    "technique_id": "T1218.008",
+    "name": "Odbcconf",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/008"
+  },
+  {
+    "technique_id": "T1218.009",
+    "name": "Regsvcs/Regasm",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/009"
+  },
+  {
+    "technique_id": "T1218.010",
+    "name": "Regsvr32",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/010"
+  },
+  {
+    "technique_id": "T1218.011",
+    "name": "Rundll32",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/011"
+  },
+  {
+    "technique_id": "T1218.012",
+    "name": "Verclsid",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/012"
+  },
+  {
+    "technique_id": "T1218.013",
+    "name": "Mavinject",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/013"
+  },
+  {
+    "technique_id": "T1218.014",
+    "name": "MMC",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/014"
+  },
+  {
+    "technique_id": "T1218.015",
+    "name": "Electron Applications",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1218/015"
+  },
+  {
+    "technique_id": "T1219",
+    "name": "Remote Access Tools",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1219"
+  },
+  {
+    "technique_id": "T1219.001",
+    "name": "IDE Tunneling",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1219/001"
+  },
+  {
+    "technique_id": "T1219.002",
+    "name": "Remote Desktop Software",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1219/002"
+  },
+  {
+    "technique_id": "T1219.003",
+    "name": "Remote Access Hardware",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1219/003"
+  },
+  {
+    "technique_id": "T1220",
+    "name": "XSL Script Processing",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1220"
+  },
+  {
+    "technique_id": "T1221",
+    "name": "Template Injection",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1221"
+  },
+  {
+    "technique_id": "T1222",
+    "name": "File and Directory Permissions Modification",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1222"
+  },
+  {
+    "technique_id": "T1222.001",
+    "name": "Windows Permissions",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1222/001"
+  },
+  {
+    "technique_id": "T1222.002",
+    "name": "Linux and Mac Permissions",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1222/002"
+  },
+  {
+    "technique_id": "T1480",
+    "name": "Execution Guardrails",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1480"
+  },
+  {
+    "technique_id": "T1480.001",
+    "name": "Environmental Keying",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1480/001"
+  },
+  {
+    "technique_id": "T1480.002",
+    "name": "Mutual Exclusion",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1480/002"
+  },
+  {
+    "technique_id": "T1482",
+    "name": "Domain Trust Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1482"
+  },
+  {
+    "technique_id": "T1484",
+    "name": "Domain or Tenant Policy Modification",
+    "tactic": "defense-impairment,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1484"
+  },
+  {
+    "technique_id": "T1484.001",
+    "name": "Group Policy Modification",
+    "tactic": "defense-impairment,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1484/001"
+  },
+  {
+    "technique_id": "T1484.002",
+    "name": "Trust Modification",
+    "tactic": "defense-impairment,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1484/002"
+  },
+  {
+    "technique_id": "T1485",
+    "name": "Data Destruction",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1485"
+  },
+  {
+    "technique_id": "T1485.001",
+    "name": "Lifecycle-Triggered Deletion",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1485/001"
+  },
+  {
+    "technique_id": "T1486",
+    "name": "Data Encrypted for Impact",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1486"
+  },
+  {
+    "technique_id": "T1489",
+    "name": "Service Stop",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1489"
+  },
+  {
+    "technique_id": "T1490",
+    "name": "Inhibit System Recovery",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1490"
+  },
+  {
+    "technique_id": "T1491",
+    "name": "Defacement",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1491"
+  },
+  {
+    "technique_id": "T1491.001",
+    "name": "Internal Defacement",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1491/001"
+  },
+  {
+    "technique_id": "T1491.002",
+    "name": "External Defacement",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1491/002"
+  },
+  {
+    "technique_id": "T1495",
+    "name": "Firmware Corruption",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1495"
+  },
+  {
+    "technique_id": "T1496",
+    "name": "Resource Hijacking",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1496"
+  },
+  {
+    "technique_id": "T1496.001",
+    "name": "Compute Hijacking",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1496/001"
+  },
+  {
+    "technique_id": "T1496.002",
+    "name": "Bandwidth Hijacking",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1496/002"
+  },
+  {
+    "technique_id": "T1496.003",
+    "name": "SMS Pumping",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1496/003"
+  },
+  {
+    "technique_id": "T1496.004",
+    "name": "Cloud Service Hijacking",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1496/004"
+  },
+  {
+    "technique_id": "T1497",
+    "name": "Virtualization/Sandbox Evasion",
+    "tactic": "stealth,discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1497"
+  },
+  {
+    "technique_id": "T1497.001",
+    "name": "System Checks",
+    "tactic": "stealth,discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1497/001"
+  },
+  {
+    "technique_id": "T1497.002",
+    "name": "User Activity Based Checks",
+    "tactic": "stealth,discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1497/002"
+  },
+  {
+    "technique_id": "T1497.003",
+    "name": "Time Based Checks",
+    "tactic": "stealth,discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1497/003"
+  },
+  {
+    "technique_id": "T1498",
+    "name": "Network Denial of Service",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1498"
+  },
+  {
+    "technique_id": "T1498.001",
+    "name": "Direct Network Flood",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1498/001"
+  },
+  {
+    "technique_id": "T1498.002",
+    "name": "Reflection Amplification",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1498/002"
+  },
+  {
+    "technique_id": "T1499",
+    "name": "Endpoint Denial of Service",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1499"
+  },
+  {
+    "technique_id": "T1499.001",
+    "name": "OS Exhaustion Flood",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1499/001"
+  },
+  {
+    "technique_id": "T1499.002",
+    "name": "Service Exhaustion Flood",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1499/002"
+  },
+  {
+    "technique_id": "T1499.003",
+    "name": "Application Exhaustion Flood",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1499/003"
+  },
+  {
+    "technique_id": "T1499.004",
+    "name": "Application or System Exploitation",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1499/004"
+  },
+  {
+    "technique_id": "T1505",
+    "name": "Server Software Component",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505"
+  },
+  {
+    "technique_id": "T1505.001",
+    "name": "SQL Stored Procedures",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505/001"
+  },
+  {
+    "technique_id": "T1505.002",
+    "name": "Transport Agent",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505/002"
+  },
+  {
+    "technique_id": "T1505.003",
+    "name": "Web Shell",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505/003"
+  },
+  {
+    "technique_id": "T1505.004",
+    "name": "IIS Components",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505/004"
+  },
+  {
+    "technique_id": "T1505.005",
+    "name": "Terminal Services DLL",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505/005"
+  },
+  {
+    "technique_id": "T1505.006",
+    "name": "vSphere Installation Bundles",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1505/006"
+  },
+  {
+    "technique_id": "T1518",
+    "name": "Software Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1518"
+  },
+  {
+    "technique_id": "T1518.001",
+    "name": "Security Software Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1518/001"
+  },
+  {
+    "technique_id": "T1518.002",
+    "name": "Backup Software Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1518/002"
+  },
+  {
+    "technique_id": "T1525",
+    "name": "Implant Internal Image",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1525"
+  },
+  {
+    "technique_id": "T1526",
+    "name": "Cloud Service Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1526"
+  },
+  {
+    "technique_id": "T1528",
+    "name": "Steal Application Access Token",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1528"
+  },
+  {
+    "technique_id": "T1529",
+    "name": "System Shutdown/Reboot",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1529"
+  },
+  {
+    "technique_id": "T1530",
+    "name": "Data from Cloud Storage",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1530"
+  },
+  {
+    "technique_id": "T1531",
+    "name": "Account Access Removal",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1531"
+  },
+  {
+    "technique_id": "T1534",
+    "name": "Internal Spearphishing",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1534"
+  },
+  {
+    "technique_id": "T1535",
+    "name": "Unused/Unsupported Cloud Regions",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1535"
+  },
+  {
+    "technique_id": "T1537",
+    "name": "Transfer Data to Cloud Account",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1537"
+  },
+  {
+    "technique_id": "T1538",
+    "name": "Cloud Service Dashboard",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1538"
+  },
+  {
+    "technique_id": "T1539",
+    "name": "Steal Web Session Cookie",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1539"
+  },
+  {
+    "technique_id": "T1542",
+    "name": "Pre-OS Boot",
+    "tactic": "stealth,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1542"
+  },
+  {
+    "technique_id": "T1542.001",
+    "name": "System Firmware",
+    "tactic": "stealth,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1542/001"
+  },
+  {
+    "technique_id": "T1542.002",
+    "name": "Component Firmware",
+    "tactic": "stealth,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1542/002"
+  },
+  {
+    "technique_id": "T1542.003",
+    "name": "Bootkit",
+    "tactic": "stealth,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1542/003"
+  },
+  {
+    "technique_id": "T1542.004",
+    "name": "ROMMONkit",
+    "tactic": "stealth,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1542/004"
+  },
+  {
+    "technique_id": "T1542.005",
+    "name": "TFTP Boot",
+    "tactic": "stealth,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1542/005"
+  },
+  {
+    "technique_id": "T1543",
+    "name": "Create or Modify System Process",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1543"
+  },
+  {
+    "technique_id": "T1543.001",
+    "name": "Launch Agent",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1543/001"
+  },
+  {
+    "technique_id": "T1543.002",
+    "name": "Systemd Service",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1543/002"
+  },
+  {
+    "technique_id": "T1543.003",
+    "name": "Windows Service",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1543/003"
+  },
+  {
+    "technique_id": "T1543.004",
+    "name": "Launch Daemon",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1543/004"
+  },
+  {
+    "technique_id": "T1543.005",
+    "name": "Container Service",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1543/005"
+  },
+  {
+    "technique_id": "T1546",
+    "name": "Event Triggered Execution",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546"
+  },
+  {
+    "technique_id": "T1546.001",
+    "name": "Change Default File Association",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/001"
+  },
+  {
+    "technique_id": "T1546.002",
+    "name": "Screensaver",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/002"
+  },
+  {
+    "technique_id": "T1546.003",
+    "name": "Windows Management Instrumentation Event Subscription",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/003"
+  },
+  {
+    "technique_id": "T1546.004",
+    "name": "Unix Shell Configuration Modification",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/004"
+  },
+  {
+    "technique_id": "T1546.005",
+    "name": "Trap",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/005"
+  },
+  {
+    "technique_id": "T1546.006",
+    "name": "LC_LOAD_DYLIB Addition",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/006"
+  },
+  {
+    "technique_id": "T1546.007",
+    "name": "Netsh Helper DLL",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/007"
+  },
+  {
+    "technique_id": "T1546.008",
+    "name": "Accessibility Features",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/008"
+  },
+  {
+    "technique_id": "T1546.009",
+    "name": "AppCert DLLs",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/009"
+  },
+  {
+    "technique_id": "T1546.010",
+    "name": "AppInit DLLs",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/010"
+  },
+  {
+    "technique_id": "T1546.011",
+    "name": "Application Shimming",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/011"
+  },
+  {
+    "technique_id": "T1546.012",
+    "name": "Image File Execution Options Injection",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/012"
+  },
+  {
+    "technique_id": "T1546.013",
+    "name": "PowerShell Profile",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/013"
+  },
+  {
+    "technique_id": "T1546.014",
+    "name": "Emond",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/014"
+  },
+  {
+    "technique_id": "T1546.015",
+    "name": "Component Object Model Hijacking",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/015"
+  },
+  {
+    "technique_id": "T1546.016",
+    "name": "Installer Packages",
+    "tactic": "privilege-escalation,persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/016"
+  },
+  {
+    "technique_id": "T1546.017",
+    "name": "Udev Rules",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/017"
+  },
+  {
+    "technique_id": "T1546.018",
+    "name": "Python Startup Hooks",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1546/018"
+  },
+  {
+    "technique_id": "T1547",
+    "name": "Boot or Logon Autostart Execution",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547"
+  },
+  {
+    "technique_id": "T1547.001",
+    "name": "Registry Run Keys / Startup Folder",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/001"
+  },
+  {
+    "technique_id": "T1547.002",
+    "name": "Authentication Package",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/002"
+  },
+  {
+    "technique_id": "T1547.003",
+    "name": "Time Providers",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/003"
+  },
+  {
+    "technique_id": "T1547.004",
+    "name": "Winlogon Helper DLL",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/004"
+  },
+  {
+    "technique_id": "T1547.005",
+    "name": "Security Support Provider",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/005"
+  },
+  {
+    "technique_id": "T1547.006",
+    "name": "Kernel Modules and Extensions",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/006"
+  },
+  {
+    "technique_id": "T1547.007",
+    "name": "Re-opened Applications",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/007"
+  },
+  {
+    "technique_id": "T1547.008",
+    "name": "LSASS Driver",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/008"
+  },
+  {
+    "technique_id": "T1547.009",
+    "name": "Shortcut Modification",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/009"
+  },
+  {
+    "technique_id": "T1547.010",
+    "name": "Port Monitors",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/010"
+  },
+  {
+    "technique_id": "T1547.012",
+    "name": "Print Processors",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/012"
+  },
+  {
+    "technique_id": "T1547.013",
+    "name": "XDG Autostart Entries",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/013"
+  },
+  {
+    "technique_id": "T1547.014",
+    "name": "Active Setup",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/014"
+  },
+  {
+    "technique_id": "T1547.015",
+    "name": "Login Items",
+    "tactic": "persistence,privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1547/015"
+  },
+  {
+    "technique_id": "T1548",
+    "name": "Abuse Elevation Control Mechanism",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548"
+  },
+  {
+    "technique_id": "T1548.001",
+    "name": "Setuid and Setgid",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548/001"
+  },
+  {
+    "technique_id": "T1548.002",
+    "name": "Bypass User Account Control",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548/002"
+  },
+  {
+    "technique_id": "T1548.003",
+    "name": "Sudo and Sudo Caching",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548/003"
+  },
+  {
+    "technique_id": "T1548.004",
+    "name": "Elevated Execution with Prompt",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548/004"
+  },
+  {
+    "technique_id": "T1548.005",
+    "name": "Temporary Elevated Cloud Access",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548/005"
+  },
+  {
+    "technique_id": "T1548.006",
+    "name": "TCC Manipulation",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1548/006"
+  },
+  {
+    "technique_id": "T1550",
+    "name": "Use Alternate Authentication Material",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1550"
+  },
+  {
+    "technique_id": "T1550.001",
+    "name": "Application Access Token",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1550/001"
+  },
+  {
+    "technique_id": "T1550.002",
+    "name": "Pass the Hash",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1550/002"
+  },
+  {
+    "technique_id": "T1550.003",
+    "name": "Pass the Ticket",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1550/003"
+  },
+  {
+    "technique_id": "T1550.004",
+    "name": "Web Session Cookie",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1550/004"
+  },
+  {
+    "technique_id": "T1552",
+    "name": "Unsecured Credentials",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552"
+  },
+  {
+    "technique_id": "T1552.001",
+    "name": "Credentials In Files",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/001"
+  },
+  {
+    "technique_id": "T1552.002",
+    "name": "Credentials in Registry",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/002"
+  },
+  {
+    "technique_id": "T1552.003",
+    "name": "Shell History",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/003"
+  },
+  {
+    "technique_id": "T1552.004",
+    "name": "Private Keys",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/004"
+  },
+  {
+    "technique_id": "T1552.005",
+    "name": "Cloud Instance Metadata API",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/005"
+  },
+  {
+    "technique_id": "T1552.006",
+    "name": "Group Policy Preferences",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/006"
+  },
+  {
+    "technique_id": "T1552.007",
+    "name": "Container API",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/007"
+  },
+  {
+    "technique_id": "T1552.008",
+    "name": "Chat Messages",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1552/008"
+  },
+  {
+    "technique_id": "T1553",
+    "name": "Subvert Trust Controls",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553"
+  },
+  {
+    "technique_id": "T1553.001",
+    "name": "Gatekeeper Bypass",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553/001"
+  },
+  {
+    "technique_id": "T1553.002",
+    "name": "Code Signing",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553/002"
+  },
+  {
+    "technique_id": "T1553.003",
+    "name": "SIP and Trust Provider Hijacking",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553/003"
+  },
+  {
+    "technique_id": "T1553.004",
+    "name": "Install Root Certificate",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553/004"
+  },
+  {
+    "technique_id": "T1553.005",
+    "name": "Mark-of-the-Web Bypass",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553/005"
+  },
+  {
+    "technique_id": "T1553.006",
+    "name": "Code Signing Policy Modification",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1553/006"
+  },
+  {
+    "technique_id": "T1554",
+    "name": "Compromise Host Software Binary",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1554"
+  },
+  {
+    "technique_id": "T1555",
+    "name": "Credentials from Password Stores",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555"
+  },
+  {
+    "technique_id": "T1555.001",
+    "name": "Keychain",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555/001"
+  },
+  {
+    "technique_id": "T1555.002",
+    "name": "Securityd Memory",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555/002"
+  },
+  {
+    "technique_id": "T1555.003",
+    "name": "Credentials from Web Browsers",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555/003"
+  },
+  {
+    "technique_id": "T1555.004",
+    "name": "Windows Credential Manager",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555/004"
+  },
+  {
+    "technique_id": "T1555.005",
+    "name": "Password Managers",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555/005"
+  },
+  {
+    "technique_id": "T1555.006",
+    "name": "Cloud Secrets Management Stores",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1555/006"
+  },
+  {
+    "technique_id": "T1556",
+    "name": "Modify Authentication Process",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556"
+  },
+  {
+    "technique_id": "T1556.001",
+    "name": "Domain Controller Authentication",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/001"
+  },
+  {
+    "technique_id": "T1556.002",
+    "name": "Password Filter DLL",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/002"
+  },
+  {
+    "technique_id": "T1556.003",
+    "name": "Pluggable Authentication Modules",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/003"
+  },
+  {
+    "technique_id": "T1556.004",
+    "name": "Network Device Authentication",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/004"
+  },
+  {
+    "technique_id": "T1556.005",
+    "name": "Reversible Encryption",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/005"
+  },
+  {
+    "technique_id": "T1556.006",
+    "name": "Multi-Factor Authentication",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/006"
+  },
+  {
+    "technique_id": "T1556.007",
+    "name": "Hybrid Identity",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/007"
+  },
+  {
+    "technique_id": "T1556.008",
+    "name": "Network Provider DLL",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/008"
+  },
+  {
+    "technique_id": "T1556.009",
+    "name": "Conditional Access Policies",
+    "tactic": "defense-impairment,persistence,credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1556/009"
+  },
+  {
+    "technique_id": "T1557",
+    "name": "Adversary-in-the-Middle",
+    "tactic": "credential-access,collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1557"
+  },
+  {
+    "technique_id": "T1557.001",
+    "name": "Name Resolution Poisoning and SMB Relay",
+    "tactic": "credential-access,collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1557/001"
+  },
+  {
+    "technique_id": "T1557.002",
+    "name": "ARP Cache Poisoning",
+    "tactic": "credential-access,collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1557/002"
+  },
+  {
+    "technique_id": "T1557.003",
+    "name": "DHCP Spoofing",
+    "tactic": "credential-access,collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1557/003"
+  },
+  {
+    "technique_id": "T1557.004",
+    "name": "Evil Twin",
+    "tactic": "credential-access,collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1557/004"
+  },
+  {
+    "technique_id": "T1558",
+    "name": "Steal or Forge Kerberos Tickets",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1558"
+  },
+  {
+    "technique_id": "T1558.001",
+    "name": "Golden Ticket",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1558/001"
+  },
+  {
+    "technique_id": "T1558.002",
+    "name": "Silver Ticket",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1558/002"
+  },
+  {
+    "technique_id": "T1558.003",
+    "name": "Kerberoasting",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1558/003"
+  },
+  {
+    "technique_id": "T1558.004",
+    "name": "AS-REP Roasting",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1558/004"
+  },
+  {
+    "technique_id": "T1558.005",
+    "name": "Ccache Files",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1558/005"
+  },
+  {
+    "technique_id": "T1559",
+    "name": "Inter-Process Communication",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1559"
+  },
+  {
+    "technique_id": "T1559.001",
+    "name": "Component Object Model",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1559/001"
+  },
+  {
+    "technique_id": "T1559.002",
+    "name": "Dynamic Data Exchange",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1559/002"
+  },
+  {
+    "technique_id": "T1559.003",
+    "name": "XPC Services",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1559/003"
+  },
+  {
+    "technique_id": "T1560",
+    "name": "Archive Collected Data",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1560"
+  },
+  {
+    "technique_id": "T1560.001",
+    "name": "Archive via Utility",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1560/001"
+  },
+  {
+    "technique_id": "T1560.002",
+    "name": "Archive via Library",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1560/002"
+  },
+  {
+    "technique_id": "T1560.003",
+    "name": "Archive via Custom Method",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1560/003"
+  },
+  {
+    "technique_id": "T1561",
+    "name": "Disk Wipe",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1561"
+  },
+  {
+    "technique_id": "T1561.001",
+    "name": "Disk Content Wipe",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1561/001"
+  },
+  {
+    "technique_id": "T1561.002",
+    "name": "Disk Structure Wipe",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1561/002"
+  },
+  {
+    "technique_id": "T1563",
+    "name": "Remote Service Session Hijacking",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1563"
+  },
+  {
+    "technique_id": "T1563.001",
+    "name": "SSH Hijacking",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1563/001"
+  },
+  {
+    "technique_id": "T1563.002",
+    "name": "RDP Hijacking",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1563/002"
+  },
+  {
+    "technique_id": "T1564",
+    "name": "Hide Artifacts",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564"
+  },
+  {
+    "technique_id": "T1564.001",
+    "name": "Hidden Files and Directories",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/001"
+  },
+  {
+    "technique_id": "T1564.002",
+    "name": "Hidden Users",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/002"
+  },
+  {
+    "technique_id": "T1564.003",
+    "name": "Hidden Window",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/003"
+  },
+  {
+    "technique_id": "T1564.004",
+    "name": "NTFS File Attributes",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/004"
+  },
+  {
+    "technique_id": "T1564.005",
+    "name": "Hidden File System",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/005"
+  },
+  {
+    "technique_id": "T1564.006",
+    "name": "Run Virtual Instance",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/006"
+  },
+  {
+    "technique_id": "T1564.007",
+    "name": "VBA Stomping",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/007"
+  },
+  {
+    "technique_id": "T1564.008",
+    "name": "Email Hiding Rules",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/008"
+  },
+  {
+    "technique_id": "T1564.009",
+    "name": "Resource Forking",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/009"
+  },
+  {
+    "technique_id": "T1564.010",
+    "name": "Process Argument Spoofing",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/010"
+  },
+  {
+    "technique_id": "T1564.011",
+    "name": "Ignore Process Interrupts",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/011"
+  },
+  {
+    "technique_id": "T1564.012",
+    "name": "File/Path Exclusions",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/012"
+  },
+  {
+    "technique_id": "T1564.013",
+    "name": "Bind Mounts",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/013"
+  },
+  {
+    "technique_id": "T1564.014",
+    "name": "Extended Attributes",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1564/014"
+  },
+  {
+    "technique_id": "T1565",
+    "name": "Data Manipulation",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1565"
+  },
+  {
+    "technique_id": "T1565.001",
+    "name": "Stored Data Manipulation",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1565/001"
+  },
+  {
+    "technique_id": "T1565.002",
+    "name": "Transmitted Data Manipulation",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1565/002"
+  },
+  {
+    "technique_id": "T1565.003",
+    "name": "Runtime Data Manipulation",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1565/003"
+  },
+  {
+    "technique_id": "T1566",
+    "name": "Phishing",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1566"
+  },
+  {
+    "technique_id": "T1566.001",
+    "name": "Spearphishing Attachment",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1566/001"
+  },
+  {
+    "technique_id": "T1566.002",
+    "name": "Spearphishing Link",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1566/002"
+  },
+  {
+    "technique_id": "T1566.003",
+    "name": "Spearphishing via Service",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1566/003"
+  },
+  {
+    "technique_id": "T1566.004",
+    "name": "Spearphishing Voice",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1566/004"
+  },
+  {
+    "technique_id": "T1567",
+    "name": "Exfiltration Over Web Service",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1567"
+  },
+  {
+    "technique_id": "T1567.001",
+    "name": "Exfiltration to Code Repository",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1567/001"
+  },
+  {
+    "technique_id": "T1567.002",
+    "name": "Exfiltration to Cloud Storage",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1567/002"
+  },
+  {
+    "technique_id": "T1567.003",
+    "name": "Exfiltration to Text Storage Sites",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1567/003"
+  },
+  {
+    "technique_id": "T1567.004",
+    "name": "Exfiltration Over Webhook",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1567/004"
+  },
+  {
+    "technique_id": "T1568",
+    "name": "Dynamic Resolution",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1568"
+  },
+  {
+    "technique_id": "T1568.001",
+    "name": "Fast Flux DNS",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1568/001"
+  },
+  {
+    "technique_id": "T1568.002",
+    "name": "Domain Generation Algorithms",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1568/002"
+  },
+  {
+    "technique_id": "T1568.003",
+    "name": "DNS Calculation",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1568/003"
+  },
+  {
+    "technique_id": "T1569",
+    "name": "System Services",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1569"
+  },
+  {
+    "technique_id": "T1569.001",
+    "name": "Launchctl",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1569/001"
+  },
+  {
+    "technique_id": "T1569.002",
+    "name": "Service Execution",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1569/002"
+  },
+  {
+    "technique_id": "T1569.003",
+    "name": "Systemctl",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1569/003"
+  },
+  {
+    "technique_id": "T1570",
+    "name": "Lateral Tool Transfer",
+    "tactic": "lateral-movement",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1570"
+  },
+  {
+    "technique_id": "T1571",
+    "name": "Non-Standard Port",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1571"
+  },
+  {
+    "technique_id": "T1572",
+    "name": "Protocol Tunneling",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1572"
+  },
+  {
+    "technique_id": "T1573",
+    "name": "Encrypted Channel",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1573"
+  },
+  {
+    "technique_id": "T1573.001",
+    "name": "Symmetric Cryptography",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1573/001"
+  },
+  {
+    "technique_id": "T1573.002",
+    "name": "Asymmetric Cryptography",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1573/002"
+  },
+  {
+    "technique_id": "T1574",
+    "name": "Hijack Execution Flow",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574"
+  },
+  {
+    "technique_id": "T1574.001",
+    "name": "DLL",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/001"
+  },
+  {
+    "technique_id": "T1574.004",
+    "name": "Dylib Hijacking",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/004"
+  },
+  {
+    "technique_id": "T1574.005",
+    "name": "Executable Installer File Permissions Weakness",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/005"
+  },
+  {
+    "technique_id": "T1574.006",
+    "name": "Dynamic Linker Hijacking",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/006"
+  },
+  {
+    "technique_id": "T1574.007",
+    "name": "Path Interception by PATH Environment Variable",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/007"
+  },
+  {
+    "technique_id": "T1574.008",
+    "name": "Path Interception by Search Order Hijacking",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/008"
+  },
+  {
+    "technique_id": "T1574.009",
+    "name": "Path Interception by Unquoted Path",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/009"
+  },
+  {
+    "technique_id": "T1574.010",
+    "name": "Services File Permissions Weakness",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/010"
+  },
+  {
+    "technique_id": "T1574.011",
+    "name": "Services Registry Permissions Weakness",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/011"
+  },
+  {
+    "technique_id": "T1574.012",
+    "name": "COR_PROFILER",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/012"
+  },
+  {
+    "technique_id": "T1574.013",
+    "name": "KernelCallbackTable",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/013"
+  },
+  {
+    "technique_id": "T1574.014",
+    "name": "AppDomainManager",
+    "tactic": "stealth,execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1574/014"
+  },
+  {
+    "technique_id": "T1578",
+    "name": "Modify Cloud Compute Infrastructure",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1578"
+  },
+  {
+    "technique_id": "T1578.001",
+    "name": "Create Snapshot",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1578/001"
+  },
+  {
+    "technique_id": "T1578.002",
+    "name": "Create Cloud Instance",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1578/002"
+  },
+  {
+    "technique_id": "T1578.003",
+    "name": "Delete Cloud Instance",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1578/003"
+  },
+  {
+    "technique_id": "T1578.004",
+    "name": "Revert Cloud Instance",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1578/004"
+  },
+  {
+    "technique_id": "T1578.005",
+    "name": "Modify Cloud Compute Configurations",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1578/005"
+  },
+  {
+    "technique_id": "T1580",
+    "name": "Cloud Infrastructure Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1580"
+  },
+  {
+    "technique_id": "T1583",
+    "name": "Acquire Infrastructure",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583"
+  },
+  {
+    "technique_id": "T1583.001",
+    "name": "Domains",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/001"
+  },
+  {
+    "technique_id": "T1583.002",
+    "name": "DNS Server",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/002"
+  },
+  {
+    "technique_id": "T1583.003",
+    "name": "Virtual Private Server",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/003"
+  },
+  {
+    "technique_id": "T1583.004",
+    "name": "Server",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/004"
+  },
+  {
+    "technique_id": "T1583.005",
+    "name": "Botnet",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/005"
+  },
+  {
+    "technique_id": "T1583.006",
+    "name": "Web Services",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/006"
+  },
+  {
+    "technique_id": "T1583.007",
+    "name": "Serverless",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/007"
+  },
+  {
+    "technique_id": "T1583.008",
+    "name": "Malvertising",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1583/008"
+  },
+  {
+    "technique_id": "T1584",
+    "name": "Compromise Infrastructure",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584"
+  },
+  {
+    "technique_id": "T1584.001",
+    "name": "Domains",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/001"
+  },
+  {
+    "technique_id": "T1584.002",
+    "name": "DNS Server",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/002"
+  },
+  {
+    "technique_id": "T1584.003",
+    "name": "Virtual Private Server",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/003"
+  },
+  {
+    "technique_id": "T1584.004",
+    "name": "Server",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/004"
+  },
+  {
+    "technique_id": "T1584.005",
+    "name": "Botnet",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/005"
+  },
+  {
+    "technique_id": "T1584.006",
+    "name": "Web Services",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/006"
+  },
+  {
+    "technique_id": "T1584.007",
+    "name": "Serverless",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/007"
+  },
+  {
+    "technique_id": "T1584.008",
+    "name": "Network Devices",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1584/008"
+  },
+  {
+    "technique_id": "T1585",
+    "name": "Establish Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1585"
+  },
+  {
+    "technique_id": "T1585.001",
+    "name": "Social Media Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1585/001"
+  },
+  {
+    "technique_id": "T1585.002",
+    "name": "Email Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1585/002"
+  },
+  {
+    "technique_id": "T1585.003",
+    "name": "Cloud Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1585/003"
+  },
+  {
+    "technique_id": "T1586",
+    "name": "Compromise Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1586"
+  },
+  {
+    "technique_id": "T1586.001",
+    "name": "Social Media Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1586/001"
+  },
+  {
+    "technique_id": "T1586.002",
+    "name": "Email Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1586/002"
+  },
+  {
+    "technique_id": "T1586.003",
+    "name": "Cloud Accounts",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1586/003"
+  },
+  {
+    "technique_id": "T1587",
+    "name": "Develop Capabilities",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1587"
+  },
+  {
+    "technique_id": "T1587.001",
+    "name": "Malware",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1587/001"
+  },
+  {
+    "technique_id": "T1587.002",
+    "name": "Code Signing Certificates",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1587/002"
+  },
+  {
+    "technique_id": "T1587.003",
+    "name": "Digital Certificates",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1587/003"
+  },
+  {
+    "technique_id": "T1587.004",
+    "name": "Exploits",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1587/004"
+  },
+  {
+    "technique_id": "T1588",
+    "name": "Obtain Capabilities",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588"
+  },
+  {
+    "technique_id": "T1588.001",
+    "name": "Malware",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/001"
+  },
+  {
+    "technique_id": "T1588.002",
+    "name": "Tool",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/002"
+  },
+  {
+    "technique_id": "T1588.003",
+    "name": "Code Signing Certificates",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/003"
+  },
+  {
+    "technique_id": "T1588.004",
+    "name": "Digital Certificates",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/004"
+  },
+  {
+    "technique_id": "T1588.005",
+    "name": "Exploits",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/005"
+  },
+  {
+    "technique_id": "T1588.006",
+    "name": "Vulnerabilities",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/006"
+  },
+  {
+    "technique_id": "T1588.007",
+    "name": "Artificial Intelligence",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1588/007"
+  },
+  {
+    "technique_id": "T1589",
+    "name": "Gather Victim Identity Information",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1589"
+  },
+  {
+    "technique_id": "T1589.001",
+    "name": "Credentials",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1589/001"
+  },
+  {
+    "technique_id": "T1589.002",
+    "name": "Email Addresses",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1589/002"
+  },
+  {
+    "technique_id": "T1589.003",
+    "name": "Employee Names",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1589/003"
+  },
+  {
+    "technique_id": "T1590",
+    "name": "Gather Victim Network Information",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590"
+  },
+  {
+    "technique_id": "T1590.001",
+    "name": "Domain Properties",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590/001"
+  },
+  {
+    "technique_id": "T1590.002",
+    "name": "DNS",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590/002"
+  },
+  {
+    "technique_id": "T1590.003",
+    "name": "Network Trust Dependencies",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590/003"
+  },
+  {
+    "technique_id": "T1590.004",
+    "name": "Network Topology",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590/004"
+  },
+  {
+    "technique_id": "T1590.005",
+    "name": "IP Addresses",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590/005"
+  },
+  {
+    "technique_id": "T1590.006",
+    "name": "Network Security Appliances",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1590/006"
+  },
+  {
+    "technique_id": "T1591",
+    "name": "Gather Victim Org Information",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1591"
+  },
+  {
+    "technique_id": "T1591.001",
+    "name": "Determine Physical Locations",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1591/001"
+  },
+  {
+    "technique_id": "T1591.002",
+    "name": "Business Relationships",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1591/002"
+  },
+  {
+    "technique_id": "T1591.003",
+    "name": "Identify Business Tempo",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1591/003"
+  },
+  {
+    "technique_id": "T1591.004",
+    "name": "Identify Roles",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1591/004"
+  },
+  {
+    "technique_id": "T1592",
+    "name": "Gather Victim Host Information",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1592"
+  },
+  {
+    "technique_id": "T1592.001",
+    "name": "Hardware",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1592/001"
+  },
+  {
+    "technique_id": "T1592.002",
+    "name": "Software",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1592/002"
+  },
+  {
+    "technique_id": "T1592.003",
+    "name": "Firmware",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1592/003"
+  },
+  {
+    "technique_id": "T1592.004",
+    "name": "Client Configurations",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1592/004"
+  },
+  {
+    "technique_id": "T1593",
+    "name": "Search Open Websites/Domains",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1593"
+  },
+  {
+    "technique_id": "T1593.001",
+    "name": "Social Media",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1593/001"
+  },
+  {
+    "technique_id": "T1593.002",
+    "name": "Search Engines",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1593/002"
+  },
+  {
+    "technique_id": "T1593.003",
+    "name": "Code Repositories",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1593/003"
+  },
+  {
+    "technique_id": "T1594",
+    "name": "Search Victim-Owned Websites",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1594"
+  },
+  {
+    "technique_id": "T1595",
+    "name": "Active Scanning",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1595"
+  },
+  {
+    "technique_id": "T1595.001",
+    "name": "Scanning IP Blocks",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1595/001"
+  },
+  {
+    "technique_id": "T1595.002",
+    "name": "Vulnerability Scanning",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1595/002"
+  },
+  {
+    "technique_id": "T1595.003",
+    "name": "Wordlist Scanning",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1595/003"
+  },
+  {
+    "technique_id": "T1596",
+    "name": "Search Open Technical Databases",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1596"
+  },
+  {
+    "technique_id": "T1596.001",
+    "name": "DNS/Passive DNS",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1596/001"
+  },
+  {
+    "technique_id": "T1596.002",
+    "name": "WHOIS",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1596/002"
+  },
+  {
+    "technique_id": "T1596.003",
+    "name": "Digital Certificates",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1596/003"
+  },
+  {
+    "technique_id": "T1596.004",
+    "name": "CDNs",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1596/004"
+  },
+  {
+    "technique_id": "T1596.005",
+    "name": "Scan Databases",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1596/005"
+  },
+  {
+    "technique_id": "T1597",
+    "name": "Search Closed Sources",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1597"
+  },
+  {
+    "technique_id": "T1597.001",
+    "name": "Threat Intel Vendors",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1597/001"
+  },
+  {
+    "technique_id": "T1597.002",
+    "name": "Purchase Technical Data",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1597/002"
+  },
+  {
+    "technique_id": "T1598",
+    "name": "Phishing for Information",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1598"
+  },
+  {
+    "technique_id": "T1598.001",
+    "name": "Spearphishing Service",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1598/001"
+  },
+  {
+    "technique_id": "T1598.002",
+    "name": "Spearphishing Attachment",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1598/002"
+  },
+  {
+    "technique_id": "T1598.003",
+    "name": "Spearphishing Link",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1598/003"
+  },
+  {
+    "technique_id": "T1598.004",
+    "name": "Spearphishing Voice",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1598/004"
+  },
+  {
+    "technique_id": "T1599",
+    "name": "Network Boundary Bridging",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1599"
+  },
+  {
+    "technique_id": "T1599.001",
+    "name": "Network Address Translation Traversal",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1599/001"
+  },
+  {
+    "technique_id": "T1600",
+    "name": "Weaken Encryption",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1600"
+  },
+  {
+    "technique_id": "T1600.001",
+    "name": "Reduce Key Space",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1600/001"
+  },
+  {
+    "technique_id": "T1600.002",
+    "name": "Disable Crypto Hardware",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1600/002"
+  },
+  {
+    "technique_id": "T1601",
+    "name": "Modify System Image",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1601"
+  },
+  {
+    "technique_id": "T1601.001",
+    "name": "Patch System Image",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1601/001"
+  },
+  {
+    "technique_id": "T1601.002",
+    "name": "Downgrade System Image",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1601/002"
+  },
+  {
+    "technique_id": "T1602",
+    "name": "Data from Configuration Repository",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1602"
+  },
+  {
+    "technique_id": "T1602.001",
+    "name": "SNMP (MIB Dump)",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1602/001"
+  },
+  {
+    "technique_id": "T1602.002",
+    "name": "Network Device Configuration Dump",
+    "tactic": "collection",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1602/002"
+  },
+  {
+    "technique_id": "T1606",
+    "name": "Forge Web Credentials",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1606"
+  },
+  {
+    "technique_id": "T1606.001",
+    "name": "Web Cookies",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1606/001"
+  },
+  {
+    "technique_id": "T1606.002",
+    "name": "SAML Tokens",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1606/002"
+  },
+  {
+    "technique_id": "T1608",
+    "name": "Stage Capabilities",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608"
+  },
+  {
+    "technique_id": "T1608.001",
+    "name": "Upload Malware",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/001"
+  },
+  {
+    "technique_id": "T1608.002",
+    "name": "Upload Tool",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/002"
+  },
+  {
+    "technique_id": "T1608.003",
+    "name": "Install Digital Certificate",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/003"
+  },
+  {
+    "technique_id": "T1608.004",
+    "name": "Drive-by Target",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/004"
+  },
+  {
+    "technique_id": "T1608.005",
+    "name": "Link Target",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/005"
+  },
+  {
+    "technique_id": "T1608.006",
+    "name": "SEO Poisoning",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/006"
+  },
+  {
+    "technique_id": "T1608.007",
+    "name": "AI Result Poisoning",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1608/007"
+  },
+  {
+    "technique_id": "T1609",
+    "name": "Container Administration Command",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1609"
+  },
+  {
+    "technique_id": "T1610",
+    "name": "Deploy Container",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1610"
+  },
+  {
+    "technique_id": "T1611",
+    "name": "Escape to Host",
+    "tactic": "privilege-escalation",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1611"
+  },
+  {
+    "technique_id": "T1612",
+    "name": "Build Image on Host",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1612"
+  },
+  {
+    "technique_id": "T1613",
+    "name": "Container and Resource Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1613"
+  },
+  {
+    "technique_id": "T1614",
+    "name": "System Location Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1614"
+  },
+  {
+    "technique_id": "T1614.001",
+    "name": "System Language Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1614/001"
+  },
+  {
+    "technique_id": "T1615",
+    "name": "Group Policy Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1615"
+  },
+  {
+    "technique_id": "T1619",
+    "name": "Cloud Storage Object Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1619"
+  },
+  {
+    "technique_id": "T1620",
+    "name": "Reflective Code Loading",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1620"
+  },
+  {
+    "technique_id": "T1621",
+    "name": "Multi-Factor Authentication Request Generation",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1621"
+  },
+  {
+    "technique_id": "T1622",
+    "name": "Debugger Evasion",
+    "tactic": "stealth,discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1622"
+  },
+  {
+    "technique_id": "T1647",
+    "name": "Plist File Modification",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1647"
+  },
+  {
+    "technique_id": "T1648",
+    "name": "Serverless Execution",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1648"
+  },
+  {
+    "technique_id": "T1649",
+    "name": "Steal or Forge Authentication Certificates",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1649"
+  },
+  {
+    "technique_id": "T1650",
+    "name": "Acquire Access",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1650"
+  },
+  {
+    "technique_id": "T1651",
+    "name": "Cloud Administration Command",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1651"
+  },
+  {
+    "technique_id": "T1652",
+    "name": "Device Driver Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1652"
+  },
+  {
+    "technique_id": "T1653",
+    "name": "Power Settings",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1653"
+  },
+  {
+    "technique_id": "T1654",
+    "name": "Log Enumeration",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1654"
+  },
+  {
+    "technique_id": "T1657",
+    "name": "Financial Theft",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1657"
+  },
+  {
+    "technique_id": "T1659",
+    "name": "Content Injection",
+    "tactic": "initial-access,command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1659"
+  },
+  {
+    "technique_id": "T1665",
+    "name": "Hide Infrastructure",
+    "tactic": "command-and-control",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1665"
+  },
+  {
+    "technique_id": "T1666",
+    "name": "Modify Cloud Resource Hierarchy",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1666"
+  },
+  {
+    "technique_id": "T1667",
+    "name": "Email Bombing",
+    "tactic": "impact",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1667"
+  },
+  {
+    "technique_id": "T1668",
+    "name": "Exclusive Control",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1668"
+  },
+  {
+    "technique_id": "T1669",
+    "name": "Wi-Fi Networks",
+    "tactic": "initial-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1669"
+  },
+  {
+    "technique_id": "T1671",
+    "name": "Cloud Application Integration",
+    "tactic": "persistence",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1671"
+  },
+  {
+    "technique_id": "T1673",
+    "name": "Virtual Machine Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1673"
+  },
+  {
+    "technique_id": "T1674",
+    "name": "Input Injection",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1674"
+  },
+  {
+    "technique_id": "T1675",
+    "name": "ESXi Administration Command",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1675"
+  },
+  {
+    "technique_id": "T1677",
+    "name": "Poisoned Pipeline Execution",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1677"
+  },
+  {
+    "technique_id": "T1678",
+    "name": "Delay Execution",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1678"
+  },
+  {
+    "technique_id": "T1679",
+    "name": "Selective Exclusion",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1679"
+  },
+  {
+    "technique_id": "T1680",
+    "name": "Local Storage Discovery",
+    "tactic": "discovery",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1680"
+  },
+  {
+    "technique_id": "T1681",
+    "name": "Search Threat Vendor Data",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1681"
+  },
+  {
+    "technique_id": "T1682",
+    "name": "Query Public AI Services",
+    "tactic": "reconnaissance",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1682"
+  },
+  {
+    "technique_id": "T1683",
+    "name": "Generate Content",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1683"
+  },
+  {
+    "technique_id": "T1683.001",
+    "name": "Written Content",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1683/001"
+  },
+  {
+    "technique_id": "T1683.002",
+    "name": "Audio-Visual Content",
+    "tactic": "resource-development",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1683/002"
+  },
+  {
+    "technique_id": "T1684",
+    "name": "Social Engineering",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1684"
+  },
+  {
+    "technique_id": "T1684.001",
+    "name": "Impersonation",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1684/001"
+  },
+  {
+    "technique_id": "T1684.002",
+    "name": "Email Spoofing",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1684/002"
+  },
+  {
+    "technique_id": "T1685",
+    "name": "Disable or Modify Tools",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685"
+  },
+  {
+    "technique_id": "T1685.001",
+    "name": "Disable or Modify Windows Event Log",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/001"
+  },
+  {
+    "technique_id": "T1685.002",
+    "name": "Disable or Modify Cloud Log",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/002"
+  },
+  {
+    "technique_id": "T1685.003",
+    "name": "Modify or Spoof Tool UI",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/003"
+  },
+  {
+    "technique_id": "T1685.004",
+    "name": "Disable or Modify Linux Audit System Log",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/004"
+  },
+  {
+    "technique_id": "T1685.005",
+    "name": "Clear Windows Event Logs",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/005"
+  },
+  {
+    "technique_id": "T1685.006",
+    "name": "Clear Linux or Mac System Logs",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/006"
+  },
+  {
+    "technique_id": "T1685.007",
+    "name": "Impair Autonomous Defenses",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1685/007"
+  },
+  {
+    "technique_id": "T1686",
+    "name": "Disable or Modify System Firewall",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1686"
+  },
+  {
+    "technique_id": "T1686.001",
+    "name": "Cloud Firewall",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1686/001"
+  },
+  {
+    "technique_id": "T1686.002",
+    "name": "Network Device Firewall",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1686/002"
+  },
+  {
+    "technique_id": "T1686.003",
+    "name": "Windows Host Firewall",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1686/003"
+  },
+  {
+    "technique_id": "T1687",
+    "name": "Exploitation for Defense Impairment",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1687"
+  },
+  {
+    "technique_id": "T1688",
+    "name": "Safe Mode Boot",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1688"
+  },
+  {
+    "technique_id": "T1689",
+    "name": "Downgrade Attack",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1689"
+  },
+  {
+    "technique_id": "T1690",
+    "name": "Prevent Command History Logging",
+    "tactic": "defense-impairment",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1690"
+  },
+  {
+    "technique_id": "T1696",
+    "name": "Anti-Automation Evasion",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1696"
+  },
+  {
+    "technique_id": "T1696.001",
+    "name": "Automate CAPTCHA Completion",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1696/001"
+  },
+  {
+    "technique_id": "T1696.002",
+    "name": "Avoid CAPTCHA",
+    "tactic": "stealth",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1696/002"
+  },
+  {
+    "technique_id": "T1697",
+    "name": "Steal Application Specific Passwords",
+    "tactic": "credential-access",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1697"
+  },
+  {
+    "technique_id": "T1698",
+    "name": "Indirect Prompt Injection",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1698"
+  },
+  {
+    "technique_id": "T1699",
+    "name": "Direct Prompt Injection",
+    "tactic": "execution",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1699"
+  },
+  {
+    "technique_id": "T1700",
+    "name": "AI-Enabled Exfiltration",
+    "tactic": "exfiltration",
+    "status": "unsupported",
+    "url": "https://attack.mitre.org/techniques/T1700"
+  }
+]
