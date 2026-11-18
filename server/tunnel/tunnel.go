@@ -5,8 +5,9 @@
 // SSH channels on the chisel protocol version, exactly as chisel's own server
 // and client do. Authentication is the only gate — there is no approval lookup
 // before a dial. That is deliberate: the operator decided tunnels never require
-// approval, so the only controls are authentication, the per-task stream cap
-// and the activity record. Do not add an approval lookup, table or kind here.
+// approval, so the controls are authentication, an automatic feed-scope
+// decision, the per-task stream cap, and the activity record. Do not add an
+// approval lookup, table or kind here.
 // The package is inert unless FORGE_TUNNEL_ENABLED is set, and it reuses the
 // existing HTTP server (no extra listen port).
 package tunnel
@@ -41,6 +42,8 @@ import (
 type Store interface {
 	// TaskRunnable reports whether id exists and is not in a terminal state.
 	TaskRunnable(id int64) (bool, error)
+	// ScopeDecision records whether target is in the pre-authorized target feed.
+	ScopeDecision(taskID int64, target string) (bool, error)
 	// RecordActivity appends a tunnel audit row.
 	RecordActivity(taskID int64, summary string) error
 }
@@ -326,6 +329,15 @@ func (s *Server) handleChannel(ctx context.Context, ch ssh.NewChannel) {
 	}
 	if !ok {
 		_ = ch.Reject(ssh.Prohibited, "unknown or terminal task")
+		return
+	}
+	allowed, err := s.store.ScopeDecision(taskID, addr)
+	if err != nil {
+		_ = ch.Reject(ssh.Prohibited, "scope check failed")
+		return
+	}
+	if !allowed {
+		_ = ch.Reject(ssh.Prohibited, "target outside authorized feed")
 		return
 	}
 	if !s.reserveTask(taskID) {

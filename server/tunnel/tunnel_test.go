@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -17,9 +18,19 @@ import (
 )
 
 type fakeStore struct {
-	mu    sync.Mutex
-	tasks map[int64]string
-	acts  []string
+	mu           sync.Mutex
+	tasks        map[int64]string
+	acts         []string
+	scopeAllowed bool
+	scopes       []string
+}
+
+func (f *fakeStore) ScopeDecision(_ int64, target string) (bool, error) {
+	f.mu.Lock()
+	f.scopes = append(f.scopes, target)
+	allowed := f.scopeAllowed
+	f.mu.Unlock()
+	return allowed, nil
 }
 
 func (f *fakeStore) TaskRunnable(id int64) (bool, error) {
@@ -49,9 +60,15 @@ func (f *fakeStore) activity() []string {
 	return append([]string(nil), f.acts...)
 }
 
+func (f *fakeStore) scopeDecisions() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.scopes...)
+}
+
 func newTunnel(t *testing.T, cfg Config) (*Server, *fakeStore, *httptest.Server) {
 	t.Helper()
-	store := &fakeStore{tasks: map[int64]string{1: "running"}}
+	store := &fakeStore{tasks: map[int64]string{1: "running"}, scopeAllowed: true}
 	tun := New(cfg, store)
 	ts := httptest.NewServer(tun)
 	t.Cleanup(ts.Close)
@@ -200,6 +217,41 @@ func TestTunnelOpenValidatesTask(t *testing.T) {
 		if _, err := cl.Open(ctx, tc.task, tc.network, tc.addr); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: error = %v, want %q", tc.name, err, tc.want)
 		}
+	}
+}
+
+func TestTunnelBlocksOutOfScopeTargetBeforeDial(t *testing.T) {
+	tun, store, ts := newTunnel(t, enabledConfig())
+	store.scopeAllowed = false
+	dialed := false
+	tun.dial = func(context.Context, string, string) (net.Conn, error) {
+		dialed = true
+		return nil, errors.New("must not dial")
+	}
+
+	cl := dialClient(t, ts)
+	if _, err := cl.Open(context.Background(), 1, "tcp", "127.0.0.1:443"); err == nil || !strings.Contains(err.Error(), "outside authorized feed") {
+		t.Fatalf("open error = %v, want scope rejection", err)
+	}
+	if dialed {
+		t.Fatal("out-of-scope target reached the dialer")
+	}
+	if got := store.scopeDecisions(); len(got) != 1 || got[0] != "127.0.0.1:443" {
+		t.Fatalf("scope decisions = %v, want blocked target logged", got)
+	}
+}
+
+func TestTunnelAllowsInScopeTarget(t *testing.T) {
+	_, store, ts := newTunnel(t, enabledConfig())
+	cl := dialClient(t, ts)
+	addr := echoTCP(t)
+	st, err := cl.Open(context.Background(), 1, "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if got := store.scopeDecisions(); len(got) != 1 || got[0] != addr {
+		t.Fatalf("scope decisions = %v, want allowed target logged", got)
 	}
 }
 
@@ -431,9 +483,9 @@ func TestTunnelDisconnectCancelsDial(t *testing.T) {
 }
 
 // TestTunnelZeroApprovalContract locks the operator's decision that tunnel
-// streams never consult an approval store. Authentication, the per-task cap and
-// the activity record are the only controls, so the Store surface must stay
-// free of approval methods and no production source may grow approval plumbing.
+// streams never consult an approval store. The automatic feed-scope decision,
+// authentication, the per-task cap and the activity record are the controls;
+// no production source may grow approval plumbing.
 func TestTunnelZeroApprovalContract(t *testing.T) {
 	t.Run("store surface", func(t *testing.T) {
 		st := reflect.TypeOf((*Store)(nil)).Elem()
@@ -441,7 +493,7 @@ func TestTunnelZeroApprovalContract(t *testing.T) {
 		for i := 0; i < st.NumMethod(); i++ {
 			got = append(got, st.Method(i).Name)
 		}
-		want := []string{"RecordActivity", "TaskRunnable"}
+		want := []string{"RecordActivity", "ScopeDecision", "TaskRunnable"}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("Store methods = %v, want exactly %v (no approval lookup)", got, want)
 		}
