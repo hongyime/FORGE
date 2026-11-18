@@ -1,0 +1,209 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"math"
+	"time"
+)
+
+// campaignReconFacts deliberately contains only observed technical signals.
+// Commercial targeting labels are not ranking inputs.
+type campaignReconFacts struct {
+	LiveWeb           bool
+	Resolves          bool
+	OpenPorts         int
+	CVEMatch          bool // supplied by the CVE matcher when available
+	ExploitMatch      bool // supplied by the exploit matcher when available
+	CloudReferences   int
+	APISurface        int
+	ExposedPorts      int
+	CredentialLinks   int
+	FindingLinks      int
+	ThreatIntelLink   bool
+	URLScanProvenance bool
+	ManualStar        bool
+	// These targeting labels are deliberately ignored; they are not recon facts.
+	Brand                string
+	BugBounty            bool
+	OwnInfra             bool
+	Sector               string
+	RegistrationAge      time.Duration
+	RegistrationKnown    bool
+	CertificateFirstSeen time.Time
+	FindingsPerKToken    float64
+}
+
+type campaignRank struct {
+	Tier  int
+	Score int
+}
+
+const campaignFreshWindow = 30 * 24 * time.Hour
+
+func rankCampaignWork(f campaignReconFacts, now time.Time) campaignRank {
+	freshRegistration := f.RegistrationKnown && f.RegistrationAge >= 0 && f.RegistrationAge < campaignFreshWindow
+	freshCertificate := !f.CertificateFirstSeen.IsZero() && now.Sub(f.CertificateFirstSeen) < campaignFreshWindow
+	fresh := freshRegistration || freshCertificate
+
+	tier := 3
+	switch {
+	case f.LiveWeb && (f.CVEMatch || f.ExploitMatch):
+		tier = 0
+	case f.LiveWeb && (f.OpenPorts > 0 || f.ExposedPorts >= 3 || f.APISurface >= 3 || fresh):
+		tier = 1
+	case f.Resolves:
+		tier = 2
+	}
+	score := 0
+	if f.LiveWeb {
+		score += 100
+	}
+	if f.CVEMatch {
+		score += 90
+	}
+	if f.ExploitMatch {
+		score += 120
+	}
+	score += minCampaignScore(f.OpenPorts, 20) * 4
+	score += minCampaignScore(f.ExposedPorts, 20) * 3
+	score += minCampaignScore(f.APISurface, 20) * 5
+	score += minCampaignScore(f.CloudReferences, 10) * 4
+	score += minCampaignScore(f.CredentialLinks, 10) * 12
+	score += minCampaignScore(f.FindingLinks, 10) * 8
+	if f.ThreatIntelLink {
+		score += 20
+	}
+	if f.URLScanProvenance {
+		score += 12
+	}
+	if f.ManualStar {
+		score += 30
+	}
+	if freshRegistration {
+		score += 25
+	}
+	if freshCertificate {
+		score += 25
+	}
+	if f.FindingsPerKToken > 0 {
+		score += int(math.Min(f.FindingsPerKToken*25, 100))
+	}
+	return campaignRank{Tier: tier, Score: score}
+}
+
+func minCampaignScore(v, ceiling int) int {
+	if v < 0 {
+		return 0
+	}
+	if v > ceiling {
+		return ceiling
+	}
+	return v
+}
+
+// campaignManifestYield is the W4.2 boundary. Keeping it local means the
+// ranker works before the concrete ExecutionManifest type is available.
+type campaignManifestYield interface {
+	CampaignTarget() string
+	CampaignTokens() int64
+	CampaignFindings() int
+}
+
+func campaignFindingsPerKToken(row campaignManifestYield) float64 {
+	if row == nil || row.CampaignTokens() <= 0 || row.CampaignFindings() <= 0 {
+		return 0
+	}
+	return float64(row.CampaignFindings()) * 1000 / float64(row.CampaignTokens())
+}
+
+func (m *Manager) campaignRecordManifestYield(ctx context.Context, row campaignManifestYield) error {
+	if m == nil || m.pg == nil || row == nil {
+		return nil
+	}
+	var id int64
+	if err := m.pg.QueryRowContext(ctx, `SELECT id FROM campaign_work_items WHERE target=$1 ORDER BY id DESC LIMIT 1`, row.CampaignTarget()).Scan(&id); err != nil {
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	}
+	return m.rankCampaignWork(ctx, id, campaignReconFacts{FindingsPerKToken: campaignFindingsPerKToken(row)})
+}
+
+// rankCampaignWork persists tier and score while preserving the queue payload.
+func (m *Manager) rankCampaignWork(ctx context.Context, id int64, facts campaignReconFacts) error {
+	if m == nil || m.pg == nil {
+		return nil
+	}
+	rank := rankCampaignWork(facts, time.Now().UTC())
+	raw, err := json.Marshal(map[string]any{"rank_score": rank.Score, "rank_tier": rank.Tier})
+	if err != nil {
+		return err
+	}
+	result, err := m.pg.ExecContext(ctx, `UPDATE campaign_work_items
+SET priority_tier=$2, priority=$3, payload=payload || $4::jsonb WHERE id=$1`, id, rank.Tier, rank.Score, raw)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("campaign work item %d not found", id)
+	}
+	return nil
+}
+
+// campaignRecordRecon updates the durable empty-cycle count before ranking.
+// Two zero-port cycles intentionally lower a previously web-ranked item.
+func (m *Manager) campaignRecordRecon(ctx context.Context, target string, facts campaignReconFacts) error {
+	if m == nil || m.pg == nil {
+		return nil
+	}
+	var id int64
+	var payload []byte
+	if err := m.pg.QueryRowContext(ctx, `SELECT id,payload FROM campaign_work_items
+WHERE target=$1 ORDER BY id DESC LIMIT 1`, target).Scan(&id, &payload); err != nil {
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	}
+	state := map[string]any{}
+	_ = json.Unmarshal(payload, &state)
+	cycles, _ := state["empty_recon_cycles"].(float64)
+	if facts.OpenPorts > 0 {
+		cycles = 0
+		facts.Resolves = true
+		facts.LiveWeb = true
+	} else {
+		cycles++
+	}
+	state["empty_recon_cycles"] = cycles
+	if cycles < 2 && facts.OpenPorts == 0 {
+		raw, err := json.Marshal(state)
+		if err != nil {
+			return err
+		}
+		_, err = m.pg.ExecContext(ctx, `UPDATE campaign_work_items SET payload=$2 WHERE id=$1`, id, raw)
+		return err
+	}
+	if cycles >= 2 && facts.OpenPorts == 0 {
+		facts.LiveWeb = false
+		facts.Resolves = true
+	}
+	rank := rankCampaignWork(facts, time.Now().UTC())
+	state["rank_score"] = rank.Score
+	state["rank_tier"] = rank.Tier
+	raw, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	_, err = m.pg.ExecContext(ctx, `UPDATE campaign_work_items
+SET priority_tier=$2, priority=$3, payload=$4 WHERE id=$1`, id, rank.Tier, rank.Score, raw)
+	return err
+}

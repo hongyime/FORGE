@@ -17,6 +17,7 @@ func campaignSchedulerFixture(t *testing.T) *Manager {
 	t.Setenv(campaignMaxActiveEnv, "2")
 	t.Cleanup(func() {
 		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
+		_, _ = m.pg.Exec(`DELETE FROM campaign_work_items WHERE kind='campaign' AND target ~ '^(sched|release|restart)-'`)
 		_ = m.Close()
 	})
 	return m
@@ -42,8 +43,13 @@ func TestCampaignSchedulerNeverExceedsLimits(t *testing.T) {
 			t.Fatalf("slots=%d > budget=%d", slots, budget)
 		}
 	}
-	if admitted != 2 {
-		t.Fatalf("admitted=%d, want the active-target cap of 2", admitted)
+	_, _, limit, budget := m.campaignSchedulerSnapshot()
+	want := limit
+	if budget < want {
+		want = budget
+	}
+	if admitted != want {
+		t.Fatalf("admitted=%d, want the effective cap of %d", admitted, want)
 	}
 }
 

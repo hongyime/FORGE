@@ -273,6 +273,13 @@ func (s *Server) recordTypedReconFact(t *Task, rec recipes.Recipe, step recipes.
 	if _, err := t.Store.AddNode(db.KindFact, payload, 4, "confirmed", "recipe", anchors); err != nil {
 		return fmt.Errorf("typed recon: record %s step %d fact: %w", rec.ID, step.Index+1, err)
 	}
+	if strings.EqualFold(step.Tool, "bash") && s.m != nil {
+		if err := s.m.campaignRecordRecon(context.Background(), t.Goal, campaignReconFacts{
+			OpenPorts: len(out.ports), Resolves: len(out.dns) > 0,
+		}); err != nil {
+			return fmt.Errorf("typed recon: rank campaign work: %w", err)
+		}
+	}
 	return nil
 }
 

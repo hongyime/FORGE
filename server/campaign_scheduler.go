@@ -1,15 +1,17 @@
 package server
 
 import (
-	"encoding/json"
+	"context"
+	"database/sql"
 	"math"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
+	"time"
 
 	"forge/config"
+	"forge/db"
 )
 
 // Campaign scheduler coordination contract
@@ -24,23 +26,17 @@ import (
 // below the machine budget even before p95 worker memory telemetry exists.
 
 const (
-	campaignFanoutEnv           = "FORGE_AUTOPILOT_GLOBAL_FANOUT_SLOTS"
-	campaignMaxActiveEnv        = "FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS"
-	campaignMemReserveEnv       = "FORGE_CAMPAIGN_MEMORY_RESERVE_MB"
-	campaignP95MemEnv           = "FORGE_CAMPAIGN_P95_WORKER_MEMORY_MB"
+	campaignFanoutEnv     = "FORGE_AUTOPILOT_GLOBAL_FANOUT_SLOTS"
+	campaignMaxActiveEnv  = "FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS"
+	campaignMemReserveEnv = "FORGE_CAMPAIGN_MEMORY_RESERVE_MB"
+	campaignP95MemEnv     = "FORGE_CAMPAIGN_P95_WORKER_MEMORY_MB"
+	// campaignSchedStateKey is retained only for cleanup of old installations;
+	// campaign scheduling no longer reads or writes this scheduler_state blob.
 	campaignSchedStateKey       = "campaign:scheduler_state"
 	campaignFanoutDefault       = 4
 	campaignMaxActiveDef        = 2
 	campaignMemReserveDefaultMB = 4096
 )
-
-type campaignSchedulerState struct {
-	Active int            `json:"active"`
-	Slots  int            `json:"slots"`
-	Leases map[string]int `json:"leases,omitempty"` // hashed target -> worker slots
-}
-
-var campaignStateMu sync.Mutex
 
 func campaignCfg() config.CampaignConfig {
 	cfg, err := config.LoadCampaign()
@@ -108,40 +104,15 @@ func memAvailableMB() (int, bool) {
 	return 0, false
 }
 
-func (m *Manager) loadCampaignScheduler() campaignSchedulerState {
-	state := campaignSchedulerState{Leases: map[string]int{}}
-	if m == nil || m.pg == nil {
-		return state
-	}
-	raw, err := m.pg.GetSchedState(campaignSchedStateKey)
-	if err != nil || strings.TrimSpace(raw) == "" {
-		return state
-	}
-	if json.Unmarshal([]byte(raw), &state) != nil {
-		return campaignSchedulerState{Leases: map[string]int{}}
-	}
-	if state.Leases == nil {
-		state.Leases = map[string]int{}
-	}
-	return state
-}
-
-func (m *Manager) saveCampaignScheduler(state campaignSchedulerState) error {
-	if m == nil || m.pg == nil {
-		return nil
-	}
-	raw, err := json.Marshal(state)
-	if err != nil {
-		return err
-	}
-	return m.pg.SetSchedState(campaignSchedStateKey, string(raw))
-}
-
 // campaignAdmitTarget reserves one active target and its worker slots. It
 // refuses when the active-target limit or the slot budget is exhausted.
 func (m *Manager) campaignAdmitTarget(target string, workers int) (bool, string) {
-	if m == nil {
+	if m == nil || m.pg == nil {
 		return false, "no manager"
+	}
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target == "" {
+		return false, "empty_target"
 	}
 	if workers <= 0 {
 		workers = 1
@@ -149,22 +120,43 @@ func (m *Manager) campaignAdmitTarget(target string, workers int) (bool, string)
 	if !campaignEnabled(m.pg) {
 		return false, "campaign_disabled"
 	}
-	campaignStateMu.Lock()
-	defer campaignStateMu.Unlock()
-	state := m.loadCampaignScheduler()
+	tx, err := m.pg.BeginTx(context.Background(), nil)
+	if err != nil {
+		return false, "persist_failed"
+	}
+	defer tx.Rollback() //nolint:errcheck
+	// Serialize the aggregate budget check, including the empty-table case.
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(7337741011)`); err != nil {
+		return false, "persist_failed"
+	}
+	var active, slots int
+	err = tx.QueryRow(`SELECT count(*), COALESCE(sum(CASE
+WHEN payload->>'workers' ~ '^[1-9][0-9]*$' THEN (payload->>'workers')::int ELSE 1 END), 0)
+FROM campaign_work_items WHERE kind='campaign' AND status='leased'`).Scan(&active, &slots)
+	if err != nil {
+		return false, "persist_failed"
+	}
 	limit := campaignMaxActiveTargets()
 	budget := campaignFanoutSlots()
-	if state.Active >= limit {
+	if active >= limit {
 		return false, "active_target_limit"
 	}
-	if state.Slots+workers > budget {
+	if slots+workers > budget {
 		return false, "slot_budget"
 	}
-	key := discoveryMetricKey(strings.ToLower(strings.TrimSpace(target)))
-	state.Leases[key] = workers
-	state.Active++
-	state.Slots += workers
-	if err := m.saveCampaignScheduler(state); err != nil {
+	var id int64
+	err = tx.QueryRow(`INSERT INTO campaign_work_items
+(target,kind,status,organization,lease_owner,leased_until,payload)
+VALUES ($1,'campaign','leased',$2,'admission',now()+interval '24 hours',jsonb_build_object('workers',$3::int))
+ON CONFLICT (target,kind) DO UPDATE SET
+ status='leased', organization=EXCLUDED.organization, lease_owner='admission',
+ leased_until=EXCLUDED.leased_until, payload=EXCLUDED.payload
+WHERE campaign_work_items.status <> 'leased'
+RETURNING id`, target, campaignOrganization(target), workers).Scan(&id)
+	if err == sql.ErrNoRows {
+		return false, "already_admitted"
+	}
+	if err != nil || tx.Commit() != nil {
 		return false, "persist_failed"
 	}
 	return true, ""
@@ -176,31 +168,137 @@ func (m *Manager) campaignReleaseTarget(target string) {
 	if m == nil || m.pg == nil {
 		return
 	}
-	campaignStateMu.Lock()
-	defer campaignStateMu.Unlock()
-	state := m.loadCampaignScheduler()
-	key := discoveryMetricKey(strings.ToLower(strings.TrimSpace(target)))
-	workers, ok := state.Leases[key]
-	if !ok {
-		return
-	}
-	delete(state.Leases, key)
-	state.Active--
-	if state.Active < 0 {
-		state.Active = 0
-	}
-	state.Slots -= workers
-	if state.Slots < 0 {
-		state.Slots = 0
-	}
-	_ = m.saveCampaignScheduler(state)
+	_, _ = m.pg.Exec(`UPDATE campaign_work_items
+SET status='done', lease_owner='', leased_until=NULL
+WHERE target=$1 AND kind='campaign' AND status='leased'`, strings.ToLower(strings.TrimSpace(target)))
 }
 
 func (m *Manager) campaignSchedulerSnapshot() (active, slots, limit, budget int) {
-	campaignStateMu.Lock()
-	defer campaignStateMu.Unlock()
-	state := m.loadCampaignScheduler()
-	return state.Active, state.Slots, campaignMaxActiveTargets(), campaignFanoutSlots()
+	limit, budget = campaignMaxActiveTargets(), campaignFanoutSlots()
+	if m == nil || m.pg == nil {
+		return 0, 0, limit, budget
+	}
+	_ = m.pg.QueryRow(`SELECT count(*), COALESCE(sum(CASE
+WHEN payload->>'workers' ~ '^[1-9][0-9]*$' THEN (payload->>'workers')::int ELSE 1 END), 0)
+FROM campaign_work_items WHERE kind='campaign' AND status='leased'`).Scan(&active, &slots)
+	return active, slots, limit, budget
+}
+
+func campaignOrganization(target string) string {
+	if root := db.DomainKey(target); root != "" {
+		return root
+	}
+	return strings.ToLower(strings.TrimSpace(target))
+}
+
+type campaignWorkItem struct {
+	ID           int64
+	Target       string
+	Kind         string
+	Class        string
+	Status       string
+	Organization string
+	LeaseOwner   string
+	LeasedUntil  sql.NullTime
+	Attempts     int
+	PriorityTier int
+	Priority     int
+	Payload      []byte
+}
+
+func scanCampaignWork(row interface{ Scan(...any) error }) (*campaignWorkItem, error) {
+	item := &campaignWorkItem{}
+	err := row.Scan(&item.ID, &item.Target, &item.Kind, &item.Class, &item.Status,
+		&item.Organization, &item.LeaseOwner, &item.LeasedUntil, &item.Attempts,
+		&item.PriorityTier, &item.Priority, &item.Payload)
+	return item, err
+}
+
+const campaignWorkColumns = `c.id,c.target,c.kind,c.class,c.status,c.organization,c.lease_owner,c.leased_until,c.attempts,c.priority_tier,c.priority,c.payload`
+
+// claimCampaignWork leases one pending item in a short transaction. Tool work
+// happens after this function returns, so the row lock is never held for it.
+func (m *Manager) claimCampaignWork(ctx context.Context, owner string, lease time.Duration, perOrgCap int) (*campaignWorkItem, error) {
+	if m == nil || m.pg == nil {
+		return nil, nil
+	}
+	if lease <= 0 {
+		lease = time.Minute
+	}
+	tx, err := m.pg.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	row := tx.QueryRowContext(ctx, `WITH candidate AS (
+ SELECT c.id FROM campaign_work_items c
+ WHERE c.status='pending' AND ($3 <= 0 OR c.organization='' OR
+   (SELECT count(*) FROM campaign_work_items held
+    WHERE held.status='leased' AND held.organization=c.organization) < $3)
+ ORDER BY c.priority_tier ASC, c.priority DESC, c.id ASC
+ FOR UPDATE SKIP LOCKED LIMIT 1
+)
+UPDATE campaign_work_items c SET status='leased', lease_owner=$1,
+ leased_until=now()+$2::interval FROM candidate WHERE c.id=candidate.id
+RETURNING `+campaignWorkColumns, owner, lease.String(), perOrgCap)
+	item, err := scanCampaignWork(row)
+	if err == sql.ErrNoRows {
+		return nil, tx.Commit()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
+func (m *Manager) campaignLeaseHeartbeat(ctx context.Context, id int64, owner string, lease, every time.Duration) func() {
+	if every <= 0 || every >= lease {
+		every = lease / 3
+	}
+	if every <= 0 {
+		every = time.Second
+	}
+	done := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(every)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			case <-ticker.C:
+				_, _ = m.pg.ExecContext(ctx, `UPDATE campaign_work_items SET leased_until=now()+$3::interval
+WHERE id=$1 AND status='leased' AND lease_owner=$2`, id, owner, lease.String())
+			}
+		}
+	}()
+	return func() { close(done) }
+}
+
+// reapExpiredCampaignWork returns abandoned items to pending and accounts for
+// each lease attempt; the final allowed attempt becomes failed.
+func (m *Manager) reapExpiredCampaignWork(ctx context.Context, maxAttempts int) (int, error) {
+	if m == nil || m.pg == nil || maxAttempts <= 0 {
+		return 0, nil
+	}
+	rows, err := m.pg.QueryContext(ctx, `UPDATE campaign_work_items
+SET attempts=attempts+1, status=CASE WHEN attempts+1 >= $1 THEN 'failed' ELSE 'pending' END,
+ lease_owner='', leased_until=NULL
+WHERE status='leased' AND leased_until < now() RETURNING id`, maxAttempts)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		n++
+	}
+	return n, rows.Err()
 }
 
 // campaignHasCapacity reports whether at least one more target fits. It is the

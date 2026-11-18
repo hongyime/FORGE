@@ -1145,6 +1145,33 @@ CREATE TABLE IF NOT EXISTS scheduler_state (
     value TEXT NOT NULL DEFAULT ''
 );
 
+-- Campaign work is a durable queue. scheduler_state remains for unrelated
+-- watermarks, but campaign admission and dispatch never write its JSON blob.
+CREATE TABLE IF NOT EXISTS campaign_work_items (
+    id           BIGSERIAL PRIMARY KEY,
+    target       TEXT NOT NULL,
+    kind         TEXT NOT NULL DEFAULT 'campaign',
+    class        TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending','leased','done','failed')),
+    organization TEXT NOT NULL DEFAULT '',
+    lease_owner  TEXT NOT NULL DEFAULT '',
+    leased_until TIMESTAMPTZ,
+    attempts     INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    priority_tier SMALLINT NOT NULL DEFAULT 3 CHECK (priority_tier BETWEEN 0 AND 3),
+    priority     INTEGER NOT NULL DEFAULT 0,
+    payload      JSONB NOT NULL DEFAULT '{}',
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_campaign_work_target_kind UNIQUE (target, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_campaign_work_status_lease
+    ON campaign_work_items(status, leased_until);
+CREATE INDEX IF NOT EXISTS idx_campaign_work_target ON campaign_work_items(target);
+DROP TRIGGER IF EXISTS trg_campaign_work_items_upd ON campaign_work_items;
+CREATE TRIGGER trg_campaign_work_items_upd BEFORE UPDATE ON campaign_work_items
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
 -- =====================================================================
 -- K. 拦截规则
 -- =====================================================================
