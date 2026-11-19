@@ -361,6 +361,9 @@ function AssetSheet({
                 <section>
                   <h4 className="mb-1 font-medium text-muted-foreground text-xs">{t("sheet.attributes")}</h4>
                   <DetailRow label={t("sheet.attrType")}>{kindLabel}</DetailRow>
+                  <DetailRow label={t("sheet.attrMembership")}>
+                    {t(`sheet.membership.${node.membership ?? "context"}`)}
+                  </DetailRow>
                   <DetailRow label={t("sheet.attrTestState")}>{testStateLabel()}</DetailRow>
                   <DetailRow label={t("sheet.attrDomain")}>{node.domain}</DetailRow>
                   <DetailRow label={t("sheet.attrRootDomain")}>{node.root_domain}</DetailRow>
@@ -468,6 +471,9 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const [data, setData] = React.useState<{
     nodes: CoverageGraphNode[];
     edges: CoverageGraphEdge[];
+    truncated: boolean;
+    nodeCount: number;
+    edgeCount: number;
   } | null>(null);
   const [expanded, setExpanded] = React.useState<Map<string, number>>(new Map());
   const [selectedAsset, setSelectedAsset] = React.useState<CoverageGraphNode | null>(null);
@@ -501,7 +507,13 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         // 资产覆盖度功能关闭(B1)：仍出图(范围内资产/company 关联依旧可见)，但抹平
         // tested 状态——不显示测试进度、不做已测高亮。
         const nodes = coverageEnabled ? (g.nodes ?? []) : (g.nodes ?? []).map((n) => ({ ...n, tested: false }));
-        setData({ nodes, edges: g.edges ?? [] });
+        setData({
+          nodes,
+          edges: g.edges ?? [],
+          truncated: g.truncated ?? false,
+          nodeCount: g.node_count ?? nodes.length,
+          edgeCount: g.edge_count ?? (g.edges ?? []).length,
+        });
       })
       .catch(() => {
         /* 保留上一次数据 */
@@ -727,6 +739,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             {t("graph.legendOutOfScope")}
           </span>
         </div>
+        {data?.truncated && (
+          <p className="border-amber-500/40 border-t pt-2 text-amber-700 dark:text-amber-300">
+            {t("graph.incomplete", { nodes: data.nodeCount, edges: data.edgeCount })}
+          </p>
+        )}
         <p className="border-border/60 border-t pt-2 text-muted-foreground/80 leading-relaxed">{t("graph.hint")}</p>
       </div>
 

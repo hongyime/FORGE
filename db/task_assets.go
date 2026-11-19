@@ -11,6 +11,7 @@ import (
 
 const (
 	MaxTaskAssetMutationCount = 100
+	MaxTaskScopeMutationCount = 100
 	MaxTaskAssetSummaryRunes  = 500
 	defaultTaskAssetSource    = "system"
 	manualTaskScopeSummary    = "Added manually by the user on the test assets page"
@@ -18,6 +19,7 @@ const (
 
 var (
 	ErrTaskAssetInvalid       = errors.New("invalid task asset association")
+	ErrTaskAssetLimit         = errors.New("task asset request limit exceeded")
 	ErrTaskAssetTaskNotFound  = errors.New("task not found")
 	ErrTaskAssetAssetNotFound = errors.New("asset not found")
 )
@@ -70,7 +72,7 @@ func normalizeTaskAssetIDs(ids []int64) ([]int64, error) {
 		seen[id] = struct{}{}
 		normalized = append(normalized, id)
 		if len(normalized) > MaxTaskAssetMutationCount {
-			return nil, fmt.Errorf("%w: at most %d assets per request", ErrTaskAssetInvalid, MaxTaskAssetMutationCount)
+			return nil, fmt.Errorf("%w: at most %d assets per request", ErrTaskAssetLimit, MaxTaskAssetMutationCount)
 		}
 	}
 	return normalized, nil
@@ -137,6 +139,9 @@ func (s *AssetStore) RegisterTaskAssetScopes(taskID int64, inputs []ScopeInput) 
 	}
 	if len(inputs) == 0 {
 		return mutation, fmt.Errorf("%w: scope is required", ErrTaskAssetInvalid)
+	}
+	if len(inputs) > MaxTaskScopeMutationCount {
+		return mutation, fmt.Errorf("%w: at most %d scope rules per request", ErrTaskAssetLimit, MaxTaskScopeMutationCount)
 	}
 	if err := ValidateCompanyScopeInputBounds(inputs); err != nil {
 		return mutation, fmt.Errorf("%w: %v", ErrTaskAssetInvalid, err)

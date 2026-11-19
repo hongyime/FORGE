@@ -22,28 +22,35 @@ context_tasks AS (
 )`
 
 const contextCoverageCTE = directTaskContextCTE + `,
-target AS (
-  SELECT DISTINCT a.id, a.type,
-         COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label
+scope_target AS (
+  SELECT a.id, a.type, COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label,
+         true AS in_scope, 'scope' AS membership
   FROM assets a
-  JOIN task_scope ts ON (
-       (ts.kind='company'     AND a.company_id = ts.company_id)
-    OR (ts.kind='root_domain' AND a.root_domain = ts.domain)
-    OR (ts.kind='subdomain'   AND a.domain = ts.domain)
-    OR (ts.kind IN ('ip','cidr') AND ts.net >>= try_inet(a.ip))
-    OR (ts.kind='icp' AND (
-         lower(regexp_replace(COALESCE(a.icp,''), '[[:space:]]+', '', 'g')) = ts.value
-         OR lower(regexp_replace(COALESCE(a.app_icp,''), '[[:space:]]+', '', 'g')) = ts.value
-       ))
-  )
+  JOIN task_scope ts ON (` + taskScopeAssetMatch + `)
   JOIN context_tasks ctx ON ctx.task_id=ts.task_id
-	UNION
-	SELECT a.id, a.type,
-	       COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label
-	FROM assets a
-	JOIN exploration_anchors ea ON ea.asset_id=a.id
-	JOIN exploration_nodes en ON en.id=ea.node_id
-	JOIN context_tasks ctx ON ctx.exploration_id=en.exploration_id
+),
+attached_target AS (
+  SELECT a.id, a.type, COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label,
+         false AS in_scope, 'attached' AS membership
+  FROM assets a
+  JOIN task_asset_links link ON link.asset_id=a.id
+  JOIN context_tasks ctx ON ctx.task_id=link.task_id
+),
+anchor_target AS (
+  SELECT a.id, a.type, COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label,
+         false AS in_scope, 'context' AS membership
+  FROM assets a
+  JOIN exploration_anchors ea ON ea.asset_id=a.id
+  JOIN exploration_nodes en ON en.id=ea.node_id
+  JOIN context_tasks ctx ON ctx.exploration_id=en.exploration_id
+),
+target AS (
+  SELECT id, type, label, bool_or(in_scope) AS in_scope,
+         CASE WHEN bool_or(in_scope) THEN 'scope'
+              WHEN bool_or(membership='attached') THEN 'attached'
+              ELSE 'context' END AS membership
+  FROM (SELECT * FROM scope_target UNION ALL SELECT * FROM attached_target UNION ALL SELECT * FROM anchor_target) candidates
+  GROUP BY id, type, label
 ),
 tested AS (
   SELECT DISTINCT ea.asset_id
@@ -75,16 +82,7 @@ context_tasks AS (
 target AS (
   SELECT DISTINCT a.id
   FROM assets a
-  JOIN task_scope ts ON (
-       (ts.kind='company'     AND a.company_id = ts.company_id)
-    OR (ts.kind='root_domain' AND a.root_domain = ts.domain)
-    OR (ts.kind='subdomain'   AND a.domain = ts.domain)
-    OR (ts.kind IN ('ip','cidr') AND (ts.net >>= try_inet(a.ip) OR ts.net >>= try_inet(a.domain)))
-    OR (ts.kind='icp' AND (
-         lower(regexp_replace(COALESCE(a.icp,''), '[[:space:]]+', '', 'g')) = ts.value
-         OR lower(regexp_replace(COALESCE(a.app_icp,''), '[[:space:]]+', '', 'g')) = ts.value
-       ))
-  )
+  JOIN task_scope ts ON (` + taskScopeAssetMatch + ` OR (ts.kind IN ('ip','cidr') AND ts.net >>= try_inet(a.domain)))
   JOIN context_tasks ctx ON ctx.task_id=ts.task_id
 )`
 
@@ -212,16 +210,7 @@ context_assets AS (
   UNION
   SELECT DISTINCT a.id
   FROM assets a
-  JOIN task_scope ts ON (
-       (ts.kind='company'     AND a.company_id=ts.company_id)
-    OR (ts.kind='root_domain' AND a.root_domain=ts.domain)
-    OR (ts.kind='subdomain'   AND a.domain=ts.domain)
-    OR (ts.kind IN ('ip','cidr') AND ts.net >>= try_inet(a.ip))
-    OR (ts.kind='icp' AND (
-         lower(regexp_replace(COALESCE(a.icp,''), '[[:space:]]+', '', 'g')) = ts.value
-         OR lower(regexp_replace(COALESCE(a.app_icp,''), '[[:space:]]+', '', 'g')) = ts.value
-       ))
-  )
+  JOIN task_scope ts ON (`+taskScopeAssetMatch+`)
   JOIN context_tasks ctx ON ctx.task_id=ts.task_id
 )
 SELECT COALESCE(a.domain,''), COALESCE(a.ip,''), COALESCE(a.url,'')

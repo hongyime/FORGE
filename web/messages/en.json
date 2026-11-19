@@ -401,11 +401,18 @@
         "legendTested": "Tested (highlighted)",
         "legendUntested": "Untested",
         "legendOutOfScope": "Out of scope",
+        "incomplete": "Incomplete graph: showing a capped subset of {nodes} nodes and {edges} edges.",
         "hint": "Force-directed layout. Drag nodes and scroll to zoom. Gray “⋯” marks collapsed nodes; click to expand further."
       },
       "sheet": {
         "attributes": "Attributes",
         "attrType": "Type",
+        "attrMembership": "Membership",
+        "membership": {
+          "scope": "Declared scope",
+          "attached": "Attached asset",
+          "context": "Discovery context"
+        },
         "attrTestState": "Test state",
         "tested": "Tested",
         "untested": "Untested",

@@ -293,6 +293,7 @@ export interface CoverageGraphNode {
   label: string;
   tested: boolean;
   in_scope: boolean;
+  membership?: "scope" | "attached" | "context";
   asset_id?: number;
   company_id?: number;
   domain?: string;
@@ -315,6 +316,9 @@ export interface CoverageGraphEdge {
 export interface CoverageGraphData {
   nodes: CoverageGraphNode[];
   edges: CoverageGraphEdge[];
+  truncated?: boolean;
+  node_count?: number;
+  edge_count?: number;
 }
 
 export type IOCEntityKind =

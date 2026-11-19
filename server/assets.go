@@ -328,9 +328,25 @@ func (s *Server) reattribute(w http.ResponseWriter, r *http.Request) {
 // =====================================================================
 
 const (
-	defaultAssetPageSize = 50
-	maxAssetPageSize     = 200
+	defaultAssetPageSize  = 50
+	maxAssetPageSize      = 200
+	maxAssetMutationBytes = 512 << 10
+	maxAssetMutationCount = 100
 )
+
+func decodeAssetMutation(w http.ResponseWriter, r *http.Request, value any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxAssetMutationBytes)
+	if err := json.NewDecoder(r.Body).Decode(value); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, "The request body is too large")
+		} else {
+			writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		}
+		return false
+	}
+	return true
+}
 
 func (s *Server) listAssets(w http.ResponseWriter, r *http.Request) {
 	as := s.assetStore()
@@ -442,12 +458,15 @@ func (s *Server) deleteAssets(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs []int64 `json:"ids"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, "invalid JSON: "+err.Error())
+	if !decodeAssetMutation(w, r, &req) {
 		return
 	}
 	if len(req.IDs) == 0 {
 		writeErr(w, 400, "ids required")
+		return
+	}
+	if len(req.IDs) > maxAssetMutationCount {
+		writeErr(w, http.StatusRequestEntityTooLarge, "too many asset IDs")
 		return
 	}
 	deleted, err := as.DeleteByIDs(req.IDs)
@@ -504,8 +523,11 @@ func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 			Params []map[string]any `json:"params"`
 		} `json:"assets"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, "invalid JSON: "+err.Error())
+	if !decodeAssetMutation(w, r, &req) {
+		return
+	}
+	if len(req.Assets) > maxAssetMutationCount {
+		writeErr(w, http.StatusRequestEntityTooLarge, "too many assets")
 		return
 	}
 
