@@ -977,7 +977,7 @@ func (s *AssetStore) UpsertCredential(req UpsertCredentialReq) (int64, error) {
 	}
 	var id int64
 	err := s.tx.QueryRow(`INSERT INTO assets(type, extra, task_ids)
-VALUES ('credential', jsonb_build_object('credential', $1), $2::bigint[])
+VALUES ('credential', jsonb_build_object('credential', $1::text), $2::bigint[])
 RETURNING id`, credential, taskIDs).Scan(&id)
 	return id, err
 }
