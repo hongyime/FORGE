@@ -10,7 +10,7 @@ import (
 
 func saveCLIProfileForEligibilityTest(t *testing.T, pg *db.DB, state string) int64 {
 	t.Helper()
-	ref := "test-source"
+	ref := "codex-main"
 	if state == "unbound" {
 		ref = "unbound"
 	}
@@ -18,7 +18,7 @@ func saveCLIProfileForEligibilityTest(t *testing.T, pg *db.DB, state string) int
 		Name:                        uniqueProfileName("cli-eligibility-" + state),
 		Kind:                        "cli",
 		CLIAdapter:                  "codex",
-		Model:                       "default",
+		Model:                       "eligibility-" + state,
 		Streaming:                   true,
 		CredentialSourceRef:         ref,
 		CredentialVerificationState: state,
@@ -33,14 +33,21 @@ func saveCLIProfileForEligibilityTest(t *testing.T, pg *db.DB, state string) int
 	}
 	t.Cleanup(func() {
 		_, _ = pg.Exec(`UPDATE llm_profiles SET is_default=false WHERE id=$1`, id)
-		_ = pg.DeleteProfile(id)
+		if err := pg.DeleteProfile(id); err != nil {
+			t.Errorf("delete CLI profile %d: %v", id, err)
+		}
 	})
 	return id
 }
 
 func TestActivateCLIProfileRejectsIneligibleDispatch(t *testing.T) {
+	t.Setenv("FORGE_AUTO_PROVISION", "0")
 	m, s, h, tok := newCredsTestServer(t)
-	defer m.Close()
+	t.Cleanup(func() {
+		if err := m.Close(); err != nil {
+			t.Errorf("close manager: %v", err)
+		}
+	})
 
 	activeID, err := m.pg.SaveProfile(&db.LLMProfile{
 		Name: uniqueProfileName("active-http"), Format: "anthropic", Model: "claude-test", APIKey: "test-key",
@@ -50,7 +57,9 @@ func TestActivateCLIProfileRejectsIneligibleDispatch(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_, _ = m.pg.Exec(`UPDATE llm_profiles SET is_default=false WHERE id=$1`, activeID)
-		_ = m.pg.DeleteProfile(activeID)
+		if err := m.pg.DeleteProfile(activeID); err != nil {
+			t.Errorf("delete active profile %d: %v", activeID, err)
+		}
 	})
 	if err := m.pg.SetActiveProfile(activeID); err != nil {
 		t.Fatal(err)
@@ -75,11 +84,16 @@ func TestActivateCLIProfileRejectsIneligibleDispatch(t *testing.T) {
 }
 
 func TestCLIProfilePinsRequireEligibleDispatch(t *testing.T) {
+	t.Setenv("FORGE_AUTO_PROVISION", "0")
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
 		t.Skipf("database unavailable (%v)", err)
 	}
-	defer m.Close()
+	t.Cleanup(func() {
+		if err := m.Close(); err != nil {
+			t.Errorf("close manager: %v", err)
+		}
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	td := t.TempDir()
@@ -128,5 +142,30 @@ func TestCLIProfilePinsRequireEligibleDispatch(t *testing.T) {
 	}
 	if _, _, ok := s.providerForProfile(id); !ok {
 		t.Fatal("explicit allow_unverified_dispatch did not permit provider resolution")
+	}
+}
+
+func TestLoadLLMConfigAllowsReadyCLIProfile(t *testing.T) {
+	t.Setenv("FORGE_AUTO_PROVISION", "0")
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v)", err)
+	}
+	t.Cleanup(func() {
+		if err := m.Close(); err != nil {
+			t.Errorf("close manager: %v", err)
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	td := t.TempDir()
+	s := New(ctx, m, td, td, td, "")
+
+	id := saveCLIProfileForEligibilityTest(t, m.pg, "ready")
+	if err := m.pg.SetActiveProfile(id); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, ok := s.loadLLMConfig(); !ok || cfg.Kind != "cli" || cfg.APIKey != "" {
+		t.Fatalf("ready CLI active profile = %+v, loaded=%v; want loaded CLI without an API key", cfg, ok)
 	}
 }

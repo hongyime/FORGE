@@ -682,9 +682,7 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	cfg := s.profileConfig(p)
 	// 空 key 闸门只属 HTTP 档案:CLI 档案的凭证由本机 CLI 账户持有,存储内
 	// api_key 恒空 —— 空 key 对 CLI 不是「未配置」信号。
-	if !profileDispatchEligible(p) {
-		return cfg, false
-	} else if cfg.APIKey == "" {
+	if !profileDispatchEligible(p) || (p.Kind != "cli" && cfg.APIKey == "") {
 		return cfg, false
 	}
 	s.cfgMu.Lock()
