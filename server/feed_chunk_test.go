@@ -49,6 +49,7 @@ func TestProcessFeedOnceChunksLargeFeed(t *testing.T) {
 	t.Setenv(campaignEnabledEnv, "1")
 	t.Setenv(campaignFanoutEnv, "3000")
 	t.Setenv(campaignMaxActiveEnv, "1000")
+	t.Setenv(campaignP95MemEnv, "1")
 	if err := m.SetWorkers(1); err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +58,13 @@ func TestProcessFeedOnceChunksLargeFeed(t *testing.T) {
 		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, settingWorkers)
 	})
 	path := newTestFeed(t, chunkedFeedBody(300))
+	created := 0
+	releaseCreated := func() {
+		ids := processedTaskIDs(t, processedCreatedIDs(t, path))
+		cleanupTasks(t, m, ids[created:])
+		created = len(ids)
+	}
+	t.Cleanup(releaseCreated)
 
 	first := s.processFeedOnce(path)
 	if first < 1 || first > 25 {
@@ -72,14 +80,14 @@ func TestProcessFeedOnceChunksLargeFeed(t *testing.T) {
 	if got := len(processedCreatedIDs(t, path)); got != first {
 		t.Fatalf("tasks after first tick = %d, want %d", got, first)
 	}
+	releaseCreated()
 
 	for tick := 2; tick <= 200; tick++ {
-		// Model task termination so the campaign slot budget can admit again.
-		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
 		n := s.processFeedOnce(path)
 		if n < 0 || n > 25 {
 			t.Fatalf("tick %d processed = %d, want 0..25", tick, n)
 		}
+		releaseCreated()
 		if targets, _ := feedTargetLines(t, path); targets == 0 {
 			break
 		}
@@ -95,7 +103,6 @@ func TestProcessFeedOnceChunksLargeFeed(t *testing.T) {
 	if len(ids) != 300 {
 		t.Fatalf("tasks created = %d, want 300 (no line dropped)", len(ids))
 	}
-	cleanupTasks(t, m, processedTaskIDs(t, ids))
 	t.Logf("12 ticks: tasks=%d comments=%d remaining=%d", len(ids), comments, remaining)
 }
 
@@ -106,6 +113,7 @@ func TestProcessFeedOnceNeverSendsOverCap(t *testing.T) {
 	t.Setenv(campaignEnabledEnv, "1")
 	t.Setenv(campaignFanoutEnv, "3000")
 	t.Setenv(campaignMaxActiveEnv, "1000")
+	t.Setenv(campaignP95MemEnv, "1")
 	if err := m.SetWorkers(1); err != nil {
 		t.Fatal(err)
 	}
@@ -114,10 +122,16 @@ func TestProcessFeedOnceNeverSendsOverCap(t *testing.T) {
 		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, settingWorkers)
 	})
 	path := newTestFeed(t, chunkedFeedBody(60))
+	created := 0
+	releaseCreated := func() {
+		ids := processedTaskIDs(t, processedCreatedIDs(t, path))
+		cleanupTasks(t, m, ids[created:])
+		created = len(ids)
+	}
+	t.Cleanup(releaseCreated)
 
 	prev := 0
 	for tick := 1; tick <= 200; tick++ {
-		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
 		n := s.processFeedOnce(path)
 		if n > 25 {
 			t.Fatalf("tick %d processed = %d, over the cap", tick, n)
@@ -127,6 +141,7 @@ func TestProcessFeedOnceNeverSendsOverCap(t *testing.T) {
 			t.Fatalf("tick %d created %d tasks, want %d (never over the cap)", tick, got-prev, n)
 		}
 		prev = got
+		releaseCreated()
 		if targets, _ := feedTargetLines(t, path); targets == 0 {
 			break
 		}
@@ -134,7 +149,6 @@ func TestProcessFeedOnceNeverSendsOverCap(t *testing.T) {
 	if targets, _ := feedTargetLines(t, path); targets != 0 {
 		t.Fatalf("target lines left = %d, want 0", targets)
 	}
-	cleanupTasks(t, m, processedTaskIDs(t, processedCreatedIDs(t, path)))
 	t.Logf("ticks done: tasks=%d", prev)
 }
 

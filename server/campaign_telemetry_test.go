@@ -89,9 +89,18 @@ func TestTelemetryEndpointNoSecrets(t *testing.T) {
 func TestTelemetryLimitsNeverExceeded(t *testing.T) {
 	m, taskID := telemetryFixture(t)
 	var recorded []campaignStartRecord
+	var admitted []string
+	t.Cleanup(func() {
+		for _, target := range admitted {
+			m.campaignReleaseTarget(target)
+		}
+	})
 	for i := 0; i < 5; i++ {
 		target := campaignTestTarget("telemetry", i)
 		ok, _ := m.campaignAdmitTarget(target, 1)
+		if ok {
+			admitted = append(admitted, target)
+		}
 		active, slots, limit, budget := m.campaignSchedulerSnapshot()
 		rec := campaignStartRecord{
 			Target: target, ActiveTargets: active, LeasedSlots: slots,
