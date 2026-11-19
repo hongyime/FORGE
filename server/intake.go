@@ -234,8 +234,16 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		if kind == "url" {
 			scopeKind = "service"
 		}
-		_ = as.AddAutoScope(taskID, scopeKind, scopeDomain, scopeURL, scopeIP)
-		_, _ = as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake")
+		if err := as.AddAutoScope(taskID, scopeKind, scopeDomain, scopeURL, scopeIP); err != nil {
+			failed++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
+			continue
+		}
+		if _, err := as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake"); err != nil {
+			failed++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
+			continue
+		}
 		if start {
 			s.launchTask(t, desc+" "+proseGoal, false)
 		}

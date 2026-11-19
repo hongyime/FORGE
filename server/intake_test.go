@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -291,4 +292,67 @@ func TestIntakeRejectsImplausibleTargetBeforeCreate(t *testing.T) {
 	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal=$1`, "bbbb.xsxxx.com").Scan(&created); err != nil || created != 0 {
 		t.Fatalf("created tasks = %d err=%v, want zero", created, err)
 	}
+}
+
+func TestIntakeDoesNotLaunchWhenPersistenceFails(t *testing.T) {
+	for _, tc := range []struct {
+		name, table, trigger, target, countQuery string
+	}{
+		{"scope", "task_scope", "fail_intake_scope_test", "scope-write-failure.example.com", `SELECT count(*) FROM task_scope WHERE task_id=$1`},
+		{"asset link", "task_asset_links", "fail_intake_asset_link_test", "asset-link-failure.example.com", `SELECT count(*) FROM task_asset_links WHERE task_id=$1`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			allowFeedTestTargets(t)
+			s, m := newCreationTestServer(t)
+			installIntakeFailureTrigger(t, m, tc.table, tc.trigger)
+
+			launched := false
+			s.legacyEngineStart = func(*Task) { launched = true }
+			req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["`+tc.target+`"],"goal":"recon"}`))
+			rec := httptest.NewRecorder()
+			s.intake(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+			}
+			if launched {
+				t.Fatal("intake launched a task after persistence failed")
+			}
+
+			var out struct {
+				Targets []intakeTargetResult `json:"targets"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if len(out.Targets) != 1 || out.Targets[0].Status != "error" || out.Targets[0].TaskID != "" {
+				t.Fatalf("targets = %#v, want one unreported persistence error", out.Targets)
+			}
+
+			description := fmt.Sprintf("Intake target %s (root_domain): recon", tc.target)
+			var taskID int64
+			if err := m.PG().QueryRow(`SELECT id FROM tasks WHERE description=$1`, description).Scan(&taskID); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { cleanupIntakeTask(t, m, taskID) })
+			var count int
+			if err := m.PG().QueryRow(tc.countQuery, taskID).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count != 0 {
+				t.Fatalf("persisted rows = %d, want 0 after %s failure", count, tc.name)
+			}
+		})
+	}
+}
+
+func installIntakeFailureTrigger(t *testing.T, m *Manager, table, trigger string) {
+	t.Helper()
+	if _, err := m.PG().Exec(`CREATE FUNCTION fail_intake_persistence_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'intake persistence failure'; END $$`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.PG().Exec(`DROP FUNCTION IF EXISTS fail_intake_persistence_test()`) })
+	if _, err := m.PG().Exec(fmt.Sprintf(`CREATE TRIGGER %s BEFORE INSERT ON %s FOR EACH ROW EXECUTE FUNCTION fail_intake_persistence_test()`, trigger, table)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.PG().Exec(fmt.Sprintf(`DROP TRIGGER IF EXISTS %s ON %s`, trigger, table)) })
 }
