@@ -259,7 +259,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 	manifestErr := ""
 	if s.m != nil && s.m.dir != "" {
 		dir := filepath.Join(s.m.dir, "runs")
-		if err := os.MkdirAll(dir, 0o755); err == nil {
+		if err := os.MkdirAll(dir, workspaceDirMode); err == nil {
 			raw, _ := json.MarshalIndent(manifest, "", "  ")
 			if err := os.WriteFile(filepath.Join(dir, runID+".json"), raw, 0o600); err != nil {
 				manifestErr = "run manifest not written"

@@ -1275,7 +1275,8 @@ export interface MCPServer {
   transport: "stdio" | "http" | "sse";
   command?: string;
   args: string[];
-  env: Record<string, string>;
+  /** Deliberately omitted by the server: MCP environment values may be secrets. */
+  env?: Record<string, string>;
   url?: string;
   enabled: boolean;
   insecure?: boolean; // http: skip TLS cert verification (self-signed servers)

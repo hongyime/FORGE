@@ -16,7 +16,7 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 
 For a local build, run `go build -o bin/forge ./cmd/forge`.
 
-The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds.
+The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds. On startup, FORGE migrates the data workspace's regular files to `0600` and directories to `0700`; run it once after upgrading to secure existing artifacts.
 
 ## Container operation
 

@@ -915,6 +915,28 @@ func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 
 // ---------- mcp ----------
 
+// mcpDTO is the dashboard-safe view of an MCP server. Environment variables may
+// hold HTTP Authorization credentials and are deliberately never returned.
+type mcpDTO struct {
+	ID            int64           `json:"id"`
+	Name          string          `json:"name"`
+	Transport     string          `json:"transport"`
+	Command       string          `json:"command,omitempty"`
+	Args          json.RawMessage `json:"args"`
+	URL           string          `json:"url,omitempty"`
+	Enabled       bool            `json:"enabled"`
+	Insecure      bool            `json:"insecure"`
+	Status        string          `json:"status"`
+	StatusMessage string          `json:"status_message,omitempty"`
+	StatusAt      *time.Time      `json:"status_at,omitempty"`
+	Tools         []string        `json:"tools,omitempty"`
+}
+
+func mcpPublic(m *db.MCPServer) mcpDTO {
+	return mcpDTO{ID: m.ID, Name: m.Name, Transport: m.Transport, Command: m.Command, Args: m.Args, URL: m.URL,
+		Enabled: m.Enabled, Insecure: m.Insecure, Status: m.Status, StatusMessage: m.StatusMessage, StatusAt: m.StatusAt, Tools: m.Tools}
+}
+
 func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -925,10 +947,11 @@ func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	if ms == nil {
-		ms = []*db.MCPServer{}
+	out := make([]mcpDTO, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, mcpPublic(m))
 	}
-	writeJSON(w, 200, map[string]any{"servers": ms})
+	writeJSON(w, 200, map[string]any{"servers": out})
 }
 
 func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
@@ -946,6 +969,9 @@ func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
 	if !isNew {
 		if prev, perr := pg.GetMCP(m.ID); perr == nil && prev != nil {
 			enabledBefore = prev.Enabled
+			if m.Env == nil {
+				m.Env = prev.Env
+			}
 		}
 	}
 	id, err := pg.SaveMCP(&m)

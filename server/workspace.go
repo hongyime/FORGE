@@ -21,6 +21,8 @@ import (
 const (
 	maxWorkspaceRead   = 2 << 20   // 2 MiB: files bigger than this aren't inlined for view/edit (download instead)
 	maxWorkspaceUpload = 512 << 20 // 512 MiB per upload request
+	workspaceDirMode   = 0o700
+	workspaceFileMode  = 0o600
 )
 
 // 사용자에게 노출되는 오류 문구. 경로·페이로드·err.Error() 원문은 그대로 둔다.
@@ -165,11 +167,11 @@ func (s *Server) wsWrite(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errWsTargetIsDir)
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(abs), workspaceDirMode); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	if err := os.WriteFile(abs, []byte(req.Content), 0o644); err != nil {
+	if err := os.WriteFile(abs, []byte(req.Content), workspaceFileMode); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -190,7 +192,7 @@ func (s *Server) wsMkdir(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errWsIllegalPath)
 		return
 	}
-	if err := os.MkdirAll(abs, 0o755); err != nil {
+	if err := os.MkdirAll(abs, workspaceDirMode); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -284,7 +286,7 @@ func saveUpload(hdr *multipart.FileHeader, dest string) error {
 		return err
 	}
 	defer src.Close()
-	out, err := os.Create(dest)
+	out, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, workspaceFileMode)
 	if err != nil {
 		return err
 	}

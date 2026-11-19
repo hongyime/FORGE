@@ -86,7 +86,7 @@ func (s *Server) runTypedReport(ctx context.Context, t *Task, kind string) ([]st
 	}
 
 	dir := filepath.Join(s.m.dir, "tasks", t.ID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, workspaceDirMode); err != nil {
 		return notes, fmt.Errorf("typed report: create task workspace: %w", err)
 	}
 	mdPath := filepath.Join(dir, "report.md")

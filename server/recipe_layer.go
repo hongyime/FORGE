@@ -82,7 +82,7 @@ func (e *Engine) recipeInvoker(ctx context.Context, t *Task) (recipes.ToolInvoke
 	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	workDir := filepath.Join(e.m.dir, "recipes", t.ID)
-	if err := os.MkdirAll(workDir, 0o755); err != nil {
+	if err := os.MkdirAll(workDir, workspaceDirMode); err != nil {
 		log.Printf("[recipe] task %s: run dir: %v", t.ID, err)
 	}
 	tsx := agent.NewToolSet(t.Store, "recipe")
@@ -291,7 +291,7 @@ func (e *Engine) recipeTargetsFile(t *Task, assets []*db.Asset) (string, error) 
 		return "", nil
 	}
 	dir := filepath.Join(e.m.dir, "recipes", t.ID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, workspaceDirMode); err != nil {
 		return "", fmt.Errorf("targets dir: %w", err)
 	}
 	path := filepath.Join(dir, "targets.txt")
