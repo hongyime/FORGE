@@ -485,7 +485,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const graphRef = React.useRef<G6Graph | null>(null);
   // click 处理需要最新的 key→RenderNode 映射（G6 事件回调闭包外读 ref）。
   const renderMapRef = React.useRef<Map<string, RenderNode>>(new Map());
-  const gDataRef = React.useRef<{ nodes: G6NodeDatum[]; edges: { id: string; source: string; target: string; relation: string }[] }>({
+  const gDataRef = React.useRef<{
+    nodes: G6NodeDatum[];
+    edges: { id: string; source: string; target: string; relation: string }[];
+  }>({
     nodes: [],
     edges: [],
   });
