@@ -985,6 +985,10 @@ export interface Settings {
   campaign_enabled: boolean;
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
   llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
+  // Local credential discovery. Missing values retain the autonomous default
+  // (true); PUT changes take effect for the next discovery attempt.
+  credentials_discovery_enabled?: boolean;
+  credentials_browser_consent?: boolean;
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;

@@ -126,10 +126,10 @@ func Language() string {
 	return DefaultLanguage
 }
 
-// CurrentCredentialSettings, when wired by the server, reports the two
-// credential-discovery gates from the runtime settings table. ok=false means the
-// table was not consulted, so the config file supplies the values.
-var CurrentCredentialSettings func() (discovery, consent bool, ok bool)
+// CurrentCredentialSettings, when wired by the server, reports optional
+// credential-discovery gates from the runtime settings table. A nil value leaves
+// that gate to the config file.
+var CurrentCredentialSettings func() (discovery, consent *bool)
 
 // CredentialSettings resolves the local credential-discovery gates. Missing
 // config keeps the autonomous defaults, but an unreadable or malformed config
@@ -139,12 +139,19 @@ func CredentialSettings() (discovery, consent bool, err error) {
 	if err != nil && !os.IsNotExist(err) {
 		return false, false, fmt.Errorf("credential discovery configuration is broken: fix %s so it is readable valid JSON: %w", Path(), err)
 	}
+	discovery = boolDefault(c.CredentialsDiscoveryEnabled, true)
+	consent = boolDefault(c.CredentialsBrowserConsent, true)
 	if CurrentCredentialSettings != nil {
-		if discovery, consent, ok := CurrentCredentialSettings(); ok {
-			return discovery, consent, nil
+		if runtimeDiscovery, runtimeConsent := CurrentCredentialSettings(); runtimeDiscovery != nil {
+			discovery = *runtimeDiscovery
+			if runtimeConsent != nil {
+				consent = *runtimeConsent
+			}
+		} else if runtimeConsent != nil {
+			consent = *runtimeConsent
 		}
 	}
-	return boolDefault(c.CredentialsDiscoveryEnabled, true), boolDefault(c.CredentialsBrowserConsent, true), nil
+	return discovery, consent, nil
 }
 
 // CredentialsDiscoveryEnabled reports whether local credential discovery may

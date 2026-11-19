@@ -81,6 +81,11 @@ const (
 	// supported value in this build.
 	errOutputLanguageInvalid = "unsupported output language: only \"en\" is supported"
 
+	// Runtime credential-discovery gates. Missing values defer to config.json;
+	// any unreadable or malformed runtime value fails both gates closed.
+	settingCredentialsDiscoveryEnabled = "credentials_discovery_enabled"
+	settingCredentialsBrowserConsent   = "credentials_browser_consent"
+
 	// Main agent conversations and sessions.
 	errTaskDeletingNewSession = "Cannot create a new session while the task is being deleted"
 	errTaskDeletingNewMessage = "A new message cannot be sent because the task is being deleted"
@@ -319,6 +324,29 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	m.AddTerminalHook(s.typedCleanupTerminalHook)
 	if pg := m.PG(); pg != nil {
 		s.healthDB = pg
+		config.CurrentCredentialSettings = func() (discovery, consent *bool) {
+			read := func(key string) (*bool, bool) {
+				value, ok, err := pg.GetSetting(key)
+				if err != nil {
+					return nil, false
+				}
+				if !ok {
+					return nil, true
+				}
+				parsed, err := strconv.ParseBool(strings.TrimSpace(value))
+				if err != nil {
+					return nil, false
+				}
+				return &parsed, true
+			}
+			discovery, validDiscovery := read(settingCredentialsDiscoveryEnabled)
+			consent, validConsent := read(settingCredentialsBrowserConsent)
+			if !validDiscovery || !validConsent {
+				closed := false
+				return &closed, &closed
+			}
+			return discovery, consent
+		}
 	}
 	// First-run protection: cache the password hash and apply
 	// FORGE_ADMIN_PASSWORD, when configured, before any request.
@@ -3710,6 +3738,10 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) settingsPayload() map[string]any {
 	on, backend, braveKey, tavilyKey, proxy := s.m.WebSearch()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
+	credentialDiscovery, browserCredentialConsent, credentialSettingsErr := config.CredentialSettings()
+	if credentialSettingsErr != nil {
+		credentialDiscovery, browserCredentialConsent = false, false
+	}
 	_, awsCredsSet, _ := s.awsCreds()
 	_, azureCredsSet, _ := s.azureCreds()
 	_, gcpCredsSet, _ := s.gcpCreds()
@@ -3759,6 +3791,8 @@ func (s *Server) settingsPayload() map[string]any {
 		"notify_digest_interval_min": notifyDigestIntervalMin(s.m.pg),
 		// LLM 调用预算: -1/absent = unlimited, 0 = no LLM, N > 0 = max N calls.
 		"llm_budget_per_task": s.llmBudget(),
+		"credentials_discovery_enabled": credentialDiscovery,
+		"credentials_browser_consent":   browserCredentialConsent,
 	}
 }
 
@@ -3860,6 +3894,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		OutputLanguage *string `json:"output_language"`
 		// LLM 调用预算: -1 = unlimited, 0 = no LLM, N > 0 = max N calls.
 		LLMBudget *int `json:"llm_budget_per_task"`
+		// Credential discovery gates. Runtime values override config.json and are
+		// consulted on every discovery attempt, so they take effect immediately.
+		CredentialsDiscoveryEnabled *bool `json:"credentials_discovery_enabled"`
+		CredentialsBrowserConsent   *bool `json:"credentials_browser_consent"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -3887,6 +3925,18 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.LLMBudget != nil {
 		// Store as string; -1 = unlimited, 0 = no LLM, N > 0 = cap.
 		if err := s.m.pg.SetSetting(settingLLMBudget, strconv.Itoa(*req.LLMBudget)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.CredentialsDiscoveryEnabled != nil {
+		if err := s.m.pg.SetBool(settingCredentialsDiscoveryEnabled, *req.CredentialsDiscoveryEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.CredentialsBrowserConsent != nil {
+		if err := s.m.pg.SetBool(settingCredentialsBrowserConsent, *req.CredentialsBrowserConsent); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
