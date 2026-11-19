@@ -385,6 +385,35 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 	)
 }
 
+// recordAssetRelationship records a directed edge between existing asset IDs.
+func (t *ToolSet) recordAssetRelationship() actool.CoreTool {
+	return writeTool(
+		"record_asset_relationship",
+		"Record a directed relationship between two existing assets. Use asset IDs returned by insert_assets or list_assets. Valid edge types: subdomain_of, hosts, hosted_on, routes_to, accesses, pivots_to, depends_on, same_segment, owned_by_company, company_asset, exposes, connects_to.",
+		obj(map[string]any{
+			"from_asset_id": intp("Source asset ID"),
+			"to_asset_id":   intp("Destination asset ID"),
+			"edge_type":     str("Relationship type"),
+			"evidence_ref":  str("Optional evidence reference"),
+			"weight":        map[string]any{"type": "number", "description": "Optional positive confidence weight (defaults to 1)"},
+		}, "from_asset_id", "to_asset_id", "edge_type"),
+		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+			if t.as == nil {
+				return actool.Errorf("record_asset_relationship is unavailable: asset store is not initialized"), nil
+			}
+			var input db.AssetRelationship
+			if err := json.Unmarshal(in, &input); err != nil {
+				return actool.Errorf("invalid input: " + err.Error()), nil
+			}
+			rel, err := t.as.CreateAssetRelationship(input)
+			if err != nil {
+				return actool.Errorf(err.Error()), nil
+			}
+			return jsonResult(rel)
+		},
+	)
+}
+
 // enrichIOCHints captures certificate, ASN and registrar evidence for an asset.
 func (t *ToolSet) enrichIOCHints(taskID int64, typ, domain, ip string) {
 	if t.enrich == nil || taskID <= 0 {
@@ -693,7 +722,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.addFinding(), t.recordFact(),
 		// asset management (handlers guard nil store internally)。
 		// add_company_scope 不给 worker：定义企业资产范围属规划/主控/Auto 的职责，worker 只执行探索。
-		t.insertAssets(), t.listAssets(),
+		t.insertAssets(), t.recordAssetRelationship(), t.listAssets(),
 		// 跨 work 回看：worker 也可复用其他 work 的观察，避免重复劳动。
 		// search_all_worker_traces：不必先知道 intent_id，按关键字全局捞命中步骤；
 		// get_worker_trace：锁定某条 work 后列步骤/就地搜/取完整内容。
@@ -718,7 +747,7 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		// set_constraints：人可在运行时给本任务补/改操作约束（allow/deny），约束 planner/worker 的探索边界。
 		t.setConstraints(),
 		// asset management (handlers guard nil store internally)
-		t.insertAssets(), t.addCompanyScope(), t.listAssets(),
+		t.insertAssets(), t.recordAssetRelationship(), t.addCompanyScope(), t.listAssets(),
 		t.addFinding(), t.recordFact(),
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。

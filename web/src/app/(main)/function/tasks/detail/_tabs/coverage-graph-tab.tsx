@@ -110,6 +110,7 @@ function computeVisible(
   const parentOf = new Map<string, string>();
   const childrenOf = new Map<string, string[]>();
   for (const e of edges) {
+    if (e.relation) continue;
     if (!byKey.has(e.src) || !byKey.has(e.dst)) continue;
     if (!parentOf.has(e.src)) parentOf.set(e.src, e.dst);
     const arr = childrenOf.get(e.dst);
@@ -484,7 +485,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const graphRef = React.useRef<G6Graph | null>(null);
   // click 处理需要最新的 key→RenderNode 映射（G6 事件回调闭包外读 ref）。
   const renderMapRef = React.useRef<Map<string, RenderNode>>(new Map());
-  const gDataRef = React.useRef<{ nodes: G6NodeDatum[]; edges: { source: string; target: string }[] }>({
+  const gDataRef = React.useRef<{ nodes: G6NodeDatum[]; edges: { id: string; source: string; target: string; relation: string }[] }>({
     nodes: [],
     edges: [],
   });
@@ -530,7 +531,12 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   // 维护 gDataRef + renderMapRef（供事件与图数据应用读取）。
   gDataRef.current = {
     nodes: toG6Nodes(renderNodes, kindLabel, moreLabel),
-    edges: renderEdges.map((e) => ({ source: e.src, target: e.dst })),
+    edges: renderEdges.map((e) => ({
+      id: `${e.src}:${e.relation || "contains"}:${e.dst}`,
+      source: e.src,
+      target: e.dst,
+      relation: e.relation ?? "",
+    })),
   };
   const rmap = new Map<string, RenderNode>();
   for (const rn of renderNodes) rmap.set(rn.key, rn);
@@ -581,7 +587,18 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           },
         },
         edge: {
-          style: { stroke: COVERAGE_CANVAS.edgeStroke, lineWidth: 1, endArrow: false },
+          style: {
+            stroke: COVERAGE_CANVAS.edgeStroke,
+            lineWidth: 1,
+            lineDash: (e: unknown) => (String((e as { relation?: string }).relation || "") ? [4, 3] : [0]),
+            labelText: (e: unknown) => String((e as { relation?: string }).relation || ""),
+            labelFontSize: 9,
+            labelFill: COVERAGE_CANVAS.nodeLabel,
+            labelBackground: true,
+            labelBackgroundFill: COVERAGE_CANVAS.nodeLabelBackground,
+            labelPadding: [0, 2],
+            endArrow: false,
+          },
         },
         layout: {
           type: "d3-force",

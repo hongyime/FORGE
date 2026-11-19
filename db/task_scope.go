@@ -383,11 +383,12 @@ type CoverageGraphNode struct {
 	StatusCode  int    `json:"status_code,omitempty"`
 }
 
-// CoverageGraphEdge is a child→parent containment link (endpoint→service→
-// subdomain/ip→root_domain→company, app→company).
+// CoverageGraphEdge is either a child→parent containment link or an explicit
+// asset relationship. Relation is empty for containment links.
 type CoverageGraphEdge struct {
-	Src string `json:"src"`
-	Dst string `json:"dst"`
+	Src      string `json:"src"`
+	Dst      string `json:"dst"`
+	Relation string `json:"relation,omitempty"`
 }
 
 // CoverageGraphData is the whole graph for one task.
@@ -578,6 +579,33 @@ WHERE type='root_domain' AND domain=$1 LIMIT 1`, root).Scan(&id, &companyID)
 				subByDomain[host], subByDomain[n.Domain], ipByAddr[host], ipByAddr[n.IP],
 				rootByDomain[n.RootDomain])
 			link(n.Key, parent)
+		}
+	}
+	assetIDs := make([]int64, 0, len(g.Nodes))
+	for _, n := range g.Nodes {
+		if n.AssetID > 0 {
+			assetIDs = append(assetIDs, n.AssetID)
+		}
+	}
+	if len(assetIDs) > 0 {
+		rels, err := s.db.Query(`SELECT from_asset_id, to_asset_id, edge_type
+FROM asset_relationships
+WHERE from_asset_id = ANY($1::bigint[]) AND to_asset_id = ANY($1::bigint[])
+ORDER BY id`, assetIDs)
+		if err != nil {
+			return nil, err
+		}
+		defer rels.Close()
+		for rels.Next() {
+			var fromID, toID int64
+			var edgeType string
+			if err := rels.Scan(&fromID, &toID, &edgeType); err != nil {
+				return nil, err
+			}
+			g.Edges = append(g.Edges, CoverageGraphEdge{Src: assetKey(fromID), Dst: assetKey(toID), Relation: edgeType})
+		}
+		if err := rels.Err(); err != nil {
+			return nil, err
 		}
 	}
 	return g, nil

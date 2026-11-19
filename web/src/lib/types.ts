@@ -308,6 +308,7 @@ export interface CoverageGraphNode {
 export interface CoverageGraphEdge {
   src: string;
   dst: string;
+  relation?: string;
 }
 
 export interface CoverageGraphData {
