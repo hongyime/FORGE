@@ -380,6 +380,9 @@ func (s *Server) processFeedOnce(path string) int {
 			// Capacity exhausted: this and every later target line stay queued.
 			break
 		}
+		if s.campaignAdmissionFn != nil {
+			s.campaignAdmissionFn()
+		}
 		consumed[candidate.line] = true
 		selected = append(selected, candidate.target)
 		active, slots, activeLimit, budget := s.m.campaignSchedulerSnapshot()

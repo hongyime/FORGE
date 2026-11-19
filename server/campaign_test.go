@@ -258,39 +258,53 @@ func TestCampaignEmergencyStopSerializesFeedAdmission(t *testing.T) {
 	allowFeedTestTargets(t)
 	s, m := campaignFixture(t)
 	path := newTestFeed(t, "race-admission.example.com\n")
-	enteredStart := make(chan struct{})
-	releaseStart := make(chan struct{})
-	s.campaignStartFn = func(*Task, time.Duration) {
-		close(enteredStart)
-		<-releaseStart
+	admitted := make(chan struct{})
+	releaseAdmission := make(chan struct{})
+	s.campaignAdmissionFn = func() {
+		close(admitted)
+		<-releaseAdmission
 	}
 	feedDone := make(chan int, 1)
 	go func() { feedDone <- s.processFeedOnce(path) }()
 	select {
-	case <-enteredStart:
+	case <-admitted:
 	case <-time.After(2 * time.Second):
-		t.Fatal("feed admission did not reach delayed-start handoff")
+		t.Fatal("feed admission did not reach pre-creation barrier")
 	}
-	stopDone := make(chan error, 1)
+	type stopOutcome struct {
+		results []campaignStopResult
+		err     error
+	}
+	stopDone := make(chan stopOutcome, 1)
 	go func() {
-		_, err := s.emergencyStopCampaign("feed admission race")
-		stopDone <- err
+		results, err := s.emergencyStopCampaign("feed admission race")
+		stopDone <- stopOutcome{results: results, err: err}
 	}()
 	select {
-	case err := <-stopDone:
-		t.Fatalf("emergency stop escaped feed admission lock: %v", err)
+	case outcome := <-stopDone:
+		t.Fatalf("emergency stop escaped feed admission lock: %v", outcome.err)
 	case <-time.After(50 * time.Millisecond):
 	}
-	close(releaseStart)
+	close(releaseAdmission)
 	if got := <-feedDone; got != 1 {
 		t.Fatalf("feed processed %d targets, want 1", got)
 	}
-	if err := <-stopDone; err != nil {
-		t.Fatal(err)
+	outcome := <-stopDone
+	if outcome.err != nil {
+		t.Fatal(outcome.err)
 	}
 	ids := processedCreatedIDs(t, path)
 	if len(ids) != 1 {
 		t.Fatalf("created task IDs = %v, want one", ids)
+	}
+	found := false
+	for _, result := range outcome.results {
+		if result.ID == ids[0] && result.OK && result.Status == "paused" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("emergency stop results = %+v, want paused feed task %s", outcome.results, ids[0])
 	}
 	task, ok := m.Task(ids[0])
 	if !ok || !task.lifecycleSnapshot().Paused || !s.engine.IsPaused(task.ID) {

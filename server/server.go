@@ -150,6 +150,8 @@ type Server struct {
 	egressProbeFn func(context.Context, string) (string, error)
 	// campaignStartFn overrides the delayed campaign start in tests.
 	campaignStartFn campaignStartFn
+	// campaignAdmissionFn pauses a feed admission after its reservation in tests.
+	campaignAdmissionFn func()
 	// feedSourceRunnersOverride replaces the six external ingestion runners in
 	// tests; nil keeps the production list.
 	feedSourceRunnersOverride []feedSourceRunner
