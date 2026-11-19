@@ -28,6 +28,8 @@ func allowFeedTestTargets(t *testing.T) {
 
 func TestFeedEnqueueRejectsUnresolvableDomains(t *testing.T) {
 	path := newTestFeed(t, feedHeader+"\n")
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
 	feedTargetResolver = func(target string) bool { return target == "example.com" }
 
 	n, err := enqueueFeedTargets(path, []string{"example.com", "el-tag.is"}, "root_domain", 10, nil)
@@ -350,6 +352,8 @@ func TestProcessFeedOnceGatesJunkBeforeIntake(t *testing.T) {
 func TestProcessFeedOnceRejectsUnresolvableWithoutStallingTick(t *testing.T) {
 	s, _ := newCreationTestServer(t)
 	path := newTestFeed(t, "unresolvable.example.com\n")
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
 	feedTargetResolver = func(string) bool { return false }
 
 	if n := s.processFeedOnce(path); n != 0 {
