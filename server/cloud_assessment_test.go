@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -189,8 +190,8 @@ func TestAWSSimulatePrincipalPolicy_RealProviderCall(t *testing.T) {
 		if !strings.Contains(authHeader, "Credential=AKIAMOCK1234567890/") {
 			t.Errorf("unexpected credential in auth header: %s", authHeader)
 		}
-		if r.Header.Get("X-Amz-Date") == "" || r.Header.Get("X-Amz-Content-Sha256") == "" {
-			t.Errorf("missing required X-Amz headers")
+		if r.Header.Get("X-Amz-Date") == "" {
+			t.Errorf("missing required X-Amz-Date header")
 		}
 
 		bodyBytes, _ := io.ReadAll(r.Body)
@@ -288,8 +289,9 @@ func TestAWSSimulatePrincipalPolicy_RealProviderFailure(t *testing.T) {
 	t.Setenv("AWS_IAM_ENDPOINT", srv.URL)
 
 	req := AWSSimulatePolicyRequest{
-		CheckID:     "check-aws-fail-call",
-		ActionNames: []string{"s3:GetObject"},
+		CheckID:         "check-aws-fail-call",
+		PolicySourceArn: "arn:aws:iam::123456789012:user/tester",
+		ActionNames:     []string{"s3:GetObject"},
 	}
 
 	_, err := defaultAWSSimulatePolicyRunner(context.Background(), req)
@@ -859,5 +861,233 @@ func TestCloudAssessment_DBPersistenceWhenConfigured(t *testing.T) {
 	}
 	if latest.ID != azRow.ID || latest.Status != db.CapabilityCheckTested || !latest.ReadOnly {
 		t.Fatalf("latest = %#v", latest)
+	}
+}
+
+func TestAWSSimulatePrincipalPolicy_ExecuteProviderFailureRecordsUnsupported(t *testing.T) {
+	// 1. Failure via custom runner returning error
+	rec := &mockCapabilityRecorder{}
+	req := AWSSimulatePolicyRequest{
+		CheckID:         "check-aws-fail-records-unsupported",
+		PolicySourceArn: "arn:aws:iam::123456789012:user/tester",
+		ActionNames:     []string{"s3:GetObject"},
+	}
+
+	failingRunner := func(_ context.Context, _ AWSSimulatePolicyRequest) (*AWSSimulatePolicyResult, error) {
+		return nil, errors.New("simulated network connection reset by peer")
+	}
+
+	res, capRow, err := ExecuteAWSSimulatePrincipalPolicy(context.Background(), rec, true, req, failingRunner)
+	if err != nil {
+		t.Fatalf("expected nil error (unsupported status recorded instead of bare error), got: %v", err)
+	}
+	if res == nil {
+		t.Fatal("expected non-nil AWSSimulatePolicyResult")
+	}
+	if res.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("res.Status = %q, want unsupported (MUST NOT be tested)", res.Status)
+	}
+	if !strings.Contains(res.Reason, "connection reset") {
+		t.Fatalf("res.Reason %q does not contain failure description", res.Reason)
+	}
+	if !res.ReadOnly || res.StateChanged {
+		t.Fatalf("dry-run flags incorrect: ReadOnly=%v, StateChanged=%v", res.ReadOnly, res.StateChanged)
+	}
+	if capRow == nil {
+		t.Fatal("expected persisted capability check row, got nil")
+	}
+	if capRow.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow.Status = %q, want unsupported (MUST NOT be tested)", capRow.Status)
+	}
+	if !strings.Contains(capRow.FailureReason, "connection reset") {
+		t.Fatalf("capRow.FailureReason %q does not contain failure description", capRow.FailureReason)
+	}
+	recorded := rec.lastCheck()
+	if recorded == nil || recorded.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("recorder lastCheck status = %v, want unsupported", recorded)
+	}
+
+	// 2. Failure via real provider live runner hitting failing endpoint
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAMOCKFAIL2")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "secretkey-fail2")
+	t.Setenv("AWS_IAM_ENDPOINT", srv.URL)
+
+	rec2 := &mockCapabilityRecorder{}
+	res2, capRow2, err2 := ExecuteAWSSimulatePrincipalPolicy(context.Background(), rec2, true, req, nil)
+	if err2 != nil {
+		t.Fatalf("expected nil error from ExecuteAWSSimulatePrincipalPolicy on provider HTTP failure, got: %v", err2)
+	}
+	if res2.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("res2.Status = %q, want unsupported", res2.Status)
+	}
+	if capRow2.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow2.Status = %q, want unsupported", capRow2.Status)
+	}
+	if !strings.Contains(capRow2.FailureReason, "AWS SimulatePrincipalPolicy provider call failed") {
+		t.Fatalf("capRow2.FailureReason %q does not describe provider failure", capRow2.FailureReason)
+	}
+	recorded2 := rec2.lastCheck()
+	if recorded2 == nil || recorded2.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("recorder lastCheck status = %v, want unsupported", recorded2)
+	}
+}
+
+func TestAzureARMWhatIf_ExecuteProviderFailureRecordsUnsupported(t *testing.T) {
+	// 1. Failure via custom runner returning error
+	rec := &mockCapabilityRecorder{}
+	req := AzureARMWhatIfRequest{
+		CheckID:        "check-azure-fail-records-unsupported",
+		SubscriptionID: "00000000-0000-0000-0000-000000000000",
+		ResourceGroup:  "rg-fail-test",
+		DeploymentName: "whatif-fail-test",
+	}
+
+	failingRunner := func(_ context.Context, _ AzureARMWhatIfRequest) (*AzureARMWhatIfResult, error) {
+		return nil, errors.New("simulated TLS handshake timeout")
+	}
+
+	res, capRow, err := ExecuteAzureARMWhatIf(context.Background(), rec, true, req, failingRunner)
+	if err != nil {
+		t.Fatalf("expected nil error (unsupported status recorded instead of bare error), got: %v", err)
+	}
+	if res == nil {
+		t.Fatal("expected non-nil AzureARMWhatIfResult")
+	}
+	if res.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("res.Status = %q, want unsupported (MUST NOT be tested)", res.Status)
+	}
+	if !strings.Contains(res.Reason, "TLS handshake timeout") {
+		t.Fatalf("res.Reason %q does not contain failure description", res.Reason)
+	}
+	if !res.ReadOnly || res.StateChanged {
+		t.Fatalf("dry-run flags incorrect: ReadOnly=%v, StateChanged=%v", res.ReadOnly, res.StateChanged)
+	}
+	if capRow == nil {
+		t.Fatal("expected persisted capability check row, got nil")
+	}
+	if capRow.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow.Status = %q, want unsupported (MUST NOT be tested)", capRow.Status)
+	}
+	if !strings.Contains(capRow.FailureReason, "TLS handshake timeout") {
+		t.Fatalf("capRow.FailureReason %q does not contain failure description", capRow.FailureReason)
+	}
+	recorded := rec.lastCheck()
+	if recorded == nil || recorded.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("recorder lastCheck status = %v, want unsupported", recorded)
+	}
+
+	// 2. Failure via real provider live runner hitting failing endpoint
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "bad gateway", http.StatusBadGateway)
+	}))
+	defer srv.Close()
+
+	t.Setenv("AZURE_ARM_TOKEN", "mock-arm-token-fail")
+	t.Setenv("AZURE_SUBSCRIPTION_ID", "sub-fail-2")
+	t.Setenv("AZURE_ARM_ENDPOINT", srv.URL)
+
+	rec2 := &mockCapabilityRecorder{}
+	res2, capRow2, err2 := ExecuteAzureARMWhatIf(context.Background(), rec2, true, req, nil)
+	if err2 != nil {
+		t.Fatalf("expected nil error on provider HTTP failure, got: %v", err2)
+	}
+	if res2.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("res2.Status = %q, want unsupported", res2.Status)
+	}
+	if capRow2.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow2.Status = %q, want unsupported", capRow2.Status)
+	}
+	if !strings.Contains(capRow2.FailureReason, "Azure ARM What-If provider call failed") {
+		t.Fatalf("capRow2.FailureReason %q does not describe provider failure", capRow2.FailureReason)
+	}
+	recorded2 := rec2.lastCheck()
+	if recorded2 == nil || recorded2.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("recorder lastCheck status = %v, want unsupported", recorded2)
+	}
+}
+
+func TestAWSSimulatePrincipalPolicy_EmptyRunnerStatusDefaultsToUnsupported(t *testing.T) {
+	rec := &mockCapabilityRecorder{}
+	req := AWSSimulatePolicyRequest{
+		CheckID:         "check-aws-empty-status",
+		PolicySourceArn: "arn:aws:iam::123456789012:user/tester",
+		ActionNames:     []string{"s3:GetObject"},
+	}
+
+	emptyStatusRunner := func(_ context.Context, r AWSSimulatePolicyRequest) (*AWSSimulatePolicyResult, error) {
+		return &AWSSimulatePolicyResult{
+			CheckID: r.CheckID,
+			Status:  "", // Empty status must NOT default to tested!
+		}, nil
+	}
+
+	res, capRow, err := ExecuteAWSSimulatePrincipalPolicy(context.Background(), rec, true, req, emptyStatusRunner)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.Status == db.CapabilityCheckTested {
+		t.Fatal("empty runner status must NOT default to tested!")
+	}
+	if res.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("res.Status = %q, want unsupported", res.Status)
+	}
+	if res.Reason == "" {
+		t.Fatal("expected reason for defaulted unsupported status, got empty")
+	}
+	if capRow.Status == db.CapabilityCheckTested {
+		t.Fatal("persisted capRow status must NOT default to tested!")
+	}
+	if capRow.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow.Status = %q, want unsupported", capRow.Status)
+	}
+	recorded := rec.lastCheck()
+	if recorded == nil || recorded.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("recorded check status = %v, want unsupported", recorded)
+	}
+}
+
+func TestAzureARMWhatIf_EmptyRunnerStatusDefaultsToUnsupported(t *testing.T) {
+	rec := &mockCapabilityRecorder{}
+	req := AzureARMWhatIfRequest{
+		CheckID:        "check-azure-empty-status",
+		SubscriptionID: "00000000-0000-0000-0000-000000000000",
+		ResourceGroup:  "rg-test",
+		DeploymentName: "dep-test",
+	}
+
+	emptyStatusRunner := func(_ context.Context, r AzureARMWhatIfRequest) (*AzureARMWhatIfResult, error) {
+		return &AzureARMWhatIfResult{
+			CheckID: r.CheckID,
+			Status:  "", // Empty status must NOT default to tested!
+		}, nil
+	}
+
+	res, capRow, err := ExecuteAzureARMWhatIf(context.Background(), rec, true, req, emptyStatusRunner)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.Status == db.CapabilityCheckTested {
+		t.Fatal("empty runner status must NOT default to tested!")
+	}
+	if res.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("res.Status = %q, want unsupported", res.Status)
+	}
+	if res.Reason == "" {
+		t.Fatal("expected reason for defaulted unsupported status, got empty")
+	}
+	if capRow.Status == db.CapabilityCheckTested {
+		t.Fatal("persisted capRow status must NOT default to tested!")
+	}
+	if capRow.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow.Status = %q, want unsupported", capRow.Status)
+	}
+	recorded := rec.lastCheck()
+	if recorded == nil || recorded.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("recorded check status = %v, want unsupported", recorded)
 	}
 }

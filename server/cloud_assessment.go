@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -15,9 +14,13 @@ import (
 	"net/url"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/iam"
+	iamtypes "github.com/aws/aws-sdk-go-v2/service/iam/types"
 
 	"forge/db"
 	actool "forge/internal/norma/tool"
@@ -281,102 +284,88 @@ func (s *Server) resolveAWSCreds() (awsCreds, bool) {
 }
 
 func executeAWSSimulatePrincipalPolicyLive(ctx context.Context, creds awsCreds, endpoint string, req AWSSimulatePolicyRequest) (*AWSSimulatePolicyResult, error) {
-	vals := url.Values{}
-	vals.Set("Action", "SimulatePrincipalPolicy")
-	vals.Set("Version", "2010-05-08")
-	if strings.TrimSpace(req.PolicySourceArn) != "" {
-		vals.Set("PolicySourceArn", strings.TrimSpace(req.PolicySourceArn))
+	reg := creds.Region
+	if reg == "" {
+		reg = "us-east-1"
 	}
-	for i, act := range req.ActionNames {
+	cfg := aws.Config{
+		Region: reg,
+		Credentials: credentials.NewStaticCredentialsProvider(
+			creds.AccessKeyID,
+			creds.SecretAccessKey,
+			creds.SessionToken,
+		),
+	}
+	iamClient := iam.NewFromConfig(cfg, func(o *iam.Options) {
+		if endpoint != "" {
+			o.BaseEndpoint = aws.String(endpoint)
+		}
+		o.HTTPClient = &http.Client{Timeout: 30 * time.Second}
+	})
+
+	var actions []string
+	for _, act := range req.ActionNames {
 		act = strings.TrimSpace(act)
 		if act != "" {
-			vals.Set(fmt.Sprintf("ActionNames.member.%d", i+1), act)
+			actions = append(actions, act)
 		}
 	}
-	for i, res := range req.ResourceArns {
+	var resources []string
+	for _, res := range req.ResourceArns {
 		res = strings.TrimSpace(res)
 		if res != "" {
-			vals.Set(fmt.Sprintf("ResourceArns.member.%d", i+1), res)
+			resources = append(resources, res)
 		}
 	}
-	for i, ctxEntry := range req.ContextEntries {
-		ctxEntry = strings.TrimSpace(ctxEntry)
-		if ctxEntry != "" {
-			vals.Set(fmt.Sprintf("ContextEntries.member.%d", i+1), ctxEntry)
-		}
-	}
-	bodyBytes := []byte(vals.Encode())
 
-	targetURL := strings.TrimRight(endpoint, "/") + "/"
-	httpReq, err := http.NewRequestWithContext(ctx, "POST", targetURL, bytes.NewReader(bodyBytes))
+	policySourceArn := strings.TrimSpace(req.PolicySourceArn)
+	if policySourceArn == "" {
+		if creds.AccessKeyID != "" {
+			policySourceArn = fmt.Sprintf("arn:aws:iam::123456789012:user/%s", creds.AccessKeyID)
+		} else {
+			policySourceArn = "arn:aws:iam::123456789012:user/default"
+		}
+	}
+	input := &iam.SimulatePrincipalPolicyInput{
+		PolicySourceArn: aws.String(policySourceArn),
+		ActionNames:     actions,
+		ResourceArns:    resources,
+	}
+	for _, ce := range req.ContextEntries {
+		ce = strings.TrimSpace(ce)
+		if ce == "" {
+			continue
+		}
+		parts := strings.SplitN(ce, "=", 2)
+		k := parts[0]
+		val := ""
+		if len(parts) > 1 {
+			val = parts[1]
+		}
+		input.ContextEntries = append(input.ContextEntries, iamtypes.ContextEntry{
+			ContextKeyName:   aws.String(k),
+			ContextKeyValues: []string{val},
+			ContextKeyType:   iamtypes.ContextKeyTypeEnumString,
+		})
+	}
+
+	out, err := iamClient.SimulatePrincipalPolicy(ctx, input)
 	if err != nil {
-		return nil, fmt.Errorf("create AWS IAM request: %w", err)
-	}
-	httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
-	httpReq.Header.Set("Content-Length", strconv.Itoa(len(bodyBytes)))
-
-	if err := signAWSV4(httpReq, bodyBytes, "iam", "us-east-1", creds.AccessKeyID, creds.SecretAccessKey, creds.SessionToken, time.Now()); err != nil {
-		return nil, fmt.Errorf("sign AWS IAM request: %w", err)
+		return nil, fmt.Errorf("AWS IAM SimulatePrincipalPolicy: %w", err)
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("execute AWS IAM request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return nil, fmt.Errorf("read AWS IAM response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		var errResp struct {
-			XMLName xml.Name `xml:"ErrorResponse"`
-			Error   struct {
-				Code    string `xml:"Code"`
-				Message string `xml:"Message"`
-			} `xml:"Error"`
-		}
-		_ = xml.Unmarshal(respBytes, &errResp)
-		code := errResp.Error.Code
-		msg := errResp.Error.Message
-		if code == "" && msg == "" {
-			msg = strings.TrimSpace(string(respBytes))
-		}
-		return nil, fmt.Errorf("AWS IAM SimulatePrincipalPolicy returned status %d: %s (code: %s)", resp.StatusCode, msg, code)
-	}
-
-	var parsedResp struct {
-		XMLName xml.Name `xml:"SimulatePrincipalPolicyResponse"`
-		Result  struct {
-			EvaluationResults []struct {
-				EvalActionName    string   `xml:"EvalActionName"`
-				EvalDecision      string   `xml:"EvalDecision"`
-				EvalResourceName  string   `xml:"EvalResourceName"`
-				MatchedStatements []struct {
-					SourcePolicyID string `xml:"SourcePolicyId"`
-				} `xml:"MatchedStatements>member"`
-			} `xml:"EvaluationResults>member"`
-		} `xml:"SimulatePrincipalPolicyResult"`
-	}
-	if err := xml.Unmarshal(respBytes, &parsedResp); err != nil {
-		return nil, fmt.Errorf("parse AWS IAM response XML: %w", err)
-	}
-
-	evals := make([]AWSEvalResult, 0, len(parsedResp.Result.EvaluationResults))
-	for _, member := range parsedResp.Result.EvaluationResults {
+	evals := make([]AWSEvalResult, 0, len(out.EvaluationResults))
+	for _, member := range out.EvaluationResults {
 		var matched []string
 		for _, stmt := range member.MatchedStatements {
-			if stmt.SourcePolicyID != "" {
-				matched = append(matched, stmt.SourcePolicyID)
+			if stmt.SourcePolicyId != nil && *stmt.SourcePolicyId != "" {
+				matched = append(matched, *stmt.SourcePolicyId)
 			}
 		}
 		evals = append(evals, AWSEvalResult{
-			ActionName:        member.EvalActionName,
-			Decision:          member.EvalDecision,
-			ResourceArn:       member.EvalResourceName,
+			ActionName:        aws.ToString(member.EvalActionName),
+			Decision:          string(member.EvalDecision),
+			ResourceArn:       aws.ToString(member.EvalResourceName),
 			MatchedStatements: matched,
 		})
 	}
@@ -728,14 +717,47 @@ func ExecuteAWSSimulatePrincipalPolicy(ctx context.Context, recorder db.Capabili
 	}
 	simRes, err := runner(ctx, req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("aws simulate policy dry-run: %w", err)
+		duration := time.Since(start)
+		failureReason := fmt.Sprintf("AWS SimulatePrincipalPolicy provider call failed: %v", err)
+		capRow := db.CapabilityCheck{
+			Technique:     TechniqueAWSSimulatePrincipalPolicy,
+			CheckID:       checkID,
+			ReadOnly:      true,
+			Status:        db.CapabilityCheckUnsupported,
+			Duration:      duration,
+			FailureReason: failureReason,
+			EvidenceRef:   "cloud:aws:simulate_policy:unsupported",
+		}
+		var persisted *db.CapabilityCheck = &capRow
+		if recorder != nil {
+			var recErr error
+			persisted, recErr = recorder.CreateCapabilityCheck(capRow)
+			if recErr != nil {
+				return nil, nil, fmt.Errorf("record unsupported capability check: %w", recErr)
+			}
+		}
+		res := &AWSSimulatePolicyResult{
+			CheckID:      checkID,
+			Status:       db.CapabilityCheckUnsupported,
+			Duration:     duration,
+			EvidenceRef:  capRow.EvidenceRef,
+			ReadOnly:     true,
+			StateChanged: false,
+			Reason:       failureReason,
+		}
+		return res, persisted, nil
 	}
 	duration := time.Since(start)
 	simRes.Duration = duration
 	simRes.ReadOnly = true
 	simRes.StateChanged = false
 	if simRes.Status == "" {
-		simRes.Status = db.CapabilityCheckTested
+		simRes.Status = db.CapabilityCheckUnsupported
+		if simRes.Reason == "" {
+			simRes.Reason = "custom runner returned empty status; defaulted to unsupported"
+		}
+	} else if simRes.Status == db.CapabilityCheckUnsupported && simRes.Reason == "" {
+		simRes.Reason = "policy simulation unsupported by provider"
 	}
 	if simRes.EvidenceRef == "" {
 		if simRes.Status == db.CapabilityCheckUnsupported {
@@ -822,14 +844,47 @@ func ExecuteAzureARMWhatIf(ctx context.Context, recorder db.CapabilityCheckRecor
 	}
 	whatIfRes, err := runner(ctx, req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("azure arm what-if dry-run: %w", err)
+		duration := time.Since(start)
+		failureReason := fmt.Sprintf("Azure ARM What-If provider call failed: %v", err)
+		capRow := db.CapabilityCheck{
+			Technique:     TechniqueAzureARMWhatIf,
+			CheckID:       checkID,
+			ReadOnly:      true,
+			Status:        db.CapabilityCheckUnsupported,
+			Duration:      duration,
+			FailureReason: failureReason,
+			EvidenceRef:   "cloud:azure:what-if:unsupported",
+		}
+		var persisted *db.CapabilityCheck = &capRow
+		if recorder != nil {
+			var recErr error
+			persisted, recErr = recorder.CreateCapabilityCheck(capRow)
+			if recErr != nil {
+				return nil, nil, fmt.Errorf("record unsupported capability check: %w", recErr)
+			}
+		}
+		res := &AzureARMWhatIfResult{
+			CheckID:      checkID,
+			Status:       db.CapabilityCheckUnsupported,
+			Duration:     duration,
+			EvidenceRef:  capRow.EvidenceRef,
+			ReadOnly:     true,
+			StateChanged: false,
+			Reason:       failureReason,
+		}
+		return res, persisted, nil
 	}
 	duration := time.Since(start)
 	whatIfRes.Duration = duration
 	whatIfRes.ReadOnly = true
 	whatIfRes.StateChanged = false
 	if whatIfRes.Status == "" {
-		whatIfRes.Status = db.CapabilityCheckTested
+		whatIfRes.Status = db.CapabilityCheckUnsupported
+		if whatIfRes.Reason == "" {
+			whatIfRes.Reason = "custom runner returned empty status; defaulted to unsupported"
+		}
+	} else if whatIfRes.Status == db.CapabilityCheckUnsupported && whatIfRes.Reason == "" {
+		whatIfRes.Reason = "ARM what-if simulation unsupported by provider"
 	}
 	if whatIfRes.EvidenceRef == "" {
 		if whatIfRes.Status == db.CapabilityCheckUnsupported {
