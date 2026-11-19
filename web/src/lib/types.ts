@@ -61,6 +61,7 @@ export interface TaskTemplate {
 }
 
 export interface DeleteTaskOptions {
+  archive_confirmed: boolean;
   delete_assets: boolean;
   delete_traffic: boolean;
   delete_files: boolean;
@@ -1046,6 +1047,8 @@ export interface NotificationFilter {
   vulnclass_include?: string[]; // 空=全收；非空则要求漏洞类型命中任一关键词（大小写不敏感子串）
   vulnclass_exclude?: string[]; // 命中任一关键词即排除（排除优先于包含）
   on_status_change?: boolean; // 是否也接收漏洞处置状态变更事件
+  /** Receive system degradation and recovery alerts separately from findings. */
+  on_operational_alerts?: boolean;
 }
 
 // NotificationChannel 是一个渠道实例。config 的字段随 kind 而异，
