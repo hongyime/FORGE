@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"forge/agent"
 	"forge/db"
 )
 
@@ -43,9 +44,9 @@ func (s *Server) campaignEnabled() bool {
 	return campaignEnabled(s.m.pg)
 }
 
-// killCampaign flips the durable switch off and records the campaign_kill
-// activity row. Running tasks keep running; only new admission stops.
-func (s *Server) killCampaign(reason string) error {
+// stopCampaignAdmissions flips the durable switch off and records the
+// campaign_kill activity row. Running tasks keep running.
+func (s *Server) stopCampaignAdmissions(reason string) error {
 	if s == nil || s.m == nil || s.m.pg == nil {
 		return fmt.Errorf("campaign: no database")
 	}
@@ -54,6 +55,41 @@ func (s *Server) killCampaign(reason string) error {
 	}
 	s.recordCampaignKill(reason)
 	return nil
+}
+
+type campaignStopResult struct {
+	ID     string `json:"id"`
+	OK     bool   `json:"ok"`
+	Status string `json:"status,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+// emergencyStopCampaign stops new campaign admissions and pauses every live
+// task. A pause retains each task's checkpoint for an explicit later resume.
+func (s *Server) emergencyStopCampaign(reason string) ([]campaignStopResult, error) {
+	if err := s.stopCampaignAdmissions(reason); err != nil {
+		return nil, err
+	}
+	results := make([]campaignStopResult, 0)
+	for _, task := range s.m.List() {
+		if task == nil {
+			continue
+		}
+		lifecycle := task.lifecycleSnapshot()
+		if isTerminalStatus(lifecycle.Status) {
+			continue
+		}
+		result := campaignStopResult{ID: task.ID}
+		if lifecycle.Paused {
+			result.OK, result.Status = true, "paused"
+		} else if _, err := s.applyTaskControlWithCause(task, "pause", agent.Causef("emergency_stop", "emergency stop", "campaign emergency stop")); err != nil {
+			result.Error = err.Error()
+		} else {
+			result.OK, result.Status = true, "paused"
+		}
+		results = append(results, result)
+	}
+	return results, nil
 }
 
 func (s *Server) recordCampaignKill(reason string) {
@@ -79,7 +115,7 @@ func (s *Server) recordCampaignKill(reason string) {
 	})
 	s.engine.emitActivity(task, db.Activity{
 		Worker: "system", Kind: campaignKillKind,
-		Summary:  "Campaign kill switch engaged: " + reason,
+		Summary:  "Campaign admissions stopped: " + reason,
 		Metadata: meta,
 	})
 }

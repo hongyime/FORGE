@@ -26,10 +26,13 @@ function TaskDetail() {
   React.useEffect(load, [load]);
 
   async function emergencyStop() {
-    if (!task) return;
+    if (!window.confirm("Emergency stop will halt new campaign admissions and pause every active task. Continue?"))
+      return;
     setStopping(true);
     try {
-      await api.controlTask(task.id, "pause");
+      const { items } = await api.emergencyStopCampaign();
+      const failed = items.filter((item) => !item.ok);
+      if (failed.length) setError(`Emergency stop could not pause ${failed.length} task(s)`);
       load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to stop task");
@@ -66,13 +69,8 @@ function TaskDetail() {
                 <dd>{task.goal}</dd>
               </div>
             </dl>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={stopping || ["done", "failed", "timeout", "paused"].includes(task.status)}
-              onClick={() => void emergencyStop()}
-            >
-              {stopping ? "Stopping…" : "Emergency stop"}
+            <Button variant="destructive" size="sm" disabled={stopping} onClick={() => void emergencyStop()}>
+              {stopping ? "Stopping…" : "Emergency stop all active tasks"}
             </Button>
           </CardContent>
         </Card>

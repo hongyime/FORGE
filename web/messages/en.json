@@ -2635,8 +2635,18 @@
       "label": "Automatic target intake"
     },
     "campaign": {
-      "label": "Campaign kill switch",
-      "hint": "When on (default), campaign loops admit new targets and tasks. Turn it off to stop new admission immediately; running tasks finish first."
+      "label": "Stop new admissions",
+      "hint": "When on (default), campaign loops admit new targets and tasks. Turn it off to stop new admission immediately; running tasks finish first. Use Emergency stop to pause active tasks too."
+    },
+    "credentialDiscovery": {
+      "title": "Credential Discovery",
+      "desc": "Runtime status for local CLI, environment, and browser credential discovery. This dashboard can only stop discovery; use the authenticated API to activate a gate.",
+      "discoveryOn": "Local credential discovery · On",
+      "discoveryOff": "Local credential discovery · Off",
+      "browserOn": "Browser password-store access · On",
+      "browserOff": "Browser password-store access · Off",
+      "stopDiscovery": "Emergency stop",
+      "stopBrowser": "Block browser stores"
     },
     "constraints": {
       "title": "Behavior Constraint Injection",
