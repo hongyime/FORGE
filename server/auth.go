@@ -9,8 +9,10 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,8 +29,14 @@ const (
 	jwtTTL         = 7 * 24 * time.Hour
 	keyChars       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	// trustDockerGatewayEnv permits a Docker-published loopback dashboard to
-	// perform its setup-status check through the private bridge gateway.
+	// perform its setup-status check through the Docker bridge gateway.
 	trustDockerGatewayEnv = "FORGE_TRUST_DOCKER_GATEWAY"
+	// dockerGatewayEnv overrides the gateway detected from the container's
+	// default route when Docker uses a non-standard network.
+	dockerGatewayEnv = "FORGE_DOCKER_GATEWAY"
+	// trustedProxyCIDRsEnv lists reverse-proxy TCP peers allowed to supply a
+	// client address through X-Forwarded-For.
+	trustedProxyCIDRsEnv = "FORGE_TRUSTED_PROXY_CIDRS"
 	// insecureHTTPEnv is an explicit development-only opt-in for a plaintext
 	// listener reachable beyond this host.
 	insecureHTTPEnv = "FORGE_ALLOW_INSECURE_HTTP"
@@ -366,17 +374,74 @@ func (l *authLimiter) reset(key string) {
 	l.mu.Unlock()
 }
 
-// clientKey identifies the client for throttling and audit logs. The throttle key
-// is the TCP peer only — X-Forwarded-For is client-controlled and would let an
-// attacker dodge the limiter (or lock out others) by forging it. The forwarded
-// value is still surfaced in the log line so an operator behind a reverse proxy
-// can see the real origin.
+// clientKey identifies the client for throttling and audit logs. Forwarded
+// addresses are accepted only from an explicitly trusted reverse-proxy peer.
 func clientKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
+	peer, ok := requestPeerIP(r)
+	if !ok {
 		return r.RemoteAddr
 	}
-	return host
+	if !isTrustedProxy(peer) {
+		return peer.String()
+	}
+	if client, ok := forwardedClientIP(r); ok {
+		return client.String()
+	}
+	return peer.String()
+}
+
+func requestPeerIP(r *http.Request) (netip.Addr, bool) {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	return ip.Unmap(), true
+}
+
+func trustedProxyCIDRs() []netip.Prefix {
+	var prefixes []netip.Prefix
+	for _, entry := range strings.Split(os.Getenv(trustedProxyCIDRsEnv), ",") {
+		entry = strings.TrimSpace(entry)
+		if ip, err := netip.ParseAddr(entry); err == nil {
+			prefixes = append(prefixes, netip.PrefixFrom(ip.Unmap(), ip.BitLen()))
+		} else if prefix, err := netip.ParsePrefix(entry); err == nil {
+			prefixes = append(prefixes, prefix.Masked())
+		}
+	}
+	return prefixes
+}
+
+func isTrustedProxy(peer netip.Addr) bool {
+	for _, prefix := range trustedProxyCIDRs() {
+		if prefix.Contains(peer) {
+			return true
+		}
+	}
+	return false
+}
+
+// forwardedClientIP uses the rightmost untrusted address, so a proxy that
+// appends the TCP peer is not fooled by a client-supplied X-Forwarded-For prefix.
+func forwardedClientIP(r *http.Request) (netip.Addr, bool) {
+	parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	if len(parts) == 0 || strings.TrimSpace(parts[0]) == "" {
+		return netip.Addr{}, false
+	}
+	for i := len(parts) - 1; i >= 0; i-- {
+		ip, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
+		if err != nil {
+			return netip.Addr{}, false
+		}
+		ip = ip.Unmap()
+		if !isTrustedProxy(ip) {
+			return ip, true
+		}
+	}
+	return netip.Addr{}, false
 }
 
 func clientLogID(r *http.Request) string {
@@ -411,6 +476,37 @@ func ValidatePlaintextHTTPBind(addr string) error {
 	return fmt.Errorf("refusing non-loopback plaintext HTTP bind %q; terminate TLS at a reverse proxy or set %s=1 for development only", addr, insecureHTTPEnv)
 }
 
+var dockerGatewayIP = detectDockerGatewayIP
+
+func detectDockerGatewayIP() netip.Addr {
+	data, err := os.ReadFile("/proc/net/route")
+	if err != nil {
+		return netip.Addr{}
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || fields[1] != "00000000" {
+			continue
+		}
+		gateway, err := strconv.ParseUint(fields[2], 16, 32)
+		if err == nil && gateway != 0 {
+			return netip.AddrFrom4([4]byte{byte(gateway), byte(gateway >> 8), byte(gateway >> 16), byte(gateway >> 24)})
+		}
+	}
+	return netip.Addr{}
+}
+
+func configuredDockerGateway() netip.Addr {
+	if raw := strings.TrimSpace(os.Getenv(dockerGatewayEnv)); raw != "" {
+		ip, err := netip.ParseAddr(raw)
+		if err != nil {
+			return netip.Addr{}
+		}
+		return ip.Unmap()
+	}
+	return dockerGatewayIP().Unmap()
+}
+
 func authStatusCallerIsLocal(addr string) bool {
 	if isLoopbackAddr(addr) {
 		return true
@@ -418,12 +514,8 @@ func authStatusCallerIsLocal(addr string) bool {
 	if os.Getenv(trustDockerGatewayEnv) != "1" {
 		return false
 	}
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		host = addr
-	}
-	ip := net.ParseIP(strings.Trim(host, "[]"))
-	return ip != nil && ip.IsPrivate()
+	ip, ok := requestPeerIP(&http.Request{RemoteAddr: addr})
+	return ok && configuredDockerGateway().IsValid() && ip == configuredDockerGateway()
 }
 
 // WarnIfExposed logs a warning when the admin password is still unset and the
@@ -439,31 +531,9 @@ func (s *Server) WarnIfExposed(addr string) {
 	log.Printf("[auth] warning: admin password is not set but the server is bound to %q, so other hosts can reach it; the first init request claims the admin account - do not expose this port until setup is complete (default 127.0.0.1:8787)", addr)
 }
 
-// sseTokenPaths are the fixed EventSource routes whose clients cannot set an
-// Authorization header, so they may authenticate with ?token= instead.
-var sseTokenPaths = map[string]struct{}{
-	"/api/logs/stream":                 {},
-	"/api/exploration/activity/stream": {},
-}
-
-// isSSETokenPath reports whether p is an SSE route allowed to read the JWT from
-// the query string: the two fixed paths plus /api/side-questions/{requestID}/events.
-// Any other route must use the header or cookie.
-func isSSETokenPath(p string) bool {
-	if _, ok := sseTokenPaths[p]; ok {
-		return true
-	}
-	const prefix, suffix = "/api/side-questions/", "/events"
-	rest, ok := strings.CutPrefix(p, prefix)
-	if !ok {
-		return false
-	}
-	id, ok := strings.CutSuffix(rest, suffix)
-	return ok && id != "" && !strings.Contains(id, "/")
-}
-
-// extractToken reads the JWT from Authorization: Bearer header, forge_token
-// cookie, or — only on SSE routes — the ?token= query param.
+// extractToken reads the JWT from Authorization: Bearer header or the
+// forge_token cookie. EventSource sends the HttpOnly cookie with credentials;
+// accepting a bearer token in a URL would expose it to history and proxy logs.
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
@@ -472,9 +542,6 @@ func extractToken(r *http.Request) string {
 		if c, err := r.Cookie("forge_token"); err == nil && c.Value != "" {
 			return c.Value
 		}
-	}
-	if isSSETokenPath(r.URL.Path) {
-		return r.URL.Query().Get("token")
 	}
 	return ""
 }

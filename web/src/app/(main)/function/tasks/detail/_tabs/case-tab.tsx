@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { http } from "@/lib/api";
+import { http, sseUrl } from "@/lib/api";
 
 type CaseEvent = {
   id: number;
@@ -28,10 +28,17 @@ type CaseWorkspace = {
   notes: string;
   notes_updated_at?: string;
   timeline: CaseEvent[];
+  has_more: boolean;
   pivots: CasePivot[];
   iocs: { domains: string[]; ips: string[]; hashes: string[] };
   evidence: { files: CaseEvidenceFile[]; total_bytes: number; activity_count: number };
 };
+
+function mergeTimeline(current: CaseEvent[], incoming: CaseEvent[]): CaseEvent[] {
+  const byID = new Map(current.map((item) => [item.id, item]));
+  for (const item of incoming) byID.set(item.id, item);
+  return [...byID.values()].sort((a, b) => b.id - a.id);
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -98,15 +105,20 @@ export function CaseTab({ taskId }: { taskId: string }) {
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async (before?: number, updateNotes = false) => {
     try {
+      const casePath = `/tasks/${encodeURIComponent(taskId)}/case${before ? `?before=${before}` : ""}`;
       const [d, g] = await Promise.all([
-        http<CaseWorkspace>(`/tasks/${encodeURIComponent(taskId)}/case`),
+        http<CaseWorkspace>(casePath),
         http<IOCGraph>(`/tasks/${encodeURIComponent(taskId)}/ioc-graph`),
       ]);
-      setData(d);
+      setData((current) => {
+        if (!current || current.task_id !== d.task_id) return d;
+        const timeline = mergeTimeline(current.timeline, d.timeline);
+        return before ? { ...d, timeline } : { ...d, timeline, has_more: current.has_more };
+      });
       setGraph(g);
-      setNotes(d.notes ?? "");
+      if (updateNotes) setNotes(d.notes ?? "");
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed to load case");
@@ -114,8 +126,18 @@ export function CaseTab({ taskId }: { taskId: string }) {
   }, [taskId]);
 
   React.useEffect(() => {
-    void load();
+    void load(undefined, true);
   }, [load]);
+
+  React.useEffect(() => {
+    if (!data || typeof EventSource === "undefined") return;
+    const since = data.timeline[0]?.id ?? 0;
+    const source = new EventSource(sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${since}`), {
+      withCredentials: true,
+    });
+    source.onmessage = () => void load();
+    return () => source.close();
+  }, [data !== null, load, taskId]);
 
   const save = async () => {
     setSaving(true);
@@ -340,7 +362,7 @@ export function CaseTab({ taskId }: { taskId: string }) {
               </tr>
             </thead>
             <tbody>
-              {data.timeline.slice(0, 200).map((e) => (
+              {data.timeline.map((e) => (
                 <tr key={e.id} id={`activity-${e.id}`} className="scroll-mt-24 border-border/40 border-t">
                   <td className="py-1 font-mono">{e.time}</td>
                   <td>{e.worker}</td>
@@ -358,6 +380,11 @@ export function CaseTab({ taskId }: { taskId: string }) {
             </tbody>
           </table>
         </div>
+        {data.has_more && data.timeline.length > 0 && (
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => void load(data.timeline.at(-1)?.id)}>
+            Load older activity
+          </Button>
+        )}
       </Section>
     </div>
   );
