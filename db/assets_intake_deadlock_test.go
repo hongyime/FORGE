@@ -11,7 +11,7 @@ func TestIntakeAssetUpsertAvoidsTaskDeleteDeadlock(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
-	defer d.Close()
+	t.Cleanup(func() { _ = d.Close() })
 
 	task, err := d.CreateTask("intake deadlock fixture", "fixture", nil, 0, 0)
 	if err != nil {
@@ -23,16 +23,30 @@ func TestIntakeAssetUpsertAvoidsTaskDeleteDeadlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = d.Exec(`DROP TRIGGER IF EXISTS trg_intake_deadlock_pause ON assets`)
-		_, _ = d.Exec(`DROP FUNCTION IF EXISTS intake_deadlock_pause()`)
-		_ = d.DeleteTask(task.ID)
-		_, _ = d.Exec(`DELETE FROM assets WHERE id=$1`, assetID)
+		if _, err := d.Exec(`DROP TRIGGER IF EXISTS trg_intake_deadlock_pause ON assets`); err != nil {
+			t.Error(err)
+		}
+		if _, err := d.Exec(`DROP FUNCTION IF EXISTS intake_deadlock_pause()`); err != nil {
+			t.Error(err)
+		}
+		if err := d.DeleteTask(task.ID); err != nil {
+			t.Error(err)
+		}
+		if _, err := d.Exec(`DELETE FROM assets WHERE id=$1`, assetID); err != nil {
+			t.Error(err)
+		}
 	})
 	if _, err := d.Exec(`DELETE FROM task_asset_links WHERE task_id=$1 AND asset_id=$2`, task.ID, assetID); err != nil {
 		t.Fatal(err)
 	}
 
 	const pauseLock = int64(737382736)
+	if _, err := d.Exec(`DROP TRIGGER IF EXISTS trg_intake_deadlock_pause ON assets`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`DROP FUNCTION IF EXISTS intake_deadlock_pause()`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := d.Exec(fmt.Sprintf(`
 CREATE FUNCTION intake_deadlock_pause() RETURNS trigger AS $$
 BEGIN
