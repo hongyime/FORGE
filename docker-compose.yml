@@ -65,6 +65,22 @@ services:
       # 서버 쪽 기본 출력 언어(ko·en·zh·es). 비우면 한국어입니다. 에이전트 출력·오류 메시지는 설정 화면의
       # "표시 언어"가 우선하고, 서버 콘솔 로그는 이 값만 따릅니다.
       FORGE_LANG: ${FORGE_LANG:-}
+    # The container listener must use :8787 for Docker forwarding. Grant its
+    # plaintext override only when this same Compose publication is loopback-only.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        case "$${FORGE_BIND}" in
+          127.0.0.1|localhost|[[]::1[]])
+            if [ -z "$${FORGE_ALLOW_INSECURE_HTTP}" ]; then
+              export FORGE_ALLOW_INSECURE_HTTP=1
+            fi
+            ;;
+        esac
+        exec /app/start.sh "$$@"
+      - --
+    command: ["-addr", ":8787", "-proxy", ":8788"]
     ports:
       # The default publishes only on host loopback. Public plaintext binds are
       # refused unless FORGE_ALLOW_INSECURE_HTTP=1 is explicitly set for development.
