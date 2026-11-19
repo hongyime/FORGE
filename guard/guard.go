@@ -33,10 +33,26 @@ type AuditEntry struct {
 type Guard struct {
 	mu          sync.Mutex
 	audit       []AuditEntry
+	auditSink   func(AuditEntry)
 	attrib      map[string]int // failure attribution counts (Observer / G5)
 	reg         *hook.Registry
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
 	autoApprove bool                   // autonomous mode: turn an "ask" into an audited allow
+}
+
+// SetAuditSink persists audit entries outside the process. The sink runs after
+// the in-memory append so a storage failure can never prevent the guard decision.
+func (g *Guard) SetAuditSink(sink func(AuditEntry)) {
+	g.mu.Lock()
+	g.auditSink = sink
+	g.mu.Unlock()
+}
+
+// RestoreAudit replaces the volatile startup view with retained records.
+func (g *Guard) RestoreAudit(entries []AuditEntry) {
+	g.mu.Lock()
+	g.audit = append([]AuditEntry(nil), entries...)
+	g.mu.Unlock()
 }
 
 // New creates a Guard without user-configured intercept rules (used for pentest
@@ -203,10 +219,15 @@ func (g *Guard) block(tool, reason, cmd string) hook.Result {
 
 func (g *Guard) record(tool, action, reason, cmd string) {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.audit = append(g.audit, AuditEntry{TS: time.Now().Unix(), Tool: tool, Action: action, Reason: reason, Command: cmd})
+	entry := AuditEntry{TS: time.Now().Unix(), Tool: tool, Action: action, Reason: reason, Command: cmd}
+	g.audit = append(g.audit, entry)
 	if len(g.audit) > 2000 {
 		g.audit = g.audit[len(g.audit)-2000:]
+	}
+	sink := g.auditSink
+	g.mu.Unlock()
+	if sink != nil {
+		sink(entry)
 	}
 }
 

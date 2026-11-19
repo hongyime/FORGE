@@ -1406,6 +1406,19 @@ CREATE TABLE IF NOT EXISTS server_logs (
 );
 CREATE INDEX IF NOT EXISTS idx_server_logs_id ON server_logs(id DESC);
 
+-- Guard records survive process restarts and retain a task tombstone after task
+-- deletion. task_id intentionally has no FK for that reason.
+CREATE TABLE IF NOT EXISTS guard_audit_records (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    tool       TEXT NOT NULL,
+    action     TEXT NOT NULL,
+    reason     TEXT NOT NULL DEFAULT '',
+    command    TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_guard_audit_task_id ON guard_audit_records(task_id, id);
+
 -- Independent /btw history and the latest provider-ready main checkpoint.
 CREATE TABLE IF NOT EXISTS side_question_sessions (
     session_key TEXT PRIMARY KEY,
@@ -1550,6 +1563,7 @@ CREATE TABLE IF NOT EXISTS notification_channels (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE notification_channels ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 DROP TRIGGER IF EXISTS trg_notification_channels_upd ON notification_channels;
 CREATE TRIGGER trg_notification_channels_upd BEFORE UPDATE ON notification_channels
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

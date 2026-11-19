@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"forge/db"
@@ -47,8 +48,11 @@ type logSinkT struct {
 	subs     map[chan LogLine]struct{}
 	out      io.Writer // passthrough (stderr)
 
-	dbOnce sync.Once
-	dbCh   chan dbWriteReq // buffered async channel; nil until SetDB is called
+	dbOnce      sync.Once
+	dbCh        chan dbWriteReq // buffered async channel; nil until SetDB is called
+	dbPersisted atomic.Int64
+	dbLost      atomic.Int64
+	dbRetries   atomic.Int64
 }
 
 var logSink = &logSinkT{cap: 3000, subs: map[chan LogLine]struct{}{}, out: os.Stderr}
@@ -104,11 +108,24 @@ func (s *logSinkT) SetDB(ctx context.Context, pg logStore) {
 					if !ok {
 						return
 					}
-					id, err := pg.InsertLog(req.ll.Level, req.ll.Tag, req.ll.Text)
+					var id int64
+					var err error
+					for attempt := 0; attempt < 3; attempt++ {
+						id, err = pg.InsertLog(req.ll.Level, req.ll.Tag, req.ll.Text)
+						if err == nil {
+							break
+						}
+						if attempt < 2 {
+							s.dbRetries.Add(1)
+							time.Sleep(10 * time.Millisecond)
+						}
+					}
 					if err != nil {
+						s.dbLost.Add(1)
 						_, _ = os.Stderr.Write([]byte("[logsink] db write: " + err.Error() + "\n"))
 						continue
 					}
+					s.dbPersisted.Add(1)
 					// Stamp DBID back into the ring entry so history pagination works.
 					s.mu.Lock()
 					if n := len(s.ring); n > 0 && s.ring[n-1].Seq == req.seq {
@@ -164,6 +181,7 @@ func (s *logSinkT) add(l LogLine) {
 		select {
 		case ch <- dbWriteReq{seq: l.Seq, ll: l}:
 		default:
+			s.dbLost.Add(1)
 		}
 	}
 
@@ -173,6 +191,10 @@ func (s *logSinkT) add(l LogLine) {
 		default:
 		}
 	}
+}
+
+func (s *logSinkT) persistenceStats() map[string]int64 {
+	return map[string]int64{"persisted": s.dbPersisted.Load(), "lost": s.dbLost.Load(), "retries": s.dbRetries.Load()}
 }
 
 // reindex rebuilds the seq->slot map from the current ring; caller holds s.mu.

@@ -342,6 +342,18 @@ func (d *DB) FailDeliveries(ctx context.Context, ids []int64, errMsg string) err
 // 立即到期。清计数是刻意的——人工点「重发」意味着前几次失败的原因已被处理，
 // 再拿旧计数限制它没有道理。
 func (d *DB) RetryNotificationDelivery(ctx context.Context, id int64) error {
+	var enabled bool
+	err := d.QueryRowContext(ctx, `SELECT c.enabled FROM notification_deliveries d
+JOIN notification_channels c ON c.id=d.channel_id WHERE d.id=$1 AND c.deleted_at IS NULL`, id).Scan(&enabled)
+	if err == sql.ErrNoRows {
+		return ErrNotificationChannelNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return ErrNotificationChannelDisabled
+	}
 	res, err := d.ExecContext(ctx, `UPDATE notification_deliveries
 SET state=$2, attempts=0, next_attempt_at=now(), last_error=''
 WHERE id=$1 AND state IN ($3,$4)`, id, NotifyStatePending, NotifyStateFailed, NotifyStateSkipped)

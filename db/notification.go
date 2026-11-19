@@ -26,6 +26,7 @@ import (
 
 // ErrNotificationChannelNotFound 渠道不存在。
 var ErrNotificationChannelNotFound = errors.New("通知渠道不存在")
+var ErrNotificationChannelDisabled = errors.New("channel disabled — enable it first")
 
 // 投递状态。
 const (
@@ -93,7 +94,7 @@ func scanNotificationChannel(sc interface{ Scan(...any) error }) (*NotificationC
 // 排序放在 SQL 里是为了让 UI 与 dispatcher 看到同一个稳定顺序。
 func (d *DB) ListNotificationChannels(ctx context.Context) ([]*NotificationChannel, error) {
 	rows, err := d.QueryContext(ctx, `SELECT `+notificationChannelCols+` FROM notification_channels
-ORDER BY enabled DESC, id`)
+WHERE deleted_at IS NULL ORDER BY enabled DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +112,7 @@ ORDER BY enabled DESC, id`)
 
 // NotificationChannelByID 取单个渠道。
 func (d *DB) NotificationChannelByID(ctx context.Context, id int64) (*NotificationChannel, error) {
-	row := d.QueryRowContext(ctx, `SELECT `+notificationChannelCols+` FROM notification_channels WHERE id=$1`, id)
+	row := d.QueryRowContext(ctx, `SELECT `+notificationChannelCols+` FROM notification_channels WHERE id=$1 AND deleted_at IS NULL`, id)
 	c, err := scanNotificationChannel(row)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotificationChannelNotFound
@@ -174,7 +175,7 @@ WHERE id=$1`,
 // 会突然收到一批「停用期间积压」的旧漏洞，时效已失且容易误判为新增。
 func (d *DB) SetNotificationChannelEnabled(ctx context.Context, id int64, enabled bool) error {
 	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE notification_channels SET enabled=$2 WHERE id=$1`, id, enabled)
+		res, err := tx.ExecContext(ctx, `UPDATE notification_channels SET enabled=$2 WHERE id=$1 AND deleted_at IS NULL`, id, enabled)
 		if err != nil {
 			return err
 		}
@@ -192,10 +193,10 @@ WHERE channel_id=$1 AND state IN ($4,$5)`,
 	})
 }
 
-// DeleteNotificationChannel 删除渠道。其投递历史随外键级联删除
-// （渠道配置都没了，历史无从解读）。
+// DeleteNotificationChannel tombstones a channel so delivery history stays
+// auditable until retention expires.
 func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
-	res, err := d.ExecContext(ctx, `DELETE FROM notification_channels WHERE id=$1`, id)
+	res, err := d.ExecContext(ctx, `UPDATE notification_channels SET enabled=false, deleted_at=now() WHERE id=$1 AND deleted_at IS NULL`, id)
 	if err != nil {
 		return err
 	}
@@ -203,6 +204,19 @@ func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
 		return ErrNotificationChannelNotFound
 	}
 	return nil
+}
+
+// DiscardPendingNotificationWork prevents a global outage switch from replaying
+// old alerts once notifications are enabled again.
+func (d *DB) DiscardPendingNotificationWork(ctx context.Context) error {
+	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE notification_events SET fanned_out=true WHERE NOT fanned_out`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE notification_deliveries SET state=$1, last_error=$2
+WHERE state IN ($3,$4)`, NotifyStateSkipped, "notifications globally disabled", NotifyStatePending, NotifyStateSending)
+		return err
+	})
 }
 
 // RecordNotificationEventTx 在调用方的事务里**尽力**写入一条推送事件。
@@ -363,7 +377,7 @@ WHERE NOT fanned_out ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $1`, limit)
 // 不做分页也不加缓存——缓存会引入「改了配置何时生效」这个额外的时序问题。
 func listEnabledNotificationChannelsTx(ctx context.Context, tx *sql.Tx) ([]*NotificationChannel, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, name, kind, config, mode, filter, rate_per_min
-FROM notification_channels WHERE enabled ORDER BY id`)
+FROM notification_channels WHERE enabled AND deleted_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}

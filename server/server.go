@@ -1395,7 +1395,12 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.observeOperationalAlert(r.Context(), "health", "database", "database health probe succeeded", false)
-	writeJSON(w, 200, map[string]any{"ok": true, "service": "forge", "version": BuildVersion})
+	logs := logSink.persistenceStats()
+	if logs["lost"] > 0 {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "service": "forge", "version": BuildVersion, "logs": logs})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "service": "forge", "version": BuildVersion, "logs": logs})
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
@@ -3999,6 +4004,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	// 推送全局项:投递引擎每轮重新读取,所以即时生效、无需重启。
 	if req.NotifyEnabled != nil {
+		if !*req.NotifyEnabled {
+			if err := s.m.pg.DiscardPendingNotificationWork(r.Context()); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			}
+		}
 		if err := s.m.pg.SetBool(settingNotifyEnabled, *req.NotifyEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return

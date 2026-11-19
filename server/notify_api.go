@@ -526,7 +526,11 @@ func (s *Server) notifyRetryDelivery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := pg.RetryNotificationDelivery(r.Context(), id); err != nil {
-		writeErr(w, 400, err.Error())
+		if errors.Is(err, db.ErrNotificationChannelDisabled) {
+			writeErr(w, http.StatusConflict, err.Error())
+		} else {
+			writeErr(w, 400, err.Error())
+		}
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})

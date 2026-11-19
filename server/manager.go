@@ -964,7 +964,25 @@ func unixNanoOrZero(t *time.Time) int64 {
 	return t.UnixNano()
 }
 
-func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
+func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor, pg *pgdb.DB) *Task {
+	g := guard.NewWithInterceptor(ic)
+	if pg != nil {
+		id := pt.ID
+		g.SetAuditSink(func(entry guard.AuditEntry) {
+			if err := pg.InsertGuardAudit(context.Background(), id, pgdb.GuardAuditRecord{TS: entry.TS, Tool: entry.Tool, Action: entry.Action, Reason: entry.Reason, Command: entry.Command}); err != nil {
+				log.Printf("[guard] audit persistence failed task=%d: %v", id, err)
+			}
+		})
+		if rows, err := pg.GuardAudit(context.Background(), id, 2000); err != nil {
+			log.Printf("[guard] audit restore failed task=%d: %v", id, err)
+		} else {
+			entries := make([]guard.AuditEntry, len(rows))
+			for i, row := range rows {
+				entries[i] = guard.AuditEntry{TS: row.TS, Tool: row.Tool, Action: row.Action, Reason: row.Reason, Command: row.Command}
+			}
+			g.RestoreAudit(entries)
+		}
+	}
 	return &Task{
 		ID: strconv.FormatInt(pt.ID, 10), ExpID: pt.ExplorationID,
 		Name:       pt.Name,
@@ -982,7 +1000,7 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled,
 		FirstRunAt:      unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
-		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
+		Store: store, Guard: g, notify: make(chan struct{}, 1),
 	}
 }
 
@@ -1033,7 +1051,7 @@ func (m *Manager) CreateTaskWithOptions(description, goal string, opts pgdb.Task
 	if err != nil {
 		return nil, err
 	}
-	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg)
 	m.mu.Lock()
 	m.tasks[t.ID] = t
 	m.active = t.ID
@@ -1232,7 +1250,7 @@ func (m *Manager) LoadExisting() []*Task {
 		if _, ok := m.tasks[id]; ok {
 			continue
 		}
-		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg)
 		m.tasks[id] = t
 		loaded = append(loaded, t)
 	}
@@ -1400,7 +1418,7 @@ func (m *Manager) AdoptTask(ctx context.Context, id int64, mode string) error {
 	m.mu.Lock()
 	task, existed := m.tasks[taskID]
 	if !existed {
-		task = taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		task = taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg)
 		m.tasks[taskID] = task
 	}
 	m.mu.Unlock()

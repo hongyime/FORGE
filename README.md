@@ -30,6 +30,8 @@ curl -fsS http://127.0.0.1:8787/api/health
 docker compose logs --tail 100
 ```
 
+FORGE retains guard audit records, backend logs, notification events, delivery history, and deleted-channel tombstones for seven days. Cleanup runs in bounded batches from the existing notification loop; pending and sending deliveries are never purged.
+
 `forge` is allowed 30 seconds to handle `SIGTERM`; its entrypoint forwards the signal to the server before Docker stops the container.
 
 ## Image and toolset
