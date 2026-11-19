@@ -63,6 +63,9 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
 			return "", "", fmt.Errorf("invalid URL")
 		}
+		if strings.ContainsAny(value, ";|&$`()<>\\'\"") {
+			return "", "", fmt.Errorf("invalid URL")
+		}
 		u.Fragment = ""
 		return u.String(), "url", nil
 	}

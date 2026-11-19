@@ -34,6 +34,9 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 		{"not_a_domain", "", "", true},
 		{"exa mple.com", "", "", true},
 		{"http://", "", "", true},
+		{"https://app.example.com/; id", "", "", true},
+		{"https://app.example.com/$(id)", "", "", true},
+		{"https://app.example.com/`id`", "", "", true},
 	}
 	for _, c := range cases {
 		got, kind, err := normalizeIntakeTarget(c.in)

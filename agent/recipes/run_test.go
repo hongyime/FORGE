@@ -3,6 +3,9 @@ package recipes
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +118,25 @@ func TestRunMissingVarFailsBeforeAnyCall(t *testing.T) {
 		t.Fatalf("calls=%v, want none", fake.order)
 	}
 	t.Logf("calls=%d err=%q", len(fake.order), err)
+}
+
+func TestRunShellQuotesURLSubstitution(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "injected")
+	url := "https://target.example/; touch " + marker
+	r := Recipe{ID: "quoted-url", Steps: []Step{
+		{Tool: "bash", Params: map[string]any{"command": "printf '%s' {url}/FUZZ"}, NeedsLLM: boolPtr(false), TimeoutSeconds: 5},
+	}}
+	inv := &shellInvoker{}
+	res, err := Run(context.Background(), inv, r, map[string]any{"url": url})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(res.Steps) != 1 || res.Steps[0].Output != url+"/FUZZ" {
+		t.Fatalf("steps=%+v, want URL preserved as one shell argument", res.Steps)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("shell injection created %q: %v", marker, err)
+	}
 }
 
 func TestRecipeStepMissingBinaryIsError(t *testing.T) {
@@ -243,6 +265,14 @@ func TestRunTargetStepUsesTransportNotInvoker(t *testing.T) {
 type fakeTransport struct {
 	out      string
 	commands []string
+}
+
+type shellInvoker struct{}
+
+func (*shellInvoker) Call(_ context.Context, _ string, params map[string]any) (string, error) {
+	command, _ := params["command"].(string)
+	out, err := exec.Command("bash", "-c", command).CombinedOutput()
+	return string(out), err
 }
 
 func (f *fakeTransport) Run(_ context.Context, command string) (string, error) {

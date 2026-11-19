@@ -190,7 +190,15 @@ func substituteParams(in map[string]any, vars map[string]any) (map[string]any, e
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		v, err := substituteValue(in[k], vars)
+		var (
+			v   any
+			err error
+		)
+		if command, ok := in[k].(string); k == "command" && ok {
+			v, err = substituteCommand(command, vars)
+		} else {
+			v, err = substituteValue(in[k], vars)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -235,6 +243,69 @@ func substituteValue(v any, vars map[string]any) (any, error) {
 	default:
 		return v, nil
 	}
+}
+
+// substituteCommand replaces URL placeholders with shell-safe text. Other
+// placeholders retain the recipe runner's existing literal substitution.
+func substituteCommand(command string, vars map[string]any) (string, error) {
+	spans := placeholderSpans(command)
+	if len(spans) == 0 {
+		return command, nil
+	}
+	var b strings.Builder
+	last := 0
+	for _, idx := range spans {
+		name := command[idx[2]:idx[3]]
+		val, ok := vars[name]
+		if !ok || val == nil {
+			return "", fmt.Errorf("missing var %q", name)
+		}
+		b.WriteString(command[last:idx[0]])
+		value := fmt.Sprint(val)
+		if name == "url" {
+			value = quoteURLForShell(value, command[:idx[0]])
+		}
+		b.WriteString(value)
+		last = idx[1]
+	}
+	b.WriteString(command[last:])
+	return b.String(), nil
+}
+
+func quoteURLForShell(value, prefix string) string {
+	switch commandQuote(prefix) {
+	case '\'':
+		return strings.ReplaceAll(value, "'", `'\''`)
+	case '"':
+		return strings.NewReplacer(`\`, `\\`, `$`, `\$`, "`", "\\`", `"`, `\"`).Replace(value)
+	default:
+		return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+	}
+}
+
+func commandQuote(s string) byte {
+	var quote byte
+	escaped := false
+	for i := 0; i < len(s); i++ {
+		if escaped {
+			escaped = false
+			continue
+		}
+		if s[i] == '\\' && quote != '\'' {
+			escaped = true
+			continue
+		}
+		if quote == 0 {
+			if s[i] == '\'' || s[i] == '"' {
+				quote = s[i]
+			}
+			continue
+		}
+		if s[i] == quote {
+			quote = 0
+		}
+	}
+	return quote
 }
 
 const binaryMissingMarker = "binary_missing: "
