@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func evidenceExportServer(t *testing.T) (s *Server, taskID, fileA, fileB string) {
@@ -44,7 +43,7 @@ func countEvidenceHashes(t *testing.T) map[string]int {
 	return calls
 }
 
-func TestEvidenceManifestReusesHashesUntilFileChanges(t *testing.T) {
+func TestEvidenceManifestRehashesSameSizeRewriteWithRestoredMtime(t *testing.T) {
 	s, taskID, fileA, fileB := evidenceExportServer(t)
 	calls := countEvidenceHashes(t)
 	task, ok := s.m.Task(taskID)
@@ -62,37 +61,44 @@ func TestEvidenceManifestReusesHashesUntilFileChanges(t *testing.T) {
 	if calls[fileA] != 1 || calls[fileB] != 1 {
 		t.Fatalf("first scan hashes = %v, want each file once", calls)
 	}
-	firstHash := first.Files[0].SHA256
-
-	clear(calls)
-	second, _, err := s.scanEvidence(task)
-	if err != nil {
-		t.Fatalf("second scan: %v", err)
+	var firstHash string
+	for _, file := range first.Files {
+		if file.Path == "scans/a.txt" {
+			firstHash = file.SHA256
+		}
 	}
-	if len(calls) != 0 {
-		t.Fatalf("second scan re-hashed %v, want no hashing", calls)
-	}
-	if second.Files[0].SHA256 != firstHash {
-		t.Fatalf("cached hash changed: %q != %q", second.Files[0].SHA256, firstHash)
+	if firstHash == "" {
+		t.Fatal("first manifest missing scans/a.txt")
 	}
 
 	info, err := os.Stat(fileA)
 	if err != nil {
 		t.Fatal(err)
 	}
-	touched := info.ModTime().Add(2 * time.Second)
-	if err := os.Chtimes(fileA, touched, touched); err != nil {
+	if err := os.WriteFile(fileA, []byte("omega"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(fileA, info.ModTime(), info.ModTime()); err != nil {
 		t.Fatal(err)
 	}
 	clear(calls)
-	if _, _, err := s.scanEvidence(task); err != nil {
-		t.Fatalf("third scan: %v", err)
+	second, _, err := s.scanEvidence(task)
+	if err != nil {
+		t.Fatalf("second scan: %v", err)
 	}
-	if len(calls) != 1 || calls[fileA] != 1 {
-		t.Fatalf("after touch hashes = %v, want only %s", calls, fileA)
+	if calls[fileA] != 1 || calls[fileB] != 1 {
+		t.Fatalf("second scan hashes = %v, want each file once", calls)
+	}
+	var secondHash string
+	for _, file := range second.Files {
+		if file.Path == "scans/a.txt" {
+			secondHash = file.SHA256
+		}
+	}
+	if secondHash == firstHash {
+		t.Fatalf("same-size rewrite kept old hash %q", secondHash)
 	}
 
-	// Deleting a file evicts its cache entry and hashes nothing that remains.
 	if err := os.Remove(fileB); err != nil {
 		t.Fatal(err)
 	}
@@ -101,8 +107,8 @@ func TestEvidenceManifestReusesHashesUntilFileChanges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("scan after delete: %v", err)
 	}
-	if len(calls) != 0 {
-		t.Fatalf("scan after delete re-hashed %v, want none", calls)
+	if len(calls) != 1 || calls[fileA] != 1 {
+		t.Fatalf("scan after delete hashes = %v, want only %s", calls, fileA)
 	}
 	if len(afterDelete.Files) != 1 || afterDelete.Files[0].Path != "scans/a.txt" {
 		t.Fatalf("files after delete = %+v, want only scans/a.txt", afterDelete.Files)
@@ -160,6 +166,31 @@ func TestEvidenceExportRefusesOversizedZip(t *testing.T) {
 	s.taskEvidenceExport(rec, req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d body=%s, want 413", rec.Code, rec.Body.String())
+	}
+}
+
+func TestEvidenceZIPRefusesFileChangedAfterManifest(t *testing.T) {
+	s, taskID, fileA, _ := evidenceExportServer(t)
+	task, ok := s.m.Task(taskID)
+	if !ok {
+		t.Fatal("task missing")
+	}
+	man, files, err := s.scanEvidence(task)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	info, err := os.Stat(fileA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fileA, []byte("omega"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(fileA, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeEvidenceZIP(io.Discard, man, []byte("[]"), files); err == nil {
+		t.Fatal("ZIP accepted bytes that differ from the manifest")
 	}
 }
 

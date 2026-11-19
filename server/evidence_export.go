@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"sync"
 	"time"
 )
 
@@ -38,23 +37,12 @@ var maxEvidenceZipBytes int64 = 2 << 30
 // large enough to make the cost observable.
 var evidenceHashFile = fileSHA256
 
-type evidenceCacheEntry struct {
-	size  int64
-	mtime int64
-	sha   string
-}
-
-// evidenceCache is keyed by task root directory; each scan replaces the whole
-// per-task map so deleted files drop out. Maps are replaced, never mutated.
-var (
-	evidenceCacheMu sync.Mutex
-	evidenceCache   = map[string]map[string]evidenceCacheEntry{}
-)
-
 type evidenceZipFile struct {
 	name string
 	root string
 	rel  string
+	size int64
+	sha  string
 }
 
 func (s *Server) taskEvidenceManifest(w http.ResponseWriter, r *http.Request) {
@@ -131,16 +119,16 @@ var evidenceZipAddFile = addZipFile
 
 func writeEvidenceZIP(dst io.Writer, man evidenceManifest, activities []byte, files []evidenceZipFile) error {
 	zw := zip.NewWriter(dst)
+	for _, f := range files {
+		if err := evidenceZipAddFile(zw, f); err != nil {
+			return err
+		}
+	}
 	if err := writeZipBytes(zw, "manifest.json", marshalIndentJSON(man)); err != nil {
 		return err
 	}
 	if err := writeZipBytes(zw, "activity.json", activities); err != nil {
 		return err
-	}
-	for _, f := range files {
-		if err := evidenceZipAddFile(zw, f); err != nil {
-			return err
-		}
 	}
 	return zw.Close()
 }
@@ -151,18 +139,11 @@ func (s *Server) buildEvidenceManifest(t *Task) (evidenceManifest, error) {
 }
 
 // scanEvidence walks the task directory once, returning both the manifest and
-// the files to stream into the ZIP. A file's previous SHA256 is reused when
-// size and mtime are unchanged; only new or changed files are hashed.
-//
-// shortcut: a same-size rewrite that also preserves mtime is not detected;
-// upgrade to content sampling if that becomes a real threat model.
+// the files to stream into the ZIP. Every file is hashed so the manifest never
+// relies on metadata that can be preserved across a rewrite.
 func (s *Server) scanEvidence(t *Task) (evidenceManifest, []evidenceZipFile, error) {
 	man := evidenceManifest{TaskID: t.ID, GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 	root := filepath.Join(s.m.dir, "tasks", t.ID)
-	evidenceCacheMu.Lock()
-	prev := evidenceCache[root]
-	evidenceCacheMu.Unlock()
-	next := make(map[string]evidenceCacheEntry, len(prev))
 	var files []evidenceZipFile
 	err := rootWalk(root, func(rel string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -179,29 +160,15 @@ func (s *Server) scanEvidence(t *Task) (evidenceManifest, []evidenceZipFile, err
 		}
 		name := filepath.ToSlash(rel)
 		path := filepath.Join(root, filepath.FromSlash(name))
-		entry := evidenceCacheEntry{size: info.Size(), mtime: info.ModTime().UnixNano()}
-		if old, ok := prev[name]; ok && old.size == entry.size && old.mtime == entry.mtime {
-			entry.sha = old.sha
-		} else {
-			sum, err := evidenceHashFile(path)
-			if err != nil {
-				return nil
-			}
-			entry.sha = sum
+		sum, err := evidenceHashFile(path)
+		if err != nil {
+			return nil
 		}
-		next[name] = entry
-		man.Files = append(man.Files, evidenceFile{Path: name, Size: entry.size, SHA256: entry.sha})
-		man.TotalBytes += entry.size
-		files = append(files, evidenceZipFile{name: "files/" + name, root: root, rel: name})
+		man.Files = append(man.Files, evidenceFile{Path: name, Size: info.Size(), SHA256: sum})
+		man.TotalBytes += info.Size()
+		files = append(files, evidenceZipFile{name: "files/" + name, root: root, rel: name, size: info.Size(), sha: sum})
 		return nil
 	})
-	evidenceCacheMu.Lock()
-	if len(next) == 0 {
-		delete(evidenceCache, root)
-	} else {
-		evidenceCache[root] = next
-	}
-	evidenceCacheMu.Unlock()
 	if err != nil && !os.IsNotExist(err) {
 		return man, nil, err
 	}
@@ -246,8 +213,15 @@ func addZipFile(zw *zip.Writer, f evidenceZipFile) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(dst, src)
-	return err
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(dst, h), src)
+	if err != nil {
+		return err
+	}
+	if n != f.size || hex.EncodeToString(h.Sum(nil)) != f.sha {
+		return fmt.Errorf("evidence file changed while exporting: %s", f.rel)
+	}
+	return nil
 }
 
 func marshalIndentJSON(v any) []byte {

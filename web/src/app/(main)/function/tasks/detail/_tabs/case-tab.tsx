@@ -50,6 +50,10 @@ function evidenceFileHref(taskId: string, path: string): string {
   return `/api/tasks/${encodeURIComponent(taskId)}/evidence/file?path=${encodeURIComponent(path)}`;
 }
 
+function evidenceExportHref(taskId: string): string {
+  return `/api/tasks/${encodeURIComponent(taskId)}/evidence/export`;
+}
+
 function EvidenceCell({ taskId, evidence }: { taskId: string; evidence?: IOCEvidenceRef }) {
   if (!evidence) return <span className="text-muted-foreground">-</span>;
   return (
@@ -219,6 +223,11 @@ export function CaseTab({ taskId }: { taskId: string }) {
       </Section>
 
       <Section title="Evidence log">
+        <div className="mb-3 flex justify-end">
+          <Button asChild size="sm" variant="outline">
+            <a href={evidenceExportHref(taskId)}>Download evidence ZIP</a>
+          </Button>
+        </div>
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-muted-foreground">
