@@ -363,6 +363,13 @@ func (s *Server) processFeedOnce(path string) int {
 		resolvedTargets[i] = candidate.target
 	}
 	resolved := resolveFeedTargets(resolvedTargets)
+	// Keep a successful reservation and its task creation in the same critical
+	// section as emergency-stop enumeration.
+	s.concMu.Lock()
+	defer s.concMu.Unlock()
+	if !s.campaignEnabled() {
+		return 0
+	}
 	for _, candidate := range candidates {
 		if !resolved[candidate.target] {
 			consumed[candidate.line] = true

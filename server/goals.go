@@ -47,6 +47,16 @@ const (
 )
 
 func (s *Server) launchTask(t *Task, seedText string, seedFirstIntent bool) {
+	s.launchTaskWithMode(t, seedText, seedFirstIntent, "bootstrap")
+}
+
+// launchCampaignTask keeps delayed campaign starts behind their own admission
+// guard so an emergency-stop pause cannot be revived by bootstrap admission.
+func (s *Server) launchCampaignTask(t *Task, seedText string) {
+	s.launchTaskWithMode(t, seedText, false, "campaign")
+}
+
+func (s *Server) launchTaskWithMode(t *Task, seedText string, seedFirstIntent bool, mode string) {
 	if !s.engine.beginTaskOperation(t.ID) {
 		return
 	}
@@ -55,7 +65,7 @@ func (s *Server) launchTask(t *Task, seedText string, seedFirstIntent bool) {
 		s.seedFirstIntent(t)
 	}
 	s.engine.decInflight(t.ID)
-	if _, err := s.admitTask(t, "bootstrap"); err != nil {
+	if _, err := s.admitTask(t, mode); err != nil {
 		log.Printf("[concurrency] task %s start failed: %v", t.ID, err)
 	}
 }
@@ -139,12 +149,16 @@ func (s *Server) admitTaskWhen(t *Task, mode string, requirePaused bool) (queued
 	if t == nil {
 		return false, fmt.Errorf("task not found")
 	}
-	if mode != "bootstrap" {
+	campaign := mode == "campaign"
+	if mode != "bootstrap" && !campaign {
 		mode = "resume"
+	}
+	if campaign {
+		mode = "bootstrap"
 	}
 	// A control node never owns task execution: hand the work to a worker
 	// instead of claiming the owner or starting local engine loops.
-	if s.role == string(distributed.RoleControl) {
+	if s.role == string(distributed.RoleControl) && !campaign {
 		if coord, _ := s.distributedProducer(); coord == nil {
 			log.Printf("[distributed] control node has no producer; task %s not admitted locally", t.ID)
 			return false, nil
@@ -169,6 +183,20 @@ func (s *Server) admitTaskWhen(t *Task, mode string, requirePaused bool) (queued
 	}
 	defer s.engine.decInflight(t.ID)
 	lifecycle := t.lifecycleSnapshot()
+	if campaign && (!s.campaignEnabled() || lifecycle.Paused || s.engine.IsPaused(t.ID)) {
+		return false, fmt.Errorf("campaign task is no longer admissible")
+	}
+	if s.role == string(distributed.RoleControl) {
+		if coord, _ := s.distributedProducer(); coord == nil {
+			log.Printf("[distributed] control node has no producer; task %s not admitted locally", t.ID)
+			return false, nil
+		}
+		if err := s.enqueueTaskJob(s.ctx, t.ID, mode); err != nil {
+			log.Printf("[distributed] control enqueue for task %s failed: %v", t.ID, err)
+			return false, err
+		}
+		return true, nil
+	}
 	if requirePaused {
 		if isTerminalStatus(lifecycle.Status) {
 			return false, fmt.Errorf(errGoalResumeTerminal)

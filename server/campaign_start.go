@@ -78,8 +78,11 @@ func (s *Server) runDelayedCampaignStart(ctx context.Context, task *Task, delay 
 		case <-timer.C:
 		}
 	}
+	if !s.campaignEnabled() || task.lifecycleSnapshot().Paused || (s.engine != nil && s.engine.IsPaused(task.ID)) {
+		return
+	}
 	if s.engine != nil && s.engine.IsDeleting(task.ID) {
 		return
 	}
-	s.launchTask(task, seedText, false)
+	s.launchCampaignTask(task, seedText)
 }

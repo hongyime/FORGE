@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -17,6 +18,8 @@ const (
 	settingCampaignEnabled = "campaign_enabled"
 	// campaignKillKind is the activity kind recorded when the switch is engaged.
 	campaignKillKind = "campaign_kill"
+	// campaignAdmissionLock serializes the campaign switch with target leases.
+	campaignAdmissionLock int64 = 7337741011
 )
 
 // campaignEnabled reports whether automatic campaign admission is on: the
@@ -50,7 +53,19 @@ func (s *Server) stopCampaignAdmissions(reason string) error {
 	if s == nil || s.m == nil || s.m.pg == nil {
 		return fmt.Errorf("campaign: no database")
 	}
-	if err := s.m.pg.SetBool(settingCampaignEnabled, false); err != nil {
+	tx, err := s.m.pg.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock($1)`, campaignAdmissionLock); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO settings(key, value) VALUES ($1, 'false')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, settingCampaignEnabled); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	s.recordCampaignKill(reason)
@@ -67,11 +82,17 @@ type campaignStopResult struct {
 // emergencyStopCampaign stops new campaign admissions and pauses every live
 // task. A pause retains each task's checkpoint for an explicit later resume.
 func (s *Server) emergencyStopCampaign(reason string) ([]campaignStopResult, error) {
+	// Feed admission holds concMu until its reservation has become a task. Taking
+	// the same lock makes this snapshot include that task or prevent its creation.
+	s.concMu.Lock()
 	if err := s.stopCampaignAdmissions(reason); err != nil {
+		s.concMu.Unlock()
 		return nil, err
 	}
+	tasks := s.m.List()
+	s.concMu.Unlock()
 	results := make([]campaignStopResult, 0)
-	for _, task := range s.m.List() {
+	for _, task := range tasks {
 		if task == nil {
 			continue
 		}

@@ -9,6 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"forge/db"
 )
 
 func campaignFixture(t *testing.T) (*Server, *Manager) {
@@ -212,5 +215,122 @@ func TestCampaignEmergencyStopRequiresConfirmation(t *testing.T) {
 	s.campaignEmergencyStop(rec, httptest.NewRequest(http.MethodPost, "/api/system/campaign/emergency-stop", bytes.NewBufferString(`{}`)))
 	if rec.Code != http.StatusBadRequest || !s.campaignEnabled() {
 		t.Fatalf("unconfirmed emergency stop: status=%d campaign_enabled=%v body=%s", rec.Code, s.campaignEnabled(), rec.Body.String())
+	}
+}
+
+func TestDelayedCampaignStartDoesNotReviveEmergencyPausedTask(t *testing.T) {
+	s, m := campaignFixture(t)
+	task, err := m.CreateTask("delayed emergency", "wait for stop", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
+	launched := make(chan struct{}, 1)
+	s.legacyEngineStart = func(*Task) { launched <- struct{}{} }
+	done := make(chan struct{})
+	go func() {
+		s.runDelayedCampaignStart(context.Background(), task, 100*time.Millisecond, "delayed emergency")
+		close(done)
+	}()
+	if _, err := s.emergencyStopCampaign("delayed start test"); err != nil {
+		t.Fatal(err)
+	}
+	// A later re-enable must not turn the already-paused task back into work.
+	if err := m.pg.SetBool(settingCampaignEnabled, true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("delayed start did not finish")
+	}
+	select {
+	case <-launched:
+		t.Fatal("delayed campaign task launched after emergency stop")
+	default:
+	}
+	if !task.lifecycleSnapshot().Paused || !s.engine.IsPaused(task.ID) {
+		t.Fatalf("task was revived: lifecycle=%+v enginePaused=%v", task.lifecycleSnapshot(), s.engine.IsPaused(task.ID))
+	}
+}
+
+func TestCampaignEmergencyStopSerializesFeedAdmission(t *testing.T) {
+	allowFeedTestTargets(t)
+	s, m := campaignFixture(t)
+	path := newTestFeed(t, "race-admission.example.com\n")
+	enteredStart := make(chan struct{})
+	releaseStart := make(chan struct{})
+	s.campaignStartFn = func(*Task, time.Duration) {
+		close(enteredStart)
+		<-releaseStart
+	}
+	feedDone := make(chan int, 1)
+	go func() { feedDone <- s.processFeedOnce(path) }()
+	select {
+	case <-enteredStart:
+	case <-time.After(2 * time.Second):
+		t.Fatal("feed admission did not reach delayed-start handoff")
+	}
+	stopDone := make(chan error, 1)
+	go func() {
+		_, err := s.emergencyStopCampaign("feed admission race")
+		stopDone <- err
+	}()
+	select {
+	case err := <-stopDone:
+		t.Fatalf("emergency stop escaped feed admission lock: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(releaseStart)
+	if got := <-feedDone; got != 1 {
+		t.Fatalf("feed processed %d targets, want 1", got)
+	}
+	if err := <-stopDone; err != nil {
+		t.Fatal(err)
+	}
+	ids := processedCreatedIDs(t, path)
+	if len(ids) != 1 {
+		t.Fatalf("created task IDs = %v, want one", ids)
+	}
+	task, ok := m.Task(ids[0])
+	if !ok || !task.lifecycleSnapshot().Paused || !s.engine.IsPaused(task.ID) {
+		t.Fatalf("feed task escaped emergency stop: task=%v paused=%v enginePaused=%v", ok, task != nil && task.lifecycleSnapshot().Paused, task != nil && s.engine.IsPaused(task.ID))
+	}
+	cleanupTasks(t, m, processedTaskIDs(t, ids))
+}
+
+func TestCampaignEmergencyStopHandlerPausesAndResumesCheckpoint(t *testing.T) {
+	s, m := campaignFixture(t)
+	task, err := m.CreateTask("HTTP emergency", "preserve checkpoint", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
+	checkpoint, err := task.Store.AddNode(db.KindFact, map[string]any{"summary": "checkpoint"}, 1, "confirmed", "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/system/campaign/emergency-stop", bytes.NewBufferString(`{"confirmed":true}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("emergency stop status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Items []campaignStopResult `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Items) != 1 || out.Items[0].ID != task.ID || !out.Items[0].OK {
+		t.Fatalf("emergency stop response = %s, err=%v", rec.Body.String(), err)
+	}
+	if _, err := s.applyTaskControl(task, "resume"); err != nil {
+		t.Fatalf("resume paused task: %v", err)
+	}
+	if node, err := task.Store.GetNode(checkpoint); err != nil || node == nil {
+		t.Fatalf("checkpoint was not preserved after resume: node=%v err=%v", node, err)
 	}
 }
