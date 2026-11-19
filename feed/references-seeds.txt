@@ -35,7 +35,6 @@ ehs.chemeng.tsinghua.edu.cn
 a.test.com
 ql-stroke.ql
 www.w3.org
-requests.get
 org.apache.logging.log4j.core.config
 scdigital.mcd.com.cn
 sa.sjtu.edu.cn
@@ -93,7 +92,6 @@ el-message-box.dialog
 el-button--info.is
 security.jd.com
 sock.close
-requests.post
 controller.ashx
 m.dangdang.com
 html.ashx
@@ -798,7 +796,6 @@ child.close
 parent.close
 os.remove
 sys.stderr
-addr.get
 addr.split
 xhtml1-transitional.dtd
 self.wfile.write
@@ -827,7 +824,6 @@ turingbook.com
 www.owasp.org
 echo.websocket.org
 login.sina.com.cn
-session.get
 www.anquanke.com
 www.allianz360.com
 campus.baidu.com
@@ -849,8 +845,6 @@ evoa.me
 www.cnblogs.com
 php.ini
 www.t00ls.cc
-r.java
-resultsetimpl.java
 f.read
 sk.accept
 sk.bind
@@ -898,7 +892,6 @@ sn.12348.gov.cn
 login.do
 zhihuifangxun.yuanzhihang.com
 e.id
-pl.btbw.persistent.post
 p.name
 service.excute
 spring-beans-2.0.xsd
@@ -1740,7 +1733,6 @@ url.split
 result.read
 ep2013.europython.eu
 telnetlib.telnet
-sftp.put
 sftp.close
 t.close
 session.recv
@@ -1756,7 +1748,6 @@ supervisor.xmlrpc
 server.start
 multicall.add
 multicall.divide
-headers.get
 msg.upper
 server.echo
 flickr.com
@@ -1848,7 +1839,6 @@ www.a5xiazai.com
 cms.usualtool.com
 usualtoolcms-8.0-release.zip
 f.write
-session.post
 www.oneplusbbs.com
 www.yisu.com
 dialogarguments.flag
@@ -1859,8 +1849,6 @@ www.didicangku.com
 vdqlcz.ceye.io
 queue.queue
 threading.lock
-que.put
-que.get
 fuzz.90fox.com
 threads.append
 t.start
