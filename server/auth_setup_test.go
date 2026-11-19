@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -157,8 +158,8 @@ func TestCORSAllowlist(t *testing.T) {
 	r.Header.Set("Origin", "https://anything.example")
 	w := httptest.NewRecorder()
 	wild.ServeHTTP(w, r)
-	if w.Header().Get("Access-Control-Allow-Origin") != "https://anything.example" {
-		t.Fatal("\"*\" 를 명시하면 모든 출처를 허용(이전 동작)해야 합니다")
+	if w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("wildcard CORS must not allow an arbitrary origin")
 	}
 }
 
@@ -177,6 +178,10 @@ func TestCORSAllowedOriginsEnv(t *testing.T) {
 	}
 	if got["http://localhost:5173"] {
 		t.Fatal("환경 변수를 주면 기본값은 더 이상 포함되지 않아야 합니다")
+	}
+	t.Setenv(corsOriginsEnv, "*")
+	if got := corsAllowedOrigins(); len(got) != 0 {
+		t.Fatalf("wildcard CORS must be rejected: %v", got)
 	}
 }
 
@@ -213,14 +218,37 @@ func TestValidatePlaintextHTTPBind(t *testing.T) {
 	}
 }
 
-func TestClientKeyIgnoresForwardedFor(t *testing.T) {
+func TestClientKeyUsesForwardedForOnlyFromTrustedProxy(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
 	r.RemoteAddr = "198.51.100.7:40000"
 	r.Header.Set("X-Forwarded-For", "1.2.3.4, 5.6.7.8")
 	if got := clientKey(r); got != "198.51.100.7" {
-		t.Fatalf("제한 키는 위조 가능한 X-Forwarded-For 가 아니라 TCP 상대 주소여야 합니다: %q", got)
+		t.Fatalf("untrusted peer must not control the limiter key: %q", got)
 	}
+	t.Setenv(trustedProxyCIDRsEnv, "198.51.100.0/24")
+	r.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.9")
+	if got := clientKey(r); got != "203.0.113.9" {
+		t.Fatalf("trusted proxy client key = %q, want rightmost client", got)
+	}
+	r.Header.Set("X-Forwarded-For", "forged, 203.0.113.9")
+	if got := clientKey(r); got != "198.51.100.7" {
+		t.Fatalf("malformed forwarded address must fall back to proxy peer: %q", got)
+	}
+	r.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.9")
 	if id := clientLogID(r); !strings.Contains(id, "198.51.100.7:40000") || !strings.Contains(id, "1.2.3.4") {
 		t.Fatalf("로그 식별자에는 두 값이 모두 있어야 합니다: %q", id)
+	}
+}
+
+func TestAuthStatusCallerTrustsOnlyDockerGateway(t *testing.T) {
+	t.Setenv(trustDockerGatewayEnv, "1")
+	previous := dockerGatewayIP
+	dockerGatewayIP = func() netip.Addr { return netip.MustParseAddr("172.18.0.1") }
+	t.Cleanup(func() { dockerGatewayIP = previous })
+	if !authStatusCallerIsLocal("172.18.0.1:40000") {
+		t.Fatal("Docker gateway must be trusted when enabled")
+	}
+	if authStatusCallerIsLocal("192.168.1.9:40000") {
+		t.Fatal("private LAN peer must not be trusted as a Docker gateway")
 	}
 }

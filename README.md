@@ -358,16 +358,19 @@ The output-language constraint **is driven by prompt instructions (`langDirectiv
 
 The system has a single administrator account (`FORGE`), whose password can be created at `/setup` or initialised at startup through the operator's local, gitignored `.env` file.
 
-- **Password setup is local only.** `POST /api/auth/init` accepts only a password from loopback or, when `FORGE_TRUST_DOCKER_GATEWAY=1`, Docker's private bridge. The first successful, valid request establishes the account. For unattended installs, set `FORGE_ADMIN_PASSWORD` (8 characters or more) only in the operator's local, gitignored `.env` file; it initialises the account before browser setup is available.
+- **Password setup is local only.** `POST /api/auth/init` accepts only a password from loopback or, when `FORGE_TRUST_DOCKER_GATEWAY=1`, the exact Docker bridge gateway detected from the container route. Set `FORGE_DOCKER_GATEWAY` to an exact IP only when detection is unavailable. The first successful, valid request establishes the account. For unattended installs, set `FORGE_ADMIN_PASSWORD` (8 characters or more) only in the operator's local, gitignored `.env` file; it initialises the account before browser setup is available.
 - **Binds to 127.0.0.1 by default.** FORGE refuses a non-loopback plaintext HTTP listener. Put a TLS reverse proxy in front of it for remote access; `FORGE_ALLOW_INSECURE_HTTP=1` is an explicit development-only escape hatch. Compose enables that escape hatch automatically only when `FORGE_BIND` remains its loopback default. Do not set it when `FORGE_BIND=0.0.0.0`.
 - **Changing the password ends all sessions.** The token signing key is bound to the password hash, so tokens issued before the change (from the UI, `reset-password.sh`, or a direct database edit) become invalid within seconds. When recovering from account compromise, also review custom tools, MCP, LLM, and notification settings after changing the password.
-- **CORS.** `/api` only answers cross-origin browser calls from the origins listed in `FORGE_CORS_ORIGINS` (comma-separated). The embedded UI is same-origin, so this value is usually empty; by default only `next dev` started by `dev.sh` (`http://localhost:5173`) is allowed.
+- **Logout clears only the browser cookie.** A copied bearer JWT remains valid for up to seven days, or until the password changes.
+- **CORS.** `/api` only answers cross-origin browser calls from the origins listed in `FORGE_CORS_ORIGINS` (comma-separated); `*` is rejected. The embedded UI is same-origin, so this value is usually empty; by default only `next dev` started by `dev.sh` (`http://localhost:5173`) is allowed.
 
 ### Reverse-proxy deployment (HTTPS / expose only 443)
 
 The frontend and the API/SSE are both served by the same backend port (default `:8787`), and the live activity stream connects **same-origin** by default. There is therefore no need to set `NEXT_PUBLIC_SSE_BASE` separately: expose only 443 to the public internet and keep 8787 on the internal network.
 
 SSE keeps a long-lived connection and continuously pushes events, so **you must disable buffering in the reverse proxy**. Otherwise the browser can connect but receives no events (the activity stream stays stuck loading).
+
+Set `FORGE_TRUSTED_PROXY_CIDRS` to the reverse proxy's TCP peer address or CIDR (for example `127.0.0.1/32`). Only then does login throttling use the rightmost untrusted address in `X-Forwarded-For`; on a direct bind, forwarding headers are ignored.
 
 ---
 

@@ -3808,7 +3808,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"notify_public_base_url":     notifyPublicBaseURL(s.m.pg),
 		"notify_digest_interval_min": notifyDigestIntervalMin(s.m.pg),
 		// LLM 调用预算: -1/absent = unlimited, 0 = no LLM, N > 0 = max N calls.
-		"llm_budget_per_task": s.llmBudget(),
+		"llm_budget_per_task":           s.llmBudget(),
 		"credentials_discovery_enabled": credentialDiscovery,
 		"credentials_browser_consent":   browserCredentialConsent,
 	}
@@ -4547,9 +4547,9 @@ func (s *Server) gc(w http.ResponseWriter, r *http.Request) {
 // --- utils ---
 
 // corsOriginsEnv lists the browser origins allowed to call /api cross-origin
-// (comma-separated, e.g. "https://ui.example.com"; "*" restores the old
-// allow-everything behaviour). The embedded UI is same-origin and needs none of
-// this; the default only covers `next dev` from dev.sh.
+// (comma-separated, e.g. "https://ui.example.com"). The embedded UI is
+// same-origin and needs none of this; the default only covers `next dev` from
+// dev.sh.
 const corsOriginsEnv = "FORGE_CORS_ORIGINS"
 
 var defaultCORSOrigins = []string{"http://localhost:5173", "http://127.0.0.1:5173"}
@@ -4562,7 +4562,7 @@ func corsAllowedOrigins() map[string]bool {
 	}
 	out := map[string]bool{}
 	for _, o := range list {
-		if o = strings.ToLower(strings.TrimSpace(o)); o != "" {
+		if o = strings.ToLower(strings.TrimSpace(o)); o != "" && o != "*" {
 			out[o] = true
 		}
 	}
@@ -4581,11 +4581,9 @@ func corsWith(allowed map[string]bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if origin := r.Header.Get("Origin"); origin != "" {
 			w.Header().Add("Vary", "Origin")
-			if allowed["*"] || allowed[strings.ToLower(origin)] {
+			if allowed[strings.ToLower(origin)] {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
-				if !allowed["*"] {
-					w.Header().Set("Access-Control-Allow-Credentials", "true")
-				}
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			}

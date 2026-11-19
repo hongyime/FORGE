@@ -56,11 +56,13 @@ services:
       # publication remains loopback-only.
       FORGE_BIND: ${FORGE_BIND:-127.0.0.1}
       FORGE_ALLOW_INSECURE_HTTP: ${FORGE_ALLOW_INSECURE_HTTP:-}
-      # Docker's loopback-published port arrives through a private bridge.
+      # Docker's loopback-published port arrives through the bridge gateway.
       # Opt in only for a localhost-only deployment; keep this false when
       # FORGE_BIND exposes the dashboard outside the host.
       FORGE_TRUST_DOCKER_GATEWAY: ${FORGE_TRUST_DOCKER_GATEWAY:-0}
-      # 브라우저 교차 출처 허용 목록(쉼표 구분). 내장 UI 는 동일 출처라 보통 비워 둡니다.
+      FORGE_DOCKER_GATEWAY: ${FORGE_DOCKER_GATEWAY:-}
+      FORGE_TRUSTED_PROXY_CIDRS: ${FORGE_TRUSTED_PROXY_CIDRS:-}
+      # Browser CORS origins (comma-separated). Wildcards are rejected.
       FORGE_CORS_ORIGINS: ${FORGE_CORS_ORIGINS:-}
       # 서버 쪽 기본 출력 언어(ko·en·zh·es). 비우면 한국어입니다. 에이전트 출력·오류 메시지는 설정 화면의
       # "표시 언어"가 우선하고, 서버 콘솔 로그는 이 값만 따릅니다.

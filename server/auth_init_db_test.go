@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -205,6 +206,9 @@ func TestAuthStatusOnlyRevealsSetupStateToLoopbackDB(t *testing.T) {
 	}
 
 	t.Setenv(trustDockerGatewayEnv, "1")
+	previousGateway := dockerGatewayIP
+	dockerGatewayIP = func() netip.Addr { return netip.MustParseAddr("172.18.0.1") }
+	t.Cleanup(func() { dockerGatewayIP = previousGateway })
 	code, body = rig.doFrom("172.18.0.1:40000", http.MethodGet, "/api/auth/status", "", nil)
 	rig.expect(200, code, body, "")
 	if _, ok := body["initialized"]; !ok {
