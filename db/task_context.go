@@ -10,6 +10,8 @@ import (
 
 const IntentBlockedLLMQuota = "llm_quota_exhausted"
 
+const taskLLMTransientCooldown = time.Minute
+
 // TaskLLMProfile is one ordered entry in a task's explicit failover chain.
 type TaskLLMProfile struct {
 	ProfileID   int64      `json:"profile_id"`
@@ -94,6 +96,8 @@ func applyTaskLLMContext(
 	if len(chain) > 0 {
 		if activeReady {
 			t.LLMFailoverState = "ready"
+		} else if latest != nil && latest.Status == "transient_failed" {
+			t.LLMFailoverState = "transient_cooldown"
 		} else {
 			t.LLMFailoverState = "chain_exhausted"
 		}
@@ -462,10 +466,20 @@ func (d *DB) MarkTaskLLMProfileQuotaExhausted(taskID, profileID int64, reason st
 // MarkTaskLLMProfileQuotaExhaustedAtRevision applies a provider failure only
 // when it belongs to the chain snapshot used to start that call.
 func (d *DB) MarkTaskLLMProfileQuotaExhaustedAtRevision(taskID, profileID, revision int64, reason string) (TaskLLMTransition, error) {
-	return d.markTaskLLMProfileQuotaExhausted(taskID, profileID, revision, true, reason)
+	return d.markTaskLLMProfileFailure(taskID, profileID, revision, true, "quota_exhausted", reason)
+}
+
+// MarkTaskLLMProfileTransientFailureAtRevision advances after a retryable
+// transport/provider failure without permanently treating the profile as out of quota.
+func (d *DB) MarkTaskLLMProfileTransientFailureAtRevision(taskID, profileID, revision int64, reason string) (TaskLLMTransition, error) {
+	return d.markTaskLLMProfileFailure(taskID, profileID, revision, true, "transient_failed", reason)
 }
 
 func (d *DB) markTaskLLMProfileQuotaExhausted(taskID, profileID, revision int64, checkRevision bool, reason string) (TaskLLMTransition, error) {
+	return d.markTaskLLMProfileFailure(taskID, profileID, revision, checkRevision, "quota_exhausted", reason)
+}
+
+func (d *DB) markTaskLLMProfileFailure(taskID, profileID, revision int64, checkRevision bool, status, reason string) (TaskLLMTransition, error) {
 	var out TaskLLMTransition
 	tx, err := d.Begin()
 	if err != nil {
@@ -505,10 +519,10 @@ func (d *DB) markTaskLLMProfileQuotaExhausted(taskID, profileID, revision int64,
 		return out, tx.Commit()
 	}
 	reason = truncateUTF8(strings.TrimSpace(reason), 1000)
-	if entryStatus != "quota_exhausted" {
+	if entryStatus == "ready" {
 		if _, err := tx.Exec(`UPDATE task_llm_profiles
-SET status='quota_exhausted', last_error=$3, exhausted_at=now()
-WHERE task_id=$1 AND profile_id=$2`, taskID, profileID, reason); err != nil {
+SET status=$3, last_error=$4, exhausted_at=now()
+WHERE task_id=$1 AND profile_id=$2`, taskID, profileID, status, reason); err != nil {
 			return out, err
 		}
 	}
@@ -542,6 +556,42 @@ ORDER BY position LIMIT 1`, taskID, position).Scan(&next)
 		return out, err
 	}
 	return out, tx.Commit()
+}
+
+// RecoverTaskLLMProfileCooldowns returns transiently failed entries to ready
+// after their cooldown and restores a cursor only when the chain had no active
+// provider. Quota-exhausted entries remain permanently skipped.
+func (d *DB) RecoverTaskLLMProfileCooldowns(taskID int64) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var active sql.NullInt64
+	if err := tx.QueryRow(`SELECT active_llm_profile_id FROM tasks WHERE id=$1 FOR UPDATE`, taskID).Scan(&active); err != nil {
+		return err
+	}
+	result, err := tx.Exec(`UPDATE task_llm_profiles
+SET status='ready', last_error='', exhausted_at=NULL
+WHERE task_id=$1 AND status='transient_failed'
+  AND exhausted_at <= now() - $2 * interval '1 microsecond'`, taskID, taskLLMTransientCooldown.Microseconds())
+	if err != nil {
+		return err
+	}
+	if changed, _ := result.RowsAffected(); changed > 0 && !active.Valid {
+		var next int64
+		if err := tx.QueryRow(`SELECT profile_id FROM task_llm_profiles
+WHERE task_id=$1 AND status='ready' ORDER BY position LIMIT 1`, taskID).Scan(&next); err == nil {
+			if _, err := tx.Exec(`UPDATE tasks
+SET active_llm_profile_id=$2, llm_profile_id=$2, llm_chain_revision=llm_chain_revision+1
+WHERE id=$1`, taskID, next); err != nil {
+				return err
+			}
+		} else if err != sql.ErrNoRows {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func truncateUTF8(value string, maxBytes int) string {

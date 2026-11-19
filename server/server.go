@@ -921,13 +921,19 @@ func (s *Server) effectiveProfileForAgent(agentKey string, pinID *int64) *int64 
 // picked a valid profile still got rejected with "LLM 未配置" when no global
 // config was active.
 func (s *Server) resolveChatAgent(c *db.Conversation) *agent.ChatAgent {
-	ca := s.chatAgentRef()
-	if eff := s.effectiveProfileForAgent(c.AgentKey, c.LLMProfileID); eff != nil {
-		if pa := s.chatAgentForProfile(*eff); pa != nil {
-			ca = pa
+	if c != nil && s.m != nil && s.m.pg != nil && c.AgentKey != "" {
+		if a, _ := s.m.pg.GetAgentByKey(c.AgentKey); a != nil && a.LLMProfileID != nil {
+			if ca := s.chatAgentForProfile(*a.LLMProfileID); ca != nil {
+				return ca
+			}
 		}
 	}
-	return ca
+	if c != nil && c.LLMProfileID != nil {
+		if ca := s.chatAgentForProfile(*c.LLMProfileID); ca != nil {
+			return ca
+		}
+	}
+	return s.chatAgentRef()
 }
 
 // chatUnavailableReason explains why no ChatAgent could be resolved, so the user

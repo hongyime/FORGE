@@ -706,3 +706,41 @@ func TestListTasksOrderByIDDesc(t *testing.T) {
 		t.Fatalf("order=%v, want descending %v", seen, []int64{ids[2], ids[1], ids[0]})
 	}
 }
+
+func TestTaskLLMTransientFailureCooldown(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+	stamp := time.Now().UnixNano()
+	profileID, err := d.SaveProfile(&LLMProfile{Name: fmt.Sprintf("transient-failure-%d", stamp), Format: "openai", Model: "m", APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteProfile(profileID) })
+	task, err := d.CreateTaskWithOptions("transient failure", "retry later", TaskCreateOptions{LLMProfileIDs: []int64{profileID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+
+	transition, err := d.MarkTaskLLMProfileTransientFailureAtRevision(task.ID, profileID, task.LLMChainRevision, "context deadline exceeded")
+	if err != nil || !transition.Advanced || !transition.ChainExhausted {
+		t.Fatalf("transient transition=%+v err=%v", transition, err)
+	}
+	got, err := d.GetTask(task.ID)
+	if err != nil || got == nil || got.LLMFailoverState != "transient_cooldown" {
+		t.Fatalf("transient state=%+v err=%v", got, err)
+	}
+	if _, err := d.Exec(`UPDATE task_llm_profiles SET exhausted_at=now()-interval '2 minutes' WHERE task_id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RecoverTaskLLMProfileCooldowns(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err = d.GetTask(task.ID)
+	if err != nil || got == nil || got.ActiveLLMProfileID == nil || *got.ActiveLLMProfileID != profileID || got.LLMFailoverState != "ready" {
+		t.Fatalf("cooldown recovery=%+v err=%v", got, err)
+	}
+}

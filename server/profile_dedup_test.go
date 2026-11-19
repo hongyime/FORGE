@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"forge/db"
 )
 
 func TestProfileDedupConflict(t *testing.T) {
@@ -71,4 +73,68 @@ func TestProfileDedupConflict(t *testing.T) {
 		t.Fatalf("409 body does not name the existing profile: %s", body)
 	}
 	t.Logf("duplicate save: status=%d body=%s", code, bytes.TrimSpace(body))
+}
+
+func TestProfileSaveValidatesBeforePersistence(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v) — skipping profile validation test", err)
+	}
+	defer m.Close()
+	td := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s := New(ctx, m, td, td, td, "")
+	tok, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(body map[string]any) int {
+		b, _ := json.Marshal(body)
+		r := httptest.NewRequest(http.MethodPost, "/api/llm/profiles", bytes.NewReader(b))
+		r.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, r)
+		return rec.Code
+	}
+
+	stamp := time.Now().UnixNano()
+	if code := post(map[string]any{"name": fmt.Sprintf("invalid-profile-%d", stamp), "format": "openai", "model": "m", "api_key": "sk-test", "proxy": "missing-scheme"}); code != http.StatusBadRequest {
+		t.Fatalf("invalid create status=%d, want 400", code)
+	}
+	profiles, err := m.pg.ListProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range profiles {
+		if p.Name == fmt.Sprintf("invalid-profile-%d", stamp) {
+			t.Fatal("invalid profile was persisted")
+		}
+	}
+
+	id, err := m.pg.SaveProfile(&db.LLMProfile{Name: fmt.Sprintf("active-profile-%d", stamp), Format: "openai", Model: "before", APIKey: "sk-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`UPDATE llm_profiles SET is_default=false WHERE id=$1`, id)
+		_ = m.pg.DeleteProfile(id)
+	})
+	if err := m.pg.SetActiveProfile(id); err != nil {
+		t.Fatal(err)
+	}
+	s.reapplyActiveProfile()
+	if code := post(map[string]any{"id": id, "name": fmt.Sprintf("active-profile-%d", stamp), "format": "openai", "model": "after", "proxy": "missing-scheme"}); code != http.StatusBadRequest {
+		t.Fatalf("invalid active update status=%d, want 400", code)
+	}
+	p, err := m.pg.ProfileByID(id)
+	if err != nil || p == nil || p.Model != "before" || p.Proxy != "" {
+		t.Fatalf("invalid active update changed persisted profile=%+v err=%v", p, err)
+	}
+	s.cfgMu.Lock()
+	activeModel, activeProxy := s.llmCfg.Model, s.llmCfg.Proxy
+	s.cfgMu.Unlock()
+	if activeModel != "before" || activeProxy != "" {
+		t.Fatalf("invalid active update changed runtime config model=%q proxy=%q", activeModel, activeProxy)
+	}
 }

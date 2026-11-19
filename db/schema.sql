@@ -811,13 +811,14 @@ JOIN tasks task ON task.id=requested.task_id AND task.deleted_at IS NULL
 ON CONFLICT (task_id, asset_id) DO NOTHING;
 
 -- Ordered task-level LLM failover chain. A quota-exhausted entry is skipped
--- until the user saves/resets the chain, which clears all failure state.
+-- until the user saves/resets the chain; a transient failure is skipped only
+-- for its cooldown.
 CREATE TABLE IF NOT EXISTS task_llm_profiles (
     task_id          BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     profile_id       BIGINT NOT NULL REFERENCES llm_profiles(id) ON DELETE CASCADE,
     position         INTEGER NOT NULL CHECK (position >= 0),
     status           TEXT NOT NULL DEFAULT 'ready'
-                       CHECK (status IN ('ready','quota_exhausted')),
+                       CHECK (status IN ('ready','quota_exhausted','transient_failed')),
     last_error       TEXT,
     exhausted_at     TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -825,6 +826,9 @@ CREATE TABLE IF NOT EXISTS task_llm_profiles (
     PRIMARY KEY (task_id, profile_id),
     UNIQUE (task_id, position)
 );
+ALTER TABLE task_llm_profiles DROP CONSTRAINT IF EXISTS task_llm_profiles_status_check;
+ALTER TABLE task_llm_profiles ADD CONSTRAINT task_llm_profiles_status_check
+    CHECK (status IN ('ready','quota_exhausted','transient_failed'));
 CREATE INDEX IF NOT EXISTS idx_task_llm_profiles_order ON task_llm_profiles(task_id, position);
 CREATE INDEX IF NOT EXISTS idx_task_llm_profiles_profile ON task_llm_profiles(profile_id, task_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_llm_profile ON tasks(llm_profile_id) WHERE llm_profile_id IS NOT NULL;

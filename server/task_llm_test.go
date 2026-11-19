@@ -345,8 +345,6 @@ func TestTaskLLMStreamDoesNotSwitchForOrdinaryErrors(t *testing.T) {
 	tests := []string{
 		"openai: status 429: rate limit exceeded",
 		"openai: status 401: invalid api key",
-		"openai: status 500: internal server error",
-		"dial tcp: network is unreachable",
 	}
 	for _, message := range tests {
 		t.Run(message, func(t *testing.T) {
@@ -369,6 +367,94 @@ func TestTaskLLMStreamDoesNotSwitchForOrdinaryErrors(t *testing.T) {
 				t.Fatalf("ordinary error changed failover state %d times", exhausted)
 			}
 		})
+	}
+}
+
+func TestTaskLLMFailsOverAfterTransientRetries(t *testing.T) {
+	defer withZeroRetryBackoff()()
+	first := &flakyThenOKProvider{failCount: 99, failErr: errors.New("status 503: upstream overloaded")}
+	second := &scriptedLLMProvider{events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "fallback"}}}
+	active := int64(11)
+	transitions := 0
+	hooks := taskLLMStreamHooks{
+		current: func() (taskLLMSelection, error) {
+			if active == 11 {
+				return taskLLMSelection{profileID: 11, provider: first}, nil
+			}
+			return taskLLMSelection{profileID: 22, provider: second}, nil
+		},
+		transient: func(selection taskLLMSelection, _ error) (db.TaskLLMTransition, error) {
+			if selection.profileID != 11 {
+				t.Fatalf("transient transition profile=%d, want 11", selection.profileID)
+			}
+			active = 22
+			next := active
+			return db.TaskLLMTransition{PreviousProfileID: 11, NextProfileID: &next, Advanced: true}, nil
+		},
+		transition: func(taskLLMSelection, db.TaskLLMTransition, error) { transitions++ },
+	}
+
+	events, err := collectTaskLLMStream(streamTaskLLM(context.Background(), "7", llm.CompletionRequest{}, hooks))
+	if err != nil || len(events) != 1 || events[0].Text != "fallback" {
+		t.Fatalf("stream fallback events=%+v err=%v", events, err)
+	}
+	if first.calls != sameProviderStreamRetries+1 || second.calls != 1 || transitions != 1 {
+		t.Fatalf("calls first=%d second=%d transitions=%d", first.calls, second.calls, transitions)
+	}
+}
+
+func TestTaskLLMCompleteFailsOverAfterTransientRetries(t *testing.T) {
+	defer withZeroRetryBackoff()()
+	first := &flakyThenOKProvider{failCount: 99, failErr: errors.New("dial tcp: network is unreachable")}
+	second := &scriptedLLMProvider{events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "fallback"}}}
+	active := int64(11)
+	hooks := taskLLMStreamHooks{
+		current: func() (taskLLMSelection, error) {
+			if active == 11 {
+				return taskLLMSelection{profileID: 11, provider: first}, nil
+			}
+			return taskLLMSelection{profileID: 22, provider: second}, nil
+		},
+		transient: func(taskLLMSelection, error) (db.TaskLLMTransition, error) {
+			active = 22
+			next := active
+			return db.TaskLLMTransition{PreviousProfileID: 11, NextProfileID: &next, Advanced: true}, nil
+		},
+	}
+
+	message, _, _, err := completeTaskLLM(context.Background(), "7", llm.CompletionRequest{}, hooks)
+	if err != nil || len(message.Content) != 1 || message.Content[0].Text != "fallback" {
+		t.Fatalf("complete fallback message=%+v err=%v", message, err)
+	}
+	if first.calls != sameProviderStreamRetries+1 || second.calls != 1 {
+		t.Fatalf("calls first=%d second=%d", first.calls, second.calls)
+	}
+}
+
+func TestTaskLLMStreamDoesNotReplayCommittedTransientFailure(t *testing.T) {
+	first := &scriptedLLMProvider{events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "partial"}}, err: errors.New("context deadline exceeded")}
+	second := &scriptedLLMProvider{events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "must not replay"}}}
+	active := int64(11)
+	hooks := taskLLMStreamHooks{
+		current: func() (taskLLMSelection, error) {
+			if active == 11 {
+				return taskLLMSelection{profileID: 11, provider: first}, nil
+			}
+			return taskLLMSelection{profileID: 22, provider: second}, nil
+		},
+		transient: func(taskLLMSelection, error) (db.TaskLLMTransition, error) {
+			active = 22
+			next := active
+			return db.TaskLLMTransition{PreviousProfileID: 11, NextProfileID: &next, Advanced: true}, nil
+		},
+	}
+
+	events, err := collectTaskLLMStream(streamTaskLLM(context.Background(), "7", llm.CompletionRequest{}, hooks))
+	if len(events) != 1 || events[0].Text != "partial" || !isTaskLLMRuntimeError(err) {
+		t.Fatalf("committed transient result events=%+v err=%v", events, err)
+	}
+	if first.calls != 1 || second.calls != 0 {
+		t.Fatalf("committed transient was replayed: first=%d second=%d", first.calls, second.calls)
 	}
 }
 

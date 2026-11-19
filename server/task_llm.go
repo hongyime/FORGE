@@ -98,6 +98,7 @@ type taskLLMSelection struct {
 type taskLLMStreamHooks struct {
 	current    func() (taskLLMSelection, error)
 	exhaust    func(taskLLMSelection, error) (db.TaskLLMTransition, error)
+	transient  func(taskLLMSelection, error) (db.TaskLLMTransition, error)
 	transition func(taskLLMSelection, db.TaskLLMTransition, error)
 }
 
@@ -119,6 +120,15 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	if pt == nil {
 		return taskLLMSelection{}, fmt.Errorf("task %s not found", r.taskID)
 	}
+	if len(pt.LLMProfileIDs) > 0 {
+		if err := r.s.m.pg.RecoverTaskLLMProfileCooldowns(taskNum); err != nil {
+			return taskLLMSelection{}, err
+		}
+		pt, err = r.s.m.pg.GetTask(taskNum)
+		if err != nil || pt == nil {
+			return taskLLMSelection{}, err
+		}
+	}
 	r.s.syncTaskLLMState(pt)
 	t, _ := r.s.m.Task(r.taskID)
 	sel := taskLLMSelection{task: t, revision: pt.LLMChainRevision}
@@ -128,7 +138,11 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	}
 	if len(pt.LLMProfileIDs) > 0 {
 		if pt.ActiveLLMProfileID == nil {
-			return sel, &taskLLMError{taskID: r.taskID, chainExhausted: true, cause: errors.New("all selected profiles are quota exhausted")}
+			cause := errors.New("all selected profiles are quota exhausted")
+			if pt.LLMFailoverState == "transient_cooldown" {
+				cause = errors.New("all selected profiles are in transient failure cooldown")
+			}
+			return sel, &taskLLMError{taskID: r.taskID, chainExhausted: pt.LLMFailoverState == "chain_exhausted", cause: cause}
 		}
 		sel.profileID = *pt.ActiveLLMProfileID
 		prov, cfg, ok := r.s.providerForProfile(sel.profileID)
@@ -213,6 +227,17 @@ func (r *taskLLMRuntime) streamHooks() taskLLMStreamHooks {
 			}
 			return transition, nil
 		},
+		transient: func(selection taskLLMSelection, cause error) (db.TaskLLMTransition, error) {
+			taskNum, _ := parseTaskID(r.taskID)
+			transition, err := r.s.m.pg.MarkTaskLLMProfileTransientFailureAtRevision(taskNum, selection.profileID, selection.revision, cause.Error())
+			if err != nil {
+				return transition, err
+			}
+			if pt, getErr := r.s.m.pg.GetTask(taskNum); getErr == nil && pt != nil {
+				r.s.syncTaskLLMState(pt)
+			}
+			return transition, nil
+		},
 		transition: func(selection taskLLMSelection, transition db.TaskLLMTransition, cause error) {
 			r.s.emitTaskLLMTransition(selection.task, transition, cause)
 		},
@@ -266,13 +291,14 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		if callErr == nil {
 			return msg, sr, usage, nil
 		}
-		// profileID=0: 显式链已被清空;非额度错误:透传。二者都不改任务 failover 状态。
-		if selection.profileID == 0 || !isQuotaExhaustedError(callErr) {
+		// A cleared chain and unselected errors remain transparent; quota and
+		// selected transient failures advance the task chain below.
+		transition, advanced, markErr := advanceTaskLLMProfile(hooks, selection, callErr)
+		if !advanced {
 			return llm.Message{}, "", llm.Usage{}, callErr
 		}
-		transition, markErr := hooks.exhaust(selection, callErr)
 		if markErr != nil {
-			return llm.Message{}, "", llm.Usage{}, fmt.Errorf("mark profile quota exhausted after %v: %w", callErr, markErr)
+			return llm.Message{}, "", llm.Usage{}, fmt.Errorf("advance profile failover after %v: %w", callErr, markErr)
 		}
 		if transition.Advanced && !transition.Stale && hooks.transition != nil {
 			hooks.transition(selection, transition, callErr)
@@ -345,10 +371,11 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 				}
 				return
 			}
-			// profileID=0 means the explicit chain was cleared while this stable task
-			// bundle was still in use. Agent/global fallback errors follow the legacy
-			// behavior and never mutate task failover state.
-			if selection.profileID == 0 || !isQuotaExhaustedError(streamErr) {
+			// A cleared chain and agent/global fallback errors retain the legacy
+			// pass-through behavior. Task-chain failures advance only when classified
+			// as quota exhaustion or a selected transient failure.
+			transition, advanced, markErr := advanceTaskLLMProfile(hooks, selection, streamErr)
+			if !advanced {
 				for _, buffered := range pending {
 					if !yield(buffered, nil) {
 						return
@@ -357,9 +384,8 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 				yield(llm.StreamEvent{}, streamErr)
 				return
 			}
-			transition, markErr := hooks.exhaust(selection, streamErr)
 			if markErr != nil {
-				cause := fmt.Errorf("mark profile quota exhausted after %v: %w", streamErr, markErr)
+				cause := fmt.Errorf("advance profile failover after %v: %w", streamErr, markErr)
 				if committed {
 					// Output may already have driven tool execution. Report the persistence
 					// failure, but classify it as router-handled so the worker does not
@@ -381,6 +407,21 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			// the next profile cannot duplicate model output or tool execution.
 		}
 	}
+}
+
+func advanceTaskLLMProfile(hooks taskLLMStreamHooks, selection taskLLMSelection, cause error) (db.TaskLLMTransition, bool, error) {
+	if selection.profileID == 0 {
+		return db.TaskLLMTransition{}, false, nil
+	}
+	if isQuotaExhaustedError(cause) && hooks.exhaust != nil {
+		transition, err := hooks.exhaust(selection, cause)
+		return transition, true, err
+	}
+	if isTaskFailoverTransientError(cause) && hooks.transient != nil {
+		transition, err := hooks.transient(selection, cause)
+		return transition, true, err
+	}
+	return db.TaskLLMTransition{}, false, nil
 }
 
 func streamEventCommitsOutput(event llm.StreamEvent) bool {
@@ -449,6 +490,30 @@ func isRetryableStreamError(err error) bool {
 	// 其余(传输 reset/EOF/timeout、408/429/5xx、流内 error 事件如 anthropic
 	// overloaded_error 等)一律视为瞬时,允许重试。
 	return true
+}
+
+// isTaskFailoverTransientError identifies failures that are worth moving to the
+// next task-chain provider after the same-provider retry budget is exhausted.
+func isTaskFailoverTransientError(err error) bool {
+	if err == nil || isQuotaExhaustedError(err) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	s := strings.ToLower(err.Error())
+	if strings.Contains(s, "timeout") || strings.Contains(s, "deadline exceeded") ||
+		strings.Contains(s, "connection reset") || strings.Contains(s, "connection refused") ||
+		strings.Contains(s, "network is unreachable") || strings.Contains(s, "dial tcp") ||
+		strings.Contains(s, "unexpected eof") || strings.TrimSpace(s) == "eof" {
+		return true
+	}
+	for _, code := range []string{"500", "502", "503", "504"} {
+		if strings.Contains(s, "status "+code) || strings.Contains(s, "status code "+code) || strings.Contains(s, "http "+code) {
+			return true
+		}
+	}
+	return false
 }
 
 // CompactionWindow mirrors current()'s precedence so the context window always
