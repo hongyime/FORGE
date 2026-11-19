@@ -430,6 +430,30 @@ func TestSeedFeedFromSnapshotBatchesAndAdvancesCursor(t *testing.T) {
 	}
 }
 
+func TestSeedFeedSkipsUnresolvableTargets(t *testing.T) {
+	dir := t.TempDir()
+	feed := newTestFeed(t, feedHeader+"\n")
+	source := filepath.Join(dir, "seeds.txt")
+	if err := os.WriteFile(source, []byte("requests.post\nexample.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	feedTargetResolver = func(target string) bool { return target == "example.com" }
+
+	n, err := seedFeedFromSources(feed, []string{source}, 2, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("seeded %d targets, want 1", n)
+	}
+	if got := readFeedLines(t, feed); len(got) != 3 || got[1] != "example.com" {
+		t.Fatalf("feed = %#v, want only the resolvable target", got)
+	}
+}
+
 func TestSeedFeedSkipsInvalidValues(t *testing.T) {
 	dir := t.TempDir()
 	feed := newTestFeed(t, feedHeader+"\n")
