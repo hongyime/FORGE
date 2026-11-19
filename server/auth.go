@@ -439,31 +439,9 @@ func (s *Server) WarnIfExposed(addr string) {
 	log.Printf("[auth] warning: admin password is not set but the server is bound to %q, so other hosts can reach it; the first init request claims the admin account - do not expose this port until setup is complete (default 127.0.0.1:8787)", addr)
 }
 
-// sseTokenPaths are the fixed EventSource routes whose clients cannot set an
-// Authorization header, so they may authenticate with ?token= instead.
-var sseTokenPaths = map[string]struct{}{
-	"/api/logs/stream":                 {},
-	"/api/exploration/activity/stream": {},
-}
-
-// isSSETokenPath reports whether p is an SSE route allowed to read the JWT from
-// the query string: the two fixed paths plus /api/side-questions/{requestID}/events.
-// Any other route must use the header or cookie.
-func isSSETokenPath(p string) bool {
-	if _, ok := sseTokenPaths[p]; ok {
-		return true
-	}
-	const prefix, suffix = "/api/side-questions/", "/events"
-	rest, ok := strings.CutPrefix(p, prefix)
-	if !ok {
-		return false
-	}
-	id, ok := strings.CutSuffix(rest, suffix)
-	return ok && id != "" && !strings.Contains(id, "/")
-}
-
-// extractToken reads the JWT from Authorization: Bearer header, forge_token
-// cookie, or — only on SSE routes — the ?token= query param.
+// extractToken reads the JWT from Authorization: Bearer header or the
+// forge_token cookie. EventSource sends the HttpOnly cookie with credentials;
+// accepting a bearer token in a URL would expose it to history and proxy logs.
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
@@ -472,9 +450,6 @@ func extractToken(r *http.Request) string {
 		if c, err := r.Cookie("forge_token"); err == nil && c.Value != "" {
 			return c.Value
 		}
-	}
-	if isSSETokenPath(r.URL.Path) {
-		return r.URL.Query().Get("token")
 	}
 	return ""
 }

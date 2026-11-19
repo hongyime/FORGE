@@ -160,4 +160,30 @@ describe("ProgressTab reconnect banner", () => {
     expect(screen.getByText("nmap")).toBeInTheDocument();
     expect(screen.getByText("Recon")).toBeInTheDocument();
   });
+
+  it("polls a later row after an SSE error", async () => {
+    vi.mocked(api.activity)
+      .mockResolvedValueOnce({
+        items: [
+          row(1, "phase", { phase: "scope", status: "done" }),
+          row(2, "tool", { phase: "recon", status: "started", tool: "nmap" }),
+        ],
+        cursor: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [row(3, "tool", { phase: "recon", status: "ok", tool: "dig" })],
+        cursor: 3,
+      });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ProgressTab taskId="t1" goal="example.com" />
+      </NextIntlClientProvider>,
+    );
+
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    await act(async () => {
+      FakeEventSource.instances[0].onerror?.();
+    });
+    await waitFor(() => expect(screen.getByText("dig")).toBeInTheDocument(), { timeout: 3_000 });
+  });
 });

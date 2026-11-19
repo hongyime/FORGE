@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"forge/db"
 )
 
 type caseEvent struct {
@@ -48,6 +50,7 @@ type caseWorkspace struct {
 	Notes          string           `json:"notes"`
 	NotesUpdatedAt string           `json:"notes_updated_at,omitempty"`
 	Timeline       []caseEvent      `json:"timeline"`
+	HasMore        bool             `json:"has_more"`
 	Pivots         []casePivot      `json:"pivots"`
 	IOCs           caseIOCs         `json:"iocs"`
 	Evidence       evidenceManifest `json:"evidence"`
@@ -67,8 +70,11 @@ func (s *Server) taskCase(w http.ResponseWriter, r *http.Request) {
 		ws.NotesUpdatedAt = notes.UpdatedAt
 	}
 	if t.Store != nil {
-		if acts, _, err := t.Store.ActivityList(nil, 0, 500); err == nil {
-			for _, a := range acts {
+		before := int64(atoiDefault(r.URL.Query().Get("before"), 0))
+		if acts, hasMore, err := t.Store.ActivityPage(db.ActivitySessionFilter{}, before, 200); err == nil {
+			ws.HasMore = hasMore
+			for i := len(acts) - 1; i >= 0; i-- {
+				a := acts[i]
 				ws.Timeline = append(ws.Timeline, caseEvent{
 					ID: a.ID, Time: a.CreatedAt.UTC().Format(time.RFC3339), Worker: a.Worker, Kind: a.Kind, Tool: a.Tool, Summary: a.Summary, Error: a.IsError,
 				})
