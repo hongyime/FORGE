@@ -654,13 +654,8 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	cfg := s.profileConfig(p)
 	// 空 key 闸门只属 HTTP 档案:CLI 档案的凭证由本机 CLI 账户持有,存储内
 	// api_key 恒空 —— 空 key 对 CLI 不是「未配置」信号。
-	if p.Kind == "cli" {
-		// Failed and unbound credentials never route. An unverified source is
-		// an operator-visible warning state, not implicit permission to spend.
-		if p.CredentialVerificationState == "failed" || p.CredentialVerificationState == "unbound" ||
-			(p.CredentialVerificationState != "ready" && !p.AllowUnverifiedDispatch) {
-			return cfg, false
-		}
+	if !profileDispatchEligible(p) {
+		return cfg, false
 	} else if cfg.APIKey == "" {
 		return cfg, false
 	}
@@ -668,6 +663,14 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	s.llmProf = p.Name
 	s.cfgMu.Unlock()
 	return cfg, true
+}
+
+// profileDispatchEligible is the verification gate for persisted CLI profiles.
+// Failed and unbound credentials never route; an unverified source requires an
+// explicit operator acknowledgement.
+func profileDispatchEligible(p *db.LLMProfile) bool {
+	return p != nil && (p.Kind != "cli" || (p.CredentialVerificationState != "failed" &&
+		p.CredentialVerificationState != "unbound" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch)))
 }
 
 // VerifyProfile executes the explicit "Verify account" action for a CLI profile:
@@ -852,15 +855,15 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 }
 
 // loadProfileConfig builds an agent.Config from a specific profile id (with its key).
-// ok=false when the profile is missing, or is HTTP and has no key — callers fall
-// back to the global active profile.
+// ok=false when the profile is missing, is an ineligible CLI profile, or is HTTP
+// and has no key — callers fall back to the global active profile.
 func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	p, err := s.m.pg.ProfileByID(id)
 	if err != nil || p == nil {
 		return agent.Config{}, false
 	}
 	cfg := s.profileConfig(p)
-	if p.Kind != "cli" && cfg.APIKey == "" {
+	if !profileDispatchEligible(p) || (p.Kind != "cli" && cfg.APIKey == "") {
 		return cfg, false
 	}
 	return cfg, true

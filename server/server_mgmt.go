@@ -2417,6 +2417,19 @@ func (s *Server) pgActivateProfile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	p, err := pg.ProfileByID(body.ID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if p == nil {
+		writeErr(w, 404, "LLM profile not found")
+		return
+	}
+	if !profileDispatchEligible(p) {
+		writeErr(w, http.StatusConflict, "CLI profile is not eligible for dispatch")
+		return
+	}
 	if err := pg.SetActiveProfile(body.ID); err != nil {
 		writeErr(w, 500, err.Error())
 		return
