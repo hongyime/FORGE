@@ -50,8 +50,8 @@ func (s *Server) gateVuln(t *Task, kind string) (bool, string) {
 	return false, GateReasonNoEnumeration
 }
 
-// gateExploit requires a confirmed authorization plus at least one vuln
-// candidate or web endpoint. A bare service/open port is not enough.
+// gateExploit requires a confirmed authorization and a recorded finding. A
+// candidate, endpoint, or bare service/open port is not enough to exploit.
 func (s *Server) gateExploit(t *Task, kind string) (bool, string) {
 	if t == nil {
 		return false, GateReasonNoAuth
@@ -60,19 +60,11 @@ func (s *Server) gateExploit(t *Task, kind string) (bool, string) {
 	if !s.phaseAuthorizationConfirmed(taskID) {
 		return false, GateReasonNoAuth
 	}
-	facts, err := t.Store.ListByKind(db.KindFact, 500)
-	if err != nil {
-		return false, GateReasonNoExploitCandidates
-	}
 	findings, err := t.Store.ListByKind(db.KindFinding, 1)
 	if err != nil {
 		return false, GateReasonNoExploitCandidates
 	}
-	assets := s.gateAssets(taskID)
-	if typedExploitHasVuln(facts, findings) {
-		return true, ""
-	}
-	if _, ok := typedExploitWebURL(t, kind, facts, assets); ok {
+	if len(findings) > 0 {
 		return true, ""
 	}
 	return false, GateReasonNoExploitCandidates

@@ -52,6 +52,7 @@ func TestPhaseGateAllowsWithEvidence(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
 	seedTypedExploitEndpointFact(t, task)
+	seedTypedExploitFinding(t, task)
 	seedTypedEnumReconFact(t, task, "80/tcp open http Apache httpd 2.4.49")
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
 		t.Fatal(err)
