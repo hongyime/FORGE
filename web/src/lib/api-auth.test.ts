@@ -62,3 +62,18 @@ test("initPassword surfaces the server error message verbatim", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("login leaves the session token out of localStorage and request headers", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ token: "jwt" }));
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  try {
+    await api.login("FORGE", "long-enough password");
+
+    expect(localStorage.getItem("forge_token")).toBeNull();
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(new Headers(init.headers).has("Authorization")).toBe(false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

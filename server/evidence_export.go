@@ -94,21 +94,55 @@ func (s *Server) taskEvidenceExport(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	tmp, err := os.CreateTemp(s.m.dir, ".forge-evidence-*.zip")
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to build evidence export")
+		return
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := writeEvidenceZIP(tmp, man, activities, files); err != nil {
+		tmp.Close()
+		writeErr(w, http.StatusInternalServerError, "failed to build evidence export")
+		return
+	}
+	if err := tmp.Close(); err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to build evidence export")
+		return
+	}
+	tmp, err = os.Open(tmpName)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to build evidence export")
+		return
+	}
+	defer tmp.Close()
+	info, err := tmp.Stat()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to build evidence export")
+		return
+	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=forge-task-%s-evidence.zip", t.ID))
-	zw := zip.NewWriter(w)
-	defer zw.Close()
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", info.Size()))
+	_, _ = io.Copy(w, tmp)
+}
+
+var evidenceZipAddFile = addZipFile
+
+func writeEvidenceZIP(dst io.Writer, man evidenceManifest, activities []byte, files []evidenceZipFile) error {
+	zw := zip.NewWriter(dst)
 	if err := writeZipBytes(zw, "manifest.json", marshalIndentJSON(man)); err != nil {
-		return
+		return err
 	}
 	if err := writeZipBytes(zw, "activity.json", activities); err != nil {
-		return
+		return err
 	}
 	for _, f := range files {
-		if err := addZipFile(zw, f); err != nil {
-			return
+		if err := evidenceZipAddFile(zw, f); err != nil {
+			return err
 		}
 	}
+	return zw.Close()
 }
 
 func (s *Server) buildEvidenceManifest(t *Task) (evidenceManifest, error) {

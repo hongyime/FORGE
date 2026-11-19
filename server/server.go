@@ -1012,9 +1012,11 @@ func (s *Server) Handler() http.Handler {
 
 	// Auth routes — exempt from JWT check (handled in requireAuth)
 	mux.HandleFunc("GET /api/auth/status", s.authStatus)
+	mux.HandleFunc("GET /api/auth/session", s.authSession)
 	mux.HandleFunc("POST /api/auth/init", s.authInit)
 	mux.HandleFunc("POST /api/auth/login", s.authLogin)
 	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
+	mux.HandleFunc("POST /api/auth/logout", s.authLogout)
 
 	mux.HandleFunc("GET /api/health", s.health)
 	// Mount the tunnel only when enabled; an absent route answers 404, so a
@@ -4509,6 +4511,9 @@ func corsWith(allowed map[string]bool, next http.Handler) http.Handler {
 			w.Header().Add("Vary", "Origin")
 			if allowed["*"] || allowed[strings.ToLower(origin)] {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
+				if !allowed["*"] {
+					w.Header().Set("Access-Control-Allow-Credentials", "true")
+				}
 				w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			}

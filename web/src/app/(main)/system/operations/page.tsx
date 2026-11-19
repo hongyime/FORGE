@@ -13,10 +13,7 @@ import { api } from "@/lib/api";
 type WorkspaceEntry = { name: string; path: string; dir: boolean; size: number };
 
 async function downloadGraph(format: string) {
-  const token = typeof window === "undefined" ? null : localStorage.getItem("forge_token");
-  const response = await fetch(`/api/graph/export?format=${encodeURIComponent(format)}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-  });
+  const response = await fetch(`/api/graph/export?format=${encodeURIComponent(format)}`);
   if (!response.ok) throw new Error(`Graph export failed (${response.status})`);
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
@@ -93,10 +90,7 @@ export default function OperationsPage() {
 
   async function downloadFile() {
     if (!selected) return;
-    const token = localStorage.getItem("forge_token");
-    const response = await fetch(`/api/workspace/download?path=${encodeURIComponent(selected)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
+    const response = await fetch(`/api/workspace/download?path=${encodeURIComponent(selected)}`);
     if (!response.ok) {
       setMessage(`Download failed (${response.status})`);
       return;

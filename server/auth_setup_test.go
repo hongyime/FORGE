@@ -14,6 +14,22 @@ import (
 // 루프백 바인딩 판정을 각각 확인한다. DB 를 거치는 전체 흐름은
 // auth_init_db_test.go 가 맡는다.
 
+func TestSetAuthCookieIsHTTPOnly(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "https://forge.example/api/auth/login", nil)
+	setAuthCookie(rec, req, "jwt")
+	for _, c := range rec.Result().Cookies() {
+		if c.Name != authCookieName {
+			continue
+		}
+		if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/" {
+			t.Fatalf("auth cookie = %+v, want Secure HttpOnly SameSite=Lax at /", c)
+		}
+		return
+	}
+	t.Fatal("auth response did not set forge_token cookie")
+}
+
 func TestSigningKeyBoundToPasswordHash(t *testing.T) {
 	s := &Server{jwtKey: []byte(strings.Repeat("k", 32))}
 	if !bytes.Equal(s.signingKey(""), s.jwtKey) {

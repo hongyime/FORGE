@@ -25,7 +25,7 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 	}{
 		{"example.com", "example.com", "root_domain", false},
 		{" Example.COM. ", "example.com", "root_domain", false},
-		{"https://app.example.com/login?q=1", "app.example.com", "root_domain", false},
+		{"https://app.example.com/login?q=1", "https://app.example.com/login?q=1", "url", false},
 		{"example.com:8443", "example.com", "root_domain", false},
 		{"127.0.0.1", "127.0.0.1", "ip", false},
 		{"[2001:db8::1]:443", "2001:db8::1", "ip", false},
@@ -147,6 +147,53 @@ func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
 			t.Fatal("typed intake ladder handoff did not start the planner")
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestIntakeURLTargetEntersURLPhaseLadder(t *testing.T) {
+	allowFeedTestTargets(t)
+	s, m := newCreationTestServer(t)
+	s.ctx = context.Background()
+	kinds := make(chan string, 1)
+	s.phaseRunnerFn = func(_ *Task, kind string) autopilot.Runner {
+		kinds <- kind
+		return &recordingPhaseRunner{}
+	}
+	s.phaseLoopOpts = autopilot.Options{MaxCycles: 16, CycleInterval: time.Nanosecond, Sleep: func(time.Duration) {}}
+
+	const target = "https://url-intake.example.com:8443/login?next=home"
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["`+target+`"]}`))
+	rec := httptest.NewRecorder()
+	s.intake(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Targets) != 1 || out.Targets[0].TaskID == "" {
+		t.Fatalf("intake targets = %#v, want one created task", out.Targets)
+	}
+	taskID := mustTaskID(t, out.Targets[0].TaskID)
+	t.Cleanup(func() { cleanupIntakeTask(t, m, taskID) })
+	task, ok := m.Task(out.Targets[0].TaskID)
+	if !ok {
+		t.Fatalf("task %s not found", out.Targets[0].TaskID)
+	}
+	defer s.engine.StopTask(task.ID)
+	if task.Goal != target {
+		t.Fatalf("task goal = %q, want literal URL %q", task.Goal, target)
+	}
+	select {
+	case kind := <-kinds:
+		if kind != "url" {
+			t.Fatalf("typed ladder kind = %q, want url", kind)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("URL intake did not enter the typed phase ladder")
 	}
 }
 

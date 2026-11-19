@@ -22,6 +22,7 @@ import (
 
 const (
 	jwtKeyFilename = "jwt.key"
+	authCookieName = "forge_token"
 	authPassKey    = "auth.password_hash"
 	jwtTTL         = 7 * 24 * time.Hour
 	keyChars       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -95,6 +96,22 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	}
 	log.Printf("[auth] wrote a new JWT key to %s", filepath.Base(path))
 	return []byte(key), nil
+}
+
+func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     authCookieName,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(jwtTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func clearAuthCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: authCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
 // randomToken returns n characters drawn from keyChars with crypto/rand.
@@ -495,6 +512,19 @@ func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"initialized": hash != ""})
 }
 
+func (s *Server) authSession(w http.ResponseWriter, r *http.Request) {
+	if !s.verifyToken(extractToken(r)) {
+		writeErr(w, http.StatusUnauthorized, authErrUnauthorized)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
+}
+
+func (s *Server) authLogout(w http.ResponseWriter, _ *http.Request) {
+	clearAuthCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // POST /api/auth/init — sets the password for the first time; rejected if already
 // set. The route is reachable without a session because no account exists yet.
 func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
@@ -565,6 +595,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("[auth] admin password initialized (client=%s)", clientLogID(r))
+	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
@@ -639,6 +670,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("[auth] admin password changed; all existing sessions are now invalid (client=%s)", clientLogID(r))
+	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"ok": true, "token": tok})
 }
 
@@ -686,5 +718,6 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, authErrTokenGen)
 		return
 	}
+	setAuthCookie(w, r, tok)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }

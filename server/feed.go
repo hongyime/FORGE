@@ -667,6 +667,14 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 		if target == "" || strings.HasPrefix(target, "#") {
 			continue
 		}
+		if strings.Contains(target, "://") {
+			u, err := url.Parse(target)
+			if err != nil || u.Hostname() == "" {
+				log.Printf("[feed] rejected invalid target %q", target)
+				continue
+			}
+			target = u.Hostname()
+		}
 		canonical, _, err := normalizeIntakeTarget(target)
 		if err != nil {
 			log.Printf("[feed] rejected invalid target %q: %v", target, err)

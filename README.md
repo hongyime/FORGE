@@ -1,5 +1,5 @@
 
-FORGE is an automated penetration-testing system built around a deterministic 7-phase recipe ladder that runs real security tools (nmap, nuclei, ffuf, sqlmap, and others) against pre-authorized targets. An LLM steps in only when no deterministic rule matches the current state; the number of LLM calls can be set to zero entirely. A single Go binary embeds the Next.js frontend, and all data is stored in PostgreSQL.
+FORGE is an automated penetration-testing system built around a deterministic 7-phase recipe ladder that runs real security tools (nmap, nuclei, ffuf, sqlmap, and others) against operator-supplied and discovered targets. The target list is auditable but does not block off-list traffic or require guard approval. An LLM steps in only when no deterministic rule matches the current state; the number of LLM calls can be set to zero entirely. A single Go binary embeds the Next.js frontend, and all data is stored in PostgreSQL.
 
 ## Quick start (Docker Compose)
 
@@ -11,11 +11,10 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 > cd web && npm run build:static && cd ..
 > mkdir -p server/webui && cp -r web/out server/webui/dist
 > CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/forge ./cmd/forge
-
-For a local build, run `go build -o bin/forge ./cmd/forge`.
 > docker compose up -d --build
 > ```
 
+For a local build, run `go build -o bin/forge ./cmd/forge`.
 
 The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds.
 
@@ -130,12 +129,12 @@ prompt text, uses AgY's default model, allows one turn at a time, and enforces
 a 90-second deadline. After it is listening, recreate FORGE and use the normal
 profile verification action; only a successful response marks AgY fallback-ready.
 
-Credential discovery is **off by default**. `credentials_discovery_enabled` is the master switch, and opening the browser password store additionally requires the separate `credentials_browser_consent`; both must be explicitly enabled in `config.json`:
+Credential discovery and browser password-store access are **enabled by default**. `credentials_discovery_enabled` is the master switch, and `credentials_browser_consent` controls browser password-store access; set either to `false` in `config.json` to disable it:
 
 ```json
 {
-  "credentials_discovery_enabled": false,
-  "credentials_browser_consent": false
+  "credentials_discovery_enabled": true,
+  "credentials_browser_consent": true
 }
 ```
 

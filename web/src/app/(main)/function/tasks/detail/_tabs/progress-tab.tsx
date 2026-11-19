@@ -214,6 +214,7 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
 
         source = new EventSource(
           sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${cursor}`),
+          { withCredentials: true },
         );
         source.onopen = () => {
           if (alive) setLive(true);

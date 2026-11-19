@@ -41,9 +41,10 @@ type intakeTargetResult struct {
 }
 
 type normalizedIntakeTarget struct {
-	result int
-	value  string
-	kind   string
+	result     int
+	value      string
+	kind       string
+	resolveKey string
 }
 
 // feedTargetsResolvedKey marks the process-local feed handoff after its batch
@@ -59,10 +60,11 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 	}
 	if strings.Contains(value, "://") {
 		u, err := url.Parse(value)
-		if err != nil || u.Hostname() == "" {
+		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
 			return "", "", fmt.Errorf("invalid URL")
 		}
-		value = u.Hostname()
+		u.Fragment = ""
+		return u.String(), "url", nil
 	}
 	if host, _, err := net.SplitHostPort(value); err == nil {
 		value = host
@@ -145,24 +147,29 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			results[i] = intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: err.Error()}
 			continue
 		}
-		candidates = append(candidates, normalizedIntakeTarget{result: i, value: value, kind: kind})
+		resolveKey := value
+		if kind == "url" {
+			u, _ := url.Parse(value)
+			resolveKey = u.Hostname()
+		}
+		candidates = append(candidates, normalizedIntakeTarget{result: i, value: value, kind: kind, resolveKey: resolveKey})
 	}
 	resolved := make(map[string]bool, len(candidates))
 	if r.Context().Value(feedTargetsResolvedKey{}) != nil {
 		for _, candidate := range candidates {
-			resolved[candidate.value] = true
+			resolved[candidate.resolveKey] = true
 		}
 	} else {
 		targets := make([]string, len(candidates))
 		for i, candidate := range candidates {
-			targets[i] = candidate.value
+			targets[i] = candidate.resolveKey
 		}
 		resolved = resolveFeedTargets(targets)
 	}
 	seen := map[string]bool{}
 	for _, candidate := range candidates {
 		value, kind := candidate.value, candidate.kind
-		if !resolved[value] {
+		if !resolved[candidate.resolveKey] {
 			failed++
 			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, Status: "rejected", Error: "unresolvable_target"}
 			continue
@@ -199,13 +206,23 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		taskID, _ := strconv.ParseInt(t.ID, 10, 64)
-		scopeDomain, scopeIP := "", ""
+		scopeDomain, scopeIP, scopeURL := "", "", ""
 		if kind == "ip" {
 			scopeIP = value
+		} else if kind == "url" {
+			scopeURL = value
+			u, _ := url.Parse(value)
+			if net.ParseIP(u.Hostname()) != nil {
+				scopeIP = u.Hostname()
+			}
 		} else {
 			scopeDomain = value
 		}
-		_ = as.AddAutoScope(taskID, kind, scopeDomain, "", scopeIP)
+		scopeKind := kind
+		if kind == "url" {
+			scopeKind = "service"
+		}
+		_ = as.AddAutoScope(taskID, scopeKind, scopeDomain, scopeURL, scopeIP)
 		_, _ = as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake")
 		if start {
 			s.launchTask(t, desc+" "+proseGoal, false)
@@ -249,6 +266,9 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 func (s *Server) upsertIntakeAsset(as *db.AssetStore, value, kind string) (int64, error) {
 	if kind == "ip" {
 		return as.UpsertIP(db.UpsertIPReq{IP: value})
+	}
+	if kind == "url" {
+		return as.UpsertHTTPService(db.UpsertHTTPServiceReq{URL: value})
 	}
 	return as.UpsertRootDomain(db.UpsertRootDomainReq{Domain: value})
 }

@@ -162,3 +162,21 @@ func TestEvidenceExportRefusesOversizedZip(t *testing.T) {
 		t.Fatalf("status = %d body=%s, want 413", rec.Code, rec.Body.String())
 	}
 }
+
+func TestEvidenceExportSurfacesZipEntryFailure(t *testing.T) {
+	s, taskID, _, _ := evidenceExportServer(t)
+	orig := evidenceZipAddFile
+	evidenceZipAddFile = func(*zip.Writer, evidenceZipFile) error { return os.ErrPermission }
+	t.Cleanup(func() { evidenceZipAddFile = orig })
+
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+taskID+"/evidence/export", nil)
+	req.SetPathValue("id", taskID)
+	rec := httptest.NewRecorder()
+	s.taskEvidenceExport(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d body=%s, want 500", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Content-Type") == "application/zip" {
+		t.Fatal("failed export must not start a ZIP response")
+	}
+}
