@@ -41,14 +41,18 @@ func (d *DB) CompleteTaskArchive(
 		return err
 	}
 	var taskID, expID int64
-	var state string
-	if err := tx.QueryRow(`SELECT archive.task_id,task.exploration_id,archive.state
+	var state, status string
+	var paused bool
+	if err := tx.QueryRow(`SELECT archive.task_id,task.exploration_id,archive.state,task.status,task.paused
 FROM task_archives archive JOIN tasks task ON task.id=archive.task_id
-WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID, &state); err != nil {
+WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID, &state, &status, &paused); err != nil {
 		return err
 	}
 	if state != Archiving || taskID != snapshot.TaskID || expID != snapshot.ExplorationID {
 		return fmt.Errorf("%w: archive snapshot identity/state mismatch", ErrTaskArchiveState)
+	}
+	if !paused && !IsTerminal(status) {
+		return ErrTaskArchiveIneligible
 	}
 	var dependent int64
 	err = tx.QueryRow(`SELECT child.id FROM task_relations relation

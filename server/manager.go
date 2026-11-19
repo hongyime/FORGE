@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -410,7 +411,10 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := secureWorkspace(dir); err != nil {
 		return nil, err
 	}
 	dsn, source, err := pgdb.DSN()
@@ -526,6 +530,27 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// restart with capture already on keeps Playwright routed through the proxy.
 	m.syncBrowserMCPProxy()
 	return m, nil
+}
+
+// secureWorkspace migrates existing runtime artifacts as well as securing new
+// data directories. Symlinks are never followed or altered.
+func secureWorkspace(dir string) error {
+	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.Type()&fs.ModeSymlink != 0 {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return os.Chmod(path, 0o700)
+		}
+		if info.Mode().IsRegular() {
+			return os.Chmod(path, 0o600)
+		}
+		return nil
+	})
 }
 
 // TrafficEnabled reports whether traffic capture is on (default off). When off,
@@ -1271,7 +1296,8 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 
 	var queuedAt, completedAt, firstRunAt, deadlineAt sql.NullTime
 	var committedMode string
-	err = m.pg.QueryRow(`UPDATE tasks
+	err = m.pg.QueryRow(`WITH admitted AS (
+	UPDATE tasks
 	SET status=$2,
 	    completed_at=CASE
 	        WHEN $2 IN ('done','failed','timeout') THEN COALESCE(completed_at, now())
@@ -1303,7 +1329,12 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 	        ELSE $7
 	    END
 	WHERE id=$1 AND deleted_at IS NULL AND status=$6 AND (owner IS NULL OR owner=$7)
-	RETURNING queued_at, queue_mode, completed_at, first_run_at, deadline_at`, n, status, queued, mode, preservePosition, expectedStatus, distributed.NodeToken()).
+	RETURNING id, queued_at, queue_mode, completed_at, first_run_at, deadline_at
+), canceled_archive AS (
+	DELETE FROM task_archives archive USING admitted
+	WHERE archive.task_id=admitted.id AND archive.state=$8
+)
+SELECT queued_at, queue_mode, completed_at, first_run_at, deadline_at FROM admitted`, n, status, queued, mode, preservePosition, expectedStatus, distributed.NodeToken(), pgdb.ArchiveQueued).
 		Scan(&queuedAt, &committedMode, &completedAt, &firstRunAt, &deadlineAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("task %s lifecycle changed before admission (expected status %q)", id, expectedStatus)
