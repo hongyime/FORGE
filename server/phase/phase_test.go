@@ -214,7 +214,7 @@ func TestPrerequisitesMatchEnforcedGates(t *testing.T) {
 		want  []string
 	}{
 		{PhaseVuln, []string{"enumeration", "service", "web"}},
-		{PhaseExploit, []string{"authorization", "candidate", "endpoint"}},
+		{PhaseExploit, []string{"authorization", "recorded finding"}},
 		{PhasePost, []string{"exploitation succeeded", "foothold"}},
 		{PhaseReport, []string{"always proceeds", "zero findings"}},
 	} {
