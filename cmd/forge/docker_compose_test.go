@@ -42,6 +42,19 @@ func TestComposePlaintextOverrideRequiresLoopbackPublication(t *testing.T) {
 		t.Fatalf("default Compose listener rejected: %v", err)
 	}
 
+	ipv6 := composeForgeService(t, []string{"FORGE_BIND=::1"})
+	if len(ipv6.Ports) == 0 || ipv6.Ports[0].HostIP != "::1" || ipv6.Ports[0].Target != 8787 {
+		t.Fatalf("IPv6 Compose publication = %#v, want ::1 port 8787", ipv6.Ports)
+	}
+	allow = composeEntrypointEnv(t, ipv6)["FORGE_ALLOW_INSECURE_HTTP"]
+	if allow != "1" {
+		t.Fatalf("IPv6 Compose entrypoint FORGE_ALLOW_INSECURE_HTTP = %q, want 1", allow)
+	}
+	t.Setenv("FORGE_ALLOW_INSECURE_HTTP", allow)
+	if err := server.ValidatePlaintextHTTPBind(":8787"); err != nil {
+		t.Fatalf("IPv6 Compose listener rejected: %v", err)
+	}
+
 	remote := composeForgeService(t, []string{"FORGE_BIND=0.0.0.0"})
 	if len(remote.Ports) == 0 || remote.Ports[0].HostIP != "0.0.0.0" || remote.Ports[0].Target != 8787 {
 		t.Fatalf("remote Compose publication = %#v, want 0.0.0.0 port 8787", remote.Ports)
