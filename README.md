@@ -131,6 +131,8 @@ profile verification action; only a successful response marks AgY fallback-ready
 
 Credential discovery and browser password-store access are **enabled by default**. `credentials_discovery_enabled` is the master switch, and `credentials_browser_consent` controls browser password-store access; set either to `false` in `config.json` to disable it. Authenticated `PUT /api/settings` values for either field persist in PostgreSQL and override the matching config-file value immediately:
 
+On Linux, browser collection first obtains the Chromium key through `secret-tool`. If the desktop secret service is unavailable (as on a headless host), FORGE intentionally falls back to Chromium's legacy `peanuts` key derivation so it can decrypt legacy `v10` and `v11` password blobs. Newer app-bound `v20` blobs remain explicitly unsupported.
+
 ```json
 {
   "credentials_discovery_enabled": true,
