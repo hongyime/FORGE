@@ -62,10 +62,9 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 			}
 		}
 
-		// --- mcp: connect enabled servers that are directly visible to this agent
-		// OR skill-gated (named in a visible skill's mcps field). Directly-visible
-		// and NOT gated → global (unlocked from session start). Skill-gated →
-		// deferred until that skill is invoked (regardless of direct visibility).
+		// --- mcp: connect only enabled servers directly visible to this agent.
+		// A visible skill may defer a directly visible server, but cannot grant
+		// visibility to one the agent was never allowed to use.
 		var closers []io.Closer
 		serverTools := map[string][]string{} // server name → its tool names
 		var allNames, globalNames []string
@@ -79,9 +78,9 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 					continue
 				}
 				directVisible := want[m.ID]
-				skillGated := gated[m.Name]
-				if !directVisible && !skillGated {
-					continue // neither directly visible nor referenced by a visible skill
+				skillGated := directVisible && gated[m.Name]
+				if !directVisible {
+					continue
 				}
 				cl, err := connectMCP(ctx, m)
 				if err != nil {

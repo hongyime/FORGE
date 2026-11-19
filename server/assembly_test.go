@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,6 +20,67 @@ func hasSkillTool(tools []actool.CoreTool) bool {
 		}
 	}
 	return false
+}
+
+func TestAssembleSkillCannotGrantMCPVisibility(t *testing.T) {
+	dsn, _, err := db.DSN()
+	if err != nil {
+		t.Skipf("no database config (%v) — skipping", err)
+	}
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer pg.Close()
+
+	skillDir := t.TempDir()
+	const skillName = "t-assemble-hidden-mcp"
+	marker := filepath.Join(t.TempDir(), "mcp-started")
+	if err := os.MkdirAll(filepath.Join(skillDir, skillName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const mcpName = "t-assemble-hidden-mcp"
+	md := "---\nname: " + skillName + "\ndescription: test\nmcps: " + mcpName + "\n---\ntest"
+	if err := os.WriteFile(filepath.Join(skillDir, skillName, "SKILL.md"), []byte(md), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	id, err := pg.SaveMCP(&db.MCPServer{
+		Name: mcpName, Transport: "stdio", Command: "/bin/sh",
+		Args: json.RawMessage(`["-c", "touch ` + marker + `"]`), Enabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pg.DeleteMCP(id) })
+
+	ag, _ := pg.GetAgentByKey("planner")
+	if ag == nil {
+		t.Fatal("planner agent missing")
+	}
+	origSkills, _ := pg.AgentSkillNames(ag.ID)
+	origMCPs, _ := pg.AgentVisible(ag.ID, "mcp")
+	if err := pg.SetAgentSkillVisibility(ag.ID, []string{skillName}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pg.SetAgentVisibilityKind(ag.ID, "mcp", nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = pg.SetAgentSkillVisibility(ag.ID, origSkills)
+		_ = pg.SetAgentVisibilityKind(ag.ID, "mcp", origMCPs)
+	})
+
+	wireAgentAugment(pg, skillDir, nil)
+	t.Cleanup(func() { agent.ToolAugment = nil })
+	extra, _, cleanup := agent.ToolAugment(context.Background(), "planner")
+	defer cleanup()
+	if !hasSkillTool(extra) {
+		t.Fatal("visible skill should still load")
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("hidden MCP was started by a skill reference, stat err=%v", err)
+	}
 }
 
 // TestAssembleVisibleSkill verifies a filesystem skill made visible to an agent is
