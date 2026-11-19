@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"forge/agent/rules"
+	"forge/config"
 	"forge/db"
+	"forge/internal/vpn"
 	"golang.org/x/net/publicsuffix"
 )
 
@@ -101,6 +103,13 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 }
 
 func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
+	// Keep feed intake behind the same VPN gate as direct task creation.
+	if !config.SkipVPNCheck() {
+		if _, err := vpn.Status(); err != nil {
+			writeErr(w, http.StatusForbidden, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
+			return
+		}
+	}
 	as := s.assetStore()
 	if as == nil {
 		writeErr(w, http.StatusServiceUnavailable, "database unavailable")
