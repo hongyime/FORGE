@@ -51,6 +51,12 @@ func TestDialGuardRejectsLoopbackByDefault(t *testing.T) {
 	}
 }
 
+func TestNotificationTransportDoesNotUseProxy(t *testing.T) {
+	if notifyTransport.Proxy != nil {
+		t.Fatal("notification transport must bypass HTTP proxies so its dial guard sees the destination")
+	}
+}
+
 // TestDialGuardAllowsLoopbackWhenOptedIn 反向用例：显式打开后必须能用，
 // 否则本机 postfix / 内网中继这类合法部署会被一刀切废掉。
 func TestDialGuardAllowsLoopbackWhenOptedIn(t *testing.T) {
