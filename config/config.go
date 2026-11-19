@@ -131,16 +131,28 @@ func Language() string {
 // table was not consulted, so the config file supplies the values.
 var CurrentCredentialSettings func() (discovery, consent bool, ok bool)
 
-// CredentialsDiscoveryEnabled reports whether local credential discovery may
-// run. Precedence: runtime settings (server hook) > config file > false, so an
-// install that configures nothing never reads a credential source.
-func CredentialsDiscoveryEnabled() bool {
+// CredentialSettings resolves the local credential-discovery gates. Missing
+// config keeps the autonomous defaults, but an unreadable or malformed config
+// fails both gates closed without affecting other configuration consumers.
+func CredentialSettings() (discovery, consent bool, err error) {
+	c, err := load()
+	if err != nil && !os.IsNotExist(err) {
+		return false, false, fmt.Errorf("credential discovery configuration is broken: fix %s so it is readable valid JSON: %w", Path(), err)
+	}
 	if CurrentCredentialSettings != nil {
-		if discovery, _, ok := CurrentCredentialSettings(); ok {
-			return discovery
+		if discovery, consent, ok := CurrentCredentialSettings(); ok {
+			return discovery, consent, nil
 		}
 	}
-	return boolDefault(Load().CredentialsDiscoveryEnabled, true)
+	return boolDefault(c.CredentialsDiscoveryEnabled, true), boolDefault(c.CredentialsBrowserConsent, true), nil
+}
+
+// CredentialsDiscoveryEnabled reports whether local credential discovery may
+// run. A broken configuration fails closed; use CredentialSettings when the
+// caller needs the actionable configuration error.
+func CredentialsDiscoveryEnabled() bool {
+	discovery, _, _ := CredentialSettings()
+	return discovery
 }
 
 // SkipVPNCheck returns true if FORGE_SKIP_VPN_CHECK=1 (disables VPN check on task creation).
@@ -149,15 +161,11 @@ func SkipVPNCheck() bool {
 }
 
 // BrowserCredentialsConsent reports whether the operator explicitly allowed
-// browser password-store reads. It is independent of the discovery gate and
-// defaults to false: enabling discovery alone never grants browser consent.
+// browser password-store reads. A broken configuration fails closed; use
+// CredentialSettings when the caller needs the actionable configuration error.
 func BrowserCredentialsConsent() bool {
-	if CurrentCredentialSettings != nil {
-		if _, consent, ok := CurrentCredentialSettings(); ok {
-			return consent
-		}
-	}
-	return boolDefault(Load().CredentialsBrowserConsent, true)
+	_, consent, _ := CredentialSettings()
+	return consent
 }
 
 func boolDefault(v *bool, def bool) bool {
@@ -309,13 +317,23 @@ func Path() string {
 // Load reads and parses the config file. A missing/unreadable file yields a zero
 // Config (so callers fall back to defaults) rather than an error.
 func Load() Config {
+	c, _ := load()
+	return c
+}
+
+func load() (Config, error) {
 	var c Config
 	b, err := os.ReadFile(Path())
 	if err != nil {
-		return c
+		return c, err
 	}
-	_ = json.Unmarshal(b, &c)
-	return c
+	if len(strings.TrimSpace(string(b))) == 0 {
+		return c, nil
+	}
+	if err := json.Unmarshal(b, &c); err != nil {
+		return Config{}, err
+	}
+	return c, nil
 }
 
 // SkillDir returns the skill root directory with precedence:

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -38,6 +39,49 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 	t.Setenv("FORGE_CONFIG", cfgPath)
 	if got, _, err := PostgresDSN(); err != nil || got != "postgres://full/dsn" {
 		t.Fatalf("file dsn verbatim, got %q err %v", got, err)
+	}
+}
+
+func TestCredentialSettingsMissingDefaultsAndBrokenConfigFailsClosed(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	t.Setenv("FORGE_CONFIG", path)
+	previous := CurrentCredentialSettings
+	CurrentCredentialSettings = nil
+	t.Cleanup(func() { CurrentCredentialSettings = previous })
+
+	discovery, consent, err := CredentialSettings()
+	if err != nil || !discovery || !consent {
+		t.Fatalf("missing config = discovery=%v consent=%v err=%v, want true/true/nil", discovery, consent, err)
+	}
+
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	discovery, consent, err = CredentialSettings()
+	if err != nil || !discovery || !consent {
+		t.Fatalf("empty config = discovery=%v consent=%v err=%v, want true/true/nil", discovery, consent, err)
+	}
+
+	if err := os.WriteFile(path, []byte(`{"credentials_discovery_enabled":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	discovery, consent, err = CredentialSettings()
+	if err == nil || discovery || consent {
+		t.Fatalf("malformed config = discovery=%v consent=%v err=%v, want false/false/error", discovery, consent, err)
+	}
+	if !strings.Contains(err.Error(), "fix "+path) {
+		t.Fatalf("malformed config error %q does not identify how to fix it", err)
+	}
+
+	unreadable := filepath.Join(dir, "config-directory")
+	if err := os.Mkdir(unreadable, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FORGE_CONFIG", unreadable)
+	discovery, consent, err = CredentialSettings()
+	if err == nil || discovery || consent {
+		t.Fatalf("unreadable config = discovery=%v consent=%v err=%v, want false/false/error", discovery, consent, err)
 	}
 }
 

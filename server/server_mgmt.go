@@ -2176,11 +2176,15 @@ func (s *Server) pgCliDiscover(w http.ResponseWriter, r *http.Request) {
 // source is touched; with it on, each accepted unique value goes only into the
 // process-local vault, never into the response.
 func (s *Server) pgCredsDiscover(w http.ResponseWriter, r *http.Request) {
-	if !config.CredentialsDiscoveryEnabled() {
+	discovery, consent, err := config.CredentialSettings()
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	if !discovery {
 		writeErr(w, 403, "credential discovery is disabled — enable it in system settings first")
 		return
 	}
-	consent := config.BrowserCredentialsConsent()
 	rep, err := creds.DiscoverWithVault(r.Context(), creds.Options{
 		EnableCLIFiles:      true,
 		EnableEnvFiles:      true,

@@ -42,8 +42,10 @@ func (s *Server) ingestLoop(ctx context.Context) {
 func (s *Server) runIngestOnce(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 	defer cancel()
-	if s.credsVault != nil && config.CredentialsDiscoveryEnabled() {
-		consent := config.BrowserCredentialsConsent()
+	discovery, consent, err := config.CredentialSettings()
+	if err != nil {
+		log.Printf("[ingest] %v", err)
+	} else if s.credsVault != nil && discovery {
 		rep, err := creds.DiscoverWithVault(ctx, creds.Options{
 			EnableCLIFiles:      true,
 			EnableEnvFiles:      true,

@@ -291,6 +291,30 @@ func TestCredsDiscoverDisabledRefuses(t *testing.T) {
 	}
 }
 
+func TestCredsDiscoverBrokenConfigFailsClosed(t *testing.T) {
+	_, s, h, tok := newCredsTestServer(t)
+	s.credsHome = writeCredsFixtureHome(t, fakeDiscoveredKey)
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"credentials_discovery_enabled":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FORGE_CONFIG", path)
+	previous := config.CurrentCredentialSettings
+	config.CurrentCredentialSettings = nil
+	t.Cleanup(func() { config.CurrentCredentialSettings = previous })
+
+	code, body := credsRequest(t, h, tok, "GET", "/api/system/creds/discover", nil)
+	if code != http.StatusServiceUnavailable {
+		t.Fatalf("broken config discover = %d, want %d: %s", code, http.StatusServiceUnavailable, body)
+	}
+	if !bytes.Contains(body, []byte("configuration is broken")) || !bytes.Contains(body, []byte("fix "+path)) {
+		t.Fatalf("broken config response lacks remediation: %s", body)
+	}
+	if s.credsVault.Len() != 0 {
+		t.Fatalf("broken config stored %d vault entries", s.credsVault.Len())
+	}
+}
+
 func TestCredsProfileHandleErrors(t *testing.T) {
 	setCredentialSettings(t, true, false)
 	m, s, h, tok := newCredsTestServer(t)
