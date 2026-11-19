@@ -12,6 +12,11 @@ const (
 	CapabilityCheckUnsupported = "unsupported"
 )
 
+// CapabilityCheckRecorder is an interface for persisting capability decisions.
+type CapabilityCheckRecorder interface {
+	CreateCapabilityCheck(c CapabilityCheck) (*CapabilityCheck, error)
+}
+
 // CapabilityCheck records an implemented, tested, or unsupported capability.
 type CapabilityCheck struct {
 	ID            int64         `json:"id"`
@@ -72,6 +77,31 @@ func scanCapabilityCheck(row interface{ Scan(...any) error }) (*CapabilityCheck,
 func (d *DB) CapabilityCheck(id int64) (*CapabilityCheck, error) {
 	return scanCapabilityCheck(d.QueryRow(`SELECT id,technique,check_id,read_only,status,
 duration_ms,failure_reason,evidence_ref,created_at FROM capability_checks WHERE id=$1`, id))
+}
+
+// ListCapabilityChecks returns capability checks matching technique in descending order by ID.
+func (d *DB) ListCapabilityChecks(technique string) ([]CapabilityCheck, error) {
+	rows, err := d.Query(`SELECT id,technique,check_id,read_only,status,
+duration_ms,failure_reason,evidence_ref,created_at FROM capability_checks WHERE technique=$1 ORDER BY id DESC`, technique)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CapabilityCheck
+	for rows.Next() {
+		c, err := scanCapabilityCheck(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *c)
+	}
+	return out, rows.Err()
+}
+
+// LatestCapabilityCheck returns the most recent capability check for a technique and check_id.
+func (d *DB) LatestCapabilityCheck(technique, checkID string) (*CapabilityCheck, error) {
+	return scanCapabilityCheck(d.QueryRow(`SELECT id,technique,check_id,read_only,status,
+duration_ms,failure_reason,evidence_ref,created_at FROM capability_checks WHERE technique=$1 AND check_id=$2 ORDER BY id DESC LIMIT 1`, technique, checkID))
 }
 
 // UpdateCapabilityCheck replaces a capability decision record's mutable fields.
