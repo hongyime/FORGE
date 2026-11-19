@@ -1383,6 +1383,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.observeOperationalAlert(r.Context(), "health", "database", "database health probe succeeded", false)
 	writeJSON(w, 200, map[string]any{"ok": true, "service": "forge", "version": BuildVersion})
 }
 
