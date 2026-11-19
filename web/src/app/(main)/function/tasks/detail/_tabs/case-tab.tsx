@@ -104,40 +104,47 @@ export function CaseTab({ taskId }: { taskId: string }) {
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
+  const caseReady = data !== null;
+  const latestTimelineID = data?.timeline[0]?.id ?? 0;
 
-  const load = React.useCallback(async (before?: number, updateNotes = false) => {
-    try {
-      const casePath = `/tasks/${encodeURIComponent(taskId)}/case${before ? `?before=${before}` : ""}`;
-      const [d, g] = await Promise.all([
-        http<CaseWorkspace>(casePath),
-        http<IOCGraph>(`/tasks/${encodeURIComponent(taskId)}/ioc-graph`),
-      ]);
-      setData((current) => {
-        if (!current || current.task_id !== d.task_id) return d;
-        const timeline = mergeTimeline(current.timeline, d.timeline);
-        return before ? { ...d, timeline } : { ...d, timeline, has_more: current.has_more };
-      });
-      setGraph(g);
-      if (updateNotes) setNotes(d.notes ?? "");
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "failed to load case");
-    }
-  }, [taskId]);
+  const load = React.useCallback(
+    async (before?: number, updateNotes = false) => {
+      try {
+        const casePath = `/tasks/${encodeURIComponent(taskId)}/case${before ? `?before=${before}` : ""}`;
+        const [d, g] = await Promise.all([
+          http<CaseWorkspace>(casePath),
+          http<IOCGraph>(`/tasks/${encodeURIComponent(taskId)}/ioc-graph`),
+        ]);
+        setData((current) => {
+          if (!current || current.task_id !== d.task_id) return d;
+          const timeline = mergeTimeline(current.timeline, d.timeline);
+          return before ? { ...d, timeline } : { ...d, timeline, has_more: current.has_more };
+        });
+        setGraph(g);
+        if (updateNotes) setNotes(d.notes ?? "");
+        setError("");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "failed to load case");
+      }
+    },
+    [taskId],
+  );
 
   React.useEffect(() => {
     void load(undefined, true);
   }, [load]);
 
   React.useEffect(() => {
-    if (!data || typeof EventSource === "undefined") return;
-    const since = data.timeline[0]?.id ?? 0;
-    const source = new EventSource(sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${since}`), {
-      withCredentials: true,
-    });
+    if (!caseReady || typeof EventSource === "undefined") return;
+    const source = new EventSource(
+      sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${latestTimelineID}`),
+      {
+        withCredentials: true,
+      },
+    );
     source.onmessage = () => void load();
     return () => source.close();
-  }, [data !== null, load, taskId]);
+  }, [caseReady, latestTimelineID, load, taskId]);
 
   const save = async () => {
     setSaving(true);
