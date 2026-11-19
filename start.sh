@@ -26,6 +26,15 @@ if [ ! -f "$BIN" ] || [ ! -x "$BIN" ]; then
 fi
 [ -f "$BIN" ] && [ -x "$BIN" ] || { echo "[forge] executable not found: $BIN" >&2; exit 1; }
 
+# Docker listens on all container interfaces so its host port can forward to it.
+# Compose supplies FORGE_BIND and only grants this development override when the
+# host publication itself remains loopback-only.
+case "${FORGE_BIND:-}" in
+	127.0.0.1|localhost|[[]::1[]])
+		export FORGE_ALLOW_INSECURE_HTTP=1
+		;;
+esac
+
 MAX_DELAY=60
 
 child=0

@@ -14,11 +14,8 @@ import (
 	"forge/db"
 )
 
-// /api/auth/init 무인증 초기화의 통합 테스트다. 소유자가 확정한 첫 실행 정책에 따라
-// 초기 설정은 제한 없이 열려 있어 어느 원격지에서든 미초기화 인스턴스를 선점할 수
-// 있고, 데이터베이스에 기록된 최초 요청만 계정을 만든다. 최초 초기화, 비밀번호 변경과
-// 외부(reset-password.sh) 재설정 뒤 기존 토큰 무효화, 로그인 실패 제한, 환경 변수
-// 초기화를 다룬다. DB 설정이 없으면 다른 통합 테스트처럼 건너뛴다.
+// These integration tests cover local-only first-run setup, password changes,
+// token invalidation, login throttling, and environment initialization.
 
 type authTestRig struct {
 	t *testing.T
@@ -103,7 +100,7 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 		t.Fatalf("status 응답에 제거된 setup_token_required 가 남아 있습니다: %v", body)
 	}
 
-	code, body = rig.doFrom("198.51.100.7:40000", http.MethodPost, "/api/auth/init", "", map[string]any{"password": "attacker-set-password-123!"})
+	code, body = rig.do(http.MethodPost, "/api/auth/init", "", map[string]any{"password": "attacker-set-password-123!"})
 	rig.expect(200, code, body, "")
 	tok1, _ := body["token"].(string)
 	if tok1 == "" {
@@ -179,6 +176,15 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	rig.expect(200, code, body, "")
 }
 
+func TestAuthInitRejectsRemoteCallerDB(t *testing.T) {
+	rig := newAuthTestRig(t)
+	code, body := rig.doFrom("198.51.100.7:40000", http.MethodPost, "/api/auth/init", "", map[string]any{"password": "attacker-set-password-123!"})
+	rig.expect(http.StatusForbidden, code, body, authErrSetupLocalOnly)
+	if h, err := rig.s.reloadPassHash(); err != nil || h != "" {
+		t.Fatalf("remote initialization must not write a password: hash=%q err=%v", h, err)
+	}
+}
+
 // authStatus must not tell a remote caller whether the first-run claim window is
 // open; only loopback callers get the initialized flag.
 func TestAuthStatusOnlyRevealsSetupStateToLoopbackDB(t *testing.T) {
@@ -217,7 +223,7 @@ func TestAuthInitRejectsInvalidPasswordsBeforeFirstWriteDB(t *testing.T) {
 		{name: "short", password: "short", wantErr: authErrPasswordTooShort},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, body := rig.doFrom("198.51.100.7:40000", http.MethodPost, "/api/auth/init", "", map[string]any{"password": tc.password})
+			code, body := rig.do(http.MethodPost, "/api/auth/init", "", map[string]any{"password": tc.password})
 			rig.expect(http.StatusBadRequest, code, body, tc.wantErr)
 		})
 	}
@@ -235,8 +241,7 @@ func TestAuthInitConcurrentOnlyOneSucceedsDB(t *testing.T) {
 	start := make(chan struct{})
 	results := make(chan result, 2)
 	var wg sync.WaitGroup
-	// 두 원점(루프백·원격)에서 동시에 초기화를 시도해 직렬화가 원점 무관하게
-	// 한 번만 성공함을 확인한다.
+	// Two local origins racing to initialize must produce exactly one success.
 	sendInit := func(origin, password string) {
 		wg.Add(1)
 		go func() {
@@ -247,7 +252,7 @@ func TestAuthInitConcurrentOnlyOneSucceedsDB(t *testing.T) {
 		}()
 	}
 	sendInit("127.0.0.1:40000", "first-local-pass-123")
-	sendInit("198.51.100.9:40000", "second-remote-pass-456")
+	sendInit("[::1]:40000", "second-local-pass-456")
 	close(start)
 	wg.Wait()
 	close(results)

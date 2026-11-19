@@ -199,6 +199,20 @@ func TestIsLoopbackAddr(t *testing.T) {
 	}
 }
 
+func TestValidatePlaintextHTTPBind(t *testing.T) {
+	t.Setenv(insecureHTTPEnv, "")
+	if err := ValidatePlaintextHTTPBind("127.0.0.1:8787"); err != nil {
+		t.Fatalf("loopback bind rejected: %v", err)
+	}
+	if err := ValidatePlaintextHTTPBind("0.0.0.0:8787"); err == nil || !strings.Contains(err.Error(), insecureHTTPEnv) {
+		t.Fatalf("public plaintext bind error = %v, want override guidance", err)
+	}
+	t.Setenv(insecureHTTPEnv, "1")
+	if err := ValidatePlaintextHTTPBind(":8787"); err != nil {
+		t.Fatalf("explicit development override rejected: %v", err)
+	}
+}
+
 func TestClientKeyIgnoresForwardedFor(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
 	r.RemoteAddr = "198.51.100.7:40000"

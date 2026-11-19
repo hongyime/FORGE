@@ -29,6 +29,9 @@ const (
 	// trustDockerGatewayEnv permits a Docker-published loopback dashboard to
 	// perform its setup-status check through the private bridge gateway.
 	trustDockerGatewayEnv = "FORGE_TRUST_DOCKER_GATEWAY"
+	// insecureHTTPEnv is an explicit development-only opt-in for a plaintext
+	// listener reachable beyond this host.
+	insecureHTTPEnv = "FORGE_ALLOW_INSECURE_HTTP"
 
 	// adminPasswordEnv initialises the admin password at startup without the /setup
 	// screen (headless deployments). Ignored once a password is set.
@@ -58,6 +61,7 @@ const (
 	authErrCurrentPasswordWrong = "current password is incorrect"
 	authErrBadCredential        = "username or password is incorrect"
 	authErrTooManyAttempts      = "too many failed attempts; try again later"
+	authErrSetupLocalOnly       = "initial setup is available only from a local connection"
 	// 비밀번호 관련 읽기가 실패했을 때 돌려주는 공통 문구다. 이 핸들러들은 "읽지 못함"을
 	// "설정되지 않음"으로 취급하면 안 된다: 그렇게 취급하면 데이터베이스 장애 중에 초기화
 	// 입구가 열려, 인증되지 않은 요청이 이미 설정된 관리자 비밀번호를 덮어쓸 수 있다.
@@ -398,6 +402,15 @@ func isLoopbackAddr(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// ValidatePlaintextHTTPBind rejects a plaintext listener reachable beyond the
+// local host unless the operator explicitly opts into development mode.
+func ValidatePlaintextHTTPBind(addr string) error {
+	if isLoopbackAddr(addr) || os.Getenv(insecureHTTPEnv) == "1" {
+		return nil
+	}
+	return fmt.Errorf("refusing non-loopback plaintext HTTP bind %q; terminate TLS at a reverse proxy or set %s=1 for development only", addr, insecureHTTPEnv)
+}
+
 func authStatusCallerIsLocal(addr string) bool {
 	if isLoopbackAddr(addr) {
 		return true
@@ -528,6 +541,10 @@ func (s *Server) authLogout(w http.ResponseWriter, _ *http.Request) {
 // POST /api/auth/init — sets the password for the first time; rejected if already
 // set. The route is reachable without a session because no account exists yet.
 func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
+	if !authStatusCallerIsLocal(r.RemoteAddr) {
+		writeErr(w, http.StatusForbidden, authErrSetupLocalOnly)
+		return
+	}
 	pg := s.pg(w)
 	if pg == nil {
 		return
