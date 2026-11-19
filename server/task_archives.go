@@ -512,8 +512,7 @@ func (s *Server) queueTaskArchiveDelete(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) queueTaskArchivesBatch(w http.ResponseWriter, r *http.Request) {
 	var request archiveBatchRequest
-	if err := decode(r, &request); err != nil {
-		writeErr(w, 400, err.Error())
+	if !decodeArchiveBatchRequest(w, r, &request) {
 		return
 	}
 	parsed := normalizeBatchTaskIDs(request.TaskIDs)
@@ -552,8 +551,7 @@ func (s *Server) queueTaskArchivesBatch(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) queueTaskArchiveActionBatch(w http.ResponseWriter, r *http.Request, action string) {
 	var request archiveBatchRequest
-	if err := decode(r, &request); err != nil {
-		writeErr(w, 400, err.Error())
+	if !decodeArchiveBatchRequest(w, r, &request) {
 		return
 	}
 	ids, err := normalizeArchiveIDs(request.ArchiveIDs)
@@ -580,6 +578,22 @@ func (s *Server) queueTaskArchiveActionBatch(w http.ResponseWriter, r *http.Requ
 	}
 	s.notifyTaskArchiveWorker()
 	writeJSON(w, http.StatusAccepted, map[string]any{"items": items})
+}
+
+const maxArchiveBatchRequestBytes = 256 << 10
+
+func decodeArchiveBatchRequest(w http.ResponseWriter, r *http.Request, request *archiveBatchRequest) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxArchiveBatchRequestBytes)
+	if err := decode(r, request); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, "The request body is too large")
+		} else {
+			writeErr(w, http.StatusBadRequest, err.Error())
+		}
+		return false
+	}
+	return true
 }
 
 func (s *Server) restoreTaskArchivesBatch(w http.ResponseWriter, r *http.Request) {

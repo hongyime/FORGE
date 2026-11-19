@@ -57,6 +57,9 @@ const (
 	errCreateTaskSourceLimit     = "You can link up to %d source tasks"
 	errCreateTaskSourceInvalid   = "The source task id is invalid or duplicated"
 	errCreateTaskSourceNotFound  = "Source task #%d not found"
+	errCreateTaskRequestTooLarge = "The request body is too large"
+	errCreateTaskGoalEmpty       = "The task goal cannot be empty"
+	errSettingsRequestTooLarge   = "The request body is too large"
 	errCreateTaskCompanyLimit    = "The linked companies are invalid: you can select at most %d valid companies"
 	errCreateTaskInterceptRules  = "The task-level interception rule is invalid: "
 	errCreateTaskCategoryInvalid = "The task category was not found or is invalid"
@@ -91,6 +94,8 @@ const (
 	errTaskDeletingNewMessage = "A new message cannot be sent because the task is being deleted"
 	errMainAgentBusy          = "The main agent is still processing a previous message. Please try again shortly"
 )
+
+const maxSettingsRequestBytes = 1 << 20
 
 // Other user-facing response messages that bypass writeErr.
 const (
@@ -1904,10 +1909,23 @@ type createTaskReq struct {
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 }
 
+const maxCreateTaskRequestBytes = 1 << 20
+
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxCreateTaskRequestBytes)
 	var req createTaskReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, "bad json: "+err.Error())
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, errCreateTaskRequestTooLarge)
+		} else {
+			writeErr(w, 400, "bad json: "+err.Error())
+		}
+		return
+	}
+	req.Goal = strings.TrimSpace(req.Goal)
+	if req.Goal == "" {
+		writeErr(w, http.StatusBadRequest, errCreateTaskGoalEmpty)
 		return
 	}
 	if strings.TrimSpace(req.Description) == "" {
@@ -3917,8 +3935,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		CredentialsDiscoveryEnabled *bool `json:"credentials_discovery_enabled"`
 		CredentialsBrowserConsent   *bool `json:"credentials_browser_consent"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxSettingsRequestBytes)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, err.Error())
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, errSettingsRequestTooLarge)
+		} else {
+			writeErr(w, 400, err.Error())
+		}
 		return
 	}
 	if req.ConstraintsInjectPlanner != nil {

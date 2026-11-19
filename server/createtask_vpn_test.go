@@ -19,7 +19,7 @@ func TestCreateTaskBlockedWhenVPNDownAndCheckEnabled(t *testing.T) {
 	t.Setenv("FORGE_SKIP_VPN_CHECK", "")
 	s := &Server{}
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(`{"description":"x"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(`{"description":"x","goal":"scan"}`))
 	s.createTask(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403 (VPN gate should block)", rec.Code)
