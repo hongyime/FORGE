@@ -9,6 +9,10 @@ import (
 
 func TestIngestDiscoveredProfilesCreatesDeepSeekProfile(t *testing.T) {
 	_, s, _, _ := newCredsTestServer(t)
+	activeBefore, err := s.m.PG().ActiveProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
 	key := "sk-" + strings.Repeat("a", 32)
 	s.credsVault.Put("hash-fixture", key)
 
@@ -22,12 +26,12 @@ func TestIngestDiscoveredProfilesCreatesDeepSeekProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var found bool
+	var profileID int64
 	for _, p := range profiles {
 		if p.Name != created[0] {
 			continue
 		}
-		found = true
+		profileID = p.ID
 		if p.Format != "openai" || p.Model != "deepseek-chat" || p.BaseURL != "https://api.deepseek.com" {
 			t.Fatalf("profile = %+v, want openai/deepseek-chat/deepseek base", p)
 		}
@@ -35,8 +39,21 @@ func TestIngestDiscoveredProfilesCreatesDeepSeekProfile(t *testing.T) {
 			t.Fatalf("hint %q leaks or is empty", p.APIKeyHint)
 		}
 	}
-	if !found {
+	if profileID == 0 {
 		t.Fatalf("profile %q not listed", created[0])
+	}
+	profile, err := s.m.PG().ProfileByID(profileID)
+	if err != nil || profile == nil || profile.APIKey != key {
+		t.Fatalf("stored profile = %+v err=%v, want plaintext discovered key", profile, err)
+	}
+	if _, cfg, ok := s.providerForProfile(profile.ID); !ok || cfg.APIKey != key {
+		t.Fatalf("discovered profile did not build a usable provider: ok=%v cfg=%+v", ok, cfg)
+	}
+	if activeBefore == nil {
+		active, err := s.m.PG().ActiveProfile()
+		if err != nil || active == nil || active.ID != profile.ID || s.chatAgentRef() == nil {
+			t.Fatalf("new discovered profile was not activated and reapplied: active=%+v err=%v", active, err)
+		}
 	}
 
 	if again := s.ingestDiscoveredProfiles(&creds.Report{Findings: []creds.Finding{{

@@ -147,7 +147,7 @@ curl -s -H "Authorization: Bearer $FORGE_TOKEN" http://127.0.0.1:8787/api/system
 curl -s -X POST -H "Authorization: Bearer $FORGE_TOKEN" -H 'Content-Type: application/json' -d '{"value_hash":"<handle>","name":"found","provider":"openai","model":"gpt-4o"}' http://127.0.0.1:8787/api/system/creds/profile
 ```
 
-`POST /api/system/creds/profile` exchanges a vault handle (`value_hash`) for an LLM profile; the raw key is never echoed. Discovery endpoints return only masked hints, and data is encrypted at rest with DPAPI+AES-GCM and never stored in plaintext; an unrecognised encryption scheme (such as Chrome's app-bound v20) is reported explicitly as unsupported rather than guessed at.
+`POST /api/system/creds/profile` exchanges a vault handle (`value_hash`) for an LLM profile; the raw key is never echoed. Recognised discovered LLM keys also create profiles automatically; when no profile is active, FORGE activates the first recognised key and reapplies the engine/provider pool. Discovery endpoints return only masked hints, but LLM profile API keys are stored in plaintext in PostgreSQL so the operator can view and use them; restrict database access accordingly. An unrecognised browser encryption scheme (such as Chrome's app-bound v20) is reported explicitly as unsupported rather than guessed at.
 
 ## Deterministic rules, recipes, and budget
 
