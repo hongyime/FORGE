@@ -144,14 +144,18 @@ func (n *Notifier) step(ctx context.Context) {
 		return
 	}
 	if _, _, err := n.pg.FanOutPendingEvents(ctx, notifyFanOutPerTick); err != nil {
+		n.s.observeOperationalAlert(ctx, "notifier", "fanout", "notification event fan-out failed", true)
 		log.Printf("[notify] failed to dispatch event: %v", err)
 		return
 	}
 	channels, err := n.pg.ListNotificationChannels(ctx)
 	if err != nil {
+		n.s.observeOperationalAlert(ctx, "notifier", "channels", "notification channel lookup failed", true)
 		log.Printf("[notify] failed to read channel: %v", err)
 		return
 	}
+	n.s.observeOperationalAlert(ctx, "notifier", "fanout", "notification event fan-out resumed", false)
+	n.s.observeOperationalAlert(ctx, "notifier", "channels", "notification channel lookup resumed", false)
 	baseURL := n.publicBaseURL()
 	for _, ch := range channels {
 		if !ch.IsEnabled() {
@@ -461,7 +465,7 @@ func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL st
 		FromStatus: snap.FromStatus,
 		ToStatus:   snap.ToStatus,
 	}
-	if baseURL != "" {
+	if baseURL != "" && snap.FindingID > 0 {
 		// 详情页路由见 web/src/app/(main)/function/findings/detail/page.tsx，
 		// 它从 query 参数 id 读取漏洞 id。
 		item.DetailURL = fmt.Sprintf("%s/function/findings/detail?id=%d", baseURL, snap.FindingID)

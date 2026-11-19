@@ -156,9 +156,11 @@ type Server struct {
 	// tests; nil keeps the production list.
 	feedSourceRunnersOverride []feedSourceRunner
 
-	skillDir string       // root directory for skill subdirectories
-	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
-	healthDB healthPinger // live DB probe for /api/health; nil when no database is configured
+	skillDir          string       // root directory for skill subdirectories
+	jwtKey            []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
+	healthDB          healthPinger // live DB probe for /api/health; nil when no database is configured
+	telemetryCache    telemetryCache
+	operationalAlerts operationalAlertTracker
 
 	// tunnelSrv is the lazily built WebSocket tunnel endpoint. Built on first
 	// request so FORGE_TUNNEL_ENABLED is read once per process.
@@ -528,6 +530,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	}
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
+	go s.operationalAlertLoop()
 	s.wireInterceptReviewer() // LLM 兜底审批:未命中拦截规则的命令交给模型判定
 	return s
 }
@@ -1157,6 +1160,7 @@ func (s *Server) Handler() http.Handler {
 	// turn; deep=1 opts into readiness probing.
 	mux.HandleFunc("GET /api/system/campaign/telemetry", s.campaignTelemetryEndpoint)
 	mux.HandleFunc("GET /api/system/cli/discover", s.pgCliDiscover)
+	mux.HandleFunc("POST /api/system/cli/discover/probe", s.pgCliDiscoverProbe)
 	// Gated credential discovery (masked report) and the one-shot vault redeem
 	// that turns a discovered value into a normal LLM profile.
 	mux.HandleFunc("GET /api/system/creds/discover", s.pgCredsDiscover)
@@ -1372,6 +1376,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
 		defer cancel()
 		if err := s.healthDB.PingContext(ctx); err != nil {
+			s.observeOperationalAlert(r.Context(), "health", "database", "database health probe failed", true)
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 				"ok": false, "service": "forge", "version": BuildVersion, "db": "unreachable",
 			})
@@ -2311,8 +2316,14 @@ func (s *Server) taskScopeAdd(w http.ResponseWriter, r *http.Request) {
 		Value  string `json:"value"`
 		Reason string `json:"reason"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, 400, "invalid JSON")
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, errTaskAssetRequestTooLarge)
+		} else {
+			writeErr(w, 400, "invalid JSON")
+		}
 		return
 	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)

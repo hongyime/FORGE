@@ -149,6 +149,7 @@ func TestCoreTaskLifecyclePG(t *testing.T) {
 	// A non-canonical path still resolves to the one canonical task key for the
 	// barrier, workspace, in-memory registry and DB delete.
 	code, out = doRetry("DELETE", "/api/tasks/000"+id, map[string]bool{
+		"archive_confirmed": true,
 		"delete_files":       true,
 		"delete_findings":    true,
 		"delete_llm_records": true,

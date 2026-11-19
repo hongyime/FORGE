@@ -228,6 +228,9 @@ func (t *Task) setLLMState(profileID, activeID *int64, profileIDs []int64, revis
 // DeleteTaskOptions controls cleanup of data stored outside the task's own
 // exploration graph. All options default to false for backward compatibility.
 type DeleteTaskOptions struct {
+	// ArchiveConfirmed records that the operator exported or archived the task's
+	// forensic record before this irreversible API deletion.
+	ArchiveConfirmed bool `json:"archive_confirmed"`
 	DeleteAssets     bool `json:"delete_assets"`
 	DeleteTraffic    bool `json:"delete_traffic"`
 	DeleteFiles      bool `json:"delete_files"`

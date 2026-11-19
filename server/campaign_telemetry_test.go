@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -83,6 +84,24 @@ func TestTelemetryEndpointNoSecrets(t *testing.T) {
 		if _, ok := out[field]; !ok {
 			t.Fatalf("telemetry response missing %q: %s", field, body)
 		}
+	}
+}
+
+func TestTelemetryEndpointReportsStaleCacheOnQueryFailure(t *testing.T) {
+	m, _ := telemetryFixture(t)
+	s := &Server{m: m}
+	first := httptest.NewRecorder()
+	s.campaignTelemetryEndpoint(first, httptest.NewRequest(http.MethodGet, "/api/system/campaign/telemetry", nil))
+	if first.Code != http.StatusOK {
+		t.Fatalf("initial telemetry = %d: %s", first.Code, first.Body.String())
+	}
+	if err := m.pg.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	s.campaignTelemetryEndpoint(rec, httptest.NewRequest(http.MethodGet, "/api/system/campaign/telemetry", nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"stale":true`) || !strings.Contains(rec.Body.String(), `"last_known_at"`) {
+		t.Fatalf("failed telemetry = %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -26,6 +26,8 @@ type Filter struct {
 	// OnStatusChange controls whether this channel receives finding status-change events (only
 	// meaningful in realtime mode).
 	OnStatusChange bool `json:"on_status_change"`
+	// OnOperationalAlerts independently enables system-degradation alerts.
+	OnOperationalAlerts bool `json:"on_operational_alerts"`
 }
 
 // ParseFilter parses a channel filter config.
@@ -79,6 +81,9 @@ func (f Filter) Validate() error {
 // as "matches". Evaluation order: event kind → severity threshold → task/asset scope →
 // vuln class keywords.
 func Match(f Filter, s Snapshot) bool {
+	if s.Kind == EventOperationalAlert {
+		return f.OnOperationalAlerts
+	}
 	// Status-change events are only delivered to channels that explicitly opt in. Default off,
 	// because most users expect "notification" to mean "new vulnerability found", not a running
 	// log of every status transition.

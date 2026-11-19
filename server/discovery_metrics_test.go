@@ -118,7 +118,10 @@ WHERE task_id=$1 AND action=$2 ORDER BY id DESC LIMIT 1`, ids[0], discoveryMetri
 
 func TestTelemetryIncludesDiscoveryConversion(t *testing.T) {
 	m, taskID := telemetryFixture(t)
-	board := m.campaignTelemetryScoreboard()
+	board, err := m.campaignTelemetryScoreboard()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if board.DiscoveryConversion.WindowDays != discoveryMetricsDays {
 		t.Fatalf("window_days = %d, want %d", board.DiscoveryConversion.WindowDays, discoveryMetricsDays)
 	}
