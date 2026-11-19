@@ -1,13 +1,19 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"forge/db"
+	actool "forge/internal/norma/tool"
 )
 
 func TestCanaryStorage_CredentialPresence(t *testing.T) {
@@ -152,10 +158,10 @@ func TestS3CanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 		t.Fatalf("technique = %q", capRow.Technique)
 	}
 	if capRow.Status != db.CapabilityCheckTested {
-		t.Fatalf("row status = %q, want tested", capRow.Status)
+		t.Fatalf("status = %q, want tested", capRow.Status)
 	}
 	if capRow.EvidenceRef != res.EvidenceRef {
-		t.Fatalf("evidence ref mismatch")
+		t.Fatalf("evidence ref mismatch: %q vs %q", capRow.EvidenceRef, res.EvidenceRef)
 	}
 }
 
@@ -165,136 +171,24 @@ func TestS3CanaryStorage_DeleteRunsOnFailure(t *testing.T) {
 	req := S3CanaryRequest{
 		CheckID: "s3-canary-fail-delete",
 		Bucket:  bucket,
+		Prefix:  "test-canaries",
 	}
 
 	client := NewMemoryStorageClient()
-	// Simulate verification failure on read
-	client.FailGet = errors.New("simulated read failure during canary verification")
+	client.FailGet = errors.New("simulated read error on canary object")
 
 	res, capRow, err := ExecuteS3CanaryValidation(context.Background(), rec, true, req, client)
 	if err == nil {
-		t.Fatal("expected validation error when GetObject fails")
+		t.Fatal("expected canary validation to return error on read failure")
 	}
-
-	// CRITICAL ACCEPTANCE: Delete MUST run even when verification fails (defer-guaranteed delete)!
+	if res == nil {
+		t.Fatal("expected res to be non-nil")
+	}
 	if !res.Written {
-		t.Fatal("expected canary object to have been written before verify failed")
+		t.Fatal("canary object was written prior to read failure")
 	}
 	if res.Verified {
-		t.Fatal("expected Verified to be false on read error")
-	}
-	if !res.Deleted {
-		t.Fatal("defer-guaranteed delete MUST have executed and deleted the canary object")
-	}
-	if !res.NoObjectLeft {
-		t.Fatal("NoObjectLeft must be true")
-	}
-
-	// Ensure no object was left behind in the client
-	if client.ObjectExists(bucket, res.Key) {
-		t.Fatalf("canary object %q is still present in bucket %q after failure", res.Key, bucket)
-	}
-	if len(client.DeletedKeys) != 1 || client.DeletedKeys[0] != res.Key {
-		t.Fatalf("expected DeletedKeys to contain %s, got %v", res.Key, client.DeletedKeys)
-	}
-
-	// Verify recorded failure capability check
-	if capRow == nil {
-		t.Fatal("capRow is nil")
-	}
-	if capRow.Status != db.CapabilityCheckUnsupported {
-		t.Fatalf("capRow status = %q, want unsupported on failure", capRow.Status)
-	}
-}
-
-func TestGCSCanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
-	rec := &mockCapabilityRecorder{}
-	req := GCSCanaryRequest{
-		CheckID: "gcs-canary-unsupported-1",
-		Bucket:  "target-gcs-bucket",
-	}
-
-	client := NewMemoryStorageClient()
-	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, false, req, client)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if res.Status != db.CapabilityCheckUnsupported {
-		t.Fatalf("status = %q, want unsupported", res.Status)
-	}
-	if res.Written {
-		t.Fatal("written must be false when unsupported")
-	}
-	if !strings.Contains(res.Reason, "GCS credentials or target bucket not configured") {
-		t.Fatalf("unexpected reason: %q", res.Reason)
-	}
-
-	// Verify recorded CapabilityCheck row
-	if capRow == nil || capRow.Technique != TechniqueStorageCanaryGCS || capRow.Status != db.CapabilityCheckUnsupported {
-		t.Fatalf("capRow = %#v", capRow)
-	}
-}
-
-func TestGCSCanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
-	rec := &mockCapabilityRecorder{}
-	bucket := "acme-gcs-audit"
-	req := GCSCanaryRequest{
-		CheckID: "gcs-canary-cycle-1",
-		Bucket:  bucket,
-		Prefix:  "canaries",
-	}
-
-	client := NewMemoryStorageClient()
-	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
-	if err != nil {
-		t.Fatalf("canary validation failed: %v", err)
-	}
-
-	// Verify cycle outcomes
-	if res.Status != db.CapabilityCheckTested {
-		t.Fatalf("status = %q, want tested", res.Status)
-	}
-	if !res.Written || !res.Verified || !res.Deleted || !res.NoObjectLeft {
-		t.Fatalf("cycle state invalid: Written=%v, Verified=%v, Deleted=%v, NoObjectLeft=%v",
-			res.Written, res.Verified, res.Deleted, res.NoObjectLeft)
-	}
-
-	// ACCEPTANCE: No canary object is left behind in storage
-	if client.ObjectExists(bucket, res.Key) {
-		t.Fatalf("canary object %q was NOT deleted from bucket %q", res.Key, bucket)
-	}
-	if len(client.DeletedKeys) != 1 || client.DeletedKeys[0] != res.Key {
-		t.Fatalf("deleted keys = %v, want [%s]", client.DeletedKeys, res.Key)
-	}
-
-	if capRow == nil || capRow.Technique != TechniqueStorageCanaryGCS || capRow.Status != db.CapabilityCheckTested {
-		t.Fatalf("capRow = %#v", capRow)
-	}
-}
-
-func TestGCSCanaryStorage_DeleteRunsOnFailure(t *testing.T) {
-	rec := &mockCapabilityRecorder{}
-	bucket := "acme-gcs-failtest"
-	req := GCSCanaryRequest{
-		CheckID: "gcs-canary-fail-delete",
-		Bucket:  bucket,
-	}
-
-	client := NewMemoryStorageClient()
-	// Simulate verification failure on read
-	client.FailGet = errors.New("simulated network timeout during GCS read")
-
-	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
-	if err == nil {
-		t.Fatal("expected error on failed verification")
-	}
-
-	// CRITICAL ACCEPTANCE: Delete MUST run even when verification fails (defer-guaranteed delete)!
-	if !res.Written {
-		t.Fatal("expected canary object to have been written before verify failed")
-	}
-	if res.Verified {
-		t.Fatal("expected Verified to be false on read error")
+		t.Fatal("verification must be false when read failed")
 	}
 	if !res.Deleted {
 		t.Fatal("defer-guaranteed delete MUST have executed and deleted the canary object")
@@ -313,6 +207,465 @@ func TestGCSCanaryStorage_DeleteRunsOnFailure(t *testing.T) {
 
 	if capRow == nil || capRow.Status != db.CapabilityCheckUnsupported {
 		t.Fatalf("capRow = %#v", capRow)
+	}
+}
+
+func TestGCSCanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
+	rec := &mockCapabilityRecorder{}
+	req := GCSCanaryRequest{
+		CheckID: "gcs-canary-check-unsupported",
+		Bucket:  "target-gcs-bucket",
+	}
+
+	client := NewMemoryStorageClient()
+	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, false, req, client)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("status = %q, want unsupported", res.Status)
+	}
+	if res.Written {
+		t.Fatal("written must be false when unsupported")
+	}
+	if !strings.Contains(res.Reason, "GCS credentials or target bucket not configured") {
+		t.Fatalf("unexpected reason: %q", res.Reason)
+	}
+	if res.EvidenceRef != "storage:gcs:canary:unsupported" {
+		t.Fatalf("unexpected evidence ref: %q", res.EvidenceRef)
+	}
+
+	// Verify no objects were written to storage
+	if len(client.objects) != 0 {
+		t.Fatalf("storage client objects = %v, want empty", client.objects)
+	}
+
+	// Verify recorded CapabilityCheck row
+	if capRow == nil {
+		t.Fatal("capRow is nil")
+	}
+	if capRow.Technique != TechniqueStorageCanaryGCS {
+		t.Fatalf("technique = %q, want %q", capRow.Technique, TechniqueStorageCanaryGCS)
+	}
+	if capRow.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("row status = %q", capRow.Status)
+	}
+}
+
+func TestGCSCanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
+	rec := &mockCapabilityRecorder{}
+	bucket := "acme-corp-gcs-audit"
+	req := GCSCanaryRequest{
+		CheckID: "gcs-canary-cycle-1",
+		Bucket:  bucket,
+		Prefix:  "test-canaries",
+	}
+
+	client := NewMemoryStorageClient()
+	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
+	if err != nil {
+		t.Fatalf("canary validation failed: %v", err)
+	}
+
+	// Verify cycle outcomes
+	if res.Status != db.CapabilityCheckTested {
+		t.Fatalf("status = %q, want tested", res.Status)
+	}
+	if !res.Written {
+		t.Fatal("expected canary object to be written")
+	}
+	if !res.Verified {
+		t.Fatal("expected canary object to be verified readable")
+	}
+	if !res.Deleted {
+		t.Fatal("expected canary object to be deleted")
+	}
+	if !res.NoObjectLeft {
+		t.Fatal("expected NoObjectLeft to be true")
+	}
+	if !strings.Contains(res.EvidenceRef, "cycle_verified_and_deleted") {
+		t.Fatalf("unexpected evidence ref: %q", res.EvidenceRef)
+	}
+
+	// ACCEPTANCE: No canary object is left behind in storage
+	if client.ObjectExists(bucket, res.Key) {
+		t.Fatalf("canary object %q was NOT deleted from bucket %q", res.Key, bucket)
+	}
+	if len(client.DeletedKeys) != 1 || client.DeletedKeys[0] != res.Key {
+		t.Fatalf("deleted keys = %v, want [%s]", client.DeletedKeys, res.Key)
+	}
+
+	// Verify CapabilityCheck record
+	if capRow == nil {
+		t.Fatal("capRow is nil")
+	}
+	if capRow.Technique != TechniqueStorageCanaryGCS {
+		t.Fatalf("technique = %q", capRow.Technique)
+	}
+	if capRow.Status != db.CapabilityCheckTested {
+		t.Fatalf("status = %q, want tested", capRow.Status)
+	}
+}
+
+func TestGCSCanaryStorage_DeleteRunsOnFailure(t *testing.T) {
+	rec := &mockCapabilityRecorder{}
+	bucket := "acme-corp-gcs-failtest"
+	req := GCSCanaryRequest{
+		CheckID: "gcs-canary-fail-delete",
+		Bucket:  bucket,
+		Prefix:  "test-canaries",
+	}
+
+	client := NewMemoryStorageClient()
+	client.FailGet = errors.New("simulated read error on canary object")
+
+	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
+	if err == nil {
+		t.Fatal("expected canary validation to return error on read failure")
+	}
+	if res == nil {
+		t.Fatal("expected res to be non-nil")
+	}
+	if !res.Written {
+		t.Fatal("canary object was written prior to read failure")
+	}
+	if res.Verified {
+		t.Fatal("verification must be false when read failed")
+	}
+	if !res.Deleted {
+		t.Fatal("defer-guaranteed delete MUST have executed and deleted the canary object")
+	}
+	if !res.NoObjectLeft {
+		t.Fatal("NoObjectLeft must be true")
+	}
+
+	// Ensure no object left behind
+	if client.ObjectExists(bucket, res.Key) {
+		t.Fatalf("canary object %q is still present in bucket %q after failure", res.Key, bucket)
+	}
+	if len(client.DeletedKeys) != 1 || client.DeletedKeys[0] != res.Key {
+		t.Fatalf("expected DeletedKeys to contain %s, got %v", res.Key, client.DeletedKeys)
+	}
+
+	if capRow == nil || capRow.Status != db.CapabilityCheckUnsupported {
+		t.Fatalf("capRow = %#v", capRow)
+	}
+}
+
+func TestS3StorageClient_RealProviderOperations(t *testing.T) {
+	storeMu := sync.Mutex{}
+	store := make(map[string][]byte)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := r.Header.Get("Authorization")
+		if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256") {
+			t.Errorf("missing or invalid AWS4-HMAC-SHA256 Authorization header: %s", auth)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.Header.Get("X-Amz-Date") == "" || r.Header.Get("X-Amz-Content-Sha256") == "" {
+			t.Errorf("missing required X-Amz headers")
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+
+		key := r.URL.Path
+		storeMu.Lock()
+		defer storeMu.Unlock()
+
+		switch r.Method {
+		case "PUT":
+			data, err := io.ReadAll(r.Body)
+			if err != nil {
+				http.Error(w, "read error", http.StatusInternalServerError)
+				return
+			}
+			store[key] = data
+			w.WriteHeader(http.StatusOK)
+		case "GET":
+			val, ok := store[key]
+			if !ok {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(val)
+		case "DELETE":
+			delete(store, key)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	}))
+	defer srv.Close()
+
+	client, err := NewS3StorageClient("AKIAMOCKTEST12345678", "secretkey1234567890", "", "us-east-1", srv.URL)
+	if err != nil {
+		t.Fatalf("NewS3StorageClient failed: %v", err)
+	}
+
+	ctx := context.Background()
+	bucket := "test-s3-bucket"
+	objectKey := "audit/canary-1.txt"
+	payload := []byte("forge-real-s3-provider-test-payload")
+
+	// 1. PutObject
+	if err := client.PutObject(ctx, bucket, objectKey, payload); err != nil {
+		t.Fatalf("PutObject failed: %v", err)
+	}
+
+	// 2. GetObject
+	got, err := client.GetObject(ctx, bucket, objectKey)
+	if err != nil {
+		t.Fatalf("GetObject failed: %v", err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("GetObject content mismatch: got %q, want %q", got, payload)
+	}
+
+	// 3. DeleteObject
+	if err := client.DeleteObject(ctx, bucket, objectKey); err != nil {
+		t.Fatalf("DeleteObject failed: %v", err)
+	}
+
+	// 4. Verify gone
+	storeMu.Lock()
+	count := len(store)
+	storeMu.Unlock()
+	if count != 0 {
+		t.Fatalf("expected store to be empty after delete, has %d items", count)
+	}
+}
+
+func TestGCSStorageClient_RealProviderOperations(t *testing.T) {
+	storeMu := sync.Mutex{}
+	store := make(map[string][]byte)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := r.Header.Get("Authorization")
+		if auth != "Bearer mock-gcs-token-xyz" {
+			t.Errorf("missing or invalid Bearer token: %s", auth)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		storeMu.Lock()
+		defer storeMu.Unlock()
+
+		if r.Method == "POST" && strings.Contains(r.URL.Path, "/upload/storage/v1/b/") {
+			name := r.URL.Query().Get("name")
+			data, err := io.ReadAll(r.Body)
+			if err != nil {
+				http.Error(w, "read error", http.StatusInternalServerError)
+				return
+			}
+			store[name] = data
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		if r.Method == "GET" && strings.Contains(r.URL.Path, "/storage/v1/b/") {
+			// Extract object name
+			parts := strings.Split(r.URL.Path, "/o/")
+			if len(parts) < 2 {
+				http.Error(w, "bad path", http.StatusBadRequest)
+				return
+			}
+			val, ok := store[parts[1]]
+			if !ok {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(val)
+			return
+		}
+
+		if r.Method == "DELETE" && strings.Contains(r.URL.Path, "/storage/v1/b/") {
+			parts := strings.Split(r.URL.Path, "/o/")
+			if len(parts) >= 2 {
+				delete(store, parts[1])
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		http.Error(w, "not handled", http.StatusBadRequest)
+	}))
+	defer srv.Close()
+
+	client, err := NewGCSStorageClient("mock-gcs-token-xyz", srv.URL)
+	if err != nil {
+		t.Fatalf("NewGCSStorageClient failed: %v", err)
+	}
+
+	ctx := context.Background()
+	bucket := "test-gcs-bucket"
+	objectKey := "audit/canary-gcs-1.txt"
+	payload := []byte("forge-real-gcs-provider-test-payload")
+
+	// 1. PutObject
+	if err := client.PutObject(ctx, bucket, objectKey, payload); err != nil {
+		t.Fatalf("PutObject failed: %v", err)
+	}
+
+	// 2. GetObject
+	got, err := client.GetObject(ctx, bucket, objectKey)
+	if err != nil {
+		t.Fatalf("GetObject failed: %v", err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("GetObject content mismatch: got %q, want %q", got, payload)
+	}
+
+	// 3. DeleteObject
+	if err := client.DeleteObject(ctx, bucket, objectKey); err != nil {
+		t.Fatalf("DeleteObject failed: %v", err)
+	}
+
+	// 4. Verify gone
+	storeMu.Lock()
+	count := len(store)
+	storeMu.Unlock()
+	if count != 0 {
+		t.Fatalf("expected store to be empty after delete, has %d items", count)
+	}
+}
+
+func TestValidateS3Canary_ConstructsRealClientWhenNil(t *testing.T) {
+	storeMu := sync.Mutex{}
+	store := make(map[string][]byte)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := r.URL.Path
+		storeMu.Lock()
+		defer storeMu.Unlock()
+		switch r.Method {
+		case "PUT":
+			data, _ := io.ReadAll(r.Body)
+			store[key] = data
+			w.WriteHeader(http.StatusOK)
+		case "GET":
+			val, ok := store[key]
+			if !ok {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(val)
+		case "DELETE":
+			delete(store, key)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAMOCKAUTO12345678")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "secretkey-auto-client")
+	t.Setenv("S3_ENDPOINT", srv.URL)
+	t.Setenv("S3_BUCKET", "audit-auto-s3-bucket")
+
+	s := &Server{}
+	req := S3CanaryRequest{
+		CheckID: "s3-canary-auto-construct",
+		Bucket:  "audit-auto-s3-bucket",
+	}
+
+	// Call ValidateS3Canary with nil client -> MUST construct real client and succeed
+	res, capRow, err := s.ValidateS3Canary(context.Background(), req, nil)
+	if err != nil {
+		t.Fatalf("ValidateS3Canary with nil client failed: %v", err)
+	}
+	if res.Status != db.CapabilityCheckTested {
+		t.Fatalf("status = %q, want tested", res.Status)
+	}
+	if !res.Written || !res.Verified || !res.Deleted || !res.NoObjectLeft {
+		t.Fatalf("cycle flags incorrect: Written=%v, Verified=%v, Deleted=%v, NoObjectLeft=%v",
+			res.Written, res.Verified, res.Deleted, res.NoObjectLeft)
+	}
+	if capRow == nil || capRow.Status != db.CapabilityCheckTested {
+		t.Fatalf("capRow = %#v, want tested", capRow)
+	}
+
+	// Verify no objects left behind in server storage
+	storeMu.Lock()
+	count := len(store)
+	storeMu.Unlock()
+	if count != 0 {
+		t.Fatalf("objects remaining in storage: %d", count)
+	}
+}
+
+func TestValidateGCSCanary_ConstructsRealClientWhenNil(t *testing.T) {
+	storeMu := sync.Mutex{}
+	store := make(map[string][]byte)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		storeMu.Lock()
+		defer storeMu.Unlock()
+		if r.Method == "POST" {
+			name := r.URL.Query().Get("name")
+			data, _ := io.ReadAll(r.Body)
+			store[name] = data
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if r.Method == "GET" {
+			parts := strings.Split(r.URL.Path, "/o/")
+			if len(parts) >= 2 {
+				val, ok := store[parts[1]]
+				if ok {
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write(val)
+					return
+				}
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		if r.Method == "DELETE" {
+			parts := strings.Split(r.URL.Path, "/o/")
+			if len(parts) >= 2 {
+				delete(store, parts[1])
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}))
+	defer srv.Close()
+
+	t.Setenv("GCP_ACCESS_TOKEN", "mock-gcp-token-auto")
+	t.Setenv("GCS_ENDPOINT", srv.URL)
+	t.Setenv("GCS_BUCKET", "audit-auto-gcs-bucket")
+
+	s := &Server{}
+	req := GCSCanaryRequest{
+		CheckID: "gcs-canary-auto-construct",
+		Bucket:  "audit-auto-gcs-bucket",
+	}
+
+	// Call ValidateGCSCanary with nil client -> MUST construct real client and succeed
+	res, capRow, err := s.ValidateGCSCanary(context.Background(), req, nil)
+	if err != nil {
+		t.Fatalf("ValidateGCSCanary with nil client failed: %v", err)
+	}
+	if res.Status != db.CapabilityCheckTested {
+		t.Fatalf("status = %q, want tested", res.Status)
+	}
+	if !res.Written || !res.Verified || !res.Deleted || !res.NoObjectLeft {
+		t.Fatalf("cycle flags incorrect: Written=%v, Verified=%v, Deleted=%v, NoObjectLeft=%v",
+			res.Written, res.Verified, res.Deleted, res.NoObjectLeft)
+	}
+	if capRow == nil || capRow.Status != db.CapabilityCheckTested {
+		t.Fatalf("capRow = %#v, want tested", capRow)
+	}
+
+	// Verify no objects left behind in server storage
+	storeMu.Lock()
+	count := len(store)
+	storeMu.Unlock()
+	if count != 0 {
+		t.Fatalf("objects remaining in storage: %d", count)
 	}
 }
 
@@ -355,6 +708,132 @@ func TestStorageCanaryTools_RegistrationAndExecution(t *testing.T) {
 	}
 	if !out.NoObjectLeft {
 		t.Fatal("expected NoObjectLeft=true")
+	}
+}
+
+func TestStorageCanaryTools_RealExecutionWithConfiguredCreds(t *testing.T) {
+	// S3 mock
+	s3Store := make(map[string][]byte)
+	s3Mu := sync.Mutex{}
+	s3Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s3Mu.Lock()
+		defer s3Mu.Unlock()
+		switch r.Method {
+		case "PUT":
+			data, _ := io.ReadAll(r.Body)
+			s3Store[r.URL.Path] = data
+			w.WriteHeader(http.StatusOK)
+		case "GET":
+			val, ok := s3Store[r.URL.Path]
+			if ok {
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(val)
+				return
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+		case "DELETE":
+			delete(s3Store, r.URL.Path)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer s3Srv.Close()
+
+	// GCS mock
+	gcsStore := make(map[string][]byte)
+	gcsMu := sync.Mutex{}
+	gcsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gcsMu.Lock()
+		defer gcsMu.Unlock()
+		if r.Method == "POST" {
+			name := r.URL.Query().Get("name")
+			data, _ := io.ReadAll(r.Body)
+			gcsStore[name] = data
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if r.Method == "GET" {
+			parts := strings.Split(r.URL.Path, "/o/")
+			if len(parts) >= 2 {
+				val, ok := gcsStore[parts[1]]
+				if ok {
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write(val)
+					return
+				}
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		if r.Method == "DELETE" {
+			parts := strings.Split(r.URL.Path, "/o/")
+			if len(parts) >= 2 {
+				delete(gcsStore, parts[1])
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}))
+	defer gcsSrv.Close()
+
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAMOCKTOOL123")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "secretkey-tool-s3")
+	t.Setenv("S3_ENDPOINT", s3Srv.URL)
+	t.Setenv("S3_BUCKET", "tool-s3-bucket")
+
+	t.Setenv("GCP_ACCESS_TOKEN", "mock-gcp-token-tool")
+	t.Setenv("GCS_ENDPOINT", gcsSrv.URL)
+	t.Setenv("GCS_BUCKET", "tool-gcs-bucket")
+
+	s := &Server{}
+	tools := s.storageCanaryTools()
+
+	var s3Tool, gcsTool actool.CoreTool
+	for _, tool := range tools {
+		if tool.Name() == "s3_canary_validate" {
+			s3Tool = tool
+		} else if tool.Name() == "gcs_canary_validate" {
+			gcsTool = tool
+		}
+	}
+
+	// 1. Run s3_canary_validate tool with configured creds
+	s3Payload, _ := json.Marshal(map[string]any{
+		"check_id": "tool-s3-real",
+		"bucket":   "tool-s3-bucket",
+	})
+	s3Res, err := s3Tool.Call(context.Background(), s3Payload, nil)
+	if err != nil {
+		t.Fatalf("s3Tool call failed: %v", err)
+	}
+	var s3Out StorageCanaryResult
+	if err := json.Unmarshal([]byte(s3Res.Flatten()), &s3Out); err != nil {
+		t.Fatalf("unmarshal s3 tool out: %v", err)
+	}
+	if s3Out.Status != db.CapabilityCheckTested {
+		t.Fatalf("s3 tool status = %q, want tested", s3Out.Status)
+	}
+	if !s3Out.Written || !s3Out.Verified || !s3Out.Deleted || !s3Out.NoObjectLeft {
+		t.Fatalf("s3 tool cycle flags mismatch: %+v", s3Out)
+	}
+
+	// 2. Run gcs_canary_validate tool with configured creds
+	gcsPayload, _ := json.Marshal(map[string]any{
+		"check_id": "tool-gcs-real",
+		"bucket":   "tool-gcs-bucket",
+	})
+	gcsRes, err := gcsTool.Call(context.Background(), gcsPayload, nil)
+	if err != nil {
+		t.Fatalf("gcsTool call failed: %v", err)
+	}
+	var gcsOut StorageCanaryResult
+	if err := json.Unmarshal([]byte(gcsRes.Flatten()), &gcsOut); err != nil {
+		t.Fatalf("unmarshal gcs tool out: %v", err)
+	}
+	if gcsOut.Status != db.CapabilityCheckTested {
+		t.Fatalf("gcs tool status = %q, want tested", gcsOut.Status)
+	}
+	if !gcsOut.Written || !gcsOut.Verified || !gcsOut.Deleted || !gcsOut.NoObjectLeft {
+		t.Fatalf("gcs tool cycle flags mismatch: %+v", gcsOut)
 	}
 }
 
