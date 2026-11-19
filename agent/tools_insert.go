@@ -77,7 +77,7 @@ func (t *ToolSet) SetAssetStore(as *db.AssetStore, cs *db.CompanyStore) {
 
 // assetInputItem is one element of the insert_assets "assets" array.
 type assetInputItem struct {
-	Type string `json:"type"` // root_domain|ip|subdomain|app|service|endpoint
+	Type string `json:"type"` // root_domain|ip|subdomain|app|service|endpoint|credential
 
 	// ---- root_domain / subdomain ----
 	Domain      string   `json:"domain"`
@@ -116,6 +116,9 @@ type assetInputItem struct {
 	// ---- endpoint ----
 	Method string           `json:"method"`
 	Params []map[string]any `json:"params"`
+
+	// ---- credential ----
+	Credential string `json:"credential"`
 }
 
 // insertAssets is the unified insert_assets agent tool.
@@ -134,7 +137,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 				"items": obj(map[string]any{
 					"type": map[string]any{
 						"type":        "string",
-						"enum":        []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint"},
+						"enum":        []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint", "credential"},
 						"description": "资产类型",
 					},
 					// root_domain / subdomain
@@ -197,6 +200,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						"description": "请求参数列表，每条含 location(query/body/header/path)/name/value/type（可选，追加不覆盖）",
 						"items":       map[string]any{"type": "object"},
 					},
+					"credential": str("Credential value (credential type required; stored as plaintext by policy)"),
 				}, "type"),
 			},
 		}, "assets"),
@@ -326,6 +330,12 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						Params: item.Params,
 						IP:     item.ServiceIP,
 						TaskID: taskID,
+					})
+
+				case "credential":
+					id, err = t.as.UpsertCredential(db.UpsertCredentialReq{
+						Credential: item.Credential,
+						TaskID:     taskID,
 					})
 
 				default:

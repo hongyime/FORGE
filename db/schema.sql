@@ -40,7 +40,7 @@ CREATE TRIGGER trg_companies_upd BEFORE UPDATE ON companies
 CREATE TABLE IF NOT EXISTS assets (
     id              BIGSERIAL PRIMARY KEY,
     type            TEXT NOT NULL CHECK (type IN (
-                        'root_domain','ip','subdomain','app','service','endpoint',
+                        'root_domain','ip','subdomain','app','service','endpoint','credential',
                         'tenant','repo','runner','mobile_app','vendor_org'
                     )),
     company_id      BIGINT REFERENCES companies(id) ON DELETE SET NULL,
@@ -111,7 +111,7 @@ ALTER TABLE assets ADD CONSTRAINT assets_company_source_check
     CHECK (company_source IN ('explicit','scope'));
 ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_type_check;
 ALTER TABLE assets ADD CONSTRAINT assets_type_check CHECK (type IN (
-    'root_domain','ip','subdomain','app','service','endpoint',
+    'root_domain','ip','subdomain','app','service','endpoint','credential',
     'tenant','repo','runner','mobile_app','vendor_org'
 ));
 -- Tripwire autonomy state. normal=eligible for autonomous action;

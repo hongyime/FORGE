@@ -157,6 +157,36 @@ func TestInsertAssetsMultiIPSubdomain(t *testing.T) {
 	}
 }
 
+func TestInsertAssetsAcceptsCredential(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+
+	ts := NewToolSet(nil, "")
+	ts.SetAssetStore(d.Assets(), d.Companies())
+	credential := "credential-insert-assets-test"
+	t.Cleanup(func() {
+		_, _ = d.Exec(`DELETE FROM assets WHERE type='credential' AND extra->>'credential'=$1`, credential)
+	})
+
+	out := callInsertAssets(t, ts, map[string]any{
+		"assets": []any{map[string]any{"type": "credential", "credential": credential}},
+	})
+	if errs, _ := out["errors"].([]any); len(errs) > 0 {
+		t.Fatalf("credential was rejected: %v", errs)
+	}
+	results, _ := out["results"].([]any)
+	if len(results) != 1 || results[0].(map[string]any)["type"] != "credential" {
+		t.Fatalf("unexpected credential result: %v", results)
+	}
+	var stored string
+	if err := d.QueryRow(`SELECT extra->>'credential' FROM assets WHERE type='credential' AND extra->>'credential'=$1`, credential).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != credential {
+		t.Fatalf("credential storage mismatch: %q", stored)
+	}
+}
+
 // =====================================================================
 // TestInsertAssetsHTTPServiceTechnologies
 // HTTP 服务插入：technologies 存储并可读回；IP 存在时域名和端口写入 IP 资产
