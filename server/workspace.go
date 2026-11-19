@@ -35,6 +35,8 @@ const (
 	errWsIsDir            = "It is a directory, so it cannot be read as a file"
 	errWsTargetIsDir      = "The target path is a directory"
 	errWsCannotDeleteRoot = "The workspace root directory cannot be deleted"
+	errWsDeleteConfirm    = "Directory deletion requires confirmation"
+	errWsDeleteActive     = "The directory is in use by an active task or session"
 	errWsUploadDirMissing = "The target directory does not exist"
 	errWsUploadParse      = "Failed to process the upload, or the size limit was exceeded: " // Append err.Error().
 	errWsNoUploadFile     = "There is no file to upload (form field file)"
@@ -199,8 +201,8 @@ func (s *Server) wsMkdir(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "path": s.wsRel(abs)})
 }
 
-// DELETE /api/workspace/delete?path=<rel> — removes a file or a directory tree
-// (confined to the work dir; the root itself can't be deleted).
+// DELETE /api/workspace/delete?path=<rel>&confirm=true — removes a file or a
+// confirmed directory tree (confined to the work dir; the root itself can't be deleted).
 func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
@@ -211,15 +213,89 @@ func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errWsCannotDeleteRoot)
 		return
 	}
-	if _, err := os.Stat(abs); err != nil {
+	fi, err := os.Stat(abs)
+	if err != nil {
 		writeErr(w, 404, errWsPathNotFound)
 		return
+	}
+	if fi.IsDir() {
+		if r.URL.Query().Get("confirm") != "true" {
+			writeErr(w, 400, errWsDeleteConfirm)
+			return
+		}
+		if s.workspaceDeleteBusy(s.wsRel(abs)) {
+			writeErr(w, 409, errWsDeleteActive)
+			return
+		}
 	}
 	if err := os.RemoveAll(abs); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (s *Server) workspaceDeleteBusy(rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if len(parts) < 2 {
+		return s.workspaceDescendantBusy(rel)
+	}
+	switch parts[0] {
+	case "tasks":
+		return !s.taskWorkspaceQuiescent(parts[1])
+	case "sessions":
+		s.chatMu.Lock()
+		busy := s.chatBusy[parts[1]]
+		s.chatMu.Unlock()
+		return busy
+	default:
+		return false
+	}
+}
+
+func (s *Server) taskWorkspaceQuiescent(taskID string) bool {
+	if s.engine != nil && s.engine.inflightCount(taskID) != 0 {
+		return false
+	}
+	s.chatMu.Lock()
+	busy := s.chatBusy[taskID]
+	s.chatMu.Unlock()
+	return !busy
+}
+
+func (s *Server) workspaceDescendantBusy(rel string) bool {
+	if rel != "tasks" && rel != "sessions" {
+		return false
+	}
+	if rel == "tasks" && s.engine != nil {
+		busy := false
+		s.engine.inflight.Range(func(key, value any) bool {
+			if id, ok := key.(string); ok && s.engine.inflightCount(id) != 0 {
+				busy = true
+				return false
+			}
+			return true
+		})
+		if busy {
+			return true
+		}
+	}
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	for id, busy := range s.chatBusy {
+		if !busy {
+			continue
+		}
+		if rel == "sessions" && strings.HasPrefix(id, "conv-") {
+			return true
+		}
+		if rel == "tasks" {
+			if _, ok := canonicalTaskID(id); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // GET /api/workspace/download?path=<rel> — stream a file as an attachment.
