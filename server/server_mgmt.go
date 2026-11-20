@@ -2300,7 +2300,13 @@ func sameOriginOrBearer(r *http.Request) bool {
 		return false
 	}
 	u, err := url.Parse(origin)
-	return err == nil && u.Host != "" && u.Host == r.Host
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	} else if peer, ok := requestPeerIP(r); ok && isTrustedProxy(peer) && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
+		scheme = "https"
+	}
+	return err == nil && u.Scheme == scheme && u.Host != "" && u.Host == r.Host
 }
 
 // ---------- credential discovery -> LLM profile ----------

@@ -2346,14 +2346,8 @@ func (s *Server) taskScopeAdd(w http.ResponseWriter, r *http.Request) {
 		Value  string `json:"value"`
 		Reason string `json:"reason"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			writeErr(w, http.StatusRequestEntityTooLarge, errTaskAssetRequestTooLarge)
-		} else {
-			writeErr(w, 400, "invalid JSON")
-		}
+		writeErr(w, 400, "invalid JSON")
 		return
 	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
