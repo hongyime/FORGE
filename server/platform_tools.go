@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"forge/db"
 	actool "forge/internal/norma/tool"
@@ -315,14 +317,26 @@ func (s *Server) toolCreateMCP() actool.CoreTool {
 func (s *Server) toolUpdateMCP() actool.CoreTool {
 	return wrTool("update_mcp", "Update an existing MCP server (by id).",
 		mcpSchema(true),
-		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a mcpToolInput
 			_ = json.Unmarshal(in, &a)
 			if a.ID == 0 {
 				return actool.Errorf("id is required"), nil
 			}
-			if _, err := s.m.pg.SaveMCP(a.toDB()); err != nil {
+			m := a.toDB()
+			previous, _ := s.m.pg.GetMCP(m.ID)
+			if previous != nil && m.Env == nil {
+				m.Env = previous.Env
+			}
+			if _, err := s.m.pg.SaveMCP(m); err != nil {
 				return actool.Errorf(err.Error()), nil
+			}
+			if m.Enabled && previous != nil && mcpConnectionChanged(previous, m) {
+				discoveryCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+				if derr := s.discoverAndCacheMCP(discoveryCtx, m); derr != nil {
+					log.Printf("[mcp] %s tool discovery failed after programmatic update: %v", m.Name, derr)
+				}
+				cancel()
 			}
 			return actool.Text(fmt.Sprintf("mcp updated: id=%d", a.ID)), nil
 		})
