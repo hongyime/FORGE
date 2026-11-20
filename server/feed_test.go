@@ -48,11 +48,21 @@ func TestFeedEnqueueRejectsImplausibleTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("enqueued = %d, want one valid seed", n)
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (apex + valid seed)", n)
 	}
-	if got := readFeedLines(t, path); len(got) != 3 || got[1] != "valid.example.com" {
-		t.Fatalf("feed = %#v, want only the valid seed", got)
+	got := readFeedLines(t, path)
+	want := []string{feedHeader, "example.com", "valid.example.com", ""}
+	if len(got) != len(want) {
+		t.Fatalf("feed = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("line %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+	if strings.Contains(strings.Join(got, "\n"), "xsxxx.com") {
+		t.Fatalf("rejected implausible target injected apex: %#v", got)
 	}
 }
 
@@ -311,9 +321,8 @@ func TestFeedEnqueueJunkTargetGate(t *testing.T) {
 	path := newTestFeed(t, feedHeader+"\n")
 	oldResolver := feedTargetResolver
 	t.Cleanup(func() { feedTargetResolver = oldResolver })
-	feedTargetResolver = func(target string) bool {
-		return target == "normal.example.com" || target == "example.com"
-	}
+	// Structural rejection must not rely on the stub resolver
+	feedTargetResolver = func(string) bool { return true }
 
 	targets := []string{
 		"owner claim",
@@ -386,8 +395,8 @@ func TestFeedEnqueueLeaseDedupesAcrossCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("enqueued = %d, want 1", n)
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (apex + host)", n)
 	}
 	n, err = enqueueFeedTargets(path, []string{"x.example.com"}, "root_domain", 10, claim)
 	if err != nil {
@@ -582,15 +591,15 @@ func TestSeedFeedFromSnapshotBatchesAndAdvancesCursor(t *testing.T) {
 		t.Fatalf("first seed n=%d err=%v, want 2", n, err)
 	}
 	first := readFeedLines(t, feed)
-	if len(first) != 4 || first[1] != "a.example.com" || first[2] != "b.example.com" {
-		t.Fatalf("first batch = %#v", first)
+	if len(first) != 4 || first[1] != "example.com" || first[2] != "a.example.com" {
+		t.Fatalf("first batch = %#v, want example.com and a.example.com", first)
 	}
 
 	n, err = seedFeedFromSources(feed, []string{snap}, 2, nil)
-	if err != nil || n != 1 {
-		t.Fatalf("second seed n=%d err=%v, want 1", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("second seed n=%d err=%v, want 2", n, err)
 	}
-	if lines := readFeedLines(t, feed); !strings.Contains(strings.Join(lines, "\n"), "c.example.com") {
+	if lines := readFeedLines(t, feed); !strings.Contains(strings.Join(lines, "\n"), "b.example.com") || !strings.Contains(strings.Join(lines, "\n"), "c.example.com") {
 		t.Fatalf("third target missing: %#v", lines)
 	}
 

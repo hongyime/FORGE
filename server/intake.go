@@ -53,10 +53,22 @@ type normalizedIntakeTarget struct {
 // resolver completed. It cannot be supplied by an HTTP client.
 type feedTargetsResolvedKey struct{}
 
+func isBlockedCodeIdentifier(domain string) bool {
+	domain = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(domain), "."))
+	switch domain {
+	case "requests.post", "requests.get", "requests.put", "requests.delete", "requests.patch", "requests.head", "requests.request":
+		return true
+	}
+	return false
+}
+
 func validateDomainTarget(value string) (string, error) {
 	value = strings.TrimSuffix(strings.TrimSpace(value), ".")
 	if len(value) > 253 || !strings.Contains(value, ".") {
 		return "", fmt.Errorf("not a domain or IP")
+	}
+	if isBlockedCodeIdentifier(value) {
+		return "", fmt.Errorf("blocked code identifier: %s", value)
 	}
 	for _, label := range strings.Split(value, ".") {
 		if label == "" || len(label) > 63 {

@@ -26,6 +26,7 @@ const (
 	rediscoveryBatchSize      = 10
 	rediscoveryCursorPrefix   = "rediscovery:last:"
 	rediscoveryMaxHosts       = 200
+	rediscoveryAssetCursorKey = "rediscovery:asset_cursor"
 )
 
 // rediscoveryRecipeRefs are the deterministic packs the periodic re-discovery
@@ -85,6 +86,7 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	}
 	roots := s.rediscoveryRoots()
 	scanned := 0
+	scanDiscoveries := 0
 	if len(roots) > 0 {
 		inv, cleanup := s.rediscoveryInvoker(ctx)
 		defer cleanup()
@@ -97,9 +99,11 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 				newDomains, newIPs := s.rediscoveryNewTargets(root, targets)
 				if len(newDomains) > 0 {
 					s.enqueueDiscoveredTargets(newDomains, "subdomain")
+					scanDiscoveries += len(newDomains)
 				}
 				if len(newIPs) > 0 {
 					s.enqueueDiscoveredTargets(newIPs, "ip")
+					scanDiscoveries += len(newIPs)
 				}
 				if err := s.m.pg.SetSchedState(rediscoveryCursorKey(root), strconv.FormatInt(time.Now().UTC().Unix(), 10)); err != nil {
 					log.Printf("[rediscovery] cursor %s: %v", root, err)
@@ -109,7 +113,7 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	s.enqueueAssetOnlyRoots()
+	s.enqueueAssetOnlyRoots(scanDiscoveries)
 	return scanned, nil
 }
 
@@ -120,10 +124,28 @@ func (s *Server) rediscoveryAssetRoots() ([]string, error) {
 	if s == nil || s.m == nil || s.m.pg == nil {
 		return nil, nil
 	}
-	assets, err := s.m.pg.Assets().QueryByType("root_domain", 1000, 0)
+	offset := 0
+	if raw, err := s.m.pg.GetSchedState(rediscoveryAssetCursorKey); err == nil && raw != "" {
+		if n, parseErr := strconv.Atoi(raw); parseErr == nil && n >= 0 {
+			offset = n
+		}
+	}
+	const pageSize = 100
+	assets, err := s.m.pg.Assets().QueryByType("root_domain", pageSize, offset)
 	if err != nil {
 		return nil, err
 	}
+	if len(assets) == 0 && offset > 0 {
+		offset = 0
+		_ = s.m.pg.SetSchedState(rediscoveryAssetCursorKey, "0")
+		assets, err = s.m.pg.Assets().QueryByType("root_domain", pageSize, 0)
+		if err != nil {
+			return nil, err
+		}
+	}
+	nextOffset := offset + len(assets)
+	_ = s.m.pg.SetSchedState(rediscoveryAssetCursorKey, strconv.Itoa(nextOffset))
+
 	var roots []string
 	for _, a := range assets {
 		if a != nil && a.Domain != "" {
@@ -133,8 +155,8 @@ func (s *Server) rediscoveryAssetRoots() ([]string, error) {
 	return roots, nil
 }
 
-func (s *Server) enqueueAssetOnlyRoots() {
-	if s == nil {
+func (s *Server) enqueueAssetOnlyRoots(scanDiscoveries int) {
+	if s == nil || scanDiscoveries > 0 {
 		return
 	}
 	tasks, err := s.rediscoveryTaskList()
@@ -171,6 +193,9 @@ func (s *Server) enqueueAssetOnlyRoots() {
 	}
 
 	limit := feedMaxPerCycle()
+	if limit > 2 {
+		limit = 2
+	}
 	var candidates []string
 	seen := make(map[string]bool)
 	for _, r := range assetRoots {

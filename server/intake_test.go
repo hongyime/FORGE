@@ -46,6 +46,7 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 		{"owner claim", "", "", true},
 		{"must not run locally", "", "", true},
 		{"requests.get", "", "", true},
+		{"requests.post", "", "", true},
 	}
 	for _, c := range cases {
 		got, kind, err := normalizeIntakeTarget(c.in)

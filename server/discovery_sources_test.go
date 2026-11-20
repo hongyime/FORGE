@@ -53,12 +53,12 @@ func TestRSSIngestClassifiesObservation(t *testing.T) {
 }
 
 func TestUrlscanPromotionViaAssetLink(t *testing.T) {
-	root := fmt.Sprintf("urlscan-%d.example.com", time.Now().UnixNano())
+	root := fmt.Sprintf("urlscan-%d.com", time.Now().UnixNano())
 	host := "app." + root
 	s, m, taskID, feedPath := feedClassFixture(t, root)
 	s.feedClient = fastFeedClient()
 	t.Cleanup(func() {
-		_, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target=$1`, host)
+		_, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target = ANY($1)`, []string{root, host})
 		_, _ = m.pg.Exec(`DELETE FROM assets WHERE domain=$1 OR root_domain=$1`, root)
 		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, urlscanCursorKey)
 	})
@@ -77,8 +77,8 @@ func TestUrlscanPromotionViaAssetLink(t *testing.T) {
 		t.Fatalf("ingest urlscan promoted=%d err=%v, want 1", promoted, err)
 	}
 	targets := feedTargetList(t, feedPath)
-	if len(targets) != 1 || targets[0] != host {
-		t.Fatalf("feed targets = %v, want the promoted host", targets)
+	if len(targets) != 2 || targets[0] != root || targets[1] != host {
+		t.Fatalf("feed targets = %v, want promoted host and its apex [%s %s]", targets, root, host)
 	}
 	event := latestFeedClassEvent(t, m, taskID)
 	if event["class"] != string(feedClassAssetInventory) || event["status"] != "enqueued" {
