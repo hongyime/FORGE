@@ -87,6 +87,10 @@ function statusBg(code: number): string {
   return "bg-red-400";
 }
 
+type PollState = { loading: boolean; error: boolean; lastSuccess: number | null };
+
+const initialPoll: PollState = { loading: true, error: false, lastSuccess: null };
+
 // ── sub-components ────────────────────────────────────────────────────────────
 
 function LiveDot({ className }: { className?: string }) {
@@ -148,6 +152,9 @@ export default function DashboardPage() {
   const [_skills, setSkills] = React.useState<SkillItem[]>([]);
   const [tools, setTools] = React.useState<Tool[]>([]);
   const [llmProfiles, setLLMProfiles] = React.useState<LLMProfile[]>([]);
+  const [taskPoll, setTaskPoll] = React.useState<PollState>(initialPoll);
+  const [operationsPoll, setOperationsPoll] = React.useState<PollState>(initialPoll);
+  const [inventoryPoll, setInventoryPoll] = React.useState<PollState>(initialPoll);
 
   // The task list is the most expensive dashboard source. Poll it independently
   // so a large history cannot hold back every other dashboard panel.
@@ -166,8 +173,9 @@ export default function DashboardPage() {
           signature = nextSignature;
           setTasks(tr.tasks);
         }
+        setTaskPoll({ loading: false, error: false, lastSuccess: Date.now() });
       } catch {
-        /* transient errors — next poll retries */
+        if (alive) setTaskPoll((current) => ({ ...current, loading: false, error: true }));
       } finally {
         loading = false;
       }
@@ -203,8 +211,9 @@ export default function DashboardPage() {
         setActivity(activity.items);
         setTokens(tokens.total ?? null);
         setConvTokens(conversationTokens);
+        setOperationsPoll({ loading: false, error: false, lastSuccess: Date.now() });
       } catch {
-        // Preserve stale data and retry on the next interval.
+        if (alive) setOperationsPoll((current) => ({ ...current, loading: false, error: true }));
       } finally {
         loading = false;
       }
@@ -241,8 +250,9 @@ export default function DashboardPage() {
         setTools(toolList);
         setLLMProfiles(profileList);
         setUsageStats(usage);
+        setInventoryPoll({ loading: false, error: false, lastSuccess: Date.now() });
       } catch {
-        /* transient errors */
+        if (alive) setInventoryPoll((current) => ({ ...current, loading: false, error: true }));
       }
     };
     void load();
@@ -321,6 +331,34 @@ export default function DashboardPage() {
   // system
   const activeProfile = llmProfiles.find((p) => p.is_default);
   const _enabledTools = tools.filter((t) => t.enabled);
+  const pollText = (source: string, poll: PollState) => {
+    if (poll.loading && !poll.lastSuccess) return t("dataLoading", { source });
+    if (!poll.lastSuccess) return t("dataUnavailable", { source });
+    if (poll.error) return t("dataStale", { source, time: new Date(poll.lastSuccess).toLocaleTimeString() });
+    return null;
+  };
+  const llmStatus = (() => {
+    if (!operationsPoll.lastSuccess)
+      return { tone: "text-muted-foreground", label: t("dataUnavailable", { source: t("llmConfig") }) };
+    if (stats?.llm_configured)
+      return {
+        tone: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+        label: t("configured"),
+      };
+    return { tone: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300", label: t("notConfigured") };
+  })();
+  const trafficCaptureStatus = (() => {
+    if (!operationsPoll.lastSuccess)
+      return { tone: "text-muted-foreground", label: t("dataUnavailable", { source: t("trafficCapture") }) };
+    if (settings?.traffic_capture)
+      return { tone: "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300", label: t("on") };
+    return { tone: "text-muted-foreground", label: t("off") };
+  })();
+  const trafficCaptureLive = Boolean(operationsPoll.lastSuccess && settings?.traffic_capture);
+  const trafficCaptureDetail = (() => {
+    if (!operationsPoll.lastSuccess) return t("dataUnavailable", { source: t("trafficCapture") });
+    return settings?.traffic_capture ? t("recording") : t("captureOff");
+  })();
 
   // ── token stats per LLM profile ──────────────────────────────────────────
   // tasks whose llm_profile_id is null/undefined used the active default profile
@@ -332,6 +370,10 @@ export default function DashboardPage() {
   const [tokenTab, setTokenTab] = React.useState<number | null | "all">("all");
   // day range for the daily bar chart
   const [tokenDays, setTokenDays] = React.useState<7 | 30 | 90 | 180 | 365>(30);
+  const tokenDataReady =
+    tokenVersion === "old"
+      ? Boolean(taskPoll.lastSuccess && operationsPoll.lastSuccess)
+      : Boolean(inventoryPoll.lastSuccess);
 
   // profile 名 → id，用于把 llm_usage 的 profile_name 映射到现有 profile 分栏。
   const profileIdByName = React.useMemo(() => {
@@ -502,6 +544,25 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {(
+        [
+          [t("sourceTasks"), taskPoll],
+          [t("sourceOperations"), operationsPoll],
+          [t("sourceInventory"), inventoryPoll],
+        ] as const
+      )
+        .map(([source, poll]) => pollText(source, poll))
+        .filter((message): message is string => message !== null)
+        .map((message) => (
+          <p
+            key={message}
+            role="status"
+            className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-900 text-xs dark:text-amber-200"
+          >
+            {message}
+          </p>
+        ))}
+
       {/* ── Row 1: 5 stat cards ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {/* 活跃任务 */}
@@ -511,8 +572,10 @@ export default function DashboardPage() {
               <TargetIcon className="size-3" /> {t("activeTasks")}
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-semibold text-2xl tabular-nums">{tasksByStatus.running ?? 0}</span>
-              <span className="text-muted-foreground text-xs">/ {tasks.length}</span>
+              <span className="font-semibold text-2xl tabular-nums">
+                {taskPoll.lastSuccess ? (tasksByStatus.running ?? 0) : "—"}
+              </span>
+              <span className="text-muted-foreground text-xs">/ {taskPoll.lastSuccess ? tasks.length : "—"}</span>
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-2xs">
@@ -531,7 +594,9 @@ export default function DashboardPage() {
                 {t("statDone")} {tasksByStatus.done}
               </span>
             )}
-            {tasks.length === 0 && <span className="text-muted-foreground">{t("noTasks")}</span>}
+            {taskPoll.lastSuccess && tasks.length === 0 && (
+              <span className="text-muted-foreground">{t("noTasks")}</span>
+            )}
           </CardContent>
         </Card>
 
@@ -541,20 +606,22 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <BugIcon className="size-3" /> {t("confirmedFindings")}
             </div>
-            <div className="font-semibold text-2xl tabular-nums">{findings.length}</div>
+            <div className="font-semibold text-2xl tabular-nums">
+              {operationsPoll.lastSuccess ? findings.length : "—"}
+            </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-2xs">
             <span className="text-rose-700 dark:text-rose-300">
-              {tStatus("severity.critical")} {findingsBySev.critical}
+              {tStatus("severity.critical")} {operationsPoll.lastSuccess ? findingsBySev.critical : "—"}
             </span>
             <span className="text-red-700 dark:text-red-300">
-              {tStatus("severity.high")} {findingsBySev.high}
+              {tStatus("severity.high")} {operationsPoll.lastSuccess ? findingsBySev.high : "—"}
             </span>
             <span className="text-amber-700 dark:text-amber-300">
-              {tStatus("severity.medium")} {findingsBySev.medium}
+              {tStatus("severity.medium")} {operationsPoll.lastSuccess ? findingsBySev.medium : "—"}
             </span>
             <span className="text-muted-foreground">
-              {tStatus("severity.low")} {findingsBySev.low}
+              {tStatus("severity.low")} {operationsPoll.lastSuccess ? findingsBySev.low : "—"}
             </span>
           </CardContent>
         </Card>
@@ -565,7 +632,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <NetworkIcon className="size-3" /> {t("assetNodes")}
             </div>
-            <div className="font-semibold text-2xl tabular-nums">{totalAssets}</div>
+            <div className="font-semibold text-2xl tabular-nums">{inventoryPoll.lastSuccess ? totalAssets : "—"}</div>
           </CardHeader>
           <CardContent className="text-2xs text-muted-foreground">{t("crossTaskShared")}</CardContent>
         </Card>
@@ -576,17 +643,18 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <ActivityIcon className="size-3" /> {t("trafficExchanges")}
             </div>
-            <div className="font-semibold text-2xl tabular-nums">{traffic.length}</div>
+            <div className="font-semibold text-2xl tabular-nums">
+              {inventoryPoll.lastSuccess ? traffic.length : "—"}
+            </div>
           </CardHeader>
           <CardContent className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-            {settings?.traffic_capture ? (
+            {trafficCaptureLive && (
               <>
                 <LiveDot />
-                <span>{t("recording")}</span>
+                <span>{trafficCaptureDetail}</span>
               </>
-            ) : (
-              <span>{t("captureOff")}</span>
             )}
+            {!trafficCaptureLive && <span>{trafficCaptureDetail}</span>}
           </CardContent>
         </Card>
 
@@ -597,15 +665,17 @@ export default function DashboardPage() {
               <ZapIcon className="size-3" /> {t("tokenUsage")}
             </div>
             <div className="font-semibold text-2xl tabular-nums">
-              {fmtTokens(displayedTokens.input + displayedTokens.output) || "—"}
+              {tokenDataReady ? fmtTokens(displayedTokens.input + displayedTokens.output) : "—"}
             </div>
           </CardHeader>
           <CardContent className="text-2xs text-muted-foreground">
-            {t("statTokenDetail", {
-              input: fmtTokens(displayedTokens.input),
-              cache: fmtTokens(displayedTokens.cacheRead),
-              output: fmtTokens(displayedTokens.output),
-            })}
+            {tokenDataReady
+              ? t("statTokenDetail", {
+                  input: fmtTokens(displayedTokens.input),
+                  cache: fmtTokens(displayedTokens.cacheRead),
+                  output: fmtTokens(displayedTokens.output),
+                })
+              : t("dataUnavailable", { source: t("tokenUsage") })}
           </CardContent>
         </Card>
       </div>
@@ -618,7 +688,7 @@ export default function DashboardPage() {
             <ZapIcon className="size-3.5 text-muted-foreground" />
             {t("tokenConsumption")}
             {/* 数据源开关：旧版=activity 统计（含历史任务），新版=llm_usage 计量账本（更准，仅覆盖启用后） */}
-            <div className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
+            <fieldset aria-label={t("tokenSource")} className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
               {(
                 [
                   { v: "old", label: t("verOld") },
@@ -629,6 +699,7 @@ export default function DashboardPage() {
                   type="button"
                   key={v}
                   onClick={() => setTokenVersion(v)}
+                  aria-pressed={tokenVersion === v}
                   title={v === "new" ? t("tooltipNew") : t("tooltipOld")}
                   className={cn(
                     "forge-focus-ring rounded px-2 py-0.5 font-medium text-2xs transition-colors",
@@ -640,16 +711,17 @@ export default function DashboardPage() {
                   {label}
                 </button>
               ))}
-            </div>
+            </fieldset>
             <span className="font-normal text-2xs text-muted-foreground">
               {tokenVersion === "new" ? t("srcNew") : t("srcOld")}
             </span>
           </div>
           {/* Profile tabs */}
-          <div className="flex flex-wrap items-center gap-1">
+          <fieldset aria-label={t("tokenProfile")} className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => setTokenTab("all")}
+              aria-pressed={tokenTab === "all"}
               className={cn(
                 "forge-focus-ring rounded-md px-2.5 py-1 font-medium text-2xs transition-colors",
                 tokenTab === "all"
@@ -668,6 +740,7 @@ export default function DashboardPage() {
                   type="button"
                   key={p.id}
                   onClick={() => setTokenTab(resolvedKey)}
+                  aria-pressed={tokenTab === resolvedKey}
                   className={cn(
                     "forge-focus-ring flex items-center gap-1 rounded-md px-2.5 py-1 font-medium text-2xs transition-colors",
                     tokenTab === resolvedKey
@@ -692,7 +765,7 @@ export default function DashboardPage() {
                 </button>
               );
             })}
-          </div>
+          </fieldset>
         </div>
 
         {/* Body: metrics left + bar chart right */}
@@ -789,7 +862,7 @@ export default function DashboardPage() {
                   </span>
                 ))}
               </div>
-              <div className="flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
+              <fieldset aria-label={t("tokenDateRange")} className="flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
                 {(
                   [
                     { days: 7, label: t("range7") },
@@ -803,6 +876,7 @@ export default function DashboardPage() {
                     type="button"
                     key={days}
                     onClick={() => setTokenDays(days)}
+                    aria-pressed={tokenDays === days}
                     className={cn(
                       "forge-focus-ring rounded px-2.5 py-0.5 font-medium text-2xs transition-colors",
                       tokenDays === days
@@ -813,15 +887,15 @@ export default function DashboardPage() {
                     {label}
                   </button>
                 ))}
-              </div>
+              </fieldset>
             </div>
 
-            {dailyTokenData.length === 0 ? (
+            {!tokenDataReady || dailyTokenData.length === 0 ? (
               <div
                 className="flex flex-1 items-center justify-center rounded-lg border bg-muted/10 text-muted-foreground text-xs"
                 style={{ minHeight: 180 }}
               >
-                {t("noData")}
+                {!tokenDataReady ? t("dataUnavailable", { source: t("tokenConsumption") }) : t("noData")}
               </div>
             ) : (
               <ChartContainer config={dailyTrendConfig} className="h-[200px] w-full">
@@ -904,8 +978,10 @@ export default function DashboardPage() {
           </div>
 
           <div className="divide-y">
-            {recentActivity.length === 0 ? (
-              <div className="py-4 text-center text-muted-foreground text-xs">{t("noActivity")}</div>
+            {!operationsPoll.lastSuccess || recentActivity.length === 0 ? (
+              <div className="py-4 text-center text-muted-foreground text-xs">
+                {!operationsPoll.lastSuccess ? t("dataUnavailable", { source: t("activityStream") }) : t("noActivity")}
+              </div>
             ) : (
               recentActivity.map((a) => (
                 <div key={a.seq} className="flex gap-2.5 py-2">
@@ -949,8 +1025,10 @@ export default function DashboardPage() {
           </div>
 
           <div className="divide-y">
-            {recentFindings.length === 0 ? (
-              <div className="py-4 text-center text-muted-foreground text-xs">{t("noFindings")}</div>
+            {!operationsPoll.lastSuccess || recentFindings.length === 0 ? (
+              <div className="py-4 text-center text-muted-foreground text-xs">
+                {!operationsPoll.lastSuccess ? t("dataUnavailable", { source: t("findings") }) : t("noFindings")}
+              </div>
             ) : (
               recentFindings.map((f) => (
                 <div key={f.id} className="flex items-start gap-2 py-2">
@@ -980,7 +1058,11 @@ export default function DashboardPage() {
             {t("tasks")}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-2xs text-muted-foreground">{t("taskCount", { count: tasks.length })}</span>
+            <span className="text-2xs text-muted-foreground">
+              {taskPoll.lastSuccess
+                ? t("taskCount", { count: tasks.length })
+                : t("dataUnavailable", { source: t("tasks") })}
+            </span>
             <Link
               href="/function/tasks"
               className="flex items-center gap-0.5 text-2xs text-muted-foreground hover:text-foreground"
@@ -1010,10 +1092,10 @@ export default function DashboardPage() {
             </tr>
           </thead>
           <tbody>
-            {sortedTasks.length === 0 ? (
+            {!taskPoll.lastSuccess || sortedTasks.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground text-xs">
-                  {t("noTasks")}
+                  {!taskPoll.lastSuccess ? t("dataUnavailable", { source: t("tasks") }) : t("noTasks")}
                 </td>
               </tr>
             ) : (
@@ -1071,8 +1153,10 @@ export default function DashboardPage() {
             {t("assetDistribution")}
           </SectionTitle>
 
-          {assetByType.length === 0 ? (
-            <div className="py-6 text-center text-muted-foreground text-xs">{t("noAssetData")}</div>
+          {!inventoryPoll.lastSuccess || assetByType.length === 0 ? (
+            <div className="py-6 text-center text-muted-foreground text-xs">
+              {!inventoryPoll.lastSuccess ? t("dataUnavailable", { source: t("assetNodes") }) : t("noAssetData")}
+            </div>
           ) : (
             <div className="flex flex-col gap-2">
               {assetByType.map(([type, count]) => (
@@ -1093,19 +1177,32 @@ export default function DashboardPage() {
           )}
 
           <div className="mt-3 border-t pt-3 text-2xs text-muted-foreground">
-            {t("totalNodes", { count: totalAssets })}
+            {inventoryPoll.lastSuccess
+              ? t("totalNodes", { count: totalAssets })
+              : t("dataUnavailable", { source: t("assetNodes") })}
           </div>
         </Card>
 
         {/* 流量状态码 */}
         <Card className="p-4">
-          <SectionTitle icon={ActivityIcon} sub={t("requestCount", { count: traffic.length })}>
+          <SectionTitle
+            icon={ActivityIcon}
+            sub={
+              inventoryPoll.lastSuccess
+                ? t("requestCount", { count: traffic.length })
+                : t("dataUnavailable", { source: t("trafficExchanges") })
+            }
+          >
             {t("trafficStatusCodes")}
           </SectionTitle>
 
           {/* bar chart */}
-          {trafficByCodes.length === 0 ? (
-            <div className="py-6 text-center text-muted-foreground text-xs">{t("noTrafficData")}</div>
+          {!inventoryPoll.lastSuccess || trafficByCodes.length === 0 ? (
+            <div className="py-6 text-center text-muted-foreground text-xs">
+              {!inventoryPoll.lastSuccess
+                ? t("dataUnavailable", { source: t("trafficExchanges") })
+                : t("noTrafficData")}
+            </div>
           ) : (
             <>
               <div className="mb-3 flex items-end gap-2" style={{ height: 52 }}>
@@ -1156,31 +1253,15 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
               <div className="text-2xs text-muted-foreground">{t("llmConfig")}</div>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-2xs",
-                  stats?.llm_configured
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
-                )}
-              >
-                {stats?.llm_configured ? t("configured") : t("notConfigured")}
+              <Badge variant="outline" className={cn("text-2xs", llmStatus.tone)}>
+                {llmStatus.label}
               </Badge>
             </div>
 
             <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
               <div className="text-2xs text-muted-foreground">{t("trafficCapture")}</div>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-2xs",
-                  settings?.traffic_capture
-                    ? "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
-                    : "text-muted-foreground",
-                )}
-              >
-                {settings?.traffic_capture ? t("on") : t("off")}
+              <Badge variant="outline" className={cn("text-2xs", trafficCaptureStatus.tone)}>
+                {trafficCaptureStatus.label}
               </Badge>
             </div>
 
