@@ -435,6 +435,7 @@ func TestTaskLLMStreamDoesNotReplayCommittedTransientFailure(t *testing.T) {
 	first := &scriptedLLMProvider{events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "partial"}}, err: errors.New("context deadline exceeded")}
 	second := &scriptedLLMProvider{events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "must not replay"}}}
 	active := int64(11)
+	transientCalls := 0
 	hooks := taskLLMStreamHooks{
 		current: func() (taskLLMSelection, error) {
 			if active == 11 {
@@ -443,6 +444,7 @@ func TestTaskLLMStreamDoesNotReplayCommittedTransientFailure(t *testing.T) {
 			return taskLLMSelection{profileID: 22, provider: second}, nil
 		},
 		transient: func(taskLLMSelection, error) (db.TaskLLMTransition, error) {
+			transientCalls++
 			active = 22
 			next := active
 			return db.TaskLLMTransition{PreviousProfileID: 11, NextProfileID: &next, Advanced: true}, nil
@@ -455,6 +457,9 @@ func TestTaskLLMStreamDoesNotReplayCommittedTransientFailure(t *testing.T) {
 	}
 	if first.calls != 1 || second.calls != 0 {
 		t.Fatalf("committed transient was replayed: first=%d second=%d", first.calls, second.calls)
+	}
+	if transientCalls != 0 {
+		t.Fatalf("committed transient advanced failover state %d times", transientCalls)
 	}
 }
 

@@ -371,6 +371,10 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 				}
 				return
 			}
+			if committed {
+				yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, cause: streamErr})
+				return
+			}
 			// A cleared chain and agent/global fallback errors retain the legacy
 			// pass-through behavior. Task-chain failures advance only when classified
 			// as quota exhaustion or a selected transient failure.
@@ -399,7 +403,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			if transition.Advanced && !transition.Stale && hooks.transition != nil {
 				hooks.transition(selection, transition, streamErr)
 			}
-			if committed || (!transition.Stale && transition.NextProfileID == nil) {
+			if !transition.Stale && transition.NextProfileID == nil {
 				yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, chainExhausted: transition.ChainExhausted, cause: streamErr})
 				return
 			}
