@@ -102,6 +102,8 @@ type taskLLMStreamHooks struct {
 	transition func(taskLLMSelection, db.TaskLLMTransition, error)
 }
 
+type taskLLMFailureMarker func(taskID, profileID, revision int64, reason string) (db.TaskLLMTransition, error)
+
 // current resolves the provider this role runs on, by precedence:
 // Agent 绑定 → 任务 LLM 配置链 → 全局/环境配置。
 // 绑定优先于任务链：某个角色被显式指定了模型，就一直跑在那个模型上；绑定不存在或
@@ -210,38 +212,32 @@ func parseTaskID(id string) (int64, error) {
 	return n, nil
 }
 
-// streamHooks builds the failover/exhaustion callbacks shared by Stream and
-// Complete: how to read the current profile selection, how to mark it quota
-// exhausted, and how to emit a failover transition.
+// streamHooks builds the failover callbacks shared by Stream and Complete.
 func (r *taskLLMRuntime) streamHooks() taskLLMStreamHooks {
 	return taskLLMStreamHooks{
 		current: r.current,
 		exhaust: func(selection taskLLMSelection, cause error) (db.TaskLLMTransition, error) {
-			taskNum, _ := parseTaskID(r.taskID)
-			transition, err := r.s.m.pg.MarkTaskLLMProfileQuotaExhaustedAtRevision(taskNum, selection.profileID, selection.revision, cause.Error())
-			if err != nil {
-				return transition, err
-			}
-			if pt, getErr := r.s.m.pg.GetTask(taskNum); getErr == nil && pt != nil {
-				r.s.syncTaskLLMState(pt)
-			}
-			return transition, nil
+			return r.markTaskLLMFailure(selection, cause, r.s.m.pg.MarkTaskLLMProfileQuotaExhaustedAtRevision)
 		},
 		transient: func(selection taskLLMSelection, cause error) (db.TaskLLMTransition, error) {
-			taskNum, _ := parseTaskID(r.taskID)
-			transition, err := r.s.m.pg.MarkTaskLLMProfileTransientFailureAtRevision(taskNum, selection.profileID, selection.revision, cause.Error())
-			if err != nil {
-				return transition, err
-			}
-			if pt, getErr := r.s.m.pg.GetTask(taskNum); getErr == nil && pt != nil {
-				r.s.syncTaskLLMState(pt)
-			}
-			return transition, nil
+			return r.markTaskLLMFailure(selection, cause, r.s.m.pg.MarkTaskLLMProfileTransientFailureAtRevision)
 		},
 		transition: func(selection taskLLMSelection, transition db.TaskLLMTransition, cause error) {
 			r.s.emitTaskLLMTransition(selection.task, transition, cause)
 		},
 	}
+}
+
+func (r *taskLLMRuntime) markTaskLLMFailure(selection taskLLMSelection, cause error, mark taskLLMFailureMarker) (db.TaskLLMTransition, error) {
+	taskNum, _ := parseTaskID(r.taskID)
+	transition, err := mark(taskNum, selection.profileID, selection.revision, cause.Error())
+	if err != nil {
+		return transition, err
+	}
+	if pt, getErr := r.s.m.pg.GetTask(taskNum); getErr == nil && pt != nil {
+		r.s.syncTaskLLMState(pt)
+	}
+	return transition, nil
 }
 
 func (r *taskLLMRuntime) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
