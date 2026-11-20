@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -155,7 +156,7 @@ func percentile(values []float64, p float64) float64 {
 	if len(values) == 0 {
 		return 0
 	}
-	idx := int(float64(len(values)-1) * p)
+	idx := int(math.Ceil(float64(len(values))*p)) - 1
 	if idx < 0 {
 		idx = 0
 	}
