@@ -4004,13 +4004,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	// 推送全局项:投递引擎每轮重新读取,所以即时生效、无需重启。
 	if req.NotifyEnabled != nil {
-		if !*req.NotifyEnabled {
-			if err := s.m.pg.DiscardPendingNotificationWork(r.Context()); err != nil {
-				writeErr(w, 500, err.Error())
-				return
-			}
-		}
-		if err := s.m.pg.SetBool(settingNotifyEnabled, *req.NotifyEnabled); err != nil {
+		if err := s.m.pg.SetNotificationsEnabled(r.Context(), *req.NotifyEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
