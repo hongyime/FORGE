@@ -765,9 +765,8 @@ func TestSaveNotificationChannelKeepsExplicitZeroRate(t *testing.T) {
 	}
 }
 
-// TestDeleteChannelCascadesDeliveries 锁住外键行为：渠道删除后其投递历史一并消失
-// （配置都没了，历史无从解读），但事件本身要留下——它可能还被别的渠道引用。
-func TestDeleteChannelCascadesDeliveries(t *testing.T) {
+// TestDeleteChannelTombstonesDeliveriesForRetention keeps channel history for retention.
+func TestDeleteChannelTombstonesDeliveriesForRetention(t *testing.T) {
 	d := notifyTestDB(t)
 	ctx := context.Background()
 	ch := newTestChannel(t, d, notify.KindDingTalk, NotifyModeRealtime, `{}`)
@@ -789,8 +788,15 @@ func TestDeleteChannelCascadesDeliveries(t *testing.T) {
 	if err := d.QueryRow(`SELECT count(*) FROM notification_deliveries WHERE channel_id=$1`, ch.ID).Scan(&after); err != nil {
 		t.Fatal(err)
 	}
-	if after != 0 {
-		t.Fatalf("渠道删除后其投递应级联删除，仍有 %d 条", after)
+	if after != before {
+		t.Fatalf("deleted channel delivery history=%d, want %d", after, before)
+	}
+	var tombstoned bool
+	if err := d.QueryRow(`SELECT deleted_at IS NOT NULL FROM notification_channels WHERE id=$1`, ch.ID).Scan(&tombstoned); err != nil {
+		t.Fatal(err)
+	}
+	if !tombstoned {
+		t.Fatal("deleted channel was not tombstoned")
 	}
 	var evExists bool
 	if err := d.QueryRow(`SELECT EXISTS(SELECT 1 FROM notification_events WHERE id=$1)`, ev).Scan(&evExists); err != nil {

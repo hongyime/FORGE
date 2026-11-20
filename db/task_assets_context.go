@@ -47,8 +47,8 @@ anchor_target AS (
 target AS (
   SELECT id, type, label, bool_or(in_scope) AS in_scope,
          CASE WHEN bool_or(in_scope) THEN 'scope'
-              WHEN bool_or(membership='attached') THEN 'attached'
-              ELSE 'context' END AS membership
+              WHEN bool_or(membership='context') THEN 'context'
+              ELSE 'attached' END AS membership
   FROM (SELECT * FROM scope_target UNION ALL SELECT * FROM attached_target UNION ALL SELECT * FROM anchor_target) candidates
   GROUP BY id, type, label
 ),
