@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"time"
@@ -72,6 +73,9 @@ func (m *Manager) currentPersonaTelemetry() (*personaTelemetry, error) {
 	var raw string
 	err := m.pg.QueryRow(`SELECT details_json::text FROM autopilot_events
 WHERE action=$1 ORDER BY id DESC LIMIT 1`, personaTelemetryAction).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
