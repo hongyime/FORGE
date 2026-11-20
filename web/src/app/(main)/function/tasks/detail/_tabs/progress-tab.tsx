@@ -230,7 +230,10 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
           setLive(true);
           return;
         }
-        if (typeof EventSource === "undefined") return;
+        if (typeof EventSource === "undefined") {
+          startPoll();
+          return;
+        }
 
         source = new EventSource(
           sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${cursor}`),
