@@ -29,9 +29,12 @@ func mcpStatusTestServer(t *testing.T) (*Server, *db.DB) {
 	return &Server{m: &Manager{pg: pg}}, pg
 }
 
-func fakeMCPHTTPServer(t *testing.T) *httptest.Server {
+func fakeMCPHTTPServer(t *testing.T, requests *int) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests != nil {
+			(*requests)++
+		}
 		if r.Method == http.MethodDelete {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -88,7 +91,7 @@ func mcpTestName(t *testing.T) string {
 
 func TestMCPDiscoveryOnEnableStatus(t *testing.T) {
 	s, pg := mcpStatusTestServer(t)
-	fake := fakeMCPHTTPServer(t)
+	fake := fakeMCPHTTPServer(t, nil)
 	name := mcpTestName(t)
 	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM mcp_servers WHERE name=$1`, name) })
 
@@ -192,7 +195,7 @@ func TestMCPDiscoveryErrorStatus(t *testing.T) {
 
 func TestMCPConnectionChangeClearsStaleDiscovery(t *testing.T) {
 	s, pg := mcpStatusTestServer(t)
-	fake := fakeMCPHTTPServer(t)
+	fake := fakeMCPHTTPServer(t, nil)
 	name := mcpTestName(t)
 	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM mcp_servers WHERE name=$1`, name) })
 
@@ -221,7 +224,7 @@ func TestMCPConnectionChangeClearsStaleDiscovery(t *testing.T) {
 
 func TestMCPProgrammaticConnectionChangeRediscovery(t *testing.T) {
 	s, pg := mcpStatusTestServer(t)
-	fake := fakeMCPHTTPServer(t)
+	fake := fakeMCPHTTPServer(t, nil)
 	name := mcpTestName(t)
 	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM mcp_servers WHERE name=$1`, name) })
 
@@ -250,6 +253,54 @@ func TestMCPProgrammaticConnectionChangeRediscovery(t *testing.T) {
 	}
 	if row.Status != db.MCPStatusError || len(row.Tools) != 0 {
 		t.Fatalf("programmatic update did not rediscover: status=%q tools=%v", row.Status, row.Tools)
+	}
+}
+
+func TestMCPProgrammaticNameUpdateWithOmittedArgsDoesNotRediscover(t *testing.T) {
+	s, pg := mcpStatusTestServer(t)
+	requests := 0
+	fake := fakeMCPHTTPServer(t, &requests)
+	name := mcpTestName(t)
+	var id int64
+	t.Cleanup(func() {
+		if id != 0 {
+			_, _ = pg.Exec(`DELETE FROM mcp_servers WHERE id=$1`, id)
+		}
+	})
+
+	code, out := saveMCPViaHandler(t, s, map[string]any{
+		"name": name, "transport": "http", "url": fake.URL, "enabled": true,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("create status = %d (%v)", code, out)
+	}
+	id = int64(out["id"].(float64))
+	before, err := pg.GetMCP(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.StatusAt == nil || len(before.Tools) != 1 {
+		t.Fatalf("create did not discover tools: status_at=%v tools=%v", before.StatusAt, before.Tools)
+	}
+	requestsBefore := requests
+
+	raw, err := json.Marshal(map[string]any{
+		"id": id, "name": name + " renamed", "transport": "http", "url": fake.URL, "enabled": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.toolUpdateMCP().Call(context.Background(), raw, nil)
+	if err != nil || result.IsError {
+		t.Fatalf("programmatic update = %q, err = %v", result.Flatten(), err)
+	}
+
+	row, err := pg.GetMCP(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.Name != name+" renamed" || row.Status != db.MCPStatusOK || len(row.Tools) != 1 || row.StatusAt == nil || !row.StatusAt.Equal(*before.StatusAt) || requests != requestsBefore {
+		t.Fatalf("name-only update rediscovered or cleared data: status=%q status_at=%v tools=%v requests=%d want=%d", row.Status, row.StatusAt, row.Tools, requests, requestsBefore)
 	}
 }
 

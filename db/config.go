@@ -1321,6 +1321,7 @@ func (d *DB) SaveMCP(m *MCPServer) (int64, error) {
 	args, env := string(m.Args), string(m.Env)
 	if args == "" {
 		args = "[]"
+		m.Args = json.RawMessage(args)
 	}
 	if env == "" {
 		env = "{}"
