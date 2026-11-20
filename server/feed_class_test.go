@@ -89,6 +89,7 @@ func TestUrlscanPromotionRequiresAssetLink(t *testing.T) {
 	host := "app." + root
 	orphanHost := fmt.Sprintf("app.orphan-%d.com", time.Now().UnixNano())
 	s, m, taskID, feedPath := feedClassFixture(t, root)
+	apex, _ := db.RootDomain(host)
 	t.Cleanup(func() {
 		_, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target = $1`, host)
 		_, _ = m.pg.Exec(`DELETE FROM assets WHERE domain = $1 OR root_domain = $1`, root)
@@ -114,8 +115,8 @@ func TestUrlscanPromotionRequiresAssetLink(t *testing.T) {
 		t.Fatalf("linked urlscan host promoted=%v err=%v, want promotion", promoted, err)
 	}
 	targets := feedTargetList(t, feedPath)
-	if len(targets) != 1 || targets[0] != host {
-		t.Fatalf("feed targets = %v, want the promoted host", targets)
+	if len(targets) != 2 || targets[0] != apex || targets[1] != host {
+		t.Fatalf("feed targets = %v, want apex and promoted host [%s %s]", targets, apex, host)
 	}
 	event = latestFeedClassEvent(t, m, taskID)
 	if event["class"] != string(feedClassAssetInventory) || event["status"] != "enqueued" ||

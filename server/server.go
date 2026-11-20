@@ -137,8 +137,9 @@ type Server struct {
 	plannerAvailableFn func(*Task) bool
 	// rediscoveryTasksFn and rediscoveryInvokerFn are test seams for the periodic
 	// re-discovery pass; nil keeps the DB list and the production invoker.
-	rediscoveryTasksFn   func() ([]*db.Task, error)
-	rediscoveryInvokerFn func(context.Context) (recipes.ToolInvoker, func())
+	rediscoveryTasksFn      func() ([]*db.Task, error)
+	rediscoveryInvokerFn    func(context.Context) (recipes.ToolInvoker, func())
+	rediscoveryAssetRootsFn func() ([]string, error)
 	// feedClient overrides the external-source HTTP client in tests; nil uses
 	// feedsources.NewClient().
 	feedClient *feedsources.Client

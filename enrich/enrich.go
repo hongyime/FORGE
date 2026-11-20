@@ -295,11 +295,13 @@ func (e *Engine) doTLS(taskID int64, host string) {
 	e.probeTLSAt(taskID, host, "443")
 }
 
+var captureTLSCertFn = captureTLSCert
+
 func (e *Engine) probeTLSAt(taskID int64, host, port string) {
 	if e.db == nil || host == "" {
 		return
 	}
-	cert, err := captureTLSCert(host, port, 5*time.Second)
+	cert, err := captureTLSCertFn(host, port, 5*time.Second)
 	if err != nil {
 		_ = e.db.RecordRejectedPivot(taskID, "tls_cert", host, "tls_unavailable")
 		return
@@ -328,6 +330,13 @@ func (e *Engine) probeTLSAt(taskID int64, host, port string) {
 	})
 	if err != nil {
 		log.Printf("[enrich] failed to write tls_cert entity host=%s: %v", host, err)
+	}
+	for _, name := range cert.DNSNames {
+		trimmed := strings.TrimSpace(name)
+		if trimmed == "" || strings.HasPrefix(trimmed, "*.") || strings.EqualFold(trimmed, host) {
+			continue
+		}
+		e.EnqueueTarget(taskID, "subdomain", trimmed)
 	}
 }
 

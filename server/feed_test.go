@@ -48,11 +48,21 @@ func TestFeedEnqueueRejectsImplausibleTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("enqueued = %d, want one valid seed", n)
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (apex + valid seed)", n)
 	}
-	if got := readFeedLines(t, path); len(got) != 3 || got[1] != "valid.example.com" {
-		t.Fatalf("feed = %#v, want only the valid seed", got)
+	got := readFeedLines(t, path)
+	want := []string{feedHeader, "example.com", "valid.example.com", ""}
+	if len(got) != len(want) {
+		t.Fatalf("feed = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("line %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+	if strings.Contains(strings.Join(got, "\n"), "xsxxx.com") {
+		t.Fatalf("rejected implausible target injected apex: %#v", got)
 	}
 }
 
@@ -157,15 +167,15 @@ func TestFeedEnqueuePreservesHeader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("enqueued = %d, want 1", n)
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (apex + subdomain)", n)
 	}
 	lines := readFeedLines(t, path)
 	if lines[0] != feedHeader {
 		t.Fatalf("header = %q, want %q", lines[0], feedHeader)
 	}
-	if lines[1] != "new.example.com" {
-		t.Fatalf("target line = %q", lines[1])
+	if lines[1] != "example.com" || lines[2] != "new.example.com" {
+		t.Fatalf("lines = %#v, want example.com and new.example.com", lines)
 	}
 }
 
@@ -185,7 +195,7 @@ func TestFeedEnqueueRejectsNonDomainTargetsAndCanonicalizesValidValues(t *testin
 		t.Fatalf("enqueued = %d, want 2 valid domain/IP targets", n)
 	}
 	lines := readFeedLines(t, path)
-	want := []string{feedHeader, "www.example.com", "192.0.2.10", ""}
+	want := []string{feedHeader, "example.com", "192.0.2.10", ""}
 	if len(lines) != len(want) {
 		t.Fatalf("lines = %#v, want %#v", lines, want)
 	}
@@ -197,20 +207,17 @@ func TestFeedEnqueueRejectsNonDomainTargetsAndCanonicalizesValidValues(t *testin
 }
 
 func TestFeedEnqueueCapAndInCallDedupe(t *testing.T) {
-	path := newTestFeed(t, feedHeader+"\nexisting.example.com\n")
-
-	targets := []string{
-		"a.example.com", "a.example.com", "b.example.com", "c.example.com", "existing.example.com",
-	}
-	n, err := enqueueFeedTargets(path, targets, "subdomain", 2, nil)
+	// cap 2: a.example.com + b.example.com enqueue example.com and a.example.com, b.example.com waits
+	path := newTestFeed(t, feedHeader+"\n")
+	n, err := enqueueFeedTargets(path, []string{"a.example.com", "b.example.com"}, "subdomain", 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 2 {
-		t.Fatalf("enqueued = %d, want cap of 2", n)
+		t.Fatalf("enqueued = %d, want 2", n)
 	}
 	lines := readFeedLines(t, path)
-	want := []string{feedHeader, "existing.example.com", "a.example.com", "b.example.com", ""}
+	want := []string{feedHeader, "example.com", "a.example.com", ""}
 	if len(lines) != len(want) {
 		t.Fatalf("lines = %#v, want %#v", lines, want)
 	}
@@ -218,6 +225,157 @@ func TestFeedEnqueueCapAndInCallDedupe(t *testing.T) {
 		if lines[i] != want[i] {
 			t.Fatalf("line %d = %q, want %q", i, lines[i], want[i])
 		}
+	}
+
+	// cap 1: only example.com written
+	pathCap1 := newTestFeed(t, feedHeader+"\n")
+	n1, err := enqueueFeedTargets(pathCap1, []string{"a.example.com", "b.example.com"}, "subdomain", 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n1 != 1 {
+		t.Fatalf("enqueued = %d, want 1", n1)
+	}
+	linesCap1 := readFeedLines(t, pathCap1)
+	wantCap1 := []string{feedHeader, "example.com", ""}
+	if len(linesCap1) != len(wantCap1) {
+		t.Fatalf("linesCap1 = %#v, want %#v", linesCap1, wantCap1)
+	}
+	for i := range wantCap1 {
+		if linesCap1[i] != wantCap1[i] {
+			t.Fatalf("line %d = %q, want %q", i, linesCap1[i], wantCap1[i])
+		}
+	}
+
+	// second call for a subdomain whose apex is already in the file adds the subdomain, not a duplicate apex
+	n2, err := enqueueFeedTargets(pathCap1, []string{"b.example.com"}, "subdomain", 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n2 != 1 {
+		t.Fatalf("enqueued = %d, want 1", n2)
+	}
+	lines2 := readFeedLines(t, pathCap1)
+	want2 := []string{feedHeader, "example.com", "b.example.com", ""}
+	if len(lines2) != len(want2) {
+		t.Fatalf("lines2 = %#v, want %#v", lines2, want2)
+	}
+	for i := range want2 {
+		if lines2[i] != want2[i] {
+			t.Fatalf("line %d = %q, want %q", i, lines2[i], want2[i])
+		}
+	}
+
+	// never-start apex adds neither line
+	t.Setenv("FORGE_CAMPAIGN_NEVER_START_APEXES", "blocked.com")
+	pathNS := newTestFeed(t, feedHeader+"\n")
+	nNS, err := enqueueFeedTargets(pathNS, []string{"sub.blocked.com"}, "subdomain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nNS != 0 {
+		t.Fatalf("enqueued = %d, want 0 for never-start apex", nNS)
+	}
+}
+
+func TestFeedEnqueueWWWNormalization(t *testing.T) {
+	path := newTestFeed(t, feedHeader+"\n")
+
+	// www.example.com and https://www.example.com/path enqueue example.com once
+	n, err := enqueueFeedTargets(path, []string{"www.example.com", "https://www.example.com/path"}, "root_domain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("enqueued = %d, want 1", n)
+	}
+	lines := readFeedLines(t, path)
+	if lines[1] != "example.com" {
+		t.Fatalf("line 1 = %q, want example.com", lines[1])
+	}
+
+	// second enqueue of bare host adds nothing
+	n2, err := enqueueFeedTargets(path, []string{"example.com"}, "root_domain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n2 != 0 {
+		t.Fatalf("enqueued = %d, want 0 for second enqueue of bare host", n2)
+	}
+
+	// www2 stays
+	n3, err := enqueueFeedTargets(path, []string{"www2.example.com"}, "subdomain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n3 != 1 {
+		t.Fatalf("enqueued = %d, want 1 (www2.example.com)", n3)
+	}
+	lines3 := readFeedLines(t, path)
+	if lines3[2] != "www2.example.com" {
+		t.Fatalf("line 2 = %q, want www2.example.com", lines3[2])
+	}
+}
+
+func TestFeedEnqueueJunkTargetGate(t *testing.T) {
+	path := newTestFeed(t, feedHeader+"\n")
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	// Structural rejection must not rely on the stub resolver
+	feedTargetResolver = func(string) bool { return true }
+
+	targets := []string{
+		"owner claim",
+		"must not run locally",
+		"requests.post",
+		"requests.get",
+		"normal.example.com",
+	}
+	n, err := enqueueFeedTargets(path, targets, "subdomain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// "normal.example.com" expands to "example.com" and "normal.example.com"
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (example.com + normal.example.com)", n)
+	}
+	lines := readFeedLines(t, path)
+	if lines[1] != "example.com" || lines[2] != "normal.example.com" {
+		t.Fatalf("lines = %#v, want example.com and normal.example.com", lines)
+	}
+}
+
+func TestFeedEnqueueServiceAndEndpointThroughSink(t *testing.T) {
+	path := newTestFeed(t, feedHeader+"\n")
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	feedTargetResolver = func(target string) bool { return true }
+
+	// Simulate sink receiving "api.example.com" (from HTTP service or endpoint URL https://api.example.com/a)
+	n, err := enqueueFeedTargets(path, []string{"api.example.com"}, "subdomain", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (example.com + api.example.com)", n)
+	}
+	lines := readFeedLines(t, path)
+	if lines[1] != "example.com" || lines[2] != "api.example.com" {
+		t.Fatalf("lines = %#v, want example.com then api.example.com", lines)
+	}
+
+	// IP-only service enqueues IP and no fake root
+	pathIP := newTestFeed(t, feedHeader+"\n")
+	nIP, err := enqueueFeedTargets(pathIP, []string{"192.0.2.1"}, "ip", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nIP != 1 {
+		t.Fatalf("enqueued = %d, want 1", nIP)
+	}
+	linesIP := readFeedLines(t, pathIP)
+	if linesIP[1] != "192.0.2.1" {
+		t.Fatalf("linesIP = %#v, want 192.0.2.1", linesIP)
 	}
 }
 
@@ -237,8 +395,8 @@ func TestFeedEnqueueLeaseDedupesAcrossCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("enqueued = %d, want 1", n)
+	if n != 2 {
+		t.Fatalf("enqueued = %d, want 2 (apex + host)", n)
 	}
 	n, err = enqueueFeedTargets(path, []string{"x.example.com"}, "root_domain", 10, claim)
 	if err != nil {
@@ -433,15 +591,15 @@ func TestSeedFeedFromSnapshotBatchesAndAdvancesCursor(t *testing.T) {
 		t.Fatalf("first seed n=%d err=%v, want 2", n, err)
 	}
 	first := readFeedLines(t, feed)
-	if len(first) != 4 || first[1] != "a.example.com" || first[2] != "b.example.com" {
-		t.Fatalf("first batch = %#v", first)
+	if len(first) != 4 || first[1] != "example.com" || first[2] != "a.example.com" {
+		t.Fatalf("first batch = %#v, want example.com and a.example.com", first)
 	}
 
 	n, err = seedFeedFromSources(feed, []string{snap}, 2, nil)
-	if err != nil || n != 1 {
-		t.Fatalf("second seed n=%d err=%v, want 1", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("second seed n=%d err=%v, want 2", n, err)
 	}
-	if lines := readFeedLines(t, feed); !strings.Contains(strings.Join(lines, "\n"), "c.example.com") {
+	if lines := readFeedLines(t, feed); !strings.Contains(strings.Join(lines, "\n"), "b.example.com") || !strings.Contains(strings.Join(lines, "\n"), "c.example.com") {
 		t.Fatalf("third target missing: %#v", lines)
 	}
 

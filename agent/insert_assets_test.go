@@ -532,3 +532,67 @@ func TestInsertAssetsRejectsHostnameIPPerItem(t *testing.T) {
 		t.Fatalf("rejected hostname still stored in assets.ip (%d rows)", stored)
 	}
 }
+
+type fakeEnrichTrigger struct {
+	enqueued []struct {
+		taskID int64
+		kind   string
+		target string
+	}
+}
+
+func (f *fakeEnrichTrigger) ResolveDomain(id int64, host string)            {}
+func (f *fakeEnrichTrigger) ProbeSite(id int64, url string)                 {}
+func (f *fakeEnrichTrigger) ProbeTLS(taskID int64, host string)             {}
+func (f *fakeEnrichTrigger) ProbeASN(taskID int64, ip string)               {}
+func (f *fakeEnrichTrigger) ProbeRegistrar(taskID int64, domain string)     {}
+func (f *fakeEnrichTrigger) EnqueueTarget(taskID int64, kind, target string) {
+	f.enqueued = append(f.enqueued, struct {
+		taskID int64
+		kind   string
+		target string
+	}{taskID, kind, target})
+}
+
+func TestEnqueueDiscoveredServiceAndEndpoint(t *testing.T) {
+	ts := NewToolSet(nil, "")
+	fake := &fakeEnrichTrigger{}
+	ts.SetEnrich(fake)
+
+	// HTTP service URL https://api.example.com/a
+	ts.enqueueDiscoveredTarget(42, "service", assetInputItem{URL: "https://api.example.com/a"})
+	if len(fake.enqueued) != 1 {
+		t.Fatalf("expected 1 enqueued, got %d", len(fake.enqueued))
+	}
+	if fake.enqueued[0].kind != "subdomain" || fake.enqueued[0].target != "api.example.com" {
+		t.Fatalf("service enqueue = %+v, want (subdomain, api.example.com)", fake.enqueued[0])
+	}
+
+	// endpoint URL same
+	fake.enqueued = nil
+	ts.enqueueDiscoveredTarget(42, "endpoint", assetInputItem{URL: "https://api.example.com/a"})
+	if len(fake.enqueued) != 1 {
+		t.Fatalf("expected 1 enqueued, got %d", len(fake.enqueued))
+	}
+	if fake.enqueued[0].kind != "subdomain" || fake.enqueued[0].target != "api.example.com" {
+		t.Fatalf("endpoint enqueue = %+v, want (subdomain, api.example.com)", fake.enqueued[0])
+	}
+
+	// IP-only service enqueues IP
+	fake.enqueued = nil
+	ts.enqueueDiscoveredTarget(42, "service", assetInputItem{IP: "192.0.2.1"})
+	if len(fake.enqueued) != 1 {
+		t.Fatalf("expected 1 enqueued, got %d", len(fake.enqueued))
+	}
+	if fake.enqueued[0].kind != "ip" || fake.enqueued[0].target != "192.0.2.1" {
+		t.Fatalf("IP service enqueue = %+v, want (ip, 192.0.2.1)", fake.enqueued[0])
+	}
+
+	// app and credential inserts unchanged
+	fake.enqueued = nil
+	ts.enqueueDiscoveredTarget(42, "app", assetInputItem{AppName: "Example App"})
+	ts.enqueueDiscoveredTarget(42, "credential", assetInputItem{})
+	if len(fake.enqueued) != 0 {
+		t.Fatalf("app/credential should not enqueue targets, got %d", len(fake.enqueued))
+	}
+}

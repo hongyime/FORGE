@@ -120,6 +120,9 @@ func isPlausibleTarget(raw, iocType string) (bool, string) {
 	if net.ParseIP(value) != nil || strings.EqualFold(strings.TrimSpace(iocType), "cloud_ref") {
 		return true, ""
 	}
+	if isBlockedCodeIdentifier(value) {
+		return false, "code_identifier"
+	}
 	if isFileLikeTarget(value) {
 		return false, "file_like"
 	}
@@ -315,6 +318,22 @@ func (s *Server) processFeedOnce(path string) int {
 	if s.m != nil {
 		workers = s.m.Workers()
 	}
+	activeGoals := map[string]bool{}
+	if s.m != nil && s.m.pg != nil {
+		if rows, err := s.m.pg.Query(`SELECT goal FROM tasks WHERE deleted_at IS NULL`); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var g string
+				if err := rows.Scan(&g); err == nil {
+					if norm, _, err := normalizeIntakeTarget(g); err == nil {
+						activeGoals[norm] = true
+					}
+				}
+			}
+			rows.Close()
+		}
+	}
+	batchCreated := map[string]bool{}
 	for idx, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
@@ -340,6 +359,10 @@ func (s *Server) processFeedOnce(path string) int {
 			s.recordFeedRejection(0, path, trimmed, "domain", "invalid_target")
 			continue
 		}
+		if activeGoals[target] || batchCreated[target] {
+			consumed[idx] = true
+			continue
+		}
 		root := db.DomainKey(target)
 		if root == "" {
 			root = target
@@ -356,6 +379,7 @@ func (s *Server) processFeedOnce(path string) int {
 			}
 			continue
 		}
+		batchCreated[target] = true
 		candidates = append(candidates, feedCandidate{line: idx, target: target})
 	}
 	resolvedTargets := make([]string, len(candidates))
@@ -644,12 +668,38 @@ func (s *Server) enqueueDiscoveredTargets(targets []string, kind string) {
 	log.Printf("[feed] enqueued %d discovered target(s) (kind=%s cap=%d)", n, kind, limit)
 }
 
+func isNeverStartApex(root string) bool {
+	root = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(root), "."))
+	if root == "" {
+		return false
+	}
+	for _, apex := range megaDomainNeverStart() {
+		if root == apex || strings.HasSuffix(root, "."+apex) {
+			return true
+		}
+	}
+	if env := os.Getenv("FORGE_CAMPAIGN_NEVER_START_APEXES"); env != "" {
+		for _, item := range strings.Split(env, ",") {
+			item = strings.ToLower(strings.TrimSpace(item))
+			if item != "" && (root == item || strings.HasSuffix(root, "."+item)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func enqueueFeedTargets(path string, targets []string, kind string, max int, claim targetClaimFunc) (int, error) {
+	n, _, err := enqueueFeedTargetsConsumed(path, targets, kind, max, claim)
+	return n, err
+}
+
+func enqueueFeedTargetsConsumed(path string, targets []string, kind string, max int, claim targetClaimFunc) (int, int, error) {
 	if len(targets) == 0 || max <= 0 {
-		return 0, nil
+		return 0, 0, nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return 0, fmt.Errorf("create feed directory: %w", err)
+		return 0, 0, fmt.Errorf("create feed directory: %w", err)
 	}
 
 	feedFileMu.Lock()
@@ -657,30 +707,36 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
-		return 0, fmt.Errorf("read target feed: %w", err)
+		return 0, 0, fmt.Errorf("read target feed: %w", err)
 	}
 	existing := map[string]bool{}
 	for _, line := range strings.Split(string(raw), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
 			existing[strings.ToLower(trimmed)] = true
+			if norm, _, err := normalizeIntakeTarget(trimmed); err == nil {
+				existing[strings.ToLower(norm)] = true
+			}
 		}
 	}
 
 	seen := make(map[string]bool, len(targets))
 	var added []string
-	for _, rawTarget := range targets {
+	consumed := 0
+	for i, rawTarget := range targets {
 		if len(added) >= max {
 			break
 		}
 		target := strings.TrimSpace(rawTarget)
 		if target == "" || strings.HasPrefix(target, "#") {
+			consumed = i + 1
 			continue
 		}
 		if strings.Contains(target, "://") {
 			u, err := url.Parse(target)
 			if err != nil || u.Hostname() == "" {
 				log.Printf("[feed] rejected invalid target %q", target)
+				consumed = i + 1
 				continue
 			}
 			target = u.Hostname()
@@ -688,35 +744,87 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 		canonical, _, err := normalizeIntakeTarget(target)
 		if err != nil {
 			log.Printf("[feed] rejected invalid target %q: %v", target, err)
+			consumed = i + 1
 			continue
 		}
 		target = canonical
+
+		// Candidate plausibility check runs FIRST before apex gating (Issue 2)
 		if ok, reason := isPlausibleTarget(target, kind); !ok {
 			log.Printf("[feed] rejected implausible target %q: %s", target, reason)
+			consumed = i + 1
+			continue
+		}
+
+		if isNeverStartApex(target) {
+			log.Printf("[feed] dropped target in never-start apex %q", target)
+			consumed = i + 1
+			continue
+		}
+
+		apex, isApex := db.RootDomain(target)
+		if !isApex && net.ParseIP(target) == nil && apex != "" && apex != target {
+			if isNeverStartApex(apex) {
+				log.Printf("[feed] dropped target %q: apex %q is never-start", target, apex)
+				consumed = i + 1
+				continue
+			}
+			apexKey := strings.ToLower(apex)
+			if !seen[apexKey] && !existing[apexKey] {
+				if ok, _ := isPlausibleTarget(apex, "root_domain"); ok && feedTargetResolver(apex) {
+					apexWon := true
+					if claim != nil {
+						won, claimErr := claim(apex, "root_domain")
+						if claimErr != nil {
+							return len(added), consumed, fmt.Errorf("claim target lease %q: %w", apex, claimErr)
+						}
+						apexWon = won
+					}
+					if apexWon {
+						added = append(added, apex)
+						seen[apexKey] = true
+						if len(added) >= max {
+							// Apex took last slot; candidate itself did not land.
+							// Leave consumed at previous count so candidate is retried (Issue 1).
+							break
+						}
+					}
+				}
+			}
+		}
+
+		key := strings.ToLower(target)
+		if seen[key] || existing[key] {
+			consumed = i + 1
 			continue
 		}
 		if !feedTargetResolver(target) {
 			log.Printf("[feed] rejected unresolvable target %q", target)
+			consumed = i + 1
 			continue
 		}
-		key := strings.ToLower(target)
-		if seen[key] || existing[key] {
-			continue
-		}
-		seen[key] = true
+		targetWon := true
 		if claim != nil {
-			won, claimErr := claim(target, kind)
+			targetKind := kind
+			if net.ParseIP(target) != nil {
+				targetKind = "ip"
+			}
+			won, claimErr := claim(target, targetKind)
 			if claimErr != nil {
-				return len(added), fmt.Errorf("claim target lease %q: %w", target, claimErr)
+				return len(added), consumed, fmt.Errorf("claim target lease %q: %w", target, claimErr)
 			}
-			if !won {
-				continue
-			}
+			targetWon = won
+		}
+		if !targetWon {
+			consumed = i + 1
+			continue
 		}
 		added = append(added, target)
+		seen[key] = true
+		consumed = i + 1
 	}
 	if len(added) == 0 {
-		return 0, nil
+		return 0, consumed, nil
 	}
 
 	if len(raw) == 0 {
@@ -731,9 +839,9 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 		b.WriteByte('\n')
 	}
 	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
-		return 0, fmt.Errorf("append target feed: %w", err)
+		return 0, consumed, fmt.Errorf("append target feed: %w", err)
 	}
-	return len(added), nil
+	return len(added), consumed, nil
 }
 
 // enqueueDiscoveredTarget appends one discovered target to the feed. Called from
@@ -859,21 +967,12 @@ func seedFeedFromSources(feedPath string, sources []string, batch int, claim tar
 		if end > len(items) {
 			end = len(items)
 		}
-		valid := make([]string, 0, end-off)
-		for _, raw := range items[off:end] {
-			if _, _, err := normalizeIntakeTarget(raw); err != nil {
-				continue
-			}
-			valid = append(valid, raw)
-		}
-		cursor[src] = end
-		if len(valid) == 0 {
-			continue
-		}
-		n, err := enqueueFeedTargets(feedPath, valid, "seed", batch, claim)
+		chunk := items[off:end]
+		n, consumed, err := enqueueFeedTargetsConsumed(feedPath, chunk, "seed", batch, claim)
 		if err != nil {
 			return total, err
 		}
+		cursor[src] = off + consumed
 		total += n
 		if n > 0 {
 			break

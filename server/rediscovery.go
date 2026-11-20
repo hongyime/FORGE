@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"log"
 	"net"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -25,6 +26,7 @@ const (
 	rediscoveryBatchSize      = 10
 	rediscoveryCursorPrefix   = "rediscovery:last:"
 	rediscoveryMaxHosts       = 200
+	rediscoveryAssetCursorKey = "rediscovery:asset_cursor"
 )
 
 // rediscoveryRecipeRefs are the deterministic packs the periodic re-discovery
@@ -82,49 +84,153 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if ok, _ := s.egressGateCheck(ctx); !ok {
 		return 0, nil
 	}
-	roots := s.rediscoveryRoots()
-	if len(roots) == 0 {
-		return 0, nil
-	}
-	inv, cleanup := s.rediscoveryInvoker(ctx)
-	defer cleanup()
-	if inv == nil {
-		return 0, nil
-	}
+	roots, deadLettered, coolingDown := s.rediscoveryRoots()
 	scanned := 0
-	for _, root := range roots {
-		if err := ctx.Err(); err != nil {
-			return scanned, err
+	scanDiscoveries := 0
+	if len(roots) > 0 {
+		inv, cleanup := s.rediscoveryInvoker(ctx)
+		defer cleanup()
+		if inv != nil {
+			for _, root := range roots {
+				if err := ctx.Err(); err != nil {
+					return scanned, err
+				}
+				targets := s.rediscoveryScan(ctx, inv, root)
+				newDomains, newIPs := s.rediscoveryNewTargets(root, targets)
+				if len(newDomains) > 0 {
+					s.enqueueDiscoveredTargets(newDomains, "subdomain")
+					scanDiscoveries += len(newDomains)
+				}
+				if len(newIPs) > 0 {
+					s.enqueueDiscoveredTargets(newIPs, "ip")
+					scanDiscoveries += len(newIPs)
+				}
+				if err := s.m.pg.SetSchedState(rediscoveryCursorKey(root), strconv.FormatInt(time.Now().UTC().Unix(), 10)); err != nil {
+					log.Printf("[rediscovery] cursor %s: %v", root, err)
+				}
+				scanned++
+				log.Printf("[rediscovery] scanned %s: %d new host(s)", root, len(newDomains)+len(newIPs))
+			}
 		}
-		targets := s.rediscoveryScan(ctx, inv, root)
-		newDomains, newIPs := s.rediscoveryNewTargets(root, targets)
-		if len(newDomains) > 0 {
-			s.enqueueDiscoveredTargets(newDomains, "subdomain")
-		}
-		if len(newIPs) > 0 {
-			s.enqueueDiscoveredTargets(newIPs, "ip")
-		}
-		if err := s.m.pg.SetSchedState(rediscoveryCursorKey(root), strconv.FormatInt(time.Now().UTC().Unix(), 10)); err != nil {
-			log.Printf("[rediscovery] cursor %s: %v", root, err)
-		}
-		scanned++
-		log.Printf("[rediscovery] scanned %s: %d new host(s)", root, len(newDomains)+len(newIPs))
 	}
+	s.enqueueAssetOnlyRoots(scanDiscoveries, deadLettered, coolingDown, scanned, len(roots))
 	return scanned, nil
 }
 
-func (s *Server) rediscoveryRoots() []string {
+func (s *Server) rediscoveryAssetRoots() ([]string, error) {
+	if s != nil && s.rediscoveryAssetRootsFn != nil {
+		return s.rediscoveryAssetRootsFn()
+	}
 	if s == nil || s.m == nil || s.m.pg == nil {
-		return nil
+		return nil, nil
+	}
+	offset := 0
+	if raw, err := s.m.pg.GetSchedState(rediscoveryAssetCursorKey); err == nil && raw != "" {
+		if n, parseErr := strconv.Atoi(raw); parseErr == nil && n >= 0 {
+			offset = n
+		}
+	}
+	const pageSize = 100
+	assets, err := s.m.pg.Assets().QueryByType("root_domain", pageSize, offset)
+	if err != nil {
+		return nil, err
+	}
+	if len(assets) == 0 && offset > 0 {
+		offset = 0
+		_ = s.m.pg.SetSchedState(rediscoveryAssetCursorKey, "0")
+		assets, err = s.m.pg.Assets().QueryByType("root_domain", pageSize, 0)
+		if err != nil {
+			return nil, err
+		}
+	}
+	nextOffset := offset + len(assets)
+	_ = s.m.pg.SetSchedState(rediscoveryAssetCursorKey, strconv.Itoa(nextOffset))
+
+	var roots []string
+	for _, a := range assets {
+		if a != nil && a.Domain != "" {
+			roots = append(roots, a.Domain)
+		}
+	}
+	return roots, nil
+}
+
+func (s *Server) enqueueAssetOnlyRoots(scanDiscoveries, deadLettered, coolingDown, scanned, candidateRoots int) {
+	if s == nil || scanDiscoveries > 0 || deadLettered > 0 || coolingDown > 0 || scanned > 0 || candidateRoots > 0 {
+		return
 	}
 	tasks, err := s.rediscoveryTaskList()
 	if err != nil {
-		return nil
+		return
+	}
+	taskGoals := make(map[string]bool)
+	for _, t := range tasks {
+		if t == nil {
+			continue
+		}
+		if norm, _, err := normalizeIntakeTarget(t.Goal); err == nil {
+			taskGoals[norm] = true
+		}
+	}
+
+	assetRoots, err := s.rediscoveryAssetRoots()
+	if err != nil || len(assetRoots) == 0 {
+		return
+	}
+
+	feedFileMu.Lock()
+	rawFeed, _ := os.ReadFile(targetFeedPath())
+	feedFileMu.Unlock()
+	inFeed := make(map[string]bool)
+	for _, line := range strings.Split(string(rawFeed), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if norm, _, err := normalizeIntakeTarget(trimmed); err == nil && norm != "" {
+			inFeed[norm] = true
+		}
+	}
+
+	limit := feedMaxPerCycle()
+	if limit > 2 {
+		limit = 2
+	}
+	var candidates []string
+	seen := make(map[string]bool)
+	for _, r := range assetRoots {
+		norm, kind, err := normalizeIntakeTarget(r)
+		if err != nil || kind != "root_domain" {
+			continue
+		}
+		if taskGoals[norm] || inFeed[norm] || seen[norm] {
+			continue
+		}
+		seen[norm] = true
+		candidates = append(candidates, norm)
+		if len(candidates) >= limit {
+			break
+		}
+	}
+	if len(candidates) > 0 {
+		s.enqueueDiscoveredTargets(candidates, "root_domain")
+	}
+}
+
+func (s *Server) rediscoveryRoots() ([]string, int, int) {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return nil, 0, 0
+	}
+	tasks, err := s.rediscoveryTaskList()
+	if err != nil {
+		return nil, 0, 0
 	}
 	interval := rediscoveryInterval()
 	now := time.Now().UTC()
 	seen := map[string]bool{}
 	var roots []string
+	deadLettered := 0
+	coolingDown := 0
 	for _, task := range tasks {
 		if task == nil || task.Status != "done" {
 			continue
@@ -133,19 +239,24 @@ func (s *Server) rediscoveryRoots() []string {
 		if err != nil || kind != "root_domain" {
 			continue
 		}
-		if seen[root] || isCDNOrSharedHost(root, "", "") || s.m.shouldSkipRoot(root) {
-			continue
-		}
-		if s.rediscoveryCooling(root, now, interval) {
+		if seen[root] || isCDNOrSharedHost(root, "", "") {
 			continue
 		}
 		seen[root] = true
+		if s.m.shouldSkipRoot(root) {
+			deadLettered++
+			continue
+		}
+		if s.rediscoveryCooling(root, now, interval) {
+			coolingDown++
+			continue
+		}
 		roots = append(roots, root)
 		if len(roots) >= rediscoveryBatchSize {
 			break
 		}
 	}
-	return roots
+	return roots, deadLettered, coolingDown
 }
 
 func (s *Server) rediscoveryCooling(root string, now time.Time, interval time.Duration) bool {

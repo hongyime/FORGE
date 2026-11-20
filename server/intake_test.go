@@ -26,6 +26,11 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 	}{
 		{"example.com", "example.com", "root_domain", false},
 		{" Example.COM. ", "example.com", "root_domain", false},
+		{"www.example.com", "example.com", "root_domain", false},
+		{"https://www.example.com/path", "example.com", "root_domain", false},
+		{"www.www.example.com", "www.example.com", "root_domain", false},
+		{"www2.example.com", "www2.example.com", "root_domain", false},
+		{"www-1.example.com", "www-1.example.com", "root_domain", false},
 		{"https://app.example.com/login?q=1", "https://app.example.com/login?q=1", "url", false},
 		{"example.com:8443", "example.com", "root_domain", false},
 		{"127.0.0.1", "127.0.0.1", "ip", false},
@@ -38,6 +43,10 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 		{"https://app.example.com/; id", "", "", true},
 		{"https://app.example.com/$(id)", "", "", true},
 		{"https://app.example.com/`id`", "", "", true},
+		{"owner claim", "", "", true},
+		{"must not run locally", "", "", true},
+		{"requests.get", "", "", true},
+		{"requests.post", "", "", true},
 	}
 	for _, c := range cases {
 		got, kind, err := normalizeIntakeTarget(c.in)

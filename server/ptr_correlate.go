@@ -77,6 +77,7 @@ type ptrCorrelation struct {
 type ptrCorrelator struct {
 	res     ptrResolver
 	assets  *db.AssetStore
+	sink    func(domain string)
 	timeout time.Duration
 }
 
@@ -257,6 +258,13 @@ func (c *ptrCorrelator) record(pairs []ptrPair) (int, error) {
 			wrote++
 		}
 	}
+	if c.sink != nil {
+		for _, p := range pairs {
+			if p.Confirmed && len(p.IPs) > 0 && p.Domain != "" {
+				c.sink(p.Domain)
+			}
+		}
+	}
 	return wrote, nil
 }
 
@@ -332,7 +340,13 @@ func (s *Server) ptrCorrelateToolWith(res ptrResolver) actool.CoreTool {
 				Domain string `json:"domain"`
 			}
 			_ = json.Unmarshal(in, &a)
-			c := &ptrCorrelator{res: res, assets: s.ptrAssets(), timeout: ptrLookupTimeout}
+			var sink func(domain string)
+			if s != nil {
+				sink = func(domain string) {
+					s.enqueueDiscoveredTargets([]string{domain}, "subdomain")
+				}
+			}
+			c := &ptrCorrelator{res: res, assets: s.ptrAssets(), timeout: ptrLookupTimeout, sink: sink}
 			out, err := c.correlate(ctx, a.IP, a.Domain)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil

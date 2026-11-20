@@ -338,3 +338,58 @@ FROM assets WHERE type='ip' AND ip=$1`, ip).Scan(&bound, &records); err != nil {
 		t.Fatalf("subdomain record_value = %s, want %s", subRecords, ip)
 	}
 }
+
+func TestPTRCorrelatorSink(t *testing.T) {
+	dsn, _, err := db.DSN()
+	if err != nil {
+		t.Skipf("no database config (%v) - skipping", err)
+	}
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer pg.Close()
+
+	domain := "ptr-sink-" + strconv.FormatInt(time.Now().UnixNano(), 10) + ".example.test"
+	ip := "192.0.2.88"
+	t.Cleanup(func() {
+		_, _ = pg.Exec(`DELETE FROM assets WHERE domain=$1 OR root_domain=$1 OR ip=$2`, domain, ip)
+	})
+
+	var enqueued []string
+	c := &ptrCorrelator{
+		assets: pg.Assets(),
+		sink: func(d string) {
+			enqueued = append(enqueued, d)
+		},
+	}
+
+	pairs := []ptrPair{
+		{Domain: domain, IPs: []string{ip}, Confirmed: true},
+		{Domain: "unconfirmed.example.test", IPs: []string{"192.0.2.89"}, Confirmed: false},
+	}
+	wrote, err := c.record(pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wrote != 1 {
+		t.Fatalf("wrote = %d, want 1", wrote)
+	}
+	if len(enqueued) != 1 || enqueued[0] != domain {
+		t.Fatalf("enqueued = %v, want [%s]", enqueued, domain)
+	}
+
+	// nil sink changes nothing
+	cNil := &ptrCorrelator{assets: pg.Assets(), sink: nil}
+	domain2 := "ptr-nil-" + strconv.FormatInt(time.Now().UnixNano(), 10) + ".example.test"
+	t.Cleanup(func() {
+		_, _ = pg.Exec(`DELETE FROM assets WHERE domain=$1 OR root_domain=$1`, domain2)
+	})
+	wroteNil, err := cNil.record([]ptrPair{{Domain: domain2, IPs: []string{ip}, Confirmed: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wroteNil != 1 {
+		t.Fatalf("wroteNil = %d, want 1", wroteNil)
+	}
+}

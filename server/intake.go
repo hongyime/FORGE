@@ -53,6 +53,52 @@ type normalizedIntakeTarget struct {
 // resolver completed. It cannot be supplied by an HTTP client.
 type feedTargetsResolvedKey struct{}
 
+func isBlockedCodeIdentifier(domain string) bool {
+	domain = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(domain), "."))
+	switch domain {
+	case "requests.post", "requests.get", "requests.put", "requests.delete", "requests.patch", "requests.head", "requests.request":
+		return true
+	}
+	return false
+}
+
+func validateDomainTarget(value string) (string, error) {
+	value = strings.TrimSuffix(strings.TrimSpace(value), ".")
+	if len(value) > 253 || !strings.Contains(value, ".") {
+		return "", fmt.Errorf("not a domain or IP")
+	}
+	if isBlockedCodeIdentifier(value) {
+		return "", fmt.Errorf("blocked code identifier: %s", value)
+	}
+	for _, label := range strings.Split(value, ".") {
+		if label == "" || len(label) > 63 {
+			return "", fmt.Errorf("invalid domain")
+		}
+		for _, r := range label {
+			ok := r == '-' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+			if !ok {
+				return "", fmt.Errorf("invalid domain")
+			}
+		}
+	}
+	value = strings.ToLower(value)
+	if _, icann := publicsuffix.PublicSuffix(value); !icann {
+		return "", fmt.Errorf("not an ICANN domain")
+	}
+	return value, nil
+}
+
+func stripLeadingWWW(host string) (string, bool) {
+	labels := strings.Split(host, ".")
+	if len(labels) > 0 && strings.EqualFold(labels[0], "www") {
+		remainder := strings.Join(labels[1:], ".")
+		if norm, err := validateDomainTarget(remainder); err == nil {
+			return norm, true
+		}
+	}
+	return host, false
+}
+
 // normalizeIntakeTarget accepts a bare domain, URL, host:port or IP and returns
 // the canonical value plus the asset kind.
 func normalizeIntakeTarget(raw string) (string, string, error) {
@@ -68,6 +114,10 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 		if strings.ContainsAny(value, ";|&$`()<>\\'\"") {
 			return "", "", fmt.Errorf("invalid URL")
 		}
+		host := u.Hostname()
+		if stripped, ok := stripLeadingWWW(host); ok {
+			return stripped, "root_domain", nil
+		}
 		u.Fragment = ""
 		return u.String(), "url", nil
 	}
@@ -81,25 +131,14 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 	if ip := net.ParseIP(value); ip != nil {
 		return ip.String(), "ip", nil
 	}
-	if len(value) > 253 || !strings.Contains(value, ".") {
-		return "", "", fmt.Errorf("not a domain or IP")
+	if stripped, ok := stripLeadingWWW(value); ok {
+		return stripped, "root_domain", nil
 	}
-	for _, label := range strings.Split(value, ".") {
-		if label == "" || len(label) > 63 {
-			return "", "", fmt.Errorf("invalid domain")
-		}
-		for _, r := range label {
-			ok := r == '-' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
-			if !ok {
-				return "", "", fmt.Errorf("invalid domain")
-			}
-		}
+	norm, err := validateDomainTarget(value)
+	if err != nil {
+		return "", "", err
 	}
-	value = strings.ToLower(value)
-	if _, icann := publicsuffix.PublicSuffix(value); !icann {
-		return "", "", fmt.Errorf("not an ICANN domain")
-	}
-	return value, "root_domain", nil
+	return norm, "root_domain", nil
 }
 
 func (s *Server) intake(w http.ResponseWriter, r *http.Request) {

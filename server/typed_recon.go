@@ -428,6 +428,7 @@ func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipe
 			}
 		}
 	case connectorToolPrefix + "crtsh":
+		var discovered []string
 		for _, raw := range out.values {
 			host, ok := typedReconHost(raw)
 			if !ok {
@@ -438,8 +439,13 @@ func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipe
 			if err == nil && id > 0 {
 				s.recordTypedReconAnchor(t, id)
 			}
+			discovered = append(discovered, host)
+		}
+		if len(discovered) > 0 {
+			s.enqueueDiscoveredTargets(discovered, "subdomain")
 		}
 	case connectorToolPrefix + "wayback", connectorToolPrefix + "urlscan":
+		var discovered []string
 		for _, raw := range out.values {
 			if !isHTTPURL(raw) {
 				continue
@@ -449,6 +455,12 @@ func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipe
 			if err == nil && id > 0 {
 				s.recordTypedReconAnchor(t, id)
 			}
+			if u, err := url.Parse(strings.TrimSpace(raw)); err == nil && u.Hostname() != "" {
+				discovered = append(discovered, u.Hostname())
+			}
+		}
+		if len(discovered) > 0 {
+			s.enqueueDiscoveredTargets(discovered, "subdomain")
 		}
 	}
 	if firstErr != nil {

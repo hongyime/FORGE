@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -372,10 +373,48 @@ func (s *Server) syncSSRun(w http.ResponseWriter, r *http.Request) {
 			if truncated {
 				warnings = append(warnings, fmt.Sprintf(warnSSTruncatedFmt, at, target, syncMaxPerType))
 			}
+			var discovered []string
 			for _, raw := range items {
 				if e := s.ssIngest(as, at, raw, synced); e != "" {
 					errs = append(errs, e)
 				}
+				switch at {
+				case "subdomain":
+					var it struct {
+						Host string `json:"host"`
+					}
+					if err := json.Unmarshal(raw, &it); err == nil {
+						if h := strings.TrimSpace(it.Host); h != "" {
+							discovered = append(discovered, h)
+						}
+					}
+				case "service":
+					var it struct {
+						Domain string `json:"domain"`
+						IP     string `json:"ip"`
+						URL    string `json:"url"`
+					}
+					if err := json.Unmarshal(raw, &it); err == nil {
+						target := ""
+						if it.URL != "" {
+							if u, err := url.Parse(strings.TrimSpace(it.URL)); err == nil && u.Hostname() != "" {
+								target = u.Hostname()
+							}
+						}
+						if target == "" {
+							target = strings.TrimSpace(it.Domain)
+						}
+						if target != "" {
+							discovered = append(discovered, target)
+						}
+						if ip := strings.TrimSpace(it.IP); ip != "" {
+							discovered = append(discovered, ip)
+						}
+					}
+				}
+			}
+			if len(discovered) > 0 {
+				s.enqueueDiscoveredTargets(discovered, "subdomain")
 			}
 		}
 	}
