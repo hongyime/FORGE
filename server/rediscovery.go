@@ -84,7 +84,7 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if ok, _ := s.egressGateCheck(ctx); !ok {
 		return 0, nil
 	}
-	roots := s.rediscoveryRoots()
+	roots, deadLettered, coolingDown := s.rediscoveryRoots()
 	scanned := 0
 	scanDiscoveries := 0
 	if len(roots) > 0 {
@@ -113,7 +113,7 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	s.enqueueAssetOnlyRoots(scanDiscoveries)
+	s.enqueueAssetOnlyRoots(scanDiscoveries, deadLettered, coolingDown, scanned, len(roots))
 	return scanned, nil
 }
 
@@ -155,8 +155,8 @@ func (s *Server) rediscoveryAssetRoots() ([]string, error) {
 	return roots, nil
 }
 
-func (s *Server) enqueueAssetOnlyRoots(scanDiscoveries int) {
-	if s == nil || scanDiscoveries > 0 {
+func (s *Server) enqueueAssetOnlyRoots(scanDiscoveries, deadLettered, coolingDown, scanned, candidateRoots int) {
+	if s == nil || scanDiscoveries > 0 || deadLettered > 0 || coolingDown > 0 || scanned > 0 || candidateRoots > 0 {
 		return
 	}
 	tasks, err := s.rediscoveryTaskList()
@@ -217,18 +217,20 @@ func (s *Server) enqueueAssetOnlyRoots(scanDiscoveries int) {
 	}
 }
 
-func (s *Server) rediscoveryRoots() []string {
+func (s *Server) rediscoveryRoots() ([]string, int, int) {
 	if s == nil || s.m == nil || s.m.pg == nil {
-		return nil
+		return nil, 0, 0
 	}
 	tasks, err := s.rediscoveryTaskList()
 	if err != nil {
-		return nil
+		return nil, 0, 0
 	}
 	interval := rediscoveryInterval()
 	now := time.Now().UTC()
 	seen := map[string]bool{}
 	var roots []string
+	deadLettered := 0
+	coolingDown := 0
 	for _, task := range tasks {
 		if task == nil || task.Status != "done" {
 			continue
@@ -237,19 +239,24 @@ func (s *Server) rediscoveryRoots() []string {
 		if err != nil || kind != "root_domain" {
 			continue
 		}
-		if seen[root] || isCDNOrSharedHost(root, "", "") || s.m.shouldSkipRoot(root) {
-			continue
-		}
-		if s.rediscoveryCooling(root, now, interval) {
+		if seen[root] || isCDNOrSharedHost(root, "", "") {
 			continue
 		}
 		seen[root] = true
+		if s.m.shouldSkipRoot(root) {
+			deadLettered++
+			continue
+		}
+		if s.rediscoveryCooling(root, now, interval) {
+			coolingDown++
+			continue
+		}
 		roots = append(roots, root)
 		if len(roots) >= rediscoveryBatchSize {
 			break
 		}
 	}
-	return roots
+	return roots, deadLettered, coolingDown
 }
 
 func (s *Server) rediscoveryCooling(root string, now time.Time, interval time.Duration) bool {
