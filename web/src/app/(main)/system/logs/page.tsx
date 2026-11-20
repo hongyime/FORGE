@@ -83,6 +83,7 @@ export default function LogsPage() {
   const [paused, setPaused] = React.useState(false);
   const [loadingHistory, setLoadingHistory] = React.useState(false);
   const [hasMore, setHasMore] = React.useState(false);
+  const [recoveryNotice, setRecoveryNotice] = React.useState(false);
   const bottom = React.useRef<HTMLDivElement>(null);
   const stick = React.useRef(true);
   const pausedRef = React.useRef(false);
@@ -97,14 +98,14 @@ export default function LogsPage() {
     return min;
   }, [lines]);
 
-  // Live tail via SSE. on connect, replays whatever is in the ring (includes
-  // DB-restored history from the last 100 rows written before restart).
+  // EventSource automatically sends Last-Event-ID after a reconnect.
   React.useEffect(() => {
     if (MOCK) {
       setLines(MOCK_LOGS);
       return;
     }
-    const es = new EventSource(sseUrl("/api/logs/stream?since=0"), { withCredentials: true });
+    const es = new EventSource(sseUrl("/api/logs/stream"), { withCredentials: true });
+    es.addEventListener("gap", () => setRecoveryNotice(true));
     es.onmessage = (e) => {
       if (pausedRef.current) return;
       try {
@@ -224,6 +225,7 @@ export default function LogsPage() {
             <span className="text-red-600 dark:text-red-400">{t("errorCount", { count: counts.error })}</span>
           </span>
         </div>
+        {recoveryNotice && <p className="text-amber-600 text-xs dark:text-amber-400">{t("recoveryNotice")}</p>}
 
         <div
           onScroll={(e) => {

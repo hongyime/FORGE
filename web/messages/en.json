@@ -1671,6 +1671,7 @@
     "totalLines": "{count} lines",
     "warnCount": "{count} warnings",
     "errorCount": "{count} errors",
+    "recoveryNotice": "Some older log entries are no longer available; the live stream recovered from retained logs.",
     "loading": "Loading…",
     "loadOlder": "Load older logs",
     "empty": "No logs."

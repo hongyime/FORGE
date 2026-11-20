@@ -76,3 +76,33 @@ func (d *DB) ListLogsBefore(beforeID int64, limit int) ([]*DBLog, error) {
 	}
 	return out, nil
 }
+
+// ListLogsAfter returns up to limit rows with id > afterID, oldest-first.
+func (d *DB) ListLogsAfter(afterID int64, limit int) ([]*DBLog, error) {
+	rows, err := d.QueryContext(context.Background(),
+		`SELECT id, created_at, level, tag, text
+		   FROM server_logs
+		  WHERE id > $1
+		  ORDER BY id ASC
+		  LIMIT $2`, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*DBLog
+	for rows.Next() {
+		l := &DBLog{}
+		if err := rows.Scan(&l.ID, &l.CreatedAt, &l.Level, &l.Tag, &l.Text); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// OldestLogID returns the first retained server log id, or zero when none exist.
+func (d *DB) OldestLogID() (int64, error) {
+	var id int64
+	err := d.QueryRowContext(context.Background(), `SELECT COALESCE(MIN(id), 0) FROM server_logs`).Scan(&id)
+	return id, err
+}

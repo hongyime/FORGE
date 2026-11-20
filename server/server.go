@@ -3412,8 +3412,8 @@ func (s *Server) getLogsHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": items, "has_more": len(rows) == limit})
 }
 
-// streamLogs is the live SSE tail of the backend log: replays history after
-// ?since=<seq>, then pushes each new line.
+// streamLogs is the live SSE tail of persisted backend logs. SSE IDs are the
+// durable server_logs IDs, so Last-Event-ID resumes after a reconnect or restart.
 func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -3421,24 +3421,47 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	since := int64(atoiDefault(r.URL.Query().Get("since"), 0))
+	if lastID := r.Header.Get("Last-Event-ID"); lastID != "" {
+		if id, err := strconv.ParseInt(lastID, 10, 64); err == nil && id >= 0 {
+			since = id
+		}
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 
-	ch, unsub := logSink.subscribe()
-	defer unsub()
 	send := func(l LogLine) {
 		b, _ := json.Marshal(l)
-		fmt.Fprintf(w, "data: %s\n\n", b)
+		fmt.Fprintf(w, "id: %d\ndata: %s\n\n", l.DBID, b)
 		flusher.Flush()
 	}
-	lines, cursor := logSink.recent(since, 1000)
-	for _, l := range lines {
-		send(l)
+	sendGap := func() {
+		fmt.Fprint(w, "event: gap\ndata: {\"message\":\"Some retained log entries are unavailable; recovery resumed at the oldest available entry.\"}\n\n")
+		flusher.Flush()
 	}
-	if cursor > since {
-		since = cursor
+
+	// Subscribe before the database replay so persisted rows arriving during the
+	// replay are delivered from the channel after their duplicate IDs are skipped.
+	ch, unsub := logSink.subscribe()
+	defer unsub()
+	const replayBatch = 500
+	for {
+		lines, oldestID, err := logSink.persistedAfter(since, replayBatch)
+		if err != nil {
+			log.Printf("[logs/stream] replay since=%d: %v", since, err)
+			return
+		}
+		if since > 0 && oldestID > since+1 {
+			sendGap()
+		}
+		for _, l := range lines {
+			send(l)
+			since = l.DBID
+		}
+		if len(lines) < replayBatch {
+			break
+		}
 	}
 	flusher.Flush()
 
@@ -3453,10 +3476,10 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			if l.Seq <= since {
+			if l.DBID <= since {
 				continue
 			}
-			since = l.Seq
+			since = l.DBID
 			send(l)
 		case <-ping.C:
 			fmt.Fprint(w, ": ping\n\n")
