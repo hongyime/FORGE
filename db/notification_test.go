@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -331,6 +332,32 @@ func TestClaimSkipsDisabledChannel(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("已停用渠道不应能被领取，得到 %d 条", len(got))
+	}
+}
+
+func TestRetryNotificationDeliveryRejectsDisabledAndDeletedChannels(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+	ch := newTestChannel(t, d, notify.KindDingTalk, NotifyModeRealtime, `{}`)
+	addTestEvent(t, d, notify.EventFindingCreated, 5011, notify.Snapshot{Severity: "high"})
+	if _, _, err := d.FanOutPendingEvents(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	var deliveryID int64
+	if err := d.QueryRow(`SELECT id FROM notification_deliveries WHERE channel_id=$1`, ch.ID).Scan(&deliveryID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetNotificationChannelEnabled(ctx, ch.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RetryNotificationDelivery(ctx, deliveryID); !errors.Is(err, ErrNotificationChannelDisabled) {
+		t.Fatalf("retry disabled channel error = %v, want %v", err, ErrNotificationChannelDisabled)
+	}
+	if err := d.DeleteNotificationChannel(ctx, ch.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.RetryNotificationDelivery(ctx, deliveryID); !errors.Is(err, ErrNotificationChannelNotFound) {
+		t.Fatalf("retry deleted channel error = %v, want %v", err, ErrNotificationChannelNotFound)
 	}
 }
 

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -15,14 +16,25 @@ type fakeLogStore struct {
 	mu       sync.Mutex
 	next     int64
 	inserted int
+	failures int
 }
 
 func (f *fakeLogStore) InsertLog(level, tag, text string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.failures > 0 {
+		f.failures--
+		return 0, errors.New("insert failed")
+	}
 	f.next++
 	f.inserted++
 	return f.next, nil
+}
+
+func (f *fakeLogStore) setFailures(n int) {
+	f.mu.Lock()
+	f.failures = n
+	f.mu.Unlock()
 }
 
 func (f *fakeLogStore) RecentLogs(limit int) ([]*db.DBLog, error) { return nil, nil }
@@ -135,5 +147,29 @@ func TestLogSinkIndexTrimmedOnEviction(t *testing.T) {
 		if got, ok := s.lookup(seq); !ok || got != i {
 			t.Fatalf("lookup(%d) = (%d,%v), want (%d,true)", seq, got, ok, i)
 		}
+	}
+}
+
+func TestLogSinkPersistenceRetriesAndReportsLostWrites(t *testing.T) {
+	s := newTestSink(10)
+	store := &fakeLogStore{}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s.SetDB(ctx, store)
+
+	store.setFailures(2)
+	s.add(LogLine{TS: time.Now().Format(time.RFC3339), Level: "info", Text: "eventually persisted"})
+	waitUntil(t, "recovered log write", func() bool { return s.persistenceStats()["persisted"] == 1 })
+	stats := s.persistenceStats()
+	if stats["retries"] != 2 || stats["lost"] != 0 {
+		t.Fatalf("recovered write stats = %#v, want retries=2 lost=0", stats)
+	}
+
+	store.setFailures(3)
+	s.add(LogLine{TS: time.Now().Format(time.RFC3339), Level: "error", Text: "lost after retries"})
+	waitUntil(t, "lost log write", func() bool { return s.persistenceStats()["lost"] == 1 })
+	stats = s.persistenceStats()
+	if stats["persisted"] != 1 || stats["retries"] != 4 || stats["lost"] != 1 {
+		t.Fatalf("exhausted write stats = %#v, want persisted=1 retries=4 lost=1", stats)
 	}
 }
