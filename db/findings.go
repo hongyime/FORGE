@@ -766,15 +766,18 @@ func (d *DB) SetFindingReportByNodeID(nodeID int64, report string) (int64, error
 	return d.SetFindingReportVersionByNodeID(context.Background(), nodeID, report, nil)
 }
 
-// setFindingCol updates one text column on the standalone finding row AND mirrors
-// the new value into the originating exploration node's payload under jsonKey, so the
-// per-task 发现 Tab (which reads the node payload, not this table) stays in sync.
+// setFindingCol updates one text column on the standalone finding row, invalidates
+// an existing detailed report when the value changes, and mirrors the new value into
+// the originating exploration node's payload under jsonKey, so the per-task 发现 Tab
+// (which reads the node payload, not this table) stays in sync.
 // Returns rows affected (0 when no finding has that id); the node sync is best-effort.
 // col and jsonKey MUST be trusted constants (they are interpolated into SQL) — never
 // pass user input.
 func (d *DB) setFindingCol(id int64, col, jsonKey, val string) (int64, error) {
 	var nodeID *int64
-	err := d.QueryRow(`UPDATE findings SET `+col+`=$1 WHERE id=$2 RETURNING node_id`, val, id).Scan(&nodeID)
+	err := d.QueryRow(`UPDATE findings SET `+col+`=$1,
+		evidence_version=evidence_version+CASE WHEN `+col+` IS DISTINCT FROM $1 THEN 1 ELSE 0 END
+		WHERE id=$2 RETURNING node_id`, val, id).Scan(&nodeID)
 	if err == sql.ErrNoRows {
 		return 0, nil
 	}
@@ -804,6 +807,12 @@ func (d *DB) SetFindingName(id int64, name string) (int64, error) {
 // SetFindingVulnClass updates one finding's 漏洞类别 (+ node payload sync).
 func (d *DB) SetFindingVulnClass(id int64, vulnclass string) (int64, error) {
 	return d.setFindingCol(id, "vulnclass", "vulnclass", vulnclass)
+}
+
+// SetFindingSummary updates one finding's summary (+ node payload sync). Returns
+// rows affected (0 when no finding has that id).
+func (d *DB) SetFindingSummary(id int64, summary string) (int64, error) {
+	return d.setFindingCol(id, "summary", "summary", summary)
 }
 
 // FindingMeta is the standalone-row data (id, triage state, anchored assets) the

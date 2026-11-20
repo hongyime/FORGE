@@ -58,6 +58,47 @@ func TestDeleteFinding(t *testing.T) {
 	}
 }
 
+func TestFindingMetadataChangesMarkReportStale(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	id, err := d.AddFinding(0, 0, "original class", "original title", SeverityHigh, "original summary", "proof", "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteFinding(id)
+
+	tests := []struct {
+		name   string
+		update func() (int64, error)
+	}{
+		{"title", func() (int64, error) { return d.SetFindingName(id, "updated title") }},
+		{"class", func() (int64, error) { return d.SetFindingVulnClass(id, "updated class") }},
+		{"severity", func() (int64, error) { return d.SetFindingSeverity(id, SeverityMedium) }},
+		{"summary", func() (int64, error) { return d.SetFindingSummary(id, "updated summary") }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := d.Exec(`UPDATE findings SET report='detailed report', evidence_version=7, report_evidence_version=7 WHERE id=$1`, id); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := tc.update(); err != nil || n != 1 {
+				t.Fatalf("update: rows=%d err=%v", n, err)
+			}
+			f, err := d.GetFinding(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.Report == "" || f.EvidenceVersion != 8 || f.ReportEvidenceVersion != 7 {
+				t.Fatalf("metadata update did not stale report: %+v", f)
+			}
+		})
+	}
+}
+
 // TestFindingsPageAndStats exercises ListFindingsPage (filter/sort/paging) and
 // FindingStats against the live dev PG. It tags its rows with a unique vulnclass
 // so assertions are isolated from any pre-existing data, and cleans up after.
