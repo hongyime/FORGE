@@ -2764,11 +2764,15 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "nothing to update: provide status/severity/name/vulnclass")
 		return
 	}
+	if body.Status != nil && !db.ValidFindingStatus(*body.Status) {
+		writeErr(w, 400, "bad status: "+*body.Status)
+		return
+	}
+	if body.Severity != nil && !db.ValidSeverity(*body.Severity) {
+		writeErr(w, 400, "bad severity: "+*body.Severity)
+		return
+	}
 	if body.Status != nil {
-		if !db.ValidFindingStatus(*body.Status) {
-			writeErr(w, 400, "bad status: "+*body.Status)
-			return
-		}
 		// 走带通知的版本：状态更新与「状态变更推送事件」在同一事务里落库，
 		// 避免出现状态已改而推送事件丢失的窗口。事件登记失败不影响状态更新，
 		// 所以只记日志、不向调用方报错。
@@ -2786,10 +2790,6 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if body.Severity != nil {
-		if !db.ValidSeverity(*body.Severity) {
-			writeErr(w, 400, "bad severity: "+*body.Severity)
-			return
-		}
 		n, err := s.m.pg.SetFindingSeverity(id, *body.Severity)
 		if err != nil {
 			writeErr(w, 500, err.Error())

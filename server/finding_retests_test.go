@@ -286,6 +286,25 @@ func TestRetestFixedUpdatesFindingThroughConversation(t *testing.T) {
 	}
 }
 
+func TestPatchFindingRejectsInvalidFieldBeforeWriting(t *testing.T) {
+	s, fid := newRetestServer(t)
+	w := retestRequest(s.patchFinding, http.MethodPatch, fid, `{"status":"fixed","severity":"invalid"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body)
+	}
+	f, err := s.m.pg.GetFinding(fid)
+	if err != nil || f.Status != db.FindingPending || f.Severity != db.SeverityHigh {
+		t.Fatalf("finding=%+v err=%v", f, err)
+	}
+	var events int
+	if err := s.m.pg.QueryRow(`SELECT count(*) FROM notification_events WHERE finding_id=$1`, fid).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
+	if events != 0 {
+		t.Fatalf("status validation failure recorded %d notification events", events)
+	}
+}
+
 func TestRetestValidationSeedingAndScope(t *testing.T) {
 	s, fid := newRetestServer(t)
 	for _, tc := range []struct {
