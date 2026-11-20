@@ -101,6 +101,8 @@ func (t *campaignTiming) Admit(now time.Time) bool {
 }
 
 func (s *Server) campaignTimingState() *campaignTiming {
+	s.campaignTimingMu.Lock()
+	defer s.campaignTimingMu.Unlock()
 	if s.campaignTiming == nil {
 		s.campaignTiming = newCampaignTiming()
 	}

@@ -149,8 +149,9 @@ type Server struct {
 	// megaDomainSignalFn overrides the age/surface signal source in tests.
 	megaDomainSignalFn megaDomainSignals
 	// campaignTiming holds the 24/7 start jitter + burst state; nil creates the
-	// default on first use.
-	campaignTiming *campaignTiming
+	// default on first use. campaignTimingMu serializes that lazy initialization.
+	campaignTimingMu sync.Mutex
+	campaignTiming   *campaignTiming
 	// egressProbeFn overrides the egress-gate HTTP probe in tests.
 	egressProbeFn func(context.Context, string) (string, error)
 	// campaignStartFn overrides the delayed campaign start in tests.
