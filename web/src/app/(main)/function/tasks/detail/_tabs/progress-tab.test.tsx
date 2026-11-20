@@ -186,4 +186,26 @@ describe("ProgressTab reconnect banner", () => {
     });
     await waitFor(() => expect(screen.getByText("dig")).toBeInTheDocument(), { timeout: 3_000 });
   });
+
+  it("polls a later row when EventSource is unavailable", async () => {
+    vi.stubGlobal("EventSource", undefined);
+    vi.mocked(api.activity)
+      .mockResolvedValueOnce({
+        items: [row(1, "phase", { phase: "scope", status: "done" })],
+        cursor: 1,
+      })
+      .mockResolvedValueOnce({
+        items: [row(2, "tool", { phase: "recon", status: "ok", tool: "dig" })],
+        cursor: 2,
+      });
+
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ProgressTab taskId="t1" goal="example.com" />
+      </NextIntlClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("dig")).toBeInTheDocument(), { timeout: 3_000 });
+    expect(FakeEventSource.instances).toHaveLength(0);
+  });
 });
