@@ -7,11 +7,44 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"forge/db"
 )
+
+func TestLLMManagementRequestsRejectOversizedBodies(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v) — skipping LLM management request limit test", err)
+	}
+	if m.pg == nil {
+		t.Skip("postgres unavailable — skipping LLM management request limit test")
+	}
+	defer m.Close()
+
+	td := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s := New(ctx, m, td, td, td, "")
+	tok, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatalf("sign jwt: %v", err)
+	}
+	body := `{"name":"` + strings.Repeat("x", maxLLMManagementRequestBytes+1) + `"}`
+	for _, endpoint := range []string{"/api/llm/profiles", "/api/llm/cli-probe"} {
+		t.Run(endpoint, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, endpoint, strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+tok)
+			rec := httptest.NewRecorder()
+			s.Handler().ServeHTTP(rec, req)
+			if rec.Code != http.StatusRequestEntityTooLarge {
+				t.Fatalf("status=%d, want %d: %s", rec.Code, http.StatusRequestEntityTooLarge, rec.Body.String())
+			}
+		})
+	}
+}
 
 func TestProfileDedupConflict(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")

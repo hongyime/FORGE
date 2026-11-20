@@ -153,6 +153,22 @@ func pathInt(r *http.Request, name string) (int64, bool) {
 
 func decode(r *http.Request, v any) error { return json.NewDecoder(r.Body).Decode(v) }
 
+const maxLLMManagementRequestBytes = 64 << 10
+
+func decodeLLMManagementRequest(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxLLMManagementRequestBytes)
+	if err := decode(r, v); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, "LLM management request body is too large")
+		} else {
+			writeErr(w, http.StatusBadRequest, err.Error())
+		}
+		return false
+	}
+	return true
+}
+
 // ---------- tasks (delete) ----------
 
 const taskDeleteDrainTimeout = 10 * time.Second
@@ -2007,8 +2023,7 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 		APIKey    string `json:"api_key"`
 		Streaming *bool  `json:"streaming"`
 	}
-	if err := decode(r, &body); err != nil {
-		writeErr(w, 400, err.Error())
+	if !decodeLLMManagementRequest(w, r, &body) {
 		return
 	}
 	p := body.LLMProfile
@@ -2099,8 +2114,7 @@ func (s *Server) pgCliProbe(w http.ResponseWriter, r *http.Request) {
 		ExePath   string `json:"cli_exe_path"`
 		CodexHome string `json:"cli_home"`
 	}
-	if err := decode(r, &body); err != nil {
-		writeErr(w, 400, err.Error())
+	if !decodeLLMManagementRequest(w, r, &body) {
 		return
 	}
 	adapter := strings.TrimSpace(body.Adapter)
