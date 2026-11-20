@@ -32,9 +32,11 @@ export default function TrafficPage() {
           Unable to load traffic: {error}
         </p>
       )}
-      <p className="text-muted-foreground text-sm">
-        {traffic?.enabled ? t("recording") : t("stopped")} · {traffic?.count ?? 0} recorded exchanges
-      </p>
+      {traffic && (
+        <p className="text-muted-foreground text-sm">
+          {traffic.enabled ? t("recording") : t("stopped")} · {traffic.count ?? 0} recorded exchanges
+        </p>
+      )}
       <Card>
         <CardContent className="p-0">
           <Table>
