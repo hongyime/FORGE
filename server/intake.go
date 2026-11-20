@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"forge/agent/rules"
+	"forge/config"
 	"forge/db"
+	"forge/internal/vpn"
 	"golang.org/x/net/publicsuffix"
 )
 
@@ -101,6 +103,13 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 }
 
 func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
+	// Keep feed intake behind the same VPN gate as direct task creation.
+	if !config.SkipVPNCheck() {
+		if _, err := vpn.Status(); err != nil {
+			writeErr(w, http.StatusForbidden, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
+			return
+		}
+	}
 	as := s.assetStore()
 	if as == nil {
 		writeErr(w, http.StatusServiceUnavailable, "database unavailable")
@@ -225,8 +234,16 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		if kind == "url" {
 			scopeKind = "service"
 		}
-		_ = as.AddAutoScope(taskID, scopeKind, scopeDomain, scopeURL, scopeIP)
-		_, _ = as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake")
+		if err := as.AddAutoScope(taskID, scopeKind, scopeDomain, scopeURL, scopeIP); err != nil {
+			failed++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
+			continue
+		}
+		if _, err := as.AttachAssetsToTask(taskID, []int64{assetID}, "Added by target intake"); err != nil {
+			failed++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
+			continue
+		}
 		if start {
 			s.launchTask(t, desc+" "+proseGoal, false)
 		}
@@ -250,7 +267,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 	manifestErr := ""
 	if s.m != nil && s.m.dir != "" {
 		dir := filepath.Join(s.m.dir, "runs")
-		if err := os.MkdirAll(dir, 0o755); err == nil {
+		if err := os.MkdirAll(dir, workspaceDirMode); err == nil {
 			raw, _ := json.MarshalIndent(manifest, "", "  ")
 			if err := os.WriteFile(filepath.Join(dir, runID+".json"), raw, 0o600); err != nil {
 				manifestErr = "run manifest not written"

@@ -127,6 +127,58 @@ func TestTaskArchivePackageSkipsSymlink(t *testing.T) {
 	}
 }
 
+func TestTaskArchiveRestorePrivateLegacyFileMode(t *testing.T) {
+	dataDir := t.TempDir()
+	archivePath := filepath.Join(dataDir, "legacy.tar.zst")
+	file, err := os.Create(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoder, err := zstd.NewWriter(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tw := tar.NewWriter(encoder)
+	for _, header := range []*tar.Header{
+		{Name: "files/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: "files/tasks/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: "files/tasks/42/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: "files/tasks/42/evidence.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len("legacy secret"))},
+	} {
+		if err := tw.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+		if header.Typeflag == tar.TypeReg {
+			if _, err := tw.Write([]byte("legacy secret")); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := encoder.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	extracted := filepath.Join(dataDir, "restore")
+	if err := extractTaskArchivePackage(archivePath, "", extracted); err != nil {
+		t.Fatal(err)
+	}
+	installed, err := installTaskArchiveFiles(dataDir, extracted, "42", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := installed.commit(); err != nil {
+		t.Fatal(err)
+	}
+	assertMode(t, filepath.Join(dataDir, "tasks", "42"), archiveDirMode)
+	assertMode(t, filepath.Join(dataDir, "tasks", "42", "evidence.txt"), archiveFileMode)
+}
+
 func TestTaskArchiveStageJournalRollsBackInterruptedMoves(t *testing.T) {
 	dataDir := t.TempDir()
 	taskFile := filepath.Join(dataDir, "tasks", "42", "evidence.txt")

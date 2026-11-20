@@ -52,19 +52,40 @@ services:
       FORGE_LLM_PROXY: ${FORGE_LLM_PROXY:-}
       # Set only in the ignored operator .env file to initialize FORGE at startup.
       FORGE_ADMIN_PASSWORD: ${FORGE_ADMIN_PASSWORD:-}
-      # Docker's loopback-published port arrives through a private bridge.
+      # start.sh permits its internal plaintext listener only when this host
+      # publication remains loopback-only.
+      FORGE_BIND: ${FORGE_BIND:-127.0.0.1}
+      FORGE_ALLOW_INSECURE_HTTP: ${FORGE_ALLOW_INSECURE_HTTP:-}
+      # Docker's loopback-published port arrives through the bridge gateway.
       # Opt in only for a localhost-only deployment; keep this false when
       # FORGE_BIND exposes the dashboard outside the host.
       FORGE_TRUST_DOCKER_GATEWAY: ${FORGE_TRUST_DOCKER_GATEWAY:-0}
-      # 브라우저 교차 출처 허용 목록(쉼표 구분). 내장 UI 는 동일 출처라 보통 비워 둡니다.
+      FORGE_DOCKER_GATEWAY: ${FORGE_DOCKER_GATEWAY:-}
+      FORGE_TRUSTED_PROXY_CIDRS: ${FORGE_TRUSTED_PROXY_CIDRS:-}
+      # Browser CORS origins (comma-separated). Wildcards are rejected.
       FORGE_CORS_ORIGINS: ${FORGE_CORS_ORIGINS:-}
       # 서버 쪽 기본 출력 언어(ko·en·zh·es). 비우면 한국어입니다. 에이전트 출력·오류 메시지는 설정 화면의
       # "표시 언어"가 우선하고, 서버 콘솔 로그는 이 값만 따릅니다.
       FORGE_LANG: ${FORGE_LANG:-}
+    # The container listener must use :8787 for Docker forwarding. Grant its
+    # plaintext override only when this same Compose publication is loopback-only.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        case "$${FORGE_BIND}" in
+          127.0.0.1|localhost|::1)
+            if [ -z "$${FORGE_ALLOW_INSECURE_HTTP}" ]; then
+              export FORGE_ALLOW_INSECURE_HTTP=1
+            fi
+            ;;
+        esac
+        exec /app/start.sh "$$@"
+      - --
+    command: ["-addr", ":8787", "-proxy", ":8788"]
     ports:
-      # 기본값은 호스트의 127.0.0.1 에만 게시합니다. 다른 기기에서 직접 접속하려면 .env 에
-      # FORGE_BIND=0.0.0.0 을 두되, 그 전에 반드시 초기 설정(관리자 비밀번호)을 마치고
-      # 가능하면 README 의 리버스 프록시(HTTPS) 구성을 쓰십시오.
+      # The default publishes only on host loopback. Public plaintext binds are
+      # refused unless FORGE_ALLOW_INSECURE_HTTP=1 is explicitly set for development.
       - "${FORGE_BIND:-127.0.0.1}:8787:8787"
       - "127.0.0.1:8788:8788"
     volumes:

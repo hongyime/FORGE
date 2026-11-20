@@ -1458,6 +1458,14 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     const action = b.action === "resume" ? "resume" : "pause";
     return { items: bodyIDs(b.task_ids).map((id) => controlMockTask(id, action)) };
   }
+  if (path === "/system/campaign/emergency-stop" && m === "POST") {
+    if (!b.confirmed) throw new Error("Emergency stop requires confirmation");
+    return {
+      items: mockTasks
+        .filter((task) => !["done", "failed", "timeout"].includes(task.status))
+        .map((task) => controlMockTask(task.id, "pause")),
+    };
+  }
   if (seg[0] === "tasks" && seg[2] === "intents" && seg[4] === "control" && m === "POST") {
     const id = seg[3];
     if (b.action === "cancel") {

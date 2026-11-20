@@ -422,7 +422,7 @@ func TestTaskAssetContextUsesDirectSourceScopeAndAnchors(t *testing.T) {
 	seenAnchoredOnly := false
 	for _, node := range graph.Nodes {
 		if node.AssetID == sourceAnchoredOnlyID {
-			seenAnchoredOnly = node.Tested && node.InScope
+			seenAnchoredOnly = node.Tested && !node.InScope && node.Membership == "context"
 		}
 	}
 	if !seenAnchoredOnly {

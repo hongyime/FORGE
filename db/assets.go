@@ -953,6 +953,35 @@ func (s *AssetStore) linkHostAssets(domain, rootDomain string, taskID int64) {
 	}
 }
 
+// UpsertCredentialReq is the input for UpsertCredential.
+type UpsertCredentialReq struct {
+	Credential string
+	TaskID     int64
+}
+
+// UpsertCredential inserts a credential asset. Plaintext storage is the
+// configured product policy, so the value is retained in the asset metadata.
+func (s *AssetStore) UpsertCredential(req UpsertCredentialReq) (int64, error) {
+	credential := strings.TrimSpace(req.Credential)
+	if credential == "" {
+		return 0, fmt.Errorf("credential is required")
+	}
+	if s.tx == nil {
+		return s.withCompanyScopeMutation(func(scoped *AssetStore) (int64, error) {
+			return scoped.UpsertCredential(req)
+		})
+	}
+	taskIDs := "{}"
+	if req.TaskID > 0 {
+		taskIDs = fmt.Sprintf("{%d}", req.TaskID)
+	}
+	var id int64
+	err := s.tx.QueryRow(`INSERT INTO assets(type, extra, task_ids)
+VALUES ('credential', jsonb_build_object('credential', $1::text), $2::bigint[])
+RETURNING id`, credential, taskIDs).Scan(&id)
+	return id, err
+}
+
 // =====================================================================
 // UpsertEndpoint
 // =====================================================================

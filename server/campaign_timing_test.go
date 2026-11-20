@@ -1,6 +1,8 @@
 package server
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -39,6 +41,64 @@ func TestBurstPolicyPausesAdmission(t *testing.T) {
 	now = now.Add(2 * time.Minute)
 	if !timing.Admit(now) {
 		t.Fatal("admission did not resume after the pause")
+	}
+}
+
+func TestBurstPolicyConcurrentAdmissionDoesNotOvershoot(t *testing.T) {
+	t.Setenv(campaignBurstSizeEnv, "2")
+	t.Setenv(campaignBurstPauseEnv, "180")
+	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	timing := &campaignTiming{}
+	var admitted atomic.Int32
+	var group sync.WaitGroup
+	for range 32 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			if timing.Admit(now) {
+				admitted.Add(1)
+			}
+		}()
+	}
+	group.Wait()
+	if got := admitted.Load(); got != 2 {
+		t.Fatalf("admitted %d concurrent starts, want 2", got)
+	}
+}
+
+func TestBurstPolicyServerInitializationDoesNotOvershoot(t *testing.T) {
+	t.Setenv(campaignBurstSizeEnv, "2")
+	t.Setenv(campaignBurstPauseEnv, "180")
+	s := &Server{}
+	start := make(chan struct{})
+	timings := make(chan *campaignTiming, 32)
+	var admitted atomic.Int32
+	var group sync.WaitGroup
+	for range 32 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			<-start
+			timing := s.campaignTimingState()
+			timings <- timing
+			if timing.Admit(timing.Now()) {
+				admitted.Add(1)
+			}
+		}()
+	}
+	close(start)
+	group.Wait()
+	close(timings)
+
+	var shared *campaignTiming
+	for timing := range timings {
+		if shared != nil && timing != shared {
+			t.Fatal("concurrent first calls created different timing states")
+		}
+		shared = timing
+	}
+	if got := admitted.Load(); got != 2 {
+		t.Fatalf("admitted %d concurrent starts, want 2", got)
 	}
 }
 

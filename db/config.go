@@ -1331,9 +1331,43 @@ func (d *DB) SaveMCP(m *MCPServer) (int64, error) {
 			m.Name, m.Transport, m.Command, args, env, m.URL, m.Enabled, m.Insecure).Scan(&id)
 		return id, err
 	}
-	_, err := d.Exec(`UPDATE mcp_servers SET name=$1,transport=$2,command=NULLIF($3,''),args=$4,env=$5,url=NULLIF($6,''),enabled=$7,insecure=$8 WHERE id=$9`,
-		m.Name, m.Transport, m.Command, args, env, m.URL, m.Enabled, m.Insecure, m.ID)
-	return m.ID, err
+	var updateEnv any
+	if m.Env != nil {
+		updateEnv = env
+	}
+	previous, err := d.GetMCP(m.ID)
+	if err != nil || previous == nil {
+		return m.ID, err
+	}
+	_, err = d.Exec(`UPDATE mcp_servers SET name=$1,transport=$2,command=NULLIF($3,''),args=$4,env=COALESCE($5,env),url=NULLIF($6,''),enabled=$7,insecure=$8 WHERE id=$9`,
+		m.Name, m.Transport, m.Command, args, updateEnv, m.URL, m.Enabled, m.Insecure, m.ID)
+	if err != nil || !previous.Enabled || !m.Enabled || !mcpConnectionChanged(previous, m) {
+		return m.ID, err
+	}
+	return m.ID, d.ClearMCPDiscovery(m.ID)
+}
+
+// mcpConnectionChanged reports whether an enabled server needs fresh discovery.
+func mcpConnectionChanged(previous, next *MCPServer) bool {
+	return previous.Transport != next.Transport || previous.Command != next.Command ||
+		string(previous.Args) != string(next.Args) || string(previous.Env) != string(next.Env) ||
+		previous.URL != next.URL || previous.Insecure != next.Insecure
+}
+
+// ClearMCPDiscovery invalidates tool and status data after a connection change.
+func (d *DB) ClearMCPDiscovery(id int64) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM mcp_tools_cache WHERE server_id=$1`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE mcp_servers SET status=$2,status_message='',status_at=NULL WHERE id=$1`, id, MCPStatusUnknown); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (d *DB) DeleteMCP(id int64) error {

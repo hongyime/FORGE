@@ -31,6 +31,43 @@ func newAdmissionTestServer(m *Manager, available func(*Task) bool) *Server {
 	return &Server{m: m, engine: e, ctx: ctx, chatBusy: map[string]bool{}, chatCancel: map[string]context.CancelCauseFunc{}}
 }
 
+func TestResumeCancelsQueuedTaskArchive(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer m.Close()
+	s := newAdmissionTestServer(m, nil)
+	task, err := m.CreateTask("resume archive", "queued archive must not outlive resume", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID, err := strconv.ParseInt(task.ID, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM task_archives WHERE task_id=$1`, taskID)
+		_ = m.pg.DeleteTask(taskID)
+	})
+	if _, err := s.applyTaskControl(task, "pause"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.pg.QueueTaskArchive(taskID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.applyTaskControl(task, "resume"); err != nil {
+		t.Fatal(err)
+	}
+	archive, err := m.pg.GetTaskArchiveByTask(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if archive != nil {
+		t.Fatalf("queued archive survived task resume: %+v", archive)
+	}
+}
+
 func restoreConcurrencySetting(t *testing.T, m *Manager) func() {
 	t.Helper()
 	enabled, limit := m.ConcurrencyLimit()

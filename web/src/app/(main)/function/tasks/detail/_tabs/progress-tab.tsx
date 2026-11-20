@@ -169,6 +169,7 @@ function PhaseIcon({ status }: { status: PhaseViewStatus }) {
 
 const PAGE = 500;
 const MAX_PAGES = 20;
+const FALLBACK_POLL_MS = 2_000;
 
 export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string }) {
   const t = useTranslations("taskDetail.progress");
@@ -183,6 +184,26 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
   React.useEffect(() => {
     let alive = true;
     let source: EventSource | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let cursor = 0;
+
+    const stopPoll = () => {
+      if (poll !== null) clearInterval(poll);
+      poll = null;
+    };
+    const pollActivity = async () => {
+      try {
+        const result = await api.activity(taskId, { since: cursor, limit: PAGE });
+        if (!alive) return;
+        cursor = Math.max(cursor, result.cursor, ...result.items.map((item) => item.seq));
+        setItems((prev) => mergeActivities(prev, result.items));
+      } catch {
+        // Keep polling: a temporary API failure must not disable the SSE fallback.
+      }
+    };
+    const startPoll = () => {
+      if (poll === null) poll = setInterval(() => void pollActivity(), FALLBACK_POLL_MS);
+    };
     setItems([]);
     setLoading(true);
     setLoaded(false);
@@ -192,7 +213,6 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
     void (async () => {
       try {
         let since = 0;
-        let cursor = 0;
         let batch: Activity[] = [];
         for (let page = 0; page < MAX_PAGES; page += 1) {
           const result = await api.activity(taskId, { since, limit: PAGE });
@@ -217,10 +237,16 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
           { withCredentials: true },
         );
         source.onopen = () => {
-          if (alive) setLive(true);
+          if (alive) {
+            stopPoll();
+            setLive(true);
+          }
         };
         source.onerror = () => {
-          if (alive) setLive(false);
+          if (alive) {
+            setLive(false);
+            startPoll();
+          }
         };
         source.onmessage = (event) => {
           if (!alive) return;
@@ -230,8 +256,10 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
           } catch {
             return;
           }
+          cursor = Math.max(cursor, row.seq);
           setItems((prev) => mergeActivities(prev, [row]));
         };
+        startPoll();
       } catch (err) {
         if (!alive) return;
         setError((err as Error).message || t("loadFailedFallback"));
@@ -241,6 +269,7 @@ export function ProgressTab({ taskId, goal }: { taskId: string; goal?: string })
 
     return () => {
       alive = false;
+      stopPoll();
       source?.close();
     };
   }, [taskId, reload, t]);

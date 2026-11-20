@@ -98,3 +98,40 @@ func TestResolveChatAgentHonoursConversationProfile(t *testing.T) {
 		t.Fatalf("resolveChatAgent with neither pick nor global config should be nil")
 	}
 }
+
+func TestResolveChatAgentFallsBackFromInvalidBindingToConversationProfile(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("database unavailable (%v) — skipping", err)
+	}
+	t.Cleanup(func() { m.Close() })
+	td := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s := New(ctx, m, td, td, td, "")
+	s.cfgMu.Lock()
+	s.chatAgent = nil
+	s.cfgMu.Unlock()
+
+	badID, err := m.pg.SaveProfile(&db.LLMProfile{Name: uniqueProfileName("invalid-binding"), Format: "openai", Model: "bad", APIKey: "sk-test", Proxy: "missing-scheme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goodID, err := m.pg.SaveProfile(&db.LLMProfile{Name: uniqueProfileName("conversation-pin"), Format: "anthropic", Model: "good", APIKey: "sk-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = m.pg.SetAgentLLMProfile("mainagent", nil)
+		_ = m.pg.DeleteProfile(badID)
+		_ = m.pg.DeleteProfile(goodID)
+	})
+	if err := m.pg.SetAgentLLMProfile("mainagent", &badID); err != nil {
+		t.Fatal(err)
+	}
+
+	conv := &db.Conversation{AgentKey: "mainagent", LLMProfileID: &goodID}
+	if got := s.resolveChatAgent(conv); got == nil || got != s.chatAgentForProfile(goodID) {
+		t.Fatal("valid conversation pin was skipped after invalid agent binding")
+	}
+}

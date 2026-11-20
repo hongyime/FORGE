@@ -65,19 +65,22 @@ func uaFingerprint(ua string) string {
 }
 
 // currentPersonaTelemetry reads the most recent persona row, or nil when none.
-func (m *Manager) currentPersonaTelemetry() *personaTelemetry {
+func (m *Manager) currentPersonaTelemetry() (*personaTelemetry, error) {
 	if m == nil || m.pg == nil {
-		return nil
+		return nil, nil
 	}
 	var raw string
 	err := m.pg.QueryRow(`SELECT details_json::text FROM autopilot_events
 WHERE action=$1 ORDER BY id DESC LIMIT 1`, personaTelemetryAction).Scan(&raw)
-	if err != nil || raw == "" {
-		return nil
+	if err != nil {
+		return nil, err
+	}
+	if raw == "" {
+		return nil, nil
 	}
 	var pt personaTelemetry
 	if json.Unmarshal([]byte(raw), &pt) != nil {
-		return nil
+		return nil, nil
 	}
-	return &pt
+	return &pt, nil
 }

@@ -16,7 +16,7 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 
 For a local build, run `go build -o bin/forge ./cmd/forge`.
 
-The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds.
+The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds. On startup, FORGE migrates the data workspace's regular files to `0600` and directories to `0700`; run it once after upgrading to secure existing artifacts.
 
 ## Container operation
 
@@ -29,6 +29,8 @@ docker compose ps
 curl -fsS http://127.0.0.1:8787/api/health
 docker compose logs --tail 100
 ```
+
+FORGE retains guard audit records, backend logs, notification events, delivery history, and deleted-channel tombstones for seven days. Cleanup runs in bounded batches from the existing notification loop; pending and sending deliveries are never purged.
 
 `forge` is allowed 30 seconds to handle `SIGTERM`; its entrypoint forwards the signal to the server before Docker stops the container.
 
@@ -129,7 +131,9 @@ prompt text, uses AgY's default model, allows one turn at a time, and enforces
 a 90-second deadline. After it is listening, recreate FORGE and use the normal
 profile verification action; only a successful response marks AgY fallback-ready.
 
-Credential discovery and browser password-store access are **enabled by default**. `credentials_discovery_enabled` is the master switch, and `credentials_browser_consent` controls browser password-store access; set either to `false` in `config.json` to disable it:
+Credential discovery and browser password-store access are **enabled by default**. `credentials_discovery_enabled` is the master switch, and `credentials_browser_consent` controls browser password-store access; set either to `false` in `config.json` to disable it. Authenticated `PUT /api/settings` values for either field persist in PostgreSQL and override the matching config-file value immediately:
+
+On Linux, browser collection first obtains the Chromium key through `secret-tool`. If the desktop secret service is unavailable (as on a headless host), FORGE intentionally falls back to Chromium's legacy `peanuts` key derivation so it can decrypt legacy `v10` and `v11` password blobs. Newer app-bound `v20` blobs remain explicitly unsupported.
 
 ```json
 {
@@ -144,6 +148,7 @@ export FORGE_TOKEN='<jwt>'
 
 curl -s -H "Authorization: Bearer $FORGE_TOKEN" http://127.0.0.1:8787/api/system/cli/discover
 curl -s -H "Authorization: Bearer $FORGE_TOKEN" http://127.0.0.1:8787/api/system/creds/discover
+curl -s -X PUT -H "Authorization: Bearer $FORGE_TOKEN" -H 'Content-Type: application/json' -d '{"credentials_discovery_enabled":false}' http://127.0.0.1:8787/api/settings
 curl -s -X POST -H "Authorization: Bearer $FORGE_TOKEN" -H 'Content-Type: application/json' -d '{"value_hash":"<handle>","name":"found","provider":"openai","model":"gpt-4o"}' http://127.0.0.1:8787/api/system/creds/profile
 ```
 
@@ -339,7 +344,7 @@ check, see [`docs/egress-nordvpn.md`](docs/egress-nordvpn.md).
 
 **IOC enrichment (TLS certificate / RDAP):** When a task registers a domain, it asynchronously fetches the real certificate from the target's port 443 (directly, without going through the recording proxy, so it is the target certificate rather than a MITM CA) and performs RDAP lookups for its IPs (ASN/organization, registrar). RDAP is a public protocol; it is rate-limited to 1 rps with a 6s timeout, and failures only record a rejected pivot with no retry storm. To mirror or replace endpoints: `export FORGE_IOC_RDAP_IP_BASE=https://rdap.example/registry`, `export FORGE_IOC_RDAP_DOMAIN_BASE=https://rdap.example`.
 
-**Common arguments:** `./start.sh -addr :8787 -proxy :8788`, where `-addr` serves the frontend and API and `-proxy` is the traffic-recording proxy port. `-addr` defaults to `127.0.0.1:8787` (local connections only); to serve other machines, pass an explicit bind address such as `:8787` (see "First-run protection" below).
+**Common arguments:** `./start.sh -addr 127.0.0.1:8787 -proxy :8788`, where `-addr` serves the frontend and API and `-proxy` is the traffic-recording proxy port. `-addr` defaults to `127.0.0.1:8787` (local connections only). A non-loopback plaintext listener is refused unless `FORGE_ALLOW_INSECURE_HTTP=1` is explicitly set for development.
 
 ### Model selection and output language
 
@@ -355,16 +360,19 @@ The output-language constraint **is driven by prompt instructions (`langDirectiv
 
 The system has a single administrator account (`FORGE`), whose password can be created at `/setup` or initialised at startup through the operator's local, gitignored `.env` file.
 
-- **Password setup.** `POST /api/auth/init` accepts only a password, and the first successful, valid request establishes the account. There is no setup token. For unattended installs, set `FORGE_ADMIN_PASSWORD` (8 characters or more) only in the operator's local, gitignored `.env` file; it initialises the account before browser setup is available.
-- **Binds to 127.0.0.1 by default.** The default `-addr` for `forge` and the port publishing in `docker-compose.yml` both open only the loopback interface. For browser setup through Compose, set `FORGE_TRUST_DOCKER_GATEWAY=1` in the ignored `.env`; this admits Docker's private bridge only, so use it only with the default loopback bind. To access it from another machine, use `-addr :8787` or `FORGE_BIND=0.0.0.0` in `.env`, leave `FORGE_TRUST_DOCKER_GATEWAY=0`, complete initial setup first, and prefer the reverse-proxy layout below. Starting without a password on a non-loopback address logs a warning, because any source could establish the first password.
+- **Password setup is local only.** `POST /api/auth/init` accepts only a password from loopback or, when `FORGE_TRUST_DOCKER_GATEWAY=1`, the exact Docker bridge gateway detected from the container route. Set `FORGE_DOCKER_GATEWAY` to an exact IP only when detection is unavailable. The first successful, valid request establishes the account. For unattended installs, set `FORGE_ADMIN_PASSWORD` (8 characters or more) only in the operator's local, gitignored `.env` file; it initialises the account before browser setup is available.
+- **Binds to 127.0.0.1 by default.** FORGE refuses a non-loopback plaintext HTTP listener. Put a TLS reverse proxy in front of it for remote access; `FORGE_ALLOW_INSECURE_HTTP=1` is an explicit development-only escape hatch. Compose enables that escape hatch automatically only when `FORGE_BIND` remains its loopback default. Do not set it when `FORGE_BIND=0.0.0.0`.
 - **Changing the password ends all sessions.** The token signing key is bound to the password hash, so tokens issued before the change (from the UI, `reset-password.sh`, or a direct database edit) become invalid within seconds. When recovering from account compromise, also review custom tools, MCP, LLM, and notification settings after changing the password.
-- **CORS.** `/api` only answers cross-origin browser calls from the origins listed in `FORGE_CORS_ORIGINS` (comma-separated). The embedded UI is same-origin, so this value is usually empty; by default only `next dev` started by `dev.sh` (`http://localhost:5173`) is allowed.
+- **Logout clears only the browser cookie.** A copied bearer JWT remains valid for up to seven days, or until the password changes.
+- **CORS.** `/api` only answers cross-origin browser calls from the origins listed in `FORGE_CORS_ORIGINS` (comma-separated); `*` is rejected. The embedded UI is same-origin, so this value is usually empty; by default only `next dev` started by `dev.sh` (`http://localhost:5173`) is allowed.
 
 ### Reverse-proxy deployment (HTTPS / expose only 443)
 
 The frontend and the API/SSE are both served by the same backend port (default `:8787`), and the live activity stream connects **same-origin** by default. There is therefore no need to set `NEXT_PUBLIC_SSE_BASE` separately: expose only 443 to the public internet and keep 8787 on the internal network.
 
 SSE keeps a long-lived connection and continuously pushes events, so **you must disable buffering in the reverse proxy**. Otherwise the browser can connect but receives no events (the activity stream stays stuck loading).
+
+Set `FORGE_TRUSTED_PROXY_CIDRS` to the reverse proxy's TCP peer address or CIDR (for example `127.0.0.1/32`). Only then does login throttling use the rightmost untrusted address in `X-Forwarded-For`; on a direct bind, forwarding headers are ignored.
 
 ---
 

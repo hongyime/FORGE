@@ -19,6 +19,8 @@ const (
 
 func writeTaskAssetError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, db.ErrTaskAssetLimit):
+		writeErr(w, http.StatusRequestEntityTooLarge, err.Error())
 	case errors.Is(err, db.ErrTaskAssetInvalid):
 		writeErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, db.ErrTaskAssetTaskNotFound), errors.Is(err, db.ErrTaskAssetAssetNotFound):

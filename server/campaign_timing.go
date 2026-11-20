@@ -2,6 +2,7 @@ package server
 
 import (
 	"math/rand"
+	"sync"
 	"time"
 )
 
@@ -49,6 +50,7 @@ func campaignBurstPause() time.Duration {
 // campaignTiming holds the desynchronisation + burst state. Now and Rand are
 // injected so tests are deterministic.
 type campaignTiming struct {
+	mu         sync.Mutex
 	Now        func() time.Time
 	Rand       func() float64
 	count      int
@@ -85,6 +87,8 @@ func (t *campaignTiming) StartDelayWithRetryAfter(retryAfter time.Duration) time
 // Admit runs the burst policy: at most BurstSize starts, then a pause. It is
 // clock-only; local time of day never blocks admission.
 func (t *campaignTiming) Admit(now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if !t.pauseUntil.IsZero() && now.Before(t.pauseUntil) {
 		return false
 	}
@@ -97,6 +101,8 @@ func (t *campaignTiming) Admit(now time.Time) bool {
 }
 
 func (s *Server) campaignTimingState() *campaignTiming {
+	s.campaignTimingMu.Lock()
+	defer s.campaignTimingMu.Unlock()
 	if s.campaignTiming == nil {
 		s.campaignTiming = newCampaignTiming()
 	}

@@ -61,6 +61,7 @@ export interface TaskTemplate {
 }
 
 export interface DeleteTaskOptions {
+  archive_confirmed: boolean;
   delete_assets: boolean;
   delete_traffic: boolean;
   delete_files: boolean;
@@ -292,6 +293,7 @@ export interface CoverageGraphNode {
   label: string;
   tested: boolean;
   in_scope: boolean;
+  membership?: "scope" | "attached" | "context";
   asset_id?: number;
   company_id?: number;
   domain?: string;
@@ -308,11 +310,15 @@ export interface CoverageGraphNode {
 export interface CoverageGraphEdge {
   src: string;
   dst: string;
+  relation?: string;
 }
 
 export interface CoverageGraphData {
   nodes: CoverageGraphNode[];
   edges: CoverageGraphEdge[];
+  truncated?: boolean;
+  node_count?: number;
+  edge_count?: number;
 }
 
 export type IOCEntityKind =
@@ -984,6 +990,10 @@ export interface Settings {
   campaign_enabled: boolean;
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
   llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
+  // Local credential discovery. Missing values retain the autonomous default
+  // (true); PUT changes take effect for the next discovery attempt.
+  credentials_discovery_enabled?: boolean;
+  credentials_browser_consent?: boolean;
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;
@@ -1041,6 +1051,8 @@ export interface NotificationFilter {
   vulnclass_include?: string[]; // 空=全收；非空则要求漏洞类型命中任一关键词（大小写不敏感子串）
   vulnclass_exclude?: string[]; // 命中任一关键词即排除（排除优先于包含）
   on_status_change?: boolean; // 是否也接收漏洞处置状态变更事件
+  /** Receive system degradation and recovery alerts separately from findings. */
+  on_operational_alerts?: boolean;
 }
 
 // NotificationChannel 是一个渠道实例。config 的字段随 kind 而异，
@@ -1270,7 +1282,8 @@ export interface MCPServer {
   transport: "stdio" | "http" | "sse";
   command?: string;
   args: string[];
-  env: Record<string, string>;
+  /** Deliberately omitted by the server: MCP environment values may be secrets. */
+  env?: Record<string, string>;
   url?: string;
   enabled: boolean;
   insecure?: boolean; // http: skip TLS cert verification (self-signed servers)

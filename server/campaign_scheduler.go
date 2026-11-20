@@ -126,8 +126,13 @@ func (m *Manager) campaignAdmitTarget(target string, workers int) (bool, string)
 	}
 	defer tx.Rollback() //nolint:errcheck
 	// Serialize the aggregate budget check, including the empty-table case.
-	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(7337741011)`); err != nil {
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock($1)`, campaignAdmissionLock); err != nil {
 		return false, "persist_failed"
+	}
+	// Re-check after the common lock: an emergency stop may have completed while
+	// this admission was waiting for the aggregate-budget transaction.
+	if !campaignEnabled(m.pg) {
+		return false, "campaign_disabled"
 	}
 	var active, slots int
 	err = tx.QueryRow(`SELECT count(*), COALESCE(sum(CASE

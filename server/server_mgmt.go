@@ -75,9 +75,10 @@ const (
 	errMgmtPGUnavailable = "management console data source (PostgreSQL) is not connected"
 
 	// Task deletion
-	errMgmtTaskIDInvalid = "invalid task id"
-	errMgmtTaskDeleting  = "task is already being deleted"
-	errMgmtTaskHasAgents = "task deletion cancelled: agents are still running"
+	errMgmtTaskIDInvalid       = "invalid task id"
+	errMgmtTaskDeleting        = "task is already being deleted"
+	errMgmtTaskHasAgents       = "task deletion cancelled: agents are still running"
+	errMgmtTaskArchiveRequired = "export or archive confirmation is required before deleting a task"
 
 	// Agent CRUD
 	errMgmtAgentKeyFormat     = "key must start with a lowercase letter and contain only lowercase letters, digits, and underscores"
@@ -115,6 +116,7 @@ const (
 	errMgmtSkillZipTooLarge  = "extracted archive exceeds the size limit"
 	errMgmtSkillNoMDAfter    = "SKILL.md not found after extraction"
 	errMgmtSkillInstallFail  = "Installation failed: " // followed by err.Error()
+	errMgmtSkillMetaInvalid  = "skill metadata must not contain control characters"
 
 	// LLM profile deletion
 	errMgmtLLMActiveDelete = "cannot delete the currently active LLM profile; activate a different one first"
@@ -210,6 +212,10 @@ func (s *Server) pgDeleteTask(w http.ResponseWriter, r *http.Request) {
 	var opts DeleteTaskOptions
 	if err := decode(r, &opts); err != nil && err != io.EOF {
 		writeErr(w, 400, "invalid JSON: "+err.Error())
+		return
+	}
+	if !opts.ArchiveConfirmed {
+		writeErr(w, http.StatusConflict, errMgmtTaskArchiveRequired)
 		return
 	}
 	if !s.beginTaskDelete(id) {
@@ -915,6 +921,28 @@ func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 
 // ---------- mcp ----------
 
+// mcpDTO is the dashboard-safe view of an MCP server. Environment variables may
+// hold HTTP Authorization credentials and are deliberately never returned.
+type mcpDTO struct {
+	ID            int64           `json:"id"`
+	Name          string          `json:"name"`
+	Transport     string          `json:"transport"`
+	Command       string          `json:"command,omitempty"`
+	Args          json.RawMessage `json:"args"`
+	URL           string          `json:"url,omitempty"`
+	Enabled       bool            `json:"enabled"`
+	Insecure      bool            `json:"insecure"`
+	Status        string          `json:"status"`
+	StatusMessage string          `json:"status_message,omitempty"`
+	StatusAt      *time.Time      `json:"status_at,omitempty"`
+	Tools         []string        `json:"tools,omitempty"`
+}
+
+func mcpPublic(m *db.MCPServer) mcpDTO {
+	return mcpDTO{ID: m.ID, Name: m.Name, Transport: m.Transport, Command: m.Command, Args: m.Args, URL: m.URL,
+		Enabled: m.Enabled, Insecure: m.Insecure, Status: m.Status, StatusMessage: m.StatusMessage, StatusAt: m.StatusAt, Tools: m.Tools}
+}
+
 func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -925,10 +953,11 @@ func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	if ms == nil {
-		ms = []*db.MCPServer{}
+	out := make([]mcpDTO, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, mcpPublic(m))
 	}
-	writeJSON(w, 200, map[string]any{"servers": ms})
+	writeJSON(w, 200, map[string]any{"servers": out})
 }
 
 func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
@@ -943,9 +972,14 @@ func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
 	}
 	isNew := m.ID == 0
 	enabledBefore := false
+	var previous *db.MCPServer
 	if !isNew {
 		if prev, perr := pg.GetMCP(m.ID); perr == nil && prev != nil {
+			previous = prev
 			enabledBefore = prev.Enabled
+			if m.Env == nil {
+				m.Env = prev.Env
+			}
 		}
 	}
 	id, err := pg.SaveMCP(&m)
@@ -954,10 +988,9 @@ func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.ID = id
-	// Discover on add and whenever a server is toggled on, so enabling and adding
-	// behave identically. Plain edits leave the cached tools alone. Bounded so a
-	// slow/broken server can't hang the request.
-	if m.Enabled && (isNew || !enabledBefore) {
+	// Discover on add, enable, or a connection change. SaveMCP clears stale
+	// discovery data before this runs, so a failed replacement cannot be displayed.
+	if m.Enabled && (isNew || !enabledBefore || (previous != nil && mcpConnectionChanged(previous, &m))) {
 		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 		if derr := s.discoverAndCacheMCP(ctx, &m); derr != nil {
 			log.Printf("[mcp] %s tool discovery failed after save: %v", m.Name, derr)
@@ -1152,6 +1185,23 @@ func cleanStrs(in []string) []string {
 	return out
 }
 
+func mcpConnectionChanged(previous, next *db.MCPServer) bool {
+	return previous.Transport != next.Transport || previous.Command != next.Command ||
+		string(previous.Args) != string(next.Args) || string(previous.Env) != string(next.Env) ||
+		previous.URL != next.URL || previous.Insecure != next.Insecure
+}
+
+func validSkillMetadata(values ...string) bool {
+	for _, value := range values {
+		for _, r := range value {
+			if unicode.IsControl(r) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (s *Server) fsCreateSkill(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name          string   `json:"name"`
@@ -1170,6 +1220,10 @@ func (s *Server) fsCreateSkill(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(body.Description) == "" {
 		writeErr(w, 400, "description is required")
+		return
+	}
+	if !validSkillMetadata(body.Description, body.Compatibility) || !validSkillMetadata(body.MCPs...) {
+		writeErr(w, 400, errMgmtSkillMetaInvalid)
 		return
 	}
 	skillPath := filepath.Join(s.skillDir, body.Name)
@@ -1231,6 +1285,12 @@ func (s *Server) fsUpdateSkillMeta(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, 400, err.Error())
+		return
+	}
+	if (body.Description != nil && !validSkillMetadata(*body.Description)) ||
+		(body.Compatibility != nil && !validSkillMetadata(*body.Compatibility)) ||
+		(body.MCPs != nil && !validSkillMetadata(*body.MCPs...)) {
+		writeErr(w, 400, errMgmtSkillMetaInvalid)
 		return
 	}
 	skillMD := filepath.Join(s.skillDir, name, "SKILL.md")
@@ -1508,12 +1568,38 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	backup := ""
 	if overwrite {
-		_ = os.RemoveAll(skillPath)
+		if _, err := os.Stat(skillPath); err == nil {
+			backup, err = os.MkdirTemp(s.skillDir, ".replace-*")
+			if err != nil {
+				writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
+				return
+			}
+			if err := os.Remove(backup); err != nil {
+				writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
+				return
+			}
+			if err := os.Rename(skillPath, backup); err != nil {
+				writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
+				return
+			}
+		}
 	}
 	if err := os.Rename(tmp, skillPath); err != nil {
+		if backup != "" {
+			if restoreErr := os.Rename(backup, skillPath); restoreErr != nil {
+				err = fmt.Errorf("%w; rollback failed: %v", err, restoreErr)
+			}
+		}
 		writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
 		return
+	}
+	if backup != "" {
+		if err := os.RemoveAll(backup); err != nil {
+			writeErr(w, 500, errMgmtSkillInstallFail+err.Error())
+			return
+		}
 	}
 	writeJSON(w, 201, map[string]any{"name": name, "files": entries})
 }
@@ -1962,6 +2048,14 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Construct before persistence so a malformed local profile (for example a
+	// proxy without a scheme) cannot replace an active runtime configuration.
+	if p.Kind != "cli" {
+		if _, err := s.profileConfig(&p).NewProvider(); err != nil {
+			writeErr(w, 400, "provider init failed: "+err.Error())
+			return
+		}
+	}
 	id, err := pg.SaveProfile(&p)
 	if err != nil {
 		var dup *db.DuplicateLLMProfileError
@@ -2126,27 +2220,28 @@ func cliLoginInstruction(adapter string) string {
 
 // pgGetLLMRetryPolicy returns the global retry policy (attempt count + interval for each of the five layers).
 // Not yet configured → all zeros; the frontend displays zero as "default".
-// pgCliDiscover is the host-wide installed-CLI report behind
-// GET /api/system/cli/discover. Readiness is a ladder: deep=0 (default) is
-// presence/version + config-file presence only; deep=1 adds the cheap 3s status
-// commands (no model turn); probe=1 / deep=2 additionally allows one model turn
-// for an already-configured CLI. Auth is the shared admin middleware.
+// pgCliDiscover is the safe, read-only CLI diagnostic surface. GET requests
+// never spend a model turn; use POST /api/system/cli/discover/probe for that.
 func (s *Server) pgCliDiscover(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	opts := cli.DiscoverOptions{}
-	switch strings.ToLower(strings.TrimSpace(q.Get("deep"))) {
-	case "1", "true", "yes":
-		opts.Deep = 1
-	case "2":
-		opts.Deep = 2
+	opts, err := cliDiscoverOptions(r, false)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
 	}
-	switch strings.ToLower(strings.TrimSpace(q.Get("probe"))) {
-	case "1", "true", "yes":
-		opts.Probe = true
+	s.writeCLIDiscovery(w, r, opts)
+}
+
+// pgCliDiscoverProbe deliberately requires a same-origin POST because a probe
+// can consume a billable model turn.
+func (s *Server) pgCliDiscoverProbe(w http.ResponseWriter, r *http.Request) {
+	if !sameOriginOrBearer(r) {
+		writeErr(w, http.StatusForbidden, "CLI model-turn probes require a same-origin request")
+		return
 	}
-	if opts.Probe && opts.Deep < 1 {
-		opts.Deep = 1
-	}
+	s.writeCLIDiscovery(w, r, cli.DiscoverOptions{Deep: 2, Probe: true})
+}
+
+func (s *Server) writeCLIDiscovery(w http.ResponseWriter, r *http.Request, opts cli.DiscoverOptions) {
 	rows := cli.DiscoverWithOptions(r.Context(), opts)
 	_, hasEnvKey := agent.FromEnv()
 	profileCount := 0
@@ -2167,6 +2262,45 @@ func (s *Server) pgCliDiscover(w http.ResponseWriter, r *http.Request) {
 			profileCount,
 		),
 	})
+}
+
+func cliDiscoverOptions(r *http.Request, allowProbe bool) (cli.DiscoverOptions, error) {
+	q := r.URL.Query()
+	opts := cli.DiscoverOptions{}
+	switch strings.ToLower(strings.TrimSpace(q.Get("deep"))) {
+	case "", "0", "false", "no":
+	case "1", "true", "yes":
+		opts.Deep = 1
+	case "2":
+		if !allowProbe {
+			return opts, fmt.Errorf("deep=2 requires POST /api/system/cli/discover/probe")
+		}
+		opts.Deep = 2
+	default:
+		return opts, fmt.Errorf("deep must be 0, 1, or 2")
+	}
+	if probe := strings.ToLower(strings.TrimSpace(q.Get("probe"))); probe == "1" || probe == "true" || probe == "yes" {
+		if !allowProbe {
+			return opts, fmt.Errorf("probe=1 requires POST /api/system/cli/discover/probe")
+		}
+		opts.Probe = true
+		if opts.Deep < 1 {
+			opts.Deep = 1
+		}
+	}
+	return opts, nil
+}
+
+func sameOriginOrBearer(r *http.Request) bool {
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		return true
+	}
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	return err == nil && u.Host != "" && u.Host == r.Host
 }
 
 // ---------- credential discovery -> LLM profile ----------
@@ -2415,6 +2549,19 @@ func (s *Server) pgActivateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, 400, err.Error())
+		return
+	}
+	p, err := pg.ProfileByID(body.ID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if p == nil {
+		writeErr(w, 404, "LLM profile not found")
+		return
+	}
+	if !profileDispatchEligible(p) {
+		writeErr(w, http.StatusConflict, "CLI profile is not eligible for dispatch")
 		return
 	}
 	if err := pg.SetActiveProfile(body.ID); err != nil {

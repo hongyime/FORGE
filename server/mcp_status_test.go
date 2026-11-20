@@ -188,3 +188,70 @@ func TestMCPDiscoveryErrorStatus(t *testing.T) {
 		t.Fatalf("refresh body should carry the failure: %s", rec.Body.String())
 	}
 }
+
+func TestMCPConnectionChangeClearsStaleDiscovery(t *testing.T) {
+	s, pg := mcpStatusTestServer(t)
+	fake := fakeMCPHTTPServer(t)
+	name := mcpTestName(t)
+	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM mcp_servers WHERE name=$1`, name) })
+
+	code, out := saveMCPViaHandler(t, s, map[string]any{
+		"name": name, "transport": "http", "url": fake.URL, "enabled": true,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("create status = %d (%v)", code, out)
+	}
+	id := int64(out["id"].(float64))
+
+	code, out = saveMCPViaHandler(t, s, map[string]any{
+		"id": id, "name": name, "transport": "stdio", "command": filepath.Join(t.TempDir(), "missing"), "enabled": true,
+	})
+	if code != http.StatusOK || out["status"] != db.MCPStatusError {
+		t.Fatalf("changed server response = %d (%v), want recorded discovery error", code, out)
+	}
+	row, err := pg.GetMCP(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.Status != db.MCPStatusError || len(row.Tools) != 0 {
+		t.Fatalf("stale discovery survived config change: status=%q tools=%v", row.Status, row.Tools)
+	}
+}
+
+func TestMCPListMasksEnvironmentAndOmittedUpdateRetainsIt(t *testing.T) {
+	s, pg := mcpStatusTestServer(t)
+	name := mcpTestName(t)
+	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM mcp_servers WHERE name=$1`, name) })
+
+	code, out := saveMCPViaHandler(t, s, map[string]any{
+		"name": name, "transport": "stdio", "command": "echo", "enabled": false,
+		"env": map[string]string{"Authorization": "Bearer private-token"},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("create status = %d (%v)", code, out)
+	}
+	id := int64(out["id"].(float64))
+
+	rec := httptest.NewRecorder()
+	s.pgListMCP(rec, httptest.NewRequest(http.MethodGet, "/api/mcp", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list status = %d (%s)", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "private-token") || strings.Contains(rec.Body.String(), `"env"`) {
+		t.Fatalf("MCP list leaked environment: %s", rec.Body.String())
+	}
+
+	code, out = saveMCPViaHandler(t, s, map[string]any{
+		"id": id, "name": name, "transport": "stdio", "command": "echo updated", "enabled": false,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("update status = %d (%v)", code, out)
+	}
+	stored, err := pg.GetMCP(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(stored.Env), "private-token") {
+		t.Fatalf("omitted environment was not retained: %s", stored.Env)
+	}
+}

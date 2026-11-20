@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -227,6 +228,9 @@ func (t *Task) setLLMState(profileID, activeID *int64, profileIDs []int64, revis
 // DeleteTaskOptions controls cleanup of data stored outside the task's own
 // exploration graph. All options default to false for backward compatibility.
 type DeleteTaskOptions struct {
+	// ArchiveConfirmed records that the operator exported or archived the task's
+	// forensic record before this irreversible API deletion.
+	ArchiveConfirmed bool `json:"archive_confirmed"`
 	DeleteAssets     bool `json:"delete_assets"`
 	DeleteTraffic    bool `json:"delete_traffic"`
 	DeleteFiles      bool `json:"delete_files"`
@@ -410,7 +414,10 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := secureWorkspace(dir); err != nil {
 		return nil, err
 	}
 	dsn, source, err := pgdb.DSN()
@@ -526,6 +533,27 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// restart with capture already on keeps Playwright routed through the proxy.
 	m.syncBrowserMCPProxy()
 	return m, nil
+}
+
+// secureWorkspace migrates existing runtime artifacts as well as securing new
+// data directories. Symlinks are never followed or altered.
+func secureWorkspace(dir string) error {
+	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.Type()&fs.ModeSymlink != 0 {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return os.Chmod(path, 0o700)
+		}
+		if info.Mode().IsRegular() {
+			return os.Chmod(path, 0o600)
+		}
+		return nil
+	})
 }
 
 // TrafficEnabled reports whether traffic capture is on (default off). When off,
@@ -936,7 +964,25 @@ func unixNanoOrZero(t *time.Time) int64 {
 	return t.UnixNano()
 }
 
-func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
+func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor, pg *pgdb.DB) *Task {
+	g := guard.NewWithInterceptor(ic)
+	if pg != nil {
+		id := pt.ID
+		g.SetAuditSink(func(entry guard.AuditEntry) {
+			if err := pg.InsertGuardAudit(context.Background(), id, pgdb.GuardAuditRecord{TS: entry.TS, Tool: entry.Tool, Action: entry.Action, Reason: entry.Reason, Command: entry.Command}); err != nil {
+				log.Printf("[guard] audit persistence failed task=%d: %v", id, err)
+			}
+		})
+		if rows, err := pg.GuardAudit(context.Background(), id, 2000); err != nil {
+			log.Printf("[guard] audit restore failed task=%d: %v", id, err)
+		} else {
+			entries := make([]guard.AuditEntry, len(rows))
+			for i, row := range rows {
+				entries[i] = guard.AuditEntry{TS: row.TS, Tool: row.Tool, Action: row.Action, Reason: row.Reason, Command: row.Command}
+			}
+			g.RestoreAudit(entries)
+		}
+	}
 	return &Task{
 		ID: strconv.FormatInt(pt.ID, 10), ExpID: pt.ExplorationID,
 		Name:       pt.Name,
@@ -954,7 +1000,7 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled,
 		FirstRunAt:      unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
-		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
+		Store: store, Guard: g, notify: make(chan struct{}, 1),
 	}
 }
 
@@ -1005,7 +1051,7 @@ func (m *Manager) CreateTaskWithOptions(description, goal string, opts pgdb.Task
 	if err != nil {
 		return nil, err
 	}
-	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg)
 	m.mu.Lock()
 	m.tasks[t.ID] = t
 	m.active = t.ID
@@ -1204,7 +1250,7 @@ func (m *Manager) LoadExisting() []*Task {
 		if _, ok := m.tasks[id]; ok {
 			continue
 		}
-		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg)
 		m.tasks[id] = t
 		loaded = append(loaded, t)
 	}
@@ -1271,7 +1317,8 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 
 	var queuedAt, completedAt, firstRunAt, deadlineAt sql.NullTime
 	var committedMode string
-	err = m.pg.QueryRow(`UPDATE tasks
+	err = m.pg.QueryRow(`WITH admitted AS (
+	UPDATE tasks
 	SET status=$2,
 	    completed_at=CASE
 	        WHEN $2 IN ('done','failed','timeout') THEN COALESCE(completed_at, now())
@@ -1303,7 +1350,12 @@ func (m *Manager) ApplyTaskAdmission(id, expectedStatus, status string, queued b
 	        ELSE $7
 	    END
 	WHERE id=$1 AND deleted_at IS NULL AND status=$6 AND (owner IS NULL OR owner=$7)
-	RETURNING queued_at, queue_mode, completed_at, first_run_at, deadline_at`, n, status, queued, mode, preservePosition, expectedStatus, distributed.NodeToken()).
+	RETURNING id, queued_at, queue_mode, completed_at, first_run_at, deadline_at
+), canceled_archive AS (
+	DELETE FROM task_archives archive USING admitted
+	WHERE archive.task_id=admitted.id AND archive.state=$8
+)
+SELECT queued_at, queue_mode, completed_at, first_run_at, deadline_at FROM admitted`, n, status, queued, mode, preservePosition, expectedStatus, distributed.NodeToken(), pgdb.ArchiveQueued).
 		Scan(&queuedAt, &committedMode, &completedAt, &firstRunAt, &deadlineAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("task %s lifecycle changed before admission (expected status %q)", id, expectedStatus)
@@ -1366,7 +1418,7 @@ func (m *Manager) AdoptTask(ctx context.Context, id int64, mode string) error {
 	m.mu.Lock()
 	task, existed := m.tasks[taskID]
 	if !existed {
-		task = taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		task = taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg)
 		m.tasks[taskID] = task
 	}
 	m.mu.Unlock()

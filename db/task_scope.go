@@ -299,13 +299,12 @@ func (s *AssetStore) CoverageEnabled(taskID int64) bool {
 	return enabled
 }
 
-// task_scope→assets match predicate, reused by the count / by-type / untested queries. $1=taskID.
-const covTargetCTE = `
-target AS (
-  SELECT DISTINCT a.id, a.type,
-         COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label
-  FROM assets a
-  JOIN task_scope ts ON ts.task_id = $1 AND (
+// KeywordScopeMatchFieldsSetting selects the asset fields considered by keyword
+// scope. It is a runtime setting so matching can evolve without changing stored
+// scope rules; the default is hostname, service name, and URL.
+const KeywordScopeMatchFieldsSetting = "task_scope_keyword_fields"
+
+const taskScopeAssetMatch = `
        (ts.kind='company'     AND a.company_id = ts.company_id)
     OR (ts.kind='root_domain' AND a.root_domain = ts.domain)
     OR (ts.kind='subdomain'   AND a.domain = ts.domain)
@@ -314,7 +313,21 @@ target AS (
          lower(regexp_replace(COALESCE(a.icp,''), '[[:space:]]+', '', 'g')) = ts.value
          OR lower(regexp_replace(COALESCE(a.app_icp,''), '[[:space:]]+', '', 'g')) = ts.value
        ))
-  )
+    OR (ts.kind='keyword' AND (
+         (position('hostname' IN lower(COALESCE((SELECT value FROM settings WHERE key='task_scope_keyword_fields'), 'hostname,service_name,url'))) > 0
+          AND lower(COALESCE(a.domain,'')) LIKE '%' || ts.value || '%')
+      OR (position('service_name' IN lower(COALESCE((SELECT value FROM settings WHERE key='task_scope_keyword_fields'), 'hostname,service_name,url'))) > 0
+          AND lower(COALESCE(a.service_name,'')) LIKE '%' || ts.value || '%')
+      OR (position('url' IN lower(COALESCE((SELECT value FROM settings WHERE key='task_scope_keyword_fields'), 'hostname,service_name,url'))) > 0
+          AND lower(COALESCE(a.url,'')) LIKE '%' || ts.value || '%')
+       ))`
+
+// task_scope→assets match predicate, reused by the count / by-type / untested queries. $1=taskID.
+const covTargetCTE = `
+target AS (
+  SELECT DISTINCT a.id, a.type,
+         COALESCE(a.url, a.domain, a.ip, a.app_name, a.root_domain, '') AS label
+  FROM assets a JOIN task_scope ts ON ts.task_id = $1 AND (` + taskScopeAssetMatch + `)
 ),
 tested AS (
   SELECT DISTINCT ea.asset_id
@@ -370,7 +383,8 @@ type CoverageGraphNode struct {
 	Label       string `json:"label"`
 	Tested      bool   `json:"tested"`
 	InScope     bool   `json:"in_scope"`
-	AssetID     int64  `json:"asset_id,omitempty"` // 0 for company / synthetic root
+	Membership  string `json:"membership,omitempty"` // scope|attached|context
+	AssetID     int64  `json:"asset_id,omitempty"`   // 0 for company / synthetic root
 	CompanyID   int64  `json:"company_id,omitempty"`
 	Domain      string `json:"domain,omitempty"`
 	RootDomain  string `json:"root_domain,omitempty"`
@@ -383,18 +397,27 @@ type CoverageGraphNode struct {
 	StatusCode  int    `json:"status_code,omitempty"`
 }
 
-// CoverageGraphEdge is a child→parent containment link (endpoint→service→
-// subdomain/ip→root_domain→company, app→company).
+// CoverageGraphEdge is either a child→parent containment link or an explicit
+// asset relationship. Relation is empty for containment links.
 type CoverageGraphEdge struct {
-	Src string `json:"src"`
-	Dst string `json:"dst"`
+	Src      string `json:"src"`
+	Dst      string `json:"dst"`
+	Relation string `json:"relation,omitempty"`
 }
 
 // CoverageGraphData is the whole graph for one task.
 type CoverageGraphData struct {
-	Nodes []CoverageGraphNode `json:"nodes"`
-	Edges []CoverageGraphEdge `json:"edges"`
+	Nodes     []CoverageGraphNode `json:"nodes"`
+	Edges     []CoverageGraphEdge `json:"edges"`
+	Truncated bool                `json:"truncated"`
+	NodeCount int                 `json:"node_count"`
+	EdgeCount int                 `json:"edge_count"`
 }
+
+const (
+	MaxCoverageGraphNodes = 2000
+	MaxCoverageGraphEdges = 5000
+)
 
 func assetKey(id int64) string   { return "a:" + strconv.FormatInt(id, 10) }
 func companyKey(id int64) string { return "c:" + strconv.FormatInt(id, 10) }
@@ -430,7 +453,7 @@ SELECT a.id, a.type, COALESCE(a.company_id,0),
        COALESCE(a.domain,''), COALESCE(a.root_domain,''), COALESCE(a.ip,''),
        COALESCE(a.url,''), COALESCE(a.port,0), COALESCE(a.service_type,''),
        COALESCE(a.app_name,''), COALESCE(a.page_title,''), COALESCE(a.status_code,0),
-       (a.id IN (SELECT asset_id FROM tested)) AS tested
+       (a.id IN (SELECT asset_id FROM tested)) AS tested, t.in_scope, t.membership
 FROM assets a JOIN target t ON t.id = a.id
 ORDER BY a.id`, taskID)
 	if err != nil {
@@ -461,12 +484,11 @@ ORDER BY a.id`, taskID)
 		var companyID int64
 		if err := rows.Scan(&n.AssetID, &n.Kind, &companyID,
 			&n.Domain, &n.RootDomain, &n.IP, &n.URL, &n.Port, &n.ServiceType,
-			&n.AppName, &n.PageTitle, &n.StatusCode, &n.Tested); err != nil {
+			&n.AppName, &n.PageTitle, &n.StatusCode, &n.Tested, &n.InScope, &n.Membership); err != nil {
 			return nil, err
 		}
 		n.Key = assetKey(n.AssetID)
 		n.CompanyID = companyID
-		n.InScope = true
 		n.Label = coverageNodeLabel(&n)
 		p := add(n)
 		switch n.Kind {
@@ -580,7 +602,64 @@ WHERE type='root_domain' AND domain=$1 LIMIT 1`, root).Scan(&id, &companyID)
 			link(n.Key, parent)
 		}
 	}
+	assetIDs := make([]int64, 0, len(g.Nodes))
+	for _, n := range g.Nodes {
+		if n.AssetID > 0 {
+			assetIDs = append(assetIDs, n.AssetID)
+		}
+	}
+	if len(assetIDs) > 0 {
+		rels, err := s.db.Query(`SELECT from_asset_id, to_asset_id, edge_type
+FROM asset_relationships
+WHERE from_asset_id = ANY($1::bigint[]) AND to_asset_id = ANY($1::bigint[])
+ORDER BY id`, assetIDs)
+		if err != nil {
+			return nil, err
+		}
+		defer rels.Close()
+		for rels.Next() {
+			var fromID, toID int64
+			var edgeType string
+			if err := rels.Scan(&fromID, &toID, &edgeType); err != nil {
+				return nil, err
+			}
+			g.Edges = append(g.Edges, CoverageGraphEdge{Src: assetKey(fromID), Dst: assetKey(toID), Relation: edgeType})
+		}
+		if err := rels.Err(); err != nil {
+			return nil, err
+		}
+	}
+	g.truncate()
 	return g, nil
+}
+
+func (g *CoverageGraphData) truncate() {
+	g.NodeCount, g.EdgeCount = len(g.Nodes), len(g.Edges)
+	if g.NodeCount <= MaxCoverageGraphNodes && g.EdgeCount <= MaxCoverageGraphEdges {
+		return
+	}
+	g.Truncated = true
+	if len(g.Nodes) > MaxCoverageGraphNodes {
+		g.Nodes = g.Nodes[:MaxCoverageGraphNodes]
+	}
+	kept := make(map[string]struct{}, len(g.Nodes))
+	for _, node := range g.Nodes {
+		kept[node.Key] = struct{}{}
+	}
+	edges := g.Edges[:0]
+	for _, edge := range g.Edges {
+		if _, ok := kept[edge.Src]; !ok {
+			continue
+		}
+		if _, ok := kept[edge.Dst]; !ok {
+			continue
+		}
+		edges = append(edges, edge)
+		if len(edges) == MaxCoverageGraphEdges {
+			break
+		}
+	}
+	g.Edges = edges
 }
 
 // coverageNodeLabel picks the human label for a coverage-graph node.

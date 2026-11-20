@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -155,6 +156,89 @@ func TestInsertAssetsMultiIPSubdomain(t *testing.T) {
 	if len(rv) != 2 {
 		t.Errorf("record_value: want 2 IPs, got %v", rv)
 	}
+}
+
+func TestInsertAssetsAcceptsCredential(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+
+	ts := NewToolSet(nil, "")
+	ts.SetAssetStore(d.Assets(), d.Companies())
+	credential := "credential-insert-assets-test"
+	t.Cleanup(func() {
+		_, _ = d.Exec(`DELETE FROM assets WHERE type='credential' AND extra->>'credential'=$1`, credential)
+	})
+
+	out := callInsertAssets(t, ts, map[string]any{
+		"assets": []any{map[string]any{"type": "credential", "credential": credential}},
+	})
+	if errs, _ := out["errors"].([]any); len(errs) > 0 {
+		t.Fatalf("credential was rejected: %v", errs)
+	}
+	results, _ := out["results"].([]any)
+	if len(results) != 1 || results[0].(map[string]any)["type"] != "credential" {
+		t.Fatalf("unexpected credential result: %v", results)
+	}
+	var stored string
+	if err := d.QueryRow(`SELECT extra->>'credential' FROM assets WHERE type='credential' AND extra->>'credential'=$1`, credential).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != credential {
+		t.Fatalf("credential storage mismatch: %q", stored)
+	}
+}
+
+func TestRecordAssetRelationshipPersistsAndRendersInCoverageGraph(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+	task, err := d.CreateTask("relationship graph", "relationship graph", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+
+	ts := NewToolSet(nil, "")
+	ts.SetTaskID(task.ID)
+	ts.SetAssetStore(d.Assets(), d.Companies())
+	out := callInsertAssets(t, ts, map[string]any{"assets": []any{
+		map[string]any{"type": "root_domain", "domain": "relationship-from.test"},
+		map[string]any{"type": "root_domain", "domain": "relationship-to.test"},
+	}})
+	if errs, _ := out["errors"].([]any); len(errs) > 0 {
+		t.Fatalf("insert assets: %v", errs)
+	}
+	results, _ := out["results"].([]any)
+	if len(results) != 2 {
+		t.Fatalf("asset results: %v", results)
+	}
+	fromID := int64(results[0].(map[string]any)["id"].(float64))
+	toID := int64(results[1].(map[string]any)["id"].(float64))
+	raw, _ := json.Marshal(map[string]any{
+		"from_asset_id": fromID,
+		"to_asset_id":   toID,
+		"edge_type":     db.EdgeTypeRoutesTo,
+		"evidence_ref":  "test:route",
+	})
+	res, err := ts.recordAssetRelationship().Call(context.Background(), raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("relationship tool error: %s", res.Flatten())
+	}
+	if _, err := d.FindAssetRelationship(fromID, toID, db.EdgeTypeRoutesTo); err != nil {
+		t.Fatalf("relationship was not persisted: %v", err)
+	}
+	graph, err := d.Assets().BuildCoverageGraph(task.ID, task.ExplorationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, edge := range graph.Edges {
+		if edge.Src == "a:"+strconv.FormatInt(fromID, 10) && edge.Dst == "a:"+strconv.FormatInt(toID, 10) && edge.Relation == db.EdgeTypeRoutesTo {
+			return
+		}
+	}
+	t.Fatalf("persisted relationship missing from coverage graph: %+v", graph.Edges)
 }
 
 // =====================================================================

@@ -71,6 +71,7 @@ func TestAuthErrorConstantsLocalized(t *testing.T) {
 		"authErrPasswordTooShort":      authErrPasswordTooShort,
 		"authErrTooManyAttempts":       authErrTooManyAttempts,
 		"authErrPasswordTooLong":       authErrPasswordTooLong,
+		"authErrSetupLocalOnly":        authErrSetupLocalOnly,
 		"authErrDataSourceUnavailable": authErrDataSourceUnavailable,
 	}
 	for name, msg := range consts {

@@ -8,8 +8,8 @@ import (
 )
 
 // A JWT in the query string leaks through browser history and proxy logs, so
-// ?token= is accepted only on the EventSource routes that cannot set headers.
-func TestRequireAuthTokenQueryOnlyOnSSERoutes(t *testing.T) {
+// EventSource routes authenticate through the HttpOnly cookie instead.
+func TestRequireAuthRejectsTokenQueryOnSSERoutes(t *testing.T) {
 	s := &Server{jwtKey: []byte(strings.Repeat("q", 32))}
 	tok, err := signJWT(s.signingKey(""))
 	if err != nil {
@@ -45,8 +45,8 @@ func TestRequireAuthTokenQueryOnlyOnSSERoutes(t *testing.T) {
 		"/api/exploration/activity/stream",
 		"/api/side-questions/abc123/events",
 	} {
-		if got := do(p, queryToken); got != http.StatusOK {
-			t.Errorf("SSE route %s with ?token= = %d, want 200", p, got)
+		if got := do(p, queryToken); got != http.StatusUnauthorized {
+			t.Errorf("SSE route %s with ?token= = %d, want 401", p, got)
 		}
 	}
 	if got := do("/api/tasks", header); got != http.StatusOK {

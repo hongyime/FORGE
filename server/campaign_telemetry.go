@@ -2,9 +2,11 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -48,6 +50,7 @@ func (m *Manager) recordCampaignStartTelemetry(taskID int64, rec campaignStartRe
 
 // campaignTelemetryScoreboard is the read model returned by the endpoint.
 type campaignTelemetryScoreboard struct {
+	GeneratedAt      time.Time          `json:"generated_at"`
 	ActiveTargets    int                `json:"active_targets"`
 	LeasedSlots      int                `json:"leased_slots"`
 	RequestedCap     int                `json:"requested_cap"`
@@ -72,65 +75,80 @@ type campaignBreaker struct {
 	PausedUntil  int64  `json:"paused_until"`
 }
 
-func (m *Manager) campaignTelemetryScoreboard() campaignTelemetryScoreboard {
+func (m *Manager) campaignTelemetryScoreboard() (campaignTelemetryScoreboard, error) {
 	active, slots, limit, budget := m.campaignSchedulerSnapshot()
 	board := campaignTelemetryScoreboard{
+		GeneratedAt:   time.Now().UTC(),
 		ActiveTargets: active, LeasedSlots: slots,
 		RequestedCap: limit, EffectiveCap: budget,
 	}
 	if m == nil || m.pg == nil {
-		return board
+		return board, fmt.Errorf("database unavailable")
 	}
-	if metrics, err := m.discoveryConversionMetrics(discoveryMetricsDays); err == nil {
-		board.DiscoveryConversion = metrics
+	metrics, err := m.discoveryConversionMetrics(discoveryMetricsDays)
+	if err != nil {
+		return board, err
 	}
-	board.CurrentPersona = m.currentPersonaTelemetry()
-	_ = m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE deleted_at IS NULL
-AND status='done' AND completed_at >= now() - interval '1 hour'`).Scan(&board.CompletedPerHour)
+	board.DiscoveryConversion = metrics
+	persona, err := m.currentPersonaTelemetry()
+	if err != nil {
+		return board, err
+	}
+	board.CurrentPersona = persona
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE deleted_at IS NULL
+AND status='done' AND completed_at >= now() - interval '1 hour'`).Scan(&board.CompletedPerHour); err != nil {
+		return board, err
+	}
 
 	rows, err := m.pg.Query(`SELECT details_json::text FROM autopilot_events
 WHERE action=$1 ORDER BY id DESC LIMIT 200`, campaignTelemetryAction)
-	if err == nil {
-		var queue []float64
-		for rows.Next() {
-			var raw string
-			if rows.Scan(&raw) != nil {
-				continue
-			}
-			var payload struct {
-				QueueTimeMS float64 `json:"queue_time_ms"`
-			}
-			if json.Unmarshal([]byte(raw), &payload) == nil {
-				queue = append(queue, payload.QueueTimeMS)
-			}
-		}
-		_ = rows.Err()
-		rows.Close()
-		sort.Float64s(queue)
-		board.QueueTimeMS = campaignQueueTimes{P50: percentile(queue, 0.50), P95: percentile(queue, 0.95)}
+	if err != nil {
+		return board, err
 	}
+	defer rows.Close()
+	var queue []float64
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return board, err
+		}
+		var payload struct {
+			QueueTimeMS float64 `json:"queue_time_ms"`
+		}
+		if json.Unmarshal([]byte(raw), &payload) == nil {
+			queue = append(queue, payload.QueueTimeMS)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return board, err
+	}
+	sort.Float64s(queue)
+	board.QueueTimeMS = campaignQueueTimes{P50: percentile(queue, 0.50), P95: percentile(queue, 0.95)}
 
 	now := time.Now().Unix()
 	breakerRows, err := m.pg.Query(`SELECT key, value FROM scheduler_state WHERE key LIKE $1`, providerBreakerKeyPrefix+"%")
-	if err == nil {
-		for breakerRows.Next() {
-			var key, value string
-			if breakerRows.Scan(&key, &value) != nil {
-				continue
-			}
-			var state providerBreakerState
-			if json.Unmarshal([]byte(value), &state) != nil || state.PausedUntil <= now {
-				continue
-			}
-			board.Breakers = append(board.Breakers, campaignBreaker{
-				ProviderHash: strings.TrimPrefix(key, providerBreakerKeyPrefix),
-				PausedUntil:  state.PausedUntil,
-			})
-		}
-		_ = breakerRows.Err()
-		breakerRows.Close()
+	if err != nil {
+		return board, err
 	}
-	return board
+	defer breakerRows.Close()
+	for breakerRows.Next() {
+		var key, value string
+		if err := breakerRows.Scan(&key, &value); err != nil {
+			return board, err
+		}
+		var state providerBreakerState
+		if json.Unmarshal([]byte(value), &state) != nil || state.PausedUntil <= now {
+			continue
+		}
+		board.Breakers = append(board.Breakers, campaignBreaker{
+			ProviderHash: strings.TrimPrefix(key, providerBreakerKeyPrefix),
+			PausedUntil:  state.PausedUntil,
+		})
+	}
+	if err := breakerRows.Err(); err != nil {
+		return board, err
+	}
+	return board, nil
 }
 
 func percentile(values []float64, p float64) float64 {
@@ -154,5 +172,34 @@ func (s *Server) campaignTelemetryEndpoint(w http.ResponseWriter, r *http.Reques
 		writeErr(w, http.StatusServiceUnavailable, "database unavailable")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.m.campaignTelemetryScoreboard())
+	board, err := s.m.campaignTelemetryScoreboard()
+	if err == nil {
+		s.telemetryCache.Store(board)
+		writeJSON(w, http.StatusOK, board)
+		return
+	}
+	response := map[string]any{"error": "telemetry unavailable", "stale": true}
+	if cached, ok := s.telemetryCache.Load(); ok {
+		response["last_known_at"] = cached.GeneratedAt
+		response["telemetry"] = cached
+	}
+	writeJSON(w, http.StatusServiceUnavailable, response)
+}
+
+type telemetryCache struct {
+	mu    sync.RWMutex
+	board campaignTelemetryScoreboard
+	ok    bool
+}
+
+func (c *telemetryCache) Store(board campaignTelemetryScoreboard) {
+	c.mu.Lock()
+	c.board, c.ok = board, true
+	c.mu.Unlock()
+}
+
+func (c *telemetryCache) Load() (campaignTelemetryScoreboard, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.board, c.ok
 }

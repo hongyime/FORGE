@@ -57,6 +57,9 @@ const (
 	errCreateTaskSourceLimit     = "You can link up to %d source tasks"
 	errCreateTaskSourceInvalid   = "The source task id is invalid or duplicated"
 	errCreateTaskSourceNotFound  = "Source task #%d not found"
+	errCreateTaskRequestTooLarge = "The request body is too large"
+	errCreateTaskGoalEmpty       = "The task goal cannot be empty"
+	errSettingsRequestTooLarge   = "The request body is too large"
 	errCreateTaskCompanyLimit    = "The linked companies are invalid: you can select at most %d valid companies"
 	errCreateTaskInterceptRules  = "The task-level interception rule is invalid: "
 	errCreateTaskCategoryInvalid = "The task category was not found or is invalid"
@@ -81,11 +84,18 @@ const (
 	// supported value in this build.
 	errOutputLanguageInvalid = "unsupported output language: only \"en\" is supported"
 
+	// Runtime credential-discovery gates. Missing values defer to config.json;
+	// any unreadable or malformed runtime value fails both gates closed.
+	settingCredentialsDiscoveryEnabled = "credentials_discovery_enabled"
+	settingCredentialsBrowserConsent   = "credentials_browser_consent"
+
 	// Main agent conversations and sessions.
 	errTaskDeletingNewSession = "Cannot create a new session while the task is being deleted"
 	errTaskDeletingNewMessage = "A new message cannot be sent because the task is being deleted"
 	errMainAgentBusy          = "The main agent is still processing a previous message. Please try again shortly"
 )
+
+const maxSettingsRequestBytes = 1 << 20
 
 // Other user-facing response messages that bypass writeErr.
 const (
@@ -139,19 +149,24 @@ type Server struct {
 	// megaDomainSignalFn overrides the age/surface signal source in tests.
 	megaDomainSignalFn megaDomainSignals
 	// campaignTiming holds the 24/7 start jitter + burst state; nil creates the
-	// default on first use.
-	campaignTiming *campaignTiming
+	// default on first use. campaignTimingMu serializes that lazy initialization.
+	campaignTimingMu sync.Mutex
+	campaignTiming   *campaignTiming
 	// egressProbeFn overrides the egress-gate HTTP probe in tests.
 	egressProbeFn func(context.Context, string) (string, error)
 	// campaignStartFn overrides the delayed campaign start in tests.
 	campaignStartFn campaignStartFn
+	// campaignAdmissionFn pauses a feed admission after its reservation in tests.
+	campaignAdmissionFn func()
 	// feedSourceRunnersOverride replaces the six external ingestion runners in
 	// tests; nil keeps the production list.
 	feedSourceRunnersOverride []feedSourceRunner
 
-	skillDir string       // root directory for skill subdirectories
-	jwtKey   []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
-	healthDB healthPinger // live DB probe for /api/health; nil when no database is configured
+	skillDir          string       // root directory for skill subdirectories
+	jwtKey            []byte       // HS256 signing key loaded from / generated into dataDir/jwt.key
+	healthDB          healthPinger // live DB probe for /api/health; nil when no database is configured
+	telemetryCache    telemetryCache
+	operationalAlerts operationalAlertTracker
 
 	// tunnelSrv is the lazily built WebSocket tunnel endpoint. Built on first
 	// request so FORGE_TUNNEL_ENABLED is read once per process.
@@ -319,6 +334,29 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	m.AddTerminalHook(s.typedCleanupTerminalHook)
 	if pg := m.PG(); pg != nil {
 		s.healthDB = pg
+		config.CurrentCredentialSettings = func() (discovery, consent *bool) {
+			read := func(key string) (*bool, bool) {
+				value, ok, err := pg.GetSetting(key)
+				if err != nil {
+					return nil, false
+				}
+				if !ok {
+					return nil, true
+				}
+				parsed, err := strconv.ParseBool(strings.TrimSpace(value))
+				if err != nil {
+					return nil, false
+				}
+				return &parsed, true
+			}
+			discovery, validDiscovery := read(settingCredentialsDiscoveryEnabled)
+			consent, validConsent := read(settingCredentialsBrowserConsent)
+			if !validDiscovery || !validConsent {
+				closed := false
+				return &closed, &closed
+			}
+			return discovery, consent
+		}
 	}
 	// First-run protection: cache the password hash and apply
 	// FORGE_ADMIN_PASSWORD, when configured, before any request.
@@ -498,6 +536,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	}
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
+	go s.operationalAlertLoop()
 	s.wireInterceptReviewer() // LLM 兜底审批:未命中拦截规则的命令交给模型判定
 	return s
 }
@@ -654,20 +693,21 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	cfg := s.profileConfig(p)
 	// 空 key 闸门只属 HTTP 档案:CLI 档案的凭证由本机 CLI 账户持有,存储内
 	// api_key 恒空 —— 空 key 对 CLI 不是「未配置」信号。
-	if p.Kind == "cli" {
-		// Failed and unbound credentials never route. An unverified source is
-		// an operator-visible warning state, not implicit permission to spend.
-		if p.CredentialVerificationState == "failed" || p.CredentialVerificationState == "unbound" ||
-			(p.CredentialVerificationState != "ready" && !p.AllowUnverifiedDispatch) {
-			return cfg, false
-		}
-	} else if cfg.APIKey == "" {
+	if !profileDispatchEligible(p) || (p.Kind != "cli" && cfg.APIKey == "") {
 		return cfg, false
 	}
 	s.cfgMu.Lock()
 	s.llmProf = p.Name
 	s.cfgMu.Unlock()
 	return cfg, true
+}
+
+// profileDispatchEligible is the verification gate for persisted CLI profiles.
+// Failed and unbound credentials never route; an unverified source requires an
+// explicit operator acknowledgement.
+func profileDispatchEligible(p *db.LLMProfile) bool {
+	return p != nil && (p.Kind != "cli" || (p.CredentialVerificationState != "failed" &&
+		p.CredentialVerificationState != "unbound" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch)))
 }
 
 // VerifyProfile executes the explicit "Verify account" action for a CLI profile:
@@ -852,15 +892,15 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 }
 
 // loadProfileConfig builds an agent.Config from a specific profile id (with its key).
-// ok=false when the profile is missing, or is HTTP and has no key — callers fall
-// back to the global active profile.
+// ok=false when the profile is missing, is an ineligible CLI profile, or is HTTP
+// and has no key — callers fall back to the global active profile.
 func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	p, err := s.m.pg.ProfileByID(id)
 	if err != nil || p == nil {
 		return agent.Config{}, false
 	}
 	cfg := s.profileConfig(p)
-	if p.Kind != "cli" && cfg.APIKey == "" {
+	if !profileDispatchEligible(p) || (p.Kind != "cli" && cfg.APIKey == "") {
 		return cfg, false
 	}
 	return cfg, true
@@ -887,13 +927,19 @@ func (s *Server) effectiveProfileForAgent(agentKey string, pinID *int64) *int64 
 // picked a valid profile still got rejected with "LLM 未配置" when no global
 // config was active.
 func (s *Server) resolveChatAgent(c *db.Conversation) *agent.ChatAgent {
-	ca := s.chatAgentRef()
-	if eff := s.effectiveProfileForAgent(c.AgentKey, c.LLMProfileID); eff != nil {
-		if pa := s.chatAgentForProfile(*eff); pa != nil {
-			ca = pa
+	if c != nil && s.m != nil && s.m.pg != nil && c.AgentKey != "" {
+		if a, _ := s.m.pg.GetAgentByKey(c.AgentKey); a != nil && a.LLMProfileID != nil {
+			if ca := s.chatAgentForProfile(*a.LLMProfileID); ca != nil {
+				return ca
+			}
 		}
 	}
-	return ca
+	if c != nil && c.LLMProfileID != nil {
+		if ca := s.chatAgentForProfile(*c.LLMProfileID); ca != nil {
+			return ca
+		}
+	}
+	return s.chatAgentRef()
 }
 
 // chatUnavailableReason explains why no ChatAgent could be resolved, so the user
@@ -1106,6 +1152,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/tasks/{id}/constraints/{cid}", s.editConstraint)    // 约束管理:修改约束
 	mux.HandleFunc("DELETE /api/tasks/{id}/constraints/{cid}", s.deleteConstraint) // 约束管理:删除约束
 	mux.HandleFunc("POST /api/tasks/{id}/control", s.control)
+	mux.HandleFunc("POST /api/system/campaign/emergency-stop", s.campaignEmergencyStop)
 	mux.HandleFunc("PUT /api/tasks/{id}/llm", s.updateTaskLLMProfiles)
 	mux.HandleFunc("GET /api/tasks/{id}/llm/resolution", s.taskLLMResolutionHandler)
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/control", s.controlIntent)
@@ -1125,6 +1172,7 @@ func (s *Server) Handler() http.Handler {
 	// turn; deep=1 opts into readiness probing.
 	mux.HandleFunc("GET /api/system/campaign/telemetry", s.campaignTelemetryEndpoint)
 	mux.HandleFunc("GET /api/system/cli/discover", s.pgCliDiscover)
+	mux.HandleFunc("POST /api/system/cli/discover/probe", s.pgCliDiscoverProbe)
 	// Gated credential discovery (masked report) and the one-shot vault redeem
 	// that turns a discovered value into a normal LLM profile.
 	mux.HandleFunc("GET /api/system/creds/discover", s.pgCredsDiscover)
@@ -1340,13 +1388,20 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
 		defer cancel()
 		if err := s.healthDB.PingContext(ctx); err != nil {
+			s.observeOperationalAlert(r.Context(), "health", "database", "database health probe failed", true)
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 				"ok": false, "service": "forge", "version": BuildVersion, "db": "unreachable",
 			})
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "service": "forge", "version": BuildVersion})
+	s.observeOperationalAlert(r.Context(), "health", "database", "database health probe succeeded", false)
+	logs := logSink.persistenceStats()
+	if logs["lost"] > 0 {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "service": "forge", "version": BuildVersion, "logs": logs})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "service": "forge", "version": BuildVersion, "logs": logs})
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
@@ -1860,10 +1915,23 @@ type createTaskReq struct {
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 }
 
+const maxCreateTaskRequestBytes = 1 << 20
+
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxCreateTaskRequestBytes)
 	var req createTaskReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, "bad json: "+err.Error())
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, errCreateTaskRequestTooLarge)
+		} else {
+			writeErr(w, 400, "bad json: "+err.Error())
+		}
+		return
+	}
+	req.Goal = strings.TrimSpace(req.Goal)
+	if req.Goal == "" {
+		writeErr(w, http.StatusBadRequest, errCreateTaskGoalEmpty)
 		return
 	}
 	if strings.TrimSpace(req.Description) == "" {
@@ -2279,8 +2347,14 @@ func (s *Server) taskScopeAdd(w http.ResponseWriter, r *http.Request) {
 		Value  string `json:"value"`
 		Reason string `json:"reason"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, 400, "invalid JSON")
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, errTaskAssetRequestTooLarge)
+		} else {
+			writeErr(w, 400, "invalid JSON")
+		}
 		return
 	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
@@ -3706,6 +3780,10 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) settingsPayload() map[string]any {
 	on, backend, braveKey, tavilyKey, proxy := s.m.WebSearch()
 	pyStored, _, _ := s.m.pg.GetSetting(settingPythonInterp)
+	credentialDiscovery, browserCredentialConsent, credentialSettingsErr := config.CredentialSettings()
+	if credentialSettingsErr != nil {
+		credentialDiscovery, browserCredentialConsent = false, false
+	}
 	_, awsCredsSet, _ := s.awsCreds()
 	_, azureCredsSet, _ := s.azureCreds()
 	_, gcpCredsSet, _ := s.gcpCreds()
@@ -3754,7 +3832,9 @@ func (s *Server) settingsPayload() map[string]any {
 		"notify_public_base_url":     notifyPublicBaseURL(s.m.pg),
 		"notify_digest_interval_min": notifyDigestIntervalMin(s.m.pg),
 		// LLM 调用预算: -1/absent = unlimited, 0 = no LLM, N > 0 = max N calls.
-		"llm_budget_per_task": s.llmBudget(),
+		"llm_budget_per_task":           s.llmBudget(),
+		"credentials_discovery_enabled": credentialDiscovery,
+		"credentials_browser_consent":   browserCredentialConsent,
 	}
 }
 
@@ -3856,9 +3936,19 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		OutputLanguage *string `json:"output_language"`
 		// LLM 调用预算: -1 = unlimited, 0 = no LLM, N > 0 = max N calls.
 		LLMBudget *int `json:"llm_budget_per_task"`
+		// Credential discovery gates. Runtime values override config.json and are
+		// consulted on every discovery attempt, so they take effect immediately.
+		CredentialsDiscoveryEnabled *bool `json:"credentials_discovery_enabled"`
+		CredentialsBrowserConsent   *bool `json:"credentials_browser_consent"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxSettingsRequestBytes)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, err.Error())
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, errSettingsRequestTooLarge)
+		} else {
+			writeErr(w, 400, err.Error())
+		}
 		return
 	}
 	if req.ConstraintsInjectPlanner != nil {
@@ -3887,6 +3977,18 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.CredentialsDiscoveryEnabled != nil {
+		if err := s.m.pg.SetBool(settingCredentialsDiscoveryEnabled, *req.CredentialsDiscoveryEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.CredentialsBrowserConsent != nil {
+		if err := s.m.pg.SetBool(settingCredentialsBrowserConsent, *req.CredentialsBrowserConsent); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
 	if req.OutputLanguage != nil {
 		// English is the only supported output language; any other value is a
 		// client error. Keep accepting "en" so the setting contract is intact.
@@ -3903,6 +4005,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	// 推送全局项:投递引擎每轮重新读取,所以即时生效、无需重启。
 	if req.NotifyEnabled != nil {
+		if !*req.NotifyEnabled {
+			if err := s.m.pg.DiscardPendingNotificationWork(r.Context()); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			}
+		}
 		if err := s.m.pg.SetBool(settingNotifyEnabled, *req.NotifyEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
@@ -4040,7 +4148,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 				writeErr(w, 500, err.Error())
 				return
 			}
-		} else if err := s.killCampaign("settings toggle"); err != nil {
+		} else if err := s.stopCampaignAdmissions("settings toggle"); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
@@ -4475,9 +4583,9 @@ func (s *Server) gc(w http.ResponseWriter, r *http.Request) {
 // --- utils ---
 
 // corsOriginsEnv lists the browser origins allowed to call /api cross-origin
-// (comma-separated, e.g. "https://ui.example.com"; "*" restores the old
-// allow-everything behaviour). The embedded UI is same-origin and needs none of
-// this; the default only covers `next dev` from dev.sh.
+// (comma-separated, e.g. "https://ui.example.com"). The embedded UI is
+// same-origin and needs none of this; the default only covers `next dev` from
+// dev.sh.
 const corsOriginsEnv = "FORGE_CORS_ORIGINS"
 
 var defaultCORSOrigins = []string{"http://localhost:5173", "http://127.0.0.1:5173"}
@@ -4490,7 +4598,7 @@ func corsAllowedOrigins() map[string]bool {
 	}
 	out := map[string]bool{}
 	for _, o := range list {
-		if o = strings.ToLower(strings.TrimSpace(o)); o != "" {
+		if o = strings.ToLower(strings.TrimSpace(o)); o != "" && o != "*" {
 			out[o] = true
 		}
 	}
@@ -4509,11 +4617,9 @@ func corsWith(allowed map[string]bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if origin := r.Header.Get("Origin"); origin != "" {
 			w.Header().Add("Vary", "Origin")
-			if allowed["*"] || allowed[strings.ToLower(origin)] {
+			if allowed[strings.ToLower(origin)] {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
-				if !allowed["*"] {
-					w.Header().Set("Access-Control-Allow-Credentials", "true")
-				}
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			}

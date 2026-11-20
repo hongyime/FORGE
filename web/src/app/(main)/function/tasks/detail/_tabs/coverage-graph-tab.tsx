@@ -110,6 +110,7 @@ function computeVisible(
   const parentOf = new Map<string, string>();
   const childrenOf = new Map<string, string[]>();
   for (const e of edges) {
+    if (e.relation) continue;
     if (!byKey.has(e.src) || !byKey.has(e.dst)) continue;
     if (!parentOf.has(e.src)) parentOf.set(e.src, e.dst);
     const arr = childrenOf.get(e.dst);
@@ -360,6 +361,9 @@ function AssetSheet({
                 <section>
                   <h4 className="mb-1 font-medium text-muted-foreground text-xs">{t("sheet.attributes")}</h4>
                   <DetailRow label={t("sheet.attrType")}>{kindLabel}</DetailRow>
+                  <DetailRow label={t("sheet.attrMembership")}>
+                    {t(`sheet.membership.${node.membership ?? "context"}`)}
+                  </DetailRow>
                   <DetailRow label={t("sheet.attrTestState")}>{testStateLabel()}</DetailRow>
                   <DetailRow label={t("sheet.attrDomain")}>{node.domain}</DetailRow>
                   <DetailRow label={t("sheet.attrRootDomain")}>{node.root_domain}</DetailRow>
@@ -467,6 +471,9 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const [data, setData] = React.useState<{
     nodes: CoverageGraphNode[];
     edges: CoverageGraphEdge[];
+    truncated: boolean;
+    nodeCount: number;
+    edgeCount: number;
   } | null>(null);
   const [expanded, setExpanded] = React.useState<Map<string, number>>(new Map());
   const [selectedAsset, setSelectedAsset] = React.useState<CoverageGraphNode | null>(null);
@@ -484,7 +491,10 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   const graphRef = React.useRef<G6Graph | null>(null);
   // click 处理需要最新的 key→RenderNode 映射（G6 事件回调闭包外读 ref）。
   const renderMapRef = React.useRef<Map<string, RenderNode>>(new Map());
-  const gDataRef = React.useRef<{ nodes: G6NodeDatum[]; edges: { source: string; target: string }[] }>({
+  const gDataRef = React.useRef<{
+    nodes: G6NodeDatum[];
+    edges: { id: string; source: string; target: string; relation: string }[];
+  }>({
     nodes: [],
     edges: [],
   });
@@ -497,7 +507,13 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         // 资产覆盖度功能关闭(B1)：仍出图(范围内资产/company 关联依旧可见)，但抹平
         // tested 状态——不显示测试进度、不做已测高亮。
         const nodes = coverageEnabled ? (g.nodes ?? []) : (g.nodes ?? []).map((n) => ({ ...n, tested: false }));
-        setData({ nodes, edges: g.edges ?? [] });
+        setData({
+          nodes,
+          edges: g.edges ?? [],
+          truncated: g.truncated ?? false,
+          nodeCount: g.node_count ?? nodes.length,
+          edgeCount: g.edge_count ?? (g.edges ?? []).length,
+        });
       })
       .catch(() => {
         /* 保留上一次数据 */
@@ -530,7 +546,12 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   // 维护 gDataRef + renderMapRef（供事件与图数据应用读取）。
   gDataRef.current = {
     nodes: toG6Nodes(renderNodes, kindLabel, moreLabel),
-    edges: renderEdges.map((e) => ({ source: e.src, target: e.dst })),
+    edges: renderEdges.map((e) => ({
+      id: `${e.src}:${e.relation || "contains"}:${e.dst}`,
+      source: e.src,
+      target: e.dst,
+      relation: e.relation ?? "",
+    })),
   };
   const rmap = new Map<string, RenderNode>();
   for (const rn of renderNodes) rmap.set(rn.key, rn);
@@ -581,7 +602,18 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           },
         },
         edge: {
-          style: { stroke: COVERAGE_CANVAS.edgeStroke, lineWidth: 1, endArrow: false },
+          style: {
+            stroke: COVERAGE_CANVAS.edgeStroke,
+            lineWidth: 1,
+            lineDash: (e: unknown) => (String((e as { relation?: string }).relation || "") ? [4, 3] : [0]),
+            labelText: (e: unknown) => String((e as { relation?: string }).relation || ""),
+            labelFontSize: 9,
+            labelFill: COVERAGE_CANVAS.nodeLabel,
+            labelBackground: true,
+            labelBackgroundFill: COVERAGE_CANVAS.nodeLabelBackground,
+            labelPadding: [0, 2],
+            endArrow: false,
+          },
         },
         layout: {
           type: "d3-force",
@@ -707,6 +739,11 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             {t("graph.legendOutOfScope")}
           </span>
         </div>
+        {data?.truncated && (
+          <p className="border-amber-500/40 border-t pt-2 text-amber-700 dark:text-amber-300">
+            {t("graph.incomplete", { nodes: data.nodeCount, edges: data.edgeCount })}
+          </p>
+        )}
         <p className="border-border/60 border-t pt-2 text-muted-foreground/80 leading-relaxed">{t("graph.hint")}</p>
       </div>
 

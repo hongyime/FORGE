@@ -40,7 +40,7 @@ CREATE TRIGGER trg_companies_upd BEFORE UPDATE ON companies
 CREATE TABLE IF NOT EXISTS assets (
     id              BIGSERIAL PRIMARY KEY,
     type            TEXT NOT NULL CHECK (type IN (
-                        'root_domain','ip','subdomain','app','service','endpoint',
+                        'root_domain','ip','subdomain','app','service','endpoint','credential',
                         'tenant','repo','runner','mobile_app','vendor_org'
                     )),
     company_id      BIGINT REFERENCES companies(id) ON DELETE SET NULL,
@@ -111,7 +111,7 @@ ALTER TABLE assets ADD CONSTRAINT assets_company_source_check
     CHECK (company_source IN ('explicit','scope'));
 ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_type_check;
 ALTER TABLE assets ADD CONSTRAINT assets_type_check CHECK (type IN (
-    'root_domain','ip','subdomain','app','service','endpoint',
+    'root_domain','ip','subdomain','app','service','endpoint','credential',
     'tenant','repo','runner','mobile_app','vendor_org'
 ));
 -- Tripwire autonomy state. normal=eligible for autonomous action;
@@ -811,13 +811,14 @@ JOIN tasks task ON task.id=requested.task_id AND task.deleted_at IS NULL
 ON CONFLICT (task_id, asset_id) DO NOTHING;
 
 -- Ordered task-level LLM failover chain. A quota-exhausted entry is skipped
--- until the user saves/resets the chain, which clears all failure state.
+-- until the user saves/resets the chain; a transient failure is skipped only
+-- for its cooldown.
 CREATE TABLE IF NOT EXISTS task_llm_profiles (
     task_id          BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     profile_id       BIGINT NOT NULL REFERENCES llm_profiles(id) ON DELETE CASCADE,
     position         INTEGER NOT NULL CHECK (position >= 0),
     status           TEXT NOT NULL DEFAULT 'ready'
-                       CHECK (status IN ('ready','quota_exhausted')),
+                       CHECK (status IN ('ready','quota_exhausted','transient_failed')),
     last_error       TEXT,
     exhausted_at     TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -825,6 +826,9 @@ CREATE TABLE IF NOT EXISTS task_llm_profiles (
     PRIMARY KEY (task_id, profile_id),
     UNIQUE (task_id, position)
 );
+ALTER TABLE task_llm_profiles DROP CONSTRAINT IF EXISTS task_llm_profiles_status_check;
+ALTER TABLE task_llm_profiles ADD CONSTRAINT task_llm_profiles_status_check
+    CHECK (status IN ('ready','quota_exhausted','transient_failed'));
 CREATE INDEX IF NOT EXISTS idx_task_llm_profiles_order ON task_llm_profiles(task_id, position);
 CREATE INDEX IF NOT EXISTS idx_task_llm_profiles_profile ON task_llm_profiles(profile_id, task_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_llm_profile ON tasks(llm_profile_id) WHERE llm_profile_id IS NOT NULL;
@@ -1402,6 +1406,19 @@ CREATE TABLE IF NOT EXISTS server_logs (
 );
 CREATE INDEX IF NOT EXISTS idx_server_logs_id ON server_logs(id DESC);
 
+-- Guard records survive process restarts and retain a task tombstone after task
+-- deletion. task_id intentionally has no FK for that reason.
+CREATE TABLE IF NOT EXISTS guard_audit_records (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    tool       TEXT NOT NULL,
+    action     TEXT NOT NULL,
+    reason     TEXT NOT NULL DEFAULT '',
+    command    TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_guard_audit_task_id ON guard_audit_records(task_id, id);
+
 -- Independent /btw history and the latest provider-ready main checkpoint.
 CREATE TABLE IF NOT EXISTS side_question_sessions (
     session_key TEXT PRIMARY KEY,
@@ -1546,6 +1563,7 @@ CREATE TABLE IF NOT EXISTS notification_channels (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE notification_channels ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 DROP TRIGGER IF EXISTS trg_notification_channels_upd ON notification_channels;
 CREATE TRIGGER trg_notification_channels_upd BEFORE UPDATE ON notification_channels
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

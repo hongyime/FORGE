@@ -245,7 +245,7 @@ func (s *Server) typedVulnTargetsFile(t *Task, port int, target string) (string,
 		return "", fmt.Errorf("typed vuln: no data directory for the targets file")
 	}
 	dir := filepath.Join(s.m.dir, "recipes", t.ID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, workspaceDirMode); err != nil {
 		return "", fmt.Errorf("typed vuln: targets dir: %w", err)
 	}
 	path := filepath.Join(dir, fmt.Sprintf("vuln-targets-%d.txt", port))

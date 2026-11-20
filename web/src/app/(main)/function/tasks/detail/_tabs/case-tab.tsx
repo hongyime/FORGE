@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { http } from "@/lib/api";
+import { http, sseUrl } from "@/lib/api";
 
 type CaseEvent = {
   id: number;
@@ -28,10 +28,17 @@ type CaseWorkspace = {
   notes: string;
   notes_updated_at?: string;
   timeline: CaseEvent[];
+  has_more: boolean;
   pivots: CasePivot[];
   iocs: { domains: string[]; ips: string[]; hashes: string[] };
   evidence: { files: CaseEvidenceFile[]; total_bytes: number; activity_count: number };
 };
+
+function mergeTimeline(current: CaseEvent[], incoming: CaseEvent[]): CaseEvent[] {
+  const byID = new Map(current.map((item) => [item.id, item]));
+  for (const item of incoming) byID.set(item.id, item);
+  return [...byID.values()].sort((a, b) => b.id - a.id);
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -48,6 +55,10 @@ function nodeHref(taskId: string, nodeId: string): string {
 
 function evidenceFileHref(taskId: string, path: string): string {
   return `/api/tasks/${encodeURIComponent(taskId)}/evidence/file?path=${encodeURIComponent(path)}`;
+}
+
+function evidenceExportHref(taskId: string): string {
+  return `/api/tasks/${encodeURIComponent(taskId)}/evidence/export`;
 }
 
 function EvidenceCell({ taskId, evidence }: { taskId: string; evidence?: IOCEvidenceRef }) {
@@ -93,25 +104,47 @@ export function CaseTab({ taskId }: { taskId: string }) {
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
+  const caseReady = data !== null;
+  const latestTimelineID = data?.timeline[0]?.id ?? 0;
 
-  const load = React.useCallback(async () => {
-    try {
-      const [d, g] = await Promise.all([
-        http<CaseWorkspace>(`/tasks/${encodeURIComponent(taskId)}/case`),
-        http<IOCGraph>(`/tasks/${encodeURIComponent(taskId)}/ioc-graph`),
-      ]);
-      setData(d);
-      setGraph(g);
-      setNotes(d.notes ?? "");
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "failed to load case");
-    }
-  }, [taskId]);
+  const load = React.useCallback(
+    async (before?: number, updateNotes = false) => {
+      try {
+        const casePath = `/tasks/${encodeURIComponent(taskId)}/case${before ? `?before=${before}` : ""}`;
+        const [d, g] = await Promise.all([
+          http<CaseWorkspace>(casePath),
+          http<IOCGraph>(`/tasks/${encodeURIComponent(taskId)}/ioc-graph`),
+        ]);
+        setData((current) => {
+          if (!current || current.task_id !== d.task_id) return d;
+          const timeline = mergeTimeline(current.timeline, d.timeline);
+          return before ? { ...d, timeline } : { ...d, timeline, has_more: current.has_more };
+        });
+        setGraph(g);
+        if (updateNotes) setNotes(d.notes ?? "");
+        setError("");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "failed to load case");
+      }
+    },
+    [taskId],
+  );
 
   React.useEffect(() => {
-    void load();
+    void load(undefined, true);
   }, [load]);
+
+  React.useEffect(() => {
+    if (!caseReady || typeof EventSource === "undefined") return;
+    const source = new EventSource(
+      sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${latestTimelineID}`),
+      {
+        withCredentials: true,
+      },
+    );
+    source.onmessage = () => void load();
+    return () => source.close();
+  }, [caseReady, latestTimelineID, load, taskId]);
 
   const save = async () => {
     setSaving(true);
@@ -219,6 +252,11 @@ export function CaseTab({ taskId }: { taskId: string }) {
       </Section>
 
       <Section title="Evidence log">
+        <div className="mb-3 flex justify-end">
+          <Button asChild size="sm" variant="outline">
+            <a href={evidenceExportHref(taskId)}>Download evidence ZIP</a>
+          </Button>
+        </div>
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-muted-foreground">
@@ -331,7 +369,7 @@ export function CaseTab({ taskId }: { taskId: string }) {
               </tr>
             </thead>
             <tbody>
-              {data.timeline.slice(0, 200).map((e) => (
+              {data.timeline.map((e) => (
                 <tr key={e.id} id={`activity-${e.id}`} className="scroll-mt-24 border-border/40 border-t">
                   <td className="py-1 font-mono">{e.time}</td>
                   <td>{e.worker}</td>
@@ -349,6 +387,11 @@ export function CaseTab({ taskId }: { taskId: string }) {
             </tbody>
           </table>
         </div>
+        {data.has_more && data.timeline.length > 0 && (
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => void load(data.timeline.at(-1)?.id)}>
+            Load older activity
+          </Button>
+        )}
       </Section>
     </div>
   );

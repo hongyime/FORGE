@@ -331,6 +331,29 @@ func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
 	}
 }
 
+func TestProcessFeedOnceKeepsTargetsQueuedWhenVPNDown(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "nordvpn"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FORGE_SKIP_VPN_CHECK", "")
+	s, m := newCreationTestServer(t)
+	target := fmt.Sprintf("vpn-queued-%d.example.com", time.Now().UnixNano())
+	path := newTestFeed(t, target+"\n")
+
+	if n := s.processFeedOnce(path); n != 0 {
+		t.Fatalf("processed = %d, want 0 while VPN is unavailable", n)
+	}
+	if lines := readFeedLines(t, path); len(lines) != 2 || lines[0] != target || lines[1] != "" {
+		t.Fatalf("feed = %#v, want queued target preserved", lines)
+	}
+	var count int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal=$1`, target).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("created tasks = %d err=%v, want 0", count, err)
+	}
+}
+
 func TestProcessFeedOnceGatesJunkBeforeIntake(t *testing.T) {
 	s, m := newCreationTestServer(t)
 	path := newTestFeed(t, "bbbb.xsxxx.com\n203.0.113.9\n")

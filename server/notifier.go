@@ -100,8 +100,9 @@ type Notifier struct {
 
 	// mu 保护 buckets。渠道数量少、竞争低，一把互斥锁足够，
 	// 不值得为它引入更细粒度的结构。
-	mu      sync.Mutex
-	buckets map[int64]*notifyBucket
+	mu            sync.Mutex
+	buckets       map[int64]*notifyBucket
+	lastRetention time.Time
 }
 
 // notifyBucket 是单渠道的令牌桶。
@@ -140,18 +141,23 @@ func (n *Notifier) Run(ctx context.Context) {
 // 任何一步失败都只记日志、不中断循环——通知系统的故障绝不能升级成进程级问题。
 // 每个 tick 都是独立的，下一轮会自然重试。
 func (n *Notifier) step(ctx context.Context) {
+	n.purgeRetention(ctx)
 	if !n.enabled() {
 		return
 	}
 	if _, _, err := n.pg.FanOutPendingEvents(ctx, notifyFanOutPerTick); err != nil {
+		n.s.observeOperationalAlert(ctx, "notifier", "fanout", "notification event fan-out failed", true)
 		log.Printf("[notify] failed to dispatch event: %v", err)
 		return
 	}
 	channels, err := n.pg.ListNotificationChannels(ctx)
 	if err != nil {
+		n.s.observeOperationalAlert(ctx, "notifier", "channels", "notification channel lookup failed", true)
 		log.Printf("[notify] failed to read channel: %v", err)
 		return
 	}
+	n.s.observeOperationalAlert(ctx, "notifier", "fanout", "notification event fan-out resumed", false)
+	n.s.observeOperationalAlert(ctx, "notifier", "channels", "notification channel lookup resumed", false)
 	baseURL := n.publicBaseURL()
 	for _, ch := range channels {
 		if !ch.IsEnabled() {
@@ -177,6 +183,24 @@ func (n *Notifier) step(ctx context.Context) {
 			continue
 		}
 		n.stepRealtime(ctx, ch, allow, baseURL)
+	}
+}
+
+func (n *Notifier) purgeRetention(ctx context.Context) {
+	n.mu.Lock()
+	if !n.lastRetention.IsZero() && time.Since(n.lastRetention) < time.Hour {
+		n.mu.Unlock()
+		return
+	}
+	n.lastRetention = time.Now()
+	n.mu.Unlock()
+	stats, err := n.pg.PurgeRetainedRecords(ctx, time.Now().Add(-db.RetentionDays*24*time.Hour), 1000)
+	if err != nil {
+		log.Printf("[retention] purge failed: %v", err)
+		return
+	}
+	if stats.ServerLogs+stats.GuardAudit+stats.NotificationDeliveries+stats.NotificationEvents+stats.ChannelTombstones > 0 {
+		log.Printf("[retention] purged logs=%d guard_audit=%d deliveries=%d events=%d channel_tombstones=%d", stats.ServerLogs, stats.GuardAudit, stats.NotificationDeliveries, stats.NotificationEvents, stats.ChannelTombstones)
 	}
 }
 
@@ -461,7 +485,7 @@ func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL st
 		FromStatus: snap.FromStatus,
 		ToStatus:   snap.ToStatus,
 	}
-	if baseURL != "" {
+	if baseURL != "" && snap.FindingID > 0 {
 		// 详情页路由见 web/src/app/(main)/function/findings/detail/page.tsx，
 		// 它从 query 参数 id 读取漏洞 id。
 		item.DetailURL = fmt.Sprintf("%s/function/findings/detail?id=%d", baseURL, snap.FindingID)

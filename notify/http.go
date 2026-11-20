@@ -85,14 +85,15 @@ func blockInternalDial(_, address string, _ syscall.RawConn) error {
 }
 
 // notifyTransport adds only a dial guard on top of the default Transport.
-// Clone preserves all default tuning (connection pool, HTTP/2, timeouts, proxy, etc.)
-// so that adding one check doesn't alter anything else.
+// Clone preserves default tuning, but notifications must never use an HTTP proxy:
+// a proxy connection would otherwise evade the destination dial guard.
 var notifyTransport = func() *http.Transport {
 	t, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return &http.Transport{}
 	}
 	clone := t.Clone()
+	clone.Proxy = nil
 	clone.DialContext = (&net.Dialer{Timeout: 10 * time.Second, Control: blockInternalDial}).DialContext
 	return clone
 }()

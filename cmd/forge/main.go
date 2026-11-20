@@ -73,6 +73,10 @@ func run() int {
 			break
 		}
 	}
+	if err := server.ValidatePlaintextHTTPBind(*addr); err != nil {
+		log.Print(err)
+		return 1
+	}
 
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.

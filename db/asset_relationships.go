@@ -132,6 +132,11 @@ RETURNING id, from_asset_id, to_asset_id, edge_type, evidence_ref, weight, creat
 	return &r, nil
 }
 
+// CreateAssetRelationship writes an asset-graph edge through the asset store.
+func (s *AssetStore) CreateAssetRelationship(r AssetRelationship) (*AssetRelationship, error) {
+	return s.db.CreateAssetRelationship(r)
+}
+
 // GetAssetRelationship fetches an asset relationship by ID.
 func (d *DB) GetAssetRelationship(id int64) (*AssetRelationship, error) {
 	if id <= 0 {

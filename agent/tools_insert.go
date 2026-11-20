@@ -77,7 +77,7 @@ func (t *ToolSet) SetAssetStore(as *db.AssetStore, cs *db.CompanyStore) {
 
 // assetInputItem is one element of the insert_assets "assets" array.
 type assetInputItem struct {
-	Type string `json:"type"` // root_domain|ip|subdomain|app|service|endpoint
+	Type string `json:"type"` // root_domain|ip|subdomain|app|service|endpoint|credential
 
 	// ---- root_domain / subdomain ----
 	Domain      string   `json:"domain"`
@@ -116,6 +116,9 @@ type assetInputItem struct {
 	// ---- endpoint ----
 	Method string           `json:"method"`
 	Params []map[string]any `json:"params"`
+
+	// ---- credential ----
+	Credential string `json:"credential"`
 }
 
 // insertAssets is the unified insert_assets agent tool.
@@ -134,7 +137,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 				"items": obj(map[string]any{
 					"type": map[string]any{
 						"type":        "string",
-						"enum":        []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint"},
+						"enum":        []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint", "credential"},
 						"description": "资产类型",
 					},
 					// root_domain / subdomain
@@ -197,6 +200,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						"description": "请求参数列表，每条含 location(query/body/header/path)/name/value/type（可选，追加不覆盖）",
 						"items":       map[string]any{"type": "object"},
 					},
+					"credential": str("Credential value (credential type required; stored as plaintext by policy)"),
 				}, "type"),
 			},
 		}, "assets"),
@@ -328,6 +332,12 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						TaskID: taskID,
 					})
 
+				case "credential":
+					id, err = t.as.UpsertCredential(db.UpsertCredentialReq{
+						Credential: item.Credential,
+						TaskID:     taskID,
+					})
+
 				default:
 					errs = append(errs, errEntry{Index: i, Error: "unknown type: " + typ})
 					continue
@@ -371,6 +381,35 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 				"results": results,
 				"errors":  errs,
 			})
+		},
+	)
+}
+
+// recordAssetRelationship records a directed edge between existing asset IDs.
+func (t *ToolSet) recordAssetRelationship() actool.CoreTool {
+	return writeTool(
+		"record_asset_relationship",
+		"Record a directed relationship between two existing assets. Use asset IDs returned by insert_assets or list_assets. Valid edge types: subdomain_of, hosts, hosted_on, routes_to, accesses, pivots_to, depends_on, same_segment, owned_by_company, company_asset, exposes, connects_to.",
+		obj(map[string]any{
+			"from_asset_id": intp("Source asset ID"),
+			"to_asset_id":   intp("Destination asset ID"),
+			"edge_type":     str("Relationship type"),
+			"evidence_ref":  str("Optional evidence reference"),
+			"weight":        map[string]any{"type": "number", "description": "Optional positive confidence weight (defaults to 1)"},
+		}, "from_asset_id", "to_asset_id", "edge_type"),
+		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+			if t.as == nil {
+				return actool.Errorf("record_asset_relationship is unavailable: asset store is not initialized"), nil
+			}
+			var input db.AssetRelationship
+			if err := json.Unmarshal(in, &input); err != nil {
+				return actool.Errorf("invalid input: " + err.Error()), nil
+			}
+			rel, err := t.as.CreateAssetRelationship(input)
+			if err != nil {
+				return actool.Errorf(err.Error()), nil
+			}
+			return jsonResult(rel)
 		},
 	)
 }
@@ -683,7 +722,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.addFinding(), t.recordFact(),
 		// asset management (handlers guard nil store internally)。
 		// add_company_scope 不给 worker：定义企业资产范围属规划/主控/Auto 的职责，worker 只执行探索。
-		t.insertAssets(), t.listAssets(),
+		t.insertAssets(), t.recordAssetRelationship(), t.listAssets(),
 		// 跨 work 回看：worker 也可复用其他 work 的观察，避免重复劳动。
 		// search_all_worker_traces：不必先知道 intent_id，按关键字全局捞命中步骤；
 		// get_worker_trace：锁定某条 work 后列步骤/就地搜/取完整内容。
@@ -708,7 +747,7 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		// set_constraints：人可在运行时给本任务补/改操作约束（allow/deny），约束 planner/worker 的探索边界。
 		t.setConstraints(),
 		// asset management (handlers guard nil store internally)
-		t.insertAssets(), t.addCompanyScope(), t.listAssets(),
+		t.insertAssets(), t.recordAssetRelationship(), t.addCompanyScope(), t.listAssets(),
 		t.addFinding(), t.recordFact(),
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。

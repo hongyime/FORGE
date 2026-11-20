@@ -141,3 +141,13 @@ func TestMatchStatusChangeRequiresOptIn(t *testing.T) {
 		t.Fatal("创建事件不应依赖 on_status_change")
 	}
 }
+
+func TestMatchOperationalAlertRequiresSeparateOptIn(t *testing.T) {
+	alert := Snapshot{Kind: EventOperationalAlert, Severity: "high"}
+	if Match(Filter{}, alert) {
+		t.Fatal("operational alert matched without opt-in")
+	}
+	if !Match(Filter{OnOperationalAlerts: true}, alert) {
+		t.Fatal("operational alert did not match its dedicated filter")
+	}
+}
