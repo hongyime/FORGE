@@ -315,6 +315,22 @@ func (s *Server) processFeedOnce(path string) int {
 	if s.m != nil {
 		workers = s.m.Workers()
 	}
+	activeGoals := map[string]bool{}
+	if s.m != nil && s.m.pg != nil {
+		if rows, err := s.m.pg.Query(`SELECT goal FROM tasks WHERE deleted_at IS NULL`); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var g string
+				if err := rows.Scan(&g); err == nil {
+					if norm, _, err := normalizeIntakeTarget(g); err == nil {
+						activeGoals[norm] = true
+					}
+				}
+			}
+			rows.Close()
+		}
+	}
+	batchCreated := map[string]bool{}
 	for idx, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
@@ -340,6 +356,10 @@ func (s *Server) processFeedOnce(path string) int {
 			s.recordFeedRejection(0, path, trimmed, "domain", "invalid_target")
 			continue
 		}
+		if activeGoals[target] || batchCreated[target] {
+			consumed[idx] = true
+			continue
+		}
 		root := db.DomainKey(target)
 		if root == "" {
 			root = target
@@ -356,6 +376,7 @@ func (s *Server) processFeedOnce(path string) int {
 			}
 			continue
 		}
+		batchCreated[target] = true
 		candidates = append(candidates, feedCandidate{line: idx, target: target})
 	}
 	resolvedTargets := make([]string, len(candidates))
@@ -644,6 +665,27 @@ func (s *Server) enqueueDiscoveredTargets(targets []string, kind string) {
 	log.Printf("[feed] enqueued %d discovered target(s) (kind=%s cap=%d)", n, kind, limit)
 }
 
+func isNeverStartApex(root string) bool {
+	root = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(root), "."))
+	if root == "" {
+		return false
+	}
+	for _, apex := range megaDomainNeverStart() {
+		if root == apex || strings.HasSuffix(root, "."+apex) {
+			return true
+		}
+	}
+	if env := os.Getenv("FORGE_CAMPAIGN_NEVER_START_APEXES"); env != "" {
+		for _, item := range strings.Split(env, ",") {
+			item = strings.ToLower(strings.TrimSpace(item))
+			if item != "" && (root == item || strings.HasSuffix(root, "."+item)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func enqueueFeedTargets(path string, targets []string, kind string, max int, claim targetClaimFunc) (int, error) {
 	if len(targets) == 0 || max <= 0 {
 		return 0, nil
@@ -664,6 +706,9 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 		trimmed := strings.TrimSpace(line)
 		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
 			existing[strings.ToLower(trimmed)] = true
+			if norm, _, err := normalizeIntakeTarget(trimmed); err == nil {
+				existing[strings.ToLower(norm)] = true
+			}
 		}
 	}
 
@@ -691,6 +736,44 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 			continue
 		}
 		target = canonical
+
+		if isNeverStartApex(target) {
+			log.Printf("[feed] dropped target in never-start apex %q", target)
+			continue
+		}
+
+		apex, isApex := db.RootDomain(target)
+		if !isApex && net.ParseIP(target) == nil && apex != "" && apex != target {
+			if isNeverStartApex(apex) {
+				log.Printf("[feed] dropped target %q: apex %q is never-start", target, apex)
+				continue
+			}
+			apexKey := strings.ToLower(apex)
+			if !seen[apexKey] && !existing[apexKey] {
+				if ok, _ := isPlausibleTarget(apex, "root_domain"); ok && feedTargetResolver(apex) {
+					apexWon := true
+					if claim != nil {
+						won, claimErr := claim(apex, "root_domain")
+						if claimErr != nil {
+							return len(added), fmt.Errorf("claim target lease %q: %w", apex, claimErr)
+						}
+						apexWon = won
+					}
+					if apexWon {
+						added = append(added, apex)
+						seen[apexKey] = true
+						if len(added) >= max {
+							break
+						}
+					}
+				}
+			}
+		}
+
+		key := strings.ToLower(target)
+		if seen[key] || existing[key] {
+			continue
+		}
 		if ok, reason := isPlausibleTarget(target, kind); !ok {
 			log.Printf("[feed] rejected implausible target %q: %s", target, reason)
 			continue
@@ -699,21 +782,23 @@ func enqueueFeedTargets(path string, targets []string, kind string, max int, cla
 			log.Printf("[feed] rejected unresolvable target %q", target)
 			continue
 		}
-		key := strings.ToLower(target)
-		if seen[key] || existing[key] {
-			continue
-		}
-		seen[key] = true
+		targetWon := true
 		if claim != nil {
-			won, claimErr := claim(target, kind)
+			targetKind := kind
+			if net.ParseIP(target) != nil {
+				targetKind = "ip"
+			}
+			won, claimErr := claim(target, targetKind)
 			if claimErr != nil {
 				return len(added), fmt.Errorf("claim target lease %q: %w", target, claimErr)
 			}
-			if !won {
-				continue
-			}
+			targetWon = won
+		}
+		if !targetWon {
+			continue
 		}
 		added = append(added, target)
+		seen[key] = true
 	}
 	if len(added) == 0 {
 		return 0, nil

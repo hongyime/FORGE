@@ -3,13 +3,16 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"forge/agent/recipes"
 	"forge/db"
@@ -485,4 +488,82 @@ func TestTypedDomainReconPortScanEndToEnd(t *testing.T) {
 		t.Fatalf("expected at least 1 finding produced, got 0")
 	}
 	t.Logf("End-to-end proof success: open ports=%v, gateVuln passed=true, findings=%d", ports, len(findings))
+}
+
+func TestTypedReconEnqueueDiscoveredTargets(t *testing.T) {
+	allowFeedTestTargets(t)
+	feedPath := filepath.Join(t.TempDir(), "targets.txt")
+	t.Setenv("FORGE_TARGET_FEED", feedPath)
+
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	feedTargetResolver = func(string) bool { return true }
+
+	dsn, _, err := db.DSN()
+	if err != nil {
+		t.Skipf("no database config (%v) - skipping", err)
+	}
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	defer pg.Close()
+
+	task, err := pg.CreateTaskWithOptions("typed recon test", "recon.example.com", db.TaskCreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = pg.DeleteTask(task.ID)
+	})
+
+	u := time.Now().UnixNano()
+	crtHost := fmt.Sprintf("crtsh-%d.example.com", u)
+	wbHost := fmt.Sprintf("wayback-%d.example.com", u)
+	wbURL := fmt.Sprintf("https://%s/api/v1/users?id=123", wbHost)
+	t.Cleanup(func() {
+		_, _ = pg.Exec(`DELETE FROM target_leases WHERE target = ANY($1)`, []string{crtHost, wbHost, "example.com"})
+	})
+
+	m := &Manager{pg: pg, assets: pg.Assets()}
+	s := &Server{m: m, engine: &Engine{m: m}}
+	serverTask := &Task{ID: fmt.Sprintf("%d", task.ID), Goal: task.Goal}
+
+	// crt.sh step: enqueues crtsh host
+	stepCrtsh := recipes.StepRecord{Tool: connectorToolPrefix + "crtsh"}
+	outCrtsh := typedReconOutcome{values: []string{crtHost}}
+	if err := s.recordTypedReconAssets(serverTask, recipes.Recipe{ID: "test-rec"}, stepCrtsh, outCrtsh); err != nil {
+		t.Fatal(err)
+	}
+
+	// wayback step: enqueues wayback URL host, not the path
+	stepWayback := recipes.StepRecord{Tool: connectorToolPrefix + "wayback"}
+	outWayback := typedReconOutcome{values: []string{wbURL}}
+	if err := s.recordTypedReconAssets(serverTask, recipes.Recipe{ID: "test-rec"}, stepWayback, outWayback); err != nil {
+		t.Fatal(err)
+	}
+
+	// bash step: records task's own goal host, does not enqueue it
+	stepBash := recipes.StepRecord{Tool: "bash"}
+	outBash := typedReconOutcome{dns: map[string][]string{"A": {"192.0.2.1"}}}
+	if err := s.recordTypedReconAssets(serverTask, recipes.Recipe{ID: "test-rec"}, stepBash, outBash); err != nil {
+		t.Fatal(err)
+	}
+
+	feedContent := readFeedFile(t, feedPath)
+	// crt.sh host enqueued
+	if !strings.Contains(feedContent, crtHost) {
+		t.Fatalf("feed missing crtsh host:\n%s", feedContent)
+	}
+	// wayback URL host enqueued, not path
+	if !strings.Contains(feedContent, wbHost) {
+		t.Fatalf("feed missing wayback host:\n%s", feedContent)
+	}
+	if strings.Contains(feedContent, "/api/v1/users") {
+		t.Fatalf("feed should not contain URL path:\n%s", feedContent)
+	}
+	// bash step goal host not enqueued
+	if strings.Contains(feedContent, "recon.example.com") {
+		t.Fatalf("bash goal host should not be enqueued:\n%s", feedContent)
+	}
 }

@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"forge/agent/recipes"
 	"forge/db"
@@ -196,5 +198,92 @@ func TestRediscoveryStopsWhenCampaignDisabled(t *testing.T) {
 	}
 	if targets := feedTargetList(t, feedPath); len(targets) != 0 {
 		t.Fatalf("feed targets = %v, want none", targets)
+	}
+}
+
+func TestRediscoveryAssetOnlyRoots(t *testing.T) {
+	root := uniqueLeaseTarget("rediscover-asset")
+	s, m, feedPath := rediscoveryFixture(t, root)
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, rediscoveryCursorKey(root))
+	})
+	t.Setenv(campaignEnabledEnv, "1")
+	t.Setenv("FORGE_EGRESS_GATE", "off")
+	t.Setenv("FORGE_FEED_MAX_PER_CYCLE", "2")
+
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	feedTargetResolver = func(string) bool { return true }
+
+	u := time.Now().UnixNano()
+	taskedRoot := fmt.Sprintf("tasked-%d.com", u)
+	untasked1 := fmt.Sprintf("untasked1-%d.com", u)
+	untasked2 := fmt.Sprintf("untasked2-%d.com", u)
+	untasked3 := fmt.Sprintf("untasked3-%d.com", u)
+	t.Cleanup(func() {
+		_, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target = ANY($1)`, []string{taskedRoot, untasked1, untasked2, untasked3})
+	})
+
+	// Tasked root has a task
+	s.rediscoveryTasksFn = func() ([]*db.Task, error) {
+		return []*db.Task{
+			{ID: 1, Goal: taskedRoot, Status: "running"},
+		}, nil
+	}
+	// Asset roots: one tasked, three untasked
+	s.rediscoveryAssetRootsFn = func() ([]string, error) {
+		return []string{
+			taskedRoot,
+			untasked1,
+			untasked2,
+			untasked3,
+		}, nil
+	}
+
+	// First tick: bound to cycle cap (2), tasked root skipped
+	if _, err := s.rediscoveryTick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	lines := readFeedLines(t, feedPath)
+	foundTasked := false
+	var untaskedCount int
+	for _, l := range lines {
+		if l == taskedRoot {
+			foundTasked = true
+		}
+		if strings.HasPrefix(l, "untasked") {
+			untaskedCount++
+		}
+	}
+	if foundTasked {
+		t.Fatalf("tasked root was enqueued: %v", lines)
+	}
+	if untaskedCount != 2 {
+		t.Fatalf("expected cycle cap of 2 untasked roots, got %d in %v", untaskedCount, lines)
+	}
+
+	// Second tick: roots already in feed or tasked are not re-enqueued, next candidate admitted up to cap
+	if _, err := s.rediscoveryTick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	linesSecond := readFeedLines(t, feedPath)
+	var untaskedCountSecond int
+	for _, l := range linesSecond {
+		if strings.HasPrefix(l, "untasked") {
+			untaskedCountSecond++
+		}
+	}
+	if untaskedCountSecond != 3 {
+		t.Fatalf("expected 3 total untasked roots after second tick, got %d in %v", untaskedCountSecond, linesSecond)
+	}
+
+	// Third tick: all 3 already in feed, nothing new enqueued
+	if _, err := s.rediscoveryTick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	linesThird := readFeedLines(t, feedPath)
+	if len(linesThird) != len(linesSecond) {
+		t.Fatalf("third tick re-enqueued roots: %v vs %v", linesThird, linesSecond)
 	}
 }

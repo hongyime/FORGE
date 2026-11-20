@@ -446,6 +446,38 @@ func (t *ToolSet) enqueueDiscoveredTarget(taskID int64, typ string, item assetIn
 		if v := strings.TrimSpace(item.IP); v != "" {
 			t.enrich.EnqueueTarget(taskID, "ip", v)
 		}
+	case "service", "endpoint":
+		var target string
+		if uStr := strings.TrimSpace(item.URL); uStr != "" {
+			if strings.Contains(uStr, "://") {
+				if u, err := url.Parse(uStr); err == nil && u.Hostname() != "" {
+					target = u.Hostname()
+				}
+			} else {
+				if host, _, err := net.SplitHostPort(uStr); err == nil {
+					target = host
+				} else {
+					target = strings.Split(uStr, "/")[0]
+				}
+			}
+		}
+		if target == "" {
+			target = strings.TrimSpace(item.Domain)
+		}
+		if target == "" {
+			target = strings.TrimSpace(item.IP)
+			if target == "" {
+				target = strings.TrimSpace(item.ServiceIP)
+			}
+		}
+		if target == "" {
+			return
+		}
+		kind := "subdomain"
+		if net.ParseIP(target) != nil {
+			kind = "ip"
+		}
+		t.enrich.EnqueueTarget(taskID, kind, target)
 	}
 }
 

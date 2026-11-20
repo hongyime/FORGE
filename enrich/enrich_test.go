@@ -1,11 +1,15 @@
 package enrich
 
 import (
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
 	"net"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"forge/db"
 )
@@ -148,5 +152,72 @@ func TestProbeTLSNonTLSPortDoesNotPanic(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Reason != "tls_unavailable" {
 		t.Fatalf("plain-text listener should be rejected, got %#v", rows)
+	}
+}
+
+func TestProbeTLSSANEnqueuesHostnames(t *testing.T) {
+	e, d, taskID := tlsTestEngine(t)
+
+	var enqueued []struct {
+		taskID int64
+		kind   string
+		target string
+	}
+	e.SetTargetSink(func(taskID int64, kind, target string) {
+		enqueued = append(enqueued, struct {
+			taskID int64
+			kind   string
+			target string
+		}{taskID, kind, target})
+	})
+
+	oldCapture := captureTLSCertFn
+	defer func() { captureTLSCertFn = oldCapture }()
+
+	fakeCert := &x509.Certificate{
+		Raw: []byte("fake-cert-raw-bytes-for-test"),
+		Subject: pkix.Name{
+			CommonName: "probed.example.com",
+		},
+		Issuer: pkix.Name{
+			CommonName:   "Test CA",
+			Organization: []string{"Test Org"},
+		},
+		DNSNames: []string{
+			"probed.example.com", // the name just probed -> skipped
+			"api.example.com",    // valid hostname -> offered to sink
+			"*.example.com",      // wildcard -> skipped
+			"",                   // empty name -> skipped
+		},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		SerialNumber: big.NewInt(12345),
+	}
+
+	captureTLSCertFn = func(host, port string, timeout time.Duration) (*x509.Certificate, error) {
+		return fakeCert, nil
+	}
+
+	e.probeTLSAt(taskID, "probed.example.com", "443")
+
+	// Both api.example.com and *.example.com record the IOC
+	rows, err := d.ListIOCEntities(taskID, "tls_cert", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("expected 1 tls_cert entity, got %d", len(rows))
+	}
+	names, _ := rows[0].Attrs["dns_names"].([]any)
+	if len(names) != 4 {
+		t.Fatalf("expected 4 dns_names in IOC entity attrs, got %d", len(names))
+	}
+
+	// Only api.example.com is offered to the sink
+	if len(enqueued) != 1 {
+		t.Fatalf("expected 1 enqueued target in sink, got %d: %+v", len(enqueued), enqueued)
+	}
+	if enqueued[0].kind != "subdomain" || enqueued[0].target != "api.example.com" {
+		t.Fatalf("enqueued = %+v, want (subdomain, api.example.com)", enqueued[0])
 	}
 }
