@@ -6,18 +6,21 @@ const source = (path: string) => readFileSync(new URL(path, import.meta.url), "u
 
 describe("read-only dashboard boundary", () => {
   const pages = [
-    "function/assets/page.tsx",
-    "function/findings/page.tsx",
-    "function/traffic/page.tsx",
-    "system/settings/page.tsx",
-    "system/llm/page.tsx",
-    "system/notify/page.tsx",
-  ];
+    ["function/assets/page.tsx", ["assets", "companies"]],
+    ["function/findings/page.tsx", ["exportFindings", "findings"]],
+    ["function/traffic/page.tsx", ["traffic"]],
+    ["system/settings/page.tsx", ["settings"]],
+    ["system/llm/page.tsx", ["llmPool", "llmProfiles"]],
+    ["system/notify/page.tsx", ["notifyChannels", "notifyMeta"]],
+  ] as const;
 
-  it.each(pages)("keeps %s free of mutation API calls", (page) => {
-    expect(source(`./${page}`)).not.toMatch(
-      /api\.(delete|create|update|save|set|trafficDelete|notify(Create|Update|Delete|Test)Channel|activate|reset|deepen|start)/,
-    );
+  it.each(pages)("keeps %s restricted to view/export API calls", (page, allowedCalls) => {
+    const calls = Array.from(
+      source(`./${page}`).matchAll(/\bapi\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g),
+      ([, name]) => name,
+    ).sort();
+
+    expect(calls).toEqual(allowedCalls);
   });
 
   it("retains the findings export affordance", () => {
