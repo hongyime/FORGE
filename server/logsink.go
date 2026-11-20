@@ -33,6 +33,8 @@ type dbWriteReq struct {
 type logStore interface {
 	InsertLog(level, tag, text string) (int64, error)
 	RecentLogs(limit int) ([]*db.DBLog, error)
+	ListLogsAfter(afterID int64, limit int) ([]*db.DBLog, error)
+	OldestLogID() (int64, error)
 }
 
 // logSinkT tees the standard logger into an in-memory ring buffer and fans new
@@ -50,6 +52,7 @@ type logSinkT struct {
 
 	dbOnce      sync.Once
 	dbCh        chan dbWriteReq // buffered async channel; nil until SetDB is called
+	store       logStore
 	dbPersisted atomic.Int64
 	dbLost      atomic.Int64
 	dbRetries   atomic.Int64
@@ -73,6 +76,7 @@ func (s *logSinkT) SetDB(ctx context.Context, pg logStore) {
 		ch := make(chan dbWriteReq, 2000)
 		s.mu.Lock()
 		s.dbCh = ch
+		s.store = pg
 		s.mu.Unlock()
 
 		// Restore last 100 rows from DB → prepend to ring as history context.
@@ -127,13 +131,26 @@ func (s *logSinkT) SetDB(ctx context.Context, pg logStore) {
 					}
 					s.dbPersisted.Add(1)
 					// Stamp DBID back into the ring entry so history pagination works.
+					persisted := req.ll
+					persisted.Seq = id
+					persisted.DBID = id
 					s.mu.Lock()
 					if n := len(s.ring); n > 0 && s.ring[n-1].Seq == req.seq {
 						s.ring[n-1].DBID = id // fast path: newest line, no map lookup
 					} else if i, ok := s.lookup(req.seq); ok {
 						s.ring[i].DBID = id
 					}
+					subs := make([]chan LogLine, 0, len(s.subs))
+					for sub := range s.subs {
+						subs = append(subs, sub)
+					}
 					s.mu.Unlock()
+					for _, sub := range subs {
+						select {
+						case sub <- persisted:
+						default:
+						}
+					}
 				case <-ctx.Done():
 					return
 				}
@@ -170,10 +187,6 @@ func (s *logSinkT) add(l LogLine) {
 		s.ring = s.ring[drop:]
 	}
 	ch := s.dbCh
-	subs := make([]chan LogLine, 0, len(s.subs))
-	for sub := range s.subs {
-		subs = append(subs, sub)
-	}
 	s.mu.Unlock()
 
 	// Async DB write (non-blocking; drops if channel is full under extreme load).
@@ -185,12 +198,6 @@ func (s *logSinkT) add(l LogLine) {
 		}
 	}
 
-	for _, sub := range subs {
-		select {
-		case sub <- l:
-		default:
-		}
-	}
 }
 
 func (s *logSinkT) persistenceStats() map[string]int64 {
@@ -236,6 +243,29 @@ func (s *logSinkT) recent(since int64, limit int) (lines []LogLine, cursor int64
 		lines = lines[len(lines)-limit:]
 	}
 	return lines, cursor
+}
+
+// persistedAfter reads durable log rows for resumable SSE replay.
+func (s *logSinkT) persistedAfter(afterID int64, limit int) (lines []LogLine, oldestID int64, err error) {
+	s.mu.Lock()
+	store := s.store
+	s.mu.Unlock()
+	if store == nil {
+		return nil, 0, nil
+	}
+	oldestID, err = store.OldestLogID()
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := store.ListLogsAfter(afterID, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	lines = make([]LogLine, 0, len(rows))
+	for _, row := range rows {
+		lines = append(lines, LogLine{Seq: row.ID, DBID: row.ID, TS: row.CreatedAt.Format(time.RFC3339), Level: row.Level, Tag: row.Tag, Text: row.Text})
+	}
+	return lines, oldestID, nil
 }
 
 func (s *logSinkT) subscribe() (<-chan LogLine, func()) {

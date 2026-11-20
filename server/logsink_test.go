@@ -1,10 +1,14 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -17,6 +21,7 @@ type fakeLogStore struct {
 	next     int64
 	inserted int
 	failures int
+	logs     []*db.DBLog
 }
 
 func (f *fakeLogStore) InsertLog(level, tag, text string) (int64, error) {
@@ -28,6 +33,7 @@ func (f *fakeLogStore) InsertLog(level, tag, text string) (int64, error) {
 	}
 	f.next++
 	f.inserted++
+	f.logs = append(f.logs, &db.DBLog{ID: f.next, CreatedAt: time.Now(), Level: level, Tag: tag, Text: text})
 	return f.next, nil
 }
 
@@ -37,7 +43,38 @@ func (f *fakeLogStore) setFailures(n int) {
 	f.mu.Unlock()
 }
 
-func (f *fakeLogStore) RecentLogs(limit int) ([]*db.DBLog, error) { return nil, nil }
+func (f *fakeLogStore) RecentLogs(limit int) ([]*db.DBLog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if limit > len(f.logs) {
+		limit = len(f.logs)
+	}
+	return append([]*db.DBLog(nil), f.logs[len(f.logs)-limit:]...), nil
+}
+
+func (f *fakeLogStore) ListLogsAfter(afterID int64, limit int) ([]*db.DBLog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*db.DBLog
+	for _, l := range f.logs {
+		if l.ID > afterID {
+			out = append(out, l)
+			if len(out) == limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeLogStore) OldestLogID() (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.logs) == 0 {
+		return 0, nil
+	}
+	return f.logs[0].ID, nil
+}
 
 func (f *fakeLogStore) count() int {
 	f.mu.Lock()
@@ -172,4 +209,79 @@ func TestLogSinkPersistenceRetriesAndReportsLostWrites(t *testing.T) {
 	if stats["persisted"] != 1 || stats["retries"] != 4 || stats["lost"] != 1 {
 		t.Fatalf("exhausted write stats = %#v, want persisted=1 retries=4 lost=1", stats)
 	}
+}
+
+func TestLogSinkPublishesOnlyPersistedLines(t *testing.T) {
+	s := newTestSink(10)
+	store := &fakeLogStore{}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s.SetDB(ctx, store)
+	ch, unsub := s.subscribe()
+	defer unsub()
+
+	s.add(LogLine{TS: time.Now().Format(time.RFC3339), Level: "info", Text: "persisted"})
+	select {
+	case line := <-ch:
+		if line.Seq != 1 || line.DBID != 1 || line.Text != "persisted" {
+			t.Fatalf("published line = %#v, want persisted database id", line)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for persisted line")
+	}
+}
+
+func TestStreamLogsResumesPersistentIDsAndSignalsGap(t *testing.T) {
+	original := logSink
+	sink := newTestSink(10)
+	store := &fakeLogStore{next: 6, logs: []*db.DBLog{
+		{ID: 5, CreatedAt: time.Now(), Level: "info", Text: "retained first"},
+		{ID: 6, CreatedAt: time.Now(), Level: "warn", Text: "retained second"},
+	}}
+	ctx, cancel := context.WithCancel(context.Background())
+	sink.SetDB(ctx, store)
+	logSink = sink
+	t.Cleanup(func() {
+		cancel()
+		logSink = original
+	})
+
+	h := httptest.NewServer(http.HandlerFunc((&Server{}).streamLogs))
+	defer h.Close()
+	request, err := http.NewRequest(http.MethodGet, h.URL+"?since=0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Last-Event-ID", "3")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	frames := bufio.NewScanner(response.Body)
+	if got := readSSEFrame(t, frames); !strings.HasPrefix(got, "event: gap\n") {
+		t.Fatalf("first frame = %q, want gap notice", got)
+	}
+	if got := readSSEFrame(t, frames); !strings.HasPrefix(got, "id: 5\n") {
+		t.Fatalf("second frame = %q, want persisted ID 5", got)
+	}
+	if got := readSSEFrame(t, frames); !strings.HasPrefix(got, "id: 6\n") {
+		t.Fatalf("third frame = %q, want persisted ID 6", got)
+	}
+}
+
+func readSSEFrame(t *testing.T, scanner *bufio.Scanner) string {
+	t.Helper()
+	var lines []string
+	for scanner.Scan() {
+		if scanner.Text() == "" {
+			return strings.Join(lines, "\n")
+		}
+		lines = append(lines, scanner.Text())
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	t.Fatal("stream closed before a complete SSE frame")
+	return ""
 }
