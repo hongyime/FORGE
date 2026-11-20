@@ -480,6 +480,41 @@ func TestNotifyDisabledChannelDoesNotSend(t *testing.T) {
 	}
 }
 
+func TestNotifyGlobalDisableDiscardsEventsCreatedBeforeReenable(t *testing.T) {
+	f := newNotifyFixture(t)
+	hook := newFakeWebhook(t)
+	chID := f.createChannel(t, map[string]any{
+		"name":   "global switch",
+		"kind":   notify.KindDingTalk,
+		"config": map[string]any{"webhook": hook.URL},
+	})
+	if r := f.request("PUT", "/api/settings", `{"notify_enabled":false}`); r.Code != 200 {
+		t.Fatalf("disable notifications: %d: %s", r.Code, r.Body)
+	}
+	findingID := f.record(t, "created while disabled", "critical")
+	if r := f.request("PUT", "/api/settings", `{"notify_enabled":true}`); r.Code != 200 {
+		t.Fatalf("enable notifications: %d: %s", r.Code, r.Body)
+	}
+	f.n.step(context.Background())
+	if hook.count() != 0 {
+		t.Fatalf("event created while disabled was delivered %d times", hook.count())
+	}
+	var fanned bool
+	if err := f.pg.QueryRow(`SELECT fanned_out FROM notification_events WHERE finding_id=$1`, findingID).Scan(&fanned); err != nil {
+		t.Fatal(err)
+	}
+	if !fanned {
+		t.Fatal("event created while disabled remains eligible for fan-out")
+	}
+	var deliveries int
+	if err := f.pg.QueryRow(`SELECT count(*) FROM notification_deliveries WHERE channel_id=$1 AND event_id IN (SELECT id FROM notification_events WHERE finding_id=$2)`, chID, findingID).Scan(&deliveries); err != nil {
+		t.Fatal(err)
+	}
+	if deliveries != 0 {
+		t.Fatalf("event created while disabled produced %d deliveries", deliveries)
+	}
+}
+
 func TestNotifyStatusChangeDelivery(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)

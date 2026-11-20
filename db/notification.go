@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +28,8 @@ import (
 // ErrNotificationChannelNotFound 渠道不存在。
 var ErrNotificationChannelNotFound = errors.New("通知渠道不存在")
 var ErrNotificationChannelDisabled = errors.New("channel disabled — enable it first")
+
+const notificationWorkLock int64 = 5642807869677211441
 
 // 投递状态。
 const (
@@ -206,15 +209,40 @@ func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
 	return nil
 }
 
-// DiscardPendingNotificationWork prevents a global outage switch from replaying
-// old alerts once notifications are enabled again.
-func (d *DB) DiscardPendingNotificationWork(ctx context.Context) error {
+func lockNotificationWork(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, notificationWorkLock)
+	return err
+}
+
+func discardPendingNotificationWork(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE notification_events SET fanned_out=true WHERE NOT fanned_out`); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE notification_deliveries SET state=$1, last_error=$2
+WHERE state IN ($3,$4)`, NotifyStateSkipped, "notifications globally disabled", NotifyStatePending, NotifyStateSending)
+	return err
+}
+
+// SetNotificationsEnabled changes the global switch and discards work from a
+// disabled interval before it can be fanned out after re-enabling.
+func (d *DB) SetNotificationsEnabled(ctx context.Context, enabled bool) error {
 	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE notification_events SET fanned_out=true WHERE NOT fanned_out`); err != nil {
+		if err := lockNotificationWork(ctx, tx); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE notification_deliveries SET state=$1, last_error=$2
-WHERE state IN ($3,$4)`, NotifyStateSkipped, "notifications globally disabled", NotifyStatePending, NotifyStateSending)
+		var value string
+		err := tx.QueryRowContext(ctx, `SELECT value FROM settings WHERE key='notify_enabled' FOR UPDATE`).Scan(&value)
+		wasEnabled := err == sql.ErrNoRows || value == "true" || value == "1"
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		if !enabled || !wasEnabled {
+			if err := discardPendingNotificationWork(ctx, tx); err != nil {
+				return err
+			}
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO settings(key, value) VALUES ('notify_enabled', $1)
+ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, strconv.FormatBool(enabled))
 		return err
 	})
 }
@@ -246,6 +274,11 @@ func RecordNotificationEventTx(ctx context.Context, tx *sql.Tx, kind string, fin
 		log.Printf("[notify] failed to create savepoint finding=%d: %v", findingID, err)
 		return false
 	}
+	if err := lockNotificationWork(ctx, tx); err != nil {
+		log.Printf("[notify] failed to lock push event finding=%d: %v", findingID, err)
+		_, _ = tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT notify_event`)
+		return false
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO notification_events(kind,finding_id,snapshot) VALUES($1,$2,$3)`,
 		kind, findingID, string(raw)); err != nil {
 		log.Printf("[notify] failed to write push event finding=%d (finding record unaffected): %v", findingID, err)
@@ -268,8 +301,13 @@ func (d *DB) AddNotificationEvent(ctx context.Context, kind string, findingID in
 		return 0, fmt.Errorf("序列化通知事件快照失败: %w", err)
 	}
 	var id int64
-	err = d.QueryRowContext(ctx, `INSERT INTO notification_events(kind,finding_id,snapshot) VALUES($1,$2,$3) RETURNING id`,
-		kind, findingID, string(raw)).Scan(&id)
+	err = d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
+		if err := lockNotificationWork(ctx, tx); err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, `INSERT INTO notification_events(kind,finding_id,snapshot) VALUES($1,$2,$3) RETURNING id`,
+			kind, findingID, string(raw)).Scan(&id)
+	})
 	return id, err
 }
 
