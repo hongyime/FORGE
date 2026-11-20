@@ -132,6 +132,24 @@ func TestAssetMutationLimitsReturn413(t *testing.T) {
 		}
 	})
 
+	t.Run("duplicate task asset ID count", func(t *testing.T) {
+		ids := make([]int64, db.MaxTaskAssetMutationCount+1)
+		for i := range ids {
+			ids[i] = 1
+		}
+		body, err := json.Marshal(map[string]any{"asset_ids": ids, "source_summary": "limit test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/tasks/1/assets", bytes.NewReader(body))
+		req.SetPathValue("id", task.ID)
+		rec := httptest.NewRecorder()
+		s.attachTaskAssets(rec, req)
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("body size", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		s.insertAssets(rec, httptest.NewRequest(http.MethodPost, "/api/assets", strings.NewReader(`{"assets":[{"type":"root_domain","domain":"`+strings.Repeat("x", maxAssetMutationBytes)+`"}]}`)))

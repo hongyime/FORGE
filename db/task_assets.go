@@ -60,6 +60,9 @@ func normalizeTaskAssetIDs(ids []int64) ([]int64, error) {
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%w: asset_ids is required", ErrTaskAssetInvalid)
 	}
+	if len(ids) > MaxTaskAssetMutationCount {
+		return nil, fmt.Errorf("%w: at most %d assets per request", ErrTaskAssetLimit, MaxTaskAssetMutationCount)
+	}
 	seen := make(map[int64]struct{}, len(ids))
 	normalized := make([]int64, 0, len(ids))
 	for _, id := range ids {
@@ -71,9 +74,6 @@ func normalizeTaskAssetIDs(ids []int64) ([]int64, error) {
 		}
 		seen[id] = struct{}{}
 		normalized = append(normalized, id)
-		if len(normalized) > MaxTaskAssetMutationCount {
-			return nil, fmt.Errorf("%w: at most %d assets per request", ErrTaskAssetLimit, MaxTaskAssetMutationCount)
-		}
 	}
 	return normalized, nil
 }
