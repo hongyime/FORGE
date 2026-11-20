@@ -32,6 +32,16 @@ func telemetryFixture(t *testing.T) (*Manager, int64) {
 	return m, taskID
 }
 
+func TestPercentileUsesNearestRankForSmallSamples(t *testing.T) {
+	values := []float64{100, 200}
+	if got := percentile(values, 0.50); got != 100 {
+		t.Fatalf("P50 = %v, want 100", got)
+	}
+	if got := percentile(values, 0.95); got != 200 {
+		t.Fatalf("P95 = %v, want 200", got)
+	}
+}
+
 func TestCampaignTelemetryRowWrittenOnStart(t *testing.T) {
 	m, taskID := telemetryFixture(t)
 	const raw = "start-secret-target.example"
