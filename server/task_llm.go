@@ -371,7 +371,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 				}
 				return
 			}
-			if committed {
+			if committed && isTaskFailoverTransientError(streamErr) {
 				yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, cause: streamErr})
 				return
 			}
@@ -380,6 +380,10 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			// as quota exhaustion or a selected transient failure.
 			transition, advanced, markErr := advanceTaskLLMProfile(hooks, selection, streamErr)
 			if !advanced {
+				if committed {
+					yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, cause: streamErr})
+					return
+				}
 				for _, buffered := range pending {
 					if !yield(buffered, nil) {
 						return
@@ -405,6 +409,10 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			}
 			if !transition.Stale && transition.NextProfileID == nil {
 				yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, chainExhausted: transition.ChainExhausted, cause: streamErr})
+				return
+			}
+			if committed {
+				yield(llm.StreamEvent{}, &taskLLMError{taskID: taskID, cause: streamErr})
 				return
 			}
 			// No event reached the caller, so replaying the same logical request on

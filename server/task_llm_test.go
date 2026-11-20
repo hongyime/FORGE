@@ -463,6 +463,30 @@ func TestTaskLLMStreamDoesNotReplayCommittedTransientFailure(t *testing.T) {
 	}
 }
 
+func TestTaskLLMStreamDoesNotReplayCommittedOrdinaryFailure(t *testing.T) {
+	rejected := errors.New("openai: status 401: invalid api key")
+	provider := &scriptedLLMProvider{
+		events: []llm.StreamEvent{{Type: llm.SETextDelta, Text: "partial"}},
+		err:    rejected,
+	}
+	hooks := taskLLMStreamHooks{
+		current: func() (taskLLMSelection, error) {
+			return taskLLMSelection{profileID: 11, provider: provider}, nil
+		},
+	}
+
+	events, err := collectTaskLLMStream(streamTaskLLM(context.Background(), "7", llm.CompletionRequest{}, hooks))
+	if len(events) != 1 || events[0].Text != "partial" || !isTaskLLMRuntimeError(err) || !errors.Is(err, rejected) {
+		t.Fatalf("committed ordinary result events=%+v err=%v", events, err)
+	}
+	if retryableWorkerModelError(harness.ReasonModelError, err) {
+		t.Fatal("worker must not replay after a committed ordinary stream failure")
+	}
+	if provider.calls != 1 {
+		t.Fatalf("committed ordinary failure was replayed: calls=%d", provider.calls)
+	}
+}
+
 func TestTaskLLMStreamAdvancesAfterMidStreamQuotaWithoutReplay(t *testing.T) {
 	t.Parallel()
 	quota := errors.New("anthropic: status 402: credit balance is too low")
