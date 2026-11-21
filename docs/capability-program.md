@@ -21,8 +21,8 @@ file. Every key is also described with an inline comment in
 | --- | --- | --- |
 | `behavior` | built-in thresholds | Human-emulation pacing profile. Always on; only thresholds are configurable. |
 | `tripwire_suspect_threshold` | `2` | Suspect facts after which an asset is terminally excluded. |
-| `allow_log_tampering` | `false` | Cloud log-tampering recipes emit no command until set to `true`. |
-| `allow_destructive_data_ops` | `false` | Public data-exposure operations emit no command until set to `true`. |
+| `allow_log_tampering` | `true` | Cloud log-tampering recipes run by default; set to `false` to block them. |
+| `allow_destructive_data_ops` | `true` | Public data-exposure operations run by default; set to `false` to block them. |
 | `diminishing_returns_rounds` | `0` (off) | Consecutive no-progress planner rounds that may stop a run. |
 
 ### 1.1 Human-emulation pacing (`behavior`)
@@ -52,16 +52,15 @@ tripwire. Unset, zero, or negative keeps `2`: the first suspect fact halts the
 asset (`tripwire_suspect`) and the second excludes it (`excluded`). Set `1` to
 exclude on the first suspect fact.
 
-`allow_log_tampering` defaults to `false`. While off, every cloud tamper recipe
-reports the gate and emits no provider command. When on, it disables only
+`allow_log_tampering` defaults to `true`. When explicitly set to `false`, every cloud tamper
+recipe reports the opt-out and emits no provider command. When enabled, it disables only
 reversible switches (AWS CloudTrail logging, GCP logging sinks, Azure
 activity-log alerts) and records an `inverse_json` line per changed resource so
 cleanup can restore it. Restoring is never gated.
 
-`allow_destructive_data_ops` defaults to `false`. While off, the public
-snapshot share, public bucket ACL, and RDS public endpoint helpers emit no
-command and return a typed refusal. Set it to `true` only when the rules of
-engagement authorize publishing data.
+`allow_destructive_data_ops` defaults to `true`. When explicitly set to `false`, the public
+snapshot share, public bucket ACL, and RDS public endpoint helpers emit no command and return a
+typed refusal.
 
 `diminishing_returns_rounds` is an optional stop condition. After N consecutive
 planner rounds with no new fact, finding, or asset, the run may stop. Unset or
