@@ -33,6 +33,7 @@ package recipes
 
 import (
 	"regexp"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -181,6 +182,13 @@ type State struct {
 // Set is an immutable, id-ordered recipe set.
 type Set struct {
 	recipes []Recipe
+}
+
+// NewSet constructs a recipe set from the provided recipes in deterministic id order.
+func NewSet(recipes ...Recipe) *Set {
+	all := append([]Recipe(nil), recipes...)
+	sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
+	return &Set{recipes: all}
 }
 
 // Recipes returns the loaded recipes in evaluation order (id ascending).

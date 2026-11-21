@@ -360,6 +360,9 @@ func (m *PhaseMachine) runDeterministicPhase(ctx context.Context, phase TaskPhas
 					return true, nil
 				}
 				if decision.Action == "advance" {
+					if decision.SkipToPhase > 0 {
+						return m.advanceToPhase(ctx, decision.SkipToPhase)
+					}
 					return m.advancePhase(ctx)
 				}
 				// Continue with next recipe
@@ -396,6 +399,9 @@ func (m *PhaseMachine) runExploitPhase(ctx context.Context) (bool, error) {
 	case "stop":
 		return true, nil
 	case "advance":
+		if decision.SkipToPhase > 0 {
+			return m.advanceToPhase(ctx, decision.SkipToPhase)
+		}
 		return m.advancePhase(ctx)
 	case "continue":
 		// Run the specified recipe
@@ -407,8 +413,14 @@ func (m *PhaseMachine) runExploitPhase(ctx context.Context) (bool, error) {
 			_, err := m.runRecipe(ctx, *r)
 			return false, err
 		}
+		if decision.SkipToPhase > 0 {
+			return m.advanceToPhase(ctx, decision.SkipToPhase)
+		}
 		return m.advancePhase(ctx)
 	default:
+		if decision.SkipToPhase > 0 {
+			return m.advanceToPhase(ctx, decision.SkipToPhase)
+		}
 		return m.advancePhase(ctx)
 	}
 }
@@ -433,14 +445,21 @@ func (m *PhaseMachine) runReportPhase(ctx context.Context) (bool, error) {
 // advancePhase moves to the next phase.
 func (m *PhaseMachine) advancePhase(ctx context.Context) (bool, error) {
 	m.mu.Lock()
+	next := m.state.Phase + 1
+	m.mu.Unlock()
+	return m.advanceToPhase(ctx, next)
+}
+
+// advanceToPhase moves directly to the target phase.
+func (m *PhaseMachine) advanceToPhase(ctx context.Context, target TaskPhase) (bool, error) {
+	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	next := m.state.Phase + 1
-	if next > PhaseReport {
-		next = PhaseReport
+	if target > PhaseReport {
+		target = PhaseReport
 	}
 
-	m.state.Phase = next
+	m.state.Phase = target
 	m.state.LoopCount = 0
 	m.state.RecipesRun = nil // Reset for new phase
 	m.state.UpdatedAt = time.Now()
@@ -458,7 +477,7 @@ func (m *PhaseMachine) matchRecipes(goalType string) []recipes.Recipe {
 	state := recipes.State{
 		GoalType:   goalType,
 		AssetTypes: getStringSlice(m.vars, "asset_types"),
-		PriorState: m.buildPriorState(),
+		PriorState: m.buildPriorStateLocked(),
 	}
 	m.mu.RUnlock()
 
@@ -481,12 +500,10 @@ func (m *PhaseMachine) matchRecipes(goalType string) []recipes.Recipe {
 	return matched
 }
 
-// buildPriorState constructs the prior_state list from current findings.
-func (m *PhaseMachine) buildPriorState() []string {
+// buildPriorStateLocked constructs the prior_state list from current findings.
+// Caller must hold m.mu RLock or Lock.
+func (m *PhaseMachine) buildPriorStateLocked() []string {
 	state := []string{"target-authorization-confirmed"}
-
-	m.mu.RLock()
-	defer m.mu.RUnlock()
 
 	// Add OS state
 	for _, f := range m.findings {
