@@ -47,10 +47,15 @@ type job struct {
 	arg  string // host (DNS) or url (HTTP)
 }
 
+type iocStore interface {
+	UpsertIOCEntity(db.IOCEntityInput) (int64, error)
+	RecordRejectedPivot(taskID int64, typ, value, reason string) error
+}
+
 // Engine owns the resolver, the proxy-routed HTTP client, and the worker pool.
 type Engine struct {
 	as     *db.AssetStore
-	db     *db.DB
+	db     iocStore
 	resolv *dnsx.DNSX
 	client *http.Client
 

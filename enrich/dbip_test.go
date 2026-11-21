@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"forge/db"
 )
 
 func TestDBIPCountryStored(t *testing.T) {
@@ -19,8 +21,10 @@ func TestDBIPCountryStored(t *testing.T) {
 
 	// Mock DB that captures the entity
 	var capturedType, capturedValue string
-	mockDB := &mockDB{UpsertIOCEntityFunc: func(input interface{}) (int64, error) {
+	mockDB := &mockDB{UpsertIOCEntityFunc: func(input db.IOCEntityInput) (int64, error) {
 		// Capture the values
+		capturedType = input.Type
+		capturedValue = input.Value
 		return 0, nil
 	}}
 
@@ -48,8 +52,7 @@ func TestDBIPUnauthorizedNoPanic(t *testing.T) {
 
 func TestDBIPTimeoutNoPanic(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Hang forever
-		select {}
+		<-r.Context().Done()
 	}))
 	defer srv.Close()
 
@@ -71,12 +74,20 @@ func TestDBIPKeyAbsentFromError(t *testing.T) {
 }
 
 type mockDB struct {
-	UpsertIOCEntityFunc func(input interface{}) (int64, error)
+	UpsertIOCEntityFunc     func(input db.IOCEntityInput) (int64, error)
+	RecordRejectedPivotFunc func(taskID int64, typ, value, reason string) error
 }
 
-func (m *mockDB) UpsertIOCEntity(input interface{}) (int64, error) {
+func (m *mockDB) UpsertIOCEntity(input db.IOCEntityInput) (int64, error) {
 	if m.UpsertIOCEntityFunc != nil {
 		return m.UpsertIOCEntityFunc(input)
 	}
 	return 0, nil
+}
+
+func (m *mockDB) RecordRejectedPivot(taskID int64, typ, value, reason string) error {
+	if m.RecordRejectedPivotFunc != nil {
+		return m.RecordRejectedPivotFunc(taskID, typ, value, reason)
+	}
+	return nil
 }
