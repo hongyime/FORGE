@@ -15,16 +15,22 @@ import (
 // ClassThreatIntel is the feed class of every record this package emits.
 const ClassThreatIntel = "threat_intel"
 
+// ClassExploit marks records that reference exploit code or PoCs.
+const ClassExploit = "exploit"
+
 // Record is one threat-intel observation with its enrichment metadata.
 type Record struct {
-	CVE       string
-	Severity  string
-	Published string
-	DueDate   string
-	EPSS      float64
-	KEV       bool
-	Source    string
-	Class     string
+	CVE         string
+	Severity    string
+	Published   string
+	DueDate     string
+	EPSS        float64
+	KEV         bool
+	Source      string
+	Class       string
+	ExternalID  string    // ID in the source system (e.g., EDB-ID, GHSA-ID)
+	Title       string    // Human-readable title
+	PublishedAt time.Time // Parsed publication timestamp
 }
 
 // Sink receives each record. An error aborts the fetch.
@@ -133,4 +139,26 @@ func decodeJSON(body []byte, out any) error {
 		return fmt.Errorf("feedsource: decode: %w", err)
 	}
 	return nil
+}
+
+// fetch performs one GET request and returns the response body for streaming.
+// The caller must close the returned ReadCloser.
+func (c *Client) fetch(ctx context.Context, url string) (io.ReadCloser, error) {
+	httpClient := c.HTTP
+	if httpClient == nil {
+		httpClient = NewClient().HTTP
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("feedsource: status %d", resp.StatusCode)
+	}
+	return resp.Body, nil
 }
