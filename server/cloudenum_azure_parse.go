@@ -42,6 +42,86 @@ func parseAzureCapabilityFacts(stdout string, loot [][]byte, source string) []az
 	return out
 }
 
+// AzureCredentialType represents a classified Azure credential type.
+type AzureCredentialType struct {
+	Type     string `json:"type"`     // sas_token, service_principal, storage_key, kudu_token
+	Scope    string `json:"scope"`    // Resource scope (e.g., "https://storage.azure.com")
+	Expiry   string `json:"expiry"`   // Expiration timestamp if present
+	Masked   string `json:"masked"`   // Masked credential (never raw secret)
+	Source   string `json:"source"`   // Where credential was found
+}
+
+// ClassifyAzureCredential attempts to classify an Azure credential string.
+// Returns nil if the string is not a recognized credential type.
+func ClassifyAzureCredential(s, source string) *AzureCredentialType {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil
+	}
+
+	// SAS token detection
+	if strings.Contains(strings.ToLower(s), "sig=") || strings.Contains(strings.ToLower(s), "sv=") {
+		scope := "storage"
+		if strings.Contains(s, "?") {
+			if u, err := parseSASURL(s); err == nil && u != "" {
+				scope = u
+			}
+		}
+		return &AzureCredentialType{
+			Type:   "sas_token",
+			Scope:  scope,
+			Masked: "sig=***",
+			Source: source,
+		}
+	}
+
+	// Storage key detection
+	if azureStorageKey.MatchString(s) {
+		return &AzureCredentialType{
+			Type:   "storage_key",
+			Scope:  "storage",
+			Masked: "AccountKey=***",
+			Source: source,
+		}
+	}
+
+	// Service principal (client_id + client_secret pattern)
+	if strings.Contains(strings.ToLower(s), "client_id") && strings.Contains(strings.ToLower(s), "client_secret") {
+		return &AzureCredentialType{
+			Type:   "service_principal",
+			Scope:  "https://graph.microsoft.com",
+			Masked: "client_secret=***",
+			Source: source,
+		}
+	}
+
+	// Kudu token (SCM endpoint with JWT)
+	if strings.Contains(strings.ToLower(s), "scm") && strings.Contains(s, "eyJ") {
+		return &AzureCredentialType{
+			Type:   "kudu_token",
+			Scope:  "scm",
+			Masked: "token=***",
+			Source: source,
+		}
+	}
+
+	return nil
+}
+
+func parseSASURL(s string) (string, error) {
+	// Extract host from URL or return empty
+	if idx := strings.Index(s, "https://"); idx >= 0 {
+		rest := s[idx+8:]
+		if end := strings.Index(rest, "/"); end > 0 {
+			return rest[:end], nil
+		}
+		if end := strings.Index(rest, "?"); end > 0 {
+			return rest[:end], nil
+		}
+	}
+	return "", nil
+}
+
 func parseAzureCapabilityDocument(data []byte, source string) []azureCapabilityFact {
 	trimmed := strings.TrimSpace(string(data))
 	if trimmed == "" {
