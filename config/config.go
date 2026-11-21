@@ -61,6 +61,13 @@ type Config struct {
 	// (public snapshot share, public bucket ACL, RDS public endpoint). The zero
 	// value is false: while off these operations emit no command at all.
 	AllowDestructiveDataOps *bool `json:"allow_destructive_data_ops"`
+	// AllowBlobProbe gates reversible blob write/delete probes (Task 9).
+	// The zero value is false: blob probes emit no command until opted in.
+	AllowBlobProbe *bool `json:"allow_blob_probe"`
+	// AllowTakeoverActions gates account takeover actions (password reset use,
+	// OAuth token exchange, Kudu command exec). The zero value is false: while
+	// off these operations emit no command at all.
+	AllowTakeoverActions *bool `json:"allow_takeover_actions"`
 	// DiminishingReturnsRounds is the number of consecutive planner rounds with
 	// no new fact, finding or asset before the run may stop on diminishing
 	// returns. Unset/zero/negative disables the condition (the default).

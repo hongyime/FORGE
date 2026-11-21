@@ -22,6 +22,12 @@ const (
 	EdgeTypeCompanyAsset   = "company_asset"
 	EdgeTypeExposes        = "exposes"
 	EdgeTypeConnectsTo     = "connects_to"
+	// Cross-org trust and supply-chain edges.
+	EdgeTypeTrusts        = "trusts"
+	EdgeTypeFederatesWith = "federates_with"
+	EdgeTypeDelegatesTo   = "delegates_to"
+	EdgeTypeBuilds        = "builds"
+	EdgeTypePublishesTo   = "publishes_to"
 )
 
 var ValidEdgeTypes = map[string]bool{
@@ -37,6 +43,11 @@ var ValidEdgeTypes = map[string]bool{
 	EdgeTypeCompanyAsset:   true,
 	EdgeTypeExposes:        true,
 	EdgeTypeConnectsTo:     true,
+	EdgeTypeTrusts:         true,
+	EdgeTypeFederatesWith:  true,
+	EdgeTypeDelegatesTo:    true,
+	EdgeTypeBuilds:         true,
+	EdgeTypePublishesTo:    true,
 }
 
 // AssetRelationship represents a directed edge between two assets in the attack/asset graph.

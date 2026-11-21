@@ -154,6 +154,79 @@ FROM asset_relationships WHERE id = $1`, rel1.ID).Scan(&fromAsset, &toAsset, &ed
 	}
 }
 
+func TestAssetRelationshipNewTrustEdges(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+
+	// Clean up any leftovers
+	_, _ = d.Exec(`DELETE FROM assets WHERE domain LIKE 'trust-edge-test-%'`)
+
+	// Create test assets
+	var a1ID, a2ID int64
+	err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at)
+VALUES ('subdomain', 'trust-edge-test-1.forge.internal', now(), now()) RETURNING id`).Scan(&a1ID)
+	if err != nil {
+		t.Fatalf("failed to insert asset 1: %v", err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, a1ID) })
+
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at)
+VALUES ('subdomain', 'trust-edge-test-2.forge.internal', now(), now()) RETURNING id`).Scan(&a2ID)
+	if err != nil {
+		t.Fatalf("failed to insert asset 2: %v", err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, a2ID) })
+
+	// Insert one of each new edge type
+	newEdges := []struct {
+		edgeType string
+	}{
+		{EdgeTypeTrusts},
+		{EdgeTypeFederatesWith},
+		{EdgeTypeDelegatesTo},
+		{EdgeTypeBuilds},
+		{EdgeTypePublishesTo},
+	}
+
+	for _, tc := range newEdges {
+		rel, err := d.CreateAssetRelationship(AssetRelationship{
+			FromAssetID: a1ID,
+			ToAssetID:   a2ID,
+			EdgeType:    tc.edgeType,
+			EvidenceRef: "test:evidence:" + tc.edgeType,
+			Weight:      1.0,
+		})
+		if err != nil {
+			t.Fatalf("failed to create %s relationship: %v", tc.edgeType, err)
+		}
+		if rel.ID == 0 {
+			t.Fatalf("expected non-zero relationship ID for %s", tc.edgeType)
+		}
+
+		// Read back
+		got, err := d.GetAssetRelationship(rel.ID)
+		if err != nil {
+			t.Fatalf("failed to read back %s relationship: %v", tc.edgeType, err)
+		}
+		if got.EdgeType != tc.edgeType {
+			t.Fatalf("edge type mismatch: got %s, want %s", got.EdgeType, tc.edgeType)
+		}
+
+		// Cleanup
+		_ = d.DeleteAssetRelationship(rel.ID)
+	}
+
+	// Unknown edge type must be rejected
+	_, err = d.CreateAssetRelationship(AssetRelationship{
+		FromAssetID: a1ID,
+		ToAssetID:   a2ID,
+		EdgeType:    "unknown_trust_edge",
+	})
+	if err == nil {
+		t.Fatal("expected error for unknown edge type")
+	}
+}
+
 func TestAssetRelationshipValidation(t *testing.T) {
 	// FromAsset <= 0
 	r := AssetRelationship{FromAssetID: 0, ToAssetID: 2, EdgeType: EdgeTypeHosts}

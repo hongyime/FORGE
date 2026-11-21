@@ -389,7 +389,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 func (t *ToolSet) recordAssetRelationship() actool.CoreTool {
 	return writeTool(
 		"record_asset_relationship",
-		"Record a directed relationship between two existing assets. Use asset IDs returned by insert_assets or list_assets. Valid edge types: subdomain_of, hosts, hosted_on, routes_to, accesses, pivots_to, depends_on, same_segment, owned_by_company, company_asset, exposes, connects_to.",
+		"Record a directed relationship between two existing assets. Use asset IDs returned by insert_assets or list_assets. Valid edge types: subdomain_of, hosts, hosted_on, routes_to, accesses, pivots_to, depends_on, same_segment, owned_by_company, company_asset, exposes, connects_to, trusts, federates_with, delegates_to, builds, publishes_to.",
 		obj(map[string]any{
 			"from_asset_id": intp("Source asset ID"),
 			"to_asset_id":   intp("Destination asset ID"),
