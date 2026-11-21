@@ -113,3 +113,9 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
 3. Build succeeds
 4. Documentation updated
 5. Worktrees cleaned up
+
+### 2026-11-21 — exploit coverage completion
+- Base SHA: 898f6c32
+- Allowed files: `.omo/plans/exploit-coverage-completion.md`, `.omo/qa/exploit-coverage-completion/`, agent/mitre_mapping.go, agent/mitre_mapping_test.go, agent/mitre_technique_map.json, server/recipe_sync_cron.go, server/recipe_sync_cron_test.go, server/nuclei_watcher.go, server/nuclei_watcher_test.go, server/recipe_generator.go, server/recipe_generator_test.go, server routes and route tests for read-only MITRE lookup, skills/cve-recipes/recipes/, skills/chain-recipes/recipes/, agent/recipes/ integration tests, docs/, README.md, `.agents/STATE.md`, policy/protected-files.sha256.
+- Do-not-touch: references/, AGENTS.md, target feeds, running production containers, and existing target/egress/canary/tripwire/destructive-operation controls.
+- Acceptance: T1-T8 in `.omo/plans/exploit-coverage-completion.md`; repository-only acceptance passes, Docker acceptance runs in an isolated disposable container, Windows acceptance runs only on a real disposable Windows runner, and final evidence does not claim unavailable environment validation.
