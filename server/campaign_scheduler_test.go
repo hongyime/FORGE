@@ -64,8 +64,10 @@ func TestCampaignSchedulerReleasesSlotsOnTermination(t *testing.T) {
 	if ok, _ := m.campaignAdmitTarget(second, 1); !ok {
 		t.Fatal("second admission refused")
 	}
-	if ok, _ := m.campaignAdmitTarget(third, 1); ok {
+	if ok, reason := m.campaignAdmitTarget(third, 1); ok {
 		t.Fatal("third admission should be refused at the cap")
+	} else if reason != "active_target_limit" {
+		t.Fatalf("third admission refusal reason = %q, want active_target_limit", reason)
 	}
 	m.campaignReleaseTarget(first)
 	if ok, reason := m.campaignAdmitTarget(third, 1); !ok {
