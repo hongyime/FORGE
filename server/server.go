@@ -485,6 +485,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedPTRCorrelate(); err != nil { // PTR/A/AAAA 关联(默认绑定 worker)
 			log.Printf("[ptr-correlate] seed: %v", err)
 		}
+		db.FindingRecordHook = func(ctx context.Context, in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, out *db.RecordedFinding) {
+			s.enqueueFindingEvidence(in, prepared)
+		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
 		go newScheduler(s).Run(s.ctx) // P3 触发器调度(定时/finding/目标事件),仅自定义 agent
@@ -3818,6 +3821,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"feed_enabled":             s.feedEnabled(),
 		"campaign_enabled":         s.campaignEnabled(),
 		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		"traffic_target_enqueue":   s.m.pg.GetBool(settingTrafficTargetEnqueue, false),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
 		"web_search_backend":       backend,
@@ -3914,6 +3918,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		FeedEnabled         *bool `json:"feed_enabled"`     // automatic target-feed master switch (default on)
 		CampaignEnabled     *bool `json:"campaign_enabled"` // automatic campaign admission switch (default on)
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
+		TrafficTargetEnqueue *bool `json:"traffic_target_enqueue"`
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear.
@@ -4145,6 +4150,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AgentTrafficBinding != nil {
 		if err := s.m.pg.SetBool(settingAgentTrafficBinding, *req.AgentTrafficBinding); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.TrafficTargetEnqueue != nil {
+		if err := s.m.pg.SetBool(settingTrafficTargetEnqueue, *req.TrafficTargetEnqueue); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

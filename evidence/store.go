@@ -175,17 +175,22 @@ func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef) ([]db.Prepare
 }
 
 func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.TrafficRef) (out *db.RecordedFinding, err error) {
+	var prepared []db.PreparedTrafficEvidence
 	err = s.DB.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		if err := db.LockTaskEvidenceTx(tx, in.TaskID); err != nil {
 			return err
 		}
-		prepared, err := s.prepare(ctx, refs)
-		if err != nil {
-			return err
+		var perr error
+		prepared, perr = s.prepare(ctx, refs)
+		if perr != nil {
+			return perr
 		}
-		out, err = db.RecordFindingTx(ctx, tx, in, prepared)
-		return err
+		out, perr = db.RecordFindingTx(ctx, tx, in, prepared)
+		return perr
 	})
+	if err == nil && out != nil {
+		db.DispatchFindingRecordHook(ctx, in, prepared, out)
+	}
 	return
 }
 
