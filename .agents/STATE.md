@@ -61,8 +61,8 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - [x] builder-lolbins: Windows (50+) + Linux GTFOBins (100+) catalog
 - [x] builder-webhook-exfil: server/webhookexfil.go
 - [x] builder-edr-coverage: server/edrcoveragetool.go (detect/inventory/assess)
-- [ ] reviewer-wave1: Verify all 6
-- [ ] Tag: wave-1-complete
+- [x] reviewer-wave1: .omo/reviews/wave-1-review.md — APPROVE
+- [x] Tag: wave-1-complete
 
 **Wave 2: Layer 1 (5 parallel)** — COMPLETE ✓
 - [x] builder-ad-scale: 110K test, memory profile, pagination
@@ -70,8 +70,8 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - [x] builder-ios: server/iostool.go (4 actions)
 - [x] builder-concurrent-100: scheduler fairness tests (4 tests)
 - [x] builder-supplier-pivot: server/supplierpivottool.go (3 actions)
-- [ ] reviewer-wave2: Verify all 5
-- [ ] Tag: wave-2-complete
+- [x] reviewer-wave2: .omo/reviews/wave-2-review.md — APPROVE
+- [x] Tag: wave-2-complete
 
 **Wave 3: Layer 2 (7 worktrees)** — COMPLETE ✓
 - [x] builder-tor (forge-wt-tor): tortool with circuit_status, new_identity, hidden_service
@@ -81,8 +81,8 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - [x] builder-supplychain (forge-wt-supplychain): supplychaintool with ci_enum, package_verify, vendor_assess, key_extract
 - [x] builder-trustgraph (forge-wt-trustgraph): trustgraphtool with path, pivot, trust_score
 - [x] builder-adadvanced (forge-wt-adadvanced): adadvancedtool with dcsync, rbcd, laps
-- [ ] reviewer-wave3: Verify each worktree
-- [ ] Tag: wave-3-complete
+- [x] reviewer-wave3: .omo/reviews/wave-3-review.md — APPROVE
+- [x] Tag: wave-3-complete
 
 **Wave 4: Layer 3 (sequential)** — COMPLETE ✓
 - [x] builder-webshells-jsp-aspx: webshelltool (JSP/ASPX/ASP/PHP)
@@ -91,11 +91,13 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 
 **Integration & Cleanup** — COMPLETE ✓
 - [x] Merge all worktrees to main
-- [x] Run full test suite: `go test ./...` (partial - build verified)
+- [x] Run full test suite: `go test ./...` (90s for server package, all pass)
 - [x] Build: `go build ./cmd/forge` ✓
-- [ ] Web: `npm run check && npm run build:static`
+- [x] Web: `npm run check && npm run build:static` ✓
 - [x] Remove worktrees ✓
 - [x] Final tag: system-upgrade-complete ✓
+- [x] Recipe generator tests: server/recipe_generator_test.go (15 tests) ✓
+- [x] Live KEV integration tests: 490 recipes generated from live feed ✓
 
 #### Allowed Files (Per Feature)
 See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`

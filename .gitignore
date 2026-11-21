@@ -133,6 +133,7 @@ node_modules/
 !.omo/
 .omo/*
 !.omo/plans/
+!.omo/reviews/
 !.omo/ulw-execute/
 !.omo/qa/
 !.omo/notepads/

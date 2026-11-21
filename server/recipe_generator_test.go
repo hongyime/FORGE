@@ -464,6 +464,84 @@ func TestAllFieldsMatch(t *testing.T) {
 	}
 }
 
+// TestRecipeGenerator_Stats_LiveKEV tests stats against live KEV feed.
+// This test requires network access.
+func TestRecipeGenerator_Stats_LiveKEV(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping live network test in short mode")
+	}
+
+	// Use real nuclei templates if available
+	nucleiDir := os.Getenv("NUCLEI_TEMPLATES_DIR")
+	if nucleiDir == "" {
+		home, _ := os.UserHomeDir()
+		nucleiDir = filepath.Join(home, "nuclei-templates")
+	}
+
+	if _, err := os.Stat(nucleiDir); err != nil {
+		t.Skipf("nuclei templates not found at %s", nucleiDir)
+	}
+
+	recipesDir := t.TempDir()
+	g := NewRecipeGenerator(nucleiDir, recipesDir)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	stats, err := g.Stats(ctx)
+	if err != nil {
+		t.Fatalf("Stats failed: %v", err)
+	}
+
+	// KEV catalog should have entries
+	if stats["kev_entries"] == 0 {
+		t.Error("kev_entries = 0, expected > 0")
+	}
+
+	t.Logf("KEV stats: %+v", stats)
+
+	// At least some should have templates (2024 CVEs are likely)
+	if stats["has_template"] == 0 {
+		t.Log("Warning: no templates found for KEV entries (expected for some)")
+	}
+}
+
+// TestRecipeGenerator_GenerateFromKEV_DryRun_Live tests dry-run against live feed.
+func TestRecipeGenerator_GenerateFromKEV_DryRun_Live(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping live network test in short mode")
+	}
+
+	nucleiDir := os.Getenv("NUCLEI_TEMPLATES_DIR")
+	if nucleiDir == "" {
+		home, _ := os.UserHomeDir()
+		nucleiDir = filepath.Join(home, "nuclei-templates")
+	}
+
+	if _, err := os.Stat(nucleiDir); err != nil {
+		t.Skipf("nuclei templates not found at %s", nucleiDir)
+	}
+
+	recipesDir := t.TempDir()
+	g := NewRecipeGenerator(nucleiDir, recipesDir)
+	g.SetDryRun(true)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	count, err := g.GenerateFromKEV(ctx)
+	if err != nil {
+		t.Fatalf("GenerateFromKEV failed: %v", err)
+	}
+
+	t.Logf("Generated %d recipe candidates (dry-run)", count)
+
+	// Should have generated at least some recipes for KEV entries with templates
+	if count == 0 {
+		t.Log("Warning: no recipes generated (may be expected if no templates match)")
+	}
+}
+
 // TestGTFOBinsSync_Integration tests the full sync with mock server.
 func TestGTFOBinsSync_Integration(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
