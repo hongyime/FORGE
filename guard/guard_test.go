@@ -36,6 +36,18 @@ func TestPreToolUsePassthrough(t *testing.T) {
 	}
 }
 
+func TestBlockRecordsOriginalCommand(t *testing.T) {
+	g := New()
+	result := g.block("Bash", "policy", "rm -rf /tmp/example")
+	if result.Decision != "block" {
+		t.Fatalf("decision = %q", result.Decision)
+	}
+	audit := g.Audit()
+	if len(audit) != 1 || audit[0].Action != "block" || audit[0].Command != "rm -rf /tmp/example" {
+		t.Fatalf("audit = %#v", audit)
+	}
+}
+
 // TestSystemBlockMessageIsEnglish pins the platform-governance framing
 // (systemBlockMessage) to English. That framing is the model-facing tool_result
 // that steers the pentest agent away from bypassing an intercept block, and for
@@ -68,4 +80,3 @@ func TestAutoApproveDefaultAndOverride(t *testing.T) {
 }
 
 var _ = hook.PreToolUse
-
