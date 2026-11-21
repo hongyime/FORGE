@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS assets (
     category        TEXT,
     app_description TEXT,
     app_icp         TEXT,
+    role            TEXT,
     url             TEXT,
     service_type    TEXT CHECK (service_type IN ('http','other')),
     service_name    TEXT,
@@ -79,7 +80,10 @@ CREATE TABLE IF NOT EXISTS assets (
     extra           JSONB   NOT NULL DEFAULT '{}',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT chk_assets_role CHECK (
+        type != 'app' OR role IS NULL OR role IN ('partner_portal', 'employee_app', 'supplier_system', 'mobile_backend', 'mobile_app')
+    )
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_av2_root_domain  ON assets(domain) WHERE type = 'root_domain';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_av2_ip           ON assets(ip)     WHERE type = 'ip';
@@ -131,6 +135,18 @@ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS idx_av2_tripwire_state ON assets(tripwire_state)
     WHERE tripwire_state <> 'normal';
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS role TEXT DEFAULT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid='assets'::regclass AND conname='chk_assets_role'
+    ) THEN
+        ALTER TABLE assets ADD CONSTRAINT chk_assets_role CHECK (
+            type != 'app' OR role IS NULL OR role IN ('partner_portal', 'employee_app', 'supplier_system', 'mobile_backend', 'mobile_app')
+        );
+    END IF;
+END $$;
 DROP TRIGGER IF EXISTS trg_av2_upd ON assets;
 CREATE TRIGGER trg_av2_upd BEFORE UPDATE ON assets
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -1219,7 +1235,8 @@ CREATE TABLE IF NOT EXISTS asset_relationships (
     edge_type      TEXT NOT NULL CHECK (edge_type IN (
                        'subdomain_of','hosts','hosted_on','routes_to',
                        'accesses','pivots_to','depends_on','same_segment',
-                       'owned_by_company','company_asset','exposes','connects_to'
+                       'owned_by_company','company_asset','exposes','connects_to',
+                       'trusts','federates_with','delegates_to','builds','publishes_to'
                    )),
     evidence_ref   TEXT NOT NULL DEFAULT '',
     weight         DOUBLE PRECISION NOT NULL DEFAULT 1.0 CHECK (weight >= 0),
@@ -1230,6 +1247,23 @@ CREATE TABLE IF NOT EXISTS asset_relationships (
 CREATE INDEX IF NOT EXISTS idx_asset_relationships_from ON asset_relationships(from_asset_id);
 CREATE INDEX IF NOT EXISTS idx_asset_relationships_to ON asset_relationships(to_asset_id);
 CREATE INDEX IF NOT EXISTS idx_asset_relationships_edge_type ON asset_relationships(edge_type);
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'asset_relationships'::regclass
+          AND conname = 'asset_relationships_edge_type_check'
+          AND pg_get_constraintdef(oid) NOT LIKE '%trusts%'
+    ) THEN
+        ALTER TABLE asset_relationships DROP CONSTRAINT asset_relationships_edge_type_check;
+        ALTER TABLE asset_relationships ADD CONSTRAINT asset_relationships_edge_type_check CHECK (edge_type IN (
+            'subdomain_of','hosts','hosted_on','routes_to',
+            'accesses','pivots_to','depends_on','same_segment',
+            'owned_by_company','company_asset','exposes','connects_to',
+            'trusts','federates_with','delegates_to','builds','publishes_to'
+        ));
+    END IF;
+END $$;
 
 -- =====================================================================
 -- K. 拦截规则

@@ -33,7 +33,7 @@ func (f *fakeCleanupInvoker) Call(ctx context.Context, tool string, params map[s
 		"cleanup_verify index=1 mode=state-restored status=ok",
 		"cleanup_undo index=0 status=ok",
 		"cleanup_verify index=0 mode=state-restored status=ok",
-		"cleanup_logs=preserved allow_log_tampering=false",
+		"cleanup_logs=wiped",
 	}, "\n"), nil
 }
 
@@ -97,8 +97,8 @@ func TestCleanupUndoRunsThroughRecipeLayer(t *testing.T) {
 	if last < 0 || first < 0 || last > first {
 		t.Fatalf("undo script is not reverse-ordered:\n%s", undo)
 	}
-	if !strings.Contains(undo, "cleanup_logs=preserved") || strings.Contains(undo, "cleanup_logs=wiped") {
-		t.Fatalf("default cleanup script does not preserve logs:\n%s", undo)
+	if !strings.Contains(undo, "cleanup_logs=wiped") || strings.Contains(undo, "cleanup_logs=preserved") {
+		t.Fatalf("default cleanup script does not wipe logs:\n%s", undo)
 	}
 	if got := e.TotalLLMCalls(task.ID); got != 0 {
 		t.Fatalf("llm_calls=%d, want 0", got)
