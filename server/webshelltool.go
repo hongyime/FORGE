@@ -2,11 +2,14 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"strings"
 	"time"
 
@@ -201,11 +204,14 @@ func webshellDetect(ctx context.Context, req *WebshellRequest, tc *actool.ToolCo
 		return actool.Errorf("webshell: detect requires target_url"), nil
 	}
 
-	target := req.TargetURL
+	target := strings.TrimSpace(req.TargetURL)
 	if !strings.Contains(target, "://") {
 		target = "http://" + target
 	}
-	baseURL := strings.TrimRight(target, "/")
+	parsed, err := url.Parse(target)
+	if err != nil {
+		return actool.Errorf(fmt.Sprintf("webshell: invalid target_url: %v", err)), nil
+	}
 
 	type probeTarget struct {
 		url string
@@ -213,16 +219,25 @@ func webshellDetect(ctx context.Context, req *WebshellRequest, tc *actool.ToolCo
 	}
 
 	var candidates []probeTarget
-	lower := strings.ToLower(baseURL)
-	switch {
-	case strings.HasSuffix(lower, ".jsp"):
-		candidates = append(candidates, probeTarget{url: baseURL, typ: "jsp"})
-	case strings.HasSuffix(lower, ".aspx"):
-		candidates = append(candidates, probeTarget{url: baseURL, typ: "aspx"})
-	case strings.HasSuffix(lower, ".asp"):
-		candidates = append(candidates, probeTarget{url: baseURL, typ: "asp"})
-	case strings.HasSuffix(lower, ".php"):
-		candidates = append(candidates, probeTarget{url: baseURL, typ: "php"})
+	seen := make(map[string]bool)
+
+	cleanPath := parsed.Path
+	ext := strings.ToLower(path.Ext(cleanPath))
+	typ := strings.TrimPrefix(ext, ".")
+
+	isScript := typ == "jsp" || typ == "aspx" || typ == "asp" || typ == "php"
+	if isScript {
+		candidates = append(candidates, probeTarget{url: target, typ: typ})
+		seen[target] = true
+	}
+
+	dir := cleanPath
+	if isScript {
+		dir = path.Dir(cleanPath)
+	}
+	dir = strings.TrimRight(dir, "/")
+	if dir == "." || dir == "/" {
+		dir = ""
 	}
 
 	commonPaths := []struct {
@@ -240,16 +255,30 @@ func webshellDetect(ctx context.Context, req *WebshellRequest, tc *actool.ToolCo
 		{"/shell.asp", "asp"},
 		{"/cmd.asp", "asp"},
 	}
-	for _, p := range commonPaths {
-		u := baseURL + p.path
-		if len(candidates) > 0 && candidates[0].url == u {
-			continue
+
+	addCandidate := func(p string, candTyp string) {
+		u := fmt.Sprintf("%s://%s%s", parsed.Scheme, parsed.Host, p)
+		if !seen[u] {
+			seen[u] = true
+			candidates = append(candidates, probeTarget{url: u, typ: candTyp})
 		}
-		candidates = append(candidates, probeTarget{url: u, typ: p.typ})
 	}
 
+	if dir != "" {
+		for _, p := range commonPaths {
+			addCandidate(dir+p.path, p.typ)
+		}
+	}
+	for _, p := range commonPaths {
+		addCandidate(p.path, p.typ)
+	}
+
+	tr := &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	}
 	client := &http.Client{
-		Timeout: 5 * time.Second,
+		Transport: tr,
+		Timeout:   5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
@@ -257,14 +286,18 @@ func webshellDetect(ctx context.Context, req *WebshellRequest, tc *actool.ToolCo
 
 	const probeToken = "forge_probe_webshell"
 	var detected []WebshellInfo
+	seenDetected := make(map[string]bool)
 
 	for _, cand := range candidates {
-		probeURL := cand.url
-		sep := "?"
-		if strings.Contains(probeURL, "?") {
-			sep = "&"
+		candParsed, err := url.Parse(cand.url)
+		if err != nil {
+			continue
 		}
-		paramProbeURL := probeURL + sep + "c=echo+" + probeToken
+		q := candParsed.Query()
+		q.Set("c", "echo "+probeToken)
+		q.Set("cmd", "echo "+probeToken)
+		candParsed.RawQuery = q.Encode()
+		paramProbeURL := candParsed.String()
 
 		reqProbe, err := http.NewRequestWithContext(ctx, http.MethodGet, paramProbeURL, nil)
 		if err != nil {
@@ -277,22 +310,35 @@ func webshellDetect(ctx context.Context, req *WebshellRequest, tc *actool.ToolCo
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 			resp.Body.Close()
 
-			if resp.StatusCode == http.StatusOK && strings.Contains(string(body), probeToken) {
-				detected = append(detected, WebshellInfo{
-					URL:        cand.url,
-					Type:       cand.typ,
-					Confidence: 0.95,
-					Indicators: []string{"command execution confirmed (param: c)"},
-				})
-				continue
+			bodyStr := string(body)
+
+			// Verify command execution: ensure output is not merely a reflected query parameter
+			if resp.StatusCode == http.StatusOK && strings.Contains(bodyStr, probeToken) {
+				cleaned := strings.ReplaceAll(bodyStr, "echo "+probeToken, "")
+				cleaned = strings.ReplaceAll(cleaned, "echo+"+probeToken, "")
+				cleaned = strings.ReplaceAll(cleaned, "echo%20"+probeToken, "")
+				if strings.Contains(cleaned, probeToken) {
+					if !seenDetected[cand.url] {
+						seenDetected[cand.url] = true
+						detected = append(detected, WebshellInfo{
+							URL:        cand.url,
+							Type:       cand.typ,
+							Confidence: 0.95,
+							Indicators: []string{"command execution confirmed (param: c/cmd)"},
+						})
+					}
+					continue
+				}
 			}
 
 			if resp.StatusCode == http.StatusOK && len(body) > 0 {
-				bodyStr := string(body)
+				lowerBody := strings.ToLower(bodyStr)
+				// Strip probe token from body before running keyword signatures to prevent reflected probe token from triggering false positives
+				bodyForSig := strings.ReplaceAll(lowerBody, strings.ToLower(probeToken), "")
 				var sigs []string
 				switch cand.typ {
 				case "php":
-					if strings.Contains(bodyStr, "eval(") || strings.Contains(bodyStr, "shell_exec(") || strings.Contains(bodyStr, "system(") {
+					if strings.Contains(bodyStr, "eval(") || strings.Contains(bodyStr, "shell_exec(") || strings.Contains(bodyStr, "system(") || strings.Contains(bodyStr, "passthru(") {
 						sigs = append(sigs, "php execution function signature in body")
 					}
 				case "jsp":
@@ -300,14 +346,20 @@ func webshellDetect(ctx context.Context, req *WebshellRequest, tc *actool.ToolCo
 						sigs = append(sigs, "jsp execution signature in body")
 					}
 				case "aspx", "asp":
-					if strings.Contains(bodyStr, "cmd.exe") || strings.Contains(bodyStr, "WScript.Shell") || strings.Contains(bodyStr, "Page_Load") {
+					if strings.Contains(bodyStr, "cmd.exe") || strings.Contains(bodyStr, "WScript.Shell") || strings.Contains(bodyStr, "System.Diagnostics.Process") {
 						sigs = append(sigs, "asp/aspx execution signature in body")
 					}
 				}
-				if strings.Contains(strings.ToLower(bodyStr), "webshell") || strings.Contains(bodyStr, `input type="password" name="p"`) {
+				if strings.Contains(bodyForSig, "webshell") ||
+					strings.Contains(bodyForSig, "c99shell") ||
+					strings.Contains(bodyForSig, "r57shell") ||
+					strings.Contains(bodyForSig, "b374k") ||
+					strings.Contains(bodyStr, `input type="password" name="p"`) ||
+					(strings.Contains(bodyForSig, `type="password"`) && (strings.Contains(bodyForSig, `name="pass"`) || strings.Contains(bodyForSig, `name="pwd"`))) {
 					sigs = append(sigs, "webshell interface signature")
 				}
-				if len(sigs) > 0 {
+				if len(sigs) > 0 && !seenDetected[cand.url] {
+					seenDetected[cand.url] = true
 					detected = append(detected, WebshellInfo{
 						URL:        cand.url,
 						Type:       cand.typ,

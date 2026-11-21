@@ -904,8 +904,14 @@ func (s *Server) seedWorkerStubbedToolsUnbind() {
 		return
 	}
 	for _, k := range []string{"supply_chain", "ios", "supplier_pivot"} {
-		_ = s.m.pg.RemoveAgentFromTool("worker", k)
-		_, _ = s.m.pg.Exec(`DELETE FROM tools WHERE key=$1`, k)
+		if err := s.m.pg.RemoveAgentFromTool("worker", k); err != nil {
+			log.Printf("[worker] failed to unbind stubbed tool %s: %v", k, err)
+			return
+		}
+		if _, err := s.m.pg.Exec(`DELETE FROM tools WHERE key=$1`, k); err != nil {
+			log.Printf("[tools] failed to delete stubbed tool %s: %v", k, err)
+			return
+		}
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 }
