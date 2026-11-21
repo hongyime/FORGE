@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"math/rand"
 	"net/url"
@@ -455,5 +456,134 @@ func TestFindingEvidenceHookThroughEvidenceStore(t *testing.T) {
 	}
 	if !foundTraffic || !foundEv {
 		t.Fatalf("hook failed to enqueue both targets, feed contains: %v", targets)
+	}
+}
+
+func TestFindingEvidenceCapClampedWhenEnvHigh(t *testing.T) {
+	s, _, feedPath, dbName := newTestServerWithDisposableDB(t)
+	t.Logf("Running TestFindingEvidenceCapClampedWhenEnvHigh on disposable DB: %s", dbName)
+
+	t.Setenv(feedMaxPerCycleEnv, "100")
+	if cfg := feedMaxPerCycle(); cfg != 100 {
+		t.Fatalf("feedMaxPerCycle() = %d, want 100", cfg)
+	}
+
+	// Prepare 35 distinct candidate hostnames in evidence JSON
+	var urls []string
+	for i := 1; i <= 35; i++ {
+		urls = append(urls, fmt.Sprintf("https://sub%d.captest.com/vuln", i))
+	}
+	evidenceJSON, _ := json.Marshal(map[string]any{
+		"urls": urls,
+	})
+
+	input := db.RecordFindingInput{
+		VulnClass: "sqli",
+		Summary:   "SQL injection across multiple subdomains",
+		Evidence:  string(evidenceJSON),
+	}
+
+	n := s.enqueueFindingEvidencePath(input, nil, feedPath)
+	if n > 25 {
+		t.Fatalf("enqueueFindingEvidencePath enqueued %d targets, want at most 25", n)
+	}
+	if n != 25 {
+		t.Fatalf("enqueueFindingEvidencePath enqueued %d targets, want exactly 25", n)
+	}
+
+	targets := readFeedTargets(t, feedPath)
+	if len(targets) > 25 {
+		t.Fatalf("feed has %d targets, want at most 25", len(targets))
+	}
+	if len(targets) != 25 {
+		t.Fatalf("feed has %d targets, want exactly 25", len(targets))
+	}
+}
+
+func TestFindingEvidenceHookPostCommitOrdering(t *testing.T) {
+	s, m, feedPath, dbName := newTestServerWithDisposableDB(t)
+	t.Logf("Running TestFindingEvidenceHookPostCommitOrdering on disposable DB: %s", dbName)
+
+	task, err := m.CreateTask("order test", "order-goal", nil, 0, 0)
+	if err != nil {
+		t.Fatalf("CreateTask failed: %v", err)
+	}
+	tid, _ := strconv.ParseInt(task.ID, 10, 64)
+
+	var hookCalled bool
+	var committedFindingFound bool
+	oldHook := db.FindingRecordHook
+	t.Cleanup(func() { db.FindingRecordHook = oldHook })
+
+	db.FindingRecordHook = func(ctx context.Context, in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, out *db.RecordedFinding) {
+		hookCalled = true
+		// Verify finding is already durably committed in PostgreSQL during hook execution
+		var count int
+		if err := m.pg.QueryRow(`SELECT count(*) FROM findings WHERE id=$1`, out.FindingID).Scan(&count); err == nil && count == 1 {
+			committedFindingFound = true
+		}
+		s.enqueueFindingEvidence(in, prepared)
+	}
+
+	input := db.RecordFindingInput{
+		TaskID:        tid,
+		ExplorationID: task.ExpID,
+		VulnClass:     "xss",
+		Name:          "Stored XSS",
+		Severity:      db.SeverityHigh,
+		Summary:       "Stored XSS in comment profile",
+		Evidence:      `{"matched_at": "https://post-commit.example.com/profile"}`,
+		Worker:        "worker",
+	}
+
+	ctx := context.Background()
+	recorded, err := s.evidenceStore().Record(ctx, input, nil)
+	if err != nil {
+		t.Fatalf("evidenceStore().Record failed: %v", err)
+	}
+	if recorded == nil || recorded.FindingID <= 0 {
+		t.Fatalf("invalid recorded finding: %#v", recorded)
+	}
+
+	if !hookCalled {
+		t.Fatal("FindingRecordHook was not called after commit")
+	}
+	if !committedFindingFound {
+		t.Fatal("FindingRecordHook ran before the finding was committed to PostgreSQL")
+	}
+
+	targets := readFeedTargets(t, feedPath)
+	found := false
+	for _, target := range targets {
+		if target == "post-commit.example.com" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("post-commit target not found in feed: %v", targets)
+	}
+
+	// Verify rollback case: hook must NEVER be called if transaction fails
+	hookCalledOnRollback := false
+	db.FindingRecordHook = func(ctx context.Context, in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, out *db.RecordedFinding) {
+		hookCalledOnRollback = true
+	}
+
+	badIntentID := int64(999999999)
+	badInput := db.RecordFindingInput{
+		TaskID:        tid,
+		ExplorationID: task.ExpID,
+		IntentID:      badIntentID, // invalid intent ID will cause RecordFindingTx to fail
+		VulnClass:     "xss",
+		Summary:       "Should rollback",
+		Evidence:      `{"matched_at": "https://should-rollback.example.com/xss"}`,
+	}
+	_, rerr := s.evidenceStore().Record(ctx, badInput, nil)
+	if rerr == nil {
+		t.Fatal("expected error on invalid intent_id, got nil")
+	}
+	if hookCalledOnRollback {
+		t.Fatal("FindingRecordHook was called on rolled-back transaction!")
 	}
 }

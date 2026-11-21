@@ -1164,7 +1164,11 @@ func (s *Server) enqueueFindingEvidencePath(in db.RecordFindingInput, prepared [
 	if len(candidates) == 0 {
 		return 0
 	}
+	const maxFindingEvidenceCap = 25
 	limit := feedMaxPerCycle()
+	if limit > maxFindingEvidenceCap || limit <= 0 {
+		limit = maxFindingEvidenceCap
+	}
 	claim := targetClaimFunc(s.m.pg.ClaimTargetLease)
 	n, err := enqueueFeedTargets(path, candidates, "finding_evidence", limit, claim)
 	if err != nil {

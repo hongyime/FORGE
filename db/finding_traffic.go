@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,8 +23,22 @@ var (
 	ErrEvidenceNotFound = errors.New("流量证据不存在")
 )
 
-// FindingRecordHook is invoked after a finding is recorded (if non-nil).
+// FindingRecordHook is invoked after a finding transaction commits successfully (if non-nil).
 var FindingRecordHook func(ctx context.Context, in RecordFindingInput, prepared []PreparedTrafficEvidence, out *RecordedFinding)
+
+// DispatchFindingRecordHook invokes FindingRecordHook safely after commit.
+// Any panic in the hook is caught and logged so it never fails or blocks the finding record.
+func DispatchFindingRecordHook(ctx context.Context, in RecordFindingInput, prepared []PreparedTrafficEvidence, out *RecordedFinding) {
+	if FindingRecordHook == nil || out == nil {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[finding-hook] recovered from panic: %v", r)
+		}
+	}()
+	FindingRecordHook(ctx, in, prepared, out)
+}
 
 // This lock covers the evidence filesystem as well as its SQL references. All
 // processes sharing the database use it, including readers, exports and GC.
@@ -392,9 +407,6 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			}
 			var terr error
 			existing.Traffic, terr = FindingTrafficTx(tx, findingID)
-			if terr == nil && FindingRecordHook != nil {
-				FindingRecordHook(ctx, in, prepared, existing)
-			}
 			return existing, terr
 		}
 		if findingID, nodeID, derr := findDuplicateFindingTx(tx, in); derr != nil {
@@ -406,9 +418,6 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			}
 			var terr error
 			existing.Traffic, terr = FindingTrafficTx(tx, findingID)
-			if terr == nil && FindingRecordHook != nil {
-				FindingRecordHook(ctx, in, prepared, existing)
-			}
 			return existing, terr
 		}
 	}
@@ -455,9 +464,6 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, o
 	}
 	var err error
 	out.Traffic, err = FindingTrafficTx(tx, out.FindingID)
-	if err == nil && FindingRecordHook != nil && out != nil {
-		FindingRecordHook(ctx, in, prepared, out)
-	}
 	return out, err
 }
 
@@ -465,6 +471,9 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, o
 func (s *ExplorationStore) RecordFinding(ctx context.Context, in RecordFindingInput) (out *RecordedFinding, err error) {
 	in.ExplorationID = s.expID
 	err = s.db.WithEvidenceTx(ctx, func(tx *sql.Tx) error { var e error; out, e = RecordFindingTx(ctx, tx, in, nil); return e })
+	if err == nil && out != nil {
+		DispatchFindingRecordHook(ctx, in, nil, out)
+	}
 	return
 }
 
