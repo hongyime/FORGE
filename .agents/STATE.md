@@ -16,6 +16,7 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - Allowed files: per .omo/plans/lessons-learned-fixes.md
 - Do-not-touch: policy/protected-files.sha256 (owner only), references/, AGENTS.md
 - Acceptance: each plan todo's acceptance criteria; F1-F4 final wave.
+
 ### 2026-11-14 — approved cleanup items
 - Base SHA: fa2c1278228b03634181fc84fb5fc74921a5092f
 - Allowed files: build.sh, go.mod, go.sum, traffic/impersonate/dialer.go, web/messages/en.json, web/vitest.config.ts, web/vitest.config.mts, .agents/STATE.md, policy/protected-files.sha256
@@ -27,3 +28,86 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - Allowed files: db/config_test.go, db/profile_dedup_test.go, db/task_archives_test.go, scripts/test-with-pg.sh, server/campaign_wiring_test.go, server/cloud_discovery.go, server/cloud_discovery_test.go, server/creds_profile_test.go, server/discovery_metrics_test.go, server/discovery_sources_test.go, server/distributed_creation_test.go, server/feed_class_test.go, server/feed_sink_test.go, server/feed_test.go, server/finding_workflow_test.go, server/intake_test.go, server/rediscovery_test.go, server/task_role_test.go, web/package.json, web/package-lock.json, web/src/app/globals.css, web/src/styles/shadcn-tailwind.css, .agents/STATE.md, policy/protected-files.sha256
 - Do-not-touch: references/, AGENTS.md, dropping/recreating the live forge database or volume, authorized target feed contents
 - Acceptance: use forge_test for DB-backed tests; resolve npm audit findings; pass Go and web checks; build and deploy the configured full Compose image with rollback available; verify health/version; resume the same paused task IDs and verify persisted task state.
+
+### 2026-11-15 — SYSTEM UPGRADE FULL DISPATCH (Wave 0-4)
+
+**Status**: IN PROGRESS - Wave 0 started
+**Base SHA**: 36370331
+**Resilience**: Cross-agent handoff protocol active (see below)
+
+#### Cross-Agent Handoff Protocol
+**If session ends (tokens/credits), next agent resumes from:**
+1. Read `.agents/STATE.md` → find current wave + step
+2. Read `.omo/plans/dispatch-plan.md` → get exact task scope
+3. Run `git worktree list` → see active worktrees
+4. Continue from last checkpoint (see Wave progress below)
+
+#### Wave Progress
+
+**Wave 0: Worktree Creation** — COMPLETE ✓
+- [x] Create forge-wt-tor (feature/tor-tunnel)
+- [x] Create forge-wt-softether (feature/softether-vpn)
+- [x] Create forge-wt-bloodalchemy (feature/bloodalchemy)
+- [x] Create forge-wt-saml (feature/saml-forgery)
+- [x] Create forge-wt-supplychain (feature/supply-chain)
+- [x] Create forge-wt-trustgraph (feature/trust-graph)
+- [x] Create forge-wt-adadvanced (feature/ad-advanced)
+- [x] Tag: wave-0-complete
+
+**Wave 1: Layer 0 (6 parallel)** — COMPLETE ✓
+- [x] builder-live-cap: MaxActiveTargets = 100
+- [x] builder-geoip: server/geoip.go
+- [x] builder-banner-cve: 50+ products (70+ patterns)
+- [x] builder-lolbins: Windows (50+) + Linux GTFOBins (100+) catalog
+- [x] builder-webhook-exfil: server/webhookexfil.go
+- [x] builder-edr-coverage: server/edrcoveragetool.go (detect/inventory/assess)
+- [ ] reviewer-wave1: Verify all 6
+- [ ] Tag: wave-1-complete
+
+**Wave 2: Layer 1 (5 parallel)** — PENDING
+- [ ] builder-ad-scale: 110K test
+- [ ] builder-peripheral: server/peripheraltool.go
+- [ ] builder-ios: server/iostool.go
+- [ ] builder-concurrent-100: scheduler + fairness
+- [ ] builder-supplier-pivot: server/supplierpivottool.go
+- [ ] reviewer-wave2: Verify all 5
+- [ ] Tag: wave-2-complete
+
+**Wave 3: Layer 2 (7 worktrees)** — PENDING
+- [ ] builder-tor (forge-wt-tor): tortool + tunneltool
+- [ ] builder-softether (forge-wt-softether): softethertool
+- [ ] builder-bloodalchemy (forge-wt-bloodalchemy): 3 paths
+- [ ] builder-saml (forge-wt-saml): samltool + forge
+- [ ] builder-supplychain (forge-wt-supplychain): supplychaintool
+- [ ] builder-trustgraph (forge-wt-trustgraph): trustgraphtool
+- [ ] builder-adadvanced (forge-wt-adadvanced): dcsync + rbcd + laps
+- [ ] reviewer-wave3: Verify each worktree
+- [ ] Tag: wave-3-complete
+
+**Wave 4: Layer 3 (sequential)** — PENDING
+- [ ] builder-webshells-jsp-aspx: 3 new recipes
+- [ ] builder-jsp-implants: server/jsp_implant.go
+- [ ] Tag: wave-4-complete
+
+**Integration & Cleanup** — PENDING
+- [ ] Merge all worktrees to main
+- [ ] Run full test suite: `go test ./...`
+- [ ] Build: `go build ./cmd/forge`
+- [ ] Web: `npm run check && npm run build:static`
+- [ ] Remove worktrees
+- [ ] Final tag: system-upgrade-complete
+
+#### Allowed Files (Per Feature)
+See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
+
+#### Do-Not-Touch
+- policy/protected-files.sha256 (except final digest update)
+- references/
+- AGENTS.md
+
+#### Acceptance Criteria
+1. All 22 features implemented
+2. All tests pass
+3. Build succeeds
+4. Documentation updated
+5. Worktrees cleaned up
