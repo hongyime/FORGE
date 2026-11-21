@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"strings"
+	"time"
 
 	"forge/internal/norma/permission"
 	actool "forge/internal/norma/tool"
@@ -22,28 +25,28 @@ type PeripheralRequest struct {
 }
 
 type PeripheralResult struct {
-	Status       string              `json:"status"`
-	Action       string              `json:"action"`
-	Discovered   []PeripheralSurface `json:"discovered,omitempty"`
-	Summary      string              `json:"summary,omitempty"`
-	NextSteps    []string            `json:"next_steps,omitempty"`
+	Status     string              `json:"status"`
+	Action     string              `json:"action"`
+	Discovered []PeripheralSurface `json:"discovered,omitempty"`
+	Summary    string              `json:"summary,omitempty"`
+	NextSteps  []string            `json:"next_steps,omitempty"`
 }
 
 type PeripheralSurface struct {
-	Type        string   `json:"type"`         // partner_portal, employee_app, supplier_portal, mobile_backend
-	Host        string   `json:"host"`
-	URL         string   `json:"url,omitempty"`
-	Title       string   `json:"title,omitempty"`
-	TechStack   []string `json:"tech_stack,omitempty"`
-	Confidence  float64  `json:"confidence"`   // 0.0-1.0
-	Indicators  []string `json:"indicators"`   // Evidence for classification
+	Type       string   `json:"type"` // partner_portal, employee_app, supplier_portal, mobile_backend
+	Host       string   `json:"host"`
+	URL        string   `json:"url,omitempty"`
+	Title      string   `json:"title,omitempty"`
+	TechStack  []string `json:"tech_stack,omitempty"`
+	Confidence float64  `json:"confidence"` // 0.0-1.0
+	Indicators []string `json:"indicators"` // Evidence for classification
 }
 
 // partnerPortalFingerprints identifies B2B/partner portals.
 var partnerPortalFingerprints = []struct {
-	Pattern     string
-	Platform    string
-	Confidence  float64
+	Pattern    string
+	Platform   string
+	Confidence float64
 }{
 	{"/partner", "generic partner portal", 0.6},
 	{"/partners", "generic partner portal", 0.6},
@@ -147,9 +150,9 @@ var supplierPortalFingerprints = []struct {
 
 // mobileBackendFingerprints identifies mobile API backends.
 var mobileBackendFingerprints = []struct {
-	Pattern    string
+	Pattern     string
 	BackendType string
-	Confidence float64
+	Confidence  float64
 }{
 	{"/api/mobile", "mobile API", 0.9},
 	{"/api/v1/mobile", "mobile API v1", 0.9},
@@ -212,13 +215,13 @@ func peripheralTool() actool.CoreTool {
 
 			switch req.Action {
 			case "partner_portal":
-				return discoverPartnerPortal(&req, tc)
+				return discoverPartnerPortal(ctx, &req, tc)
 			case "employee_app":
-				return discoverEmployeeApp(&req, tc)
+				return discoverEmployeeApp(ctx, &req, tc)
 			case "supplier_portal":
-				return discoverSupplierPortal(&req, tc)
+				return discoverSupplierPortal(ctx, &req, tc)
 			case "mobile_backend":
-				return discoverMobileBackend(&req, tc)
+				return discoverMobileBackend(ctx, &req, tc)
 			default:
 				return actool.Errorf(fmt.Sprintf("peripheral: unknown action: %s", req.Action)), nil
 			}
@@ -226,7 +229,7 @@ func peripheralTool() actool.CoreTool {
 	})
 }
 
-func discoverPartnerPortal(req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
+func discoverPartnerPortal(ctx context.Context, req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
 	result := &PeripheralResult{
 		Status:     "discovered",
 		Action:     "partner_portal",
@@ -240,23 +243,24 @@ func discoverPartnerPortal(req *PeripheralRequest, tc *actool.ToolContext) (acto
 		},
 	}
 
-	// In real implementation, would crawl target host looking for partner portal patterns
-	// For now, return discovery method indicators
 	for _, fp := range partnerPortalFingerprints[:10] {
-		result.Discovered = append(result.Discovered, PeripheralSurface{
+		surface := PeripheralSurface{
 			Type:       "partner_portal",
 			Host:       req.TargetHost,
-			URL:        fmt.Sprintf("https://%s%s", req.TargetHost, fp.Pattern),
+			URL:        peripheralURL(req.TargetHost, fp.Pattern),
 			Title:      fp.Platform,
 			Confidence: fp.Confidence,
 			Indicators: []string{fp.Pattern},
-		})
+		}
+		if peripheralSurfaceExists(ctx, surface.URL) {
+			result.Discovered = append(result.Discovered, surface)
+		}
 	}
 
 	return jsonResult(result)
 }
 
-func discoverEmployeeApp(req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
+func discoverEmployeeApp(ctx context.Context, req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
 	result := &PeripheralResult{
 		Status:     "discovered",
 		Action:     "employee_app",
@@ -271,20 +275,23 @@ func discoverEmployeeApp(req *PeripheralRequest, tc *actool.ToolContext) (actool
 	}
 
 	for _, fp := range employeeAppFingerprints[:10] {
-		result.Discovered = append(result.Discovered, PeripheralSurface{
+		surface := PeripheralSurface{
 			Type:       "employee_app",
 			Host:       req.TargetHost,
-			URL:        fmt.Sprintf("https://%s%s", req.TargetHost, fp.Pattern),
+			URL:        peripheralURL(req.TargetHost, fp.Pattern),
 			Title:      fp.AppType,
 			Confidence: fp.Confidence,
 			Indicators: []string{fp.Pattern},
-		})
+		}
+		if peripheralSurfaceExists(ctx, surface.URL) {
+			result.Discovered = append(result.Discovered, surface)
+		}
 	}
 
 	return jsonResult(result)
 }
 
-func discoverSupplierPortal(req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
+func discoverSupplierPortal(ctx context.Context, req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
 	result := &PeripheralResult{
 		Status:     "discovered",
 		Action:     "supplier_portal",
@@ -299,20 +306,23 @@ func discoverSupplierPortal(req *PeripheralRequest, tc *actool.ToolContext) (act
 	}
 
 	for _, fp := range supplierPortalFingerprints[:10] {
-		result.Discovered = append(result.Discovered, PeripheralSurface{
+		surface := PeripheralSurface{
 			Type:       "supplier_portal",
 			Host:       req.TargetHost,
-			URL:        fmt.Sprintf("https://%s%s", req.TargetHost, fp.Pattern),
+			URL:        peripheralURL(req.TargetHost, fp.Pattern),
 			Title:      fp.VendorType,
 			Confidence: fp.Confidence,
 			Indicators: []string{fp.Pattern},
-		})
+		}
+		if peripheralSurfaceExists(ctx, surface.URL) {
+			result.Discovered = append(result.Discovered, surface)
+		}
 	}
 
 	return jsonResult(result)
 }
 
-func discoverMobileBackend(req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
+func discoverMobileBackend(ctx context.Context, req *PeripheralRequest, tc *actool.ToolContext) (actool.Result, error) {
 	result := &PeripheralResult{
 		Status:     "discovered",
 		Action:     "mobile_backend",
@@ -327,17 +337,48 @@ func discoverMobileBackend(req *PeripheralRequest, tc *actool.ToolContext) (acto
 	}
 
 	for _, fp := range mobileBackendFingerprints[:10] {
-		result.Discovered = append(result.Discovered, PeripheralSurface{
+		surface := PeripheralSurface{
 			Type:       "mobile_backend",
 			Host:       req.TargetHost,
-			URL:        fmt.Sprintf("https://%s%s", req.TargetHost, fp.Pattern),
+			URL:        peripheralURL(req.TargetHost, fp.Pattern),
 			Title:      fp.BackendType,
 			Confidence: fp.Confidence,
 			Indicators: []string{fp.Pattern},
-		})
+		}
+		if peripheralSurfaceExists(ctx, surface.URL) {
+			result.Discovered = append(result.Discovered, surface)
+		}
 	}
 
 	return jsonResult(result)
+}
+
+func peripheralURL(target, path string) string {
+	if !strings.Contains(target, "://") {
+		target = "https://" + target
+	}
+	return strings.TrimRight(target, "/") + "/" + strings.TrimLeft(path, "/")
+}
+
+func peripheralSurfaceExists(ctx context.Context, rawURL string) bool {
+	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, rawURL, nil)
+	if err != nil {
+		return false
+	}
+	resp, err := client.Do(req)
+	if err == nil && resp.StatusCode == http.StatusMethodNotAllowed {
+		resp.Body.Close()
+		req, err = http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		if err == nil {
+			resp, err = client.Do(req)
+		}
+	}
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusMovedPermanently || resp.StatusCode == http.StatusFound
 }
 
 var peripheralDefaultAgents = []string{"worker"}

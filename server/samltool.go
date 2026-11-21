@@ -1,15 +1,24 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"crypto"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
+	"encoding/xml"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"forge/internal/norma/permission"
 	actool "forge/internal/norma/tool"
+
+	"github.com/beevik/etree"
+	dsig "github.com/russellhaering/goxmldsig"
 )
 
 // samlTool provides SAML 2.0 token parsing, validation, and forgery capabilities.
@@ -18,27 +27,27 @@ import (
 // Generic SAML 2.0 support for security testing of SSO implementations.
 
 type SAMLRequest struct {
-	Action         string `json:"action"`                     // parse, validate, forge, wrap, replay
-	SAMLResponse   string `json:"saml_response,omitempty"`    // Base64-encoded SAML response
-	SAMLRequest    string `json:"saml_request,omitempty"`     // Base64-encoded SAML request
-	Issuer         string `json:"issuer,omitempty"`           // For forge
-	Subject        string `json:"subject,omitempty"`          // For forge
-	Audience       string `json:"audience,omitempty"`         // For forge
-	Attributes     map[string]string `json:"attributes,omitempty"` // For forge
-	ValidityHours  int    `json:"validity_hours,omitempty"`   // For forge
-	SigningKey     string `json:"signing_key,omitempty"`      // For forge (PEM)
-	WrapTarget     string `json:"wrap_target,omitempty"`      // For wrap
+	Action        string            `json:"action"`                   // parse, validate, forge, wrap, replay
+	SAMLResponse  string            `json:"saml_response,omitempty"`  // Base64-encoded SAML response
+	SAMLRequest   string            `json:"saml_request,omitempty"`   // Base64-encoded SAML request
+	Issuer        string            `json:"issuer,omitempty"`         // For forge
+	Subject       string            `json:"subject,omitempty"`        // For forge
+	Audience      string            `json:"audience,omitempty"`       // For forge
+	Attributes    map[string]string `json:"attributes,omitempty"`     // For forge
+	ValidityHours int               `json:"validity_hours,omitempty"` // For forge
+	SigningKey    string            `json:"signing_key,omitempty"`    // For forge (PEM)
+	WrapTarget    string            `json:"wrap_target,omitempty"`    // For wrap
 }
 
 type SAMLResult struct {
-	Status       string                 `json:"status"`
-	Action       string                 `json:"action"`
-	Parsed       *ParsedSAML            `json:"parsed,omitempty"`
-	Validation   *SAMLValidation        `json:"validation,omitempty"`
-	ForgedToken  string                 `json:"forged_token,omitempty"`
-	WrappedToken string                 `json:"wrapped_token,omitempty"`
-	Summary      string                 `json:"summary,omitempty"`
-	NextSteps    []string               `json:"next_steps,omitempty"`
+	Status       string          `json:"status"`
+	Action       string          `json:"action"`
+	Parsed       *ParsedSAML     `json:"parsed,omitempty"`
+	Validation   *SAMLValidation `json:"validation,omitempty"`
+	ForgedToken  string          `json:"forged_token,omitempty"`
+	WrappedToken string          `json:"wrapped_token,omitempty"`
+	Summary      string          `json:"summary,omitempty"`
+	NextSteps    []string        `json:"next_steps,omitempty"`
 }
 
 type ParsedSAML struct {
@@ -59,14 +68,14 @@ type SAMLConditions struct {
 }
 
 type SAMLValidation struct {
-	Valid            bool     `json:"valid"`
-	SignatureValid   bool     `json:"signature_valid"`
-	Expired          bool     `json:"expired"`
-	TimeSkew         string   `json:"time_skew,omitempty"`
-	IssuerTrusted    bool     `json:"issuer_trusted"`
-	AudienceMatch    bool     `json:"audience_match"`
-	Errors           []string `json:"errors,omitempty"`
-	Warnings         []string `json:"warnings,omitempty"`
+	Valid          bool     `json:"valid"`
+	SignatureValid bool     `json:"signature_valid"`
+	Expired        bool     `json:"expired"`
+	TimeSkew       string   `json:"time_skew,omitempty"`
+	IssuerTrusted  bool     `json:"issuer_trusted"`
+	AudienceMatch  bool     `json:"audience_match"`
+	Errors         []string `json:"errors,omitempty"`
+	Warnings       []string `json:"warnings,omitempty"`
 }
 
 func samlTool() actool.CoreTool {
@@ -82,10 +91,10 @@ func samlTool() actool.CoreTool {
 				"description": "SAML operation to perform",
 			},
 			"saml_response": strParam("Base64-encoded SAML response"),
-			"saml_request": strParam("Base64-encoded SAML request"),
-			"issuer": strParam("Issuer URI for forged token"),
-			"subject": strParam("Subject nameID for forged token"),
-			"audience": strParam("Audience restriction for forged token"),
+			"saml_request":  strParam("Base64-encoded SAML request"),
+			"issuer":        strParam("Issuer URI for forged token"),
+			"subject":       strParam("Subject nameID for forged token"),
+			"audience":      strParam("Audience restriction for forged token"),
 			"attributes": map[string]any{
 				"type":        "object",
 				"description": "Attribute name-value pairs for forged token",
@@ -266,7 +275,7 @@ func samlForge(req *SAMLRequest, tc *actool.ToolContext) (actool.Result, error) 
 		attrs += fmt.Sprintf(`
       <saml:Attribute Name="%s" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic">
         <saml:AttributeValue>%s</saml:AttributeValue>
-      </saml:Attribute>`, name, value)
+	      </saml:Attribute>`, escapeSAMLXML(name), escapeSAMLXML(value))
 	}
 
 	assertion := fmt.Sprintf(`<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="%s" Version="2.0" IssueInstant="%s">
@@ -288,11 +297,18 @@ func samlForge(req *SAMLRequest, tc *actool.ToolContext) (actool.Result, error) 
     </saml:AttributeStatement>
   </saml:Assertion>
 </samlp:Response>`,
-		id, issueInstant, req.Issuer,
-		id, issueInstant, req.Issuer,
-		req.Subject,
-		notBefore, notOnOrAfter, req.Audience,
+		escapeSAMLXML(id), escapeSAMLXML(issueInstant), escapeSAMLXML(req.Issuer),
+		escapeSAMLXML(id), escapeSAMLXML(issueInstant), escapeSAMLXML(req.Issuer),
+		escapeSAMLXML(req.Subject),
+		escapeSAMLXML(notBefore), escapeSAMLXML(notOnOrAfter), escapeSAMLXML(req.Audience),
 		attrs)
+	if req.SigningKey != "" {
+		var err error
+		assertion, err = signSAMLAssertion(assertion, req.SigningKey)
+		if err != nil {
+			return actool.Errorf(fmt.Sprintf("saml: sign assertion: %v", err)), nil
+		}
+	}
 
 	// Base64 encode
 	encoded := base64.StdEncoding.EncodeToString([]byte(assertion))
@@ -312,6 +328,76 @@ func samlForge(req *SAMLRequest, tc *actool.ToolContext) (actool.Result, error) 
 	return jsonResult(result)
 }
 
+func escapeSAMLXML(value string) string {
+	var b bytes.Buffer
+	_ = xml.EscapeText(&b, []byte(value))
+	return b.String()
+}
+
+func signSAMLAssertion(raw, keyPEM string) (string, error) {
+	signer, err := parseSAMLSigningKey(keyPEM)
+	if err != nil {
+		return "", err
+	}
+	doc := etree.NewDocument()
+	if err := doc.ReadFromString(raw); err != nil {
+		return "", err
+	}
+	assertion := findSAMLElement(doc.Root(), "Assertion")
+	if assertion == nil || assertion.Parent() == nil {
+		return "", errors.New("assertion missing from SAML response")
+	}
+	ctx, err := dsig.NewSigningContext(signer, nil)
+	if err != nil {
+		return "", err
+	}
+	signed, err := ctx.SignEnveloped(assertion)
+	if err != nil {
+		return "", err
+	}
+	parent := assertion.Parent()
+	parent.RemoveChild(assertion)
+	parent.AddChild(signed)
+	return doc.WriteToString()
+}
+
+func findSAMLElement(root *etree.Element, tag string) *etree.Element {
+	if root == nil {
+		return nil
+	}
+	if root.Tag == tag {
+		return root
+	}
+	for _, child := range root.ChildElements() {
+		if found := findSAMLElement(child, tag); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func parseSAMLSigningKey(raw string) (crypto.Signer, error) {
+	block, _ := pem.Decode([]byte(raw))
+	if block == nil {
+		return nil, errors.New("invalid PEM private key")
+	}
+	if key, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		return key, nil
+	}
+	if key, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
+		return key, nil
+	}
+	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse private key: %w", err)
+	}
+	signer, ok := key.(crypto.Signer)
+	if !ok {
+		return nil, errors.New("private key does not support signing")
+	}
+	return signer, nil
+}
+
 func samlWrap(req *SAMLRequest, tc *actool.ToolContext) (actool.Result, error) {
 	if req.SAMLResponse == "" || req.WrapTarget == "" {
 		return actool.Errorf("saml: wrap requires saml_response and wrap_target"), nil
@@ -321,10 +407,10 @@ func samlWrap(req *SAMLRequest, tc *actool.ToolContext) (actool.Result, error) {
 	// Real implementation would manipulate XML structure
 
 	result := &SAMLResult{
-		Status:      "wrapped",
-		Action:      "wrap",
+		Status:       "wrapped",
+		Action:       "wrap",
 		WrappedToken: req.SAMLResponse, // Placeholder
-		Summary:     "XSW attack token generated",
+		Summary:      "XSW attack token generated",
 		NextSteps: []string{
 			"Test wrapped token against SP",
 			"Check for signature validation bypass",
@@ -340,9 +426,9 @@ func samlReplay(req *SAMLRequest, tc *actool.ToolContext) (actool.Result, error)
 	}
 
 	result := &SAMLResult{
-		Status:   "replay_ready",
-		Action:   "replay",
-		Summary:  "Token ready for replay attack testing",
+		Status:  "replay_ready",
+		Action:  "replay",
+		Summary: "Token ready for replay attack testing",
 		NextSteps: []string{
 			"Submit token to target SP",
 			"Check for replay window",
