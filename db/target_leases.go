@@ -19,21 +19,41 @@ type TargetLease struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// MaxTargetLeaseRetries is the maximum times a zero-finding target is retried before exhaustion.
+const MaxTargetLeaseRetries = 5
+
+// BaseTargetLeaseBackoff is the initial retry backoff duration (36 hours).
+const BaseTargetLeaseBackoff = 36 * time.Hour
+
+// CalculateTargetBackoff computes compounded exponential backoff based on attempts:
+// Attempt 1: 36h, Attempt 2: 72h, Attempt 3: 144h, Attempt 4: 288h, Attempt 5: 576h.
+func CalculateTargetBackoff(attempts int) time.Duration {
+	if attempts <= 1 {
+		return BaseTargetLeaseBackoff
+	}
+	shift := attempts - 1
+	if shift > 4 {
+		shift = 4
+	}
+	return BaseTargetLeaseBackoff * time.Duration(1<<shift)
+}
+
 // ClaimTargetLease inserts the lease and reports whether this caller won it.
 // A false result means the target was already claimed under the same kind.
 func (d *DB) ClaimTargetLease(target, kind string) (bool, error) {
 	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
 		return false, fmt.Errorf("target lease: target and kind are required")
 	}
-	// A released (done/failed) lease may be claimed again; only an active claim
-	// blocks a second caller.
+	// A released (done/failed) lease may be claimed again. Requeued leases can only
+	// be claimed once their compounded backoff has elapsed. Exhausted leases are permanently locked.
 	res, err := d.Exec(`
 INSERT INTO target_leases(target, kind, state)
 VALUES ($1, $2, 'claimed')
 ON CONFLICT (target, kind) DO UPDATE
 SET state = 'claimed', task_id = NULL, last_error = '', updated_at = now()
-WHERE target_leases.state <> 'claimed'
-   OR target_leases.updated_at < now() - interval '30 minutes'`, target, kind)
+WHERE (target_leases.state NOT IN ('claimed', 'requeued', 'exhausted'))
+   OR (target_leases.state = 'claimed' AND target_leases.updated_at < now() - interval '30 minutes')
+   OR (target_leases.state = 'requeued' AND target_leases.updated_at < now() - (interval '36 hours' * power(2, GREATEST(0, LEAST(4, target_leases.attempts - 1)))))`, target, kind)
 	if err != nil {
 		return false, fmt.Errorf("target lease claim: %w", err)
 	}
@@ -42,6 +62,46 @@ WHERE target_leases.state <> 'claimed'
 		return false, fmt.Errorf("target lease claim rows: %w", err)
 	}
 	return n > 0, nil
+}
+
+// RequeueTargetLeaseWithCompoundedBackoff sets a lease to 'requeued' with compounded backoff
+// if attempts < MaxTargetLeaseRetries (5). Once max retries are exceeded, it marks the lease 'exhausted'.
+// Returns requeued=true if queued for retry, false if exhausted.
+func (d *DB) RequeueTargetLeaseWithCompoundedBackoff(target, kind string, taskID int64) (bool, error) {
+	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
+		return false, fmt.Errorf("target lease: target and kind are required")
+	}
+	var task any
+	if taskID > 0 {
+		task = taskID
+	}
+
+	var attempts int
+	err := d.QueryRow(`SELECT attempts FROM target_leases WHERE target = $1 AND kind = $2`, target, kind).Scan(&attempts)
+	if err != nil {
+		return false, fmt.Errorf("query target lease attempts: %w", err)
+	}
+
+	newAttempts := attempts + 1
+	if newAttempts >= MaxTargetLeaseRetries {
+		_, err := d.Exec(`
+UPDATE target_leases
+SET state = 'exhausted', task_id = $1, attempts = $2, updated_at = now()
+WHERE target = $3 AND kind = $4`, task, newAttempts, target, kind)
+		if err != nil {
+			return false, fmt.Errorf("exhaust target lease: %w", err)
+		}
+		return false, nil
+	}
+
+	_, err = d.Exec(`
+UPDATE target_leases
+SET state = 'requeued', task_id = $1, attempts = $2, updated_at = now()
+WHERE target = $3 AND kind = $4`, task, newAttempts, target, kind)
+	if err != nil {
+		return false, fmt.Errorf("requeue target lease: %w", err)
+	}
+	return true, nil
 }
 
 // ReleaseTargetLease closes a claimed lease. A non-empty errMsg marks it failed;

@@ -148,3 +148,122 @@ func TestTargetLeaseListFiltersByState(t *testing.T) {
 		t.Fatalf("done lease %q leaked into the failed list", done)
 	}
 }
+
+func TestCalculateTargetBackoff(t *testing.T) {
+	cases := []struct {
+		attempts int
+		want     time.Duration
+	}{
+		{0, 36 * time.Hour},
+		{1, 36 * time.Hour},
+		{2, 72 * time.Hour},
+		{3, 144 * time.Hour},
+		{4, 288 * time.Hour},
+		{5, 576 * time.Hour},
+		{6, 576 * time.Hour},
+		{10, 576 * time.Hour},
+	}
+	for _, tc := range cases {
+		got := CalculateTargetBackoff(tc.attempts)
+		if got != tc.want {
+			t.Errorf("CalculateTargetBackoff(%d) = %v, want %v", tc.attempts, got, tc.want)
+		}
+	}
+}
+
+func TestTargetLeaseCompoundedExponentialBackoff(t *testing.T) {
+	d, prefix := targetLeaseFixture(t)
+	target := prefix + "compounded.example.com"
+
+	// Initial claim
+	if won, err := d.ClaimTargetLease(target, "subdomain"); err != nil || !won {
+		t.Fatalf("initial claim won=%v, err=%v", won, err)
+	}
+
+	// Requeue 1 (attempts becomes 1, backoff 36h)
+	requeued, err := d.RequeueTargetLeaseWithCompoundedBackoff(target, "subdomain", 101)
+	if err != nil || !requeued {
+		t.Fatalf("requeue 1: requeued=%v, err=%v", requeued, err)
+	}
+
+	// Cannot reclaim immediately (36h hasn't passed)
+	won, err := d.ClaimTargetLease(target, "subdomain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if won {
+		t.Fatal("should not be able to reclaim immediately during 36h backoff")
+	}
+
+	// Simulate 37 hours passing
+	if _, err := d.Exec(`UPDATE target_leases SET updated_at = now() - interval '37 hours' WHERE target = $1 AND kind = $2`, target, "subdomain"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Can reclaim after 37h
+	won, err = d.ClaimTargetLease(target, "subdomain")
+	if err != nil || !won {
+		t.Fatalf("claim after 37h won=%v, err=%v", won, err)
+	}
+
+	// Requeue 2 (attempts becomes 2, backoff 72h)
+	requeued, err = d.RequeueTargetLeaseWithCompoundedBackoff(target, "subdomain", 102)
+	if err != nil || !requeued {
+		t.Fatalf("requeue 2: requeued=%v, err=%v", requeued, err)
+	}
+
+	// Simulate 40 hours passing (less than 72h)
+	if _, err := d.Exec(`UPDATE target_leases SET updated_at = now() - interval '40 hours' WHERE target = $1 AND kind = $2`, target, "subdomain"); err != nil {
+		t.Fatal(err)
+	}
+	won, err = d.ClaimTargetLease(target, "subdomain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if won {
+		t.Fatal("should not be claimable at 40h when 72h required")
+	}
+
+	// Requeue until exhaustion (attempts reach 5)
+	// Requeue 3:
+	if requeued, err := d.RequeueTargetLeaseWithCompoundedBackoff(target, "subdomain", 103); err != nil || !requeued {
+		t.Fatalf("requeue 3 failed: %v", err)
+	}
+	// Requeue 4:
+	if requeued, err := d.RequeueTargetLeaseWithCompoundedBackoff(target, "subdomain", 104); err != nil || !requeued {
+		t.Fatalf("requeue 4 failed: %v", err)
+	}
+	// Requeue 5 (5th attempt): should return requeued=false, state='exhausted'
+	requeued, err = d.RequeueTargetLeaseWithCompoundedBackoff(target, "subdomain", 105)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requeued {
+		t.Fatal("5th retry should mark exhausted and return requeued=false")
+	}
+
+	// Verify state is exhausted in database
+	leases, err := d.ListTargetLeases("exhausted", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := findTargetLease(leases, target)
+	if found == nil {
+		t.Fatalf("lease %q should be listed as exhausted", target)
+	}
+	if found.Attempts != 5 {
+		t.Errorf("attempts = %d, want 5", found.Attempts)
+	}
+
+	// Exhausted lease cannot be claimed even after months
+	if _, err := d.Exec(`UPDATE target_leases SET updated_at = now() - interval '1 year' WHERE target = $1 AND kind = $2`, target, "subdomain"); err != nil {
+		t.Fatal(err)
+	}
+	won, err = d.ClaimTargetLease(target, "subdomain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if won {
+		t.Fatal("exhausted lease should never be claimed")
+	}
+}
