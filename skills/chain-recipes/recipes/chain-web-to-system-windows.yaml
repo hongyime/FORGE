@@ -1,0 +1,31 @@
+id: chain-web-to-system-windows
+match:
+  goal_type: exploit
+  asset_type: [service, web]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+    - web-rce-confirmed
+notes: "Full chain from web RCE to SYSTEM on authorized {host}. Combines foothold → enum → token abuse."
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        echo "Chain: web-rce → winpeas → token-abuse"
+        echo "Step 1: Confirm web shell access on {url}"
+    needs_llm: false
+    timeout_seconds: 10
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Confirm web RCE foothold on {host}. Then run windows-privesc-surface recipe for enum, followed by appropriate token-abuse or Potato attack recipe for escalation.'
+      payload: 'Chain steps: (1) Confirm shell, (2) Run winPEAS, (3) Run token abuse escalation'
+      inverse: 'Clean up uploaded shells, revert any scheduled tasks or services created'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 5
+entry: code-exec
+produces: [foothold]
+reversible: false
+preconditions: [target-authorization-confirmed, os-windows]

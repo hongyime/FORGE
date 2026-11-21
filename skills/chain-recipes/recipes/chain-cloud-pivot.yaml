@@ -1,0 +1,30 @@
+id: chain-cloud-pivot
+match:
+  goal_type: exploit
+  asset_type: [cloud-instance]
+  prior_state:
+    - target-authorization-confirmed
+    - cloud-instance-access
+notes: "Full cloud pivot chain from instance access to account takeover. Metadata service → credentials → cross-account pivot."
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        echo "Chain: metadata → credentials → pivot"
+        echo "Step 1: Identify cloud provider (AWS/GCP/Azure)"
+    needs_llm: false
+    timeout_seconds: 10
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'From cloud instance, query metadata endpoint for IAM credentials or user-data secrets. Use credentials to enumerate account, pivot to higher-privilege resources or cross-account targets.'
+      payload: 'Chain steps: (1) Query metadata, (2) Extract credentials, (3) Enumerate account, (4) Pivot to target resource'
+      inverse: 'Remove any created IAM users/keys, revert instance profile changes, delete temporary resources'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 5
+entry: credential-theft
+produces: [account-access]
+reversible: false
+preconditions: [target-authorization-confirmed, cloud-instance-access]

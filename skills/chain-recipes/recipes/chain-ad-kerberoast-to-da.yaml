@@ -1,0 +1,31 @@
+id: chain-ad-kerberoast-to-da
+match:
+  goal_type: exploit
+  asset_type: [domain-controller, active-directory]
+  prior_state:
+    - target-authorization-confirmed
+    - domain-user-credentials
+    - domain-joined
+notes: "Full AD attack chain from domain user to Domain Admin. Kerberoast → DCSync → DA compromise."
+steps:
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        echo "Chain: kerberoast → dcsync → domain-admin"
+        echo "Step 1: Verify domain user context"
+    needs_llm: false
+    timeout_seconds: 10
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'From domain user, run kerberoast recipe to harvest SPN tickets, crack for service account creds. Then run dcsync recipe to dump NTLM hashes, pass-the-hash to DA.'
+      payload: 'Chain steps: (1) Kerberoast SPNs, (2) Crack tickets, (3) DCSync hashes, (4) PtH to DA'
+      inverse: 'Delete any created scheduled tasks, remove backdoored accounts, clear event logs only with explicit authorization'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 5
+entry: credential-theft
+produces: [domain-admin]
+reversible: false
+preconditions: [target-authorization-confirmed, domain-user-credentials, domain-joined]
