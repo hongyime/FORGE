@@ -49,7 +49,7 @@ func TestCampaignConfigKeysParseAndValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("defaults: %v", err)
 	}
-	if cfg.GlobalFanoutSlots != 4 || cfg.MaxActiveTargets != 2 || cfg.StartDelaySecondsMin != 10 ||
+	if cfg.GlobalFanoutSlots != 4 || cfg.MaxActiveTargets != 100 || cfg.StartDelaySecondsMin != 10 ||
 		cfg.StartDelaySecondsMax != 30 || cfg.BurstSize != 2 || cfg.EgressGate != "warn" ||
 		cfg.RediscoveryIntervalMinutes != 360 || cfg.CloudDiscoveryIntervalMinutes != 1440 ||
 		cfg.DiscoverySourcesIntervalMinutes != 1440 || cfg.NVDMaxPages != 5 {

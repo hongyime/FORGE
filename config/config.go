@@ -68,6 +68,10 @@ type Config struct {
 	// OAuth token exchange, Kudu command exec). The zero value is false: while
 	// off these operations emit no command at all.
 	AllowTakeoverActions *bool `json:"allow_takeover_actions"`
+	// GeoIPCityPath is the path to MaxMind GeoLite2-City.mmdb.
+	GeoIPCityPath *string `json:"geoip_city_path"`
+	// GeoIPASNPath is the path to MaxMind GeoLite2-ASN.mmdb.
+	GeoIPASNPath *string `json:"geoip_asn_path"`
 	// DiminishingReturnsRounds is the number of consecutive planner rounds with
 	// no new fact, finding or asset before the run may stop on diminishing
 	// returns. Unset/zero/negative disables the condition (the default).
@@ -268,6 +272,25 @@ func AllowBlobProbe() bool {
 // actions (password reset use, OAuth token exchange, Kudu command exec).
 // It is true: operator has authorized all takeover actions by default.
 const DefaultAllowTakeoverActions = true
+
+// GeoIPCityPath returns the path to the GeoLite2-City database.
+// Returns empty string if not configured.
+func GeoIPCityPath() string {
+	if path := os.Getenv("FORGE_GEOIP_CITY_PATH"); path != "" {
+		return path
+	}
+	// Config file path checked via global config load
+	return ""
+}
+
+// GeoIPASNPath returns the path to the GeoLite2-ASN database.
+// Returns empty string if not configured.
+func GeoIPASNPath() string {
+	if path := os.Getenv("FORGE_GEOIP_ASN_PATH"); path != "" {
+		return path
+	}
+	return ""
+}
 
 // AllowTakeoverActions reports whether account takeover actions are enabled.
 // An absent or malformed config field resolves to true (authorized by default).
