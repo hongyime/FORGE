@@ -18,7 +18,7 @@ import (
 // LAPS: Local Administrator Password Solution extraction
 
 type ADAdvancedRequest struct {
-	Action       string   `json:"action"`               // dcsync, rbcd, laps
+	Action       string   `json:"action"` // dcsync, rbcd, laps
 	TargetDC     string   `json:"target_dc,omitempty"`
 	Domain       string   `json:"domain,omitempty"`
 	Username     string   `json:"username,omitempty"`
@@ -27,13 +27,13 @@ type ADAdvancedRequest struct {
 }
 
 type ADAdvancedResult struct {
-	Status       string          `json:"status"`
-	Action       string          `json:"action"`
-	Credentials  []ADCredential  `json:"credentials,omitempty"`
-	RBCDResult   *RBCDResult     `json:"rbcd_result,omitempty"`
-	LAPSResult   *LAPSResult     `json:"laps_result,omitempty"`
-	Summary      string          `json:"summary,omitempty"`
-	NextSteps    []string        `json:"next_steps,omitempty"`
+	Status      string         `json:"status"`
+	Action      string         `json:"action"`
+	Credentials []ADCredential `json:"credentials,omitempty"`
+	RBCDResult  *RBCDResult    `json:"rbcd_result,omitempty"`
+	LAPSResult  *LAPSResult    `json:"laps_result,omitempty"`
+	Summary     string         `json:"summary,omitempty"`
+	NextSteps   []string       `json:"next_steps,omitempty"`
 }
 
 type ADCredential struct {
@@ -44,10 +44,10 @@ type ADCredential struct {
 }
 
 type RBCDResult struct {
-	TargetComputer   string `json:"target_computer"`
-	DelegateTo       string `json:"delegate_to"`
-	Success          bool   `json:"success"`
-	TicketPath       string `json:"ticket_path,omitempty"`
+	TargetComputer string `json:"target_computer"`
+	DelegateTo     string `json:"delegate_to"`
+	Success        bool   `json:"success"`
+	TicketPath     string `json:"ticket_path,omitempty"`
 }
 
 type LAPSResult struct {
@@ -68,9 +68,9 @@ func adAdvancedTool() actool.CoreTool {
 				"enum":        []string{"dcsync", "rbcd", "laps"},
 				"description": "AD attack technique",
 			},
-			"target_dc": strParam("Target domain controller"),
-			"domain": strParam("Target domain (e.g., contoso.com)"),
-			"username": strParam("Target username for DCSync"),
+			"target_dc":     strParam("Target domain controller"),
+			"domain":        strParam("Target domain (e.g., contoso.com)"),
+			"username":      strParam("Target username for DCSync"),
 			"computer_name": strParam("Target computer for RBCD/LAPS"),
 			"sids": map[string]any{
 				"type":        "array",
@@ -109,10 +109,10 @@ func adDCSync(req *ADAdvancedRequest, tc *actool.ToolContext) (actool.Result, er
 	}
 
 	result := &ADAdvancedResult{
-		Status: "simulated",
-		Action: "dcsync",
+		Status:      "simulated",
+		Action:      "dcsync",
 		Credentials: []ADCredential{},
-		Summary: fmt.Sprintf("DCSync simulation against %s for domain %s", req.TargetDC, req.Domain),
+		Summary:     fmt.Sprintf("DCSync simulation against %s for domain %s", req.TargetDC, req.Domain),
 		NextSteps: []string{
 			"Use extracted hashes for pass-the-hash",
 			"Check for Kerberoastable accounts",
@@ -201,8 +201,8 @@ func (s *Server) seedADAdvancedTools() error {
 }
 
 // Helper for running impacket/mimikatz commands
-func runADTool(tool string, args ...string) (string, error) {
-	cmd := exec.Command(tool, args...)
+func runADTool(ctx context.Context, tool string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, tool, args...)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }

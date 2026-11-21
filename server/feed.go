@@ -322,7 +322,7 @@ func (s *Server) processFeedOnce(path string) int {
 	}
 	activeGoals := map[string]bool{}
 	if s.m != nil && s.m.pg != nil {
-		if rows, err := s.m.pg.Query(`SELECT goal FROM tasks WHERE deleted_at IS NULL`); err == nil {
+		if rows, err := s.m.pg.Query(`SELECT goal FROM tasks WHERE deleted_at IS NULL AND status IN ('running', 'pending')`); err == nil {
 			defer rows.Close()
 			for rows.Next() {
 				var g string
