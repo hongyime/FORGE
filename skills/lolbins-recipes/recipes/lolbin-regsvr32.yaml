@@ -1,0 +1,28 @@
+id: lolbin-regsvr32
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Windows regsvr32 execution capability check on authorized {host}. Read-only check."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        regsvr32 /? 2>&1 | head -5
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review regsvr32 availability on {host}. LOLBin can execute COM objects if authorized.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 3
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed, os-windows]
