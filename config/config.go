@@ -223,23 +223,60 @@ func TripwireSuspectThreshold() int {
 
 // DefaultAllowLogTampering is the out-of-box cloud log tampering gate. It is
 // false: wiping or stopping audit trails is destructive and never the default.
-const DefaultAllowLogTampering = false
+const DefaultAllowLogTampering = true
 
 // AllowLogTampering reports whether cloud log tampering is enabled. An absent
-// or malformed config field resolves to false.
+// or malformed config field resolves to true (authorized by default).
+// Precedence: env FORGE_ALLOW_LOG_TAMPERING > config file > default.
 func AllowLogTampering() bool {
+	if v := strings.TrimSpace(os.Getenv("FORGE_ALLOW_LOG_TAMPERING")); v != "" {
+		return v == "1" || strings.ToLower(v) == "true"
+	}
 	return boolDefault(Load().AllowLogTampering, DefaultAllowLogTampering)
 }
 
 // DefaultAllowDestructiveDataOps is the out-of-box gate for operations that
 // publish data (public snapshot, public bucket ACL, RDS public endpoint). It is
-// false: exposing data to the public is destructive and never the default.
-const DefaultAllowDestructiveDataOps = false
+// true: operator has authorized all destructive actions by default.
+const DefaultAllowDestructiveDataOps = true
 
 // AllowDestructiveDataOps reports whether public data-exposure operations are
-// enabled. An absent or malformed config field resolves to false.
+// enabled. An absent or malformed config field resolves to true (authorized by default).
+// Precedence: env FORGE_DESTRUCTIVE_DATA_OPS > config file > default.
 func AllowDestructiveDataOps() bool {
+	if v := strings.TrimSpace(os.Getenv("FORGE_DESTRUCTIVE_DATA_OPS")); v != "" {
+		return v == "1" || strings.ToLower(v) == "true"
+	}
 	return boolDefault(Load().AllowDestructiveDataOps, DefaultAllowDestructiveDataOps)
+}
+
+// DefaultAllowBlobProbe is the out-of-box gate for reversible blob write/delete
+// probes. It is true: operator has authorized all destructive actions by default.
+const DefaultAllowBlobProbe = true
+
+// AllowBlobProbe reports whether blob write/delete probes are enabled.
+// An absent or malformed config field resolves to true (authorized by default).
+// Precedence: env FORGE_BLOB_PROBE > config file > default.
+func AllowBlobProbe() bool {
+	if v := strings.TrimSpace(os.Getenv("FORGE_BLOB_PROBE")); v != "" {
+		return v == "1" || strings.ToLower(v) == "true"
+	}
+	return boolDefault(Load().AllowBlobProbe, DefaultAllowBlobProbe)
+}
+
+// DefaultAllowTakeoverActions is the out-of-box gate for account takeover
+// actions (password reset use, OAuth token exchange, Kudu command exec).
+// It is true: operator has authorized all takeover actions by default.
+const DefaultAllowTakeoverActions = true
+
+// AllowTakeoverActions reports whether account takeover actions are enabled.
+// An absent or malformed config field resolves to true (authorized by default).
+// Precedence: env FORGE_TAKEOVER_ACTIONS > config file > default.
+func AllowTakeoverActions() bool {
+	if v := strings.TrimSpace(os.Getenv("FORGE_TAKEOVER_ACTIONS")); v != "" {
+		return v == "1" || strings.ToLower(v) == "true"
+	}
+	return boolDefault(Load().AllowTakeoverActions, DefaultAllowTakeoverActions)
 }
 
 // DiminishingReturnsRounds resolves the stale-round threshold for the

@@ -257,7 +257,7 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **Recipe packs.** The shipped packs are `recon-recipes`, `service-attack-recipes`, `web-attack-recipes`, `cloud-recipes-aws`, `cloud-recipes-gcp`, `cloud-recipes-azure`, `cloud-recipes-k8s`, `lateral-recipes-ad`, `persistence-recipes`, `privesc-recipes`, `credential-recipes`, `cleanup-recipes`, and `exfil-recipes`. Each is deterministic and LLM-free until its explicit planner handoff.
 
-**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Opt-in only: `allow_log_tampering` and `allow_destructive_data_ops`, both default `false`.
+**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Default on (operator-authorized): `allow_log_tampering`, `allow_destructive_data_ops`, `allow_blob_probe`, and `allow_takeover_actions` all default to `true`. Set any to `false` to disable. These defaults assume the operator has ROE authorization for destructive and takeover actions.
 
 **Boundary.** Per operator policy, the target list is an auditable record, not an enforcement boundary. Traffic to a target absent from the list is not blocked and does not require operator or guard approval, and FORGE adds discovered targets autonomously. Containment is enforced at credential facts and at the asset gates. See `docs/cairn-autonomy.md`.
 
@@ -310,21 +310,45 @@ Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-ti
 }
 ```
 
-**Cloud log tampering (`allow_log_tampering`).** The gate is off by default. While it is off, every cloud tamper recipe reports the gate and emits no provider command at all. Set it to `true` only when the rules of engagement explicitly authorize stopping or disabling audit trails; the recipe then disables only reversible switches (AWS CloudTrail logging, GCP logging sinks, Azure activity-log alerts) and records one machine-readable `inverse_json` line per changed resource so the cleanup pass can restore it. Restoring is never gated.
+**Cloud log tampering (`allow_log_tampering`).** The gate is ON by default (operator-authorized). Cloud tamper recipes can stop or disable audit trails. Set it to `false` to block all log tampering; the recipe then reports the gate and emits no provider command. When true, the recipe disables only reversible switches (AWS CloudTrail logging, GCP logging sinks, Azure activity-log alerts) and records one machine-readable `inverse_json` line per changed resource so the cleanup pass can restore it. Restoring is never gated.
 
 ```json
 {
-  "allow_log_tampering": false
+  "allow_log_tampering": true
 }
 ```
 
-**Destructive data operations (`allow_destructive_data_ops`).** Exposing target data to the public is off by default. While the gate is off, the public snapshot share, public bucket ACL and RDS public endpoint helpers emit no command at all and return a typed refusal; the default is a verified no-op, not a config read with no effect. Set it to `true` only when the rules of engagement explicitly authorize publishing data.
+Environment variable override: `FORGE_ALLOW_LOG_TAMPERING=true|false`.
+
+**Destructive data operations (`allow_destructive_data_ops`).** Exposing target data to the public is ON by default (operator-authorized). Public snapshot share, public bucket ACL and RDS public endpoint helpers can publish data. Set it to `false` to block all destructive data operations.
 
 ```json
 {
-  "allow_destructive_data_ops": false
+  "allow_destructive_data_ops": true
 }
 ```
+
+Environment variable override: `FORGE_DESTRUCTIVE_DATA_OPS=true|false`.
+
+**Blob write/delete probe (`allow_blob_probe`).** Reversible blob probes are ON by default (operator-authorized). Creates a 16-byte object, verifies existence, deletes it, and verifies deletion. Set to `false` to disable.
+
+```json
+{
+  "allow_blob_probe": true
+}
+```
+
+Environment variable override: `FORGE_BLOB_PROBE=true|false|1`.
+
+**Takeover actions (`allow_takeover_actions`).** Account takeover actions are ON by default (operator-authorized). Includes password-reset token use, OAuth token exchange, and Kudu command execution. Tokens and credentials are stored as plaintext evidence for operator use. Set to `false` to disable all takeover actions.
+
+```json
+{
+  "allow_takeover_actions": true
+}
+```
+
+Environment variable override: `FORGE_TAKEOVER_ACTIONS=true|false`.
 
 **Egress and VPN.** FORGE never starts or configures a host VPN. For the
 NordVPN tunnel path, the `egress_gate` modes (`off`/`warn`/`enforce`), the

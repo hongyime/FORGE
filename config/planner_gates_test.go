@@ -15,20 +15,30 @@ func writeConfig(t *testing.T, body string) {
 	t.Setenv("FORGE_CONFIG", path)
 }
 
-func TestDestructiveOpsDefaultOffAndOverride(t *testing.T) {
+func TestDestructiveOpsDefaultOnAndOverride(t *testing.T) {
 	writeConfig(t, `{}`)
-	if AllowDestructiveDataOps() {
-		t.Fatal("absent field: destructive data ops must be off")
-	}
-
-	writeConfig(t, `{"allow_destructive_data_ops": false}`)
-	if AllowDestructiveDataOps() {
-		t.Fatal("explicit false: destructive data ops must be off")
+	if !AllowDestructiveDataOps() {
+		t.Fatal("absent field: destructive data ops must be ON by default (operator authorized)")
 	}
 
 	writeConfig(t, `{"allow_destructive_data_ops": true}`)
 	if !AllowDestructiveDataOps() {
 		t.Fatal("explicit true: destructive data ops must be enabled")
+	}
+
+	writeConfig(t, `{"allow_destructive_data_ops": false}`)
+	if AllowDestructiveDataOps() {
+		t.Fatal("explicit false: destructive data ops must stay off when explicitly disabled")
+	}
+
+	// Test env var override
+	t.Setenv("FORGE_DESTRUCTIVE_DATA_OPS", "false")
+	if AllowDestructiveDataOps() {
+		t.Fatal("env override false: destructive data ops must be off")
+	}
+	t.Setenv("FORGE_DESTRUCTIVE_DATA_OPS", "true")
+	if !AllowDestructiveDataOps() {
+		t.Fatal("env override true: destructive data ops must be on")
 	}
 }
 

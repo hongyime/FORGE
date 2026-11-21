@@ -33,10 +33,46 @@ func TestGCPRecipesLoad(t *testing.T) {
 	}
 }
 
-// TestGCPRecipesLogEvasionGateOffIsNoOp executes the first log-evasion step
-// with allow_log_tampering=false and proves it exits successfully without
-// reaching a provider command. Remove the gate branch and this test fails.
-func TestGCPRecipesLogEvasionGateOffIsNoOp(t *testing.T) {
+// TestGCPRecipesLogEvasionGateOnRuns executes the first log-evasion step
+// with allow_log_tampering=true (the default) and proves it runs.
+// Remove the gate branch and this test fails.
+func TestGCPRecipesLogEvasionGateOnRuns(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not available")
+	}
+	set, err := LoadSkill(filepath.Join(repoRoot(t), "skills"), "cloud-recipes-gcp")
+	if err != nil {
+		t.Fatalf("load gcp pack: %v", err)
+	}
+	r := mustRecipe(t, set, "gcp-log-evasion")
+	if len(r.Steps) == 0 {
+		t.Fatal("gcp-log-evasion has no steps")
+	}
+	command, ok := r.Steps[0].Params["command"].(string)
+	if !ok || command == "" {
+		t.Fatalf("first step has no command: %+v", r.Steps[0].Params)
+	}
+	replacer := strings.NewReplacer(
+		"{allow_log_tampering}", "true",
+		"{gcp_project}", "demo-project",
+		"{gcp_log_sink}", "demo-sink",
+	)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("gate-on step failed: %v\n%s", err, out)
+	}
+	text := string(out)
+	if !strings.Contains(text, "log_tampering=enabled") {
+		t.Fatalf("gate-on output %q does not report enabled", text)
+	}
+}
+
+// TestGCPRecipesLogEvasionGateOffBlocks executes the first log-evasion step
+// with allow_log_tampering=false and proves it is blocked.
+func TestGCPRecipesLogEvasionGateOffBlocks(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash not available")

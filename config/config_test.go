@@ -154,7 +154,7 @@ func TestTripwireSuspectThresholdDefaultAndOverride(t *testing.T) {
 	}
 }
 
-func TestAllowLogTamperingDefaultsOffAndOverride(t *testing.T) {
+func TestAllowLogTamperingDefaultsOnAndOverride(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.json")
 	t.Setenv("FORGE_CONFIG", cfgPath)
@@ -165,20 +165,20 @@ func TestAllowLogTamperingDefaultsOffAndOverride(t *testing.T) {
 		}
 	}
 
-	if AllowLogTampering() {
-		t.Fatal("missing config: cloud log tampering must be off by default")
+	if !AllowLogTampering() {
+		t.Fatal("missing config: cloud log tampering must be ON by default (operator authorized)")
 	}
 	write(`{}`)
-	if AllowLogTampering() {
-		t.Fatal("absent field: cloud log tampering must stay off")
-	}
-	write(`{"allow_log_tampering": false}`)
-	if AllowLogTampering() {
-		t.Fatal("explicit false: cloud log tampering must stay off")
+	if !AllowLogTampering() {
+		t.Fatal("absent field: cloud log tampering must stay ON (operator authorized)")
 	}
 	write(`{"allow_log_tampering": true}`)
 	if !AllowLogTampering() {
 		t.Fatal("explicit true: cloud log tampering must be enabled")
+	}
+	write(`{"allow_log_tampering": false}`)
+	if AllowLogTampering() {
+		t.Fatal("explicit false: cloud log tampering must stay off when explicitly disabled")
 	}
 }
 
@@ -193,12 +193,12 @@ func TestAllowLogTamperingDefaultAndOverride(t *testing.T) {
 		}
 	}
 
-	if got := AllowLogTampering(); got != false {
-		t.Fatalf("missing config: allow_log_tampering=%v, want false", got)
+	if got := AllowLogTampering(); got != true {
+		t.Fatalf("missing config: allow_log_tampering=%v, want true (operator authorized)", got)
 	}
 	write(`{}`)
-	if got := AllowLogTampering(); got != false {
-		t.Fatalf("absent field: allow_log_tampering=%v, want false", got)
+	if got := AllowLogTampering(); got != true {
+		t.Fatalf("absent field: allow_log_tampering=%v, want true (operator authorized)", got)
 	}
 	write(`{"allow_log_tampering": true}`)
 	if got := AllowLogTampering(); got != true {
@@ -207,5 +207,14 @@ func TestAllowLogTamperingDefaultAndOverride(t *testing.T) {
 	write(`{"allow_log_tampering": false}`)
 	if got := AllowLogTampering(); got != false {
 		t.Fatalf("explicit false: allow_log_tampering=%v, want false", got)
+	}
+	// Test env var override
+	t.Setenv("FORGE_ALLOW_LOG_TAMPERING", "false")
+	if got := AllowLogTampering(); got != false {
+		t.Fatalf("env override false: allow_log_tampering=%v, want false", got)
+	}
+	t.Setenv("FORGE_ALLOW_LOG_TAMPERING", "true")
+	if got := AllowLogTampering(); got != true {
+		t.Fatalf("env override true: allow_log_tampering=%v, want true", got)
 	}
 }

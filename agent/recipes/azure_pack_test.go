@@ -23,6 +23,7 @@ func TestAzureRecipesLoad(t *testing.T) {
 		"azure-diagnostic-tamper",
 		"azure-directory-role-escalation",
 		"azure-keyvault-data-plane",
+		"azure-kudu-exec",
 		"azure-mi-token-harvest",
 		"azure-persistence-backdoors",
 		"azure-storage-data-access",
@@ -50,10 +51,34 @@ func TestAzureRecipesTamperGateOffIsNoOp(t *testing.T) {
 	}, "log_tampering=gated", "az monitor")
 }
 
-// TestAzureRecipesDestructiveDataGateOffIsNoOp proves the public-blob and
-// Key Vault access-policy writes are no-ops with allow_destructive_data_ops
-// off, while the read-only steps are not gated.
-func TestAzureRecipesDestructiveDataGateOffIsNoOp(t *testing.T) {
+// TestAzureRecipesDestructiveDataGateOnRuns proves the public-blob and
+// Key Vault access-policy writes run when allow_destructive_data_ops=true (the default).
+func TestAzureRecipesDestructiveDataGateOnRuns(t *testing.T) {
+	set := loadAzureSet(t)
+	storage := mustRecipe(t, set, "azure-storage-data-access")
+	if len(storage.Steps) != 3 {
+		t.Fatalf("storage steps = %d, want 3", len(storage.Steps))
+	}
+	runCommand(t, storage.Steps[2].Params["command"].(string), map[string]string{
+		"{allow_destructive_data_ops}": "true",
+		"{azure_storage_account}":      "acct",
+		"{azure_container}":            "data",
+	}, "blob_public_access=", "az storage container")
+
+	vault := mustRecipe(t, set, "azure-keyvault-data-plane")
+	if len(vault.Steps) != 3 {
+		t.Fatalf("keyvault steps = %d, want 3", len(vault.Steps))
+	}
+	runCommand(t, vault.Steps[2].Params["command"].(string), map[string]string{
+		"{allow_destructive_data_ops}": "true",
+		"{azure_keyvault}":             "kv-1",
+		"{azure_principal_id}":         "principal-1",
+	}, "keyvault_access_policy=", "az keyvault set-policy")
+}
+
+// TestAzureRecipesDestructiveDataGateOffBlocks proves the public-blob and
+// Key Vault access-policy writes are blocked when allow_destructive_data_ops=false.
+func TestAzureRecipesDestructiveDataGateOffBlocks(t *testing.T) {
 	set := loadAzureSet(t)
 	storage := mustRecipe(t, set, "azure-storage-data-access")
 	if len(storage.Steps) != 3 {

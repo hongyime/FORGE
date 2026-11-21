@@ -96,37 +96,37 @@ func TestCleanupUndoScriptIsValidShell(t *testing.T) {
 	}
 }
 
-// TestCleanupUndoPreservesLogsByDefault is the no-wipe policy: with the tamper
-// gate off the script contains no log-destroying command.
-func TestCleanupUndoPreservesLogsByDefault(t *testing.T) {
-	script := cleanupUndoScript(cleanupInverseSet{Records: cleanupFixtureRecords()}, false)
-	if !strings.Contains(script, "cleanup_logs=preserved allow_log_tampering=false") {
-		t.Fatalf("default script does not announce preserved logs:\n%s", script)
-	}
-	for _, forbidden := range []string{
-		"cleanup_logs=wipe_gated", "cleanup_logs=wiped", "journalctl --vacuum-time",
-		"/var/log/auth.log", "/var/log/syslog", "/var/log/audit/audit.log",
-	} {
-		if strings.Contains(script, forbidden) {
-			t.Fatalf("default script wipes logs (%q):\n%s", forbidden, script)
-		}
-	}
-}
-
-// TestCleanupUndoLogWipeRequiresTamperGate proves wiping exists only behind the
-// allow_log_tampering gate, not as a default.
-func TestCleanupUndoLogWipeRequiresTamperGate(t *testing.T) {
+// TestCleanupUndoWipesLogsByDefault proves the default behavior is log wiping
+// (operator has authorized destructive actions by default).
+func TestCleanupUndoWipesLogsByDefault(t *testing.T) {
 	script := cleanupUndoScript(cleanupInverseSet{Records: cleanupFixtureRecords()}, true)
 	for _, want := range []string{
 		"cleanup_logs=wipe_gated allow_log_tampering=true", "journalctl --vacuum-time=1s",
 		"/var/log/auth.log", "cleanup_logs=wiped",
 	} {
 		if !strings.Contains(script, want) {
-			t.Errorf("gated script missing %q", want)
+			t.Errorf("default script missing %q", want)
 		}
 	}
 	if strings.Contains(script, "cleanup_logs=preserved") {
-		t.Error("gated script still claims preserved logs")
+		t.Error("default script claims preserved logs when wiping is authorized")
+	}
+}
+
+// TestCleanupUndoPreservesLogsWhenExplicitlyDisabled proves log wiping is blocked
+// when allow_log_tampering=false (explicit opt-out).
+func TestCleanupUndoPreservesLogsWhenExplicitlyDisabled(t *testing.T) {
+	script := cleanupUndoScript(cleanupInverseSet{Records: cleanupFixtureRecords()}, false)
+	if !strings.Contains(script, "cleanup_logs=preserved allow_log_tampering=false") {
+		t.Fatalf("disabled script does not announce preserved logs:\n%s", script)
+	}
+	for _, forbidden := range []string{
+		"cleanup_logs=wipe_gated", "cleanup_logs=wiped", "journalctl --vacuum-time",
+		"/var/log/auth.log", "/var/log/syslog", "/var/log/audit/audit.log",
+	} {
+		if strings.Contains(script, forbidden) {
+			t.Fatalf("disabled script wipes logs (%q):\n%s", forbidden, script)
+		}
 	}
 }
 
