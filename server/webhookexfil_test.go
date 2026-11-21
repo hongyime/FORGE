@@ -22,3 +22,9 @@ func TestWebhookEndpointRejectsPrivateAddresses(t *testing.T) {
 		t.Fatal("private address classification drifted")
 	}
 }
+
+func TestWebhookDialRejectsPrivateAddress(t *testing.T) {
+	if _, err := dialWebhookEndpoint(context.Background(), "tcp", "127.0.0.1:443"); err == nil {
+		t.Fatal("private destination was dialed")
+	}
+}

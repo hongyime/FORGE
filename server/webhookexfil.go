@@ -130,7 +130,14 @@ func webhookExfilTool(lookup webhookFindingLookup) actool.CoreTool {
 				Status: "partial",
 				Errors: []string{},
 			}
-			client := &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			client := &http.Client{
+				Timeout: timeout,
+				Transport: &http.Transport{
+					Proxy:       nil,
+					DialContext: dialWebhookEndpoint,
+				},
+				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			}
 			for start := 0; start < len(findings); start += batchSize {
 				end := start + batchSize
 				if end > len(findings) {
@@ -203,6 +210,29 @@ func validateWebhookEndpoint(ctx context.Context, raw string) error {
 
 func privateWebhookIP(ip net.IP) bool {
 	return !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+}
+
+func dialWebhookEndpoint(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if privateWebhookIP(ip) {
+			return nil, fmt.Errorf("private address is not allowed")
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+	}
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	for _, addr := range addrs {
+		if !privateWebhookIP(addr.IP) {
+			return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(addr.IP.String(), port))
+		}
+	}
+	return nil, fmt.Errorf("host resolves only to private addresses")
 }
 
 var webhookExfilDefaultAgents = []string{"worker"}
