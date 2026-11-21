@@ -20,15 +20,6 @@ import (
 
 const fakeDiscoveredKey = "sk-ant-api03-W7discoveryFixture000111222333444555666"
 
-func setCredentialSettings(t *testing.T, discovery, consent bool) {
-	t.Helper()
-	previous := config.CurrentCredentialSettings
-	config.CurrentCredentialSettings = func() (bool, bool, bool) {
-		return discovery, consent, true
-	}
-	t.Cleanup(func() { config.CurrentCredentialSettings = previous })
-}
-
 func newCredsTestServer(t *testing.T) (*Manager, *Server, http.Handler, string) {
 	t.Helper()
 	m, err := NewManager(t.TempDir(), "")
@@ -41,7 +32,9 @@ func newCredsTestServer(t *testing.T) (*Manager, *Server, http.Handler, string) 
 	td := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
+	previousCredentialSettings := config.CurrentCredentialSettings
 	s := New(ctx, m, td, td, td, "")
+	t.Cleanup(func() { config.CurrentCredentialSettings = previousCredentialSettings })
 	tok, err := signJWT(s.jwtKey)
 	if err != nil {
 		t.Fatalf("sign jwt: %v", err)
@@ -81,7 +74,6 @@ func uniqueProfileName(prefix string) string {
 }
 
 func TestCredsProfileFromDiscovery(t *testing.T) {
-	setCredentialSettings(t, true, false)
 	m, s, h, tok := newCredsTestServer(t)
 	s.credsHome = writeCredsFixtureHome(t, fakeDiscoveredKey)
 
@@ -260,8 +252,11 @@ func TestCredsProfileFromDiscovery(t *testing.T) {
 }
 
 func TestCredsDiscoverDisabledRefuses(t *testing.T) {
-	setCredentialSettings(t, false, false)
-	_, s, h, tok := newCredsTestServer(t)
+	m, s, h, tok := newCredsTestServer(t)
+	if err := m.pg.SetBool(settingCredentialsDiscoveryEnabled, false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, settingCredentialsDiscoveryEnabled) })
 	s.credsHome = writeCredsFixtureHome(t, fakeDiscoveredKey)
 
 	code, body := credsRequest(t, h, tok, "GET", "/api/system/creds/discover", nil)
@@ -291,6 +286,73 @@ func TestCredsDiscoverDisabledRefuses(t *testing.T) {
 	}
 }
 
+func TestCredentialSettingsRuntimeOverrideTakesEffectWithoutRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"credentials_discovery_enabled":false,"credentials_browser_consent":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FORGE_CONFIG", path)
+	m, s, h, tok := newCredsTestServer(t)
+	s.credsHome = t.TempDir()
+
+	restore := func(key string) {
+		t.Helper()
+		value, set, err := m.pg.GetSetting(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if set {
+				_ = m.pg.SetSetting(key, value)
+			} else {
+				_, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, key)
+			}
+		})
+		if _, err := m.pg.Exec(`DELETE FROM settings WHERE key=$1`, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restore(settingCredentialsDiscoveryEnabled)
+	restore(settingCredentialsBrowserConsent)
+
+	code, body := credsRequest(t, h, tok, http.MethodGet, "/api/system/creds/discover", nil)
+	if code != http.StatusForbidden {
+		t.Fatalf("file-disabled discovery = %d, want 403: %s", code, body)
+	}
+	code, body = credsRequest(t, h, tok, http.MethodPut, "/api/settings", map[string]any{
+		"credentials_discovery_enabled": true,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("enable runtime discovery = %d: %s", code, body)
+	}
+	var settings struct {
+		Discovery bool `json:"credentials_discovery_enabled"`
+		Consent   bool `json:"credentials_browser_consent"`
+	}
+	if err := json.Unmarshal(body, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if !settings.Discovery || !settings.Consent {
+		t.Fatalf("runtime settings=%+v, want discovery and consent enabled", settings)
+	}
+	code, body = credsRequest(t, h, tok, http.MethodGet, "/api/system/creds/discover", nil)
+	if code != http.StatusOK {
+		t.Fatalf("runtime-enabled discovery = %d, want 200: %s", code, body)
+	}
+	code, body = credsRequest(t, h, tok, http.MethodPut, "/api/settings", map[string]any{
+		"credentials_browser_consent": false,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("disable runtime browser consent = %d: %s", code, body)
+	}
+	if err := json.Unmarshal(body, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if !settings.Discovery || settings.Consent {
+		t.Fatalf("partial runtime override=%+v, want discovery=true consent=false", settings)
+	}
+}
+
 func TestCredsDiscoverBrokenConfigFailsClosed(t *testing.T) {
 	_, s, h, tok := newCredsTestServer(t)
 	s.credsHome = writeCredsFixtureHome(t, fakeDiscoveredKey)
@@ -316,7 +378,6 @@ func TestCredsDiscoverBrokenConfigFailsClosed(t *testing.T) {
 }
 
 func TestCredsProfileHandleErrors(t *testing.T) {
-	setCredentialSettings(t, true, false)
 	m, s, h, tok := newCredsTestServer(t)
 	name := uniqueProfileName("creds-neg")
 	t.Cleanup(func() { m.pg.Exec(`DELETE FROM llm_profiles WHERE name LIKE $1`, name+"%") })

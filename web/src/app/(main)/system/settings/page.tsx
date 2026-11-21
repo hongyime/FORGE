@@ -35,6 +35,9 @@ export default function SystemSettingsPage() {
   const [trafficCapture, setTrafficCapture] = React.useState(false);
   const [feedEnabled, setFeedEnabled] = React.useState(true);
   const [campaignEnabled, setCampaignEnabled] = React.useState(true);
+  const [credentialDiscovery, setCredentialDiscovery] = React.useState(true);
+  const [browserCredentialConsent, setBrowserCredentialConsent] = React.useState(true);
+  const [savingCredentials, setSavingCredentials] = React.useState(false);
   const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(false);
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
@@ -73,6 +76,8 @@ export default function SystemSettingsPage() {
     setTrafficCapture(!!s.traffic_capture);
     setFeedEnabled(s.feed_enabled !== false);
     setCampaignEnabled(s.campaign_enabled !== false);
+    setCredentialDiscovery(s.credentials_discovery_enabled !== false);
+    setBrowserCredentialConsent(s.credentials_browser_consent !== false);
     setAgentTrafficBinding(!!s.agent_traffic_binding);
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
@@ -166,6 +171,32 @@ export default function SystemSettingsPage() {
       .setSettings({ campaign_enabled: v })
       .then(apply)
       .catch(() => setCampaignEnabled(!v)); // revert on failure
+  };
+
+  const stopCredentialDiscovery = () => {
+    setCredentialDiscovery(false);
+    setSavingCredentials(true);
+    api
+      .setSettings({ credentials_discovery_enabled: false })
+      .then(apply)
+      .catch((e) => {
+        setCredentialDiscovery(true);
+        toast.error(t("toast.saveFailed", { error: (e as Error).message }));
+      })
+      .finally(() => setSavingCredentials(false));
+  };
+
+  const stopBrowserCredentialDiscovery = () => {
+    setBrowserCredentialConsent(false);
+    setSavingCredentials(true);
+    api
+      .setSettings({ credentials_browser_consent: false })
+      .then(apply)
+      .catch((e) => {
+        setBrowserCredentialConsent(true);
+        toast.error(t("toast.saveFailed", { error: (e as Error).message }));
+      })
+      .finally(() => setSavingCredentials(false));
   };
 
   const toggleInjectPlanner = (v: boolean) => {
@@ -433,6 +464,39 @@ export default function SystemSettingsPage() {
             disabled={!loaded}
             onCheckedChange={toggleCampaign}
           />
+        </SettingCard>
+
+        <SettingCard
+          icon={<ShieldAlertIcon className="size-4" />}
+          title={t("credentialDiscovery.title")}
+          description={t("credentialDiscovery.desc")}
+        >
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label className="font-normal text-muted-foreground text-sm">
+              {credentialDiscovery ? t("credentialDiscovery.discoveryOn") : t("credentialDiscovery.discoveryOff")}
+            </Label>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={!loaded || !credentialDiscovery || savingCredentials}
+              onClick={stopCredentialDiscovery}
+            >
+              {t("credentialDiscovery.stopDiscovery")}
+            </Button>
+          </CardContent>
+          <CardContent className="flex items-center justify-between gap-4 border-t pt-4">
+            <Label className="font-normal text-muted-foreground text-sm">
+              {browserCredentialConsent ? t("credentialDiscovery.browserOn") : t("credentialDiscovery.browserOff")}
+            </Label>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={!loaded || !browserCredentialConsent || savingCredentials}
+              onClick={stopBrowserCredentialDiscovery}
+            >
+              {t("credentialDiscovery.stopBrowser")}
+            </Button>
+          </CardContent>
         </SettingCard>
 
         <SettingCard

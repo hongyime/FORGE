@@ -148,7 +148,6 @@ func TestHuntFindingFeedbackVisibleAndDeduped(t *testing.T) {
 }
 
 func TestHuntCredentialFeedbackMaskedProfile(t *testing.T) {
-	setCredentialSettings(t, true, false)
 	m, s, h, tok := newCredsTestServer(t)
 	s.credsHome = writeCredsFixtureHome(t, fakeDiscoveredKey)
 

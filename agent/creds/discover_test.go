@@ -86,11 +86,17 @@ func TestCredsConfigDefaults(t *testing.T) {
 		t.Fatal("an explicit false must disable browser consent")
 	}
 
-	config.CurrentCredentialSettings = func() (bool, bool, bool) { return false, false, true }
+	config.CurrentCredentialSettings = func() (*bool, *bool) {
+		discovery, consent := false, false
+		return &discovery, &consent
+	}
 	if config.CredentialsDiscoveryEnabled() {
 		t.Fatal("runtime settings must override the config file when consulted")
 	}
-	config.CurrentCredentialSettings = func() (bool, bool, bool) { return true, true, true }
+	config.CurrentCredentialSettings = func() (*bool, *bool) {
+		discovery, consent := true, true
+		return &discovery, &consent
+	}
 	if !config.BrowserCredentialsConsent() {
 		t.Fatal("runtime settings must supply browser consent when consulted")
 	}
