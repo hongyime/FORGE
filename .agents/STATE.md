@@ -73,14 +73,14 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - [ ] reviewer-wave2: Verify all 5
 - [ ] Tag: wave-2-complete
 
-**Wave 3: Layer 2 (7 worktrees)** — PENDING
-- [ ] builder-tor (forge-wt-tor): tortool + tunneltool
-- [ ] builder-softether (forge-wt-softether): softethertool
-- [ ] builder-bloodalchemy (forge-wt-bloodalchemy): 3 paths
-- [ ] builder-saml (forge-wt-saml): samltool + forge
-- [ ] builder-supplychain (forge-wt-supplychain): supplychaintool
-- [ ] builder-trustgraph (forge-wt-trustgraph): trustgraphtool
-- [ ] builder-adadvanced (forge-wt-adadvanced): dcsync + rbcd + laps
+**Wave 3: Layer 2 (7 worktrees)** — COMPLETE ✓
+- [x] builder-tor (forge-wt-tor): tortool with circuit_status, new_identity, hidden_service
+- [x] builder-softether (forge-wt-softether): softethertool with connect, disconnect, status, account_create
+- [x] builder-bloodalchemy (forge-wt-bloodalchemy): bloodalchemytool with decrypt, analyze
+- [x] builder-saml (forge-wt-saml): samltool with parse, validate, forge, wrap, replay
+- [x] builder-supplychain (forge-wt-supplychain): supplychaintool with ci_enum, package_verify, vendor_assess, key_extract
+- [x] builder-trustgraph (forge-wt-trustgraph): trustgraphtool with path, pivot, trust_score
+- [x] builder-adadvanced (forge-wt-adadvanced): adadvancedtool with dcsync, rbcd, laps
 - [ ] reviewer-wave3: Verify each worktree
 - [ ] Tag: wave-3-complete
 
