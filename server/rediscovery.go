@@ -84,6 +84,7 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if ok, _ := s.egressGateCheck(ctx); !ok {
 		return 0, nil
 	}
+	_ = s.requeueDueTargets(ctx)
 	roots, deadLettered, coolingDown := s.rediscoveryRoots()
 	scanned := 0
 	scanDiscoveries := 0
@@ -417,4 +418,28 @@ func (s *Server) rediscoveryInvoker(ctx context.Context) (recipes.ToolInvoker, f
 		maxOutput: recipeStepOutputCap, behavior: newBehaviorProfile(),
 	}
 	return inv, cleanup
+}
+
+// requeueDueTargets re-enqueues targets whose compounded backoff has elapsed.
+func (s *Server) requeueDueTargets(ctx context.Context) int {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return 0
+	}
+	leases, err := s.m.pg.ListTargetLeases("requeued", 100)
+	if err != nil || len(leases) == 0 {
+		return 0
+	}
+	requeuedCount := 0
+	now := time.Now()
+	for _, l := range leases {
+		backoff := db.CalculateTargetBackoff(l.Attempts)
+		if now.Sub(l.UpdatedAt) >= backoff {
+			n, err := enqueueFeedTargets(targetFeedPath(), []string{l.Target}, l.Kind, feedMaxPerCycle(), s.m.pg.ClaimTargetLease)
+			if err == nil && n > 0 {
+				requeuedCount += n
+				log.Printf("[feed] re-enqueued target %s (%s) after %v backoff", l.Target, l.Kind, backoff)
+			}
+		}
+	}
+	return requeuedCount
 }

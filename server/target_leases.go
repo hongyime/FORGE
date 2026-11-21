@@ -55,10 +55,28 @@ func (m *Manager) releaseTerminalTargets(taskID string, status string) {
 		return
 	}
 	failed := status == "failed" || status == "timeout"
+	hasFindings := false
+	if !failed {
+		findings, _, err := m.pg.ListFindingsPage(db.FindingFilter{TaskID: taskID}, 1, 1)
+		if err == nil && len(findings) > 0 {
+			hasFindings = true
+		}
+	}
 	for _, ref := range m.taskTargetRefs(task) {
 		// Release the campaign admission reservation for this target (no-op for
 		// tasks that were never campaign-admitted).
 		m.campaignReleaseTarget(ref.Target)
+		if !failed && !hasFindings {
+			requeued, err := m.pg.RequeueTargetLeaseWithCompoundedBackoff(ref.Target, ref.Kind, id)
+			if err != nil {
+				log.Printf("[lease] task %d requeue %s %s: %v", id, ref.Kind, ref.Target, err)
+			} else if !requeued {
+				log.Printf("[lease] task %d target %s %s exhausted after max retries", id, ref.Kind, ref.Target)
+			} else {
+				log.Printf("[lease] task %d target %s %s requeued with compounded backoff", id, ref.Kind, ref.Target)
+			}
+			continue
+		}
 		if err := m.pg.ReleaseTargetLease(ref.Target, ref.Kind, id, ""); err != nil {
 			log.Printf("[lease] task %d release %s %s: %v", id, ref.Kind, ref.Target, err)
 			continue

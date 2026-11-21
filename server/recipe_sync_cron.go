@@ -22,17 +22,17 @@ func RecipeSyncCronJobs(nucleiDir, recipesDir string) []*CronJob {
 	return []*CronJob{
 		{
 			Name:     "kev-recipe-sync",
-			Schedule: "0 6 * * *", // Daily at 6am
+			Schedule: "0 * * * *", // Hourly
 			Handler:  kevRecipeSyncHandler(nucleiDir, recipesDir),
 		},
 		{
 			Name:     "gtfobins-sync",
-			Schedule: "0 7 * * 1", // Weekly on Monday at 7am
+			Schedule: "0 * * * *", // Hourly
 			Handler:  gtfobinsSyncHandler(recipesDir),
 		},
 		{
 			Name:     "lolbas-sync",
-			Schedule: "0 7 * * 1", // Weekly on Monday at 7am
+			Schedule: "0 * * * *", // Hourly
 			Handler:  lolbasSyncHandler(recipesDir),
 		},
 		{
@@ -106,6 +106,24 @@ type CronJobRunner struct {
 // NewCronJobRunner creates a runner for the given jobs.
 func NewCronJobRunner(pg *db.DB, jobs []*CronJob) *CronJobRunner {
 	return &CronJobRunner{pg: pg, jobs: jobs}
+}
+
+// Start runs the cron runner in a background loop until the context is canceled.
+func (r *CronJobRunner) Start(ctx context.Context) {
+	ticker := time.NewTicker(1 * time.Minute)
+	defer ticker.Stop()
+
+	// Initial run on startup
+	_ = r.Run(ctx)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			_ = r.Run(ctx)
+		}
+	}
 }
 
 // Run executes due jobs and updates their timestamps.

@@ -537,6 +537,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if os.Getenv("FORGE_NO_INGEST") != "1" {
 			go s.ingestLoop(s.ctx)
 		}
+		if os.Getenv("FORGE_NO_RECIPE_SYNC") != "1" && s.m != nil && s.m.pg != nil {
+			cronRunner := NewCronJobRunner(s.m.pg, RecipeSyncCronJobs("", filepath.Join("skills", "cve-recipes", "recipes")))
+			go cronRunner.Start(s.ctx)
+		}
 	}
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()

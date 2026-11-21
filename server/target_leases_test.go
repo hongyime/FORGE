@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,12 @@ func TestTaskTerminationReleasesTargetLease(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
 
+	// Insert finding so task has productive findings and releases as done
+	taskIDInt, _ := strconv.ParseInt(task.ID, 10, 64)
+	if _, err := m.pg.Exec(`INSERT INTO findings (task_id, name, vulnclass, severity) VALUES ($1, 'test', 'info', 'low')`, taskIDInt); err != nil {
+		t.Fatal(err)
+	}
+
 	if _, err := m.SetTaskStatusGuarded(task.ID, "done"); err != nil {
 		t.Fatalf("terminate task: %v", err)
 	}
@@ -47,6 +54,45 @@ func TestTaskTerminationReleasesTargetLease(t *testing.T) {
 		t.Fatal("released target could not be claimed again")
 	}
 	t.Logf("target=%s reclaimed=%v", target, won)
+}
+
+func TestTaskTerminationRequeuesZeroFindingsTarget(t *testing.T) {
+	m := leaseTestManager(t)
+	target := uniqueLeaseTarget("lease-zero-findings")
+	t.Cleanup(func() { _, _ = m.pg.Exec(`DELETE FROM target_leases WHERE target=$1`, target) })
+
+	won, err := m.pg.ClaimTargetLease(target, "root_domain")
+	if err != nil || !won {
+		t.Fatalf("claim lease won=%v err=%v", won, err)
+	}
+	task, err := m.CreateTask("lease zero findings", target, nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
+
+	// No findings inserted; task finishes done
+	if _, err := m.SetTaskStatusGuarded(task.ID, "done"); err != nil {
+		t.Fatalf("terminate task: %v", err)
+	}
+
+	// Should be requeued with backoff, blocking immediate re-claim
+	won, err = m.pg.ClaimTargetLease(target, "root_domain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if won {
+		t.Fatal("zero-findings target should be requeued with 36h backoff and not claimable immediately")
+	}
+
+	// Fast-forward 37 hours: now should be claimable
+	if _, err := m.pg.Exec(`UPDATE target_leases SET updated_at = now() - interval '37 hours' WHERE target = $1 AND kind = $2`, target, "root_domain"); err != nil {
+		t.Fatal(err)
+	}
+	won, err = m.pg.ClaimTargetLease(target, "root_domain")
+	if err != nil || !won {
+		t.Fatalf("target should be claimable after backoff elapsed, won=%v err=%v", won, err)
+	}
 }
 
 func TestDeletingCampaignTaskReleasesAdmission(t *testing.T) {
