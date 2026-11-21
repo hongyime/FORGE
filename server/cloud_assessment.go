@@ -29,9 +29,11 @@ import (
 const (
 	TechniqueAWSSimulatePrincipalPolicy = "aws_simulate_principal_policy"
 	TechniqueAzureARMWhatIf             = "azure_arm_what_if"
+	TechniqueGCPTestIamPermissions     = "gcp_test_iam_permissions"
 
-	DefaultAWSSimulatePolicyCheckID = "aws-dryrun-simulate-principal-policy"
-	DefaultAzureARMWhatIfCheckID    = "azure-dryrun-arm-what-if"
+	DefaultAWSSimulatePolicyCheckID     = "aws-dryrun-simulate-principal-policy"
+	DefaultAzureARMWhatIfCheckID        = "azure-dryrun-arm-what-if"
+	DefaultGCPTestIamPermissionsCheckID = "gcp-dryrun-test-iam-permissions"
 )
 
 // AWSSimulatePolicyRequest represents an evaluation request for AWS SimulatePrincipalPolicy.
@@ -667,6 +669,30 @@ func (s *Server) azureARMWhatIfRunner() AzureARMWhatIfRunner {
 	}
 }
 
+// GCPTestIamPermissionsRequest represents a GCP IAM permissions test request.
+type GCPTestIamPermissionsRequest struct {
+	CheckID    string   `json:"check_id,omitempty"`
+	ProjectID  string   `json:"project_id,omitempty"`
+	Resource   string   `json:"resource,omitempty"`
+	Permissions []string `json:"permissions"`
+}
+
+// GCPTestIamPermissionsResult contains GCP IAM permissions test outcome.
+type GCPTestIamPermissionsResult struct {
+	CheckID       string          `json:"check_id"`
+	Status        string          `json:"status"` // "tested", "implemented", "unsupported"
+	Permissions   []string        `json:"permissions"`
+	Denied        []string        `json:"denied,omitempty"`
+	Duration      time.Duration   `json:"duration"`
+	EvidenceRef   string          `json:"evidence_ref"`
+	ReadOnly      bool            `json:"read_only"`     // Always true: dry-run mode only
+	StateChanged  bool            `json:"state_changed"` // Always false: no live cloud mutation
+	Reason        string          `json:"reason,omitempty"`
+}
+
+// GCPTestIamPermissionsRunner is the seam for GCP IAM permissions test execution.
+type GCPTestIamPermissionsRunner func(ctx context.Context, req GCPTestIamPermissionsRequest) (*GCPTestIamPermissionsResult, error)
+
 // ExecuteAWSSimulatePrincipalPolicy executes AWS SimulatePrincipalPolicy in dry-run mode.
 // If hasCreds is false, it records an unsupported CapabilityCheck row with a clear reason,
 // without attempting any live API calls or fabricating credentials.
@@ -939,6 +965,123 @@ func (s *Server) CheckAzureARMWhatIf(ctx context.Context, req AzureARMWhatIfRequ
 		runner = s.azureARMWhatIfRunner()
 	}
 	return ExecuteAzureARMWhatIf(ctx, recorder, hasCreds, req, runner)
+}
+
+// ExecuteGCPTestIamPermissions executes GCP IAM permissions test in dry-run mode.
+func ExecuteGCPTestIamPermissions(ctx context.Context, recorder db.CapabilityCheckRecorder, hasCreds bool, req GCPTestIamPermissionsRequest, runner GCPTestIamPermissionsRunner) (*GCPTestIamPermissionsResult, *db.CapabilityCheck, error) {
+	start := time.Now()
+	checkID := req.CheckID
+	if strings.TrimSpace(checkID) == "" {
+		checkID = DefaultGCPTestIamPermissionsCheckID
+	}
+
+	if !hasCreds {
+		duration := time.Since(start)
+		capRow := db.CapabilityCheck{
+			Technique:     TechniqueGCPTestIamPermissions,
+			CheckID:       checkID,
+			ReadOnly:      true,
+			Status:        db.CapabilityCheckUnsupported,
+			Duration:      duration,
+			FailureReason: "GCP credentials not configured",
+			EvidenceRef:   "cloud:gcp:test_iam_permissions:unsupported",
+		}
+		var persisted *db.CapabilityCheck = &capRow
+		if recorder != nil {
+			var err error
+			persisted, err = recorder.CreateCapabilityCheck(capRow)
+			if err != nil {
+				return nil, nil, fmt.Errorf("record unsupported capability check: %w", err)
+			}
+		}
+		res := &GCPTestIamPermissionsResult{
+			CheckID:      checkID,
+			Status:       db.CapabilityCheckUnsupported,
+			Duration:     duration,
+			EvidenceRef: capRow.EvidenceRef,
+			ReadOnly:     true,
+			StateChanged: false,
+			Reason:       capRow.FailureReason,
+		}
+		return res, persisted, nil
+	}
+
+	if runner == nil {
+		runner = defaultGCPTestIamPermissionsRunner
+	}
+	testRes, err := runner(ctx, req)
+	if err != nil {
+		duration := time.Since(start)
+		failureReason := fmt.Sprintf("GCP IAM permissions test failed: %v", err)
+		capRow := db.CapabilityCheck{
+			Technique:     TechniqueGCPTestIamPermissions,
+			CheckID:       checkID,
+			ReadOnly:      true,
+			Status:        db.CapabilityCheckUnsupported,
+			Duration:      duration,
+			FailureReason: failureReason,
+			EvidenceRef:   "cloud:gcp:test_iam_permissions:error",
+		}
+		var persisted *db.CapabilityCheck = &capRow
+		if recorder != nil {
+			var err error
+			persisted, err = recorder.CreateCapabilityCheck(capRow)
+			if err != nil {
+				return nil, nil, fmt.Errorf("record error capability check: %w", err)
+			}
+		}
+		res := &GCPTestIamPermissionsResult{
+			CheckID:      checkID,
+			Status:       db.CapabilityCheckUnsupported,
+			Duration:     duration,
+			EvidenceRef: capRow.EvidenceRef,
+			ReadOnly:     true,
+			StateChanged: false,
+			Reason:       failureReason,
+		}
+		return res, persisted, nil
+	}
+
+	// Record success
+	capRow := db.CapabilityCheck{
+		Technique:   TechniqueGCPTestIamPermissions,
+		CheckID:     checkID,
+		ReadOnly:    true,
+		Status:      db.CapabilityCheckTested,
+		Duration:    testRes.Duration,
+		EvidenceRef: testRes.EvidenceRef,
+	}
+	var persisted *db.CapabilityCheck = &capRow
+	if recorder != nil {
+		var err error
+		persisted, err = recorder.CreateCapabilityCheck(capRow)
+		if err != nil {
+			return nil, nil, fmt.Errorf("record capability check: %w", err)
+		}
+	}
+	testRes.ReadOnly = true
+	testRes.StateChanged = false
+	return testRes, persisted, nil
+}
+
+func defaultGCPTestIamPermissionsRunner(ctx context.Context, req GCPTestIamPermissionsRequest) (*GCPTestIamPermissionsResult, error) {
+	// Default: no credentials configured, return unsupported
+	return &GCPTestIamPermissionsResult{
+		CheckID: req.CheckID,
+		Status:  db.CapabilityCheckUnsupported,
+		Reason:  "GCP credentials not configured",
+	}, nil
+}
+
+// HasGCPCredentials checks whether GCP credentials are configured.
+func HasGCPCredentials() bool {
+	if os.Getenv("GOOGLE_APPLICATION_CREDENTIALS") != "" {
+		return true
+	}
+	if os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON") != "" {
+		return true
+	}
+	return false
 }
 
 // cloudAssessmentTools returns worker tools for cloud dry-run assessment.
