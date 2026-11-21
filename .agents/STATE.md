@@ -64,12 +64,12 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - [ ] reviewer-wave1: Verify all 6
 - [ ] Tag: wave-1-complete
 
-**Wave 2: Layer 1 (5 parallel)** — PENDING
-- [ ] builder-ad-scale: 110K test
-- [ ] builder-peripheral: server/peripheraltool.go
-- [ ] builder-ios: server/iostool.go
-- [ ] builder-concurrent-100: scheduler + fairness
-- [ ] builder-supplier-pivot: server/supplierpivottool.go
+**Wave 2: Layer 1 (5 parallel)** — COMPLETE ✓
+- [x] builder-ad-scale: 110K test, memory profile, pagination
+- [x] builder-peripheral: server/peripheraltool.go (4 actions)
+- [x] builder-ios: server/iostool.go (4 actions)
+- [x] builder-concurrent-100: scheduler fairness tests (4 tests)
+- [x] builder-supplier-pivot: server/supplierpivottool.go (3 actions)
 - [ ] reviewer-wave2: Verify all 5
 - [ ] Tag: wave-2-complete
 
