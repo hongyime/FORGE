@@ -279,3 +279,168 @@ func TestBuildPriorStateFromFindings(t *testing.T) {
 		}
 	}
 }
+
+func TestMITRETacticPhaseMapping(t *testing.T) {
+	cases := []struct {
+		phase TaskPhase
+		want  string
+	}{
+		{PhaseInitialRecon, "reconnaissance"},
+		{PhaseEnum, "discovery"},
+		{PhaseExploit, "initial-access"},
+		{PhasePost, "privilege-escalation"},
+		{PhaseReport, "collection"},
+		{PhaseComplete, "impact"},
+	}
+	for _, tc := range cases {
+		got := MITRETacticForPhase(tc.phase)
+		if got != tc.want {
+			t.Errorf("MITRETacticForPhase(%v) = %q, want %q", tc.phase, got, tc.want)
+		}
+	}
+}
+
+func TestPhaseExploitHillClimbingFallback(t *testing.T) {
+	fallbackRecipe := recipes.Recipe{
+		ID: "exploit-web-sqli",
+		Match: recipes.Match{
+			GoalType: []string{"exploit"},
+		},
+		Steps: []recipes.Step{
+			{Tool: "bash", Params: map[string]any{"command": "echo vuln"}},
+		},
+	}
+	recipeSet := recipes.NewSet(fallbackRecipe)
+	invoker := &fakeInvoker{}
+	transport := &fakeTransport{}
+
+	cfg := DefaultPhaseConfig()
+	pm := NewPhaseMachine(recipeSet, invoker, transport, cfg)
+
+	// Set phase to PhaseExploit with NO foothold
+	pm.mu.Lock()
+	pm.state.Phase = PhaseExploit
+	pm.mu.Unlock()
+
+	// Checkpoint returns Action: "advance", which should trigger fallback recipe execution
+	pm.SetOnCheckpoint(func(ctx context.Context, state PhaseState, findings []Finding) (CheckpointDecision, error) {
+		return CheckpointDecision{Action: "advance"}, nil
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	done, err := pm.runExploitPhase(ctx)
+	if err != nil {
+		t.Fatalf("runExploitPhase failed: %v", err)
+	}
+	if done {
+		t.Fatal("expected done = false because fallback exploit recipe was executed")
+	}
+
+	state := pm.State()
+	if len(state.RecipesRun) != 1 || state.RecipesRun[0] != "exploit-web-sqli" {
+		t.Fatalf("expected fallback recipe 'exploit-web-sqli' to run, got: %v", state.RecipesRun)
+	}
+}
+
+func TestPhaseExploitCombinedStagedPivots(t *testing.T) {
+	invoker := &fakeInvoker{}
+	transport := &fakeTransport{}
+	cfg := DefaultPhaseConfig()
+	cfg.MaxPivots = 2
+	pm := NewPhaseMachine(recipes.NewSet(), invoker, transport, cfg)
+
+	pm.mu.Lock()
+	pm.state.Phase = PhaseExploit
+	pm.mu.Unlock()
+
+	pm.SetOnCheckpoint(func(ctx context.Context, state PhaseState, findings []Finding) (CheckpointDecision, error) {
+		return CheckpointDecision{Action: "advance"}, nil
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	// Pivot 1: Should pivot to PhaseEnum with deep_web_api_fuzzing scope
+	done, err := pm.runExploitPhase(ctx)
+	if err != nil || done {
+		t.Fatalf("pivot 1 runExploitPhase done=%v err=%v", done, err)
+	}
+	state := pm.State()
+	if state.Phase != PhaseEnum || state.PivotCount != 1 {
+		t.Fatalf("pivot 1: phase=%v pivotCount=%d (expected PhaseEnum, 1)", state.Phase, state.PivotCount)
+	}
+	if pm.vars["enum_scope"] != "deep_web_api_fuzzing" {
+		t.Fatalf("pivot 1 enum_scope = %v, want deep_web_api_fuzzing", pm.vars["enum_scope"])
+	}
+
+	// Move back to Exploit for Pivot 2
+	pm.mu.Lock()
+	pm.state.Phase = PhaseExploit
+	pm.mu.Unlock()
+
+	// Pivot 2: Should pivot to PhaseEnum with full_port_range scope
+	done, err = pm.runExploitPhase(ctx)
+	if err != nil || done {
+		t.Fatalf("pivot 2 runExploitPhase done=%v err=%v", done, err)
+	}
+	state = pm.State()
+	if state.Phase != PhaseEnum || state.PivotCount != 2 {
+		t.Fatalf("pivot 2: phase=%v pivotCount=%d (expected PhaseEnum, 2)", state.Phase, state.PivotCount)
+	}
+	if pm.vars["enum_scope"] != "full_port_range" {
+		t.Fatalf("pivot 2 enum_scope = %v, want full_port_range", pm.vars["enum_scope"])
+	}
+
+	// Move back to Exploit for Attempt 3 (pivots exhausted): now it should advance to next phase
+	pm.mu.Lock()
+	pm.state.Phase = PhaseExploit
+	pm.mu.Unlock()
+
+	done, err = pm.runExploitPhase(ctx)
+	if err != nil {
+		t.Fatalf("exhausted pivot runExploitPhase err: %v", err)
+	}
+	state = pm.State()
+	if state.Phase != PhasePost {
+		t.Fatalf("phase = %v, want PhasePost after pivots exhausted", state.Phase)
+	}
+}
+
+type mockDiscoveryInvoker struct{}
+
+func (m *mockDiscoveryInvoker) Call(ctx context.Context, tool string, params map[string]any) (string, error) {
+	return "api.example.com\n", nil
+}
+
+func TestTargetDiscoveryCallback(t *testing.T) {
+	reconRecipe := recipes.Recipe{
+		ID: "recon-dns",
+		Steps: []recipes.Step{
+			{Tool: "bash", Params: map[string]any{"command": "echo api.example.com"}},
+		},
+	}
+	recipeSet := recipes.NewSet(reconRecipe)
+	invoker := &mockDiscoveryInvoker{}
+	transport := &fakeTransport{}
+
+	pm := NewPhaseMachine(recipeSet, invoker, transport, DefaultPhaseConfig())
+
+	var discovered []string
+	pm.SetOnTargetDiscovered(func(target, kind string) {
+		discovered = append(discovered, target)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	_, err := pm.runRecipe(ctx, reconRecipe)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(discovered) != 1 || discovered[0] != "api.example.com" {
+		t.Fatalf("discovered targets = %v, want ['api.example.com']", discovered)
+	}
+}

@@ -124,10 +124,33 @@ func (p TaskPhase) MarshalJSON() ([]byte, error) {
 	return json.Marshal(p.String())
 }
 
+// MITRETacticForPhase maps a TaskPhase to its canonical MITRE ATT&CK tactical category.
+func MITRETacticForPhase(p TaskPhase) string {
+	switch p {
+	case PhaseInitialRecon:
+		return "reconnaissance"
+	case PhaseEnum:
+		return "discovery"
+	case PhaseExploit:
+		return "initial-access"
+	case PhasePost:
+		return "privilege-escalation"
+	case PhaseReport:
+		return "collection"
+	case PhaseComplete:
+		return "impact"
+	default:
+		return "general"
+	}
+}
+
 // PhaseConfig configures phase behavior.
 type PhaseConfig struct {
 	// MaxLoops is the maximum number of auto-loops per phase (0 = unlimited, default 5).
 	MaxLoops int
+
+	// MaxPivots is the maximum number of times exploit phase can pivot back to enum (default 2).
+	MaxPivots int
 
 	// CheckpointEveryNRecipes forces an LLM checkpoint after N recipes (0 = only on needs_llm).
 	CheckpointEveryN int
@@ -143,6 +166,7 @@ type PhaseConfig struct {
 func DefaultPhaseConfig() PhaseConfig {
 	return PhaseConfig{
 		MaxLoops:                  5,
+		MaxPivots:                 2,
 		CheckpointEveryN:          0, // Only on needs_llm
 		MinFindingsForCheckpoint:  0,
 		LLMEnabled:                true,
@@ -153,6 +177,7 @@ func DefaultPhaseConfig() PhaseConfig {
 type PhaseState struct {
 	Phase         TaskPhase   `json:"phase"`
 	LoopCount     int         `json:"loop_count"`
+	PivotCount    int         `json:"pivot_count"`
 	RecipesRun    []string    `json:"recipes_run"`
 	FindingsCount int         `json:"findings_count"`
 	LLMCalls      int         `json:"llm_calls"`
@@ -194,6 +219,9 @@ type PhaseMachine struct {
 
 	// onRecipeComplete is called after each recipe completes.
 	onRecipeComplete func(recipeID string, result recipes.Result)
+
+	// onTargetDiscovered is called when a recipe yields new target observables.
+	onTargetDiscovered func(target, kind string)
 }
 
 // Finding represents a discovered fact from recipe execution.
@@ -251,6 +279,26 @@ func (m *PhaseMachine) SetOnRecipeComplete(fn func(recipeID string, result recip
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onRecipeComplete = fn
+}
+
+// SetOnTargetDiscovered sets the callback for newly discovered targets.
+func (m *PhaseMachine) SetOnTargetDiscovered(fn func(target, kind string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onTargetDiscovered = fn
+}
+
+// hasFootholdOrCredentials checks if findings contain an established foothold or credentials.
+func (m *PhaseMachine) hasFootholdOrCredentials() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, f := range m.findings {
+		t := strings.ToLower(f.Type)
+		if t == "foothold" || t == "credential" || t == "shell" || t == "vulnerability" || t == "exploit" {
+			return true
+		}
+	}
+	return false
 }
 
 // State returns the current phase state (thread-safe).
@@ -399,6 +447,40 @@ func (m *PhaseMachine) runExploitPhase(ctx context.Context) (bool, error) {
 	case "stop":
 		return true, nil
 	case "advance":
+		// Guard against empty fallthrough: if we have zero footholds or credentials,
+		// do not blindly advance to Post (which would do nothing). Hill-climb fallbacks or pivot.
+		if !m.hasFootholdOrCredentials() {
+			// Tier 1-3 Hill-Climbing Fallback: Try next un-run exploit recipe
+			exploitRecipes := m.matchRecipes("exploit")
+			for _, r := range exploitRecipes {
+				if !m.recipeAlreadyRun(r.ID) {
+					_, err := m.runRecipe(ctx, r)
+					return false, err
+				}
+			}
+
+			// Staged Pivots before giving up:
+			m.mu.Lock()
+			pivots := m.state.PivotCount
+			if pivots < m.config.MaxPivots {
+				m.state.PivotCount++
+				pivotNum := m.state.PivotCount
+				if m.vars == nil {
+					m.vars = make(map[string]any)
+				}
+				if pivotNum == 1 {
+					// Pivot 1: Deep Web & API Fuzzing
+					m.vars["enum_scope"] = "deep_web_api_fuzzing"
+				} else if pivotNum == 2 {
+					// Pivot 2: Full TCP 1-65535 & UDP Discovery
+					m.vars["enum_scope"] = "full_port_range"
+				}
+				m.mu.Unlock()
+				return m.advanceToPhase(ctx, PhaseEnum)
+			}
+			m.mu.Unlock()
+		}
+
 		if decision.SkipToPhase > 0 {
 			return m.advanceToPhase(ctx, decision.SkipToPhase)
 		}
@@ -571,7 +653,21 @@ func (m *PhaseMachine) runRecipe(ctx context.Context, r recipes.Recipe) (recipes
 			m.state.FindingsCount++
 		}
 	}
+	targetCb := m.onTargetDiscovered
 	m.mu.Unlock()
+
+	if targetCb != nil {
+		for _, step := range result.Steps {
+			if step.OK && step.Output != "" {
+				for _, line := range strings.Split(step.Output, "\n") {
+					line = strings.TrimSpace(line)
+					if strings.Contains(line, ".") && !strings.Contains(line, " ") {
+						targetCb(line, "domain")
+					}
+				}
+			}
+		}
+	}
 
 	if m.onRecipeComplete != nil {
 		m.onRecipeComplete(r.ID, result)
