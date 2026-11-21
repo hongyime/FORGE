@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"forge/db"
@@ -9,11 +10,11 @@ import (
 
 // CronJob represents a scheduled task with cron-style scheduling.
 type CronJob struct {
-	Name     string         // Unique identifier for the job
-	Schedule string         // Cron expression (e.g., "0 6 * * *" for daily at 6am)
-	Handler  func() error   // Function to execute
-	LastRun  *time.Time     // Timestamp of last execution
-	NextRun  *time.Time     // Timestamp of next scheduled run
+	Name     string       // Unique identifier for the job
+	Schedule string       // Cron expression (e.g., "0 6 * * *" for daily at 6am)
+	Handler  func() error // Function to execute
+	LastRun  *time.Time   // Timestamp of last execution
+	NextRun  *time.Time   // Timestamp of next scheduled run
 }
 
 // RecipeSyncCronJobs returns the predefined cron jobs for recipe synchronization.
@@ -77,19 +78,20 @@ func lolbasSyncHandler(recipesDir string) func() error {
 
 // nucleiWatchHandler checks for new nuclei templates.
 func nucleiWatchHandler(nucleiDir string) func() error {
+	watcher := NewNucleiWatcher(NucleiWatcherConfig{NucleiDir: nucleiDir, DryRun: true})
 	return func() error {
-		// Check for new templates by scanning the nuclei templates directory
-		// and comparing against the last known state.
-		// This is a lightweight check that doesn't generate recipes.
-		// Recipe generation happens in kev-recipe-sync.
 		if nucleiDir == "" {
 			return nil
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		// Scan for new templates - the actual implementation would track
-		// which templates have been seen and report new ones.
-		_ = ctx // Context reserved for future file scanning operations
+		cves, err := watcher.ScanTemplates(ctx)
+		if err != nil {
+			return fmt.Errorf("scan nuclei templates: %w", err)
+		}
+		if len(cves) > 0 {
+			fmt.Printf("nuclei_watch: discovered %d new CVE template(s)\n", len(cves))
+		}
 		return nil
 	}
 }
@@ -97,7 +99,7 @@ func nucleiWatchHandler(nucleiDir string) func() error {
 // CronJobRunner executes cron jobs on their schedule using the existing
 // scheduler_state table for persistence.
 type CronJobRunner struct {
-	pg  *db.DB
+	pg   *db.DB
 	jobs []*CronJob
 }
 

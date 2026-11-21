@@ -131,6 +131,33 @@ func TestNucleiWatcherLoadSeenCVEs(t *testing.T) {
 	}
 }
 
+func TestNucleiWatcherScanTemplatesTracksNewCVEs(t *testing.T) {
+	templates := t.TempDir()
+	cveDir := filepath.Join(templates, "http", "cves", "2024")
+	if err := os.MkdirAll(cveDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cveDir, "CVE-2024-1111.yaml"), []byte("id: test"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	w := NewNucleiWatcher(NucleiWatcherConfig{NucleiDir: templates, DryRun: true})
+	first, err := w.ScanTemplates(context.Background())
+	if err != nil || len(first) != 1 || first[0] != "CVE-2024-1111" {
+		t.Fatalf("first scan = %v, %v", first, err)
+	}
+	second, err := w.ScanTemplates(context.Background())
+	if err != nil || len(second) != 0 {
+		t.Fatalf("second scan = %v, %v", second, err)
+	}
+	if err := os.WriteFile(filepath.Join(cveDir, "CVE-2024-2222.yaml"), []byte("id: test"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	third, err := w.ScanTemplates(context.Background())
+	if err != nil || len(third) != 1 || third[0] != "CVE-2024-2222" {
+		t.Fatalf("third scan = %v, %v", third, err)
+	}
+}
+
 func TestNucleiWatcherStartStop(t *testing.T) {
 	w := NewNucleiWatcher(NucleiWatcherConfig{
 		NucleiDir:  "/tmp/nuclei",
@@ -166,8 +193,8 @@ func TestNucleiWatcherStartStop(t *testing.T) {
 func TestNucleiWatcherNotifyCallback(t *testing.T) {
 	var notified []string
 	w := &NucleiWatcher{
-		seenCVEs:   make(map[string]bool),
-		generator:  &RecipeGenerator{},
+		seenCVEs:  make(map[string]bool),
+		generator: &RecipeGenerator{},
 		notifyNewCVE: func(cveID string) {
 			notified = append(notified, cveID)
 		},

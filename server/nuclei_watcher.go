@@ -16,14 +16,14 @@ import (
 // and triggers recipe generation.
 type NucleiWatcher struct {
 	mu           sync.Mutex
-	nucleiDir    string            // path to nuclei templates repo
-	recipesDir   string            // output: skills/cve-recipes/recipes
-	seenCVEs     map[string]bool   // CVE IDs already processed
-	interval     time.Duration     // check interval (default 1h)
-	dryRun       bool              // if true, don't generate recipes
-	running      bool              // watch loop active
-	stopCh       chan struct{}     // stop signal
-	generator    *RecipeGenerator  // recipe generator instance
+	nucleiDir    string             // path to nuclei templates repo
+	recipesDir   string             // output: skills/cve-recipes/recipes
+	seenCVEs     map[string]bool    // CVE IDs already processed
+	interval     time.Duration      // check interval (default 1h)
+	dryRun       bool               // if true, don't generate recipes
+	running      bool               // watch loop active
+	stopCh       chan struct{}      // stop signal
+	generator    *RecipeGenerator   // recipe generator instance
 	notifyNewCVE func(cveID string) // optional callback for new CVE discovery
 }
 
@@ -316,18 +316,24 @@ func (w *NucleiWatcher) CheckNow(ctx context.Context) ([]string, error) {
 	return newCVEs, nil
 }
 
+// ScanTemplates records and returns CVE templates not seen by this watcher.
+// It deliberately does not update the templates repository or generate recipes.
+func (w *NucleiWatcher) ScanTemplates(ctx context.Context) ([]string, error) {
+	return w.scanAllCVETemplates(ctx)
+}
+
 // Stats returns watcher statistics.
 func (w *NucleiWatcher) Stats() map[string]interface{} {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
 	return map[string]interface{}{
-		"running":       w.running,
-		"interval":      w.interval.String(),
-		"dry_run":       w.dryRun,
-		"cves_seen":     len(w.seenCVEs),
-		"nuclei_dir":    w.nucleiDir,
-		"recipes_dir":   w.recipesDir,
+		"running":     w.running,
+		"interval":    w.interval.String(),
+		"dry_run":     w.dryRun,
+		"cves_seen":   len(w.seenCVEs),
+		"nuclei_dir":  w.nucleiDir,
+		"recipes_dir": w.recipesDir,
 	}
 }
 
