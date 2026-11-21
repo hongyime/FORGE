@@ -506,6 +506,7 @@ func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 			Category    string `json:"category"`
 			Description string `json:"description"`
 			AppICP      string `json:"app_icp"`
+			Role        string `json:"role"`
 			// service http
 			URL           string           `json:"url"`
 			Technologies  []string         `json:"technologies"`
@@ -554,7 +555,7 @@ func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 		case "subdomain":
 			id, err = as.UpsertSubdomain(db.UpsertSubdomainReq{Domain: a.Domain, RecordType: a.RecordType, RecordValue: a.RecordValue, ICP: a.ICP, TaskID: req.TaskID})
 		case "app":
-			id, err = as.UpsertApp(db.UpsertAppReq{Name: a.AppName, BundleID: a.BundleID, Category: a.Category, Description: a.Description, ICP: a.AppICP, TaskID: req.TaskID})
+			id, err = as.UpsertApp(db.UpsertAppReq{Name: a.AppName, BundleID: a.BundleID, Category: a.Category, Description: a.Description, ICP: a.AppICP, Role: a.Role, TaskID: req.TaskID})
 		case "service":
 			if a.URL != "" {
 				svcIP := a.ServiceIP

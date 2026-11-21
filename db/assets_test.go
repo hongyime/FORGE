@@ -282,6 +282,47 @@ func TestUpsertAppByName(t *testing.T) {
 	}
 }
 
+func TestUpsertAppRole(t *testing.T) {
+	d, av2, _ := testSetup(t)
+	defer d.Close()
+
+	// Valid role round-trips
+	id1, err := av2.UpsertApp(UpsertAppReq{Name: "AppWithRole", Role: "supplier_system"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deleteAsset(d, id1)
+
+	apps, err := av2.GetByIDs([]int64{id1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apps) != 1 || apps[0].Role != "supplier_system" {
+		t.Errorf("expected role supplier_system, got %v", apps)
+	}
+
+	// Empty role stays valid
+	id2, err := av2.UpsertApp(UpsertAppReq{Name: "AppNoRole"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deleteAsset(d, id2)
+
+	apps2, err := av2.GetByIDs([]int64{id2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apps2) != 1 || apps2[0].Role != "" {
+		t.Errorf("expected empty role, got %v", apps2)
+	}
+
+	// Invalid role errors
+	_, err = av2.UpsertApp(UpsertAppReq{Name: "AppBadRole", Role: "invalid_role"})
+	if err == nil {
+		t.Fatal("expected error for invalid role")
+	}
+}
+
 // =====================================================================
 // HTTPService
 // =====================================================================

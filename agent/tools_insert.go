@@ -96,6 +96,7 @@ type assetInputItem struct {
 	Category    string `json:"category"`
 	Description string `json:"description"`
 	AppICP      string `json:"app_icp"`
+	Role        string `json:"role"`      // peripheral role: partner_portal, employee_app, supplier_system, mobile_backend, mobile_app
 	CompanyID   *int64 `json:"company_id"` // explicit company link (app only; others auto-attribute via scope)
 
 	// ---- service (http) ----
@@ -170,6 +171,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 					"category":    str("应用分类（可选）"),
 					"description": str("应用描述（可选）"),
 					"app_icp":     str("应用 ICP 备案（可选）"),
+					"role":        str("应用角色（可选）：partner_portal/employee_app/supplier_system/mobile_backend/mobile_app"),
 					"company_id":  intp("归属企业 id（app 类型可选；app 无法靠 scope 自动归因，需显式指定。id 由 add_company_scope 返回）"),
 					// service (http)
 					"url":         str("完整 URL，含协议和端口（HTTP 服务必填；service_type 自动设为 http）"),
@@ -289,6 +291,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						Category:    item.Category,
 						Description: item.Description,
 						ICP:         item.AppICP,
+						Role:        item.Role,
 						CompanyID:   item.CompanyID,
 						TaskID:      taskID,
 					})
