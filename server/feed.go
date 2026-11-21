@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -90,7 +91,7 @@ func feedSafeMode() bool {
 // support by checking the URL host rather than its path or query.
 func isPlausibleTarget(raw, iocType string) (bool, string) {
 	switch strings.ToLower(strings.TrimSpace(iocType)) {
-	case "", "url", "domain", "ipv4", "ip", "root_domain", "subdomain", "seed", "cloud_ref":
+	case "", "url", "domain", "ipv4", "ip", "root_domain", "subdomain", "seed", "cloud_ref", "traffic", "finding_evidence":
 	default:
 		return false, "unsupported_ioc_type"
 	}
@@ -269,6 +270,7 @@ func (s *Server) feedTick(path string) {
 	if ok, _ := s.egressGateCheck(context.Background()); !ok {
 		return
 	}
+	s.enqueueTrafficHosts(path)
 	if s.processFeedOnce(path) == 0 {
 		s.seedTargetFeed(path)
 	}
@@ -890,6 +892,294 @@ func (m *Manager) recordTargetAutoAdd(taskID int64, kind, target string) {
 	}); err != nil {
 		log.Printf("[feed] target_auto_add audit failed for %s %s: %v", kind, target, err)
 	}
+}
+
+func (s *Server) trafficTargetEnqueueEnabled() bool {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return false
+	}
+	return s.m.pg.GetBool(settingTrafficTargetEnqueue, false)
+}
+
+func (s *Server) activeGoals() map[string]bool {
+	active := map[string]bool{}
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return active
+	}
+	rows, err := s.m.pg.Query(`SELECT goal FROM tasks WHERE deleted_at IS NULL`)
+	if err != nil {
+		return active
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var g string
+		if err := rows.Scan(&g); err == nil {
+			g = strings.TrimSpace(g)
+			if g == "" {
+				continue
+			}
+			active[strings.ToLower(g)] = true
+			if strings.Contains(g, "://") {
+				if u, err := url.Parse(g); err == nil && u.Hostname() != "" {
+					active[strings.ToLower(u.Hostname())] = true
+					if stripped, ok := stripLeadingWWW(u.Hostname()); ok {
+						active[strings.ToLower(stripped)] = true
+					}
+				}
+			}
+			if norm, _, err := normalizeIntakeTarget(g); err == nil {
+				active[strings.ToLower(norm)] = true
+			}
+		}
+	}
+	return active
+}
+
+func isLocalhostOrProxy(host string, proxyAddrs ...string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" {
+		return true
+	}
+	if h == "localhost" || h == "localhost.localdomain" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		if ip.IsLoopback() || ip.IsUnspecified() {
+			return true
+		}
+	}
+	for _, pa := range proxyAddrs {
+		pa = strings.TrimSpace(pa)
+		if pa == "" {
+			continue
+		}
+		var pHost string
+		if strings.Contains(pa, "://") {
+			if u, err := url.Parse(pa); err == nil {
+				pHost = u.Hostname()
+			}
+		} else if hPart, _, err := net.SplitHostPort(pa); err == nil {
+			pHost = hPart
+		} else {
+			pHost = pa
+		}
+		if pHost != "" && strings.EqualFold(h, pHost) {
+			return true
+		}
+	}
+	return false
+}
+
+func isProbedOrWildcard(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" || strings.Contains(h, "*") || strings.Contains(h, "probed") {
+		return true
+	}
+	return false
+}
+
+// enqueueTrafficHosts extracts hosts from recorded traffic, gates them,
+// and enqueues up to 10 new hosts per cycle behind the traffic_target_enqueue switch.
+func (s *Server) enqueueTrafficHosts(path string) int {
+	if !s.trafficTargetEnqueueEnabled() {
+		return 0
+	}
+	if !s.campaignEnabled() || !s.feedEnabled() {
+		return 0
+	}
+	if feedSafeMode() {
+		return 0
+	}
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return 0
+	}
+	tr := s.m.Traffic()
+	if tr == nil {
+		return 0
+	}
+	hosts, err := tr.Hosts()
+	if err != nil || len(hosts) == 0 {
+		return 0
+	}
+	if strings.TrimSpace(path) == "" {
+		path = targetFeedPath()
+	}
+	active := s.activeGoals()
+	var proxyAddrs []string
+	if s.m != nil {
+		if p := s.m.ProxyAddr(); p != "" {
+			proxyAddrs = append(proxyAddrs, p)
+		}
+		if g := s.m.GlobalProxy(); g != "" {
+			proxyAddrs = append(proxyAddrs, g)
+		}
+	}
+	if tr != nil {
+		if p := tr.ProxyAddr(); p != "" {
+			proxyAddrs = append(proxyAddrs, p)
+		}
+	}
+	var candidates []string
+	seen := map[string]bool{}
+	for _, hc := range hosts {
+		h := strings.TrimSpace(hc.Host)
+		if isProbedOrWildcard(h) || isLocalhostOrProxy(h, proxyAddrs...) {
+			continue
+		}
+		norm, _, err := normalizeIntakeTarget(h)
+		if err != nil {
+			continue
+		}
+		key := strings.ToLower(norm)
+		if seen[key] || active[key] || isLocalhostOrProxy(key, proxyAddrs...) || isProbedOrWildcard(key) {
+			continue
+		}
+		seen[key] = true
+		candidates = append(candidates, norm)
+	}
+	if len(candidates) == 0 {
+		return 0
+	}
+	claim := targetClaimFunc(s.m.pg.ClaimTargetLease)
+	n, err := enqueueFeedTargets(path, candidates, "traffic", 10, claim)
+	if err != nil {
+		log.Printf("[feed] enqueue traffic targets failed: %v", err)
+		return 0
+	}
+	if n > 0 {
+		log.Printf("[feed] enqueued %d traffic target(s) (cap=10)", n)
+	}
+	return n
+}
+
+var evidenceURLRegex = regexp.MustCompile(`https?://[^\s"'<>\\]+`)
+
+func extractFindingEvidenceHosts(in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence) []string {
+	var hosts []string
+	seen := map[string]bool{}
+	add := func(raw string) {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return
+		}
+		if strings.Contains(raw, "://") {
+			if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+				raw = u.Hostname()
+			}
+		} else if h, _, err := net.SplitHostPort(raw); err == nil && h != "" {
+			raw = h
+		}
+		raw = strings.TrimSuffix(strings.TrimSpace(raw), ".")
+		k := strings.ToLower(raw)
+		if k != "" && !seen[k] {
+			seen[k] = true
+			hosts = append(hosts, raw)
+		}
+	}
+	for _, p := range prepared {
+		if p.Snapshot.URL != "" {
+			add(p.Snapshot.URL)
+		}
+	}
+	if in.Evidence != "" {
+		var doc any
+		if err := json.Unmarshal([]byte(in.Evidence), &doc); err == nil {
+			extractJSONHosts(doc, add)
+		}
+		for _, match := range evidenceURLRegex.FindAllString(in.Evidence, -1) {
+			add(match)
+		}
+	}
+	return hosts
+}
+
+func extractJSONHosts(v any, add func(string)) {
+	switch val := v.(type) {
+	case map[string]any:
+		for k, child := range val {
+			kLower := strings.ToLower(k)
+			if str, ok := child.(string); ok {
+				if strings.Contains(str, "://") || kLower == "url" || kLower == "matched_at" || kLower == "host" || kLower == "target" || kLower == "endpoint" {
+					add(str)
+				}
+			} else {
+				extractJSONHosts(child, add)
+			}
+		}
+	case []any:
+		for _, item := range val {
+			extractJSONHosts(item, add)
+		}
+	}
+}
+
+func (s *Server) enqueueFindingEvidence(in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence) int {
+	return s.enqueueFindingEvidencePath(in, prepared, targetFeedPath())
+}
+
+func (s *Server) enqueueFindingEvidencePath(in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, path string) int {
+	if !s.campaignEnabled() || !s.feedEnabled() {
+		return 0
+	}
+	if feedSafeMode() {
+		return 0
+	}
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return 0
+	}
+	if strings.TrimSpace(path) == "" {
+		path = targetFeedPath()
+	}
+	rawHosts := extractFindingEvidenceHosts(in, prepared)
+	if len(rawHosts) == 0 {
+		return 0
+	}
+	active := s.activeGoals()
+	var proxyAddrs []string
+	if s.m != nil {
+		if p := s.m.ProxyAddr(); p != "" {
+			proxyAddrs = append(proxyAddrs, p)
+		}
+		if g := s.m.GlobalProxy(); g != "" {
+			proxyAddrs = append(proxyAddrs, g)
+		}
+	}
+	var candidates []string
+	seen := map[string]bool{}
+	for _, h := range rawHosts {
+		if isProbedOrWildcard(h) || isLocalhostOrProxy(h, proxyAddrs...) {
+			continue
+		}
+		norm, _, err := normalizeIntakeTarget(h)
+		if err != nil {
+			continue
+		}
+		key := strings.ToLower(norm)
+		if seen[key] || active[key] || isLocalhostOrProxy(key, proxyAddrs...) || isProbedOrWildcard(key) {
+			continue
+		}
+		seen[key] = true
+		candidates = append(candidates, norm)
+	}
+	if len(candidates) == 0 {
+		return 0
+	}
+	limit := feedMaxPerCycle()
+	claim := targetClaimFunc(s.m.pg.ClaimTargetLease)
+	n, err := enqueueFeedTargets(path, candidates, "finding_evidence", limit, claim)
+	if err != nil {
+		log.Printf("[feed] enqueue finding evidence targets failed: %v", err)
+		return 0
+	}
+	if n > 0 {
+		log.Printf("[feed] enqueued %d finding-evidence target(s) (cap=%d)", n, limit)
+		if in.TaskID > 0 && s.m != nil {
+			for _, target := range candidates {
+				s.m.recordTargetAutoAdd(in.TaskID, "finding_evidence", target)
+			}
+		}
+	}
+	return n
 }
 
 const (

@@ -22,6 +22,9 @@ var (
 	ErrEvidenceNotFound = errors.New("流量证据不存在")
 )
 
+// FindingRecordHook is invoked after a finding is recorded (if non-nil).
+var FindingRecordHook func(ctx context.Context, in RecordFindingInput, prepared []PreparedTrafficEvidence, out *RecordedFinding)
+
 // This lock covers the evidence filesystem as well as its SQL references. All
 // processes sharing the database use it, including readers, exports and GC.
 const findingEvidenceLockKey int64 = 7337741004
@@ -389,6 +392,9 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			}
 			var terr error
 			existing.Traffic, terr = FindingTrafficTx(tx, findingID)
+			if terr == nil && FindingRecordHook != nil {
+				FindingRecordHook(ctx, in, prepared, existing)
+			}
 			return existing, terr
 		}
 		if findingID, nodeID, derr := findDuplicateFindingTx(tx, in); derr != nil {
@@ -400,6 +406,9 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			}
 			var terr error
 			existing.Traffic, terr = FindingTrafficTx(tx, findingID)
+			if terr == nil && FindingRecordHook != nil {
+				FindingRecordHook(ctx, in, prepared, existing)
+			}
 			return existing, terr
 		}
 	}
@@ -446,6 +455,9 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, o
 	}
 	var err error
 	out.Traffic, err = FindingTrafficTx(tx, out.FindingID)
+	if err == nil && FindingRecordHook != nil && out != nil {
+		FindingRecordHook(ctx, in, prepared, out)
+	}
 	return out, err
 }
 

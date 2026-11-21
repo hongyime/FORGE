@@ -28,7 +28,11 @@ func newAdmissionTestServer(m *Manager, available func(*Task) bool) *Server {
 		}
 		return nil, nil
 	})
-	return &Server{m: m, engine: e, ctx: ctx, chatBusy: map[string]bool{}, chatCancel: map[string]context.CancelCauseFunc{}}
+	s := &Server{m: m, engine: e, ctx: ctx, chatBusy: map[string]bool{}, chatCancel: map[string]context.CancelCauseFunc{}}
+	db.FindingRecordHook = func(ctx context.Context, in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, out *db.RecordedFinding) {
+		s.enqueueFindingEvidence(in, prepared)
+	}
+	return s
 }
 
 func TestResumeCancelsQueuedTaskArchive(t *testing.T) {

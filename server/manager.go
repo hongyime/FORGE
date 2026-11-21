@@ -294,9 +294,10 @@ type Manager struct {
 
 // Settings keys the UI toggles at runtime.
 const (
-	settingTrafficCapture      = "traffic_capture"
-	settingAgentTrafficBinding = "agent_traffic_binding"
-	settingWebSearchOn         = "web_search_enabled"
+	settingTrafficCapture       = "traffic_capture"
+	settingAgentTrafficBinding  = "agent_traffic_binding"
+	settingTrafficTargetEnqueue = "traffic_target_enqueue"
+	settingWebSearchOn          = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
 	settingTavilyKey           = "tavily_search_api_key"
@@ -562,6 +563,22 @@ func (m *Manager) TrafficEnabled() bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.trafficOn
+}
+
+// TrafficTargetEnqueueEnabled reports whether periodic traffic target enqueue is on (default off).
+func (m *Manager) TrafficTargetEnqueueEnabled() bool {
+	if m == nil || m.pg == nil {
+		return false
+	}
+	return m.pg.GetBool(settingTrafficTargetEnqueue, false)
+}
+
+// SetTrafficTargetEnqueue persists the toggle for periodic traffic target enqueue.
+func (m *Manager) SetTrafficTargetEnqueue(on bool) error {
+	if m == nil || m.pg == nil {
+		return errors.New("no database")
+	}
+	return m.pg.SetBool(settingTrafficTargetEnqueue, on)
 }
 
 // SetTrafficEnabled persists and applies the traffic-capture toggle. Callers must
