@@ -58,6 +58,12 @@ type Env struct {
 	OfflineStrict bool
 	// NoTor prevents Tor egress.
 	NoTor bool
+	// TorEnabled enables Tor daemon integration.
+	TorEnabled bool
+	// TorControlPort is the Tor control port (default 9051).
+	TorControlPort int
+	// TorSOCKSPort is the Tor SOCKS port (default 9050).
+	TorSOCKSPort int
 	// KEVQueryLimit caps the number of top-scoring CVEs returned by the KEV
 	// prioritization query. Default 50.
 	KEVQueryLimit int
@@ -125,6 +131,9 @@ func LoadEnv() Env {
 	e.Operator = envString("FORGE_OPERATOR", "")
 	e.OfflineStrict = envBool("FORGE_OFFLINE_STRICT", false, &w)
 	e.NoTor = envBool("FORGE_NO_TOR", true, &w)
+	e.TorEnabled = envBool("FORGE_TOR_ENABLED", false, &w)
+	e.TorControlPort = envInt("FORGE_TOR_CONTROL_PORT", 9051, 1, 65535, &w)
+	e.TorSOCKSPort = envInt("FORGE_TOR_SOCKS_PORT", 9050, 1, 65535, &w)
 	e.WebUserAgent = envString("FORGE_WEB_USER_AGENT", "forge/1.0")
 	e.WebTimeoutSeconds = envInt("FORGE_WEB_TIMEOUT_SECONDS", 20, 1, 300, &w)
 	e.WebMaxBytes = envInt("FORGE_WEB_MAX_BYTES", 2_000_000, 1024, 20_000_000, &w)
@@ -162,6 +171,9 @@ func (e Env) Redacted() map[string]string {
 		"FORGE_OPERATOR":                      e.Operator,
 		"FORGE_OFFLINE_STRICT":                strconv.FormatBool(e.OfflineStrict),
 		"FORGE_NO_TOR":                        strconv.FormatBool(e.NoTor),
+		"FORGE_TOR_ENABLED":                   strconv.FormatBool(e.TorEnabled),
+		"FORGE_TOR_CONTROL_PORT":              strconv.Itoa(e.TorControlPort),
+		"FORGE_TOR_SOCKS_PORT":                strconv.Itoa(e.TorSOCKSPort),
 		"FORGE_WEB_USER_AGENT":                e.WebUserAgent,
 		"FORGE_WEB_TIMEOUT_SECONDS":           strconv.Itoa(e.WebTimeoutSeconds),
 		"FORGE_WEB_MAX_BYTES":                 strconv.Itoa(e.WebMaxBytes),

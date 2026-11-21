@@ -552,3 +552,29 @@ func dsnFromPostgresEnv() (string, bool) {
 	}
 	return d.buildDSN(), true
 }
+
+
+// TorEnabled returns whether Tor daemon integration is enabled.
+func TorEnabled() bool {
+	return LoadEnv().TorEnabled
+}
+
+// TorControlPort returns the Tor control port (default 9051).
+func TorControlPort() int {
+	return LoadEnv().TorControlPort
+}
+
+// TorSOCKSPort returns the Tor SOCKS port (default 9050).
+func TorSOCKSPort() int {
+	return LoadEnv().TorSOCKSPort
+}
+
+// GeoIPCityPath returns the path to the GeoLite2-City database.
+func GeoIPCityPath() string {
+	return envString("FORGE_GEOIP_CITY_PATH", "")
+}
+
+// GeoIPASNPath returns the path to the GeoLite2-ASN database.
+func GeoIPASNPath() string {
+	return envString("FORGE_GEOIP_ASN_PATH", "")
+}
