@@ -29,6 +29,46 @@ import (
 	"forge/agent/recipes"
 )
 
+// anyFieldMatches is OR semantics with wildcard support.
+func anyFieldMatches(patterns []string, values []string) bool {
+	for _, p := range patterns {
+		if p == "*" {
+			return true
+		}
+	}
+	if len(patterns) == 0 {
+		return true
+	}
+	for _, p := range patterns {
+		for _, v := range values {
+			if strings.EqualFold(strings.TrimSpace(p), strings.TrimSpace(v)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// allFieldsMatch is AND semantics; a wildcard entry is satisfied by definition.
+func allFieldsMatch(patterns, values []string) bool {
+	for _, p := range patterns {
+		if p == "*" {
+			continue
+		}
+		found := false
+		for _, v := range values {
+			if strings.EqualFold(strings.TrimSpace(p), strings.TrimSpace(v)) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
 // TaskPhase represents the current execution phase of a task.
 type TaskPhase int
 
@@ -424,7 +464,11 @@ func (m *PhaseMachine) matchRecipes(goalType string) []recipes.Recipe {
 
 	var matched []recipes.Recipe
 	for _, r := range m.recipeSet.Recipes() {
-		if recipes.Match(r.Match, state) {
+		// Use recipeMatches logic inline
+		goalMatch := anyFieldMatches(r.Match.GoalType, []string{state.GoalType})
+		assetMatch := anyFieldMatches(r.Match.AssetType, state.AssetTypes)
+		priorMatch := allFieldsMatch(r.Match.PriorState, state.PriorState)
+		if goalMatch && assetMatch && priorMatch {
 			matched = append(matched, r)
 		}
 	}

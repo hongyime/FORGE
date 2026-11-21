@@ -1,0 +1,2578 @@
+[
+  {
+    "recipe_id": "forge-actuator-env-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-swagger-openapi-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-dotenv-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-backup-file-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-git-config-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-directory-listing",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-adminer-login-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-actuator-health-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-oauth-missing-state-pkce",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-phpinfo-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-saml-unsigned-assertion",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-ds-store-exposed",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-oauth-redirect-uri-reflection",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-missing-security-headers",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "forge-cors-origin-reflected",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "kerberos-user-enum",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "credential-handling-plan-handoff",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "credential-store-inventory",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "credential-discovery-baseline",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "dns-bruteforce",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "crtsh-subdomain-discovery",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "dns-mail-posture",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "dns-zone-transfer-check",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "github-org-recon",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "commoncrawl-url-harvest",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "subdomain-takeover-check",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "wayback-url-harvest",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "payload-elf-stager-build",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "payload-requirements-handoff",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "sandbox-probe",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-directory-role-escalation",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-persistence-backdoors",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-diagnostic-tamper",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-storage-data-access",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-kudu-exec",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-mi-token-harvest",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-keyvault-data-plane",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "azure-app-registration-credentials",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "guided-site-scan",
+    "techniques": [
+      "T1190",
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "sensitive-data-protection",
+    "techniques": [
+      "T1190",
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "edr-process-inventory",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "edr-coverage-inventory-baseline",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "jwt-alg-confusion",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "browser-auth-checks",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "http-posture",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "oauth-saml-surface",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "linux-path-hijack",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gtfobins-python",
+    "techniques": [
+      "T1548.001",
+      "T1059.006"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-docker-sudo",
+    "techniques": [
+      "T1548.003",
+      "T1610"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-cp-sudo",
+    "techniques": [
+      "T1548.003",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-bash",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-suid-gtfobins",
+    "techniques": [
+      "T1548.001"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-wget-sudo",
+    "techniques": [
+      "T1105"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "win-dll-hijack",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "win-token-abuse",
+    "techniques": [
+      "T1134"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-linpeas-enumerate",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gtfobins-scp-sudo",
+    "techniques": [
+      "T1105",
+      "T1048"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-sudo-misconfig",
+    "techniques": [
+      "T1548.003"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-perl",
+    "techniques": [
+      "T1548.001",
+      "T1059.006"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-kernel-cve",
+    "techniques": [
+      "T1068"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "win-service-misconfig",
+    "techniques": [
+      "T1548",
+      "T1569.002"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-ruby",
+    "techniques": [
+      "T1548.001",
+      "T1059.006"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-capabilities",
+    "techniques": [
+      "T1548.002"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-env",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "win-alwaysinstallelevated",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gtfobins-less",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-privesc-surface",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gtfobins-tee-sudo",
+    "techniques": [
+      "T1548.003"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-man-sudo",
+    "techniques": [
+      "T1548.001"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "win-unquoted-service-paths",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gtfobins-curl-sudo",
+    "techniques": [
+      "T1105"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-cron-writable",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "win-kernel-cve",
+    "techniques": [
+      "T1068"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-nmap-sudo",
+    "techniques": [
+      "T1548.001",
+      "T1046"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "linux-container-escape",
+    "techniques": [
+      "T1610"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "win-privesc-enumerate",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "win-weak-service-perms",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "win-privkit-bofs",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gtfobins-git",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-find",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "win-uac-bypass",
+    "techniques": [
+      "T1548.002"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-vim",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gtfobins-tar",
+    "techniques": [
+      "T1548.001",
+      "T1059.004"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "exfil-cloud-staging",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "exfil-channel-transfer",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "exfil-data-discovery",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "domain-surface-sweep",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1190",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "sqli-check",
+    "techniques": [
+      "T1190",
+      "T1505"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "api-idor-bola",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "takeover-oauth-exchange",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ssti-xxe-deser-jwt-cors",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "authz-differential",
+    "techniques": [
+      "T1078"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "takeover-password-reset",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "default-cred-spray",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ssrf-oast-check",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-20923-cisco-asa",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-31656-vcenter-auth-bypass",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-41082-proxyshell",
+    "techniques": [
+      "T1190",
+      "T1059.001"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-26855-proxylogon",
+    "techniques": [
+      "T1190",
+      "T1078"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-22947-spring-cloud-gateway",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-39144-vcenter-log4j",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-44228-log4shell",
+    "techniques": [
+      "T1190",
+      "T1059.007"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-2088-cisco-asa",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-34527-printnightmare",
+    "techniques": [
+      "T1068",
+      "T1548"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-22963-spring-cloud-function",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-36537-vcenter-rce",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-22986-f5-icontrol",
+    "techniques": [
+      "T1190",
+      "T1059.004"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-1388-f5-bigip",
+    "techniques": [
+      "T1190",
+      "T1059.004"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-22017-vcenter-ssrf",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-35405-manageengine",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-22005-vcenter-upload",
+    "techniques": [
+      "T1190",
+      "T1105"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-42889-text4shell",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-21972-vcenter-rce",
+    "techniques": [
+      "T1190",
+      "T1059.004"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-31207-exchange-bypass",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-22019-vcenter-info",
+    "techniques": [
+      "T1087",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-26318-cisco-asa",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-27065-proxylogon",
+    "techniques": [
+      "T1190",
+      "T1078"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-20866-cisco-asa",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-22965-spring4shell",
+    "techniques": [
+      "T1190",
+      "T1059.004"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-41080-exchange-eop",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2023-22515-confluence",
+    "techniques": [
+      "T1190",
+      "T1078"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-21985-vcenter-rce",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-1675-printnightmare",
+    "techniques": [
+      "T1068",
+      "T1548"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-40139-manageengine",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-28810-manageengine",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-32789-fortiweb",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-45105-log4j-dos",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-22954-vcenter-template",
+    "techniques": [
+      "T1190",
+      "T1059.004"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-37419-manageengine",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-44077-manageengine",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2020-5902-f5-tmui",
+    "techniques": [
+      "T1190",
+      "T1059.004"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-41040-proxyshell-ssrf",
+    "techniques": [
+      "T1190",
+      "T1078"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2022-26134-confluence",
+    "techniques": [
+      "T1190",
+      "T1059.007"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-34473-proxylogon-ssrf",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-31658-vcenter-rce",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-22123-fortiweb",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-44832-log4j-rce",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-40684-fortios",
+    "techniques": [
+      "T1190",
+      "T1078"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-26084-confluence",
+    "techniques": [
+      "T1190",
+      "T1059.007"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2020-1472-zerologon",
+    "techniques": [
+      "T1562",
+      "T1078.002"
+    ],
+    "tactic": "defense-evasion",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "cve-2021-4102-fortinet",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2022-26135-confluence",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-39114-confluence",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2021-45046-log4j",
+    "techniques": [
+      "T1190",
+      "T1059.007"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "privesc-authorization-model-baseline",
+    "techniques": [
+      "T1190",
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "privesc-sudo-suid-posture",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "smb-signing-posture",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "tls-san-expansion",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "http-fingerprint",
+    "techniques": [
+      "T1087",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "nikto-web-posture",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ffuf-content-discovery",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "http-wellknown-harvest",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "chain-container-escape",
+    "techniques": [
+      "T1610",
+      "T1548.003"
+    ],
+    "tactic": "privilege-escalation",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "chain-ad-kerberoast-to-da",
+    "techniques": [
+      "T1558.003",
+      "T1003.006",
+      "T1078.002"
+    ],
+    "tactic": "credential-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "chain-cloud-pivot",
+    "techniques": [
+      "T1552.005",
+      "T1078.004",
+      "T1530"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "chain-web-to-system-windows",
+    "techniques": [
+      "T1190",
+      "T1059.001",
+      "T1548",
+      "T1068"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "chain-web-to-root-linux",
+    "techniques": [
+      "T1190",
+      "T1059.004",
+      "T1548.001",
+      "T1068"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "port-service-enum",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "nmap-service-enum",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "smb-share-enum",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "nmap-udp-scan",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ssh-auth-methods",
+    "techniques": [
+      "T1087",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ldap-rootdse-anonymous",
+    "techniques": [
+      "T1087",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "nfs-showmount",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "docker-api-privileged",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "elasticsearch-open-api",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "mongodb-unauth-dump",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "vnc-weak-auth",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ssh-brute",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "telnet-default-creds",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "mysql-weak-creds",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "banner-exploit-try",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "smb-null-ms17-010",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "k8s-anon-auth",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "oracle-default-accounts",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "redis-unauth-config",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "smtp-relay-enum",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "postgres-trust-copy",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ftp-anonymous-spray",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "kubelet-anon-exec",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ldap-anonymous-bind",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "snmp-default-communities",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "mssql-xp-cmdshell",
+    "techniques": [
+      "T1087",
+      "T1190",
+      "T1018",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "rdp-spray",
+    "techniques": [
+      "T1190"
+    ],
+    "tactic": "initial-access",
+    "confidence": "medium",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-ssh-key",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-cloud-reference",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-service",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-webshell",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "lateral-ssh-key-plant",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "lateral-credential-reuse",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-restore",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "lateral-service-pivot",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-bind-listener",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-wmi-subscription",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-cron",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "persist-scheduled-task",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "nuclei-exposure-pack",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "nuclei-service-cve",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "linux-credential-access",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "windows-credential-access",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ci-token-access",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cloud-cli-credential-access",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "sandbox-signal-baseline",
+    "techniques": [
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "reconnaissance",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "sandbox-artifact-fingerprint",
+    "techniques": [
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "reconnaissance",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "evasion-waf-fingerprint-baseline",
+    "techniques": [
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "reconnaissance",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "evasion-ua-rotation-probe",
+    "techniques": [
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "reconnaissance",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "lolbin-bitsadmin",
+    "techniques": [
+      "T1105",
+      "T1197"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-installutil",
+    "techniques": [
+      "T1218.004"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-pcwrun",
+    "techniques": [
+      "T1218"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-rundll32",
+    "techniques": [
+      "T1218.011"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-regsvr32",
+    "techniques": [
+      "T1218.010"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-mshta",
+    "techniques": [
+      "T1218.005"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-msbuild",
+    "techniques": [
+      "T1127.001"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-syncappvpublishingserver",
+    "techniques": [
+      "T1218"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-cscript",
+    "techniques": [
+      "T1059.007"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-powershell",
+    "techniques": [
+      "T1059.001"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-cmd",
+    "techniques": [
+      "T1059.003"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-forfiles",
+    "techniques": [
+      "T1202"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-cmstp",
+    "techniques": [
+      "T1218.003"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-certutil",
+    "techniques": [
+      "T1105",
+      "T1140"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "lolbin-msiexec",
+    "techniques": [
+      "T1218.007"
+    ],
+    "tactic": "execution",
+    "confidence": "medium",
+    "source": "explicit"
+  },
+  {
+    "recipe_id": "gcp-token-minting",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gcp-workload-identity-backdoor",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gcp-storage-data-access",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gcp-log-evasion",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gcp-permission-enumeration",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gcp-metadata-credential-harvest",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "gcp-persistence-functions",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "telemetry-suppression-auditd-stop",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "disable-monitoring-linux",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "disable-monitoring-restore",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "disable-monitoring-cloud",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "disable-monitoring-windows",
+    "techniques": [],
+    "tactic": "execution",
+    "confidence": "low",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "edr-interference-outbound-telemetry-drop",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "bucket-exposure-probe",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cloud-range-map",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ip-recon",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "domain-recon",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "code-leak-search",
+    "techniques": [
+      "T1018",
+      "T1087",
+      "T1595",
+      "T1590",
+      "T1046"
+    ],
+    "tactic": "discovery",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cloud-dns-conventions",
+    "techniques": [
+      "T1590",
+      "T1595"
+    ],
+    "tactic": "reconnaissance",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "tunneling-egress-capability",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "pivot-reachability",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "tunneling-path-baseline",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-asreproast",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-winrm-exec",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-kerberoast",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-pass-the-hash",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-rdp-hijack",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-adcs-abuse",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-dcom-exec",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-pass-the-ticket",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-wmi-exec",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "ad-smb-relay",
+    "techniques": [
+      "T1059",
+      "T1021",
+      "T1190"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  },
+  {
+    "recipe_id": "cleanup-undo",
+    "techniques": [
+      "T1059",
+      "T1021"
+    ],
+    "tactic": "execution",
+    "confidence": "high",
+    "source": "inferred"
+  }
+]
