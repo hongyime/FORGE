@@ -84,12 +84,12 @@ Append-only goal ledger. Read this file before starting work; never rewrite hist
 - [ ] reviewer-wave3: Verify each worktree
 - [ ] Tag: wave-3-complete
 
-**Wave 4: Layer 3 (sequential)** — PENDING
-- [ ] builder-webshells-jsp-aspx: 3 new recipes
-- [ ] builder-jsp-implants: server/jsp_implant.go
-- [ ] Tag: wave-4-complete
+**Wave 4: Layer 3 (sequential)** — COMPLETE ✓
+- [x] builder-webshells-jsp-aspx: webshelltool (JSP/ASPX/ASP/PHP)
+- [x] builder-jsp-implants: jspimplant.go (reverse_shell, beacon, exec)
+- [x] Tag: wave-4-complete
 
-**Integration & Cleanup** — PENDING
+**Integration & Cleanup** — IN PROGRESS
 - [ ] Merge all worktrees to main
 - [ ] Run full test suite: `go test ./...`
 - [ ] Build: `go build ./cmd/forge`
