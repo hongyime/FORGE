@@ -38,6 +38,7 @@ const (
 	jobTLS                      // capture the target TLS certificate
 	jobASN                      // RDAP lookup for the IP's network operator
 	jobRegistrar                // RDAP lookup for the domain's registrar
+	jobDBIP                     // DB-IP geolocation lookup for an IP
 )
 
 type job struct {
@@ -199,6 +200,8 @@ func (e *Engine) worker() {
 				e.doASN(j.id, j.arg)
 			case jobRegistrar:
 				e.doRegistrar(j.id, j.arg)
+			case jobDBIP:
+				e.doDBIP(j.id, j.arg)
 			}
 		}
 	}
