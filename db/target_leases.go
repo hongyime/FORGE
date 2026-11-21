@@ -32,7 +32,8 @@ INSERT INTO target_leases(target, kind, state)
 VALUES ($1, $2, 'claimed')
 ON CONFLICT (target, kind) DO UPDATE
 SET state = 'claimed', task_id = NULL, last_error = '', updated_at = now()
-WHERE target_leases.state <> 'claimed'`, target, kind)
+WHERE target_leases.state <> 'claimed'
+   OR target_leases.updated_at < now() - interval '30 minutes'`, target, kind)
 	if err != nil {
 		return false, fmt.Errorf("target lease claim: %w", err)
 	}

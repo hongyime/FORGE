@@ -21,36 +21,36 @@ import (
 // Control port authentication uses cookie or password (configured via env).
 
 type TorRequest struct {
-	Action         string `json:"action"`                    // circuit_status, new_identity, hidden_service
-	Port           int    `json:"port,omitempty"`            // For hidden_service
-	ServiceName    string `json:"service_name,omitempty"`    // For hidden_service
-	Detach         bool   `json:"detach,omitempty"`          // For hidden_service
+	Action      string `json:"action"`                 // circuit_status, new_identity, hidden_service
+	Port        int    `json:"port,omitempty"`         // For hidden_service
+	ServiceName string `json:"service_name,omitempty"` // For hidden_service
+	Detach      bool   `json:"detach,omitempty"`       // For hidden_service
 }
 
 type TorResult struct {
-	Status         string          `json:"status"`
-	Action         string          `json:"action"`
-	CircuitStatus  *CircuitStatus  `json:"circuit_status,omitempty"`
-	HiddenService  *HiddenService  `json:"hidden_service,omitempty"`
-	Summary        string          `json:"summary,omitempty"`
-	IPAddress      string          `json:"ip_address,omitempty"`
+	Status        string         `json:"status"`
+	Action        string         `json:"action"`
+	CircuitStatus *CircuitStatus `json:"circuit_status,omitempty"`
+	HiddenService *HiddenService `json:"hidden_service,omitempty"`
+	Summary       string         `json:"summary,omitempty"`
+	IPAddress     string         `json:"ip_address,omitempty"`
 }
 
 type CircuitStatus struct {
-	BuildFlags      []string `json:"build_flags,omitempty"`
-	Purpose         string   `json:"purpose,omitempty"`
-	Path            []string `json:"path,omitempty"`
-	State           string   `json:"state"` // BUILT, EXTENDED, GUARD, etc.
-	SecondsAlive    int      `json:"seconds_alive,omitempty"`
-	ExitNode        string   `json:"exit_node,omitempty"`
-	ExitCountry     string   `json:"exit_country,omitempty"`
+	BuildFlags   []string `json:"build_flags,omitempty"`
+	Purpose      string   `json:"purpose,omitempty"`
+	Path         []string `json:"path,omitempty"`
+	State        string   `json:"state"` // BUILT, EXTENDED, GUARD, etc.
+	SecondsAlive int      `json:"seconds_alive,omitempty"`
+	ExitNode     string   `json:"exit_node,omitempty"`
+	ExitCountry  string   `json:"exit_country,omitempty"`
 }
 
 type HiddenService struct {
-	ServiceID    string `json:"service_id"`    // .onion address
-	PrivateKey   string `json:"private_key,omitempty"`
-	Port         int    `json:"port"`
-	Detached     bool   `json:"detached"`
+	ServiceID  string `json:"service_id"` // .onion address
+	PrivateKey string `json:"private_key,omitempty"`
+	Port       int    `json:"port"`
+	Detached   bool   `json:"detached"`
 }
 
 func torTool() actool.CoreTool {
@@ -153,7 +153,8 @@ func torSendCommand(conn net.Conn, cmd string) (string, error) {
 			return "", fmt.Errorf("read response: %w", err)
 		}
 		response.WriteString(line)
-		if strings.HasPrefix(line, "250") || strings.HasPrefix(line, "5") {
+		// A 250+ line starts a data block; only the final "250 " line ends it.
+		if strings.HasPrefix(line, "250 ") || strings.HasPrefix(line, "5") {
 			break
 		}
 	}

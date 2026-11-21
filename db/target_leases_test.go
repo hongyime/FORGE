@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"testing"
+	"time"
 )
 
 func targetLeasePrefix(t *testing.T) string {
@@ -61,6 +62,20 @@ func TestTargetLeaseClaimIsOnce(t *testing.T) {
 	}
 	if !won {
 		t.Fatal("a different kind is a separate lease")
+	}
+}
+
+func TestTargetLeaseClaimReclaimsStaleClaim(t *testing.T) {
+	d, prefix := targetLeaseFixture(t)
+	target := prefix + "stale.example.com"
+	if won, err := d.ClaimTargetLease(target, "root_domain"); err != nil || !won {
+		t.Fatalf("initial claim won=%v err=%v", won, err)
+	}
+	if _, err := d.Exec(`UPDATE target_leases SET updated_at=$1 WHERE target=$2 AND kind=$3`, time.Now().Add(-31*time.Minute), target, "root_domain"); err != nil {
+		t.Fatal(err)
+	}
+	if won, err := d.ClaimTargetLease(target, "root_domain"); err != nil || !won {
+		t.Fatalf("stale claim won=%v err=%v", won, err)
 	}
 }
 
