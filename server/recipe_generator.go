@@ -1,0 +1,598 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"forge/agent/recipes"
+	"forge/server/feedsources"
+)
+
+// RecipeGenerator auto-generates CVE recipes from KEV feed + nuclei templates.
+type RecipeGenerator struct {
+	kevClient   *feedsources.Client
+	nucleiDir   string // path to nuclei templates repo
+	recipesDir  string // output: skills/cve-recipes/recipes
+	dryRun      bool   // if true, don't write files
+}
+
+// NewRecipeGenerator creates a recipe generator.
+func NewRecipeGenerator(nucleiDir, recipesDir string) *RecipeGenerator {
+	return &RecipeGenerator{
+		kevClient:  feedsources.NewClient(),
+		nucleiDir:  nucleiDir,
+		recipesDir: recipesDir,
+	}
+}
+
+// SetDryRun enables dry-run mode (no file writes).
+func (g *RecipeGenerator) SetDryRun(dry bool) {
+	g.dryRun = dry
+}
+
+// GenerateFromKEV generates recipes for KEV entries that have nuclei templates.
+// Returns count of recipes generated.
+func (g *RecipeGenerator) GenerateFromKEV(ctx context.Context) (int, error) {
+	// Fetch KEV catalog
+	var kevRecords []feedsources.Record
+	sink := func(r feedsources.Record) error {
+		if r.KEV {
+			kevRecords = append(kevRecords, r)
+		}
+		return nil
+	}
+
+	kevURL := "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+	_, err := g.kevClient.FetchKEV(ctx, kevURL, sink)
+	if err != nil {
+		return 0, fmt.Errorf("recipe_gen: fetch KEV: %w", err)
+	}
+
+	var generated int
+	for _, record := range kevRecords {
+		// Check if recipe already exists
+		recipePath := g.recipePath(record.CVE)
+		if _, err := os.Stat(recipePath); err == nil {
+			continue // Already exists
+		}
+
+		// Find nuclei template
+		template := g.findNucleiTemplate(record.CVE)
+		if template == "" {
+			continue // No template, can't auto-generate
+		}
+
+		// Generate recipe
+		recipe := g.generateCVERecipe(record.CVE, template, record)
+		if g.dryRun {
+			fmt.Printf("[DRY-RUN] Would generate: %s\n", recipePath)
+			generated++
+			continue
+		}
+
+		// Write recipe file
+		if err := g.writeRecipe(recipePath, recipe); err != nil {
+			fmt.Printf("recipe_gen: write %s: %v\n", recipePath, err)
+			continue
+		}
+		generated++
+	}
+
+	return generated, nil
+}
+
+// findNucleiTemplate finds the nuclei template path for a CVE.
+func (g *RecipeGenerator) findNucleiTemplate(cveID string) string {
+	if g.nucleiDir == "" {
+		return ""
+	}
+
+	// Parse CVE ID: CVE-YYYY-NNNNN
+	parts := strings.SplitN(cveID, "-", 3)
+	if len(parts) != 3 {
+		return ""
+	}
+	year := parts[1]
+
+	// Check common template locations
+	templates := []string{
+		filepath.Join(g.nucleiDir, "cves", year, cveID+".yaml"),
+		filepath.Join(g.nucleiDir, "cves", year, strings.ToLower(cveID)+".yaml"),
+		filepath.Join(g.nucleiDir, "http", "cves", year, cveID+".yaml"),
+		filepath.Join(g.nucleiDir, "network", "cves", year, cveID+".yaml"),
+	}
+
+	for _, t := range templates {
+		if _, err := os.Stat(t); err == nil {
+			return t
+		}
+	}
+	return ""
+}
+
+// recipePath returns the output path for a CVE recipe.
+func (g *RecipeGenerator) recipePath(cveID string) string {
+	// Normalize to lowercase for consistency
+	cveLower := strings.ToLower(cveID)
+	return filepath.Join(g.recipesDir, cveLower+".yaml")
+}
+
+// generateCVERecipe creates a recipe YAML for a CVE.
+func (g *RecipeGenerator) generateCVERecipe(cveID, templatePath string, record feedsources.Record) string {
+	// Extract product name from record if available
+	product := "application"
+	if record.Title != "" {
+		product = record.Title
+	}
+
+	// Determine template relative path for nuclei -t flag
+	templateRel := ""
+	if g.nucleiDir != "" {
+		rel, err := filepath.Rel(g.nucleiDir, templatePath)
+		if err == nil {
+			templateRel = rel
+		}
+	}
+	if templateRel == "" {
+		templateRel = filepath.Join("cves", strings.SplitN(cveID, "-", 3)[1], cveID+".yaml")
+	}
+
+	// Generate YAML content
+	return fmt.Sprintf(`id: %s
+match:
+  goal_type: [exploit, enum]
+  asset_type: [service, app, web, endpoint]
+  prior_state:
+    - target-authorization-confirmed
+notes: "%s (%s) check on authorized {url}. KEV catalog entry with known exploitation. Read-only check."
+steps:
+  - tool: bash
+    params:
+      command: |
+        for tool in nuclei curl; do
+          if command -v "$tool" >/dev/null 2>&1; then echo "tool_${tool}=present"; else echo "tool_${tool}=absent"; fi
+        done
+    needs_llm: false
+    timeout_seconds: 10
+    continue_on_error: true
+    transport: local
+  - tool: bash
+    params:
+      command: |
+        if command -v nuclei >/dev/null 2>&1; then
+          timeout 180 nuclei -t %s -u "{url}" -silent -json 2>&1 | head -100
+        else
+          echo "nuclei_skipped=binary-absent"
+        fi
+    needs_llm: false
+    timeout_seconds: 200
+    continue_on_error: true
+    transport: proxy
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'Review nuclei output for %s on {url}. This CVE is in the KEV catalog with known active exploitation. Exploitation requires explicit authorization.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
+    transport: local
+noise: 4
+entry: code-exec
+produces: [foothold]
+reversible: false
+preconditions: [target-authorization-confirmed]
+# Auto-generated from KEV catalog on %s
+# KEV due date: %s
+`, strings.ToLower(cveID), product, cveID, templateRel, cveID, time.Now().Format("2006-01-02"), record.DueDate)
+}
+
+// writeRecipe writes a recipe file.
+func (g *RecipeGenerator) writeRecipe(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(content), 0644)
+}
+
+// Stats returns generation statistics.
+func (g *RecipeGenerator) Stats(ctx context.Context) (map[string]int, error) {
+	stats := map[string]int{
+		"kev_entries":    0,
+		"recipes_exists": 0,
+		"has_template":   0,
+		"can_generate":   0,
+	}
+
+	// Count KEV entries
+	var kevRecords []feedsources.Record
+	sink := func(r feedsources.Record) error {
+		if r.KEV {
+			kevRecords = append(kevRecords, r)
+		}
+		return nil
+	}
+	_, err := g.kevClient.FetchKEV(ctx, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", sink)
+	if err != nil {
+		return nil, err
+	}
+	stats["kev_entries"] = len(kevRecords)
+
+	for _, r := range kevRecords {
+		recipePath := g.recipePath(r.CVE)
+		if _, err := os.Stat(recipePath); err == nil {
+			stats["recipes_exists"]++
+		}
+
+		template := g.findNucleiTemplate(r.CVE)
+		if template != "" {
+			stats["has_template"]++
+			if _, err := os.Stat(recipePath); err != nil {
+				stats["can_generate"]++
+			}
+		}
+	}
+
+	return stats, nil
+}
+
+// GTFOBinsSync syncs GTFOBins recipes from the JSON catalog.
+type GTFOBinsSync struct {
+	client     *feedsources.Client
+	recipesDir string
+	dryRun     bool
+}
+
+// NewGTFOBinsSync creates a GTFOBins syncer.
+func NewGTFOBinsSync(recipesDir string) *GTFOBinsSync {
+	return &GTFOBinsSync{
+		client:     feedsources.NewClient(),
+		recipesDir: recipesDir,
+	}
+}
+
+// SetDryRun enables dry-run mode.
+func (s *GTFOBinsSync) SetDryRun(dry bool) {
+	s.dryRun = dry
+}
+
+// GTFOBinsEntry represents one binary in the GTFOBins JSON.
+type GTFOBinsEntry struct {
+	Description string `json:"description"`
+	Functions   struct {
+		SUID   *GTFOBinsFunction `json:"suid,omitempty"`
+		Sudo   *GTFOBinsFunction `json:"sudo,omitempty"`
+		Limited *GTFOBinsFunction `json:"limited,omitempty"`
+	} `json:"functions"`
+}
+
+// GTFOBinsFunction represents escape methods.
+type GTFOBinsFunction struct {
+	Code []string `json:"code"`
+}
+
+// Sync fetches GTFOBins JSON and generates/updates recipes.
+func (s *GTFOBinsSync) Sync(ctx context.Context) (int, error) {
+	url := "https://gtfobins.github.io/gtfobins.json"
+	body, err := s.client.Fetch(ctx, url)
+	if err != nil {
+		return 0, fmt.Errorf("gtfobins: fetch: %w", err)
+	}
+	defer body.Close()
+
+	var bins map[string]GTFOBinsEntry
+	if err := json.NewDecoder(body).Decode(&bins); err != nil {
+		return 0, fmt.Errorf("gtfobins: decode: %w", err)
+	}
+
+	var generated int
+	for name, entry := range bins {
+		// Generate SUID recipe
+		if entry.Functions.SUID != nil {
+			recipe := s.generateGTFOBinsRecipe(name, "suid", entry.Functions.SUID)
+			path := filepath.Join(s.recipesDir, fmt.Sprintf("gtfobins-%s.yaml", name))
+			if s.dryRun {
+				fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
+			} else {
+				s.writeRecipe(path, recipe)
+			}
+			generated++
+		}
+
+		// Generate Sudo recipe
+		if entry.Functions.Sudo != nil {
+			recipe := s.generateGTFOBinsRecipe(name, "sudo", entry.Functions.Sudo)
+			path := filepath.Join(s.recipesDir, fmt.Sprintf("gtfobins-%s-sudo.yaml", name))
+			if s.dryRun {
+				fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
+			} else {
+				s.writeRecipe(path, recipe)
+			}
+			generated++
+		}
+	}
+
+	return generated, nil
+}
+
+// generateGTFOBinsRecipe creates a GTFOBins recipe.
+func (s *GTFOBinsSync) generateGTFOBinsRecipe(name, escapeType string, fn *GTFOBinsFunction) string {
+	// Get first code snippet
+	payload := ""
+	if len(fn.Code) > 0 {
+		payload = fn.Code[0]
+	}
+
+	return fmt.Sprintf(`id: gtfobins-%s-%s
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "GTFOBins %s %s escape on authorized {host}. Read-only discovery."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        find / -xdev -perm -4000 -type f 2>/dev/null | grep -E '(^|/)%s$' | head -10
+    needs_llm: false
+    timeout_seconds: 60
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: '%s'
+      inverse: 'shell-only, no persistent changes'
+      objective: 'Authorize %s %s escape on {host}.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 3
+entry: code-exec
+produces: [foothold]
+reversible: true
+preconditions: [target-authorization-confirmed, os-linux]
+# Auto-generated from GTFOBins on %s
+`, name, escapeType, name, escapeType, name, payload, name, escapeType, time.Now().Format("2006-01-02"))
+}
+
+// writeRecipe writes a recipe file.
+func (s *GTFOBinsSync) writeRecipe(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(content), 0644)
+}
+
+// LOLBASSync syncs LOLBAS recipes from the JSON catalog.
+type LOLBASSync struct {
+	client     *feedsources.Client
+	recipesDir string
+	dryRun     bool
+}
+
+// NewLOLBASSync creates a LOLBAS syncer.
+func NewLOLBASSync(recipesDir string) *LOLBASSync {
+	return &LOLBASSync{
+		client:     feedsources.NewClient(),
+		recipesDir: recipesDir,
+	}
+}
+
+// SetDryRun enables dry-run mode.
+func (s *LOLBASSync) SetDryRun(dry bool) {
+	s.dryRun = dry
+}
+
+// LOLBASEntry represents one binary in the LOLBAS JSON.
+type LOLBASEntry struct {
+	Name        string `json:"Name"`
+	Description string `json:"Description"`
+	Commands    []struct {
+		Command     string `json:"Command"`
+		Description string `json:"Description"`
+		Category    string `json:"Category"`
+	} `json:"Commands"`
+}
+
+// Sync fetches LOLBAS JSON and generates/updates recipes.
+func (s *LOLBASSync) Sync(ctx context.Context) (int, error) {
+	url := "https://lolbas-project.github.io/api/lolbas.json"
+	body, err := s.client.Fetch(ctx, url)
+	if err != nil {
+		return 0, fmt.Errorf("lolbas: fetch: %w", err)
+	}
+	defer body.Close()
+
+	var entries []LOLBASEntry
+	if err := json.NewDecoder(body).Decode(&entries); err != nil {
+		return 0, fmt.Errorf("lolbas: decode: %w", err)
+	}
+
+	var generated int
+	for _, entry := range entries {
+		recipe := s.generateLOLBASRecipe(entry)
+		path := filepath.Join(s.recipesDir, fmt.Sprintf("lolbin-%s.yaml", strings.ToLower(entry.Name)))
+		if s.dryRun {
+			fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
+		} else {
+			s.writeRecipe(path, recipe)
+		}
+		generated++
+	}
+
+	return generated, nil
+}
+
+// generateLOLBASRecipe creates a LOLBAS recipe.
+func (s *LOLBASSync) generateLOLBASRecipe(entry LOLBASEntry) string {
+	// Get first command as example
+	command := ""
+	if len(entry.Commands) > 0 {
+		command = entry.Commands[0].Command
+	}
+
+	return fmt.Sprintf(`id: lolbin-%s
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-windows
+notes: "Windows %s LOLBin on authorized {host}. %s"
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        where %s 2>&1 | head -5
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: '%s'
+      inverse: 'shell-only, no persistent changes'
+      objective: 'Authorize %s LOLBin execution on {host}.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 3
+entry: code-exec
+produces: [foothold]
+reversible: true
+preconditions: [target-authorization-confirmed, os-windows]
+# Auto-generated from LOLBAS on %s
+`, strings.ToLower(entry.Name), entry.Name, entry.Description, entry.Name, command, entry.Name, time.Now().Format("2006-01-02"))
+}
+
+// writeRecipe writes a recipe file.
+func (s *LOLBASSync) writeRecipe(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(content), 0644)
+}
+
+// DynamicChainBuilder builds chains from current state to goal.
+type DynamicChainBuilder struct {
+	recipeSet *recipes.Set
+}
+
+// NewDynamicChainBuilder creates a chain builder.
+func NewDynamicChainBuilder(recipeSet *recipes.Set) *DynamicChainBuilder {
+	return &DynamicChainBuilder{recipeSet: recipeSet}
+}
+
+// BuildChain finds a sequence of recipes from current state to goal.
+func (b *DynamicChainBuilder) BuildChain(from recipes.State, goal string) []recipes.Recipe {
+	if b.recipeSet == nil {
+		return nil
+	}
+
+	var chain []recipes.Recipe
+	visited := make(map[string]bool)
+	maxDepth := 10
+
+	for depth := 0; depth < maxDepth; depth++ {
+		// Find recipes matching current state
+		var matching []recipes.Recipe
+		for _, r := range b.recipeSet.Recipes() {
+			if visited[r.ID] {
+				continue
+			}
+			if b.recipeMatches(r, from) {
+				matching = append(matching, r)
+			}
+		}
+
+		if len(matching) == 0 {
+			break // No more recipes can run
+		}
+
+		// Score by progress toward goal
+		best := b.scoreBest(matching, goal)
+		if best.ID == "" {
+			break
+		}
+
+		chain = append(chain, best)
+		visited[best.ID] = true
+
+		// Update state (simplified - real impl would track produces)
+		if b.goalReached(from, goal) {
+			break
+		}
+	}
+
+	return chain
+}
+
+// recipeMatches checks if a recipe matches the current state.
+func (b *DynamicChainBuilder) recipeMatches(r recipes.Recipe, st recipes.State) bool {
+	goalMatch := anyFieldMatches(r.Match.GoalType, []string{st.GoalType})
+	assetMatch := anyFieldMatches(r.Match.AssetType, st.AssetTypes)
+	priorMatch := allFieldsMatch(r.Match.PriorState, st.PriorState)
+	return goalMatch && assetMatch && priorMatch
+}
+
+// scoreBest returns the recipe most likely to progress toward goal.
+func (b *DynamicChainBuilder) scoreBest(candidates []recipes.Recipe, goal string) recipes.Recipe {
+	// Prefer recipes that produce things related to the goal
+	for _, r := range candidates {
+		for _, p := range r.Produces {
+			if strings.Contains(strings.ToLower(p), strings.ToLower(goal)) {
+				return r
+			}
+		}
+	}
+	// Fall back to first matching recipe
+	if len(candidates) > 0 {
+		return candidates[0]
+	}
+	return recipes.Recipe{}
+}
+
+// goalReached checks if the goal has been achieved.
+func (b *DynamicChainBuilder) goalReached(state recipes.State, goal string) bool {
+	// Simplified - real impl would check produces/prior_state
+	return false
+}
+
+func anyFieldMatches(patterns []string, values []string) bool {
+	for _, p := range patterns {
+		if p == "*" || p == "" {
+			return true
+		}
+		for _, v := range values {
+			if strings.EqualFold(p, v) {
+				return true
+			}
+		}
+	}
+	return len(patterns) == 0
+}
+
+func allFieldsMatch(patterns, values []string) bool {
+	for _, p := range patterns {
+		if p == "*" || p == "" {
+			continue
+		}
+		found := false
+		for _, v := range values {
+			if strings.EqualFold(p, v) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}

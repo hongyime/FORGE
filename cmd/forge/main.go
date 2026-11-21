@@ -52,6 +52,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "agy-broker" {
 		os.Exit(runAgyBroker(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "recipe-sync" {
+		os.Exit(runRecipeSync(os.Args[2:]))
+	}
 	os.Exit(run())
 }
 

@@ -162,3 +162,10 @@ func (c *Client) fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 	}
 	return resp.Body, nil
 }
+
+// Fetch performs one GET request and returns the response body for streaming.
+// This is the public version of fetch for external callers.
+// The caller must close the returned ReadCloser.
+func (c *Client) Fetch(ctx context.Context, url string) (io.ReadCloser, error) {
+	return c.fetch(ctx, url)
+}
