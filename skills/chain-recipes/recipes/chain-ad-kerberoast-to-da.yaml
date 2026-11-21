@@ -25,7 +25,7 @@ steps:
     needs_llm: true
     timeout_seconds: 1
 noise: 5
-entry: credential-theft
-produces: [domain-admin]
+entry: low-priv-creds
+produces: [creds, foothold]
 reversible: false
 preconditions: [target-authorization-confirmed, domain-user-credentials, domain-joined]

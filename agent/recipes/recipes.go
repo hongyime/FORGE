@@ -63,6 +63,10 @@ var builtinVars = map[string]bool{
 	"host": true, "url": true, "domain": true, "ip": true, "port": true,
 	"objective": true, "role": true, "object_id": true, "technique": true,
 	"task_id": true, "goal": true,
+	// Common shell variable names that may appear inside ${} in bash commands
+	"tool": true, "t": true,
+	// Common URL variants
+	"base_url": true,
 }
 
 // placeholderSpans returns regexp match indices for placeholders that are not

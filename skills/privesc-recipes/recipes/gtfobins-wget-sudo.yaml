@@ -24,7 +24,7 @@ steps:
     needs_llm: true
     timeout_seconds: 1
 noise: 3
-entry: file-read
-produces: [credential-disclosure]
+entry: none
+produces: [creds]
 reversible: true
 preconditions: [target-authorization-confirmed, os-linux]

@@ -16,13 +16,17 @@ func TestSeededRecipesUseDefaultMeta(t *testing.T) {
 	}
 	declaresMeta := map[string]bool{
 		"auth-browser-recipes":   true,
+		"chain-recipes":          true,
 		"cloud-recipes-aws":      true,
 		"cloud-recipes-azure":    true,
 		"cloud-recipes-gcp":      true,
 		"cloud-recipes-k8s":      true,
+		"cve-recipes":            true,
 		"exfil-recipes":          true,
 		"lateral-recipes-ad":     true,
+		"lolbins-recipes":        true,
 		"persistence-recipes":    true,
+		"privesc-recipes":        true,
 		"service-attack-recipes": true,
 		"service-enum-recipes":   true,
 		"web-attack-recipes":     true,

