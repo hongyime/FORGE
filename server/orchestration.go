@@ -506,8 +506,9 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedPlannerDefaultBindings()
 	s.seedPlannerListAssetsBinding()
 	s.seedCompanyScopeRebind()
-	s.seedWorkerReadToolsUnbind() // remove list_facts/list_companies/list_worker_traces from worker's default binding (one-shot)
-	s.seedWorkerReadbackRebind()  // repair earlier bad migration: re-add search_all_worker_traces/get_worker_trace/node_detail to worker (one-shot)
+	s.seedWorkerReadToolsUnbind()    // remove list_facts/list_companies/list_worker_traces from worker's default binding (one-shot)
+	s.seedWorkerStubbedToolsUnbind() // unbind stubbed tools (supply_chain, ios, supplier_pivot) from worker and prune catalog (one-shot)
+	s.seedWorkerReadbackRebind()     // repair earlier bad migration: re-add search_all_worker_traces/get_worker_trace/node_detail to worker (one-shot)
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
 	s.reseedGoalsPrompt()             // goals prompt: add "extract operational constraints" step → append new default to old DBs (one-shot)
@@ -888,6 +889,23 @@ func (s *Server) seedWorkerReadToolsUnbind() {
 			log.Printf("[worker] failed to unbind %s from worker: %v", k, err)
 			return // on error, do not set flag so it retries on next startup
 		}
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
+// seedWorkerStubbedToolsUnbind unbinds stubbed tools (supply_chain, ios, supplier_pivot)
+// from worker and prunes lingering rows from the tools catalog table.
+func (s *Server) seedWorkerStubbedToolsUnbind() {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return
+	}
+	const flag = "stubbed_tools_unbind_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	for _, k := range []string{"supply_chain", "ios", "supplier_pivot"} {
+		_ = s.m.pg.RemoveAgentFromTool("worker", k)
+		_, _ = s.m.pg.Exec(`DELETE FROM tools WHERE key=$1`, k)
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 }
