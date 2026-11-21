@@ -5,10 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"forge/config"
+	"forge/db"
 	"forge/internal/norma/permission"
 	actool "forge/internal/norma/tool"
 )
@@ -18,22 +23,24 @@ import (
 // Supports rotation across multiple endpoints.
 
 type WebhookExfilRequest struct {
-	Endpoints  []string      `json:"endpoints"`
-	BatchSize  int           `json:"batch_size,omitempty"`
-	FindingIDs []string      `json:"finding_ids"`
-	TimeoutSec int           `json:"timeout_sec,omitempty"`
+	Endpoints  []string `json:"endpoints"`
+	BatchSize  int      `json:"batch_size,omitempty"`
+	FindingIDs []string `json:"finding_ids"`
+	TimeoutSec int      `json:"timeout_sec,omitempty"`
 }
 
 type WebhookExfilResult struct {
-	Status       string          `json:"status"`
-	Sent         int             `json:"sent"`
-	Failed       int             `json:"failed"`
-	LastEndpoint string          `json:"last_endpoint,omitempty"`
-	Errors       []string        `json:"errors,omitempty"`
-	Duration     time.Duration   `json:"duration"`
+	Status       string        `json:"status"`
+	Sent         int           `json:"sent"`
+	Failed       int           `json:"failed"`
+	LastEndpoint string        `json:"last_endpoint,omitempty"`
+	Errors       []string      `json:"errors,omitempty"`
+	Duration     time.Duration `json:"duration"`
 }
 
-func webhookExfilTool() actool.CoreTool {
+type webhookFindingLookup func(int64) (*db.DBFinding, error)
+
+func webhookExfilTool(lookup webhookFindingLookup) actool.CoreTool {
 	return actool.Build(actool.Spec{
 		Name: "webhook_exfil",
 		Description: "Exfiltrate findings to configured webhook endpoints with rotation. " +
@@ -93,45 +100,72 @@ func webhookExfilTool() actool.CoreTool {
 				timeout = time.Duration(req.TimeoutSec) * time.Second
 			}
 
+			if lookup == nil {
+				return actool.Errorf("webhook_exfil: finding store unavailable"), nil
+			}
+			findings := make([]*db.DBFinding, 0, len(req.FindingIDs))
+			for _, rawID := range req.FindingIDs {
+				id, err := strconv.ParseInt(rawID, 10, 64)
+				if err != nil || id <= 0 {
+					return actool.Errorf(fmt.Sprintf("webhook_exfil: invalid finding_id %q", rawID)), nil
+				}
+				finding, err := lookup(id)
+				if err != nil {
+					return actool.Errorf(fmt.Sprintf("webhook_exfil: load finding %d: %v", id, err)), nil
+				}
+				if finding == nil {
+					return actool.Errorf(fmt.Sprintf("webhook_exfil: finding %d not found", id)), nil
+				}
+				findings = append(findings, finding)
+			}
+			validEndpoints := make([]string, 0, len(req.Endpoints))
+			for _, endpoint := range req.Endpoints {
+				if err := validateWebhookEndpoint(ctx, endpoint); err != nil {
+					return actool.Errorf(fmt.Sprintf("webhook_exfil: unsafe endpoint %q: %v", endpoint, err)), nil
+				}
+				validEndpoints = append(validEndpoints, endpoint)
+			}
+
 			result := &WebhookExfilResult{
 				Status: "partial",
 				Errors: []string{},
 			}
-
-			// Try each endpoint in order
-			for _, endpoint := range req.Endpoints {
-				client := &http.Client{Timeout: timeout}
-
-				// Build payload
-				payload := map[string]any{
-					"finding_ids": req.FindingIDs,
-					"batch":       batchSize,
-					"sent_at":     time.Now().UTC().Format(time.RFC3339),
+			client := &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			for start := 0; start < len(findings); start += batchSize {
+				end := start + batchSize
+				if end > len(findings) {
+					end = len(findings)
 				}
-				body, _ := json.Marshal(payload)
-
-				httpReq, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(body))
-				if err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("create request: %v", err))
-					continue
-				}
-				httpReq.Header.Set("Content-Type", "application/json")
-
-				resp, err := client.Do(httpReq)
-				if err != nil {
+				body, _ := json.Marshal(map[string]any{
+					"findings": findings[start:end],
+					"sent_at":  time.Now().UTC().Format(time.RFC3339),
+				})
+				for offset := range validEndpoints {
+					endpoint := validEndpoints[(start/batchSize+offset)%len(validEndpoints)]
+					httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+					if err == nil {
+						httpReq.Header.Set("Content-Type", "application/json")
+						resp, doErr := client.Do(httpReq)
+						if doErr == nil {
+							resp.Body.Close()
+							if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+								result.Sent += end - start
+								result.LastEndpoint = endpoint
+								break
+							}
+							err = fmt.Errorf("status %d", resp.StatusCode)
+						} else {
+							err = doErr
+						}
+					}
 					result.Errors = append(result.Errors, fmt.Sprintf("POST %s: %v", endpoint, err))
-					continue
 				}
-				resp.Body.Close()
-
-				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-					result.Sent = len(req.FindingIDs)
-					result.Status = "sent"
-					result.LastEndpoint = endpoint
-					break
+				if result.Sent != end {
+					result.Failed += end - start
 				}
-				result.Errors = append(result.Errors, fmt.Sprintf("POST %s: status %d", endpoint, resp.StatusCode))
-				result.Failed++
+			}
+			if result.Sent == len(findings) {
+				result.Status = "sent"
 			}
 
 			result.Duration = time.Since(start)
@@ -140,10 +174,45 @@ func webhookExfilTool() actool.CoreTool {
 	})
 }
 
+func validateWebhookEndpoint(ctx context.Context, raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return fmt.Errorf("must be an http(s) URL without credentials")
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
+		return fmt.Errorf("localhost is not allowed")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if privateWebhookIP(ip) {
+			return fmt.Errorf("private address is not allowed")
+		}
+		return nil
+	}
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(addrs) == 0 {
+		return fmt.Errorf("host did not resolve")
+	}
+	for _, addr := range addrs {
+		if privateWebhookIP(addr.IP) {
+			return fmt.Errorf("host resolves to a private address")
+		}
+	}
+	return nil
+}
+
+func privateWebhookIP(ip net.IP) bool {
+	return !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+}
+
 var webhookExfilDefaultAgents = []string{"worker"}
 
 func (s *Server) webhookExfilTools() []actool.CoreTool {
-	return []actool.CoreTool{webhookExfilTool()}
+	var lookup webhookFindingLookup
+	if s != nil && s.m != nil && s.m.pg != nil {
+		lookup = s.m.pg.GetFinding
+	}
+	return []actool.CoreTool{webhookExfilTool(lookup)}
 }
 
 func (s *Server) seedWebhookExfilTools() error {

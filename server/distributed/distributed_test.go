@@ -317,6 +317,24 @@ func TestNewDisabledIsInert(t *testing.T) {
 	}
 }
 
+func TestWorkerClaimUsesDedicatedQueue(t *testing.T) {
+	control := newFakeQueue()
+	claims := newFakeQueue()
+	claims.tasks = append(claims.tasks, encodeJob(Job{ID: 17, Mode: ModeResume}))
+	w := NewWorker(control, nil)
+	w.ClaimQ = claims
+	value, ok, err := w.claim(context.Background())
+	if err != nil || !ok {
+		t.Fatalf("claim ok=%v err=%v", ok, err)
+	}
+	if value != encodeJob(Job{ID: 17, Mode: ModeResume}) {
+		t.Fatalf("claim value=%q", value)
+	}
+	if len(control.tasks) != 0 || len(claims.tasks) != 0 {
+		t.Fatalf("claim queues control=%v claims=%v", control.tasks, claims.tasks)
+	}
+}
+
 func TestNewRejectsBadURL(t *testing.T) {
 	for _, raw := range []string{"http://127.0.0.1:6379", "redis://", "not-a-url"} {
 		c, w, err := New(config.Env{DistributedEnabled: true, RedisURL: raw})

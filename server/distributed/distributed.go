@@ -128,7 +128,8 @@ type Coordinator struct {
 
 // Worker claims and runs jobs.
 type Worker struct {
-	Q        Queue
+	Q        Queue // heartbeat, lease, and acknowledgement connection
+	ClaimQ   Queue // dedicated blocking-claim connection
 	Executor Executor
 	token    string
 
@@ -173,7 +174,15 @@ func New(env config.Env) (*Coordinator, *Worker, error) {
 		coordConn.Close()
 		return nil, nil, fmt.Errorf("distributed: connect worker: %w", err)
 	}
-	return NewCoordinator(coordConn, nil), NewWorker(workerConn, nil), nil
+	claimConn, err := bus.Dial(ctx, u)
+	if err != nil {
+		workerConn.Close()
+		coordConn.Close()
+		return nil, nil, fmt.Errorf("distributed: connect worker claim: %w", err)
+	}
+	worker := NewWorker(workerConn, nil)
+	worker.ClaimQ = claimConn
+	return NewCoordinator(coordConn, nil), worker, nil
 }
 
 // parseRedisURL parses the operator's Redis URL exactly once and validates its
@@ -420,7 +429,11 @@ func (w *Worker) RunLoop(ctx context.Context) error {
 }
 
 func (w *Worker) claim(ctx context.Context) (string, bool, error) {
-	return w.Q.BRPopLPush(ctx, TaskQueueKey, inflightPrefix+w.token, ClaimTimeout)
+	q := w.ClaimQ
+	if q == nil {
+		q = w.Q
+	}
+	return q.BRPopLPush(ctx, TaskQueueKey, inflightPrefix+w.token, ClaimTimeout)
 }
 
 func (w *Worker) execute(ctx context.Context, value string) error {
@@ -519,7 +532,13 @@ func (w *Worker) Close() error {
 	if w == nil {
 		return nil
 	}
-	return closeQueue(w.Q)
+	err := closeQueue(w.Q)
+	if w.ClaimQ != nil {
+		if claimErr := closeQueue(w.ClaimQ); err == nil {
+			err = claimErr
+		}
+	}
+	return err
 }
 
 func closeQueue(q Queue) error {
