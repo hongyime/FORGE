@@ -586,3 +586,34 @@ func (s *Server) insertAssets(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"results": results, "errors": errs})
 }
+
+// findAssetPath handles GET /api/assets/path?from=<id>&to=<id>
+// It returns the shortest trust/supply-chain path between two assets.
+func (s *Server) findAssetPath(w http.ResponseWriter, r *http.Request) {
+	as := s.assetStore()
+	if as == nil {
+		writeErr(w, 503, "database unavailable")
+		return
+	}
+	q := r.URL.Query()
+	fromID, _ := strconv.ParseInt(q.Get("from"), 10, 64)
+	toID, _ := strconv.ParseInt(q.Get("to"), 10, 64)
+	if fromID <= 0 || toID <= 0 {
+		writeErr(w, http.StatusBadRequest, "from and to asset IDs are required")
+		return
+	}
+	if fromID == toID {
+		writeJSON(w, 200, map[string]any{"path": []int64{fromID}})
+		return
+	}
+	path, err := as.FindAssetPath(fromID, toID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if len(path) == 0 {
+		writeJSON(w, 200, map[string]any{"path": []int64{}})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"path": path})
+}

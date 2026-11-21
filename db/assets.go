@@ -1495,6 +1495,11 @@ func (s *AssetStore) CountsByType() (map[string]int, error) {
 	return scanTypeCounts(rows)
 }
 
+// FindAssetPath finds a trust/supply-chain path between two assets.
+func (s *AssetStore) FindAssetPath(sourceAssetID, targetAssetID int64) ([]int64, error) {
+	return s.db.FindAssetPath(sourceAssetID, targetAssetID)
+}
+
 func scanTypeCounts(rows *sql.Rows) (map[string]int, error) {
 	out := map[string]int{}
 	for rows.Next() {

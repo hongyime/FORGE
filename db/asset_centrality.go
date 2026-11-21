@@ -216,3 +216,107 @@ func (d *DB) ComputeAssetBetweennessCentrality(ctx context.Context, maxHops int,
 	scores := ComputeBetweennessCentrality(edgeList, maxHops, directed)
 	return RankBetweennessCentrality(scores), nil
 }
+
+// PathFindingEdgeTypes defines edge types used for trust and supply-chain path finding.
+var PathFindingEdgeTypes = map[string]bool{
+	EdgeTypeBuilds:        true,
+	EdgeTypePublishesTo:   true,
+	EdgeTypeTrusts:        true,
+	EdgeTypeFederatesWith: true,
+	EdgeTypeDelegatesTo:   true,
+	EdgeTypePivotsTo:      true,
+	EdgeTypeDependsOn:     true,
+	EdgeTypeAccesses:      true,
+}
+
+// FindAssetPath finds a path from source to target asset using bounded Dijkstra
+// over trust and supply-chain edge types. Returns the node ID path or empty if none.
+// Uses DefaultMaxAttackHops as the hop cap.
+func (d *DB) FindAssetPath(sourceAssetID, targetAssetID int64) ([]int64, error) {
+	if sourceAssetID <= 0 || targetAssetID <= 0 {
+		return nil, nil
+	}
+	if sourceAssetID == targetAssetID {
+		return []int64{sourceAssetID}, nil
+	}
+
+	// Load all relationships and filter by path-finding edge types
+	rels, err := d.ListAssetRelationships(0, 0, "")
+	if err != nil {
+		return nil, err
+	}
+
+	adj := make(map[int64][]centralityEdge)
+	for _, r := range rels {
+		if !PathFindingEdgeTypes[r.EdgeType] {
+			continue
+		}
+		w := r.Weight
+		if w <= 0 {
+			w = 1.0
+		}
+		adj[r.FromAssetID] = append(adj[r.FromAssetID], centralityEdge{to: r.ToAssetID, weight: w})
+	}
+
+	// Bounded Dijkstra
+	maxHops := DefaultMaxAttackHops
+	dist := make(map[int64]float64)
+	hops := make(map[int64]int)
+	prev := make(map[int64]int64)
+
+	for k := range adj {
+		for _, e := range adj[k] {
+			dist[e.to] = math.Inf(1)
+		}
+	}
+	dist[sourceAssetID] = 0
+	hops[sourceAssetID] = 0
+
+	pq := &dijkstraHeap{{id: sourceAssetID, dist: 0, hops: 0}}
+	heap.Init(pq)
+
+	settled := make(map[int64]bool)
+
+	for pq.Len() > 0 {
+		item := heap.Pop(pq).(*dijkstraNode)
+		u := item.id
+		if settled[u] {
+			continue
+		}
+		settled[u] = true
+
+		if u == targetAssetID {
+			// Reconstruct path
+			var path []int64
+			cur := targetAssetID
+			for cur != 0 {
+				path = append([]int64{cur}, path...)
+				cur = prev[cur]
+			}
+			return path, nil
+		}
+
+		if hops[u] >= maxHops {
+			continue
+		}
+
+		for _, edge := range adj[u] {
+			v := edge.to
+			candDist := dist[u] + edge.weight
+			candHops := hops[u] + 1
+
+			if candHops > maxHops {
+				continue
+			}
+
+			if d, ok := dist[v]; !ok || candDist < d {
+				dist[v] = candDist
+				hops[v] = candHops
+				prev[v] = u
+				heap.Push(pq, &dijkstraNode{id: v, dist: candDist, hops: candHops})
+			}
+		}
+	}
+
+	return nil, nil // No path found
+}

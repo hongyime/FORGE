@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"testing"
 )
@@ -215,5 +216,105 @@ func TestComputeAssetBetweennessCentralityFromDB(t *testing.T) {
 	}
 	if math.Abs(score2-1.0) > 1e-6 {
 		t.Fatalf("expected node %d betweenness score 1.0, got %f", id2, score2)
+	}
+}
+
+func TestFindAssetPath(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+
+	_, _ = d.Exec(`DELETE FROM assets WHERE domain LIKE 'path-test-%'`)
+
+	// Create 4 assets: supplier -> app -> enterprise, plus unrelated
+	var idSupplier, idApp, idEnterprise, idUnrelated int64
+	err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-supplier.internal', now(), now()) RETURNING id`).Scan(&idSupplier)
+	if err != nil {
+		t.Fatalf("inserting supplier asset: %v", err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idSupplier) })
+
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-app.internal', now(), now()) RETURNING id`).Scan(&idApp)
+	if err != nil {
+		t.Fatalf("inserting app asset: %v", err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idApp) })
+
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-enterprise.internal', now(), now()) RETURNING id`).Scan(&idEnterprise)
+	if err != nil {
+		t.Fatalf("inserting enterprise asset: %v", err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idEnterprise) })
+
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-unrelated.internal', now(), now()) RETURNING id`).Scan(&idUnrelated)
+	if err != nil {
+		t.Fatalf("inserting unrelated asset: %v", err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idUnrelated) })
+
+	// Create path: supplier --builds--> app --publishes_to--> enterprise
+	rel1, err := d.CreateAssetRelationship(AssetRelationship{
+		FromAssetID: idSupplier, ToAssetID: idApp, EdgeType: EdgeTypeBuilds, Weight: 1.0,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteAssetRelationship(rel1.ID) })
+
+	rel2, err := d.CreateAssetRelationship(AssetRelationship{
+		FromAssetID: idApp, ToAssetID: idEnterprise, EdgeType: EdgeTypePublishesTo, Weight: 1.0,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteAssetRelationship(rel2.ID) })
+
+	// Path of length 3 is returned
+	path, err := d.FindAssetPath(idSupplier, idEnterprise)
+	if err != nil {
+		t.Fatalf("FindAssetPath failed: %v", err)
+	}
+	if len(path) != 3 {
+		t.Fatalf("expected path length 3, got %d", len(path))
+	}
+	if path[0] != idSupplier || path[1] != idApp || path[2] != idEnterprise {
+		t.Fatalf("path mismatch: got %v", path)
+	}
+
+	// Longer path than hop cap is empty (create a 15-hop chain)
+	var chainIDs []int64
+	for i := 0; i < 15; i++ {
+		var id int64
+		err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-chain-%d.internal", i)).Scan(&id)
+		if err != nil {
+			t.Fatalf("inserting chain asset %d: %v", i, err)
+		}
+		chainIDs = append(chainIDs, id)
+		t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, id) })
+	}
+	for i := 0; i < 14; i++ {
+		rel, err := d.CreateAssetRelationship(AssetRelationship{
+			FromAssetID: chainIDs[i], ToAssetID: chainIDs[i+1], EdgeType: EdgeTypeTrusts, Weight: 1.0,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = d.DeleteAssetRelationship(rel.ID) })
+	}
+	// 15 hops exceeds DefaultMaxAttackHops (12)
+	longPath, err := d.FindAssetPath(chainIDs[0], chainIDs[14])
+	if err != nil {
+		t.Fatalf("FindAssetPath for long chain failed: %v", err)
+	}
+	if len(longPath) != 0 {
+		t.Fatalf("expected empty path for 15-hop chain (max 12), got length %d", len(longPath))
+	}
+
+	// No edge means empty, not an error
+	noPath, err := d.FindAssetPath(idSupplier, idUnrelated)
+	if err != nil {
+		t.Fatalf("FindAssetPath for no-path failed: %v", err)
+	}
+	if len(noPath) != 0 {
+		t.Fatalf("expected empty path for unrelated nodes, got %v", noPath)
 	}
 }
