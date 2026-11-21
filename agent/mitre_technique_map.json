@@ -2574,5 +2574,15 @@
     "tactic": "execution",
     "confidence": "high",
     "source": "inferred"
+  },
+  {
+    "recipe_id": "cve-2023-4966-citrix-bleed",
+    "techniques": [
+      "T1190",
+      "T1539"
+    ],
+    "tactic": "initial-access",
+    "confidence": "high",
+    "source": "explicit"
   }
 ]
