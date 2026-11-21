@@ -1069,6 +1069,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", s.authLogout)
 
 	mux.HandleFunc("GET /api/health", s.health)
+	mux.HandleFunc("GET /api/mitre/coverage", s.mitreCoverage)
+	mux.HandleFunc("GET /api/mitre/techniques/{id}/recipes", s.mitreTechniqueRecipes)
 	// Mount the tunnel only when enabled; an absent route answers 404, so a
 	// disabled deployment never exposes the endpoint.
 	if config.LoadEnv().TunnelEnabled {

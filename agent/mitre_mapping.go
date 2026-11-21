@@ -77,6 +77,25 @@ func (m *MITREMapper) Tactic(recipeID string) string {
 	return mapping.Tactic
 }
 
+// RecipesForTechnique returns mappings that declare technique, ordered by recipe ID.
+func (m *MITREMapper) RecipesForTechnique(technique string) []RecipeMapping {
+	var out []RecipeMapping
+	for _, mapping := range m.mappings {
+		for _, candidate := range mapping.Techniques {
+			if candidate == technique {
+				mapping.Techniques = append([]string(nil), mapping.Techniques...)
+				out = append(out, mapping)
+				break
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].RecipeID < out[j].RecipeID })
+	return out
+}
+
+// MappingCount reports the number of mapped recipes.
+func (m *MITREMapper) MappingCount() int { return len(m.mappings) }
+
 // Coverage returns overall MITRE coverage statistics.
 func (m *MITREMapper) Coverage() (mapped, total int, byTactic map[string]int) {
 	byTactic = make(map[string]int)
