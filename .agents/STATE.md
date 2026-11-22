@@ -129,3 +129,18 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
 - Do-not-touch: references/, AGENTS.md, feed/targets.txt, NordVPN on the primary host
 - Acceptance: waves 1–3 of the tactical coverage audit, with the planner no longer closing the loop
 - Status: fixture tests and build landed. Live-QA preflight on this host failed closed (`FORGE_LIVE_QA_RUNNER` is not 1). NordVPN was not probed and no target traffic was sent.
+
+
+### 2026-11-22 — cleanup pass (6 must-fix items)
+- Base SHA: 1487dc1a
+- Allowed files: .gitignore, server/typed_goal.go, server/endpoint_promoter.go, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt (now untracked)
+- Acceptance: all 6 items from the cleanup review
+- Status: COMPLETE.
+  1. feed/targets.txt untracked, not committed
+  2. server/feed/targets.txt deleted
+  3. Dead typedNoLLMTerminalReason, typedPlannerAvailable, handOffTypedLadder removed
+  4. skills/cve-recipes/lolbas-staging/ deleted (246 broken files)
+  5. Endpoint promoter returns unmarshal and ExecContext errors
+  6. Endpoint promoter calls PromoteDiscoveredEndpoints once before ticker
+- Verification: `go build ./cmd/forge` (PASS), `go test ./server` (139s, PASS)
