@@ -77,7 +77,11 @@ func (m *Manager) releaseTerminalTargets(taskID string, status string) {
 			}
 			continue
 		}
-		if err := m.pg.ReleaseTargetLease(ref.Target, ref.Kind, id, ""); err != nil {
+		errMsg := ""
+		if failed {
+			errMsg = status
+		}
+		if err := m.pg.ReleaseTargetLease(ref.Target, ref.Kind, id, errMsg); err != nil {
 			log.Printf("[lease] task %d release %s %s: %v", id, ref.Kind, ref.Target, err)
 			continue
 		}
@@ -126,6 +130,18 @@ func (m *Manager) taskTargetRefs(task *db.Task) []targetLeaseRef {
 	}
 	if target, kind, err := normalizeIntakeTarget(task.Goal); err == nil {
 		add(target, kind)
+	}
+	if task.ID > 0 && m.pg != nil {
+		rows, err := m.pg.Query(`SELECT target, kind FROM target_leases WHERE task_id = $1`, task.ID)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var t, k string
+				if err := rows.Scan(&t, &k); err == nil {
+					add(t, k)
+				}
+			}
+		}
 	}
 	if task.ExplorationID > 0 {
 		acts, _, err := m.pg.Exploration(task.ExplorationID).ActivityList(nil, 0, 1000)

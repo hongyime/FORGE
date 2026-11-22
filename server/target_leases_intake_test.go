@@ -78,4 +78,14 @@ func TestIntakeAttachesTargetLeaseTaskAndHeartbeats(t *testing.T) {
 	if !updatedAt.After(past) {
 		t.Fatalf("expected updated_at (%v) to be refreshed after (%v)", updatedAt, past)
 	}
+
+	// Terminate task and verify lease is released even though task goal was "recon" (non-normalizable)
+	m.releaseTerminalTargets(resp.Targets[0].TaskID, "failed")
+	var leaseState string
+	if err := m.pg.QueryRow(`SELECT state FROM target_leases WHERE target = $1 AND kind = $2`, target, "root_domain").Scan(&leaseState); err != nil {
+		t.Fatal(err)
+	}
+	if leaseState != "failed" {
+		t.Fatalf("expected lease state to be 'failed' after terminal release, got %q", leaseState)
+	}
 }

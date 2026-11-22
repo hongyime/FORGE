@@ -250,9 +250,10 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	defer close(heartbeatDone)
 
 	if err := loop.Run(ctx, taskID); err != nil {
-		if ctx.Err() == nil {
-			log.Printf("[phase] task %s: autopilot stopped: %v", t.ID, err)
+		if ctx.Err() != nil {
+			return true
 		}
+		log.Printf("[phase] task %s: autopilot stopped: %v", t.ID, err)
 		if s.engine != nil {
 			s.engine.markTypedLadderFailed(t, "ladder_blocked")
 		} else if s.m != nil {
@@ -261,6 +262,9 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		return true
 	}
 	if !typedLadderComplete(store, taskID) {
+		if ctx.Err() != nil {
+			return true
+		}
 		log.Printf("[phase] task %s: ladder stopped before the report phase; no planner handoff", t.ID)
 		if s.engine != nil {
 			s.engine.markTypedLadderFailed(t, "ladder_blocked")

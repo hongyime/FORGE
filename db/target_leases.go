@@ -68,7 +68,9 @@ WHERE (target_leases.state NOT IN ('claimed', 'requeued', 'exhausted'))
 // not stolen by the 30-minute stale lease timeout. Returns true if an active
 // claimed lease was updated, false if no matching claimed lease exists.
 func (d *DB) HeartbeatTargetLease(target, kind string) (bool, error) {
-	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
+	target = strings.TrimSpace(target)
+	kind = strings.TrimSpace(kind)
+	if target == "" || kind == "" {
 		return false, fmt.Errorf("target lease: target and kind are required")
 	}
 	res, err := d.Exec(`
@@ -86,7 +88,9 @@ WHERE target = $1 AND kind = $2 AND state = 'claimed'`, target, kind)
 
 // AttachTargetLeaseTask records the active in-flight task ID on a claimed lease row.
 func (d *DB) AttachTargetLeaseTask(target, kind string, taskID int64) error {
-	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
+	target = strings.TrimSpace(target)
+	kind = strings.TrimSpace(kind)
+	if target == "" || kind == "" {
 		return fmt.Errorf("target lease: target and kind are required")
 	}
 	var task any
