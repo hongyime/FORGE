@@ -3924,12 +3924,12 @@ func (s *Server) pgDetectPython(w http.ResponseWriter, r *http.Request) {
 // off, agents get no proxy config, no traffic tools, and no proxy prompt content.
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		TrafficCapture      *bool `json:"traffic_capture"`
-		FeedEnabled         *bool `json:"feed_enabled"`     // automatic target-feed master switch (default on)
-		CampaignEnabled     *bool `json:"campaign_enabled"` // automatic campaign admission switch (default on)
-		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
+		TrafficCapture       *bool `json:"traffic_capture"`
+		FeedEnabled          *bool `json:"feed_enabled"`     // automatic target-feed master switch (default on)
+		CampaignEnabled      *bool `json:"campaign_enabled"` // automatic campaign admission switch (default on)
+		AgentTrafficBinding  *bool `json:"agent_traffic_binding"`
 		TrafficTargetEnqueue *bool `json:"traffic_target_enqueue"`
-		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
+		LLMRecord            *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear.
 		WebSearchEnabled *bool   `json:"web_search_enabled"`

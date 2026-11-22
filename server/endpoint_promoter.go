@@ -118,12 +118,12 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 		}
 	}
 
-	if len(candidates) > 0 {
+	if len(promoted) > 0 {
 		_, _ = s.m.pg.ExecContext(ctx, `
 			UPDATE assets
 			SET extra = jsonb_set(COALESCE(extra, '{}'::jsonb), '{promoted_to_target}', '"true"')
 			WHERE type = 'endpoint' AND url = ANY($1)
-		`, candidates)
+		`, promoted)
 	}
 
 	return len(promoted), promoted, nil
@@ -154,7 +154,7 @@ func (s *Server) promoteEndpointsHandler(w http.ResponseWriter, r *http.Request)
 
 const (
 	endpointReplenishIntervalDefaultMinutes = 10
-	endpointReplenishBatchDefault          = 50
+	endpointReplenishBatchDefault           = 50
 )
 
 // endpointReplenishmentLoop periodically promotes un-attacked high-value endpoints
