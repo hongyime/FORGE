@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -257,6 +258,11 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+		if s.m != nil && s.m.pg != nil && taskID > 0 {
+			if err := s.m.pg.AttachTargetLeaseTask(value, kind, taskID); err != nil {
+				log.Printf("[intake] attach lease task %d for %s %s: %v", taskID, kind, value, err)
+			}
+		}
 		scopeDomain, scopeIP, scopeURL := "", "", ""
 		if kind == "ip" {
 			scopeIP = value

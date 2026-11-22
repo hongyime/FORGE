@@ -835,6 +835,8 @@ func (e *Engine) ReadyFor(t *Task) bool {
 // Run starts the planner loop + N worker loops for a task. The loops always run
 // but no-op until an LLM is configured (so a task created while idle picks up
 // automatically once LLM is set from the UI).
+var targetLeaseHeartbeatInterval = 5 * time.Minute
+
 func (e *Engine) Run(ctx context.Context, t *Task) {
 	workers := e.m.Workers()
 	e.deleteMu.RLock()
@@ -847,9 +849,10 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		t.Notify() // already running — just nudge a planning round
 		return
 	}
-	rt := e.registerTaskRoutines(ctx, t.ID, 1+workers)
+	rt := e.registerTaskRoutines(ctx, t.ID, 2+workers)
 	e.deleteMu.RUnlock()
 	e.touch(t.ID)
+	runTaskRoutine(rt, func(loopCtx context.Context) { e.leaseHeartbeatLoop(loopCtx, t) })
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
 	for i := 0; i < workers; i++ {
 		name := fmt.Sprintf("work#%d", i+1)
@@ -885,6 +888,25 @@ func resetPlannerTimer(timer *time.Timer, d time.Duration) {
 		}
 	}
 	timer.Reset(d)
+}
+
+func (e *Engine) leaseHeartbeatLoop(ctx context.Context, t *Task) {
+	id, err := strconv.ParseInt(t.ID, 10, 64)
+	if err != nil || id <= 0 {
+		return
+	}
+	ticker := time.NewTicker(targetLeaseHeartbeatInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if e.m != nil {
+				e.m.HeartbeatTaskLeases(id)
+			}
+		}
+	}
 }
 
 func (e *Engine) plannerLoop(ctx context.Context, t *Task) {

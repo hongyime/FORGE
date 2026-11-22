@@ -64,6 +64,44 @@ WHERE (target_leases.state NOT IN ('claimed', 'requeued', 'exhausted'))
 	return n > 0, nil
 }
 
+// HeartbeatTargetLease touches updated_at on an actively claimed lease so it is
+// not stolen by the 30-minute stale lease timeout. Returns true if an active
+// claimed lease was updated, false if no matching claimed lease exists.
+func (d *DB) HeartbeatTargetLease(target, kind string) (bool, error) {
+	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
+		return false, fmt.Errorf("target lease: target and kind are required")
+	}
+	res, err := d.Exec(`
+UPDATE target_leases SET updated_at = now()
+WHERE target = $1 AND kind = $2 AND state = 'claimed'`, target, kind)
+	if err != nil {
+		return false, fmt.Errorf("target lease heartbeat: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("target lease heartbeat rows: %w", err)
+	}
+	return n > 0, nil
+}
+
+// AttachTargetLeaseTask records the active in-flight task ID on a claimed lease row.
+func (d *DB) AttachTargetLeaseTask(target, kind string, taskID int64) error {
+	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
+		return fmt.Errorf("target lease: target and kind are required")
+	}
+	var task any
+	if taskID > 0 {
+		task = taskID
+	}
+	_, err := d.Exec(`
+UPDATE target_leases SET task_id = $1, updated_at = now()
+WHERE target = $2 AND kind = $3 AND state = 'claimed'`, task, target, kind)
+	if err != nil {
+		return fmt.Errorf("attach target lease task: %w", err)
+	}
+	return nil
+}
+
 // RequeueTargetLeaseWithCompoundedBackoff sets a lease to 'requeued' with compounded backoff
 // if attempts < MaxTargetLeaseRetries (5). Once max retries are exceeded, it marks the lease 'exhausted'.
 // Returns requeued=true if queued for retry, false if exhausted.

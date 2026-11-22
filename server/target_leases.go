@@ -89,6 +89,26 @@ func (m *Manager) releaseTerminalTargets(taskID string, status string) {
 	}
 }
 
+// HeartbeatTaskLeases updates the heartbeat timestamp on every claimed target lease
+// owned by the given task.
+func (m *Manager) HeartbeatTaskLeases(taskID int64) {
+	if m == nil || m.pg == nil || taskID <= 0 {
+		return
+	}
+	if _, err := m.pg.Exec(`UPDATE target_leases SET updated_at = now() WHERE task_id = $1 AND state = 'claimed'`, taskID); err != nil {
+		log.Printf("[lease] task %d heartbeat by task_id: %v", taskID, err)
+	}
+	task, err := m.pg.GetTask(taskID)
+	if err != nil || task == nil {
+		return
+	}
+	for _, ref := range m.taskTargetRefs(task) {
+		if _, err := m.pg.HeartbeatTargetLease(ref.Target, ref.Kind); err != nil {
+			log.Printf("[lease] task %d heartbeat %s %s: %v", taskID, ref.Kind, ref.Target, err)
+		}
+	}
+}
+
 // taskTargetRefs collects the leases a task owns: its intake goal and every
 // target the discovery pipeline auto-added for it.
 func (m *Manager) taskTargetRefs(task *db.Task) []targetLeaseRef {

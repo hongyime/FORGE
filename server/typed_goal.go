@@ -230,14 +230,43 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		store,
 		loopOpts,
 	)
+	heartbeatDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(targetLeaseHeartbeatInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-heartbeatDone:
+				return
+			case <-ticker.C:
+				if s.m != nil {
+					s.m.HeartbeatTaskLeases(taskID)
+				}
+			}
+		}
+	}()
+	defer close(heartbeatDone)
+
 	if err := loop.Run(ctx, taskID); err != nil {
 		if ctx.Err() == nil {
 			log.Printf("[phase] task %s: autopilot stopped: %v", t.ID, err)
+		}
+		if s.engine != nil {
+			s.engine.markTypedLadderFailed(t, "ladder_blocked")
+		} else if s.m != nil {
+			_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
 		}
 		return true
 	}
 	if !typedLadderComplete(store, taskID) {
 		log.Printf("[phase] task %s: ladder stopped before the report phase; no planner handoff", t.ID)
+		if s.engine != nil {
+			s.engine.markTypedLadderFailed(t, "ladder_blocked")
+		} else if s.m != nil {
+			_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
+		}
 		return true
 	}
 	handed := s.handOffTypedLadder(t, kind)
@@ -306,6 +335,36 @@ func (e *Engine) markTypedLadderTerminal(t *Task, reason string, plannerStarted 
 	if e.m != nil {
 		if _, err := e.m.SetTaskStatusGuarded(t.ID, "done"); err != nil {
 			log.Printf("[phase] task %s: terminal status update failed: %v", t.ID, err)
+		}
+	}
+}
+
+// markTypedLadderFailed records the failure decision and moves the task to
+// failed through the manager's guarded status path, ensuring concurrency slots
+// and target leases are released cleanly.
+func (e *Engine) markTypedLadderFailed(t *Task, reason string) {
+	if e == nil || t == nil {
+		return
+	}
+	meta := map[string]any{
+		"decision_source": "recipe",
+		"recipe_id":       typedLadderRecipeID,
+		"recipe_status":   "terminal",
+		"task_status":     "failed",
+		"phase":           "ladder",
+		"reason":          reason,
+		"planner_started": false,
+		"llm_calls":       0,
+	}
+	raw, _ := json.Marshal(meta)
+	e.emitActivity(t, db.Activity{
+		Worker: "planner", Kind: "decision",
+		Summary:  "Deterministic ladder failed: " + reason,
+		Metadata: raw,
+	})
+	if e.m != nil {
+		if _, err := e.m.SetTaskStatusGuarded(t.ID, "failed"); err != nil {
+			log.Printf("[phase] task %s: terminal failure status update failed: %v", t.ID, err)
 		}
 	}
 }
