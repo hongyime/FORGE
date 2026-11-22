@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestPromoteDiscoveredEndpoints(t *testing.T) {
@@ -80,5 +81,22 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 	// The remaining .png endpoint should now be promoted when PriorityOnly=false
 	if !res.OK || res.Promoted != 1 {
 		t.Fatalf("handler result = %+v, want promoted=1", res)
+	}
+}
+
+func TestEndpointReplenishmentLoopCancels(t *testing.T) {
+	s, _, _, _ := newTestServerWithDisposableDB(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // cancel immediately
+	done := make(chan struct{})
+	go func() {
+		s.endpointReplenishmentLoop(ctx)
+		close(done)
+	}()
+	select {
+	case <-done:
+		// Clean exit
+	case <-time.After(2 * time.Second):
+		t.Fatal("endpointReplenishmentLoop did not exit promptly on canceled context")
 	}
 }

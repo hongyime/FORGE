@@ -5,9 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // EndpointPromotionOptions controls how discovered endpoint assets are selected for promotion.
@@ -46,6 +50,7 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 		WHERE a.type = 'endpoint'
 		  AND a.url IS NOT NULL
 		  AND a.url != ''
+		  AND (a.extra->>'promoted_to_target') IS DISTINCT FROM 'true'
 		  AND t.id IS NULL
 	`
 	args := []any{}
@@ -113,6 +118,14 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 		}
 	}
 
+	if len(candidates) > 0 {
+		_, _ = s.m.pg.ExecContext(ctx, `
+			UPDATE assets
+			SET extra = jsonb_set(COALESCE(extra, '{}'::jsonb), '{promoted_to_target}', '"true"')
+			WHERE type = 'endpoint' AND url = ANY($1)
+		`, candidates)
+	}
+
 	return len(promoted), promoted, nil
 }
 
@@ -137,4 +150,48 @@ func (s *Server) promoteEndpointsHandler(w http.ResponseWriter, r *http.Request)
 		Promoted:  promoted,
 		Endpoints: endpoints,
 	})
+}
+
+const (
+	endpointReplenishIntervalDefaultMinutes = 10
+	endpointReplenishBatchDefault          = 50
+)
+
+// endpointReplenishmentLoop periodically promotes un-attacked high-value endpoints
+// from the assets table into active URL campaign tasks.
+func (s *Server) endpointReplenishmentLoop(ctx context.Context) {
+	interval := time.Duration(endpointReplenishIntervalDefaultMinutes) * time.Minute
+	if envVal := os.Getenv("FORGE_ENDPOINT_REPLENISH_INTERVAL_MINUTES"); envVal != "" {
+		if m, err := strconv.Atoi(envVal); err == nil && m > 0 {
+			interval = time.Duration(m) * time.Minute
+		}
+	}
+	batch := endpointReplenishBatchDefault
+	if envVal := os.Getenv("FORGE_ENDPOINT_REPLENISH_BATCH"); envVal != "" {
+		if b, err := strconv.Atoi(envVal); err == nil && b > 0 {
+			batch = b
+		}
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if !s.campaignEnabled() {
+				continue
+			}
+			promoted, _, err := s.PromoteDiscoveredEndpoints(ctx, EndpointPromotionOptions{
+				Limit:        batch,
+				PriorityOnly: true,
+			})
+			if err != nil {
+				log.Printf("[promoter] background replenishment error: %v", err)
+			} else if promoted > 0 {
+				log.Printf("[promoter] auto-replenished %d priority endpoints into active campaign", promoted)
+			}
+		}
+	}
 }
