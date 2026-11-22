@@ -19,12 +19,15 @@ type campaignAdmissionSnapshot struct {
 type campaignStartFn func(*Task, time.Duration)
 
 // campaignStartDelay samples the start jitter, overridden by any provider
-// Retry-After currently in force.
+// Retry-After currently in force across the requested provider or any paused provider.
 func (s *Server) campaignStartDelay(provider string) time.Duration {
 	timing := s.campaignTimingState()
 	var retryAfter time.Duration
 	if s != nil && s.m != nil {
 		retryAfter = s.m.providerPauseRemaining(provider, timing.Now())
+		if maxPaused := s.m.maxCampaignProviderPauseRemaining(timing.Now()); maxPaused > retryAfter {
+			retryAfter = maxPaused
+		}
 	}
 	return timing.StartDelayWithRetryAfter(retryAfter)
 }

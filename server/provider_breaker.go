@@ -133,6 +133,38 @@ func (m *Manager) providerPauseRemaining(provider string, now time.Time) time.Du
 	return remaining
 }
 
+// maxCampaignProviderPauseRemaining returns the maximum remaining cooldown across
+// all paused providers in scheduler_state.
+func (m *Manager) maxCampaignProviderPauseRemaining(now time.Time) time.Duration {
+	if m == nil || m.pg == nil {
+		return 0
+	}
+	rows, err := m.pg.Query(`SELECT value FROM scheduler_state WHERE key LIKE $1`, providerBreakerKeyPrefix+"%")
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+
+	var maxRemaining time.Duration
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			continue
+		}
+		var state providerBreakerState
+		if err := json.Unmarshal([]byte(raw), &state); err != nil {
+			continue
+		}
+		if state.PausedUntil > 0 {
+			remaining := time.Unix(state.PausedUntil, 0).Sub(now)
+			if remaining > maxRemaining {
+				maxRemaining = remaining
+			}
+		}
+	}
+	return maxRemaining
+}
+
 // campaignAdmitProviderTarget defers admission while the provider is paused.
 func (m *Manager) campaignAdmitProviderTarget(target string, workers int, provider string, now time.Time) (bool, string) {
 	if m.campaignProviderPaused(provider, now) {
