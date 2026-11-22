@@ -15,6 +15,32 @@ import (
 	"forge/server/phase"
 )
 
+func TestTypedURLTargetForSchemeless(t *testing.T) {
+	cases := []struct {
+		goal     string
+		wantURL  string
+		wantHost string
+		wantPort int
+		ok       bool
+	}{
+		{"https://example.com/path", "https://example.com/path", "example.com", 443, true},
+		{"http://example.com:8080/path", "http://example.com:8080/path", "example.com", 8080, true},
+		{"example.com/path", "https://example.com/path", "example.com", 443, true},
+		{"example.com/path/xxx.pdf", "https://example.com/path/xxx.pdf", "example.com", 443, true},
+		{"14.23.34.43:8443/api", "https://14.23.34.43:8443/api", "14.23.34.43", 8443, true},
+		{"invalid host", "", "", 0, false},
+	}
+	for _, tc := range cases {
+		tgt, ok := typedURLTargetFor(tc.goal)
+		if ok != tc.ok {
+			t.Errorf("typedURLTargetFor(%q) ok=%v want %v", tc.goal, ok, tc.ok)
+		}
+		if ok && (tgt.URL != tc.wantURL || tgt.Host != tc.wantHost || tgt.Port != tc.wantPort) {
+			t.Errorf("typedURLTargetFor(%q) = %+v, want url=%q host=%q port=%d", tc.goal, tgt, tc.wantURL, tc.wantHost, tc.wantPort)
+		}
+	}
+}
+
 func writeTypedURLPack(t *testing.T, skill string, bodies map[string]string) *recipes.Set {
 	t.Helper()
 	root := t.TempDir()

@@ -35,6 +35,15 @@ func classifyTypedGoal(goal string) (string, bool) {
 		}
 		return "url", true
 	}
+	if strings.Contains(g, "/") {
+		host, _, _ := strings.Cut(g, "/")
+		if hostPort, _, err := net.SplitHostPort(host); err == nil {
+			host = hostPort
+		}
+		if net.ParseIP(host) != nil || isBareDomain(host) {
+			return "url", true
+		}
+	}
 	host := strings.TrimSuffix(g, ".")
 	if net.ParseIP(host) != nil {
 		return "ip", true
@@ -118,36 +127,37 @@ func coverageMarkForPhase(p phase.Phase) (boundary, class string, ok bool) {
 }
 
 func (r typedLadderRunner) runPhase(ctx context.Context, taskID int64, p phase.Phase) ([]string, error) {
+	kind := r.s.ladderKind(r.t, r.kind)
 	switch p {
 	case phase.PhaseScope:
-		return scopeRunner{s: r.s, t: r.t, kind: r.kind}.RunPhase(ctx, taskID, p)
+		return scopeRunner{s: r.s, t: r.t, kind: kind}.RunPhase(ctx, taskID, p)
 	case phase.PhaseRecon:
-		if r.kind == "ip" || r.kind == "domain" {
-			return r.s.runTypedRecon(ctx, r.t, r.kind)
+		if kind == "ip" || kind == "domain" {
+			return r.s.runTypedRecon(ctx, r.t, kind)
 		}
-		if r.kind == "url" {
+		if kind == "url" {
 			return r.s.runTypedURLRecon(ctx, r.t)
 		}
 	case phase.PhaseEnumerate:
-		if r.kind == "ip" || r.kind == "domain" {
-			return r.s.runTypedEnumerate(ctx, r.t, r.kind)
+		if kind == "ip" || kind == "domain" {
+			return r.s.runTypedEnumerate(ctx, r.t, kind)
 		}
-		if r.kind == "url" {
+		if kind == "url" {
 			return r.s.runTypedURLEnumerate(ctx, r.t)
 		}
 	case phase.PhaseVuln:
-		if r.kind == "ip" || r.kind == "domain" {
-			return r.s.runTypedVuln(ctx, r.t, r.kind)
+		if kind == "ip" || kind == "domain" {
+			return r.s.runTypedVuln(ctx, r.t, kind)
 		}
-		if r.kind == "url" {
+		if kind == "url" {
 			return r.s.runTypedURLVuln(ctx, r.t)
 		}
 	case phase.PhaseExploit:
-		return r.s.runTypedExploit(ctx, r.t, r.kind)
+		return r.s.runTypedExploit(ctx, r.t, kind)
 	case phase.PhasePost:
-		return r.s.runTypedPost(ctx, r.t, r.kind)
+		return r.s.runTypedPost(ctx, r.t, kind)
 	case phase.PhaseReport:
-		return r.s.runTypedReport(ctx, r.t, r.kind)
+		return r.s.runTypedReport(ctx, r.t, kind)
 	}
 	return nil, fmt.Errorf("typed ladder: unsupported phase %s", p)
 }
@@ -200,20 +210,14 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	}
 
 	store := s.m.PG()
-	records, err := store.Load(taskID)
-	if err != nil {
-		log.Printf("[phase] task %s: load phase rows: %v; using the planner path", t.ID, err)
-		return false
-	}
-	if len(records) == 0 {
-		first := &phase.Record{
-			TaskID: taskID, Phase: phase.PhaseScope, Status: phase.Pending,
-			UpdatedAt: time.Now().UTC(),
+	if err := s.bootstrapLadderIteration(store, t, taskID, kind); err != nil {
+		log.Printf("[phase] task %s: ladder iteration: %v", t.ID, err)
+		if s.engine != nil {
+			s.engine.markTypedLadderFailed(t, "ladder_blocked")
+		} else {
+			_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
 		}
-		if err := store.Upsert(first); err != nil {
-			log.Printf("[phase] task %s: create phase row: %v; using the planner path", t.ID, err)
-			return false
-		}
+		return true
 	}
 
 	loopOpts := s.phaseLoopOpts
@@ -249,45 +253,72 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	}()
 	defer close(heartbeatDone)
 
-	if err := loop.Run(ctx, taskID); err != nil {
+	for {
+		if err := ensurePendingScope(store, taskID); err != nil {
+			log.Printf("[phase] task %s: create phase row: %v", t.ID, err)
+			if s.engine != nil {
+				s.engine.markTypedLadderFailed(t, "ladder_blocked")
+			}
+			return true
+		}
+		if err := loop.Run(ctx, taskID); err != nil {
+			if ctx.Err() != nil {
+				return true
+			}
+			log.Printf("[phase] task %s: autopilot stopped: %v", t.ID, err)
+			if s.engine != nil {
+				s.engine.markTypedLadderFailed(t, "ladder_blocked")
+			} else if s.m != nil {
+				_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
+			}
+			return true
+		}
+		if !typedLadderComplete(store, taskID) {
+			if ctx.Err() != nil {
+				return true
+			}
+			log.Printf("[phase] task %s: ladder stopped before the report phase; no planner handoff", t.ID)
+			if s.engine != nil {
+				s.engine.markTypedLadderFailed(t, "ladder_blocked")
+			} else if s.m != nil {
+				_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
+			}
+			return true
+		}
 		if ctx.Err() != nil {
 			return true
 		}
-		log.Printf("[phase] task %s: autopilot stopped: %v", t.ID, err)
-		if s.engine != nil {
-			s.engine.markTypedLadderFailed(t, "ladder_blocked")
-		} else if s.m != nil {
-			_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
-		}
-		return true
-	}
-	if !typedLadderComplete(store, taskID) {
-		if ctx.Err() != nil {
+		cont, err := s.advanceLadderCampaign(ctx, t, taskID)
+		if err != nil {
+			if ctx.Err() != nil {
+				return true
+			}
+			log.Printf("[phase] task %s: campaign advance: %v", t.ID, err)
+			if s.engine != nil {
+				s.engine.markTypedLadderFailed(t, "ladder_blocked")
+			}
 			return true
 		}
-		log.Printf("[phase] task %s: ladder stopped before the report phase; no planner handoff", t.ID)
-		if s.engine != nil {
-			s.engine.markTypedLadderFailed(t, "ladder_blocked")
-		} else if s.m != nil {
-			_, _ = s.m.SetTaskStatusGuarded(t.ID, "failed")
+		if !cont {
+			// Exhausted queue or budget. The planner does not choose the next target.
+			s.finishLadderCampaign(t, taskID)
+			return true
 		}
-		return true
 	}
-	handed := s.handOffTypedLadder(t, kind)
-	if !s.typedPlannerAvailable(t) {
-		// The handoff intent stays queued, but with no usable planner (budget,
-		// configuration or provider probe) the deterministic report is final.
-		s.engine.markTypedLadderTerminal(t, typedNoLLMTerminalReason, false)
-		return true
+}
+
+func ensurePendingScope(store *db.DB, taskID int64) error {
+	records, err := store.Load(taskID)
+	if err != nil {
+		return err
 	}
-	if handed {
-		runCtx := s.ctx
-		if runCtx == nil {
-			runCtx = context.Background()
-		}
-		s.engine.Run(runCtx, t)
+	if len(records) > 0 {
+		return nil
 	}
-	return true
+	return store.Upsert(&phase.Record{
+		TaskID: taskID, Phase: phase.PhaseScope, Status: phase.Pending,
+		UpdatedAt: time.Now().UTC(),
+	})
 }
 
 // typedNoLLMTerminalReason is the recorded reason when the ladder finishes but

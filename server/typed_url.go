@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -31,6 +32,15 @@ type typedURLTarget struct {
 
 func typedURLTargetFor(goal string) (typedURLTarget, bool) {
 	raw := strings.TrimSpace(goal)
+	if !strings.Contains(raw, "://") && strings.Contains(raw, "/") {
+		host, _, _ := strings.Cut(raw, "/")
+		if hostPort, _, err := net.SplitHostPort(host); err == nil {
+			host = hostPort
+		}
+		if net.ParseIP(host) != nil || isBareDomain(host) {
+			raw = "https://" + raw
+		}
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" {
 		return typedURLTarget{}, false
@@ -80,7 +90,7 @@ func (s *Server) runTypedURLRecon(ctx context.Context, t *Task) ([]string, error
 		return nil, err
 	}
 	taskID := typedReconTaskID(t)
-	target, ok := typedURLTargetFor(t.Goal)
+	target, ok := typedURLTargetFor(s.ladderGoal(t))
 	if !ok {
 		return nil, s.blockTypedURL(taskID, "url goal is not a valid http(s) URL")
 	}
@@ -132,7 +142,7 @@ func (s *Server) runTypedURLEnumerate(ctx context.Context, t *Task) ([]string, e
 		return nil, err
 	}
 	taskID := typedReconTaskID(t)
-	target, ok := typedURLTargetFor(t.Goal)
+	target, ok := typedURLTargetFor(s.ladderGoal(t))
 	if !ok {
 		return nil, s.blockTypedURL(taskID, "url goal is not a valid http(s) URL")
 	}
@@ -202,7 +212,7 @@ func (s *Server) runTypedURLVuln(ctx context.Context, t *Task) ([]string, error)
 		s.recordTypedURLDecision(t, "vuln", "typed-url-vuln", "skipped", 0, nil)
 		return []string{phaseSkipEvidence(phase.PhaseVuln, reason)}, nil
 	}
-	target, ok := typedURLTargetFor(t.Goal)
+	target, ok := typedURLTargetFor(s.ladderGoal(t))
 	if !ok {
 		s.recordTypedURLDecision(t, "vuln", "typed-url-vuln", "skipped", 0, nil)
 		return []string{phaseSkipEvidence(phase.PhaseVuln, GateReasonNoWebTarget)}, nil

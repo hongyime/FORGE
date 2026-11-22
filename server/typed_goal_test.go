@@ -24,6 +24,9 @@ func TestClassifyTypedGoal(t *testing.T) {
 		{"app.example.com.", "domain", true},
 		{"https://example.com/path?q=1", "url", true},
 		{"http://203.0.113.7:8443", "url", true},
+		{"example.com/path", "url", true},
+		{"example.com/path/xxx.pdf", "url", true},
+		{"14.23.34.43/path", "url", true},
 		{"Recon and enumerate the authorized target", "", false},
 		{"scan example.com then report", "", false},
 		{"v1.2", "", false},
@@ -75,12 +78,29 @@ func typedGoalFixture(t *testing.T, goal string) (*Server, *Task, int64, func())
 	e := NewEngine(m)
 	s := &Server{m: m, engine: e, ctx: context.Background()}
 	cleanup := func() {
+		deleteLadderTaskRows(m.PG(), taskID)
 		_, _ = m.PG().Exec(`DELETE FROM task_phases WHERE task_id = $1`, taskID)
 		_, _ = m.PG().Exec(`DELETE FROM autopilot_events WHERE task_id = $1`, taskID)
 		_, _ = m.DeleteTask(task.ID, DeleteTaskOptions{})
 		_ = m.Close()
 	}
 	return s, task, taskID, cleanup
+}
+
+func deleteLadderTaskRows(pg *db.DB, taskID int64) {
+	if pg == nil || taskID <= 0 {
+		return
+	}
+	for _, q := range []string{
+		`DELETE FROM task_evidence_manifests WHERE task_id=$1`,
+		`DELETE FROM task_attempt_outcomes WHERE task_id=$1`,
+		`DELETE FROM task_tactical_states WHERE task_id=$1`,
+		`DELETE FROM task_ladder_candidates WHERE task_id=$1`,
+		`DELETE FROM task_ladder_iterations WHERE task_id=$1`,
+		`DELETE FROM task_archives WHERE task_id=$1`,
+	} {
+		_, _ = pg.Exec(q, taskID)
+	}
 }
 
 func TestTypedGoalPhaseLadderCreatesRowsWithoutLLM(t *testing.T) {
@@ -168,6 +188,7 @@ func TestTypedGoalPhaseResumesAfterRestart(t *testing.T) {
 	}
 	taskID := mustTaskID(t, task.ID)
 	defer func() {
+		deleteLadderTaskRows(m.PG(), taskID)
 		_, _ = m.PG().Exec(`DELETE FROM task_phases WHERE task_id = $1`, taskID)
 		_, _ = m.PG().Exec(`DELETE FROM autopilot_events WHERE task_id = $1`, taskID)
 		_, _ = m.DeleteTask(task.ID, DeleteTaskOptions{})

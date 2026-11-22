@@ -116,11 +116,26 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 			return "", "", fmt.Errorf("invalid URL")
 		}
 		host := u.Hostname()
-		if stripped, ok := stripLeadingWWW(host); ok {
-			return stripped, "root_domain", nil
+		hasPathOrQuery := (u.Path != "" && u.Path != "/") || u.RawQuery != ""
+		if !hasPathOrQuery {
+			if stripped, ok := stripLeadingWWW(host); ok {
+				return stripped, "root_domain", nil
+			}
 		}
 		u.Fragment = ""
 		return u.String(), "url", nil
+	}
+	if strings.Contains(value, "/") {
+		host, _, _ := strings.Cut(value, "/")
+		if hostPort, _, err := net.SplitHostPort(host); err == nil {
+			host = hostPort
+		}
+		if ip := net.ParseIP(host); ip != nil {
+			return normalizeIntakeTarget("https://" + value)
+		}
+		if _, err := validateDomainTarget(host); err == nil {
+			return normalizeIntakeTarget("https://" + value)
+		}
 	}
 	if host, _, err := net.SplitHostPort(value); err == nil {
 		value = host

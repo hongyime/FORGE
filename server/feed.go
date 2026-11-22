@@ -101,7 +101,24 @@ func isPlausibleTarget(raw, iocType string) (bool, string) {
 		}
 		value = u.Hostname()
 	} else if strings.ContainsAny(value, "/?") {
-		return false, "url_path_or_query"
+		hostPart := value
+		if idx := strings.IndexAny(value, "/?"); idx >= 0 {
+			hostPart = value[:idx]
+		}
+		hostPart = strings.TrimSpace(hostPart)
+		if hostPort, _, err := net.SplitHostPort(hostPart); err == nil {
+			hostPart = strings.TrimSpace(hostPort)
+		}
+		if hostPart == "" || strings.ContainsAny(hostPart, "[]") || isMaskedIPv4(hostPart) || isMalformedIPv4(hostPart) {
+			return false, "url_path_or_query"
+		}
+		if net.ParseIP(hostPart) != nil {
+			value = hostPart
+		} else if isBareDomain(hostPart) && !isFileLikeTarget(hostPart) {
+			value = hostPart
+		} else {
+			return false, "url_path_or_query"
+		}
 	}
 	if isMaskedIPv4(value) {
 		return false, "masked_ip"
