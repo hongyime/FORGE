@@ -78,4 +78,52 @@ func TestCronJobRunnerCASRace(t *testing.T) {
 	if count := execCount.Load(); count != 1 {
 		t.Fatalf("expected handler to execute exactly once under concurrency, but executed %d times", count)
 	}
+
+	// Verify losing node advanced its NextRun so it does not retry 1 minute later
+	if job.NextRun == nil {
+		t.Fatal("expected job.NextRun to be populated after run attempt")
+	}
+	oneMinuteLater := now.Add(1 * time.Minute)
+	if runner.shouldRun(job, oneMinuteLater) {
+		t.Fatal("expected runner.shouldRun to be false 1 minute after run attempt")
+	}
+}
+
+func TestCronJobRunnerShouldRunRecoversFromDB(t *testing.T) {
+	dsn := db.TestDSN(t)
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Fatalf("db.Open err: %v", err)
+	}
+	defer pg.Close()
+
+	now := time.Now().Truncate(time.Hour)
+	jobName := fmt.Sprintf("test-reboot-recovery-%d", time.Now().UnixNano())
+	key := "cron:" + jobName
+
+	// Simulate that the job completed 10 minutes ago
+	tenMinutesAgo := now.Add(10 * time.Minute)
+	if err := pg.SetSchedState(key, tenMinutesAgo.Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+
+	// New process boot with fresh job (NextRun == nil)
+	freshJob := &CronJob{
+		Name:     jobName,
+		Schedule: "0 * * * *", // Hourly
+		Handler:  func() error { return nil },
+	}
+	runner := NewCronJobRunner(pg, []*CronJob{freshJob})
+
+	// At 20 minutes past the hour, it should NOT run because it already ran for this hour
+	twentyPast := now.Add(20 * time.Minute)
+	if runner.shouldRun(freshJob, twentyPast) {
+		t.Fatalf("expected shouldRun to be false on fresh boot when job ran 10 min ago")
+	}
+
+	// But at 1 hour 5 minutes later, it SHOULD run
+	nextHour := now.Add(65 * time.Minute)
+	if !runner.shouldRun(freshJob, nextHour) {
+		t.Fatalf("expected shouldRun to be true when next scheduled hour arrived")
+	}
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"forge/db"
@@ -145,15 +146,41 @@ func (r *CronJobRunner) Run(ctx context.Context) error {
 // shouldRun checks if a job is due based on its schedule.
 func (r *CronJobRunner) shouldRun(job *CronJob, now time.Time) bool {
 	// Parse cron expression and determine if job should run
-	// Simplified: check if next run time has passed
 	if job.NextRun == nil {
-		return true // First run
+		if r.pg != nil {
+			key := "cron:" + job.Name
+			if val, err := r.pg.GetSchedState(key); err == nil && strings.TrimSpace(val) != "" {
+				val = strings.TrimSpace(val)
+				if strings.HasPrefix(val, "running:") {
+					runStr := strings.TrimPrefix(val, "running:")
+					if tRun, err := time.Parse(time.RFC3339, runStr); err == nil {
+						if now.Sub(tRun) < 30*time.Minute {
+							return false
+						}
+					}
+				}
+				ts := strings.TrimPrefix(strings.TrimPrefix(val, "running:"), "failed:")
+				if tLast, err := time.Parse(time.RFC3339, ts); err == nil {
+					next := r.calculateNextRun(job.Schedule, tLast)
+					job.LastRun = &tLast
+					job.NextRun = &next
+					if now.Before(next) {
+						return false
+					}
+				}
+			}
+		}
+		return true // First run or state unavailable/due
 	}
 	return now.After(*job.NextRun) || now.Equal(*job.NextRun)
 }
 
 // runJob executes a job and records the result.
 func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time) error {
+	next := r.calculateNextRun(job.Schedule, now)
+	job.LastRun = &now
+	job.NextRun = &next
+
 	// Use guarded update to claim this run BEFORE executing the handler
 	if r.pg != nil {
 		key := "cron:" + job.Name
@@ -180,12 +207,6 @@ func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time)
 			return err
 		}
 	}
-
-	// Update timestamps
-	job.LastRun = &now
-	// Calculate next run based on schedule (simplified)
-	next := r.calculateNextRun(job.Schedule, now)
-	job.NextRun = &next
 
 	return nil
 }
