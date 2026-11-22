@@ -600,7 +600,9 @@ candidate, preserves the current `forge:local` image as a rollback tag, force
 recreates only the Forge service, and requires dashboard, health-version, tasks,
 and findings checks before success. It automatically restores the rollback image
 if adoption verification fails. Set `FORGE_DEPLOY_BEARER_TOKEN` or keep the
-operator-only `FORGE_ADMIN_PASSWORD` in the Compose `.env`; neither is logged.
+operator-only `FORGE_ADMIN_PASSWORD` in the Compose `.env` to verify task and
+finding counts through authenticated API calls; neither is logged. Without either,
+the script verifies those counts through the local Compose PostgreSQL service.
 
 Install the retention schedule once with `scripts/install-ops-cron.sh`. It retains
 the live image, every container-referenced image, and three newest rollback image

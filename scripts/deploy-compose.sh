@@ -21,12 +21,12 @@ for command in docker curl jq git npm go; do need "$command"; done
 
 load_deploy_credentials() {
 	if [[ -n ${FORGE_DEPLOY_BEARER_TOKEN:-} ]]; then return; fi
-	[[ -f "$compose_dir/.env" ]] || die "set FORGE_DEPLOY_BEARER_TOKEN or provide $compose_dir/.env with FORGE_ADMIN_PASSWORD"
+	[[ -f "$compose_dir/.env" ]] || return
 	set -a
 	# shellcheck disable=SC1090
 	source "$compose_dir/.env"
 	set +a
-	[[ -n ${FORGE_ADMIN_PASSWORD:-} ]] || die "set FORGE_DEPLOY_BEARER_TOKEN or FORGE_ADMIN_PASSWORD"
+	[[ -n ${FORGE_ADMIN_PASSWORD:-} ]] || return
 	local response
 	response=$(curl --fail --silent --show-error --max-time 15 -H 'Content-Type: application/json' --data "$(jq -nc --arg password "$FORGE_ADMIN_PASSWORD" '{username:"FORGE",password:$password}')" "$url/api/auth/login") || die "could not obtain deployment verification token"
 	FORGE_DEPLOY_BEARER_TOKEN=$(jq -er '.token | strings | select(length > 0)' <<<"$response") || die "login returned no deployment verification token"
@@ -38,10 +38,15 @@ verify_live() {
 	curl --fail --silent --show-error --max-time 15 "$url/" >/dev/null
 	health=$(curl --fail --silent --show-error --max-time 15 "$url/api/health")
 	jq -e --arg revision "$revision" '.ok == true and .version == $revision' <<<"$health" >/dev/null || return 1
-	tasks=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/tasks")
-	findings=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/exploration/findings")
-	jq -e '.tasks | arrays' <<<"$tasks" >/dev/null
-	jq -e 'arrays or (.items | arrays)' <<<"$findings" >/dev/null
+	if [[ -n ${FORGE_DEPLOY_BEARER_TOKEN:-} ]]; then
+		tasks=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/tasks")
+		findings=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/exploration/findings")
+		jq -e '.tasks | arrays' <<<"$tasks" >/dev/null
+		jq -e 'arrays or (.items | arrays)' <<<"$findings" >/dev/null
+		return
+	fi
+	"${compose[@]}" exec -T postgres psql -U "${POSTGRES_USER:-forge}" -d "${POSTGRES_DB:-forge}" -Atqc 'SELECT count(*) FROM tasks' | grep -Eq '^[0-9]+$'
+	"${compose[@]}" exec -T postgres psql -U "${POSTGRES_USER:-forge}" -d "${POSTGRES_DB:-forge}" -Atqc 'SELECT count(*) FROM findings' | grep -Eq '^[0-9]+$'
 }
 
 rollback() {
