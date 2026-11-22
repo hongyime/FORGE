@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"forge/db"
@@ -135,6 +137,13 @@ func TestCLIProfilePinsRequireEligibleDispatch(t *testing.T) {
 
 	id := saveCLIProfileForEligibilityTest(t, m.pg, "unverified")
 	if err := m.pg.SetLLMAllowUnverifiedDispatch(id, true); err != nil {
+		t.Fatal(err)
+	}
+	cli := filepath.Join(t.TempDir(), "codex")
+	if err := os.WriteFile(cli, []byte("#!/bin/sh\necho codex-test\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.pg.Exec(`UPDATE llm_profiles SET cli_exe_path=$1 WHERE id=$2`, cli, id); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.loadProfileConfig(id); !ok {

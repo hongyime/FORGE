@@ -38,6 +38,8 @@ const (
 	campaignMemReserveDefaultMB = 4096
 )
 
+var campaignCPUCount = runtime.NumCPU
+
 func campaignCfg() config.CampaignConfig {
 	cfg, err := config.LoadCampaign()
 	if err != nil {
@@ -54,7 +56,7 @@ func campaignMaxActiveTargets() int { return campaignCfg().MaxActiveTargets }
 func campaignFanoutSlots() int {
 	cfg := campaignCfg()
 	configured := cfg.GlobalFanoutSlots
-	cpuCap := int(math.Floor(float64(runtime.NumCPU()) * 0.75))
+	cpuCap := int(math.Floor(float64(campaignCPUCount()) * 0.75))
 	if cpuCap < 1 {
 		cpuCap = 1
 	}

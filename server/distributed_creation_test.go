@@ -70,6 +70,12 @@ func newCreationTestServer(t *testing.T) (*Server, *Manager) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
+	// Campaign admissions are durable. Creation tests need an empty admission
+	// budget so a prior test's target cannot affect their feed result.
+	if _, err := m.pg.Exec(`DELETE FROM campaign_work_items WHERE kind='campaign'`); err != nil {
+		_ = m.Close()
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { _ = m.Close() })
 	return newAdmissionTestServer(m, nil), m
 }
