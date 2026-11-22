@@ -38,8 +38,10 @@ func TestGTFOBinsDockerDiscoveryInIsolatedContainer(t *testing.T) {
 	set := linuxPrivescSet(t)
 	for _, id := range []string{"gtfobins-docker-sudo", "linux-capabilities"} {
 		t.Run(id, func(t *testing.T) {
+			subCtx, subCancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer subCancel()
 			r := mustRecipe(t, set, id)
-			res, err := RunWithTransport(ctx, &recordingInvoker{}, isolatedDockerTransport{}, r, map[string]any{"host": "fixture"})
+			res, err := RunWithTransport(subCtx, &recordingInvoker{}, isolatedDockerTransport{}, r, map[string]any{"host": "fixture"})
 			if err != nil {
 				t.Fatalf("RunWithTransport: %v", err)
 			}

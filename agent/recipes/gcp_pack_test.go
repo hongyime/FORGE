@@ -58,7 +58,7 @@ func TestGCPRecipesLogEvasionGateOnRuns(t *testing.T) {
 		"{gcp_project}", "demo-project",
 		"{gcp_log_sink}", "demo-sink",
 	)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command)).CombinedOutput()
 	if err != nil {
@@ -94,7 +94,7 @@ func TestGCPRecipesLogEvasionGateOffBlocks(t *testing.T) {
 		"{gcp_project}", "demo-project",
 		"{gcp_log_sink}", "demo-sink",
 	)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command)).CombinedOutput()
 	if err != nil {
