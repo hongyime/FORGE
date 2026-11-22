@@ -351,7 +351,7 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 		WHERE action='feed_class'
 		  AND details_json->>'class'='threat_intel'
 		  AND details_json->>'source' IN ('kev','epss')
-		  AND details_json->>'kind'='cve'
+		  AND details_json->>'kind' IN ('cve','threat_intel')
 		ORDER BY id DESC
 		LIMIT 20000`)
 	if err != nil {

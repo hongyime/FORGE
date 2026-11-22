@@ -24,8 +24,9 @@ func campaignFeedFixture(t *testing.T) (*Server, *Manager, string) {
 	if err := m.SetWorkers(1); err != nil {
 		t.Fatal(err)
 	}
+	_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1 OR key LIKE $2`, campaignSchedStateKey, providerBreakerKeyPrefix+"%")
 	t.Cleanup(func() {
-		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
+		_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1 OR key LIKE $2`, campaignSchedStateKey, providerBreakerKeyPrefix+"%")
 		_, _ = m.pg.Exec(`DELETE FROM settings WHERE key=$1`, settingWorkers)
 	})
 	return s, m, targetFeedPath()
