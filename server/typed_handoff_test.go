@@ -71,8 +71,8 @@ func typedHandoffIntents(t *testing.T, task *Task) []*db.Node {
 	return handoffs
 }
 
-func TestTypedLadderHandoffEnqueuesPlannerIntent(t *testing.T) {
-	s, task, _, cleanup := typedGoalFixture(t, "203.0.113.90")
+func TestTypedLadderExhaustedDoesNotStartPlanner(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "203.0.113.90")
 	defer cleanup()
 	s.plannerAvailableFn = func(*Task) bool { return true }
 
@@ -87,49 +87,28 @@ func TestTypedLadderHandoffEnqueuesPlannerIntent(t *testing.T) {
 
 	calls := runner.firstCalls()
 	if len(calls) != 7 || calls[len(calls)-1] != phase.PhaseReport {
-		t.Fatalf("runner calls = %v, want the full scope..report ladder", calls)
+		t.Fatalf("runner calls = %v, want one scope..report pass", calls)
 	}
-	if got := s.engine.TotalLLMCalls(task.ID); got != 0 {
-		t.Fatalf("llm_calls=%d, want 0 for the deterministic ladder", got)
+	if s.engine.Started(task.ID) {
+		t.Fatal("planner started; the candidate queue is the loop closure")
 	}
-	if !s.engine.Started(task.ID) {
-		t.Fatal("planner/worker loops did not start after the ladder handoff")
+	if got := typedHandoffIntents(t, task); len(got) != 0 {
+		t.Fatalf("handoff intents=%d, want 0", len(got))
 	}
-
-	intents := typedHandoffIntents(t, task)
-	if len(intents) != 1 {
-		t.Fatalf("handoff intents=%d, want exactly 1", len(intents))
+	if status := s.m.TaskStatus(task.ID); status != "done" {
+		t.Fatalf("status=%s, want done", status)
 	}
-	var payload struct {
-		DecisionSource string `json:"decision_source"`
-		RecipeID       string `json:"recipe_id"`
-		RecipeStatus   string `json:"recipe_status"`
-		Phase          string `json:"phase"`
-		HandoffReason  string `json:"handoff_reason"`
-		LLMCalls       int    `json:"llm_calls"`
-	}
-	if err := json.Unmarshal(intents[0].Payload, &payload); err != nil {
+	iterations, err := s.m.PG().ListLadderIterations(taskID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if payload.DecisionSource != "recipe" || payload.RecipeID != typedLadderRecipeID ||
-		payload.RecipeStatus != "handoff" || payload.Phase != "ladder" ||
-		payload.LLMCalls != 0 || !strings.Contains(payload.HandoffReason, "decide the next move") {
-		t.Fatalf("handoff payload = %+v", payload)
+	if len(iterations) != 1 || iterations[0].Outcome != "exhausted" {
+		t.Fatalf("iterations=%+v, want one exhausted row", iterations)
 	}
-
-	decision, meta := findRecipeDecision(t, task)
-	if meta["recipe_status"] != "handoff" || meta["decision_source"] != "recipe" ||
-		meta["handoff"] != true || meta["llm_calls"] != float64(0) {
-		t.Fatalf("decision meta = %v", meta)
+	terminals := typedTerminalDecisions(t, task)
+	if len(terminals) != 1 || terminals[0]["reason"] != ladderCampaignExhaustedReason {
+		t.Fatalf("terminal decisions=%v, want %q", terminals, ladderCampaignExhaustedReason)
 	}
-	if decision.NodeID == nil || *decision.NodeID != intents[0].ID {
-		t.Fatalf("decision node = %v, want the handoff intent #%d", decision.NodeID, intents[0].ID)
-	}
-	if status := s.m.TaskStatus(task.ID); status == "done" {
-		t.Fatal("task marked done before the planner handoff / objective gate")
-	}
-	t.Logf("phases=%v intents=%d recipe_id=%s llm_calls=%d status=%s",
-		calls, len(intents), payload.RecipeID, s.engine.TotalLLMCalls(task.ID), s.m.TaskStatus(task.ID))
 }
 
 func TestTypedLadderHandoffSkipsPlannerWithoutBudget(t *testing.T) {
@@ -146,49 +125,33 @@ func TestTypedLadderHandoffSkipsPlannerWithoutBudget(t *testing.T) {
 	s.startTaskEngine(task)
 	defer s.engine.StopTask(task.ID)
 
-	calls := runner.firstCalls()
-	if len(calls) != 7 {
-		t.Fatalf("runner calls = %v, want the deterministic ladder to complete under budget=0", calls)
-	}
-	rows, err := s.m.PG().Load(taskID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 7 {
-		t.Fatalf("phase rows = %d, want 7", len(rows))
-	}
-	for i, row := range rows {
-		if row.Phase != phase.Phase(i) || row.Status != phase.Done {
-			t.Fatalf("row %d = %s/%s, want %s/done", i, row.Phase, row.Status, phase.Phase(i))
-		}
-	}
-	if got := s.engine.TotalLLMCalls(task.ID); got != 0 {
-		t.Fatalf("llm_calls=%d, want 0", got)
+	if calls := runner.firstCalls(); len(calls) != 7 {
+		t.Fatalf("runner calls = %v, want the deterministic ladder", calls)
 	}
 	if s.engine.Started(task.ID) {
-		t.Fatal("planner/worker loops started while the LLM budget forbids escalation")
+		t.Fatal("planner started while the campaign queue was empty")
+	}
+	if got := typedHandoffIntents(t, task); len(got) != 0 {
+		t.Fatalf("handoff intents=%d, want 0", len(got))
 	}
 	if status := s.m.TaskStatus(task.ID); status != "done" {
-		t.Fatalf("status = %q, want done once no planner can run", status)
+		t.Fatalf("status=%s, want done", status)
 	}
-
 	terminals := typedTerminalDecisions(t, task)
-	if len(terminals) != 1 || terminals[0]["reason"] != typedNoLLMTerminalReason ||
-		terminals[0]["decision_source"] != "recipe" || terminals[0]["llm_calls"] != float64(0) {
-		t.Fatalf("terminal decisions = %v, want one recipe decision with reason %q", terminals, typedNoLLMTerminalReason)
-	}
-
-	intents := typedHandoffIntents(t, task)
-	if len(intents) != 1 {
-		t.Fatalf("queued handoff intents=%d, want 1 for a later resume", len(intents))
+	if len(terminals) != 1 || terminals[0]["reason"] != ladderCampaignExhaustedReason {
+		t.Fatalf("terminal decisions=%v, want %q", terminals, ladderCampaignExhaustedReason)
 	}
 	decisions := budgetDecisions(t, task)
 	if len(decisions) != 1 || decisions[0].Budget != 0 || decisions[0].Reason != budgetExhaustedReason {
-		t.Fatalf("budget decisions = %+v, want one budget=0 skip", decisions)
+		t.Fatalf("budget decisions=%+v, want one budget=0 record", decisions)
 	}
-	t.Logf("phases=%d intents=%d llm_calls=%d planner_started=%v status=%s budget=%+v",
-		len(rows), len(intents), s.engine.TotalLLMCalls(task.ID), s.engine.Started(task.ID),
-		s.m.TaskStatus(task.ID), decisions[0])
+	iterations, err := s.m.PG().ListLadderIterations(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(iterations) != 1 || iterations[0].Outcome != "exhausted" {
+		t.Fatalf("iterations=%+v", iterations)
+	}
 }
 
 func TestTypedReconHandoffEnqueuesPlannerIntent(t *testing.T) {

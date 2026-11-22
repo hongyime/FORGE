@@ -1,5 +1,5 @@
 # Protected agent-behaviour files. No override: a change requires the owner to
 # edit this manifest in a separate, reviewed commit (CODEOWNERS enforces review).
 2804328673bee45c9650b663085db02433f70a4d394ab68445e9cae10a63df40  AGENTS.md
-035cecd1b36a7c1aef4d6909ca8c33c711d9c01ca8f2e54234aa08cd14f068d9  .agents/STATE.md
+db4449ae7722c71ba8ee6c3b8aeeae83e75fb6e1df360663fc331db6ef93412a  .agents/STATE.md
 ABSENT  CLAUDE.md

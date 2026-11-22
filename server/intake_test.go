@@ -159,11 +159,14 @@ func TestIntakeTypedTargetEntersPhaseLadderWithoutLLM(t *testing.T) {
 		t.Fatalf("LLM calls = %d, want 0 for a typed intake", llmCalls)
 	}
 	deadline = time.Now().Add(5 * time.Second)
-	for !s.engine.Started(task.ID) {
+	for s.m.TaskStatus(task.ID) != "done" {
 		if time.Now().After(deadline) {
-			t.Fatal("typed intake ladder handoff did not start the planner")
+			t.Fatalf("typed intake did not exhaust the campaign, status=%s", s.m.TaskStatus(task.ID))
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+	if s.engine.Started(task.ID) {
+		t.Fatal("typed intake started the planner; the candidate queue is the loop closure")
 	}
 }
 

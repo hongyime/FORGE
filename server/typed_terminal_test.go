@@ -93,14 +93,14 @@ func TestTypedLadderTerminatesWithoutLLM(t *testing.T) {
 	if len(terminals) != 1 {
 		t.Fatalf("terminal decisions = %v, want exactly 1", terminals)
 	}
-	if terminals[0]["reason"] != typedNoLLMTerminalReason || terminals[0]["llm_calls"] != float64(0) {
+	if terminals[0]["reason"] != ladderCampaignExhaustedReason || terminals[0]["llm_calls"] != float64(0) {
 		t.Fatalf("terminal decision = %v", terminals[0])
 	}
 	if terminals[0]["report_md"] != reportPath {
 		t.Fatalf("terminal decision report_md = %v, want %s", terminals[0]["report_md"], reportPath)
 	}
-	if intents := typedHandoffIntents(t, task); len(intents) != 1 {
-		t.Fatalf("handoff intents = %d, want 1 queued for a later resume", len(intents))
+	if intents := typedHandoffIntents(t, task); len(intents) != 0 {
+		t.Fatalf("handoff intents = %d, want 0; the planner is not the loop closure", len(intents))
 	}
 	t.Logf("phases=%d report=%s status=%s llm_calls=%d terminal=%v", len(rows), reportPath, s.m.TaskStatus(task.ID), s.engine.TotalLLMCalls(task.ID), terminals[0])
 }

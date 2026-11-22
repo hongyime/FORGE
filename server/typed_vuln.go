@@ -52,7 +52,7 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 	if err != nil {
 		return nil, fmt.Errorf("typed vuln: read assets: %w", err)
 	}
-	candidates := typedVulnCandidates(typedEnumHost(t.Goal), facts, assets)
+	candidates := typedVulnCandidates(typedEnumHost(s.ladderGoal(t)), facts, assets)
 	if len(candidates) == 0 {
 		s.recordTypedVulnDecision(t, "skipped", 0, 0, "no_candidates")
 		return []string{typedVulnSkipEvidence}, nil
@@ -73,7 +73,7 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 		return nil, fmt.Errorf("typed vuln: recipe invoker unavailable")
 	}
 	anchors := typedReconAnchors(assets)
-	host := typedEnumHost(t.Goal)
+	host := typedEnumHost(s.ladderGoal(t))
 	evidence := make([]string, 0, len(candidates))
 	findings, missingRuns := 0, 0
 	missingBinary := ""

@@ -49,6 +49,7 @@ func persistenceStepMutates(step recipes.Step) bool {
 	for _, marker := range []string{
 		"schtasks /create",
 		"sc.exe create",
+		"reg add ",
 		"systemctl enable --now",
 		"Set-WmiInstance",
 		">> \"$HOME/.ssh/authorized_keys\"",

@@ -16,7 +16,7 @@ import (
 var persistenceRecipeIDs = []string{
 	"lateral-credential-reuse", "lateral-service-pivot", "lateral-ssh-key-plant",
 	"persist-bind-listener", "persist-cloud-reference", "persist-cron",
-	"persist-restore", "persist-scheduled-task", "persist-service",
+	"persist-restore", "persist-run-key", "persist-scheduled-task", "persist-service",
 	"persist-ssh-key", "persist-webshell", "persist-wmi-subscription",
 }
 
@@ -83,6 +83,7 @@ func persistenceVars() map[string]string {
 		"host": "host.example.test", "task_id": "task-fixture",
 		"task_command": "C:\\Windows\\Temp\\forge-task-fixture.exe",
 		"service_bin":  "/bin/true", "cron_command": "/bin/true",
+		"run_key_command": "C:\\Windows\\System32\\whoami.exe",
 		"ssh_key_dir": "/tmp/forge-task-fixture", "ssh_target": "operator@host.example.test",
 		"wmi_payload": "cmd.exe /c whoami", "web_root": "/var/www/html",
 		"webshell_url": "https://host.example.test/.forge-task-fixture.php",

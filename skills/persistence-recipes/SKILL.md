@@ -31,6 +31,7 @@ target list are the only admission boundary.
 | `persist-scheduled-task` | Windows scheduled-task persistence | low-priv-creds | persistence | 4 | target |
 | `persist-service` | Windows service or systemd user-unit persistence | low-priv-creds | persistence | 4 | target |
 | `persist-cron` | user crontab persistence | low-priv-creds | persistence | 3 | target |
+| `persist-run-key` | Windows HKCU Run key persistence | low-priv-creds | persistence | 3 | target |
 | `persist-ssh-key` | foothold `authorized_keys` persistence | low-priv-creds | persistence | 3 | target |
 | `persist-wmi-subscription` | WMI event subscription persistence | admin | persistence | 5 | target |
 | `persist-webshell` | web-shell placement with an execution proof | low-priv-creds | persistence | 5 | target |

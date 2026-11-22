@@ -9,6 +9,7 @@ package autopilot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
 	"strings"
@@ -31,6 +32,20 @@ const (
 // means the phase succeeded and may be advanced.
 type Runner interface {
 	RunPhase(ctx context.Context, taskID int64, p phase.Phase) (evidence []string, err error)
+}
+
+// ReenterError tells the loop to run the now-current phase again. The runner
+// must already have reopened the earlier phase. Re-entry is not a failure and
+// does not advance the phase that returned it.
+type ReenterError struct {
+	Detail string
+}
+
+func (e *ReenterError) Error() string {
+	if e == nil || e.Detail == "" {
+		return "autopilot: reenter"
+	}
+	return "autopilot: reenter: " + e.Detail
 }
 
 // Options tunes the loop. Zero values fall back to the Default* constants,
@@ -163,7 +178,19 @@ func (l *Loop) Run(ctx context.Context, taskID int64) error {
 			return err
 		}
 
-		if runErr != nil {
+		var reenter *ReenterError
+		if errors.As(runErr, &reenter) {
+			detail := ""
+			if reenter != nil {
+				detail = reenter.Detail
+			}
+			if err := l.emit(Event{
+				At: l.opts.Now(), TaskID: taskID, Cycle: cycle, Phase: rec.Phase,
+				Action: "reenter", Detail: detail, OK: true,
+			}); err != nil {
+				return err
+			}
+		} else if runErr != nil {
 			failures++
 			if err := l.emit(Event{
 				At: l.opts.Now(), TaskID: taskID, Cycle: cycle, Phase: rec.Phase,

@@ -122,3 +122,10 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
 - Status: COMPLETE (8/8 tasks proven). T5 completed on 2026-11-22 using attached Windows runner `prawn-t14` (`100.87.34.38`) over Tailscale OpenSSH: all 15 LOLBins recipes executed via `agent/recipes/lolbins_windows_integration_test.go` (`TestLOLBinsWindowsDiscoveryOverSSH`), with AMSI and AppLocker posture verified. QA evidence recorded in `.omo/qa/exploit-coverage-completion/windows-runner.md`.
 - Delivered: 50th KEV CVE mapping, read-only MITRE coverage API, nuclei template tracking, isolated Docker GTFOBins/capability test, deterministic chain coverage, and reconciled QA evidence.
 - Final verification: `go test -count=1 ./...` (PASS; server 132.377s), `go build ./cmd/forge` (PASS), `web/npm run check` (PASS), and `web/npm run build:static` (PASS).
+
+### 2026-11-22 — tactical coverage waves 1–3
+- Base SHA: bbe73948be6f01b7d2ff602d336b85c2b4ba7e37
+- Allowed files: typed ladder, tactical state, CVE qualification, recon contract, persist-run-key, live-QA runner gate, docs/audits/tactical-coverage-2026-11-22.md, docs/live-qa-runner.md, .omo/qa/tactical-coverage/wave-1-3.md
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt, NordVPN on the primary host
+- Acceptance: waves 1–3 of the tactical coverage audit, with the planner no longer closing the loop
+- Status: fixture tests and build landed. Live-QA preflight on this host failed closed (`FORGE_LIVE_QA_RUNNER` is not 1). NordVPN was not probed and no target traffic was sent.

@@ -55,6 +55,7 @@ func (s *Server) runTypedPost(ctx context.Context, t *Task, kind string) ([]stri
 	}
 	if proceed, reason := s.phaseGate(t, kind, phase.PhasePost); !proceed {
 		s.recordTypedPostDecision(t, "skipped", 0, 0, reason)
+		_ = s.markTacticalSkipped(t, taskID, reason)
 		return []string{phaseSkipEvidence(phase.PhasePost, reason)}, nil
 	}
 	facts, err := t.Store.ListByKind(db.KindFact, 500)
@@ -66,8 +67,10 @@ func (s *Server) runTypedPost(ctx context.Context, t *Task, kind string) ([]stri
 		return nil, fmt.Errorf("typed post: read assets: %w", err)
 	}
 	sat := s.typedPostStateSet(taskID, facts, true)
-	vars := typedPostVars(t, kind, assets)
-	return s.runTypedPostPacks(ctx, t, taskID, typedPostPacks, vars, sat, typedReconAnchors(assets))
+	if osName := typedHostOS(facts); osName != "" {
+		sat["os-"+osName] = true
+	}
+	return s.runTacticalPost(ctx, t, kind, taskID, facts, assets, sat)
 }
 
 // runTypedPostCleanup runs the cleanup pack. It is exposed for the terminal path
@@ -91,7 +94,7 @@ func (s *Server) runTypedPostCleanup(ctx context.Context, t *Task, kind string) 
 	}
 	sat := s.typedPostStateSet(taskID, facts, true)
 	sat["cleanup-pending"] = true
-	return s.runTypedPostPacks(ctx, t, taskID, []string{typedPostCleanupSkill}, typedPostVars(t, kind, assets), sat, typedReconAnchors(assets))
+	return s.runTypedPostPacks(ctx, t, taskID, []string{typedPostCleanupSkill}, typedPostVars(t, kind, s.ladderGoal(t), assets, facts), sat, typedReconAnchors(assets), nil)
 }
 
 func typedCleanupDoneKey(taskID int64) string {
@@ -281,13 +284,13 @@ func (s *Server) typedPostStateSet(taskID int64, facts []*db.Node, foothold bool
 	return sat
 }
 
-func typedPostVars(t *Task, kind string, assets []*db.Asset) map[string]any {
-	vars := typedReconVars(t)
-	host := typedEnumHost(t.Goal)
+func typedPostVars(t *Task, kind, goal string, assets []*db.Asset, facts []*db.Node) map[string]any {
+	vars := typedReconVarsFor(t, goal)
+	host := typedEnumHost(goal)
 	if kind == "url" {
-		if u, err := url.Parse(strings.TrimSpace(t.Goal)); err == nil && u.Hostname() != "" {
+		if u, err := url.Parse(strings.TrimSpace(goal)); err == nil && u.Hostname() != "" {
 			host = u.Hostname()
-			vars["url"] = strings.TrimSpace(t.Goal)
+			vars["url"] = strings.TrimSpace(goal)
 		}
 	} else {
 		for _, a := range assets {
@@ -298,6 +301,10 @@ func typedPostVars(t *Task, kind string, assets []*db.Asset) map[string]any {
 		}
 	}
 	vars["host"] = host
+	if cmd := validatedCommand(facts); cmd != "" {
+		vars["cron_command"] = cmd
+		vars["run_key_command"] = cmd
+	}
 	return vars
 }
 
@@ -305,7 +312,7 @@ func typedPostVars(t *Task, kind string, assets []*db.Asset) map[string]any {
 // them through the same invoker, transport hook and step recorder the other
 // typed phases use. A pack that cannot be loaded or a recipe whose declared
 // variables are unavailable is skipped with evidence, never a failure.
-func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, skills []string, vars map[string]any, sat map[string]bool, anchors []int64) ([]string, error) {
+func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, skills []string, vars map[string]any, sat map[string]bool, anchors []int64, found *[]string) ([]string, error) {
 	inv, cleanup := s.engine.recipeInvoker(ctx, t)
 	defer cleanup()
 	if inv == nil {
@@ -326,8 +333,17 @@ func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, s
 			continue
 		}
 		run := 0
+		hostOS := typedHostOSFromSat(sat)
 		for _, rec := range set.Recipes() {
-			if run >= typedPostMaxRecipesPerPack {
+			if !tacticalRecipeAllowed(skill, hostOS, rec) {
+				continue
+			}
+			limit := typedPostMaxRecipesPerPack
+			if skill == "privesc-recipes" || skill == "lolbins-recipes" {
+				limit = tacticalRecipeBound
+			}
+			if run >= limit {
+				evidence = append(evidence, fmt.Sprintf("post %s bounded at %d", skill, limit))
 				break
 			}
 			if !typedPostPreconditionsMet(rec.Preconditions, sat) {
@@ -379,6 +395,12 @@ func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, s
 			}
 			if status != "skipped" {
 				recipesRun++
+			}
+			if status == "completed" || status == "handoff" {
+				hosts := noteTacticProduces(t, sat, rec, res)
+				if found != nil {
+					*found = append(*found, hosts...)
+				}
 			}
 			evidence = append(evidence, fmt.Sprintf("post %s %s %s steps=%d", skill, rec.ID, status, len(res.Steps)))
 		}

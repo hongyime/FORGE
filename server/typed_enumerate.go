@@ -68,7 +68,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 	if inv == nil {
 		return nil, fmt.Errorf("typed enumerate: recipe invoker unavailable")
 	}
-	host := typedEnumHost(t.Goal)
+	host := typedEnumHost(s.ladderGoal(t))
 	anchors := typedReconAnchors(assets)
 	evidence := make([]string, 0, len(ports)*2)
 	banners := map[string]string{}

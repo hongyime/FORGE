@@ -34,7 +34,7 @@ func (s *Server) gateVuln(t *Task, kind string) (bool, string) {
 		return false, GateReasonNoEnumeration
 	}
 	if kind == "url" {
-		if _, ok := typedURLTargetFor(t.Goal); ok {
+		if _, ok := typedURLTargetFor(s.ladderGoal(t)); ok {
 			return true, ""
 		}
 		return false, GateReasonNoWebTarget

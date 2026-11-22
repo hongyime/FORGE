@@ -20,6 +20,7 @@ func passingPreflightDeps() preflightDeps {
 }
 
 func TestPreflightAllPass(t *testing.T) {
+	t.Setenv("FORGE_LIVE_QA_RUNNER", "1")
 	dir := setupRepo(t)
 	t.Chdir(dir)
 	if err := os.MkdirAll(filepath.Join(dir, "feed"), 0o755); err != nil {
@@ -40,11 +41,12 @@ func TestPreflightAllPass(t *testing.T) {
 	stdout := out.String()
 	for _, want := range []string{
 		"Live-QA preflight (",
+		"[PASS] Runner: FORGE_LIVE_QA_RUNNER=1",
 		"[PASS] VPN: Connected",
 		"[PASS] Targets: 2 target(s) in feed/targets.txt",
 		"[PASS] Binaries: nuclei and ffuf found",
 		"[PASS] Postgres: accepting connections",
-		"Preflight: 4 passed, 0 failed, 0 skipped",
+		"Preflight: 5 passed, 0 failed, 0 skipped",
 		"Preflight: OK",
 	} {
 		if !strings.Contains(stdout, want) {
@@ -54,6 +56,7 @@ func TestPreflightAllPass(t *testing.T) {
 }
 
 func TestPreflightFailures(t *testing.T) {
+	t.Setenv("FORGE_LIVE_QA_RUNNER", "1")
 	dir := setupRepo(t)
 	t.Chdir(dir)
 	tests := []struct {
@@ -105,12 +108,16 @@ func TestPreflightSkipFlags(t *testing.T) {
 	if !strings.Contains(out.String(), "[SKIP] Targets") {
 		t.Fatalf("targets skip missing:\n%s", out.String())
 	}
-	if !strings.Contains(out.String(), "Preflight: 2 passed, 0 failed, 2 skipped") {
+	if !strings.Contains(out.String(), "[SKIP] Runner") {
+		t.Fatalf("runner skip missing:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "Preflight: 2 passed, 0 failed, 3 skipped") {
 		t.Fatalf("summary = \n%s", out.String())
 	}
 }
 
 func TestPreflightPlanCheck(t *testing.T) {
+	t.Setenv("FORGE_LIVE_QA_RUNNER", "1")
 	dir := setupRepo(t)
 	t.Chdir(dir)
 	deps := passingPreflightDeps()
@@ -150,5 +157,30 @@ func TestCheckTargetsFileIgnoresCommentsAndBlanks(t *testing.T) {
 	}
 	if n, err := checkTargetsFile(root); err != nil || n != 1 {
 		t.Fatalf("n = %d, err = %v; want 1, nil", n, err)
+	}
+}
+func TestPreflightRefusesPrimaryHostWithoutProbingVPN(t *testing.T) {
+	dir := setupRepo(t)
+	t.Chdir(dir)
+	t.Setenv("FORGE_LIVE_QA_RUNNER", "")
+	probed := false
+	deps := passingPreflightDeps()
+	deps.vpn = func() (string, error) {
+		probed = true
+		return "", errors.New("nordvpn should not be probed")
+	}
+	var out, errw bytes.Buffer
+	if code := cmdPreflightWith(nil, &out, &errw, deps); code != 1 {
+		t.Fatalf("exit = %d, want 1\n%s", code, out.String())
+	}
+	if probed {
+		t.Fatal("primary host probed nordvpn")
+	}
+	stdout := out.String()
+	if !strings.Contains(stdout, "[FAIL] Runner") || !strings.Contains(stdout, "[SKIP] VPN") {
+		t.Fatalf("stdout = %s", stdout)
+	}
+	if strings.Contains(stdout, "nordvpn connect") {
+		t.Fatalf("primary host was told to connect NordVPN:\n%s", stdout)
 	}
 }

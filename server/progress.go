@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -31,7 +32,12 @@ func (r progressRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phas
 	r.s.emitLadderPhase(r.t, p, "entered", 0, 0)
 	evidence, err := r.inner.RunPhase(ctx, taskID, p)
 	if err != nil {
-		r.s.emitLadderPhase(r.t, p, "failed", time.Since(start), len(evidence))
+		status := "failed"
+		var reenter *autopilot.ReenterError
+		if errors.As(err, &reenter) {
+			status = "reenter"
+		}
+		r.s.emitLadderPhase(r.t, p, status, time.Since(start), len(evidence))
 		return evidence, err
 	}
 	r.s.emitLadderPhase(r.t, p, "done", time.Since(start), len(evidence))

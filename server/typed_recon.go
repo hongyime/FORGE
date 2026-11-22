@@ -64,12 +64,13 @@ func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]str
 	inv, cleanup := s.engine.recipeInvoker(ctx, t)
 	defer cleanup()
 
-	res, runErr := recipes.RunWithTransportHook(ctx, inv, recipeTargetTransport{inv: inv}, rec, typedReconVars(t),
+	res, runErr := recipes.RunWithTransportHook(ctx, inv, recipeTargetTransport{inv: inv}, rec, typedReconVarsFor(t, s.ladderGoal(t)),
 		func(index int, step recipes.Step, _ map[string]any) {
 			s.recordTypedReconStepStart(t, rec, index, step.Tool)
 		})
 	anchors := typedReconAnchors(assets)
 	evidence := make([]string, 0, len(res.Steps))
+	views := make([]reconStepView, 0, len(res.Steps))
 	var firstErr error
 	for _, step := range res.Steps {
 		out := classifyTypedReconStep(step)
@@ -80,6 +81,7 @@ func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]str
 		if err := s.recordTypedReconFact(t, rec, step, out, anchors); err != nil && firstErr == nil {
 			firstErr = err
 		}
+		views = append(views, reconStepView{Tool: step.Tool, Output: step.Output, DNS: out.dns, Values: out.values})
 		evidence = append(evidence, fmt.Sprintf("recon %s step %d/%d %s %s",
 			rec.ID, step.Index+1, len(rec.Steps), step.Tool, out.status))
 	}
@@ -101,6 +103,9 @@ func (s *Server) runTypedRecon(ctx context.Context, t *Task, kind string) ([]str
 		}
 	}
 	s.recordTypedReconDecision(t, rec, res, runErr, status, intentID)
+	if err := s.recordReconContract(t, kind, views); err != nil && firstErr == nil {
+		firstErr = err
+	}
 	if firstErr != nil {
 		return evidence, firstErr
 	}
@@ -133,9 +138,24 @@ func typedReconTaskID(t *Task) int64 {
 // only substitutes the placeholders it actually declares, so setting all three
 // is harmless and keeps the runner independent of which asset rows exist yet.
 func typedReconVars(t *Task) map[string]any {
-	goal := strings.TrimSpace(t.Goal)
+	goal := ""
+	if t != nil {
+		goal = t.Goal
+	}
+	return typedReconVarsFor(t, goal)
+}
+
+func typedReconVarsFor(t *Task, target string) map[string]any {
+	goal := strings.TrimSpace(target)
+	if goal == "" && t != nil {
+		goal = strings.TrimSpace(t.Goal)
+	}
+	id := ""
+	if t != nil {
+		id = t.ID
+	}
 	return map[string]any{
-		"goal": t.Goal, "objective": t.Goal, "task_id": t.ID,
+		"goal": goal, "objective": goal, "task_id": id,
 		"host": goal, "domain": goal, "ip": goal,
 	}
 }
@@ -302,7 +322,7 @@ func (s *Server) recordTypedReconFact(t *Task, rec recipes.Recipe, step recipes.
 		}
 	}
 	if strings.EqualFold(step.Tool, "bash") && s.m != nil {
-		if err := s.m.campaignRecordRecon(context.Background(), t.Goal, campaignReconFacts{
+		if err := s.m.campaignRecordRecon(context.Background(), s.ladderGoal(t), campaignReconFacts{
 			OpenPorts: len(out.ports), Resolves: len(out.dns) > 0,
 		}); err != nil {
 			return fmt.Errorf("typed recon: rank campaign work: %w", err)
@@ -354,7 +374,7 @@ func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipe
 			}
 		}
 	case "bash":
-		host := db.DomainKey(t.Goal)
+		host := db.DomainKey(s.ladderGoal(t))
 		if host == "" {
 			return nil
 		}

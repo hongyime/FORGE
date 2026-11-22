@@ -67,12 +67,21 @@ func cmdPreflightWith(args []string, out, errw io.Writer, deps preflightDeps) in
 	var checks []check
 
 	if *allowNoVPN {
+		checks = append(checks, check{name: "Runner", skipped: true, detail: "skipped (--allow-no-vpn)"})
 		checks = append(checks, check{name: "VPN", skipped: true, detail: "skipped (--allow-no-vpn)"})
+	} else if os.Getenv("FORGE_LIVE_QA_RUNNER") != "1" {
+		checks = append(checks, check{
+			name: "Runner",
+			err:  fmt.Errorf("FORGE_LIVE_QA_RUNNER is not 1"),
+			fix:  "run this on the dedicated live-QA runner with FORGE_LIVE_QA_RUNNER=1. Do not connect NordVPN on the primary development host",
+		})
+		checks = append(checks, check{name: "VPN", skipped: true, detail: "not probed; this host is not the dedicated runner"})
 	} else {
+		checks = append(checks, check{name: "Runner", detail: "FORGE_LIVE_QA_RUNNER=1"})
 		detail, err := deps.vpn()
 		checks = append(checks, check{
 			name: "VPN", detail: detail, err: err,
-			fix: "run: nordvpn connect, then confirm: nordvpn status",
+			fix: "on the dedicated runner only: nordvpn connect, then nordvpn status. Do not change the primary host route",
 		})
 	}
 

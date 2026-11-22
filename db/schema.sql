@@ -1765,3 +1765,83 @@ CREATE TABLE IF NOT EXISTS task_approvals (
     CONSTRAINT uq_task_approvals_task_kind UNIQUE (task_id, kind)
 );
 CREATE INDEX IF NOT EXISTS idx_task_approvals_task ON task_approvals(task_id, created_at);
+
+-- =====================================================================
+-- P. Typed-ladder campaign iterations and tactical contracts
+-- =====================================================================
+-- One active iteration per task. phases_ready means task_phases belongs to
+-- this iteration; a false value tells resume to reset those rows first.
+-- Candidates are the deduped next-target queue. Tactical states replace the
+-- unordered post bucket. Attempt rows and the evidence manifest store handles
+-- and labels only, never raw artefacts.
+CREATE TABLE IF NOT EXISTS task_ladder_iterations (
+    id           BIGSERIAL PRIMARY KEY,
+    task_id      BIGINT NOT NULL,
+    iteration    INTEGER NOT NULL,
+    budget       INTEGER NOT NULL,
+    dedupe_key   TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    outcome      TEXT NOT NULL DEFAULT 'active',
+    phases_ready BOOLEAN NOT NULL DEFAULT false,
+    reentries    INTEGER NOT NULL DEFAULT 0,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_task_ladder_iterations UNIQUE (task_id, iteration),
+    CONSTRAINT uq_task_ladder_iterations_key UNIQUE (task_id, dedupe_key)
+);
+CREATE INDEX IF NOT EXISTS idx_task_ladder_iterations_task ON task_ladder_iterations(task_id, iteration);
+
+CREATE TABLE IF NOT EXISTS task_ladder_candidates (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    dedupe_key TEXT NOT NULL,
+    target     TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'queued',
+    reason     TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_task_ladder_candidates UNIQUE (task_id, dedupe_key)
+);
+CREATE INDEX IF NOT EXISTS idx_task_ladder_candidates_task ON task_ladder_candidates(task_id, status, id);
+
+CREATE TABLE IF NOT EXISTS task_tactical_states (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    iteration  INTEGER NOT NULL,
+    state      TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'pending',
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    input      JSONB NOT NULL DEFAULT '{}',
+    output     JSONB NOT NULL DEFAULT '{}',
+    evidence   JSONB NOT NULL DEFAULT '[]',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_task_tactical_states UNIQUE (task_id, iteration, state)
+);
+
+CREATE TABLE IF NOT EXISTS task_attempt_outcomes (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    iteration  INTEGER NOT NULL,
+    phase      TEXT NOT NULL,
+    recipe_id  TEXT NOT NULL DEFAULT '',
+    outcome    TEXT NOT NULL,
+    detail     TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_task_attempt_outcomes_task ON task_attempt_outcomes(task_id, iteration, id);
+
+CREATE TABLE IF NOT EXISTS task_evidence_manifests (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    iteration  INTEGER NOT NULL,
+    sealed     BOOLEAN NOT NULL DEFAULT false,
+    entries    JSONB NOT NULL DEFAULT '[]',
+    archive_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_task_evidence_manifests UNIQUE (task_id, iteration)
+);

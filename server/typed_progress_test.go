@@ -95,13 +95,11 @@ drained:
 	if len(broadcast) != progress.count {
 		t.Fatalf("SSE broadcast phase rows = %d, want %d (same path as streamActivity)", len(broadcast), progress.count)
 	}
-
-	intents := typedHandoffIntents(t, task)
-	if len(intents) != 1 {
-		t.Fatalf("handoff intents = %d, want 1", len(intents))
+	if intents := typedHandoffIntents(t, task); len(intents) != 0 {
+		t.Fatalf("handoff intents = %d, want 0; campaign closure is not a planner handoff", len(intents))
 	}
-	if got := agent.IntentNoise(intents[0].Payload); got != ladderPhaseNoise {
-		t.Fatalf("ladder handoff noise = %d, want %d", got, ladderPhaseNoise)
+	if terminals := typedTerminalDecisions(t, task); len(terminals) != 1 || terminals[0]["reason"] != ladderCampaignExhaustedReason {
+		t.Fatalf("terminal decisions = %v", terminals)
 	}
 }
 
