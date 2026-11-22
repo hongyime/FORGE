@@ -15,6 +15,9 @@ import (
 // server test suite so cross-package DELETE cleanup races with db/agent
 // packages are avoided when running `go test ./...`.
 func TestMain(m *testing.M) {
+	// Keep campaign admission tests independent of the host's CPU quota. The
+	// production scheduler continues to read runtime.NumCPU through this seam.
+	campaignCPUCount = func() int { return 64 }
 	// 假 aws-enumerator 再执行分派(与 cloudenum_test.go 集成测试配套):argv[1]=="enum"
 	// 时立即进入假入口并退出,不触碰下方的 PG/env 初始化。
 	if len(os.Args) > 1 && os.Args[1] == "enum" {
