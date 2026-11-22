@@ -583,6 +583,16 @@ Local development and testing:
 - Tests: `go test ./...`
 - Mock preview (no backend needed): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
 
+The default test suite is hermetic: it never spends credits or probes a developer's
+CLI account. The opt-in live provider matrix is deliberately separate:
+
+```bash
+FORGE_LIVE_CLI_MATRIX=1 go test ./server -run TestBYOAuthEndToEnd -count=1
+```
+
+`build-and-test` runs Go vet/test/build against a disposable PostgreSQL service,
+then validates the frontend and release image on every pull request and `main` push.
+
 ## Windows console UTF-8
 
 In a Windows console whose code page is not UTF-8, CJK text renders as `??`. This is a **display** problem, not data loss: stored bytes, log files, and API responses are all UTF-8 and render correctly in the Web UI. Fix it per session with either of the following:
