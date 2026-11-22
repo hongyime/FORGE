@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"forge/server/feedsources"
 )
 
 // NucleiWatcher watches the nuclei templates git repo for new CVE templates
@@ -284,10 +286,19 @@ func (w *NucleiWatcher) queueForGeneration(ctx context.Context, cveIDs []string)
 			continue
 		}
 
-		// Generate recipe using RecipeGenerator.GenerateFromKEV
-		// Note: GenerateFromKEV generates for all KEV entries; for new CVEs
-		// not in KEV, we generate a basic template-based recipe
-		fmt.Printf("nuclei_watcher: generating recipe for %s\n", cveID)
+		// Generate recipe using RecipeGenerator
+		record := feedsources.Record{
+			CVE:      cveID,
+			Title:    fmt.Sprintf("Vulnerability %s", cveID),
+			Source:   "nuclei-watcher",
+			Class:    feedsources.ClassThreatIntel,
+		}
+		recipeContent := w.generator.generateCVERecipe(cveID, templatePath, record)
+		if err := w.generator.writeRecipe(recipePath, recipeContent); err != nil {
+			fmt.Printf("nuclei_watcher: write recipe %s: %v\n", recipePath, err)
+			continue
+		}
+		fmt.Printf("nuclei_watcher: generated recipe for %s at %s\n", cveID, recipePath)
 	}
 }
 

@@ -154,21 +154,32 @@ func (r *CronJobRunner) shouldRun(job *CronJob, now time.Time) bool {
 
 // runJob executes a job and records the result.
 func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time) error {
-	// Use guarded update to claim this run (same pattern as interval triggers)
-	key := "cron:" + job.Name
-	oldVal := ""
-	if v, err := r.pg.GetSchedState(key); err == nil {
-		oldVal = v
-	}
+	// Use guarded update to claim this run BEFORE executing the handler
+	if r.pg != nil {
+		key := "cron:" + job.Name
+		oldVal := ""
+		if v, err := r.pg.GetSchedState(key); err == nil {
+			oldVal = v
+		}
 
-	// Execute the handler
-	if err := job.Handler(); err != nil {
-		return err
-	}
+		claimVal := "running:" + now.Format(time.RFC3339)
+		ok, err := r.pg.CompareAndSwapSchedState(key, oldVal, claimVal)
+		if err != nil || !ok {
+			return nil // Another node claimed this interval
+		}
 
-	// Record last run time
-	newVal := now.Format(time.RFC3339)
-	_, _ = r.pg.CompareAndSwapSchedState(key, oldVal, newVal)
+		if err := job.Handler(); err != nil {
+			_, _ = r.pg.CompareAndSwapSchedState(key, claimVal, "failed:"+now.Format(time.RFC3339))
+			return err
+		}
+
+		newVal := now.Format(time.RFC3339)
+		_, _ = r.pg.CompareAndSwapSchedState(key, claimVal, newVal)
+	} else {
+		if err := job.Handler(); err != nil {
+			return err
+		}
+	}
 
 	// Update timestamps
 	job.LastRun = &now
