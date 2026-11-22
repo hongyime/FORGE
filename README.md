@@ -593,6 +593,20 @@ FORGE_LIVE_CLI_MATRIX=1 go test ./server -run TestBYOAuthEndToEnd -count=1
 `build-and-test` runs Go vet/test/build against a disposable PostgreSQL service,
 then validates the frontend and release image on every pull request and `main` push.
 
+## Deployment and image retention
+
+Use `scripts/deploy-compose.sh` for production adoption. It builds a SHA-labelled
+candidate, preserves the current `forge:local` image as a rollback tag, force
+recreates only the Forge service, and requires dashboard, health-version, tasks,
+and findings checks before success. It automatically restores the rollback image
+if adoption verification fails. Set `FORGE_DEPLOY_BEARER_TOKEN` or keep the
+operator-only `FORGE_ADMIN_PASSWORD` in the Compose `.env`; neither is logged.
+
+Install the retention schedule once with `scripts/install-ops-cron.sh`. It retains
+the live image, every container-referenced image, and three newest rollback image
+IDs; it removes only explicitly unprotected FORGE tags, dangling images, and
+bounded BuildKit cache. The daily run only acts when root usage is at least 75%.
+
 ## Windows console UTF-8
 
 In a Windows console whose code page is not UTF-8, CJK text renders as `??`. This is a **display** problem, not data loss: stored bytes, log files, and API responses are all UTF-8 and render correctly in the Web UI. Fix it per session with either of the following:
