@@ -58,6 +58,8 @@ func (s *Server) ingestThreatIntelRecords(taskID int64, source string, records [
 		}
 		if rec.Published != "" {
 			meta["published"] = rec.Published
+		} else if !rec.PublishedAt.IsZero() {
+			meta["published"] = rec.PublishedAt.Format("2006-01-02")
 		}
 		if rec.DueDate != "" {
 			meta["due_date"] = rec.DueDate
