@@ -21,12 +21,12 @@ for command in docker curl jq git npm go; do need "$command"; done
 
 load_deploy_credentials() {
 	if [[ -n ${FORGE_DEPLOY_BEARER_TOKEN:-} ]]; then return; fi
-	[[ -f "$compose_dir/.env" ]] || return
+	[[ -f "$compose_dir/.env" ]] || return 0
 	set -a
 	# shellcheck disable=SC1090
 	source "$compose_dir/.env"
 	set +a
-	[[ -n ${FORGE_ADMIN_PASSWORD:-} ]] || return
+	[[ -n ${FORGE_ADMIN_PASSWORD:-} ]] || return 0
 	local response
 	response=$(curl --fail --silent --show-error --max-time 15 -H 'Content-Type: application/json' --data "$(jq -nc --arg password "$FORGE_ADMIN_PASSWORD" '{username:"FORGE",password:$password}')" "$url/api/auth/login") || die "could not obtain deployment verification token"
 	FORGE_DEPLOY_BEARER_TOKEN=$(jq -er '.token | strings | select(length > 0)' <<<"$response") || die "login returned no deployment verification token"
