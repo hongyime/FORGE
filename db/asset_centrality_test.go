@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 )
 
 // TestBetweennessCentralitySmallFixtureGraph verifies that standard graph topologies
@@ -223,29 +224,29 @@ func TestFindAssetPath(t *testing.T) {
 	d, _, _ := testSetup(t)
 	defer d.Close()
 
-	_, _ = d.Exec(`DELETE FROM assets WHERE domain LIKE 'path-test-%'`)
+	suffix := time.Now().UnixNano()
 
 	// Create 4 assets: supplier -> app -> enterprise, plus unrelated
 	var idSupplier, idApp, idEnterprise, idUnrelated int64
-	err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-supplier.internal', now(), now()) RETURNING id`).Scan(&idSupplier)
+	err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-test-supplier-%d.internal", suffix)).Scan(&idSupplier)
 	if err != nil {
 		t.Fatalf("inserting supplier asset: %v", err)
 	}
 	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idSupplier) })
 
-	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-app.internal', now(), now()) RETURNING id`).Scan(&idApp)
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-test-app-%d.internal", suffix)).Scan(&idApp)
 	if err != nil {
 		t.Fatalf("inserting app asset: %v", err)
 	}
 	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idApp) })
 
-	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-enterprise.internal', now(), now()) RETURNING id`).Scan(&idEnterprise)
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-test-enterprise-%d.internal", suffix)).Scan(&idEnterprise)
 	if err != nil {
 		t.Fatalf("inserting enterprise asset: %v", err)
 	}
 	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM assets WHERE id = $1`, idEnterprise) })
 
-	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', 'path-test-unrelated.internal', now(), now()) RETURNING id`).Scan(&idUnrelated)
+	err = d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-test-unrelated-%d.internal", suffix)).Scan(&idUnrelated)
 	if err != nil {
 		t.Fatalf("inserting unrelated asset: %v", err)
 	}
@@ -284,7 +285,7 @@ func TestFindAssetPath(t *testing.T) {
 	var chainIDs []int64
 	for i := 0; i < 15; i++ {
 		var id int64
-		err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-chain-%d.internal", i)).Scan(&id)
+		err := d.QueryRow(`INSERT INTO assets (type, domain, created_at, updated_at) VALUES ('subdomain', $1, now(), now()) RETURNING id`, fmt.Sprintf("path-chain-%d-%d.internal", suffix, i)).Scan(&id)
 		if err != nil {
 			t.Fatalf("inserting chain asset %d: %v", i, err)
 		}

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Build, adopt, and verify one immutable FORGE image. A failed post-adopt check
+# restores the rollback tag created immediately before adoption.
+set -euo pipefail
+
+repo_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+compose_dir=${FORGE_COMPOSE_DIR:-$repo_dir}
+compose_file=${FORGE_COMPOSE_FILE:-$compose_dir/docker-compose.yml}
+url=${FORGE_DEPLOY_URL:-http://127.0.0.1:8787}
+revision=${FORGE_DEPLOY_REVISION:-$(git -C "$repo_dir" rev-parse --verify HEAD)}
+version_tag="forge:combined-final-v${revision}"
+candidate_tag="forge:candidate-${revision}"
+rollback_tag="forge:rollback-$(date +%Y%m%d)-$(date +%H%M%S)"
+compose=(docker compose --project-directory "$compose_dir" -f "$compose_file")
+adopt_started=0
+
+die() { echo "deploy: $*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"; }
+for command in docker curl jq git npm go; do need "$command"; done
+[[ -f "$compose_file" ]] || die "compose file not found: $compose_file"
+
+load_deploy_credentials() {
+	if [[ -n ${FORGE_DEPLOY_BEARER_TOKEN:-} ]]; then return; fi
+	[[ -f "$compose_dir/.env" ]] || return 0
+	set -a
+	# shellcheck disable=SC1090
+	source "$compose_dir/.env"
+	set +a
+	[[ -n ${FORGE_ADMIN_PASSWORD:-} ]] || return 0
+	local response
+	response=$(curl --fail --silent --show-error --max-time 15 -H 'Content-Type: application/json' --data "$(jq -nc --arg password "$FORGE_ADMIN_PASSWORD" '{username:"FORGE",password:$password}')" "$url/api/auth/login") || die "could not obtain deployment verification token"
+	FORGE_DEPLOY_BEARER_TOKEN=$(jq -er '.token | strings | select(length > 0)' <<<"$response") || die "login returned no deployment verification token"
+	export FORGE_DEPLOY_BEARER_TOKEN
+}
+
+verify_live() {
+	local health tasks findings
+	curl --fail --silent --show-error --max-time 15 "$url/" >/dev/null
+	health=$(curl --fail --silent --show-error --max-time 15 "$url/api/health")
+	jq -e --arg revision "$revision" '.ok == true and .version == $revision' <<<"$health" >/dev/null || return 1
+	if [[ -n ${FORGE_DEPLOY_BEARER_TOKEN:-} ]]; then
+		tasks=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/tasks")
+		findings=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/exploration/findings")
+		jq -e '.tasks | arrays' <<<"$tasks" >/dev/null
+		jq -e 'arrays or (.items | arrays)' <<<"$findings" >/dev/null
+		return
+	fi
+	"${compose[@]}" exec -T postgres psql -U "${POSTGRES_USER:-forge}" -d "${POSTGRES_DB:-forge}" -Atqc 'SELECT count(*) FROM tasks' | grep -Eq '^[0-9]+$'
+	"${compose[@]}" exec -T postgres psql -U "${POSTGRES_USER:-forge}" -d "${POSTGRES_DB:-forge}" -Atqc 'SELECT count(*) FROM findings' | grep -Eq '^[0-9]+$'
+}
+
+rollback() {
+	if [[ $adopt_started -eq 0 ]]; then return; fi
+	echo "deploy: verification failed; restoring $rollback_tag" >&2
+	docker tag "$rollback_tag" forge:local
+	"${compose[@]}" up -d --force-recreate --no-build forge
+	curl --fail --silent --show-error --max-time 30 "$url/api/health" >/dev/null || die "rollback health check failed"
+}
+trap rollback ERR
+
+load_deploy_credentials
+docker image inspect forge:local >/dev/null 2>&1 || die "forge:local is required to create a rollback"
+echo "deploy: building $version_tag"
+(cd "$repo_dir/web" && npm ci && npm run build:static)
+rm -rf "$repo_dir/server/webui/dist"
+mkdir -p "$repo_dir/server/webui/dist" "$repo_dir/dist/amd64"
+cp -r "$repo_dir/web/out/." "$repo_dir/server/webui/dist/"
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags embedui -trimpath -ldflags "-X main.version=$revision" -o "$repo_dir/dist/amd64/forge" "$repo_dir/cmd/forge"
+docker build --label "org.opencontainers.image.revision=$revision" --build-arg "WITH_METASPLOIT=${FORGE_WITH_METASPLOIT:-1}" -t "$version_tag" -t "$candidate_tag" "$repo_dir"
+docker run --rm --entrypoint /app/forge "$candidate_tag" -h >/dev/null
+docker tag forge:local "$rollback_tag"
+docker tag "$candidate_tag" forge:local
+adopt_started=1
+"${compose[@]}" up -d --force-recreate --no-build forge
+verify_live
+adopt_started=0
+trap - ERR
+echo "deploy: adopted $revision; rollback retained as $rollback_tag"

@@ -13,6 +13,21 @@ func TestAttachedAssetsAndKeywordScopeAppearInCoverage(t *testing.T) {
 	}
 	defer d.Close()
 
+	prior, hadPrior, err := d.GetSetting(KeywordScopeMatchFieldsSetting)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if hadPrior {
+			_ = d.SetSetting(KeywordScopeMatchFieldsSetting, prior)
+		} else {
+			_, _ = d.Exec(`DELETE FROM settings WHERE key=$1`, KeywordScopeMatchFieldsSetting)
+		}
+	})
+	if err := d.SetSetting(KeywordScopeMatchFieldsSetting, "hostname,service_name,url"); err != nil {
+		t.Fatal(err)
+	}
+
 	task, err := d.CreateTask("coverage membership", "goal", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -75,17 +90,6 @@ func TestAttachedAssetsAndKeywordScopeAppearInCoverage(t *testing.T) {
 		}
 	}
 
-	prior, hadPrior, err := d.GetSetting(KeywordScopeMatchFieldsSetting)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if hadPrior {
-			_ = d.SetSetting(KeywordScopeMatchFieldsSetting, prior)
-		} else {
-			_, _ = d.Exec(`DELETE FROM settings WHERE key=$1`, KeywordScopeMatchFieldsSetting)
-		}
-	})
 	if err := d.SetSetting(KeywordScopeMatchFieldsSetting, "url"); err != nil {
 		t.Fatal(err)
 	}

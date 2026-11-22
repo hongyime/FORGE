@@ -59,3 +59,21 @@ func TestCLIConnectionTimeoutUsesProviderDefaultsAndOverrides(t *testing.T) {
 		t.Fatalf("config timeout = %v", got)
 	}
 }
+
+func TestCLIVerificationReplyRequiresExactChallengeResponse(t *testing.T) {
+	for _, tc := range []struct {
+		reply string
+		want  bool
+	}{
+		{reply: "OK", want: true},
+		{reply: " ok ", want: true},
+		{reply: "", want: false},
+		{reply: "OK\nextra", want: false},
+		{reply: "authentication succeeded", want: false},
+		{reply: "<html>OK</html>", want: false},
+	} {
+		if got := validCLIVerificationReply(tc.reply); got != tc.want {
+			t.Errorf("validCLIVerificationReply(%q) = %v, want %v", tc.reply, got, tc.want)
+		}
+	}
+}

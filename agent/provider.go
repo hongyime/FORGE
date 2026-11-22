@@ -627,10 +627,16 @@ func testCLIConnection(ctx context.Context, c Config) (time.Duration, string, er
 	if err != nil {
 		return time.Since(start), "", err
 	}
-	if strings.TrimSpace(msg.Text()) == "" {
-		return time.Since(start), "", cli.ErrEmptyResponse
+	if !validCLIVerificationReply(msg.Text()) {
+		return time.Since(start), "", fmt.Errorf("CLI verification returned an unexpected response")
 	}
 	return time.Since(start), "CLI verification succeeded", nil
+}
+
+// validCLIVerificationReply is deliberately strict: readiness must prove that
+// the CLI completed this exact non-mutating challenge, not merely emitted text.
+func validCLIVerificationReply(reply string) bool {
+	return strings.EqualFold(strings.TrimSpace(reply), "OK")
 }
 
 // CLIConnectionTimeout resolves the model-turn verification bound for one CLI
