@@ -38,7 +38,6 @@ const (
 const (
 	feedEnv                = "FORGE_TARGET_FEED"
 	feedMaxPerCycleEnv     = "FORGE_FEED_MAX_PER_CYCLE"
-	feedSafeModeEnv        = "FORGE_SAFE_MODE"
 	feedHeader             = "# one domain or IP per line; lines are removed after intake"
 	defaultFeedMaxPerCycle = 25
 	settingFeedEnabled     = "feed_enabled"
@@ -76,14 +75,6 @@ func feedMaxPerCycle() int {
 		return defaultFeedMaxPerCycle
 	}
 	return n
-}
-
-func feedSafeMode() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(feedSafeModeEnv))) {
-	case "1", "true", "yes", "on":
-		return true
-	}
-	return false
 }
 
 // isPlausibleTarget rejects non-target observables before they can reach intake.
@@ -653,10 +644,6 @@ func (s *Server) enqueueDiscoveredTargets(targets []string, kind string) {
 		return
 	}
 	limit := feedMaxPerCycle()
-	if feedSafeMode() {
-		log.Printf("[feed] safe mode: skipped %d discovered target(s) (kind=%s)", len(targets), kind)
-		return
-	}
 	if s.m == nil || s.m.pg == nil {
 		log.Printf("[feed] enqueue skipped: database unavailable")
 		return
@@ -854,9 +841,6 @@ func (m *Manager) enqueueDiscoveredTarget(taskID int64, kind, target string) {
 	if m == nil || m.pg == nil || !campaignEnabled(m.pg) {
 		return
 	}
-	if feedSafeMode() {
-		return
-	}
 	n, err := enqueueFeedTargets(targetFeedPath(), []string{target}, kind, feedMaxPerCycle(), m.pg.ClaimTargetLease)
 	if err != nil {
 		log.Printf("[feed] enqueue discovered target failed: %v", err)
@@ -985,9 +969,6 @@ func (s *Server) enqueueTrafficHosts(path string) int {
 		return 0
 	}
 	if !s.campaignEnabled() || !s.feedEnabled() {
-		return 0
-	}
-	if feedSafeMode() {
 		return 0
 	}
 	if s == nil || s.m == nil || s.m.pg == nil {
@@ -1119,9 +1100,6 @@ func (s *Server) enqueueFindingEvidence(in db.RecordFindingInput, prepared []db.
 
 func (s *Server) enqueueFindingEvidencePath(in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, path string) int {
 	if !s.campaignEnabled() || !s.feedEnabled() {
-		return 0
-	}
-	if feedSafeMode() {
 		return 0
 	}
 	if s == nil || s.m == nil || s.m.pg == nil {

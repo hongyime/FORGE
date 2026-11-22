@@ -42,12 +42,8 @@ type Env struct {
 	WaybackBaseURL string
 	// CommonCrawlBaseURL is the Common Crawl index base URL.
 	CommonCrawlBaseURL string
-	// SafeMode enables safe-by-default execution.
-	SafeMode bool
 	// ScopeManifest is the path to the authorized scope manifest.
 	ScopeManifest string
-	// RequireScopeManifest requires the scope manifest before any action.
-	RequireScopeManifest bool
 	// ROEID identifies the rules-of-engagement record.
 	ROEID string
 	// EngagementKey identifies the engagement.
@@ -123,9 +119,7 @@ func LoadEnv() Env {
 	e.CRTShBaseURL = envString("FORGE_CRTSH_BASE_URL", "https://crt.sh")
 	e.WaybackBaseURL = envString("FORGE_WAYBACK_BASE_URL", "http://web.archive.org")
 	e.CommonCrawlBaseURL = envString("FORGE_COMMONCRAWL_BASE_URL", "https://index.commoncrawl.org")
-	e.SafeMode = envBool("FORGE_SAFE_MODE", true, &w)
 	e.ScopeManifest = envString("FORGE_SCOPE_MANIFEST", "scope.txt")
-	e.RequireScopeManifest = envBool("FORGE_REQUIRE_SCOPE_MANIFEST", false, &w)
 	e.ROEID = envString("FORGE_ROE_ID", "")
 	e.EngagementKey = envString("FORGE_ENGAGEMENT_KEY", "")
 	e.Operator = envString("FORGE_OPERATOR", "")
@@ -163,9 +157,7 @@ func (e Env) Redacted() map[string]string {
 		"FORGE_CRTSH_BASE_URL":                e.CRTShBaseURL,
 		"FORGE_WAYBACK_BASE_URL":              e.WaybackBaseURL,
 		"FORGE_COMMONCRAWL_BASE_URL":          e.CommonCrawlBaseURL,
-		"FORGE_SAFE_MODE":                     strconv.FormatBool(e.SafeMode),
 		"FORGE_SCOPE_MANIFEST":                e.ScopeManifest,
-		"FORGE_REQUIRE_SCOPE_MANIFEST":        strconv.FormatBool(e.RequireScopeManifest),
 		"FORGE_ROE_ID":                        e.ROEID,
 		"FORGE_ENGAGEMENT_KEY":                e.EngagementKey,
 		"FORGE_OPERATOR":                      e.Operator,

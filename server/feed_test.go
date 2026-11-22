@@ -407,19 +407,6 @@ func TestFeedEnqueueLeaseDedupesAcrossCalls(t *testing.T) {
 	}
 }
 
-func TestFeedSafeModeNoop(t *testing.T) {
-	path := newTestFeed(t, feedHeader+"\n")
-	t.Setenv(feedEnv, path)
-	t.Setenv(feedSafeModeEnv, "1")
-
-	s := &Server{}
-	s.enqueueDiscoveredTargets([]string{"new.example.com"}, "root_domain")
-
-	if got := readFeedLines(t, path); len(got) != 2 || got[1] != "" {
-		t.Fatalf("feed changed in safe mode: %#v", got)
-	}
-}
-
 func TestFeedProcessedLogRows(t *testing.T) {
 	dir := t.TempDir()
 	at := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)

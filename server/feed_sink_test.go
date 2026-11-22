@@ -25,7 +25,6 @@ func feedSinkTestManager(t *testing.T) (*Manager, *db.DB, string) {
 
 	path := filepath.Join(t.TempDir(), "targets.txt")
 	t.Setenv("FORGE_TARGET_FEED", path)
-	t.Setenv("FORGE_SAFE_MODE", "")
 	t.Setenv("FORGE_FEED_MAX_PER_CYCLE", "")
 	t.Setenv(campaignEnabledEnv, "1")
 	return &Manager{pg: d}, d, path
@@ -63,17 +62,6 @@ func TestEnqueueDiscoveredTargetExtendsFeed(t *testing.T) {
 	second := readFeedFile(t, path)
 	if strings.Count(second, target) != 1 {
 		t.Fatalf("lease dedupe failed, target duplicated:\n%s", second)
-	}
-}
-
-func TestEnqueueDiscoveredTargetRespectsSafeMode(t *testing.T) {
-	m, _, path := feedSinkTestManager(t)
-	t.Setenv("FORGE_SAFE_MODE", "1")
-
-	m.enqueueDiscoveredTarget(0, "root_domain", "safe-mode.example.com")
-
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("safe mode must not create the feed file (stat err=%v)", err)
 	}
 }
 

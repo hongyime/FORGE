@@ -85,21 +85,3 @@ func TestTaskApprovalEndpoints(t *testing.T) {
 		t.Fatalf("invalid kind status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }
-
-func TestTaskApprovalSafeModeRefusesGrant(t *testing.T) {
-	m, task, h, tok := approvalHTTPFixture(t)
-	t.Setenv("FORGE_SAFE_MODE", "1")
-
-	rec := approvalRequest(t, h, tok, http.MethodPost, "/api/tasks/"+task.ID+"/approvals",
-		`{"kind":"target_authorization","note":"must not record"}`)
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("safe mode status=%d body=%s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(strings.ToLower(rec.Body.String()), "safe mode") {
-		t.Fatalf("safe mode message missing: %s", rec.Body.String())
-	}
-	taskID, _ := strconv.ParseInt(task.ID, 10, 64)
-	if ok, err := m.pg.HasApproval(taskID, db.ApprovalTargetAuthorization); err != nil || ok {
-		t.Fatalf("safe mode still recorded approval: ok=%v err=%v", ok, err)
-	}
-}

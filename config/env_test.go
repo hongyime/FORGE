@@ -22,9 +22,7 @@ var allEnvVars = []string{
 	"FORGE_CRTSH_BASE_URL",
 	"FORGE_WAYBACK_BASE_URL",
 	"FORGE_COMMONCRAWL_BASE_URL",
-	"FORGE_SAFE_MODE",
 	"FORGE_SCOPE_MANIFEST",
-	"FORGE_REQUIRE_SCOPE_MANIFEST",
 	"FORGE_ROE_ID",
 	"FORGE_ENGAGEMENT_KEY",
 	"FORGE_OPERATOR",
@@ -79,14 +77,8 @@ func TestLoadEnvDefaults(t *testing.T) {
 	if e.CommonCrawlBaseURL != "https://index.commoncrawl.org" {
 		t.Fatalf("commoncrawl default = %q", e.CommonCrawlBaseURL)
 	}
-	if !e.SafeMode {
-		t.Fatal("SafeMode must default to true")
-	}
 	if e.ScopeManifest != "scope.txt" {
 		t.Fatalf("ScopeManifest default = %q", e.ScopeManifest)
-	}
-	if e.RequireScopeManifest {
-		t.Fatal("RequireScopeManifest must default to false")
 	}
 	if e.ROEID != "" || e.EngagementKey != "" || e.Operator != "" {
 		t.Fatalf("engagement defaults wrong: %+v", e)
@@ -141,9 +133,7 @@ func TestLoadEnvParsesSetValues(t *testing.T) {
 		{"crtsh url", map[string]string{"FORGE_CRTSH_BASE_URL": "https://crt.example"}, func(e Env) string { return e.CRTShBaseURL }, "https://crt.example"},
 		{"wayback url", map[string]string{"FORGE_WAYBACK_BASE_URL": "https://wb.example"}, func(e Env) string { return e.WaybackBaseURL }, "https://wb.example"},
 		{"commoncrawl url", map[string]string{"FORGE_COMMONCRAWL_BASE_URL": "https://cc.example"}, func(e Env) string { return e.CommonCrawlBaseURL }, "https://cc.example"},
-		{"safe mode off", map[string]string{"FORGE_SAFE_MODE": "off"}, func(e Env) string { return strconv.FormatBool(e.SafeMode) }, "false"},
 		{"scope manifest", map[string]string{"FORGE_SCOPE_MANIFEST": "./eng/scope.json"}, func(e Env) string { return e.ScopeManifest }, "./eng/scope.json"},
-		{"require scope", map[string]string{"FORGE_REQUIRE_SCOPE_MANIFEST": "1"}, func(e Env) string { return strconv.FormatBool(e.RequireScopeManifest) }, "true"},
 		{"roe id", map[string]string{"FORGE_ROE_ID": "ROE-7"}, func(e Env) string { return e.ROEID }, "ROE-7"},
 		{"engagement key", map[string]string{"FORGE_ENGAGEMENT_KEY": "eng-42"}, func(e Env) string { return e.EngagementKey }, "eng-42"},
 		{"operator", map[string]string{"FORGE_OPERATOR": "alice"}, func(e Env) string { return e.Operator }, "alice"},
@@ -174,23 +164,6 @@ func TestLoadEnvParsesSetValues(t *testing.T) {
 	}
 }
 
-func TestEnvBooleanForms(t *testing.T) {
-	cases := map[string]bool{
-		"true": true, "TRUE": true, "1": true, "yes": true, "Yes": true, "on": true, "ON": true,
-		"false": false, "FALSE": false, "0": false, "no": false, "No": false, "off": false, "OFF": false,
-	}
-	for raw, want := range cases {
-		t.Run(raw, func(t *testing.T) {
-			unsetEnv(t, allEnvVars...)
-			t.Setenv("FORGE_SAFE_MODE", raw)
-			e := LoadEnv()
-			if e.SafeMode != want {
-				t.Fatalf("FORGE_SAFE_MODE=%q parsed %t, want %t", raw, e.SafeMode, want)
-			}
-		})
-	}
-}
-
 func TestEnvBadValuesClampAndWarn(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -199,7 +172,6 @@ func TestEnvBadValuesClampAndWarn(t *testing.T) {
 		want     string
 		warnPart string
 	}{
-		{"bad bool", map[string]string{"FORGE_SAFE_MODE": "maybe"}, func(e Env) string { return strconv.FormatBool(e.SafeMode) }, "true", "FORGE_SAFE_MODE"},
 		{"bad int", map[string]string{"FORGE_WEB_TIMEOUT_SECONDS": "abc"}, func(e Env) string { return strconv.Itoa(e.WebTimeoutSeconds) }, "20", "FORGE_WEB_TIMEOUT_SECONDS"},
 		{"timeout low", map[string]string{"FORGE_WEB_TIMEOUT_SECONDS": "0"}, func(e Env) string { return strconv.Itoa(e.WebTimeoutSeconds) }, "1", "FORGE_WEB_TIMEOUT_SECONDS"},
 		{"timeout high", map[string]string{"FORGE_WEB_TIMEOUT_SECONDS": "99999"}, func(e Env) string { return strconv.Itoa(e.WebTimeoutSeconds) }, "300", "FORGE_WEB_TIMEOUT_SECONDS"},
@@ -240,7 +212,6 @@ func TestEnvRedactedSecretsNeverLeak(t *testing.T) {
 	for k, v := range secrets {
 		t.Setenv(k, v)
 	}
-	t.Setenv("FORGE_SAFE_MODE", "maybe")
 
 	e := LoadEnv()
 	red := e.Redacted()

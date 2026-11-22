@@ -23,10 +23,6 @@ func (s *Server) taskApprovalsGrant(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad task id")
 		return
 	}
-	if feedSafeMode() {
-		writeErr(w, http.StatusConflict, "safe mode: approvals cannot be granted while FORGE_SAFE_MODE is enabled")
-		return
-	}
 	var req taskApprovalReq
 	if err := decode(r, &req); err != nil {
 		writeErr(w, 400, err.Error())
