@@ -34,6 +34,7 @@ var typedPostPacks = []string{
 	"lateral-recipes-ad",
 	"credential-recipes",
 	"exfil-recipes",
+	"chain-recipes",
 }
 
 // typedPostDestructiveGate is the seam tests pin without touching the on-disk

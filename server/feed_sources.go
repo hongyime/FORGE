@@ -12,13 +12,19 @@ import (
 )
 
 const (
-	feedSourceNVDURLEnv  = "FORGE_NVD_URL"
-	feedSourceKEVURLEnv  = "FORGE_KEV_URL"
-	feedSourceEPSSURLEnv = "FORGE_EPSS_URL"
+	feedSourceNVDURLEnv            = "FORGE_NVD_URL"
+	feedSourceKEVURLEnv            = "FORGE_KEV_URL"
+	feedSourceEPSSURLEnv           = "FORGE_EPSS_URL"
+	feedSourceExploitDBURLEnv      = "FORGE_EXPLOITDB_URL"
+	feedSourceRapid7URLEnv         = "FORGE_RAPID7_URL"
+	feedSourceGitHubAdvisoryURLEnv = "FORGE_GITHUB_ADVISORY_URL"
 
-	feedSourceNVDURLDefault  = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-	feedSourceKEVURLDefault  = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-	feedSourceEPSSURLDefault = "https://epss.cyentia.com/epss_scores-current.csv.gz"
+	feedSourceNVDURLDefault            = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+	feedSourceKEVURLDefault            = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+	feedSourceEPSSURLDefault           = "https://epss.cyentia.com/epss_scores-current.csv.gz"
+	feedSourceExploitDBURLDefault      = "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"
+	feedSourceRapid7URLDefault         = "https://vuln-db.rapid7.com/api/v1/vulnerabilities"
+	feedSourceGitHubAdvisoryURLDefault = "https://api.github.com/advisories"
 
 	discoverySourcesMinMinutes = 60
 )
@@ -69,6 +75,18 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 		{"epss", func(ctx context.Context, taskID int64) (int, int, int, error) {
 			n, err := s.ingestFeedsource(ctx, taskID, "epss", feedSourceURL(feedSourceEPSSURLEnv, feedSourceEPSSURLDefault), client)
 			return n, 0, 0, err
+		}},
+		{"exploitdb", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestExploitDB(ctx, taskID)
+			return n, n, 0, err
+		}},
+		{"rapid7", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestRapid7(ctx, taskID)
+			return n, n, 0, err
+		}},
+		{"github_advisory", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestGitHubAdvisories(ctx, taskID)
+			return n, n, 0, err
 		}},
 		{"rss", func(ctx context.Context, taskID int64) (int, int, int, error) {
 			n, err := s.ingestRSS(ctx, taskID)

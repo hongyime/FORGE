@@ -92,6 +92,24 @@ func (s *Server) ingestRSS(ctx context.Context, taskID int64) (int, error) {
 	return total, nil
 }
 
+// ingestExploitDB fetches Exploit-DB entries and records them as threat intel.
+func (s *Server) ingestExploitDB(ctx context.Context, taskID int64) (int, error) {
+	url := feedSourceURL(feedSourceExploitDBURLEnv, feedSourceExploitDBURLDefault)
+	return s.ingestFeedsource(ctx, taskID, "exploitdb", url, s.discoveryFeedClient())
+}
+
+// ingestRapid7 fetches Rapid7 vulnerabilities and records them as threat intel.
+func (s *Server) ingestRapid7(ctx context.Context, taskID int64) (int, error) {
+	url := feedSourceURL(feedSourceRapid7URLEnv, feedSourceRapid7URLDefault)
+	return s.ingestFeedsource(ctx, taskID, "rapid7", url, s.discoveryFeedClient())
+}
+
+// ingestGitHubAdvisories fetches GitHub Security Advisories and records them as threat intel.
+func (s *Server) ingestGitHubAdvisories(ctx context.Context, taskID int64) (int, error) {
+	url := feedSourceURL(feedSourceGitHubAdvisoryURLEnv, feedSourceGitHubAdvisoryURLDefault)
+	return s.ingestFeedsource(ctx, taskID, "github_advisory", url, s.discoveryFeedClient())
+}
+
 // ingestUrlscan reads urlscan results for the configured key and promotes only
 // hosts linked to a known asset. The key is never logged or stored.
 func (s *Server) ingestUrlscan(ctx context.Context, taskID int64) (int, error) {

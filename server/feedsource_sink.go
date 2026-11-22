@@ -28,6 +28,12 @@ func (s *Server) ingestFeedsource(ctx context.Context, taskID int64, source, url
 		fetched, err = client.FetchKEV(ctx, url, sink)
 	case "epss":
 		fetched, err = client.FetchEPSS(ctx, url, sink)
+	case "exploitdb":
+		fetched, err = client.FetchExploitDB(ctx, url, sink)
+	case "rapid7":
+		fetched, err = client.FetchRapid7(ctx, url, sink)
+	case "github_advisory":
+		fetched, err = client.FetchGitHubAdvisory(ctx, url, sink)
 	default:
 		err = fmt.Errorf("feedsource: unknown source %q", source)
 	}
@@ -62,8 +68,24 @@ func (s *Server) ingestThreatIntelRecords(taskID int64, source string, records [
 		if rec.EPSS > 0 {
 			meta["epss"] = fmt.Sprintf("%.4f", rec.EPSS)
 		}
-		s.recordFeedClassEvent(taskID, rec.CVE, feedClassEvent{
-			Kind: "cve", Class: feedClassThreatIntel, Source: source,
+		if rec.ExternalID != "" {
+			meta["external_id"] = rec.ExternalID
+		}
+		if rec.Title != "" {
+			meta["title"] = rec.Title
+		}
+		targetID := rec.CVE
+		if targetID == "" {
+			targetID = rec.ExternalID
+		}
+		if targetID == "" {
+			targetID = rec.Title
+		}
+		if targetID == "" {
+			targetID = source
+		}
+		s.recordFeedClassEvent(taskID, targetID, feedClassEvent{
+			Kind: "threat_intel", Class: feedClassThreatIntel, Source: source,
 			Provenance: "vendor_record", Status: "stored", Reason: "threat_intel_record",
 			Extra: meta,
 		})
