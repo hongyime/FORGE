@@ -50,17 +50,24 @@ func TestSchedulerFindingClaimsExactlyOnce(t *testing.T) {
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
 	t.Cleanup(func() { _ = pg.DeleteTask(tid) })
 
+	var maxNodeID int64
+	_ = pg.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM exploration_nodes`).Scan(&maxNodeID)
+
 	var nodeID int64
 	if err := pg.QueryRow(`INSERT INTO exploration_nodes(exploration_id, kind, payload, state, origin)
 VALUES($1,'finding','{"summary":"claim me","vulnclass":"TEST","severity":"low"}','confirmed','test') RETURNING id`, task.ExpID).Scan(&nodeID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pg.SetSchedState(schedKeyLastFinding, strconv.FormatInt(nodeID-1, 10)); err != nil {
+	if err := pg.SetSchedState(schedKeyLastFinding, strconv.FormatInt(maxNodeID, 10)); err != nil {
 		t.Fatal(err)
 	}
 
 	var fires int32
-	hook := claimHook(&fires)
+	hook := func(_ string, _ string, _ string, taskID int64, _ bool, _ string, _ string) {
+		if taskID == tid {
+			atomic.AddInt32(&fires, 1)
+		}
+	}
 	triggers := []*db.AgentTrigger{{AgentKey: "scheduler-claim-finding", OnFinding: true, FindingMessage: "new finding"}}
 	a := &Scheduler{pg: pg, fireHook: hook}
 	b := &Scheduler{pg: pg, fireHook: hook}
@@ -80,7 +87,7 @@ VALUES($1,'finding','{"summary":"claim me","vulnclass":"TEST","severity":"low"}'
 		t.Fatalf("finding trigger fired %d times across two schedulers, want 1", got)
 	}
 	// A node that read the pre-claim watermark must lose the stale write.
-	if won, err := pg.CompareAndSwapSchedState(schedKeyLastFinding, strconv.FormatInt(nodeID-1, 10), "0"); err != nil || won {
+	if won, err := pg.CompareAndSwapSchedState(schedKeyLastFinding, strconv.FormatInt(maxNodeID, 10), "0"); err != nil || won {
 		t.Fatalf("stale finding watermark write won (won=%v err=%v)", won, err)
 	}
 }
