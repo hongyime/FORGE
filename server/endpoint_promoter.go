@@ -109,7 +109,9 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 	var out struct {
 		Targets []intakeTargetResult `json:"targets"`
 	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		return 0, nil, fmt.Errorf("parse intake response: %w", err)
+	}
 
 	var promoted []string
 	for _, t := range out.Targets {
@@ -119,11 +121,13 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 	}
 
 	if len(promoted) > 0 {
-		_, _ = s.m.pg.ExecContext(ctx, `
+		if _, err := s.m.pg.ExecContext(ctx, `
 			UPDATE assets
 			SET extra = jsonb_set(COALESCE(extra, '{}'::jsonb), '{promoted_to_target}', '"true"')
 			WHERE type = 'endpoint' AND url = ANY($1)
-		`, promoted)
+		`, promoted); err != nil {
+			return 0, nil, fmt.Errorf("mark promoted endpoints: %w", err)
+		}
 	}
 
 	return len(promoted), promoted, nil
@@ -175,6 +179,19 @@ func (s *Server) endpointReplenishmentLoop(ctx context.Context) {
 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+
+	// Run one promotion immediately on startup, then wait for the ticker.
+	if s.campaignEnabled() {
+		if promoted, _, err := s.PromoteDiscoveredEndpoints(ctx, EndpointPromotionOptions{
+			Limit:        batch,
+			PriorityOnly: true,
+		}); err != nil {
+			log.Printf("[promoter] initial replenishment error: %v", err)
+		} else if promoted > 0 {
+			log.Printf("[promoter] auto-replenished %d priority endpoints into active campaign", promoted)
+		}
+	}
+
 	for {
 		select {
 		case <-ctx.Done():

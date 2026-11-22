@@ -1,1 +1,0 @@
-# one domain or IP per line; lines are removed after intake

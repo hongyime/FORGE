@@ -321,26 +321,6 @@ func ensurePendingScope(store *db.DB, taskID int64) error {
 	})
 }
 
-// typedNoLLMTerminalReason is the recorded reason when the ladder finishes but
-// no planner can run. The queued handoff may still escalate on a later resume.
-const typedNoLLMTerminalReason = "llm unavailable; deterministic report is final"
-
-// typedPlannerAvailable reports whether the ladder handoff can actually start
-// the planner. Availability is decided before engine.Run so an unconfigured or
-// budget-blocked task cannot sit in "running" forever.
-func (s *Server) typedPlannerAvailable(t *Task) bool {
-	if s == nil || s.engine == nil || t == nil {
-		return false
-	}
-	if s.plannerAvailableFn != nil {
-		return s.plannerAvailableFn(t)
-	}
-	if s.engine.llmBudgetExhausted(t.ID) {
-		return false
-	}
-	return s.engine.ReadyFor(t)
-}
-
 // markTypedLadderTerminal records the terminal decision and moves the task to
 // done through the manager's existing guarded status path. The first terminal
 // writer wins, so a concurrent timeout/completion is not overwritten.
@@ -430,35 +410,6 @@ func typedLadderComplete(store *db.DB, taskID int64) bool {
 // typedLadderRecipeID is the provenance id of the ladder-completion handoff; a
 // needs_llm recon or enumerate step hands off under its own recipe id instead.
 const typedLadderRecipeID = "typed-ladder"
-
-// handOffTypedLadder queues the planner handoff for a finished deterministic
-// ladder and reports whether the planner/worker loops should start. The intent
-// is deterministic, so it is queued even when the LLM budget blocks escalation;
-// only the planner start is skipped, leaving the handoff for a later resume.
-func (s *Server) handOffTypedLadder(t *Task, kind string) bool {
-	if t == nil || s.engine == nil {
-		return false
-	}
-	assets, err := s.engine.taskAssets(typedReconTaskID(t))
-	if err != nil {
-		log.Printf("[phase] task %s: read assets for ladder handoff: %v", t.ID, err)
-	}
-	reason := fmt.Sprintf("deterministic %s ladder complete; decide the next move", kind)
-	id, created, err := s.enqueueTypedHandoff(t, typedLadderRecipeID, "ladder", reason, ladderPhaseNoise, typedReconAnchors(assets))
-	if err != nil {
-		log.Printf("[phase] task %s: ladder handoff intent: %v", t.ID, err)
-		return false
-	}
-	if created {
-		s.recordTypedHandoffDecision(t, typedLadderRecipeID, "ladder", reason, id)
-	}
-	if s.engine.llmBudgetExhausted(t.ID) {
-		s.engine.recordBudgetDecision(t, s.engine.llmBudgetLimit(), s.engine.TotalLLMCalls(t.ID))
-		log.Printf("[phase] task %s: ladder complete; LLM budget exhausted, planner handoff queued for a later resume", t.ID)
-		return false
-	}
-	return true
-}
 
 // enqueueTypedHandoff admits the single planner handoff intent for a typed
 // ladder. Recon, enumerate and the ladder tail share it, so a mid-ladder
