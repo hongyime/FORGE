@@ -32,6 +32,8 @@ services:
         WITH_METASPLOIT: "1"
     image: forge:local
     user: "${UID:-1000}:${GID:-1000}"
+    group_add:
+      - "${NORDVPN_GID:-989}"
     mem_limit: 6g
     memswap_limit: 6g
     depends_on:
@@ -67,6 +69,7 @@ services:
       # 서버 쪽 기본 출력 언어(ko·en·zh·es). 비우면 한국어입니다. 에이전트 출력·오류 메시지는 설정 화면의
       # "표시 언어"가 우선하고, 서버 콘솔 로그는 이 값만 따릅니다.
       FORGE_LANG: ${FORGE_LANG:-}
+      FORGE_SKIP_VPN_CHECK: ${FORGE_SKIP_VPN_CHECK:-0}
     # The container listener must use :8787 for Docker forwarding. Grant its
     # plaintext override only when this same Compose publication is loopback-only.
     entrypoint:
@@ -119,6 +122,9 @@ services:
       - ${HOME:-/home/bryan}/.local/bin/kiro-cli:/home/bryan/.local/bin/kiro-cli:ro
       - ${HOME:-/home/bryan}/.local/bin/kiro-cli-chat:/home/bryan/.local/bin/kiro-cli-chat:ro
       - ${HOME:-/home/bryan}/.local/share/kiro-cli/data.sqlite3:/run/forge-cli/kiro/.local/share/kiro-cli/data.sqlite3:ro
+      # Host NordVPN binary and daemon socket to allow container to verify live VPN egress gate
+      - /usr/bin/nordvpn:/usr/bin/nordvpn:ro
+      - /run/nordvpn:/run/nordvpn:ro
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:
