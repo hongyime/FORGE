@@ -94,30 +94,5 @@ jobs:
           rm -rf server/webui/dist
           cp -r web/out server/webui/dist
           CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -trimpath -o dist/amd64/forge ./cmd/forge
-      - name: Reclaim Docker build space
-        run: |
-          docker system prune --all --force
-          docker builder prune --all --force
-          docker system df
       - name: Build release image
-        run: |
-          set -euo pipefail
-          docker build --build-arg WITH_METASPLOIT=0 -t forge:ci . > image-build.log 2>&1 &
-          build_pid=$!
-          for _ in $(seq 1 360); do
-            if docker image inspect forge:ci >/dev/null 2>&1; then
-              sleep 5
-              if kill -0 "$build_pid" 2>/dev/null; then kill "$build_pid"; fi
-              wait "$build_pid" || true
-              docker image inspect forge:ci >/dev/null
-              exit 0
-            fi
-            if ! kill -0 "$build_pid" 2>/dev/null; then
-              wait "$build_pid"
-            fi
-            sleep 5
-          done
-          kill "$build_pid" 2>/dev/null || true
-          wait "$build_pid" || true
-          cat image-build.log
-          exit 1
+        run: docker build --target ci-verify --build-arg WITH_METASPLOIT=0 -t forge:ci .
