@@ -36,4 +36,4 @@ FORGE_TEST_PG_DSN="$FORGE_PG_DSN"
 export FORGE_TEST_PG_DSN
 export FORGE_SKIP_VPN_CHECK=1
 
-exec go test -p 1 ./db/ ./agent/ ./server/ ./evidence/ ./traffic/ "$@"
+exec go test -p 1 ./db/ ./agent/ ./server/ ./evidence/ ./traffic/ ./cmd/forge-work/ "$@"

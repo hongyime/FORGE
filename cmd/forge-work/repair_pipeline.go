@@ -119,11 +119,30 @@ WHERE id=ANY($1) AND status='leased'`, strandedCampaign); err != nil {
 		}
 	}
 	for _, id := range duplicates {
-		if err := store.DeleteTask(id); err != nil {
+		if _, err := deleteDisposableEndpointTask(store, id); err != nil {
 			fmt.Fprintf(errw, "forge-work: delete duplicate task %d: %v\n", id, err)
 			return 1
 		}
 	}
 	fmt.Fprintln(out, "repair-pipeline applied")
 	return 0
+}
+
+// deleteDisposableEndpointTask rechecks every safety predicate while holding
+// the task-row lock, so a worker that claims it after the audit leaves it live.
+func deleteDisposableEndpointTask(store *db.DB, id int64) (bool, error) {
+	res, err := store.Exec(`WITH deleted AS (
+ DELETE FROM tasks t
+ WHERE t.id=$1 AND t.admission_source='endpoint' AND t.queued=true AND t.status='created'
+   AND t.first_run_at IS NULL AND t.owner IS NULL AND t.deleted_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM task_phases p WHERE p.task_id=t.id)
+   AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
+   AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
+ RETURNING t.exploration_id
+) DELETE FROM explorations e USING deleted d WHERE e.id=d.exploration_id`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
