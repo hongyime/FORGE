@@ -2,6 +2,7 @@ package recipes
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -59,21 +60,23 @@ func TestAzureRecipesDestructiveDataGateOnRuns(t *testing.T) {
 	if len(storage.Steps) != 3 {
 		t.Fatalf("storage steps = %d, want 3", len(storage.Steps))
 	}
-	runCommand(t, storage.Steps[2].Params["command"].(string), map[string]string{
+	invocations := runCommand(t, storage.Steps[2].Params["command"].(string), map[string]string{
 		"{allow_destructive_data_ops}": "true",
 		"{azure_storage_account}":      "acct",
 		"{azure_container}":            "data",
-	}, "blob_public_access=", "az storage container")
+	}, "blob_public_access=")
+	assertProviderInvocation(t, invocations, "storage container set-permission")
 
 	vault := mustRecipe(t, set, "azure-keyvault-data-plane")
 	if len(vault.Steps) != 3 {
 		t.Fatalf("keyvault steps = %d, want 3", len(vault.Steps))
 	}
-	runCommand(t, vault.Steps[2].Params["command"].(string), map[string]string{
+	invocations = runCommand(t, vault.Steps[2].Params["command"].(string), map[string]string{
 		"{allow_destructive_data_ops}": "true",
 		"{azure_keyvault}":             "kv-1",
 		"{azure_principal_id}":         "principal-1",
-	}, "keyvault_access_policy=", "az keyvault set-policy")
+	}, "keyvault_access_policy=")
+	assertProviderInvocation(t, invocations, "keyvault set-policy")
 }
 
 // TestAzureRecipesDestructiveDataGateOffBlocks proves the public-blob and
@@ -84,21 +87,23 @@ func TestAzureRecipesDestructiveDataGateOffBlocks(t *testing.T) {
 	if len(storage.Steps) != 3 {
 		t.Fatalf("storage steps = %d, want 3", len(storage.Steps))
 	}
-	runCommand(t, storage.Steps[2].Params["command"].(string), map[string]string{
+	invocations := runCommand(t, storage.Steps[2].Params["command"].(string), map[string]string{
 		"{allow_destructive_data_ops}": "false",
 		"{azure_storage_account}":      "acct",
 		"{azure_container}":            "data",
-	}, "data_ops=gated", "az storage container")
+	}, "data_ops=gated")
+	assertProviderNotInvoked(t, invocations, "storage container")
 
 	vault := mustRecipe(t, set, "azure-keyvault-data-plane")
 	if len(vault.Steps) != 3 {
 		t.Fatalf("keyvault steps = %d, want 3", len(vault.Steps))
 	}
-	runCommand(t, vault.Steps[2].Params["command"].(string), map[string]string{
+	invocations = runCommand(t, vault.Steps[2].Params["command"].(string), map[string]string{
 		"{allow_destructive_data_ops}": "false",
 		"{azure_keyvault}":             "kv-1",
 		"{azure_principal_id}":         "principal-1",
-	}, "data_ops=gated", "az keyvault set-policy")
+	}, "data_ops=gated")
+	assertProviderNotInvoked(t, invocations, "keyvault set-policy")
 }
 
 // TestAzureRecipesCapabilityMetadata locks the scheduling metadata the pack
@@ -164,29 +169,57 @@ func runGatedSteps(t *testing.T, r Recipe, vars map[string]string, wantGated, fo
 		if !ok || command == "" {
 			t.Fatalf("%s step %d has no command", r.ID, i+1)
 		}
-		runCommand(t, command, vars, wantGated, forbidden)
+		invocations := runCommand(t, command, vars, wantGated)
+		assertProviderNotInvoked(t, invocations, forbidden)
 	}
 }
 
-func runCommand(t *testing.T, command string, vars map[string]string, wantGated, forbidden string) {
+func runCommand(t *testing.T, command string, vars map[string]string, wantOutput string) string {
 	t.Helper()
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash not available")
 	}
+	fakeDir := t.TempDir()
+	invocations := filepath.Join(t.TempDir(), "az-invocations")
+	fakeAz := filepath.Join(fakeDir, "az")
+	if err := os.WriteFile(fakeAz, []byte("#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> \"$FORGE_TEST_AZ_LOG\"\n"), 0o700); err != nil {
+		t.Fatalf("write fake az: %v", err)
+	}
 	replacer := strings.NewReplacer(flattenVars(vars)...)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command)).CombinedOutput()
+	cmd := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command))
+	cmd.Env = append(os.Environ(), "PATH="+fakeDir+":"+os.Getenv("PATH"), "FORGE_TEST_AZ_LOG="+invocations)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("gated step failed: %v\n%s", err, out)
 	}
 	text := string(out)
-	if !strings.Contains(text, wantGated) {
-		t.Fatalf("output %q does not report %q", text, wantGated)
+	if !strings.Contains(text, wantOutput) {
+		t.Fatalf("output %q does not report %q", text, wantOutput)
 	}
-	if strings.Contains(text, forbidden) {
-		t.Fatalf("gate-off output executed the provider branch: %q", text)
+	raw, err := os.ReadFile(invocations)
+	if os.IsNotExist(err) {
+		return ""
+	}
+	if err != nil {
+		t.Fatalf("read fake az invocations: %v", err)
+	}
+	return string(raw)
+}
+
+func assertProviderInvocation(t *testing.T, invocations, want string) {
+	t.Helper()
+	if !strings.Contains(invocations, want) {
+		t.Fatalf("provider invocation %q does not contain %q", invocations, want)
+	}
+}
+
+func assertProviderNotInvoked(t *testing.T, invocations, forbidden string) {
+	t.Helper()
+	if strings.Contains(invocations, forbidden) {
+		t.Fatalf("gate-off branch executed provider command %q", invocations)
 	}
 }
 

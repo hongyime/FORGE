@@ -5,7 +5,9 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location -LiteralPath $root
-$tmp = Join-Path $root 'sbom\.check.cdx.json'
+$stage = Join-Path ([System.IO.Path]::GetTempPath()) ("forge-sbom-" + [guid]::NewGuid())
+$tmp = [System.IO.Path]::GetTempFileName()
+New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 # Same comparison as the .sh heredoc: drop the serial and the metadata
 # timestamp, then require the remaining document to be identical.
@@ -26,14 +28,13 @@ print("SBOM is current")
 '@
 
 try {
-    # cygpath -w equivalent: docker needs the absolute Windows path.
-    $src = (Get-Location).Path
-    & docker run --rm -v "${src}:/src" `
+    git archive --format=tar HEAD | tar -xf - -C $stage
+    & docker run --rm -v "${stage}:/src:ro" `
         anchore/syft@sha256:4cc92b64ca74ffca4c94d4c8fcc01f217731375300be14d0b6eeb2e82eaa110a `
         dir:/src -o cyclonedx-json `
         --exclude './references/**' --exclude './extract/**' `
         --exclude './web/node_modules/**' --exclude './.git/**' `
-        --exclude './dist/**' --exclude './data/**' > $tmp
+        --exclude './dist/**' --exclude './data/**' --exclude './sbom/**' > $tmp
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $py = 'python3'
@@ -42,4 +43,5 @@ try {
     exit $LASTEXITCODE
 } finally {
     Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }
