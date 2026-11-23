@@ -94,6 +94,44 @@ func TestIntakeRejectsStaticAssetBeforeTaskCreation(t *testing.T) {
 	}
 }
 
+func TestIntakeReturnsExistingLiveTaskForDuplicateGoal(t *testing.T) {
+	allowFeedTestTargets(t)
+	s, m := newCreationTestServer(t)
+	const target = "duplicate-intake.example.com"
+	request := func() (int, intakeTargetResult) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["`+target+`"],"start":false}`))
+		s.intake(rec, req)
+		var out struct {
+			Targets []intakeTargetResult `json:"targets"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Targets) != 1 {
+			t.Fatalf("intake targets = %#v", out.Targets)
+		}
+		return rec.Code, out.Targets[0]
+	}
+	status, first := request()
+	if status != http.StatusOK || first.Status != "created" || first.TaskID == "" {
+		t.Fatalf("first intake = status %d result %#v", status, first)
+	}
+	taskID := mustTaskID(t, first.TaskID)
+	t.Cleanup(func() { cleanupIntakeTask(t, m, taskID) })
+	status, second := request()
+	if status != http.StatusOK || second.Status != "existing" || second.TaskID != first.TaskID {
+		t.Fatalf("second intake = status %d result %#v, want existing task %s", status, second, first.TaskID)
+	}
+	var count int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal=$1 AND deleted_at IS NULL`, target).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("live duplicate count=%d, want 1", count)
+	}
+}
+
 func TestIntakeKeepsExplicitTaskName(t *testing.T) {
 	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)

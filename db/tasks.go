@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -441,6 +442,29 @@ func (d *DB) GetTask(id int64) (*Task, error) {
 		return nil, err
 	}
 	if err := d.hydrateTaskContext(t); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// FindLiveTaskByGoal returns the existing runnable task for an intake goal.
+// Intake uses it as an idempotency gate before allocating a second exploration.
+func (d *DB) FindLiveTaskByGoal(goal string) (*Task, error) {
+	goal = strings.TrimSpace(goal)
+	if goal == "" {
+		return nil, nil
+	}
+	t, err := scanTask(d.QueryRow(`SELECT `+taskCols+` FROM tasks
+WHERE lower(goal)=lower($1) AND deleted_at IS NULL
+  AND status IN ('created','running') AND paused=false
+ORDER BY id ASC LIMIT 1`, goal))
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := d.hydrateTasksContext([]*Task{t}); err != nil {
 		return nil, err
 	}
 	return t, nil

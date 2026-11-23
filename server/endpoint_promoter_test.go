@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"forge/db"
 )
 
 func TestPromoteDiscoveredEndpoints(t *testing.T) {
@@ -123,6 +125,29 @@ func TestPromoteEndpointsCanonicalizesAndMarksOriginalAsset(t *testing.T) {
 	}
 	if n, _, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: 1}); err != nil || n != 0 {
 		t.Fatalf("repeat promotion=%d, %v; want 0", n, err)
+	}
+}
+
+func TestPromoteEndpointsMarksLegacyBareGoalExisting(t *testing.T) {
+	s, m, _, _ := newTestServerWithDisposableDB(t)
+	const raw = "https://legacy-endpoint.example.com/"
+	if _, err := m.pg.Exec(`INSERT INTO assets (type, url, domain, root_domain, company_source)
+		VALUES ('endpoint', $1, 'legacy-endpoint.example.com', 'example.com', 'explicit')`, raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.pg.CreateTaskWithOptions("legacy endpoint", "legacy-endpoint.example.com", db.TaskCreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	n, _, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: 1})
+	if err != nil || n != 0 {
+		t.Fatalf("legacy promotion=%d, %v; want existing only", n, err)
+	}
+	var status string
+	if err := m.pg.QueryRow(`SELECT extra->>'endpoint_promotion_status' FROM assets WHERE url=$1`, raw).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "existing" {
+		t.Fatalf("asset status=%q, want existing", status)
 	}
 }
 

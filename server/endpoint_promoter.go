@@ -66,6 +66,21 @@ func staticEndpointReason(raw string) string {
 	return ""
 }
 
+func endpointGoalKeys(goal string) []string {
+	if canonical, err := canonicalEndpointURL(goal); err == nil {
+		keys := []string{"url:" + canonical}
+		u, _ := url.Parse(canonical)
+		if u.Path == "" && u.RawQuery == "" {
+			keys = append(keys, "root:"+u.Hostname())
+		}
+		return keys
+	}
+	if target, kind, err := normalizeIntakeTarget(goal); err == nil && kind == "root_domain" {
+		return []string{"root:" + target}
+	}
+	return nil
+}
+
 func (s *Server) endpointTaskGoals(ctx context.Context) (map[string]bool, error) {
 	rows, err := s.m.pg.QueryContext(ctx, `SELECT goal FROM tasks WHERE deleted_at IS NULL AND status NOT IN ('done','failed','timeout')`)
 	if err != nil {
@@ -78,8 +93,8 @@ func (s *Server) endpointTaskGoals(ctx context.Context) (map[string]bool, error)
 		if err := rows.Scan(&goal); err != nil {
 			return nil, err
 		}
-		if canonical, err := canonicalEndpointURL(goal); err == nil {
-			goals[canonical] = true
+		for _, key := range endpointGoalKeys(goal) {
+			goals[key] = true
 		}
 	}
 	return goals, rows.Err()
@@ -165,7 +180,11 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 	}
 	var targets []string
 	for canonical, ids := range byURL {
-		if goals[canonical] {
+		alreadyLive := false
+		for _, key := range endpointGoalKeys(canonical) {
+			alreadyLive = alreadyLive || goals[key]
+		}
+		if alreadyLive {
 			if err := s.markEndpointAssets(ctx, ids, "existing", "live_task"); err != nil {
 				return 0, nil, fmt.Errorf("mark existing endpoints: %w", err)
 			}
@@ -187,13 +206,21 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 	if rec.Code != http.StatusOK && rec.Code != http.StatusBadRequest {
 		return 0, nil, fmt.Errorf("intake returned status %d: %s", rec.Code, rec.Body.String())
 	}
-	goals, err = s.endpointTaskGoals(ctx)
-	if err != nil {
-		return 0, nil, fmt.Errorf("refresh endpoint task goals: %w", err)
+	var intakeResult struct {
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &intakeResult); err != nil {
+		return 0, nil, fmt.Errorf("decode intake response: %w", err)
+	}
+	accepted := make(map[string]bool, len(intakeResult.Targets))
+	for _, result := range intakeResult.Targets {
+		if result.TaskID != "" && (result.Status == "created" || result.Status == "existing") {
+			accepted[result.Target] = true
+		}
 	}
 	var promoted []string
 	for canonical, ids := range byURL {
-		if !goals[canonical] {
+		if !accepted[canonical] {
 			continue
 		}
 		if err := s.markEndpointAssets(ctx, ids, "promoted", "task_created_or_confirmed"); err != nil {

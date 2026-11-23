@@ -213,7 +213,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 	runID := fmt.Sprintf("intake-%d", time.Now().UnixNano())
 	startedAt := time.Now().UTC()
 	results := make([]intakeTargetResult, len(req.Targets))
-	created, failed := 0, 0
+	created, existing, failed := 0, 0, 0
 	source := admissionSource(r.Context())
 	candidates := make([]normalizedIntakeTarget, 0, len(req.Targets))
 	for i, raw := range req.Targets {
@@ -283,6 +283,17 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			name = value + " — " + rules.ClassifyGoal(proseGoal)
 		}
 		desc := fmt.Sprintf("Intake target %s (%s): %s", value, kind, proseGoal)
+		live, err := s.m.pg.FindLiveTaskByGoal(taskGoal)
+		if err != nil {
+			failed++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
+			continue
+		}
+		if live != nil {
+			existing++
+			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: strconv.FormatInt(live.ID, 10), Status: "existing"}
+			continue
+		}
 		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs, AdmissionSource: source}
 		t, err := s.m.CreateTaskWithOptions(desc, taskGoal, opts)
 		if err != nil {
@@ -329,7 +340,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: t.ID, Status: "created"}
 	}
 	status := http.StatusOK
-	if created == 0 {
+	if created == 0 && existing == 0 {
 		status = http.StatusBadRequest
 	}
 	manifest := map[string]any{
@@ -354,7 +365,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			manifestErr = "run directory unavailable"
 		}
 	}
-	out := map[string]any{"run_id": runID, "created": created, "failed": failed, "targets": results}
+	out := map[string]any{"run_id": runID, "created": created, "existing": existing, "failed": failed, "targets": results}
 	if manifestErr != "" {
 		out["warning"] = manifestErr
 	}
