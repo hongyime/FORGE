@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -53,6 +54,18 @@ type normalizedIntakeTarget struct {
 // feedTargetsResolvedKey marks the process-local feed handoff after its batch
 // resolver completed. It cannot be supplied by an HTTP client.
 type feedTargetsResolvedKey struct{}
+
+// admissionSourceKey is process-local: HTTP clients cannot choose a scheduling
+// lane by adding a JSON field to an intake request.
+type admissionSourceKey struct{}
+
+func admissionSource(ctx context.Context) string {
+	source, _ := ctx.Value(admissionSourceKey{}).(string)
+	if source == db.TaskAdmissionFeed || source == db.TaskAdmissionEndpoint {
+		return source
+	}
+	return db.TaskAdmissionManual
+}
 
 func isBlockedCodeIdentifier(domain string) bool {
 	domain = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(domain), "."))
@@ -201,6 +214,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 	startedAt := time.Now().UTC()
 	results := make([]intakeTargetResult, len(req.Targets))
 	created, failed := 0, 0
+	source := admissionSource(r.Context())
 	candidates := make([]normalizedIntakeTarget, 0, len(req.Targets))
 	for i, raw := range req.Targets {
 		if ok, reason := isPlausibleTarget(raw, "domain"); !ok {
@@ -209,6 +223,10 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		value, kind, err := normalizeIntakeTarget(raw)
+		if source == db.TaskAdmissionEndpoint && err == nil {
+			value, err = canonicalEndpointURL(raw)
+			kind = "url"
+		}
 		if err != nil {
 			failed++
 			results[i] = intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: err.Error()}
@@ -265,7 +283,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			name = value + " — " + rules.ClassifyGoal(proseGoal)
 		}
 		desc := fmt.Sprintf("Intake target %s (%s): %s", value, kind, proseGoal)
-		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs}
+		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs, AdmissionSource: source}
 		t, err := s.m.CreateTaskWithOptions(desc, taskGoal, opts)
 		if err != nil {
 			failed++

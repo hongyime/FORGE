@@ -30,7 +30,8 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 		}
 	}
 
-	// 1. PriorityOnly=true should promote the .pdf and .json endpoints, but not .png
+	// Priority promotion keeps actionable API routes while recording static assets
+	// as skipped instead of creating no-op tasks for them.
 	n, promoted, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{
 		Limit:        10,
 		PriorityOnly: true,
@@ -38,8 +39,8 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PromoteDiscoveredEndpoints failed: %v", err)
 	}
-	if n != 2 {
-		t.Fatalf("promoted count = %d, want 2 (endpoints: %v)", n, promoted)
+	if n != 1 {
+		t.Fatalf("promoted count = %d, want 1 (endpoints: %v)", n, promoted)
 	}
 
 	// Verify tasks were created
@@ -65,7 +66,8 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 		t.Fatalf("second call promoted count = %d, want 0", n2)
 	}
 
-	// 3. Test HTTP handler POST /api/campaign/promote-endpoints
+	// 3. Test HTTP handler POST /api/campaign/promote-endpoints. The remaining
+	// image is static too, so it is recorded and no task is created.
 	rec := httptest.NewRecorder()
 	reqBody := []byte(`{"limit": 5, "priority_only": false}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/campaign/promote-endpoints", bytes.NewReader(reqBody))
@@ -78,9 +80,49 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 		t.Fatalf("unmarshal response: %v", err)
 	}
-	// The remaining .png endpoint should now be promoted when PriorityOnly=false
-	if !res.OK || res.Promoted != 1 {
-		t.Fatalf("handler result = %+v, want promoted=1", res)
+	if !res.OK || res.Promoted != 0 {
+		t.Fatalf("handler result = %+v, want promoted=0", res)
+	}
+	var skipped string
+	if err := m.pg.QueryRow(`SELECT extra->>'endpoint_promotion_reason' FROM assets WHERE url=$1`, endpoints[0]).Scan(&skipped); err != nil {
+		t.Fatal(err)
+	}
+	if skipped != "static_asset" {
+		t.Fatalf("pdf promotion reason=%q, want static_asset", skipped)
+	}
+}
+
+func TestPromoteEndpointsCanonicalizesAndMarksOriginalAsset(t *testing.T) {
+	s, m, _, _ := newTestServerWithDisposableDB(t)
+	const raw = "HTTPS://PROMOTION-CANONICAL.example.com/"
+	const canonical = "https://promotion-canonical.example.com"
+	var assetID int64
+	if err := m.pg.QueryRow(`INSERT INTO assets (type, url, domain, root_domain, company_source)
+		VALUES ('endpoint', $1, 'promotion-canonical.example.com', 'example.com', 'explicit') RETURNING id`, raw).Scan(&assetID); err != nil {
+		t.Fatal(err)
+	}
+	n, promoted, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 || len(promoted) != 1 || promoted[0] != canonical {
+		t.Fatalf("promotion=%d %#v, want canonical %q", n, promoted, canonical)
+	}
+	var source, status string
+	if err := m.pg.QueryRow(`SELECT admission_source FROM tasks WHERE goal=$1`, canonical).Scan(&source); err != nil {
+		t.Fatal(err)
+	}
+	if source != "endpoint" {
+		t.Fatalf("admission_source=%q, want endpoint", source)
+	}
+	if err := m.pg.QueryRow(`SELECT extra->>'endpoint_promotion_status' FROM assets WHERE id=$1`, assetID).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "promoted" {
+		t.Fatalf("asset status=%q, want promoted", status)
+	}
+	if n, _, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: 1}); err != nil || n != 0 {
+		t.Fatalf("repeat promotion=%d, %v; want 0", n, err)
 	}
 }
 

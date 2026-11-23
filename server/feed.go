@@ -469,7 +469,8 @@ func (s *Server) processFeedOnce(path string) int {
 	body, _ := json.Marshal(req)
 	rec := httptest.NewRecorder()
 	request := httptest.NewRequest("POST", "/api/intake", bytes.NewReader(body))
-	s.intake(rec, request.WithContext(context.WithValue(request.Context(), feedTargetsResolvedKey{}, true)))
+	ctx := context.WithValue(request.Context(), feedTargetsResolvedKey{}, true)
+	s.intake(rec, request.WithContext(context.WithValue(ctx, admissionSourceKey{}, db.TaskAdmissionFeed)))
 	if rec.Code != 200 && rec.Code != 400 {
 		log.Printf("[feed] intake failed: status=%d", rec.Code)
 		for _, target := range selected {
