@@ -159,7 +159,7 @@ func TestCheckTargetsFileIgnoresCommentsAndBlanks(t *testing.T) {
 		t.Fatalf("n = %d, err = %v; want 1, nil", n, err)
 	}
 }
-func TestPreflightRefusesPrimaryHostWithoutProbingVPN(t *testing.T) {
+func TestPreflightRefusesUnapprovedHostWithoutProbingVPN(t *testing.T) {
 	dir := setupRepo(t)
 	t.Chdir(dir)
 	t.Setenv("FORGE_LIVE_QA_RUNNER", "")
@@ -174,13 +174,13 @@ func TestPreflightRefusesPrimaryHostWithoutProbingVPN(t *testing.T) {
 		t.Fatalf("exit = %d, want 1\n%s", code, out.String())
 	}
 	if probed {
-		t.Fatal("primary host probed nordvpn")
+		t.Fatal("unapproved host probed nordvpn")
 	}
 	stdout := out.String()
 	if !strings.Contains(stdout, "[FAIL] Runner") || !strings.Contains(stdout, "[SKIP] VPN") {
 		t.Fatalf("stdout = %s", stdout)
 	}
 	if strings.Contains(stdout, "nordvpn connect") {
-		t.Fatalf("primary host was told to connect NordVPN:\n%s", stdout)
+		t.Fatalf("unapproved host was told to connect NordVPN:\n%s", stdout)
 	}
 }
