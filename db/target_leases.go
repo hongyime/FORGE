@@ -26,6 +26,10 @@ const MaxTargetLeaseRetries = 5
 // BaseTargetLeaseBackoff is the initial retry backoff duration (36 hours).
 const BaseTargetLeaseBackoff = 36 * time.Hour
 
+// StaleUnownedTargetLeaseAge is long enough to avoid interfering with a normal
+// intake handoff while recovering claims that never received a task.
+const StaleUnownedTargetLeaseAge = 24 * time.Hour
+
 // CalculateTargetBackoff computes compounded exponential backoff based on attempts:
 // Attempt 1: 36h, Attempt 2: 72h, Attempt 3: 144h, Attempt 4: 288h, Attempt 5: 576h.
 func CalculateTargetBackoff(attempts int) time.Duration {
@@ -105,6 +109,22 @@ WHERE target = $2 AND kind = $3 AND state = 'claimed'`, task, target, kind)
 		return fmt.Errorf("attach target lease task: %w", err)
 	}
 	return nil
+}
+
+// RequeueStaleUnownedTargetLeases returns claims that never acquired a task to
+// the immediately claimable pending state. These are intake handoff failures,
+// not scan attempts, so they do not consume retry budget.
+func (d *DB) RequeueStaleUnownedTargetLeases(age time.Duration) (int64, error) {
+	if age <= 0 {
+		age = StaleUnownedTargetLeaseAge
+	}
+	res, err := d.Exec(`UPDATE target_leases
+SET state='pending', last_error='stale unowned claim requeued', updated_at=now()
+WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-$1::interval`, age.String())
+	if err != nil {
+		return 0, fmt.Errorf("requeue stale unowned target leases: %w", err)
+	}
+	return res.RowsAffected()
 }
 
 // RequeueTargetLeaseWithCompoundedBackoff sets a lease to 'requeued' with compounded backoff

@@ -57,6 +57,11 @@ func (m *Manager) campaignLeaseReaperLoop(ctx context.Context) {
 		return
 	}
 	reap := func() {
+		if n, err := m.pg.RequeueStaleUnownedTargetLeases(db.StaleUnownedTargetLeaseAge); err != nil {
+			log.Printf("[campaign] requeue stale target leases: %v", err)
+		} else if n > 0 {
+			log.Printf("[campaign] requeued %d stale target lease(s)", n)
+		}
 		if n, err := m.reapExpiredCampaignWork(ctx, campaignLeaseMaxAttempts); err != nil {
 			log.Printf("[campaign] reap abandoned reservations: %v", err)
 		} else if n > 0 {

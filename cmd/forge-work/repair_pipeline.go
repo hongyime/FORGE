@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"time"
 
 	"forge/db"
 )
@@ -31,8 +30,8 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 	}
 	defer store.Close()
 
-	var stale, backfill, duplicates []int64
-	rows, err := store.Query(`SELECT id FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '30 minutes' ORDER BY id`)
+	var stale, backfill, duplicates, strandedCampaign []int64
+	rows, err := store.Query(`SELECT id FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '24 hours' ORDER BY id`)
 	if err != nil {
 		fmt.Fprintf(errw, "forge-work: stale lease query: %v\n", err)
 		return 1
@@ -44,8 +43,10 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 		}
 	}
 	rows.Close()
-	rows, err = store.Query(`SELECT DISTINCT t.id FROM tasks t JOIN campaign_work_items c ON c.task_id=t.id
-WHERE t.admission_source='manual' AND c.kind='campaign' ORDER BY t.id`)
+	rows, err = store.Query(`SELECT DISTINCT t.id FROM tasks t WHERE t.admission_source='manual' AND EXISTS (
+ SELECT 1 FROM campaign_work_items c WHERE c.kind='campaign' AND (
+   c.task_id=t.id OR (c.task_id IS NULL AND lower(c.target)=lower(t.goal))
+ )) ORDER BY t.id`)
 	if err != nil {
 		fmt.Fprintf(errw, "forge-work: source backfill query: %v\n", err)
 		return 1
@@ -54,6 +55,22 @@ WHERE t.admission_source='manual' AND c.kind='campaign' ORDER BY t.id`)
 		var id int64
 		if rows.Scan(&id) == nil {
 			backfill = append(backfill, id)
+		}
+	}
+	rows.Close()
+	rows, err = store.Query(`SELECT c.id FROM campaign_work_items c WHERE c.kind='campaign' AND c.status='leased' AND (
+ c.leased_until < now() OR EXISTS (
+   SELECT 1 FROM tasks t WHERE t.deleted_at IS NULL AND t.status='created' AND t.queued=true
+   AND t.first_run_at IS NULL AND (t.id=c.task_id OR (c.task_id IS NULL AND lower(t.goal)=lower(c.target)))
+ )) ORDER BY c.id`)
+	if err != nil {
+		fmt.Fprintf(errw, "forge-work: stranded campaign query: %v\n", err)
+		return 1
+	}
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			strandedCampaign = append(strandedCampaign, id)
 		}
 	}
 	rows.Close()
@@ -76,19 +93,26 @@ WHERE t.admission_source='manual' AND c.kind='campaign' ORDER BY t.id`)
 		}
 	}
 	rows.Close()
-	fmt.Fprintf(out, "repair-pipeline dry-run=%t\nstale unowned claimed leases: %v\nfeed source backfill: %v\ndisposable endpoint duplicates: %v\n", !*apply, stale, backfill, duplicates)
+	fmt.Fprintf(out, "repair-pipeline dry-run=%t\nstale unowned claimed leases: %v\nstranded campaign reservations: %v\nfeed source backfill: %v\ndisposable endpoint duplicates: %v\n", !*apply, stale, strandedCampaign, backfill, duplicates)
 	if !*apply {
 		return 0
 	}
 	if len(stale) > 0 {
-		if _, err := store.Exec(`UPDATE target_leases SET state='failed', last_error='repair-pipeline: stale unowned claim', updated_at=$2 WHERE id=ANY($1)`, stale, time.Now().UTC()); err != nil {
-			fmt.Fprintf(errw, "forge-work: fail stale leases: %v\n", err)
+		if _, err := store.Exec(`UPDATE target_leases SET state='pending', last_error='repair-pipeline: stale unowned claim requeued', updated_at=now() WHERE id=ANY($1) AND state='claimed' AND task_id IS NULL`, stale); err != nil {
+			fmt.Fprintf(errw, "forge-work: requeue stale leases: %v\n", err)
 			return 1
 		}
 	}
 	if len(backfill) > 0 {
 		if _, err := store.Exec(`UPDATE tasks SET admission_source='feed' WHERE id=ANY($1) AND admission_source='manual'`, backfill); err != nil {
 			fmt.Fprintf(errw, "forge-work: backfill sources: %v\n", err)
+			return 1
+		}
+	}
+	if len(strandedCampaign) > 0 {
+		if _, err := store.Exec(`UPDATE campaign_work_items SET status='pending', lease_owner='', leased_until=NULL
+WHERE id=ANY($1) AND status='leased'`, strandedCampaign); err != nil {
+			fmt.Fprintf(errw, "forge-work: release stranded campaign reservations: %v\n", err)
 			return 1
 		}
 	}

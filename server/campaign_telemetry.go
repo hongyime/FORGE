@@ -103,7 +103,7 @@ func (m *Manager) campaignTelemetryScoreboard() (campaignTelemetryScoreboard, er
 AND status='done' AND completed_at >= now() - interval '1 hour'`).Scan(&board.CompletedPerHour); err != nil {
 		return board, err
 	}
-	if err := m.pg.QueryRow(`SELECT count(*) FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '30 minutes'`).Scan(&board.StaleUnownedLeases); err != nil {
+	if err := m.pg.QueryRow(`SELECT count(*) FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '24 hours'`).Scan(&board.StaleUnownedLeases); err != nil {
 		return board, err
 	}
 

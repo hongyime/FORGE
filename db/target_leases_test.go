@@ -90,6 +90,24 @@ func TestTargetLeaseRequeueMissingLeaseIsNoOp(t *testing.T) {
 	}
 }
 
+func TestRequeueStaleUnownedTargetLeasesMakesClaimAvailable(t *testing.T) {
+	d, prefix := targetLeaseFixture(t)
+	target := prefix + "stale-unowned.example.com"
+	if won, err := d.ClaimTargetLease(target, "root_domain"); err != nil || !won {
+		t.Fatalf("claim won=%v err=%v", won, err)
+	}
+	if _, err := d.Exec(`UPDATE target_leases SET updated_at=now()-interval '25 hours' WHERE target=$1 AND kind='root_domain'`, target); err != nil {
+		t.Fatal(err)
+	}
+	n, err := d.RequeueStaleUnownedTargetLeases(StaleUnownedTargetLeaseAge)
+	if err != nil || n != 1 {
+		t.Fatalf("requeue=%d, %v", n, err)
+	}
+	if won, err := d.ClaimTargetLease(target, "root_domain"); err != nil || !won {
+		t.Fatalf("reclaimed stale pending lease won=%v err=%v", won, err)
+	}
+}
+
 func TestTargetLeaseReleaseRecordsResult(t *testing.T) {
 	d, prefix := targetLeaseFixture(t)
 	target := prefix + "release.example.com"
