@@ -28,6 +28,8 @@ func run(args []string, out, errw io.Writer) int {
 		return cmdWave(args[1:], out, errw)
 	case "preflight":
 		return cmdPreflight(args[1:], out, errw)
+	case "repair-pipeline":
+		return cmdRepairPipeline(args[1:], out, errw)
 	case "help", "-h", "--help":
 		usage(out)
 		return 0
@@ -50,6 +52,7 @@ Usage:
   forge-work wave land --worktree DIR [--verify "cmd"] [--no-verify]
   forge-work wave abort --worktree DIR
   forge-work preflight [--allow-no-vpn] [--allow-empty-targets] [--plan PATH]
+  forge-work repair-pipeline [--apply]
 
 Commands:
   resume     Print the active plan, counts, next unchecked task, stale
@@ -58,5 +61,6 @@ Commands:
   journal    Append to or replay .omo/ulw-execute/ledger.jsonl
   wave       Start, land or abort an isolated worktree per wave
   preflight  Check VPN, targets, binaries and Postgres before live QA
+  repair-pipeline  Audit pipeline state; --apply performs only conservative repairs
 `)
 }

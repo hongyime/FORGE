@@ -46,11 +46,11 @@
     "max_concurrency": 2
   },
 
-  "_comment_campaign": "Campaign loop tuning. Env variables (FORGE_*) win over these JSON values. Defaults: 4 global fanout slots, 2 active targets, 10-30s start delay, 2 starts then 180s pause, rate-limit threshold 3 / window 600s / cooldown 900s, re-discovery 360min, cloud discovery 1440min.",
+  "_comment_campaign": "Campaign loop tuning. Env variables (FORGE_*) win over these JSON values. Defaults: 15 global fanout slots (five three-worker feed tasks after the memory gate), 100 pending targets, 10-30s start delay, 2 starts then 180s pause, rate-limit threshold 3 / window 600s / cooldown 900s, re-discovery 360min, cloud discovery 1440min.",
   "campaign_enabled": true,
   "rediscovery_interval_minutes": 360,
-  "autopilot_global_fanout_slots": 4,
-  "autopilot_max_active_targets": 2,
+  "autopilot_global_fanout_slots": 15,
+  "autopilot_max_active_targets": 100,
   "campaign_memory_reserve_mb": 4096,
   "campaign_p95_worker_memory_mb": 0,
   "autopilot_start_delay_seconds_min": 10,

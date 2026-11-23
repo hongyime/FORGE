@@ -51,14 +51,16 @@ func (m *Manager) recordCampaignStartTelemetry(taskID int64, rec campaignStartRe
 
 // campaignTelemetryScoreboard is the read model returned by the endpoint.
 type campaignTelemetryScoreboard struct {
-	GeneratedAt      time.Time          `json:"generated_at"`
-	ActiveTargets    int                `json:"active_targets"`
-	LeasedSlots      int                `json:"leased_slots"`
-	RequestedCap     int                `json:"requested_cap"`
-	EffectiveCap     int                `json:"effective_cap"`
-	CompletedPerHour int                `json:"completed_per_hour"`
-	QueueTimeMS      campaignQueueTimes `json:"queue_time_ms"`
-	Breakers         []campaignBreaker  `json:"breakers"`
+	GeneratedAt         time.Time          `json:"generated_at"`
+	ActiveTargets       int                `json:"active_targets"`
+	LeasedSlots         int                `json:"leased_slots"`
+	PendingReservations int                `json:"pending_reservations"`
+	StaleUnownedLeases  int                `json:"stale_unowned_leases"`
+	RequestedCap        int                `json:"requested_cap"`
+	EffectiveCap        int                `json:"effective_cap"`
+	CompletedPerHour    int                `json:"completed_per_hour"`
+	QueueTimeMS         campaignQueueTimes `json:"queue_time_ms"`
+	Breakers            []campaignBreaker  `json:"breakers"`
 	// DiscoveryConversion is the 7-day feed-to-engagement conversion (additive).
 	DiscoveryConversion DiscoveryMetrics `json:"discovery_conversion"`
 	// CurrentPersona is the identity FORGE last presented (L4-1). Nil until a
@@ -82,6 +84,7 @@ func (m *Manager) campaignTelemetryScoreboard() (campaignTelemetryScoreboard, er
 		GeneratedAt:   time.Now().UTC(),
 		ActiveTargets: active, LeasedSlots: slots,
 		RequestedCap: limit, EffectiveCap: budget,
+		PendingReservations: m.campaignPendingReservations(),
 	}
 	if m == nil || m.pg == nil {
 		return board, fmt.Errorf("database unavailable")
@@ -98,6 +101,9 @@ func (m *Manager) campaignTelemetryScoreboard() (campaignTelemetryScoreboard, er
 	board.CurrentPersona = persona
 	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE deleted_at IS NULL
 AND status='done' AND completed_at >= now() - interval '1 hour'`).Scan(&board.CompletedPerHour); err != nil {
+		return board, err
+	}
+	if err := m.pg.QueryRow(`SELECT count(*) FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '30 minutes'`).Scan(&board.StaleUnownedLeases); err != nil {
 		return board, err
 	}
 

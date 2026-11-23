@@ -90,7 +90,7 @@ func TestTelemetryEndpointNoSecrets(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &out); err != nil {
 		t.Fatalf("decode telemetry: %v", err)
 	}
-	for _, field := range []string{"active_targets", "leased_slots", "requested_cap", "effective_cap", "completed_per_hour", "queue_time_ms"} {
+	for _, field := range []string{"active_targets", "leased_slots", "pending_reservations", "stale_unowned_leases", "requested_cap", "effective_cap", "completed_per_hour", "queue_time_ms"} {
 		if _, ok := out[field]; !ok {
 			t.Fatalf("telemetry response missing %q: %s", field, body)
 		}
