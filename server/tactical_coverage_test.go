@@ -280,6 +280,35 @@ func TestCampaignDequeuesNextTargetAndExhaustsBudget(t *testing.T) {
 	}
 }
 
+func TestCampaignRejectsDuplicateIterationCandidateAndContinues(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+	if err := s.bootstrapLadderIteration(s.m.PG(), task, taskID, "domain"); err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []string{"example.com", "next.example.com"} {
+		if _, err := s.m.PG().EnqueueLadderCandidate(db.LadderCandidate{
+			TaskID: taskID, DedupeKey: ladderDedupeKey("domain", host), Target: host, Kind: "domain", Source: "recon",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	continued, err := s.advanceLadderCampaign(context.Background(), task, taskID)
+	if err != nil || !continued {
+		t.Fatalf("advance continued=%v err=%v", continued, err)
+	}
+	candidates, err := s.m.PG().ListLadderCandidates(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if candidates[0].Status != "rejected" || candidates[0].Reason != "duplicate_iteration" {
+		t.Fatalf("duplicate candidate=%+v, want rejected duplicate_iteration", candidates[0])
+	}
+	if active, err := s.m.PG().ActiveLadderIteration(taskID); err != nil || active == nil || active.Target != "next.example.com" {
+		t.Fatalf("active iteration=%+v err=%v", active, err)
+	}
+}
+
 func TestCampaignResumesIterationAcrossManagerRestart(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "198.51.100.42")
 	defer cleanup()

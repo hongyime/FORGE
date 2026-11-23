@@ -191,24 +191,36 @@ func (s *Server) advanceLadderCampaign(ctx context.Context, t *Task, taskID int6
 	if active.Iteration >= active.Budget {
 		return false, nil
 	}
-	next, err := store.NextLadderCandidate(taskID)
-	if err != nil {
+	var created *db.LadderIteration
+	for {
+		next, err := store.NextLadderCandidate(taskID)
+		if err != nil {
+			return false, err
+		}
+		if next == nil {
+			return false, nil
+		}
+		if err := store.ClaimLadderCandidate(next.ID); err != nil {
+			return false, err
+		}
+		created, err = store.InsertLadderIteration(db.LadderIteration{
+			TaskID: taskID, Iteration: active.Iteration + 1, Budget: active.Budget,
+			DedupeKey: next.DedupeKey, Target: next.Target, Kind: next.Kind, Outcome: "active",
+		})
+		if err == nil {
+			break
+		}
+		// A harvested key can already belong to a completed iteration. Reject
+		// only that candidate and keep looking; a completed ladder is not a task failure.
+		if strings.Contains(err.Error(), "uq_task_ladder_iterations_key") {
+			if setErr := store.SetLadderCandidateStatus(next.ID, "rejected", "duplicate_iteration"); setErr != nil {
+				return false, setErr
+			}
+			continue
+		}
 		return false, err
-	}
-	if next == nil {
-		return false, nil
 	}
 	if err := store.SetLadderOutcome(active.ID, "reported"); err != nil {
-		return false, err
-	}
-	if err := store.ClaimLadderCandidate(next.ID); err != nil {
-		return false, err
-	}
-	created, err := store.InsertLadderIteration(db.LadderIteration{
-		TaskID: taskID, Iteration: active.Iteration + 1, Budget: active.Budget,
-		DedupeKey: next.DedupeKey, Target: next.Target, Kind: next.Kind, Outcome: "active",
-	})
-	if err != nil {
 		return false, err
 	}
 	if err := store.ClearTaskPhases(taskID); err != nil {
