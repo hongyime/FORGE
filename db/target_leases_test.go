@@ -79,6 +79,17 @@ func TestTargetLeaseClaimReclaimsStaleClaim(t *testing.T) {
 	}
 }
 
+func TestTargetLeaseRequeueMissingLeaseIsNoOp(t *testing.T) {
+	d, prefix := targetLeaseFixture(t)
+	requeued, err := d.RequeueTargetLeaseWithCompoundedBackoff(prefix+"missing.example.com", "root_domain", 1)
+	if err != nil {
+		t.Fatalf("missing lease returned error: %v", err)
+	}
+	if requeued {
+		t.Fatal("missing lease must not be reported as requeued")
+	}
+}
+
 func TestTargetLeaseReleaseRecordsResult(t *testing.T) {
 	d, prefix := targetLeaseFixture(t)
 	target := prefix + "release.example.com"

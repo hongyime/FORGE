@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -120,6 +121,11 @@ func (d *DB) RequeueTargetLeaseWithCompoundedBackoff(target, kind string, taskID
 
 	var attempts int
 	err := d.QueryRow(`SELECT attempts FROM target_leases WHERE target = $1 AND kind = $2`, target, kind).Scan(&attempts)
+	if err == sql.ErrNoRows {
+		// Direct and endpoint intake do not always originate from the feed lease
+		// table, so a terminal task may legitimately have nothing to requeue.
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("query target lease attempts: %w", err)
 	}
