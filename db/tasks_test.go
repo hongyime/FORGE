@@ -82,6 +82,38 @@ func TestTaskLifecycleAndDeleteCascade(t *testing.T) {
 	}
 }
 
+func TestTaskAdmissionSourceRoundTripsAndDefaultsManual(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	t.Cleanup(func() { d.Close() })
+
+	manual, err := d.CreateTask("manual source", "manual.example", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := d.CreateTaskWithOptions("endpoint source", "https://endpoint.example/app", TaskCreateOptions{AdmissionSource: TaskAdmissionEndpoint})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		id     int64
+		source string
+	}{{manual.ID, TaskAdmissionManual}, {endpoint.ID, TaskAdmissionEndpoint}} {
+		got, err := d.GetTask(want.id)
+		if err != nil || got == nil {
+			t.Fatalf("get task %d: %v", want.id, err)
+		}
+		if got.AdmissionSource != want.source {
+			t.Fatalf("task %d admission_source=%q, want %q", want.id, got.AdmissionSource, want.source)
+		}
+	}
+	if _, err := d.CreateTaskWithOptions("bad source", "bad.example", TaskCreateOptions{AdmissionSource: "unknown"}); err == nil {
+		t.Fatal("invalid admission source was accepted")
+	}
+}
+
 func TestTaskDeleteCascadeAssets(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
