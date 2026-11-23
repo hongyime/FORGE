@@ -161,8 +161,8 @@ RUN chmod +x /app/forge /app/start.sh
 COPY skills/ /app/skills/
 # Curated, self-authored nuclei exposure pack (see skills/nuclei-templates/README.md).
 COPY skills/nuclei-templates/ /app/skills/nuclei-templates/
-# Prebuilt BM25 index over the distilled reference corpus for deterministic CVE matching.
-COPY extract/index/bm25.json /app/extract/index/bm25.json
+# The optional local BM25 corpus is intentionally excluded from release contexts.
+# corpus_search degrades safely unless an operator mounts a separately approved index.
 # Official nuclei template collection, cloned at a pinned tag at build time.
 # Templates stay out of git; the image is the only place they are materialised.
 ARG NUCLEI_TEMPLATES_TAG=v10.5.1
