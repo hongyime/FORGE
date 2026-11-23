@@ -283,16 +283,21 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			name = value + " — " + rules.ClassifyGoal(proseGoal)
 		}
 		desc := fmt.Sprintf("Intake target %s (%s): %s", value, kind, proseGoal)
-		live, err := s.m.pg.FindLiveTaskByGoal(taskGoal)
-		if err != nil {
-			failed++
-			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
-			continue
-		}
-		if live != nil {
-			existing++
-			results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: strconv.FormatInt(live.ID, 10), Status: "existing"}
-			continue
+		// A prose goal (for example "recon") is shared by unrelated targets, so
+		// it is not a safe idempotency key. Typed intake goals are the canonical
+		// target and can safely reuse an existing live task.
+		if taskGoal == value {
+			live, err := s.m.pg.FindLiveTaskByGoal(taskGoal)
+			if err != nil {
+				failed++
+				results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, Status: "error", Error: err.Error()}
+				continue
+			}
+			if live != nil {
+				existing++
+				results[candidate.result] = intakeTargetResult{Target: value, Kind: kind, AssetID: assetID, TaskID: strconv.FormatInt(live.ID, 10), Status: "existing"}
+				continue
+			}
 		}
 		opts := db.TaskCreateOptions{Name: name, LLMProfileIDs: req.LLMProfileIDs, AdmissionSource: source}
 		t, err := s.m.CreateTaskWithOptions(desc, taskGoal, opts)
