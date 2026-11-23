@@ -11,7 +11,7 @@ docker run --rm -v "$src:/src" \
   dir:/src -o cyclonedx-json \
   --exclude './references/**' --exclude './extract/**' \
   --exclude './web/node_modules/**' --exclude './.git/**' \
-  --exclude './dist/**' --exclude './data/**' > sbom/.check.cdx.json
+  --exclude './dist/**' --exclude './data/**' --exclude './sbom/**' > sbom/.check.cdx.json
 
 PY=python3
 if ! command -v python3 >/dev/null 2>&1; then PY=python; fi

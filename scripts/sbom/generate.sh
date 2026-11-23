@@ -10,4 +10,4 @@ docker run --rm -v "$src:/src" \
   dir:/src -o cyclonedx-json \
   --exclude './references/**' --exclude './extract/**' \
   --exclude './web/node_modules/**' --exclude './.git/**' \
-  --exclude './dist/**' --exclude './data/**' > sbom/forge.cdx.json
+  --exclude './dist/**' --exclude './data/**' --exclude './sbom/**' > sbom/forge.cdx.json
