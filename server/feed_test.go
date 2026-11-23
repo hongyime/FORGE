@@ -86,6 +86,7 @@ func TestIsPlausibleTarget(t *testing.T) {
 		{name: "username", target: "alice", typ: "username", reason: "unsupported_ioc_type"},
 		{name: "URL host", target: "https://www.bbc.co.uk/news?x=1", typ: "url", want: true},
 		{name: "static font URL", target: "https://cdn.example.com/assets/font.woff2", typ: "url", reason: "static_asset"},
+		{name: "static asset path with suffix", target: "https://cdn.example.com/assets/font.woff2/probe", typ: "url", reason: "static_asset"},
 		{name: "dynamic PHP URL", target: "https://app.example.com/index.php", typ: "url", want: true},
 		{name: "single-char label", target: "x.com", typ: "domain", want: true},
 		{name: "domain", target: "yahoo.com", typ: "domain", want: true},

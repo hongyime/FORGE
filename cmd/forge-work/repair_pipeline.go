@@ -8,6 +8,8 @@ import (
 	"forge/db"
 )
 
+const failedStaticTaskGoalPattern = `\.(woff2?|ttf|otf|eot|css|png|jpe?g|svg|ico|gif)([/?]|$)`
+
 // cmdRepairPipeline is deliberately conservative. It prints exact IDs before
 // mutation and only changes rows whose provenance and lack of execution are
 // provable from durable state.
@@ -30,7 +32,7 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 	}
 	defer store.Close()
 
-	var stale, backfill, duplicates, strandedCampaign []int64
+	var stale, backfill, duplicates, strandedCampaign, failedStatic []int64
 	rows, err := store.Query(`SELECT id FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '24 hours' ORDER BY id`)
 	if err != nil {
 		fmt.Fprintf(errw, "forge-work: stale lease query: %v\n", err)
@@ -95,7 +97,23 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 		}
 	}
 	rows.Close()
-	fmt.Fprintf(out, "repair-pipeline dry-run=%t\nstale unowned claimed leases: %v\nstranded campaign reservations: %v\nfeed source backfill: %v\ndisposable endpoint duplicates: %v\n", !*apply, stale, strandedCampaign, backfill, duplicates)
+	rows, err = store.Query(`SELECT t.id FROM tasks t WHERE t.status='failed' AND t.deleted_at IS NULL
+AND t.goal ~* $1
+AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
+AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
+ORDER BY t.id`, failedStaticTaskGoalPattern)
+	if err != nil {
+		fmt.Fprintf(errw, "forge-work: failed static task query: %v\n", err)
+		return 1
+	}
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			failedStatic = append(failedStatic, id)
+		}
+	}
+	rows.Close()
+	fmt.Fprintf(out, "repair-pipeline dry-run=%t\nstale unowned claimed leases: %v\nstranded campaign reservations: %v\nfeed source backfill: %v\ndisposable endpoint duplicates: %v\nfailed static-asset tasks: %v\n", !*apply, stale, strandedCampaign, backfill, duplicates, failedStatic)
 	if !*apply {
 		return 0
 	}
@@ -124,6 +142,12 @@ WHERE id=ANY($1) AND status='leased'`, strandedCampaign); err != nil {
 			return 1
 		}
 	}
+	for _, id := range failedStatic {
+		if _, err := deleteFailedStaticTask(store, id); err != nil {
+			fmt.Fprintf(errw, "forge-work: delete failed static task %d: %v\n", id, err)
+			return 1
+		}
+	}
 	fmt.Fprintln(out, "repair-pipeline applied")
 	return 0
 }
@@ -140,6 +164,23 @@ func deleteDisposableEndpointTask(store *db.DB, id int64) (bool, error) {
    AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
  RETURNING t.exploration_id
 ) DELETE FROM explorations e USING deleted d WHERE e.id=d.exploration_id`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// deleteFailedStaticTask only removes failed static targets with no findings or
+// evidence. Global assets are retained for audit and dedupe continuity.
+func deleteFailedStaticTask(store *db.DB, id int64) (bool, error) {
+	res, err := store.Exec(`WITH deleted AS (
+ DELETE FROM tasks t
+ WHERE t.id=$1 AND t.status='failed' AND t.deleted_at IS NULL AND t.goal ~* $2
+   AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
+   AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
+ RETURNING t.exploration_id
+) DELETE FROM explorations e USING deleted d WHERE e.id=d.exploration_id`, id, failedStaticTaskGoalPattern)
 	if err != nil {
 		return false, err
 	}

@@ -49,3 +49,43 @@ func TestDeleteDisposableEndpointTaskRechecksClaim(t *testing.T) {
 		t.Fatalf("disposable task remains: task=%v err=%v", task, err)
 	}
 }
+
+func TestDeleteFailedStaticTaskRechecksTerminalState(t *testing.T) {
+	dsn := os.Getenv("FORGE_TEST_PG_DSN")
+	if dsn == "" {
+		t.Skip("FORGE_TEST_PG_DSN is not configured")
+	}
+	store, err := db.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	failed, err := store.CreateTask("failed static", "https://static-repair.example.com/font.woff2/probe", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Exec(`UPDATE tasks SET status='failed' WHERE id=$1`, failed.ID); err != nil {
+		t.Fatal(err)
+	}
+	deleted, err := deleteFailedStaticTask(store, failed.ID)
+	if err != nil || !deleted {
+		t.Fatalf("failed static task deleted=%t err=%v, want true, nil", deleted, err)
+	}
+	if task, err := store.GetTask(failed.ID); err != nil || task != nil {
+		t.Fatalf("failed static task remains: task=%v err=%v", task, err)
+	}
+
+	live, err := store.CreateTask("live static", "https://static-repair.example.com/font.woff2/probe", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.DeleteTask(live.ID)
+	deleted, err = deleteFailedStaticTask(store, live.ID)
+	if err != nil || deleted {
+		t.Fatalf("live static task deleted=%t err=%v, want false, nil", deleted, err)
+	}
+	if task, err := store.GetTask(live.ID); err != nil || task == nil {
+		t.Fatalf("live static task was removed: task=%v err=%v", task, err)
+	}
+}
