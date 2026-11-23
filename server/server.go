@@ -544,6 +544,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if os.Getenv("FORGE_NO_ENDPOINT_REPLENISH") != "1" && s.m != nil && s.m.pg != nil {
 			go s.endpointReplenishmentLoop(s.ctx)
 		}
+		if s.m != nil && s.m.pg != nil {
+			go s.m.campaignLeaseReaperLoop(s.ctx)
+		}
 	}
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()

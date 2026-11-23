@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
+	"forge/db"
 	"forge/server/evidence"
 )
 
@@ -319,6 +321,36 @@ func TestCampaignLeaseReaperAndNoSchedulerBlobWrite(t *testing.T) {
 	}
 	if blob, err := m.pg.GetSchedState(campaignSchedStateKey); err != nil || blob != "" {
 		t.Fatalf("scheduler blob written: %q, %v", blob, err)
+	}
+}
+
+func TestCampaignLeaseReaperReleasesQueuedTaskReservation(t *testing.T) {
+	m, prefix := campaignWorkFixture(t)
+	target := prefix + "-queued.test"
+	itemID := insertCampaignWork(t, m, target, "queued", 2, 0, "leased", 0)
+	task, err := m.pg.CreateTaskWithOptions("queued campaign", target, db.TaskCreateOptions{AdmissionSource: db.TaskAdmissionFeed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.EnqueueTask(strconv.FormatInt(task.ID, 10), "bootstrap"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.pg.Exec(`UPDATE tasks SET queued_at=now()-interval '31 minutes' WHERE id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.pg.Exec(`UPDATE campaign_work_items SET task_id=$1, leased_until=now()+interval '24 hours' WHERE id=$2`, task.ID, itemID); err != nil {
+		t.Fatal(err)
+	}
+	n, err := m.reapExpiredCampaignWork(context.Background(), 3)
+	if err != nil || n != 1 {
+		t.Fatalf("reaper=%d, %v", n, err)
+	}
+	var status string
+	if err := m.pg.QueryRow(`SELECT status FROM campaign_work_items WHERE id=$1`, itemID).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "pending" {
+		t.Fatalf("queued reservation status=%q, want pending", status)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"runtime"
@@ -37,6 +38,8 @@ const (
 	campaignFanoutDefault       = 4
 	campaignMaxActiveDef        = 2
 	campaignMemReserveDefaultMB = 4096
+	campaignLeaseReapInterval   = time.Minute
+	campaignLeaseMaxAttempts    = 3
 )
 
 var campaignCPUCount = runtime.NumCPU
@@ -47,6 +50,30 @@ func campaignCfg() config.CampaignConfig {
 		return config.DefaultCampaignConfig()
 	}
 	return cfg
+}
+
+func (m *Manager) campaignLeaseReaperLoop(ctx context.Context) {
+	if m == nil || m.pg == nil {
+		return
+	}
+	reap := func() {
+		if n, err := m.reapExpiredCampaignWork(ctx, campaignLeaseMaxAttempts); err != nil {
+			log.Printf("[campaign] reap abandoned reservations: %v", err)
+		} else if n > 0 {
+			log.Printf("[campaign] requeued %d abandoned reservation(s)", n)
+		}
+	}
+	reap()
+	ticker := time.NewTicker(campaignLeaseReapInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			reap()
+		}
+	}
 }
 
 func campaignMaxActiveTargets() int { return campaignCfg().MaxActiveTargets }
@@ -362,7 +389,16 @@ func (m *Manager) reapExpiredCampaignWork(ctx context.Context, maxAttempts int) 
 	rows, err := m.pg.QueryContext(ctx, `UPDATE campaign_work_items
 SET attempts=attempts+1, status=CASE WHEN attempts+1 >= $1 THEN 'failed' ELSE 'pending' END,
  lease_owner='', leased_until=NULL
-WHERE status='leased' AND leased_until < now() RETURNING id`, maxAttempts)
+WHERE status='leased' AND (
+  leased_until < now()
+  OR EXISTS (
+    SELECT 1 FROM tasks task
+    WHERE task.id=campaign_work_items.task_id
+      AND task.deleted_at IS NULL
+      AND task.status='created' AND task.queued=true AND task.first_run_at IS NULL
+      AND task.queued_at < now()-interval '30 minutes'
+  )
+) RETURNING id`, maxAttempts)
 	if err != nil {
 		return 0, err
 	}
