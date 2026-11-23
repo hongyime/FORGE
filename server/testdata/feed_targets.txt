@@ -1,0 +1,6 @@
+# Offline fixture: production feed/targets.txt is intentionally operator-owned.
+example.com
+www.webscan.cc
+1.1.1.1
+https://example.com/api
+bbbb.xsxxx.com

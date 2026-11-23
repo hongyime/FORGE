@@ -115,7 +115,7 @@ func TestCurrentFeedPlausibilityRegression(t *testing.T) {
 }
 
 func TestTargetsFeedPlausibilityDryRun(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "feed", "targets.txt"))
+	raw, err := os.ReadFile(filepath.Join("testdata", "feed_targets.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
