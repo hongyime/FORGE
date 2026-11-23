@@ -41,6 +41,14 @@ RUN go install -trimpath -ldflags="-s -w" \
     && go install -trimpath -ldflags="-s -w" \
       github.com/jpillora/chisel@v1.13.0
 
+# Lightweight CI target: validates every repository-provided release artifact
+# without provisioning the production scanner toolchain on a constrained runner.
+FROM scratch AS ci-verify
+ARG TARGETARCH
+COPY dist/${TARGETARCH}/forge /app/forge
+COPY start.sh /app/start.sh
+COPY skills/ /app/skills/
+
 FROM kalilinux/kali-rolling@sha256:4be87f78671419c13dcf4f207ead1cfc0de178ea281b3f69c0f49b69ba4e79b1
 ARG TARGETARCH
 ARG WITH_METASPLOIT=0
@@ -198,11 +206,3 @@ VOLUME ["/app/data"]
 EXPOSE 8787 8788
 ENTRYPOINT ["/app/start.sh"]
 CMD ["-addr", ":8787", "-proxy", ":8788"]
-
-# Lightweight CI target: validates every repository-provided release artifact
-# without provisioning the production scanner toolchain on a constrained runner.
-FROM scratch AS ci-verify
-ARG TARGETARCH
-COPY dist/${TARGETARCH}/forge /app/forge
-COPY start.sh /app/start.sh
-COPY skills/ /app/skills/
