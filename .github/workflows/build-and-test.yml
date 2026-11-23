@@ -94,5 +94,10 @@ jobs:
           rm -rf server/webui/dist
           cp -r web/out server/webui/dist
           CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -trimpath -o dist/amd64/forge ./cmd/forge
+      - name: Reclaim Docker build space
+        run: |
+          docker system prune --all --force
+          docker builder prune --all --force
+          docker system df
       - name: Build release image
         run: docker build --build-arg WITH_METASPLOIT=0 -t forge:ci .
