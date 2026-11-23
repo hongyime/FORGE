@@ -342,7 +342,7 @@ const (
 	defaultWorkers = 3
 	// defaultConcurrencyLimit is the simultaneous-running-task cap when the feature
 	// is enabled but no explicit limit was saved.
-	defaultConcurrencyLimit = 5
+	defaultConcurrencyLimit = 6
 )
 
 // ConcurrencyLimit returns whether the simultaneous-running-task cap is enabled and

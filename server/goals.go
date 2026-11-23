@@ -23,6 +23,63 @@ const (
 	errGoalResumeNotPaused = "Only a paused task can be resumed"
 )
 
+const (
+	priorityAdmissionSlots = 5
+	endpointAdmissionSlots = 1
+)
+
+func taskAdmissionLane(task *Task) string {
+	if task != nil && task.AdmissionSource == db.TaskAdmissionEndpoint {
+		return db.TaskAdmissionEndpoint
+	}
+	return "priority"
+}
+
+// taskAdmissionOrder keeps FIFO order inside each source lane. At the planned
+// six-task cap it reserves five slots for manual/feed work and one endpoint
+// slot, while letting either lane borrow unused capacity.
+func taskAdmissionOrder(queued []*Task, limit, runningPriority, runningEndpoint int) []*Task {
+	if limit <= 0 {
+		return nil
+	}
+	priority, endpoint := make([]*Task, 0, len(queued)), make([]*Task, 0, len(queued))
+	for _, task := range queued {
+		if taskAdmissionLane(task) == db.TaskAdmissionEndpoint {
+			endpoint = append(endpoint, task)
+		} else {
+			priority = append(priority, task)
+		}
+	}
+	priorityCap, endpointCap := priorityAdmissionSlots, endpointAdmissionSlots
+	if limit != defaultConcurrencyLimit {
+		endpointCap = 1
+		priorityCap = limit - endpointCap
+		if priorityCap < 0 {
+			priorityCap = 0
+		}
+	}
+	available := limit - runningPriority - runningEndpoint
+	ordered := make([]*Task, 0, max(available, 0))
+	for available > 0 && (len(priority) > 0 || len(endpoint) > 0) {
+		switch {
+		case len(priority) > 0 && (runningPriority < priorityCap || len(endpoint) == 0):
+			ordered, priority = append(ordered, priority[0]), priority[1:]
+			runningPriority++
+		case len(endpoint) > 0 && (runningEndpoint < endpointCap || len(priority) == 0):
+			ordered, endpoint = append(ordered, endpoint[0]), endpoint[1:]
+			runningEndpoint++
+		case len(priority) > 0:
+			ordered, priority = append(ordered, priority[0]), priority[1:]
+			runningPriority++
+		default:
+			ordered, endpoint = append(ordered, endpoint[0]), endpoint[1:]
+			runningEndpoint++
+		}
+		available--
+	}
+	return ordered
+}
+
 type goalSpec struct {
 	Text      string
 	VulnClass string
@@ -393,22 +450,29 @@ func (s *Server) reconcileConcurrency() {
 		}
 		return queued[i].task.ID < queued[j].task.ID
 	})
-	slots := len(queued)
-	if enabled {
-		slots = limit - s.runningTaskCount("")
-	}
+	ready := make([]*Task, 0, len(queued))
 	for _, entry := range queued {
-		if slots <= 0 {
-			break
+		if lifecycle := entry.task.lifecycleSnapshot(); !lifecycle.Paused && (!enabled || s.engine.ReadyFor(entry.task)) {
+			ready = append(ready, entry.task)
 		}
-		task := entry.task
-		lifecycle := task.lifecycleSnapshot()
-		// Keep FIFO order, but do not consume a concurrency slot for a task
-		// whose explicit chain/global provider is unavailable. It will be retried
-		// after the user configures or resets its LLM chain.
-		if lifecycle.Paused || (enabled && !s.engine.ReadyFor(task)) {
+	}
+	runningPriority, runningEndpoint := 0, 0
+	for _, task := range s.m.List() {
+		if !s.occupiesConcurrencySlot(task) {
 			continue
 		}
+		if taskAdmissionLane(task) == db.TaskAdmissionEndpoint {
+			runningEndpoint++
+		} else {
+			runningPriority++
+		}
+	}
+	ordered := ready
+	if enabled {
+		ordered = taskAdmissionOrder(ready, limit, runningPriority, runningEndpoint)
+	}
+	for _, task := range ordered {
+		lifecycle := task.lifecycleSnapshot()
 		mode := lifecycle.QueueMode
 		if mode != "bootstrap" && mode != "resume" {
 			mode = s.resumeAdmissionMode(task)
@@ -425,7 +489,6 @@ func (s *Server) reconcileConcurrency() {
 		}
 		s.startAdmittedTask(task, mode)
 		s.engine.decInflight(task.ID)
-		slots--
 	}
 }
 

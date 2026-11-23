@@ -85,6 +85,31 @@ func restoreConcurrencySetting(t *testing.T, m *Manager) func() {
 	}
 }
 
+func TestTaskAdmissionOrderReservesEndpointSlotAndBorrowsIdleCapacity(t *testing.T) {
+	manual := func(id string) *Task { return &Task{ID: id, AdmissionSource: db.TaskAdmissionManual} }
+	endpoint := func(id string) *Task { return &Task{ID: id, AdmissionSource: db.TaskAdmissionEndpoint} }
+	queued := []*Task{manual("m1"), manual("m2"), manual("m3"), manual("m4"), manual("m5"), manual("m6"), endpoint("e1")}
+	ordered := taskAdmissionOrder(queued, 6, 0, 0)
+	if len(ordered) != 6 {
+		t.Fatalf("scheduled=%d, want 6", len(ordered))
+	}
+	priority, endpoints := 0, 0
+	for _, task := range ordered {
+		if taskAdmissionLane(task) == db.TaskAdmissionEndpoint {
+			endpoints++
+		} else {
+			priority++
+		}
+	}
+	if priority != 5 || endpoints != 1 {
+		t.Fatalf("lanes=%d priority/%d endpoint, want 5/1", priority, endpoints)
+	}
+	borrowed := taskAdmissionOrder([]*Task{manual("m1"), manual("m2"), manual("m3"), manual("m4"), manual("m5"), manual("m6")}, 6, 0, 0)
+	if len(borrowed) != 6 {
+		t.Fatalf("idle endpoint lane left capacity unused: scheduled=%d", len(borrowed))
+	}
+}
+
 func TestAdmitAlreadyRunningTaskDoesNotQueueAfterLimitDecrease(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
