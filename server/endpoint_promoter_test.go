@@ -45,14 +45,14 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 		t.Fatalf("promoted count = %d, want 1 (endpoints: %v)", n, promoted)
 	}
 
-	// Verify tasks were created
-	for _, u := range promoted {
+	// Verify the actionable endpoint was admitted as one host-level task.
+	for _, target := range promoted {
 		var count int
-		if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal = $1`, u).Scan(&count); err != nil {
-			t.Fatalf("query task for %s: %v", u, err)
+		if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal = $1`, target).Scan(&count); err != nil {
+			t.Fatalf("query task for %s: %v", target, err)
 		}
 		if count != 1 {
-			t.Fatalf("expected 1 task for %s, got %d", u, count)
+			t.Fatalf("expected 1 task for %s, got %d", target, count)
 		}
 	}
 
@@ -97,7 +97,7 @@ func TestPromoteDiscoveredEndpoints(t *testing.T) {
 func TestPromoteEndpointsCanonicalizesAndMarksOriginalAsset(t *testing.T) {
 	s, m, _, _ := newTestServerWithDisposableDB(t)
 	const raw = "HTTPS://PROMOTION-CANONICAL.example.com/"
-	const canonical = "https://promotion-canonical.example.com"
+	const target = "promotion-canonical.example.com"
 	var assetID int64
 	if err := m.pg.QueryRow(`INSERT INTO assets (type, url, domain, root_domain, company_source)
 		VALUES ('endpoint', $1, 'promotion-canonical.example.com', 'example.com', 'explicit') RETURNING id`, raw).Scan(&assetID); err != nil {
@@ -107,11 +107,11 @@ func TestPromoteEndpointsCanonicalizesAndMarksOriginalAsset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 || len(promoted) != 1 || promoted[0] != canonical {
-		t.Fatalf("promotion=%d %#v, want canonical %q", n, promoted, canonical)
+	if n != 1 || len(promoted) != 1 || promoted[0] != target {
+		t.Fatalf("promotion=%d %#v, want target %q", n, promoted, target)
 	}
 	var source, status string
-	if err := m.pg.QueryRow(`SELECT admission_source FROM tasks WHERE goal=$1`, canonical).Scan(&source); err != nil {
+	if err := m.pg.QueryRow(`SELECT admission_source FROM tasks WHERE goal=$1`, target).Scan(&source); err != nil {
 		t.Fatal(err)
 	}
 	if source != "endpoint" {
@@ -124,6 +124,42 @@ func TestPromoteEndpointsCanonicalizesAndMarksOriginalAsset(t *testing.T) {
 		t.Fatalf("asset status=%q, want promoted", status)
 	}
 	if n, _, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: 1}); err != nil || n != 0 {
+		t.Fatalf("repeat promotion=%d, %v; want 0", n, err)
+	}
+}
+
+func TestPromoteEndpointsCollapsesQueryVariantsToOneHostTask(t *testing.T) {
+	s, m, _, _ := newTestServerWithDisposableDB(t)
+	urls := []string{
+		"https://www.endpoint-query.example.com/?page=1",
+		"https://www.endpoint-query.example.com/?page=2",
+		"https://www.endpoint-query.example.com/api?format=json",
+	}
+	for _, raw := range urls {
+		if _, err := m.pg.Exec(`INSERT INTO assets (type, url, domain, root_domain, company_source)
+			VALUES ('endpoint', $1, 'www.endpoint-query.example.com', 'example.com', 'explicit')`, raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, promoted, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: len(urls)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const target = "endpoint-query.example.com"
+	if n != 1 || len(promoted) != 1 || promoted[0] != target {
+		t.Fatalf("promotion=%d %#v, want one %q task", n, promoted, target)
+	}
+	var tasks, marked int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal=$1`, target).Scan(&tasks); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.pg.QueryRow(`SELECT count(*) FROM assets WHERE url=ANY($1) AND extra->>'endpoint_promotion_status'='promoted'`, urls).Scan(&marked); err != nil {
+		t.Fatal(err)
+	}
+	if tasks != 1 || marked != len(urls) {
+		t.Fatalf("tasks=%d marked=%d, want 1 and %d", tasks, marked, len(urls))
+	}
+	if n, _, err := s.PromoteDiscoveredEndpoints(context.Background(), EndpointPromotionOptions{Limit: len(urls)}); err != nil || n != 0 {
 		t.Fatalf("repeat promotion=%d, %v; want 0", n, err)
 	}
 }

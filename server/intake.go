@@ -223,10 +223,6 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		value, kind, err := normalizeIntakeTarget(raw)
-		if source == db.TaskAdmissionEndpoint && err == nil {
-			value, err = canonicalEndpointURL(raw)
-			kind = "url"
-		}
 		if err != nil {
 			failed++
 			results[i] = intakeTargetResult{Target: strings.TrimSpace(raw), Status: "rejected", Error: err.Error()}

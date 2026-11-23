@@ -74,13 +74,15 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 		}
 	}
 	rows.Close()
-	rows, err = store.Query(`WITH ranked AS (
- SELECT t.id, row_number() OVER (PARTITION BY t.goal ORDER BY t.id) AS duplicate_rank
+	rows, err = store.Query(`WITH candidates AS (
+ SELECT t.id, CASE WHEN t.goal ~* '^https?://' THEN regexp_replace(regexp_replace(lower(t.goal), '^https?://([^/?#]+).*$', '\1'), '^www\.', '') ELSE lower(t.goal) END AS dedupe_goal
  FROM tasks t WHERE t.admission_source='endpoint' AND t.queued=true AND t.status='created'
  AND t.first_run_at IS NULL AND t.owner IS NULL AND t.deleted_at IS NULL
  AND NOT EXISTS (SELECT 1 FROM task_phases p WHERE p.task_id=t.id)
  AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
  AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
+), ranked AS (
+ SELECT id, row_number() OVER (PARTITION BY dedupe_goal ORDER BY id) AS duplicate_rank FROM candidates
 ) SELECT id FROM ranked WHERE duplicate_rank > 1 ORDER BY id`)
 	if err != nil {
 		fmt.Fprintf(errw, "forge-work: duplicate query: %v\n", err)

@@ -31,13 +31,13 @@ type EndpointPromotionResult struct {
 }
 
 type endpointCandidate struct {
-	id  int64
-	raw string
-	url string
+	id     int64
+	raw    string
+	target string
 }
 
-// canonicalEndpointURL keeps endpoint task goals comparable across the asset
-// inventory and intake without treating a root URL as a bare-domain task.
+// canonicalEndpointURL keeps endpoint asset URLs comparable before host-level
+// task admission.
 func canonicalEndpointURL(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme == "" || u.Hostname() == "" || u.User != nil {
@@ -69,16 +69,26 @@ func staticEndpointReason(raw string) string {
 func endpointGoalKeys(goal string) []string {
 	if canonical, err := canonicalEndpointURL(goal); err == nil {
 		keys := []string{"url:" + canonical}
-		u, _ := url.Parse(canonical)
-		if u.Path == "" && u.RawQuery == "" {
-			keys = append(keys, "root:"+u.Hostname())
+		if target, err := endpointIntakeTarget(canonical); err == nil {
+			keys = append(keys, "target:"+target)
 		}
 		return keys
 	}
-	if target, kind, err := normalizeIntakeTarget(goal); err == nil && kind == "root_domain" {
-		return []string{"root:" + target}
+	if target, _, err := normalizeIntakeTarget(goal); err == nil {
+		return []string{"target:" + target}
 	}
 	return nil
+}
+
+// endpointIntakeTarget intentionally collapses path and query variants to one
+// host-level recon task. The asset itself retains the full URL for evidence.
+func endpointIntakeTarget(canonical string) (string, error) {
+	u, err := url.Parse(canonical)
+	if err != nil || u.Hostname() == "" {
+		return "", fmt.Errorf("invalid endpoint URL")
+	}
+	target, _, err := normalizeIntakeTarget(u.Hostname())
+	return target, err
 }
 
 func (s *Server) endpointTaskGoals(ctx context.Context) (map[string]bool, error) {
@@ -161,7 +171,13 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 			}
 			continue
 		}
-		c.url = canonical
+		c.target, err = endpointIntakeTarget(canonical)
+		if err != nil {
+			if err := s.markEndpointAssets(ctx, []int64{c.id}, "skipped", "invalid_host"); err != nil {
+				return 0, nil, fmt.Errorf("mark invalid endpoint host: %w", err)
+			}
+			continue
+		}
 		candidates = append(candidates, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -174,23 +190,19 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 	if err != nil {
 		return 0, nil, fmt.Errorf("list endpoint task goals: %w", err)
 	}
-	byURL := map[string][]int64{}
+	byTarget := map[string][]int64{}
 	for _, c := range candidates {
-		byURL[c.url] = append(byURL[c.url], c.id)
+		byTarget[c.target] = append(byTarget[c.target], c.id)
 	}
 	var targets []string
-	for canonical, ids := range byURL {
-		alreadyLive := false
-		for _, key := range endpointGoalKeys(canonical) {
-			alreadyLive = alreadyLive || goals[key]
-		}
-		if alreadyLive {
+	for target, ids := range byTarget {
+		if goals["target:"+target] {
 			if err := s.markEndpointAssets(ctx, ids, "existing", "live_task"); err != nil {
 				return 0, nil, fmt.Errorf("mark existing endpoints: %w", err)
 			}
 			continue
 		}
-		targets = append(targets, canonical)
+		targets = append(targets, target)
 	}
 	if len(targets) == 0 {
 		return 0, nil, nil
@@ -219,15 +231,15 @@ func (s *Server) PromoteDiscoveredEndpoints(ctx context.Context, opts EndpointPr
 		}
 	}
 	var promoted []string
-	for canonical, ids := range byURL {
-		if !accepted[canonical] {
+	for target, ids := range byTarget {
+		if !accepted[target] {
 			continue
 		}
 		if err := s.markEndpointAssets(ctx, ids, "promoted", "task_created_or_confirmed"); err != nil {
 			return 0, nil, fmt.Errorf("mark promoted endpoints: %w", err)
 		}
-		if containsString(targets, canonical) {
-			promoted = append(promoted, canonical)
+		if containsString(targets, target) {
+			promoted = append(promoted, target)
 		}
 	}
 	return len(promoted), promoted, nil
