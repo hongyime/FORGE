@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -94,6 +95,9 @@ func isPlausibleTarget(raw, iocType string) (bool, string) {
 	if strings.ContainsAny(value, "[]") {
 		return false, "bracket_junk"
 	}
+	if isStaticAssetPath(value) {
+		return false, "static_asset"
+	}
 	if strings.Contains(value, "://") {
 		u, err := url.Parse(value)
 		if err != nil || u.Hostname() == "" {
@@ -141,6 +145,23 @@ func isPlausibleTarget(raw, iocType string) (bool, string) {
 		}
 	}
 	return true, ""
+}
+
+// isStaticAssetPath rejects URL payloads that scanners cannot use as an
+// application boundary. It deliberately leaves dynamic endpoints (for example
+// .php and .aspx) eligible for intake.
+func isStaticAssetPath(raw string) bool {
+	p := raw
+	if u, err := url.Parse(raw); err == nil && u.Scheme != "" {
+		p = u.Path
+	} else if _, suffix, ok := strings.Cut(raw, "/"); ok {
+		p = suffix
+	}
+	switch strings.ToLower(path.Ext(p)) {
+	case ".woff", ".woff2", ".ttf", ".otf", ".eot", ".css", ".js", ".map", ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".mp4", ".webm", ".wav", ".avi", ".mov":
+		return true
+	}
+	return false
 }
 
 func isMalformedIPv4(value string) bool {

@@ -66,6 +66,34 @@ func TestNormalizeIntakeTarget(t *testing.T) {
 	}
 }
 
+func TestIntakeRejectsStaticAssetBeforeTaskCreation(t *testing.T) {
+	allowFeedTestTargets(t)
+	s, m := newCreationTestServer(t)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"targets":["https://static-intake.example.com/font.woff2"]}`))
+	s.intake(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("intake status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Created int                  `json:"created"`
+		Targets []intakeTargetResult `json:"targets"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Created != 0 || len(out.Targets) != 1 || out.Targets[0].Status != "rejected" || out.Targets[0].Error != "static_asset" {
+		t.Fatalf("intake result = %#v, want a static-asset rejection", out)
+	}
+	var count int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal LIKE '%static-intake.example.com%'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("static asset created %d task(s)", count)
+	}
+}
+
 func TestIntakeKeepsExplicitTaskName(t *testing.T) {
 	allowFeedTestTargets(t)
 	s, m := newCreationTestServer(t)

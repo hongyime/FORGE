@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -61,8 +60,7 @@ func staticEndpointReason(raw string) string {
 	if err != nil {
 		return "invalid_url"
 	}
-	switch strings.ToLower(path.Ext(u.Path)) {
-	case ".woff", ".woff2", ".ttf", ".otf", ".eot", ".css", ".js", ".map", ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".mp4", ".webm", ".wav", ".avi", ".mov":
+	if isStaticAssetPath(u.Path) {
 		return "static_asset"
 	}
 	return ""
