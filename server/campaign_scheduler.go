@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"math"
 	"os"
 	"runtime"
@@ -106,8 +107,8 @@ func memAvailableMB() (int, bool) {
 	return 0, false
 }
 
-// campaignAdmitTarget reserves one active target and its worker slots. It
-// refuses when the active-target limit or the slot budget is exhausted.
+// campaignAdmitTarget creates a durable pending reservation. Pending work keeps
+// target deduplication but does not consume active campaign worker capacity.
 func (m *Manager) campaignAdmitTarget(target string, workers int) (bool, string) {
 	if m == nil || m.pg == nil {
 		return false, "no manager"
@@ -136,34 +137,90 @@ func (m *Manager) campaignAdmitTarget(target string, workers int) (bool, string)
 	if !campaignEnabled(m.pg) {
 		return false, "campaign_disabled"
 	}
-	var active, slots int
-	err = tx.QueryRow(`SELECT count(*), COALESCE(sum(CASE
-WHEN payload->>'workers' ~ '^[1-9][0-9]*$' THEN (payload->>'workers')::int ELSE 1 END), 0)
-FROM campaign_work_items WHERE kind='campaign' AND status='leased'`).Scan(&active, &slots)
+	var pending int
+	err = tx.QueryRow(`SELECT count(*) FROM campaign_work_items
+WHERE kind='campaign' AND status IN ('pending','leased')`).Scan(&pending)
 	if err != nil {
 		return false, "persist_failed"
 	}
 	limit := campaignMaxActiveTargets()
-	budget := campaignFanoutSlots()
-	if active >= limit {
+	if pending >= limit {
 		return false, "active_target_limit"
-	}
-	if slots+workers > budget {
-		return false, "slot_budget"
 	}
 	var id int64
 	err = tx.QueryRow(`INSERT INTO campaign_work_items
 (target,kind,status,organization,lease_owner,leased_until,payload)
-VALUES ($1,'campaign','leased',$2,'admission',now()+interval '24 hours',jsonb_build_object('workers',$3::int))
+VALUES ($1,'campaign','pending',$2,'',NULL,jsonb_build_object('workers',$3::int))
 ON CONFLICT (target,kind) DO UPDATE SET
- status='leased', organization=EXCLUDED.organization, lease_owner='admission',
- leased_until=EXCLUDED.leased_until, payload=EXCLUDED.payload
+ status='pending', organization=EXCLUDED.organization, lease_owner='',
+ leased_until=NULL, payload=EXCLUDED.payload
 WHERE campaign_work_items.status <> 'leased'
 RETURNING id`, target, campaignOrganization(target), workers).Scan(&id)
 	if err == sql.ErrNoRows {
 		return false, "already_admitted"
 	}
 	if err != nil || tx.Commit() != nil {
+		return false, "persist_failed"
+	}
+	return true, ""
+}
+
+func (m *Manager) campaignAttachTask(target string, taskID int64) error {
+	if m == nil || m.pg == nil || taskID <= 0 {
+		return fmt.Errorf("campaign reservation: task id is required")
+	}
+	res, err := m.pg.Exec(`UPDATE campaign_work_items SET task_id=$2
+WHERE target=$1 AND kind='campaign' AND status='pending'`, strings.ToLower(strings.TrimSpace(target)), taskID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("campaign reservation for %q is unavailable", target)
+	}
+	return nil
+}
+
+// campaignActivateTarget converts a pending reservation into a leased worker
+// allocation only after the outer task scheduler grants a real start.
+func (m *Manager) campaignActivateTarget(target string, workers int) (bool, string) {
+	if m == nil || m.pg == nil {
+		return false, "no_manager"
+	}
+	if workers <= 0 {
+		workers = 1
+	}
+	target = strings.ToLower(strings.TrimSpace(target))
+	tx, err := m.pg.BeginTx(context.Background(), nil)
+	if err != nil {
+		return false, "persist_failed"
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock($1)`, campaignAdmissionLock); err != nil {
+		return false, "persist_failed"
+	}
+	var active, slots int
+	if err := tx.QueryRow(`SELECT count(*), COALESCE(sum(CASE
+WHEN payload->>'workers' ~ '^[1-9][0-9]*$' THEN (payload->>'workers')::int ELSE 1 END), 0)
+FROM campaign_work_items WHERE kind='campaign' AND status='leased'`).Scan(&active, &slots); err != nil {
+		return false, "persist_failed"
+	}
+	if active >= campaignMaxActiveTargets() {
+		return false, "active_target_limit"
+	}
+	if slots+workers > campaignFanoutSlots() {
+		return false, "slot_budget"
+	}
+	res, err := tx.Exec(`UPDATE campaign_work_items SET status='leased', lease_owner='admission',
+leased_until=now()+interval '24 hours', payload=jsonb_set(payload, '{workers}', to_jsonb($2::int))
+WHERE target=$1 AND kind='campaign' AND status='pending'`, target, workers)
+	if err != nil {
+		return false, "persist_failed"
+	}
+	n, err := res.RowsAffected()
+	if err != nil || n != 1 {
+		return false, "reservation_unavailable"
+	}
+	if err := tx.Commit(); err != nil {
 		return false, "persist_failed"
 	}
 	return true, ""
@@ -177,7 +234,7 @@ func (m *Manager) campaignReleaseTarget(target string) {
 	}
 	_, _ = m.pg.Exec(`UPDATE campaign_work_items
 SET status='done', lease_owner='', leased_until=NULL
-WHERE target=$1 AND kind='campaign' AND status='leased'`, strings.ToLower(strings.TrimSpace(target)))
+WHERE target=$1 AND kind='campaign' AND status IN ('pending','leased')`, strings.ToLower(strings.TrimSpace(target)))
 }
 
 func (m *Manager) campaignSchedulerSnapshot() (active, slots, limit, budget int) {
@@ -189,6 +246,15 @@ func (m *Manager) campaignSchedulerSnapshot() (active, slots, limit, budget int)
 WHEN payload->>'workers' ~ '^[1-9][0-9]*$' THEN (payload->>'workers')::int ELSE 1 END), 0)
 FROM campaign_work_items WHERE kind='campaign' AND status='leased'`).Scan(&active, &slots)
 	return active, slots, limit, budget
+}
+
+func (m *Manager) campaignPendingReservations() int {
+	if m == nil || m.pg == nil {
+		return 0
+	}
+	var pending int
+	_ = m.pg.QueryRow(`SELECT count(*) FROM campaign_work_items WHERE kind='campaign' AND status='pending'`).Scan(&pending)
+	return pending
 }
 
 func campaignOrganization(target string) string {

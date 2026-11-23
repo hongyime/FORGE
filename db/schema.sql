@@ -1182,6 +1182,7 @@ CREATE TABLE IF NOT EXISTS scheduler_state (
 CREATE TABLE IF NOT EXISTS campaign_work_items (
     id           BIGSERIAL PRIMARY KEY,
     target       TEXT NOT NULL,
+    task_id      BIGINT REFERENCES tasks(id) ON DELETE SET NULL,
     kind         TEXT NOT NULL DEFAULT 'campaign',
     class        TEXT NOT NULL DEFAULT '',
     status       TEXT NOT NULL DEFAULT 'pending'
@@ -1200,6 +1201,8 @@ CREATE TABLE IF NOT EXISTS campaign_work_items (
 CREATE INDEX IF NOT EXISTS idx_campaign_work_status_lease
     ON campaign_work_items(status, leased_until);
 CREATE INDEX IF NOT EXISTS idx_campaign_work_target ON campaign_work_items(target);
+ALTER TABLE campaign_work_items ADD COLUMN IF NOT EXISTS task_id BIGINT REFERENCES tasks(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_campaign_work_task ON campaign_work_items(task_id) WHERE task_id IS NOT NULL;
 DROP TRIGGER IF EXISTS trg_campaign_work_items_upd ON campaign_work_items;
 CREATE TRIGGER trg_campaign_work_items_upd BEFORE UPDATE ON campaign_work_items
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();

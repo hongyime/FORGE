@@ -351,6 +351,23 @@ func (s *Server) hasReadyQueuedTask(excludeID string) bool {
 }
 
 func (s *Server) startAdmittedTask(t *Task, mode string) {
+	if t.AdmissionSource == db.TaskAdmissionFeed {
+		target, _, err := normalizeIntakeTarget(t.Goal)
+		if err != nil {
+			log.Printf("[campaign] task %s has invalid reserved target: %v", t.ID, err)
+			return
+		}
+		if ok, reason := s.m.campaignActivateTarget(target, s.m.Workers()); !ok {
+			// Keep the durable reservation pending and retry through normal FIFO
+			// reconciliation when active campaign capacity becomes available.
+			s.engine.Pause(t.ID, agent.Causef("campaign_capacity_queued", "Campaign capacity reached", "The task is waiting for a campaign worker allocation."))
+			if err := s.m.EnqueueTask(t.ID, "bootstrap"); err != nil {
+				log.Printf("[campaign] task %s queue after %s: %v", t.ID, reason, err)
+				s.engine.Resume(t)
+			}
+			return
+		}
+	}
 	if mode == "bootstrap" {
 		if !s.engine.beginTaskOperation(t.ID) {
 			return

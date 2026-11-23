@@ -57,7 +57,7 @@ func DefaultCampaignConfig() CampaignConfig {
 	return CampaignConfig{
 		Enabled:                         true,
 		RediscoveryIntervalMinutes:      360,
-		GlobalFanoutSlots:               4,
+		GlobalFanoutSlots:               15,
 		MaxActiveTargets:                100,
 		MemoryReserveMB:                 4096,
 		StartDelaySecondsMin:            10,

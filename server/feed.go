@@ -529,6 +529,11 @@ func (s *Server) processFeedOnce(path string) int {
 		if err != nil || taskID <= 0 || s.m == nil {
 			continue
 		}
+		if err := s.m.campaignAttachTask(target, taskID); err != nil {
+			log.Printf("[feed] attach campaign reservation for task %d: %v", taskID, err)
+			s.m.campaignReleaseTarget(target)
+			continue
+		}
 		task, ok := s.m.Task(result.TaskID)
 		if !ok || task == nil {
 			continue
