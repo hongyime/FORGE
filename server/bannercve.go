@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -285,6 +287,9 @@ func readBoundedFile(path string, max int) ([]byte, error) {
 	buf := make([]byte, max)
 	n, err := f.Read(buf)
 	if err != nil && n == 0 {
+		if errors.Is(err, io.EOF) {
+			return []byte{}, nil
+		}
 		return nil, err
 	}
 	return buf[:n], nil

@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"forge/db"
@@ -70,5 +72,19 @@ func TestRecordConfirmedNucleiPersistsConfirmedMatch(t *testing.T) {
 	}
 	if got.Name != "Apache path traversal" {
 		t.Fatalf("name = %q, want the nuclei info name", got.Name)
+	}
+}
+
+func TestReadBoundedFileEmptyFileReturnsEmptySlice(t *testing.T) {
+	tmp := filepath.Join(t.TempDir(), "empty.txt")
+	if err := os.WriteFile(tmp, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readBoundedFile(tmp, 1024)
+	if err != nil {
+		t.Fatalf("readBoundedFile(empty) err = %v, want nil", err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("readBoundedFile(empty) len = %d, want 0", len(got))
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -181,7 +182,7 @@ func (s *Server) bannerExploitConfirmTool() actool.CoreTool {
 				return actool.Errorf(fmt.Sprintf("banner_exploit_confirm: %v", err)), nil
 			}
 			raw, err := readBoundedFile(path, bannerMaxNucleiBytes)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, io.EOF) {
 				return actool.Errorf(fmt.Sprintf("banner_exploit_confirm: read findings: %v", err)), nil
 			}
 			rep, err := recordConfirmedNuclei(ctx, t.Store, taskID, a.Host, a.AssetIDs, raw)
