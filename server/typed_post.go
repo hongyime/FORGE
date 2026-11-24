@@ -41,10 +41,9 @@ var typedPostPacks = []string{
 // config. Production reads allow_destructive_data_ops.
 var typedPostDestructiveGate = config.AllowDestructiveDataOps
 
-// runTypedPost is the deterministic post phase. It proceeds only on a real
-// foothold (exploit evidence or a fact/finding carrying produces: foothold) and
-// otherwise records the skip. With a foothold it runs the post packs whose
-// recipe preconditions are satisfied, with llm_calls=0 throughout.
+// runTypedPost is the deterministic post phase. Task creation authorizes it;
+// it runs the post packs whose recipe preconditions are satisfied, with
+// llm_calls=0 throughout, even when Phase 4 produced no foothold evidence.
 func (s *Server) runTypedPost(ctx context.Context, t *Task, kind string) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

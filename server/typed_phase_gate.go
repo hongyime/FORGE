@@ -71,21 +71,21 @@ func (s *Server) gateExploit(t *Task, kind string) (bool, string) {
 	return false, GateReasonNoEnumeration
 }
 
-// gatePost requires a foothold: exploit evidence saying exploitation succeeded
-// or a fact/finding whose metadata produces: foothold.
+// gatePost is task-scoped: task creation authorizes post-exploitation work, so
+// Phase 5 remains eligible even when Phase 4 did not prove a foothold.
 func (s *Server) gatePost(t *Task) (bool, string) {
-	if t == nil {
-		return false, GateReasonNoFoothold
+	if t == nil || s == nil || s.m == nil || s.m.Assets() == nil {
+		return false, GateReasonNoEnumeration
 	}
 	taskID := typedReconTaskID(t)
-	facts, err := t.Store.ListByKind(db.KindFact, 500)
-	if err != nil {
-		return false, GateReasonNoFoothold
+	if taskID <= 0 {
+		return false, GateReasonNoEnumeration
 	}
-	if ok, _ := s.typedPostFoothold(taskID, t, facts); ok {
+	scopes, err := s.m.Assets().ListTaskScope(taskID)
+	if err == nil && len(scopes) > 0 {
 		return true, ""
 	}
-	return false, GateReasonNoFoothold
+	return false, GateReasonNoEnumeration
 }
 
 // phaseAuthorizationConfirmed accepts the operator approval or the scope

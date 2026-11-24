@@ -67,6 +67,17 @@ func TestPhaseGateReportAlwaysProceeds(t *testing.T) {
 	}
 }
 
+func TestPhaseGateAllowsPostWithoutFootholdWithinTaskScope(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, reason := s.phaseGate(task, "domain", phase.PhasePost); !ok || reason != "" {
+		t.Fatalf("post gate = %v,%q; want allowed without foothold", ok, reason)
+	}
+}
+
 func TestGateConstantsAreSingleSource(t *testing.T) {
 	evidence, err := os.ReadFile("phase_evidence.go")
 	if err != nil {
