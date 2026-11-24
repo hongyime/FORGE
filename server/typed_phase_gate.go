@@ -50,24 +50,25 @@ func (s *Server) gateVuln(t *Task, kind string) (bool, string) {
 	return false, GateReasonNoEnumeration
 }
 
-// gateExploit requires a confirmed authorization and a recorded finding. A
-// candidate, endpoint, or bare service/open port is not enough to exploit.
+// gateExploit is task-scoped: task creation supplies authorization, and an
+// enumerated in-scope asset is enough to dispatch speculative exploit work.
 func (s *Server) gateExploit(t *Task, kind string) (bool, string) {
 	if t == nil {
-		return false, GateReasonNoAuth
+		return false, GateReasonNoEnumeration
 	}
 	taskID := typedReconTaskID(t)
-	if !s.phaseAuthorizationConfirmed(taskID) {
-		return false, GateReasonNoAuth
+	if taskID <= 0 || s.m == nil || s.m.PG() == nil {
+		return false, GateReasonNoEnumeration
 	}
-	findings, err := t.Store.ListByKind(db.KindFinding, 1)
-	if err != nil {
-		return false, GateReasonNoExploitCandidates
+	scopes, err := s.m.Assets().ListTaskScope(taskID)
+	if err != nil || len(scopes) == 0 {
+		return false, GateReasonNoEnumeration
 	}
-	if len(findings) > 0 {
+	facts, err := t.Store.ListByKind(db.KindFact, 500)
+	if err == nil && len(typedReconOpenPorts(facts, s.gateAssets(taskID))) > 0 {
 		return true, ""
 	}
-	return false, GateReasonNoExploitCandidates
+	return false, GateReasonNoEnumeration
 }
 
 // gatePost requires a foothold: exploit evidence saying exploitation succeeded
