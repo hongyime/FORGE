@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,10 +16,10 @@ import (
 
 // RecipeGenerator auto-generates CVE recipes from KEV feed + nuclei templates.
 type RecipeGenerator struct {
-	kevClient   *feedsources.Client
-	nucleiDir   string // path to nuclei templates repo
-	recipesDir  string // output: skills/cve-recipes/recipes
-	dryRun      bool   // if true, don't write files
+	kevClient  *feedsources.Client
+	nucleiDir  string // path to nuclei templates repo
+	recipesDir string // output: skills/cve-recipes/recipes
+	dryRun     bool   // if true, don't write files
 }
 
 // NewRecipeGenerator creates a recipe generator.
@@ -264,8 +265,8 @@ func (s *GTFOBinsSync) SetDryRun(dry bool) {
 type GTFOBinsEntry struct {
 	Description string `json:"description"`
 	Functions   struct {
-		SUID   *GTFOBinsFunction `json:"suid,omitempty"`
-		Sudo   *GTFOBinsFunction `json:"sudo,omitempty"`
+		SUID    *GTFOBinsFunction `json:"suid,omitempty"`
+		Sudo    *GTFOBinsFunction `json:"sudo,omitempty"`
 		Limited *GTFOBinsFunction `json:"limited,omitempty"`
 	} `json:"functions"`
 }
@@ -444,22 +445,21 @@ match:
   prior_state:
     - target-authorization-confirmed
     - os-windows
-notes: "Windows %s LOLBin on authorized {host}. %s"
+	notes: %s
 steps:
   - tool: bash
     transport: target
     params:
-      command: |
-        where %s 2>&1 | head -5
+      command: %s
     needs_llm: false
     timeout_seconds: 30
     continue_on_error: true
   - tool: bash
     params:
       handoff: planner
-      payload: '%s'
+      payload: %s
       inverse: 'shell-only, no persistent changes'
-      objective: 'Authorize %s LOLBin execution on {host}.'
+      objective: %s
     needs_llm: true
     timeout_seconds: 1
 noise: 3
@@ -468,8 +468,10 @@ produces: [foothold]
 reversible: true
 preconditions: [target-authorization-confirmed, os-windows]
 # Auto-generated from LOLBAS on %s
-`, strings.ToLower(entry.Name), entry.Name, entry.Description, entry.Name, command, entry.Name, time.Now().Format("2006-01-02"))
+`, strings.ToLower(entry.Name), yamlQuote(fmt.Sprintf("Windows %s LOLBin on authorized {host}. %s", entry.Name, entry.Description)), yamlQuote(fmt.Sprintf("where %s 2>&1 | head -5", entry.Name)), yamlQuote(command), yamlQuote(fmt.Sprintf("Authorize %s LOLBin execution on {host}.", entry.Name)), time.Now().Format("2006-01-02"))
 }
+
+func yamlQuote(s string) string { return strconv.Quote(s) }
 
 // writeRecipe writes a recipe file.
 func (s *LOLBASSync) writeRecipe(path, content string) error {
