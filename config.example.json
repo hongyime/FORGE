@@ -79,7 +79,7 @@
   "allow_destructive_data_ops": true,
   "allow_blob_probe": true,
   "allow_takeover_actions": true,
-  "allow_tripwire": true,
+  "allow_tripwire": false,
   "allow_approvals": true,
   "allow_target_boundary": true,
 

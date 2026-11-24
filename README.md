@@ -257,7 +257,7 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **Recipe packs.** The shipped packs are `recon-recipes`, `service-attack-recipes`, `web-attack-recipes`, `cloud-recipes-aws`, `cloud-recipes-gcp`, `cloud-recipes-azure`, `cloud-recipes-k8s`, `lateral-recipes-ad`, `persistence-recipes`, `privesc-recipes`, `credential-recipes`, `cleanup-recipes`, and `exfil-recipes`. Each is deterministic and LLM-free until its explicit planner handoff.
 
-**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Default on (operator-authorized): `allow_log_tampering`, `allow_destructive_data_ops`, `allow_blob_probe`, and `allow_takeover_actions` all default to `true`. Set any to `false` to disable. These defaults assume the operator has ROE authorization for destructive and takeover actions.
+**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Operator-authorized operation gates default to `true`; set them to `false` to disable. Tripwire containment remains fail-closed by default.
 
 **Task authorization boundary.** Every task created in FORGE is operator-authorized by default. The task's persisted scope is the traffic boundary: speculative discovery, exploitation, lateral movement, privilege escalation, and destructive techniques may be considered within that scope. Phase 3 records a formal candidate node even when no known signature is confirmed, so Phase 4 can continue task-scoped speculative testing. No task may dispatch work outside its persisted scope.
 
@@ -306,7 +306,7 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 ```
 
 Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-time hours (`0`–`23`): a start greater than the end crosses midnight (for example `22`–`6`), equal non-zero values mean activity is allowed all day, and an all-zero or omitted pair uses the default `9`–`18` window. `max_concurrency` caps simultaneous target operations (default `2`); a `min` greater than its `max` is clamped so no negative delay can be sampled. Outside the work-hours window the profile throttles activity (an extra inter-host pause per step) instead of blocking the task, so a long engagement is never stalled for hours. The window is checked against the process-local clock; there is no timezone setting.
-**Tripwire threshold (`tripwire_suspect_threshold`).** The tripwire is always on; only its escalation threshold is configurable. Unset, zero or negative keeps the built-in default of `2`, where the first suspect fact halts the asset (`tripwire_suspect`) and the second excludes it terminally. Set it to `1` to exclude an asset on the first suspect fact.
+**Tripwire threshold (`tripwire_suspect_threshold`).** Tripwire containment is on by default. Unset, zero or negative keeps the built-in default of `2`, where the first suspect fact halts the asset (`tripwire_suspect`) and the second excludes it terminally. Set `allow_tripwire=true` only to opt out of containment; set the threshold to `1` to exclude an asset on the first suspect fact.
 
 ```json
 {

@@ -304,9 +304,12 @@ func AllowTakeoverActions() bool {
 	return boolDefault(Load().AllowTakeoverActions, DefaultAllowTakeoverActions)
 }
 
-// These controls default to true: Forge-created tasks are operator-authorized.
-// Set one to false to restore that control manually.
-func AllowTripwire() bool       { return boolDefault(Load().AllowTripwire, true) }
+// Tripwire containment defaults on. Set allow_tripwire=true only when the
+// operator explicitly accepts probing suspected honeypots or canaries.
+func AllowTripwire() bool { return boolDefault(Load().AllowTripwire, false) }
+
+// These authorization controls default to true: Forge-created tasks are
+// operator-authorized. Set one to false to restore that control manually.
 func AllowApprovals() bool      { return boolDefault(Load().AllowApprovals, true) }
 func AllowTargetBoundary() bool { return boolDefault(Load().AllowTargetBoundary, true) }
 
