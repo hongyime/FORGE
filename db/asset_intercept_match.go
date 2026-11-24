@@ -243,7 +243,7 @@ func (s *AssetStore) CheckAssetsIntercept(taskID int64, ids []int64) ([]AssetInt
 		if !config.AllowTripwire() && !AssetAllowsAutonomousAction(a.TripwireState) {
 			hits = append(hits, AssetInterceptHit{
 				Asset:  a,
-				Reason: fmt.Sprintf("asset is tripwire-halted (%s); autonomous actions stopped", a.TripwireState),
+				Reason: fmt.Sprintf("asset is tripwire-halted (%s); actions for this asset are stopped", a.TripwireState),
 			})
 			continue
 		}

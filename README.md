@@ -251,7 +251,7 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **Objectives.** Each task stores a machine-checkable stop condition. `GET /api/tasks/{id}/objective` returns the objective and its evaluation; `PUT` accepts `kind`, `min_severity`, and `per_asset`. The default predicate is one confirmed high-or-critical finding per asset, evaluated in Go with no LLM call. The engine stops only when the objective is met and no intent remains open, and it fails open. See also `diminishing_returns_rounds` in the configuration section.
 
-**Containment.** A credential fact requires an on-list `origin_target`. Recording one with a missing or off-list origin is refused, and only a masked hint is stored. Asset tripwire state moves forward only: `normal` -> `tripwire_suspect` -> `excluded`, and both halted states refuse autonomous action.
+**Containment.** A credential fact requires an on-list `origin_target`. Recording one with a missing or off-list origin is refused, and only a masked hint is stored. Asset tripwire state moves forward only: `normal` -> `tripwire_suspect` -> `excluded`; both halted states refuse further actions for that affected asset while unrelated tasks continue.
 
 **New tools.** `ptr_correlate` (bounded reverse and forward DNS), `banner_cve` (banner to nuclei CVE candidates, no network), `ssh_brute` (lockout-safe SSH spray with masked hints), `egress_probe` (outbound TCP verdict and tunnel mode), `aws_capabilities` / `gcp_capabilities` / `azure_capabilities` (CloudFox and CloudPEASS permission maps), `k8s_review` (kube-hunter plus `kubectl auth can-i`), and the cloud enumeration adapters `aws_enum` / `gcp_enum` / `azure_enum`. The Kubernetes capability tool is `k8s_review`; there is no `k8s_capabilities`.
 
