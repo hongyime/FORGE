@@ -122,9 +122,15 @@ func TestTypedVulnSkipsWithoutCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run typed vuln without candidates: %v", err)
 	}
-	if len(evidence) != 1 || !strings.HasPrefix(evidence[0], "[vuln "+SkipEvidencePrefix) ||
-		!strings.Contains(evidence[0], GateReasonNoEnumeration) {
-		t.Fatalf("evidence = %v, want the gate skip for %q", evidence, GateReasonNoEnumeration)
+	if len(evidence) != 1 || evidence[0] != "vuln completed findings=0 candidates=0" {
+		t.Fatalf("evidence = %v, want Phase 3 completion evidence", evidence)
+	}
+	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || findings[0].State != "candidate" {
+		t.Fatalf("formal Phase 3 nodes = %#v, want one candidate node", findings)
 	}
 
 	// An enumerated service with no corpus candidate still reaches the runner and
@@ -137,8 +143,8 @@ func TestTypedVulnSkipsWithoutCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run typed vuln with no banner candidates: %v", err)
 	}
-	if len(evidence) != 1 || evidence[0] != typedVulnSkipEvidence {
-		t.Fatalf("evidence = %v, want %q", evidence, typedVulnSkipEvidence)
+	if len(evidence) != 1 || evidence[0] != "vuln completed findings=0 candidates=0" {
+		t.Fatalf("evidence = %v, want Phase 3 completion evidence", evidence)
 	}
 	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)

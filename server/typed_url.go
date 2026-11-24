@@ -262,6 +262,11 @@ func (s *Server) runTypedURLVuln(ctx context.Context, t *Task) ([]string, error)
 	if err := s.recordTypedRecipeStep(t, "vuln", rec.ID, step.Tool, fields, status, step.Output, errText, rec.Noise, anchors); err != nil {
 		return nil, err
 	}
+	if confirmed == 0 {
+		if err := recordTypedVulnCandidateNode(t, taskID, anchors, "Phase 3 completed without a confirmed URL signature; Phase 4 remains eligible for speculative task-scoped testing"); err != nil {
+			return nil, err
+		}
+	}
 	s.recordTypedURLDecision(t, "vuln", rec.ID, status, 1, nil)
 	evidence := []string{fmt.Sprintf("vuln %s %s findings=%d", target.URL, status, confirmed)}
 	return evidence, nil

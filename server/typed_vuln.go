@@ -54,8 +54,11 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 	}
 	candidates := typedVulnCandidates(typedEnumHost(s.ladderGoal(t)), facts, assets)
 	if len(candidates) == 0 {
-		s.recordTypedVulnDecision(t, "skipped", 0, 0, "no_candidates")
-		return []string{typedVulnSkipEvidence}, nil
+		if err := recordTypedVulnCandidateNode(t, taskID, nil, "no candidates matched the Phase 3 corpus; Phase 4 remains eligible for speculative task-scoped testing"); err != nil {
+			return nil, err
+		}
+		s.recordTypedVulnDecision(t, "completed", 0, 0, "no_candidates")
+		return []string{"vuln completed findings=0 candidates=0"}, nil
 	}
 
 	set, err := s.engine.recipeSet(typedVulnSkill)
@@ -138,10 +141,30 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 		decision, decisionReason = "skipped", "binary_missing: "+missingBinary
 	}
 	s.recordTypedVulnDecision(t, decision, len(candidates), findings, decisionReason)
+	if findings == 0 {
+		if err := recordTypedVulnCandidateNode(t, taskID, anchors, "Phase 3 completed without a confirmed signature; Phase 4 remains eligible for speculative task-scoped testing"); err != nil {
+			return evidence, err
+		}
+	}
 	if firstErr != nil {
 		return evidence, firstErr
 	}
 	return evidence, nil
+}
+
+// recordTypedVulnCandidateNode keeps every completed Phase 3 task represented
+// in the formal graph without mislabeling a clean scan as a confirmed finding.
+func recordTypedVulnCandidateNode(t *Task, taskID int64, assetIDs []int64, summary string) error {
+	if t == nil || t.Store == nil || taskID <= 0 {
+		return fmt.Errorf("typed vuln: cannot record task candidate node")
+	}
+	_, err := t.Store.AddNode(db.KindFinding, map[string]any{
+		"summary": summary,
+		"phase":   "vuln",
+		"status":  "candidate",
+		"task_id": taskID,
+	}, 0, "candidate", "typed-vuln", assetIDs)
+	return err
 }
 
 func (s *Server) blockTypedVuln(taskID int64, reason string) error {

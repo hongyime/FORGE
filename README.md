@@ -259,6 +259,8 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Default on (operator-authorized): `allow_log_tampering`, `allow_destructive_data_ops`, `allow_blob_probe`, and `allow_takeover_actions` all default to `true`. Set any to `false` to disable. These defaults assume the operator has ROE authorization for destructive and takeover actions.
 
+**Task authorization boundary.** Every task created in FORGE is operator-authorized by default. The task's persisted scope is the traffic boundary: speculative discovery, exploitation, lateral movement, privilege escalation, and destructive techniques may be considered within that scope. Phase 3 records a formal candidate node even when no known signature is confirmed, so Phase 4 can continue task-scoped speculative testing. No task may dispatch work outside its persisted scope.
+
 **Boundary.** Per operator policy, the target list is an auditable record, not an enforcement boundary. Traffic to a target absent from the list is not blocked and does not require operator or guard approval, and FORGE adds discovered targets autonomously. Containment is enforced at credential facts and at the asset gates. See `docs/cairn-autonomy.md`.
 
 ## Configuration
