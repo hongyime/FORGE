@@ -8,7 +8,7 @@ import (
 	"forge/db"
 )
 
-const failedStaticTaskGoalPattern = `\.(woff2?|ttf|otf|eot|css|png|jpe?g|svg|ico|gif)([/?]|$)`
+const failedStaticTaskGoalPattern = `\.(woff2?|ttf|otf|eot|css|png|jpe?g|svg|ico|gif|ds_store)([/?]|$)`
 
 // cmdRepairPipeline is deliberately conservative. It prints exact IDs before
 // mutation and only changes rows whose provenance and lack of execution are

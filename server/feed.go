@@ -159,7 +159,7 @@ func isStaticAssetPath(raw string) bool {
 	}
 	for _, segment := range strings.Split(p, "/") {
 		switch strings.ToLower(path.Ext(segment)) {
-		case ".woff", ".woff2", ".ttf", ".otf", ".eot", ".css", ".js", ".map", ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".mp4", ".webm", ".wav", ".avi", ".mov":
+		case ".woff", ".woff2", ".ttf", ".otf", ".eot", ".css", ".js", ".map", ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".ds_store", ".mp3", ".mp4", ".webm", ".wav", ".avi", ".mov":
 			return true
 		}
 	}
