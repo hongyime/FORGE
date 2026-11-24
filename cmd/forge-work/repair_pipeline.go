@@ -32,7 +32,7 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 	}
 	defer store.Close()
 
-	var stale, backfill, duplicates, strandedCampaign, failedStatic []int64
+	var stale, backfill, duplicates, strandedCampaign, staticTasks []int64
 	rows, err := store.Query(`SELECT id FROM target_leases WHERE state='claimed' AND task_id IS NULL AND updated_at < now()-interval '24 hours' ORDER BY id`)
 	if err != nil {
 		fmt.Fprintf(errw, "forge-work: stale lease query: %v\n", err)
@@ -78,7 +78,7 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 	rows.Close()
 	rows, err = store.Query(`WITH candidates AS (
  SELECT t.id, CASE WHEN t.goal ~* '^https?://' THEN regexp_replace(regexp_replace(lower(t.goal), '^https?://([^/?#]+).*$', '\1'), '^www\.', '') ELSE lower(t.goal) END AS dedupe_goal
- FROM tasks t WHERE t.admission_source='endpoint' AND t.queued=true AND t.status='created'
+ FROM tasks t WHERE t.admission_source IN ('endpoint','manual') AND t.queued=true AND t.status='created'
  AND t.first_run_at IS NULL AND t.owner IS NULL AND t.deleted_at IS NULL
  AND NOT EXISTS (SELECT 1 FROM task_phases p WHERE p.task_id=t.id)
  AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
@@ -97,23 +97,24 @@ func cmdRepairPipeline(args []string, out, errw io.Writer) int {
 		}
 	}
 	rows.Close()
-	rows, err = store.Query(`SELECT t.id FROM tasks t WHERE t.status='failed' AND t.deleted_at IS NULL
+	rows, err = store.Query(`SELECT t.id FROM tasks t WHERE t.deleted_at IS NULL
 AND t.goal ~* $1
+AND (t.status='failed' OR (t.status='created' AND t.queued=true AND t.first_run_at IS NULL AND t.owner IS NULL))
 AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
 AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
 ORDER BY t.id`, failedStaticTaskGoalPattern)
 	if err != nil {
-		fmt.Fprintf(errw, "forge-work: failed static task query: %v\n", err)
+		fmt.Fprintf(errw, "forge-work: static task query: %v\n", err)
 		return 1
 	}
 	for rows.Next() {
 		var id int64
 		if rows.Scan(&id) == nil {
-			failedStatic = append(failedStatic, id)
+			staticTasks = append(staticTasks, id)
 		}
 	}
 	rows.Close()
-	fmt.Fprintf(out, "repair-pipeline dry-run=%t\nstale unowned claimed leases: %v\nstranded campaign reservations: %v\nfeed source backfill: %v\ndisposable endpoint duplicates: %v\nfailed static-asset tasks: %v\n", !*apply, stale, strandedCampaign, backfill, duplicates, failedStatic)
+	fmt.Fprintf(out, "repair-pipeline dry-run=%t\nstale unowned claimed leases: %v\nstranded campaign reservations: %v\nfeed source backfill: %v\ndisposable queued duplicates: %v\nfailed or never-started queued static-asset tasks: %v\n", !*apply, stale, strandedCampaign, backfill, duplicates, staticTasks)
 	if !*apply {
 		return 0
 	}
@@ -137,14 +138,14 @@ WHERE id=ANY($1) AND status='leased'`, strandedCampaign); err != nil {
 		}
 	}
 	for _, id := range duplicates {
-		if _, err := deleteDisposableEndpointTask(store, id); err != nil {
+		if _, err := deleteDisposableDuplicateTask(store, id); err != nil {
 			fmt.Fprintf(errw, "forge-work: delete duplicate task %d: %v\n", id, err)
 			return 1
 		}
 	}
-	for _, id := range failedStatic {
-		if _, err := deleteFailedStaticTask(store, id); err != nil {
-			fmt.Fprintf(errw, "forge-work: delete failed static task %d: %v\n", id, err)
+	for _, id := range staticTasks {
+		if _, err := deleteDisposableStaticTask(store, id); err != nil {
+			fmt.Fprintf(errw, "forge-work: delete static task %d: %v\n", id, err)
 			return 1
 		}
 	}
@@ -152,12 +153,12 @@ WHERE id=ANY($1) AND status='leased'`, strandedCampaign); err != nil {
 	return 0
 }
 
-// deleteDisposableEndpointTask rechecks every safety predicate while holding
+// deleteDisposableDuplicateTask rechecks every safety predicate while holding
 // the task-row lock, so a worker that claims it after the audit leaves it live.
-func deleteDisposableEndpointTask(store *db.DB, id int64) (bool, error) {
+func deleteDisposableDuplicateTask(store *db.DB, id int64) (bool, error) {
 	res, err := store.Exec(`WITH deleted AS (
  DELETE FROM tasks t
- WHERE t.id=$1 AND t.admission_source='endpoint' AND t.queued=true AND t.status='created'
+ WHERE t.id=$1 AND t.admission_source IN ('endpoint','manual') AND t.queued=true AND t.status='created'
    AND t.first_run_at IS NULL AND t.owner IS NULL AND t.deleted_at IS NULL
    AND NOT EXISTS (SELECT 1 FROM task_phases p WHERE p.task_id=t.id)
    AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
@@ -171,12 +172,13 @@ func deleteDisposableEndpointTask(store *db.DB, id int64) (bool, error) {
 	return n > 0, err
 }
 
-// deleteFailedStaticTask only removes failed static targets with no findings or
-// evidence. Global assets are retained for audit and dedupe continuity.
-func deleteFailedStaticTask(store *db.DB, id int64) (bool, error) {
+// deleteDisposableStaticTask retains global assets while removing only failed
+// or never-started queued static targets with no findings or evidence.
+func deleteDisposableStaticTask(store *db.DB, id int64) (bool, error) {
 	res, err := store.Exec(`WITH deleted AS (
  DELETE FROM tasks t
- WHERE t.id=$1 AND t.status='failed' AND t.deleted_at IS NULL AND t.goal ~* $2
+ WHERE t.id=$1 AND t.deleted_at IS NULL AND t.goal ~* $2
+   AND (t.status='failed' OR (t.status='created' AND t.queued=true AND t.first_run_at IS NULL AND t.owner IS NULL))
    AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.task_id=t.id)
    AND NOT EXISTS (SELECT 1 FROM task_evidence_manifests e WHERE e.task_id=t.id)
  RETURNING t.exploration_id
