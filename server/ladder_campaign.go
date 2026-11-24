@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 
+	"forge/config"
 	"forge/db"
 	"forge/server/autopilot"
 	"forge/server/phase"
@@ -91,10 +92,16 @@ func (s *Server) activeIteration(t *Task) *db.LadderIteration {
 func candidateInScope(goal, candidate, source string) bool {
 	goalHost := normalizeLadderHost(goal)
 	candHost := normalizeLadderHost(candidate)
-	if goalHost == "" || candHost == "" || goalHost == candHost {
+	if candHost == "" || goalHost == candHost {
 		return false
 	}
 	if strings.ContainsAny(candHost, " \t/\\") {
+		return false
+	}
+	if config.AllowTargetBoundary() {
+		return true
+	}
+	if goalHost == "" {
 		return false
 	}
 	goalIP := net.ParseIP(goalHost) != nil

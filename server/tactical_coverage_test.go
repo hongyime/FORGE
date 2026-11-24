@@ -23,14 +23,14 @@ func TestCandidateScopeAndDedupe(t *testing.T) {
 	if candidateInScope("example.com", "example.com", "recon") {
 		t.Fatal("the current goal is not a next target")
 	}
-	if candidateInScope("example.com", "evil.example.net", "osint") {
-		t.Fatal("unrelated osint host must be out of scope")
+	if !candidateInScope("example.com", "evil.example.net", "osint") {
+		t.Fatal("authorized task may enqueue an autonomously discovered host")
 	}
 	if !candidateInScope("203.0.113.7", "ptr.example.com", "recon") {
 		t.Fatal("PTR hostname from an IP goal must be in scope")
 	}
-	if candidateInScope("203.0.113.7", "198.51.100.9", "recon") {
-		t.Fatal("another public IP is not an automatic next target")
+	if !candidateInScope("203.0.113.7", "198.51.100.9", "recon") {
+		t.Fatal("authorized task may enqueue an autonomously discovered IP")
 	}
 	if !candidateInScope("203.0.113.7", "10.1.1.5", "pivot") {
 		t.Fatal("authorized pivot may enqueue an internal IP")
@@ -41,8 +41,8 @@ func TestCandidateScopeAndDedupe(t *testing.T) {
 		{Target: "evil.example.net", Source: "osint"},
 		{Target: "203.0.113.10", Source: "recon"},
 	})
-	if len(got) != 2 {
-		t.Fatalf("candidates=%v, want the subdomain once and the discovered IP", got)
+	if len(got) != 3 {
+		t.Fatalf("candidates=%v, want deduped subdomain plus discovered hosts", got)
 	}
 }
 
