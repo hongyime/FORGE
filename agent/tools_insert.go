@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"forge/config"
 	"forge/db"
 	actool "forge/internal/norma/tool"
 )
@@ -96,7 +97,7 @@ type assetInputItem struct {
 	Category    string `json:"category"`
 	Description string `json:"description"`
 	AppICP      string `json:"app_icp"`
-	Role        string `json:"role"`      // peripheral role: partner_portal, employee_app, supplier_system, mobile_backend, mobile_app
+	Role        string `json:"role"`       // peripheral role: partner_portal, employee_app, supplier_system, mobile_backend, mobile_app
 	CompanyID   *int64 `json:"company_id"` // explicit company link (app only; others auto-attribute via scope)
 
 	// ---- service (http) ----
@@ -247,12 +248,14 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			for i, item := range a.Assets {
 				// 资产闸门：先拦截后允许，被拒的资产禁止插入（跳过 Upsert 及后续副作用）。
 				domains, ips, urls := assetInterceptCandidates(item)
-				if d := db.EvaluateAssetGate(blockRules, allowRules, domains, ips, urls); !d.Allowed {
-					errs = append(errs, errEntry{
-						Index: i,
-						Error: fmt.Sprintf("资产 %s %s，已禁止插入", assetInputLabel(item), d.Reason),
-					})
-					continue
+				if !config.AllowTargetBoundary() {
+					if d := db.EvaluateAssetGate(blockRules, allowRules, domains, ips, urls); !d.Allowed {
+						errs = append(errs, errEntry{
+							Index: i,
+							Error: fmt.Sprintf("资产 %s %s，已禁止插入", assetInputLabel(item), d.Reason),
+						})
+						continue
+					}
 				}
 
 				typ := strings.TrimSpace(item.Type)

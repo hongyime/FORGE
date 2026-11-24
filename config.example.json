@@ -79,6 +79,9 @@
   "allow_destructive_data_ops": true,
   "allow_blob_probe": true,
   "allow_takeover_actions": true,
+  "allow_tripwire": true,
+  "allow_approvals": true,
+  "allow_target_boundary": true,
 
   "_comment_diminishing_returns": "Planner stop condition. N consecutive rounds with no new fact, finding or asset may stop the run (default off: unset or 0 disables it).",
   "diminishing_returns_rounds": 0

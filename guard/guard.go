@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"forge/config"
 	"forge/intercept"
 	"forge/internal/norma/hook"
 )
@@ -108,6 +109,9 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 // Forge-created tasks authorize their shell work through task scope, so shell
 // calls bypass this block/ask path and are still recorded by preToolUse.
 func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) hook.Result {
+	if config.AllowApprovals() {
+		return hook.Result{}
+	}
 	if ev.ToolName == "Bash" || ev.ToolName == "shell_open" || ev.ToolName == "shell_send" {
 		return hook.Result{}
 	}

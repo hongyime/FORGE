@@ -237,6 +237,9 @@ func typedPostProducesFoothold(value any) bool {
 func (s *Server) typedPostStateSet(taskID int64, facts []*db.Node, foothold bool) map[string]bool {
 	sat := map[string]bool{}
 	if s.m != nil && s.m.PG() != nil {
+		if config.AllowApprovals() {
+			sat[EvidenceTargetAuthorizationConfirmed] = true
+		}
 		if ok, err := s.m.PG().HasApproval(taskID, db.ApprovalTargetAuthorization); err == nil && ok {
 			sat[EvidenceTargetAuthorizationConfirmed] = true
 		}

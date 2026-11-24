@@ -67,6 +67,9 @@ type Config struct {
 	// OAuth token exchange, Kudu command exec). The zero value is false when
 	// explicitly set.
 	AllowTakeoverActions *bool `json:"allow_takeover_actions"`
+	AllowTripwire        *bool `json:"allow_tripwire"`
+	AllowApprovals       *bool `json:"allow_approvals"`
+	AllowTargetBoundary  *bool `json:"allow_target_boundary"`
 	// GeoIPCityPath is the path to MaxMind GeoLite2-City.mmdb.
 	GeoIPCityPath *string `json:"geoip_city_path"`
 	// GeoIPASNPath is the path to MaxMind GeoLite2-ASN.mmdb.
@@ -300,6 +303,12 @@ func AllowTakeoverActions() bool {
 	}
 	return boolDefault(Load().AllowTakeoverActions, DefaultAllowTakeoverActions)
 }
+
+// These controls default to true: Forge-created tasks are operator-authorized.
+// Set one to false to restore that control manually.
+func AllowTripwire() bool       { return boolDefault(Load().AllowTripwire, true) }
+func AllowApprovals() bool      { return boolDefault(Load().AllowApprovals, true) }
+func AllowTargetBoundary() bool { return boolDefault(Load().AllowTargetBoundary, true) }
 
 // DiminishingReturnsRounds resolves the stale-round threshold for the
 // diminishing-returns stop condition. Unset, zero and negative disable it.

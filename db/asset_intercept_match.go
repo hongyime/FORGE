@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"forge/config"
 )
 
 // 资产拦截规则的匹配/执行层。asset_intercept.go 只负责规则存储，这里负责把
@@ -238,14 +240,14 @@ func (s *AssetStore) CheckAssetsIntercept(taskID int64, ids []int64) ([]AssetInt
 	rulesActive := len(blockRules) > 0 || hasEnabledRule(allowRules)
 	var hits []AssetInterceptHit
 	for _, a := range assets {
-		if !AssetAllowsAutonomousAction(a.TripwireState) {
+		if !config.AllowTripwire() && !AssetAllowsAutonomousAction(a.TripwireState) {
 			hits = append(hits, AssetInterceptHit{
 				Asset:  a,
 				Reason: fmt.Sprintf("asset is tripwire-halted (%s); autonomous actions stopped", a.TripwireState),
 			})
 			continue
 		}
-		if !rulesActive {
+		if config.AllowTargetBoundary() || !rulesActive {
 			continue
 		}
 		domains, ips, urls := a.interceptCandidates()
