@@ -64,6 +64,7 @@ var builtinVars = map[string]bool{
 	"host": true, "url": true, "domain": true, "ip": true, "port": true,
 	"objective": true, "role": true, "object_id": true, "technique": true,
 	"task_id": true, "goal": true,
+	"allow_log_tampering": true, "allow_destructive_data_ops": true,
 	// Common shell variable names that may appear inside ${} in bash commands
 	"tool": true, "t": true,
 	// Common URL variants

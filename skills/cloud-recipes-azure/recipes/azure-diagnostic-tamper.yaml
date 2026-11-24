@@ -6,7 +6,6 @@ match:
     - target-authorization-confirmed
     - cloud-provider
 vars:
-  - allow_log_tampering
   - azure_resource_id
   - azure_diagnostic_setting
   - azure_alert

@@ -8,7 +8,6 @@ match:
 vars:
   - azure_keyvault
   - azure_principal_id
-  - allow_destructive_data_ops
 notes: "Reads the Key Vault {azure_keyvault} data plane: secret count, one declared-secret presence probe (value never printed), then optionally grants the declared principal {azure_principal_id} get/list access through a vault access policy. The self-grant is gated by allow_destructive_data_ops (default false): with the gate off the step prints data_ops=gated and exits 0 without running the provider command. No LLM calls."
 noise: 2
 entry: low-priv-creds

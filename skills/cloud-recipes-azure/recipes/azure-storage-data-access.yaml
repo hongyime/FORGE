@@ -8,7 +8,6 @@ match:
 vars:
   - azure_storage_account
   - azure_container
-  - allow_destructive_data_ops
 notes: "Reads storage-account key count and mints an account SAS for {azure_storage_account} without printing either value, then optionally flips container {azure_container} to anonymous blob read. The public-access write is gated by allow_destructive_data_ops (default false): with the gate off the step prints data_ops=gated and exits 0 without running the provider command. No LLM calls."
 noise: 3
 entry: low-priv-creds

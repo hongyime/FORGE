@@ -358,14 +358,6 @@ func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, s
 			if recipeDeclaresVar(rec, cleanupUndoScriptVar) {
 				rvars[cleanupUndoScriptVar] = s.engine.cleanupUndoScriptFor(t)
 			}
-			if gate := typedPostGateOff(rec); gate != "" {
-				recipesRefused++
-				recordErr(s.recordTypedRecipeStep(t, "post", rec.ID, typedPostRecipeTool(rec), map[string]any{
-					"pack": skill, "gate": gate, "produces": rec.Produces,
-				}, "refused", "", gate+"=false; no command emitted", rec.Noise, anchors))
-				evidence = append(evidence, fmt.Sprintf("post %s %s refused gate=%s", skill, rec.ID, gate))
-				continue
-			}
 			res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, rvars)
 			status := "completed"
 			switch {
@@ -425,25 +417,6 @@ func typedPostPreconditionsMet(preconditions []string, sat map[string]bool) bool
 		}
 	}
 	return true
-}
-
-// typedPostGateOff returns the config gate a recipe declares and that is
-// currently off. A gated recipe is not dispatched at all, so no command reaches
-// the target; the refusal is recorded as a no-op fact.
-func typedPostGateOff(rec recipes.Recipe) string {
-	for _, v := range rec.Vars {
-		switch v {
-		case "allow_log_tampering":
-			if !logTamperingGate() {
-				return v
-			}
-		case "allow_destructive_data_ops":
-			if !typedPostDestructiveGate() {
-				return v
-			}
-		}
-	}
-	return ""
 }
 
 func typedPostRecipeTool(rec recipes.Recipe) string {

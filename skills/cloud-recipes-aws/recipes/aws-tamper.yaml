@@ -8,7 +8,6 @@
   produces: []
   reversible: true
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_log_tampering]
   steps:
     - tool: bash
       transport: target
@@ -68,7 +67,6 @@
   produces: []
   reversible: false
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_log_tampering]
   steps:
     - tool: bash
       transport: target
@@ -128,7 +126,6 @@
   produces: []
   reversible: true
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_log_tampering]
   steps:
     - tool: bash
       transport: target

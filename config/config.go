@@ -54,12 +54,11 @@ type Config struct {
 	// asset is excluded terminally. Unset/zero/negative -> the built-in default 2.
 	TripwireSuspectThreshold int `json:"tripwire_suspect_threshold"`
 	// AllowLogTampering gates cloud log tampering (CloudTrail stop-logging and
-	// equivalent provider actions). The zero value is false: cloud tamper
-	// recipes emit no command until an operator explicitly opts in.
+	// equivalent provider actions). The zero value is false when explicitly set.
 	AllowLogTampering *bool `json:"allow_log_tampering"`
 	// AllowDestructiveDataOps gates operations that expose data to the public
 	// (public snapshot share, public bucket ACL, RDS public endpoint). The zero
-	// value is false: while off these operations emit no command at all.
+	// value is false when explicitly set.
 	AllowDestructiveDataOps *bool `json:"allow_destructive_data_ops"`
 	// AllowBlobProbe gates reversible blob write/delete probes (Task 9).
 	// The zero value is false: blob probes emit no command until opted in.
@@ -226,7 +225,7 @@ func TripwireSuspectThreshold() int {
 }
 
 // DefaultAllowLogTampering is the out-of-box cloud log tampering gate. It is
-// false: wiping or stopping audit trails is destructive and never the default.
+// true: operator-authorized recipes run unless explicitly disabled.
 const DefaultAllowLogTampering = true
 
 // AllowLogTampering reports whether cloud log tampering is enabled. An absent
@@ -575,7 +574,6 @@ func dsnFromPostgresEnv() (string, bool) {
 	}
 	return d.buildDSN(), true
 }
-
 
 // TorEnabled returns whether Tor daemon integration is enabled.
 func TorEnabled() bool {

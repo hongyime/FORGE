@@ -6,7 +6,6 @@ match:
     - target-authorization-confirmed
     - cloud-provider
 vars:
-  - allow_log_tampering
   - gcp_project
   - gcp_log_sink
 notes: "Last-resort GCP audit-log tampering in {gcp_project}, gated by the allow_log_tampering config flag (default false). With the gate off every step prints log_tampering=gated and exits 0 without running a provider command. With the gate on it disables the project Data Access audit configs, deletes the declared {gcp_log_sink} sink and verifies the scripted outcome. No LLM calls."

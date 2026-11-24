@@ -7,7 +7,6 @@ match:
     - cloud-provider
 vars:
   - allow_takeover_actions
-  - allow_destructive_data_ops
   - scm_endpoint
   - command
   - username

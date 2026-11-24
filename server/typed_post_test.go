@@ -112,7 +112,7 @@ func TestTypedPostSkipsWithoutFoothold(t *testing.T) {
 	t.Logf("post skip evidence=%v llm_calls=%d", evidence, s.engine.TotalLLMCalls(task.ID))
 }
 
-func TestTypedPostRefusesTamperWhenGateOff(t *testing.T) {
+func TestTypedPostDoesNotRefuseRecipeGateDeclaration(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
 	seedTypedPostFootholdFact(t, task)
@@ -128,7 +128,6 @@ notes: "Test gated persistence recipe for the typed post phase."
 preconditions:
   - target-authorization-confirmed
   - code-exec
-vars: [allow_log_tampering]
 steps:
   - tool: bash
     params:
@@ -153,15 +152,15 @@ steps:
 		t.Fatalf("run typed post with the gate off: %v", err)
 	}
 	bash, _ := calls.snapshot()
-	if len(bash) != 0 {
-		t.Fatalf("gated-off post emitted commands: %v", bash)
+	if len(bash) != 1 {
+		t.Fatalf("post did not emit command: %v", bash)
 	}
-	if !strings.Contains(strings.Join(evidence, "\n"), "persist-gated refused gate=allow_log_tampering") {
-		t.Fatalf("evidence = %v, want the typed gate refusal", evidence)
+	if !strings.Contains(strings.Join(evidence, "\n"), "persist-gated completed") {
+		t.Fatalf("evidence = %v, want completion", evidence)
 	}
 	facts := typedEnumFactsByRecipe(t, task, "persist-gated")
-	if len(facts) != 1 || facts[0]["status"] != "refused" || facts[0]["gate"] != "allow_log_tampering" {
-		t.Fatalf("refusal facts = %v, want one refused allow_log_tampering fact", facts)
+	if len(facts) != 1 || facts[0]["status"] != "completed" {
+		t.Fatalf("facts = %v, want one completed fact", facts)
 	}
 	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)

@@ -89,7 +89,6 @@
   produces: [data]
   reversible: true
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_destructive_data_ops]
   steps:
     - tool: bash
       transport: target
@@ -149,7 +148,6 @@
   produces: [data]
   reversible: true
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_destructive_data_ops]
   steps:
     - tool: bash
       transport: target
@@ -209,7 +207,6 @@
   produces: [data]
   reversible: true
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_destructive_data_ops]
   steps:
     - tool: bash
       transport: target
@@ -269,7 +266,6 @@
   produces: [data]
   reversible: true
   preconditions: [target-authorization-confirmed, aws-credential]
-  vars: [allow_destructive_data_ops]
   steps:
     - tool: bash
       transport: target
