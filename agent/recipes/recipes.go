@@ -51,7 +51,9 @@ const (
 	MaxTimeoutSeconds = 600
 )
 
-var kebabID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+// kebabID permits the lowercase slug format used by seeded packs, including
+// legacy underscores and executable-style suffixes such as lolbin-cscript.exe.
+var kebabID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*(\.[a-z0-9]+)*$`)
 var varName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 var placeholder = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 
@@ -66,6 +68,9 @@ var builtinVars = map[string]bool{
 	"task_id": true, "goal": true,
 	"allow_log_tampering": true, "allow_destructive_data_ops": true,
 	"allow_blob_probe": true, "allow_takeover_actions": true,
+	// Generated LOLBin handoff templates use these uppercase placeholders.
+	"CLSID": true, "CMD": true, "LSASS_PID": true, "PATH": true,
+	"PATH_ABSOLUTE": true, "PATH_SMB": true, "PID": true, "REMOTEURL": true,
 	// Common shell variable names that may appear inside ${} in bash commands
 	"tool": true, "t": true,
 	// Common URL variants

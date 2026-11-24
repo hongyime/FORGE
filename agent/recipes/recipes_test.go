@@ -122,3 +122,11 @@ func TestLoadDirRejectsMalformedRecipes(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadDirAcceptsExecutableSuffix(t *testing.T) {
+	dir := t.TempDir()
+	writeRecipeFile(t, dir, "r.yaml", "id: lolbin-cscript.exe\nnotes: n\nsteps: [{tool: bash, params: {x: y}, needs_llm: false, timeout_seconds: 5}]\n")
+	if _, err := LoadDir(dir); err != nil {
+		t.Fatalf("executable suffix should be valid: %v", err)
+	}
+}
