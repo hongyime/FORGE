@@ -27,6 +27,7 @@ const (
 	// Gate reasons are the skip causes the phaseGate helper returns.
 	GateReasonNoAuth              = "target authorization not confirmed"
 	GateReasonNoEnumeration       = "no enumeration service evidence"
+	GateReasonNoScope             = "task scope is missing or uninitialized"
 	GateReasonNoVulnCandidates    = "no vulnerability candidates"
 	GateReasonNoExploitCandidates = "no exploit candidates"
 	GateReasonNoFoothold          = "no foothold"

@@ -984,6 +984,9 @@ func unixNanoOrZero(t *time.Time) int64 {
 
 func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor, pg *pgdb.DB) *Task {
 	g := guard.NewWithInterceptor(ic)
+	g.SetInputHardener(func(input json.RawMessage) (json.RawMessage, error) {
+		return hardenRecipeBashInput(input, nil)
+	})
 	if pg != nil {
 		id := pt.ID
 		g.SetAuditSink(func(entry guard.AuditEntry) {

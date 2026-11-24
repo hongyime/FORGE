@@ -28,8 +28,8 @@ func (s *Server) phaseGate(t *Task, kind string, p phase.Phase) (bool, string) {
 	return true, ""
 }
 
-// gateVuln requires a task-scoped target. Enumeration is evidence, not an
-// authorization prerequisite for an operator-authorized Forge task.
+// gateVuln requires enumerated service evidence for host/IP targets. A missing
+// task scope is reported distinctly so the caller can repair initialization.
 func (s *Server) gateVuln(t *Task, kind string) (bool, string) {
 	if t == nil {
 		return false, GateReasonNoEnumeration
@@ -40,8 +40,12 @@ func (s *Server) gateVuln(t *Task, kind string) (bool, string) {
 		}
 		return false, GateReasonNoWebTarget
 	}
-	if scopes, err := s.m.Assets().ListTaskScope(typedReconTaskID(t)); err == nil && len(scopes) > 0 {
+	facts, err := t.Store.ListByKind(db.KindFact, 500)
+	if err == nil && len(typedReconOpenPorts(facts, s.gateAssets(typedReconTaskID(t)))) > 0 {
 		return true, ""
+	}
+	if scopes, err := s.m.Assets().ListTaskScope(typedReconTaskID(t)); err != nil || len(scopes) == 0 {
+		return false, GateReasonNoScope
 	}
 	return false, GateReasonNoEnumeration
 }

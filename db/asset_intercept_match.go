@@ -9,11 +9,10 @@ import (
 	"forge/config"
 )
 
-// 资产拦截规则的匹配/执行层。asset_intercept.go 只负责规则存储，这里负责把
-// 「目标资产」的域名/IP/URL 与启用中的规则做匹配。供 agent 工具（add_intent、
-// insert_assets）在下发意图 / 插入资产前调用，命中则拒绝。
+// Asset interception matching and execution. asset_intercept.go stores rules;
+// this file matches target asset domains, IPs, URLs, and CIDRs for agent tools.
 
-// AssetInterceptKindLabel 返回 kind 的中文标签，用于给 agent 的说明消息。
+// AssetInterceptKindLabel returns the human-readable kind label used in agent messages.
 func AssetInterceptKindLabel(kind string) string {
 	switch kind {
 	case "exact_domain":
@@ -29,7 +28,7 @@ func AssetInterceptKindLabel(kind string) string {
 	case "fuzzy_url":
 		return "URL(模糊)"
 	case "cidr":
-		return "CIDR 网段"
+		return "CIDR range"
 	}
 	return kind
 }

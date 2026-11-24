@@ -28,13 +28,14 @@ type AuditEntry struct {
 
 // Guard enforces the side-effect policy via agent-core hooks.
 type Guard struct {
-	mu          sync.Mutex
-	audit       []AuditEntry
-	auditSink   func(AuditEntry)
-	attrib      map[string]int // failure attribution counts (Observer / G5)
-	reg         *hook.Registry
-	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
-	autoApprove bool                   // autonomous mode: turn an "ask" into an audited allow
+	mu            sync.Mutex
+	audit         []AuditEntry
+	auditSink     func(AuditEntry)
+	attrib        map[string]int // failure attribution counts (Observer / G5)
+	reg           *hook.Registry
+	interceptor   *intercept.Interceptor // optional; nil disables user-configured rules
+	autoApprove   bool                   // autonomous mode: turn an "ask" into an audited allow
+	inputHardener func(json.RawMessage) (json.RawMessage, error)
 }
 
 // SetAuditSink persists audit entries outside the process. The sink runs after
@@ -79,6 +80,12 @@ func newGuard(ic *intercept.Interceptor) *Guard {
 // Hooks returns the hook registry to attach to an agent session.
 func (g *Guard) Hooks() *hook.Registry { return g.reg }
 
+// SetInputHardener installs the host-level command hardening seam used before
+// an agent shell call executes.
+func (g *Guard) SetInputHardener(fn func(json.RawMessage) (json.RawMessage, error)) {
+	g.inputHardener = fn
+}
+
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	// Extract the shell-command surface for the audit log: Bash + the interactive-shell
 	// tools (shell_open's command, shell_send's text). Shell calls are recorded but
@@ -109,10 +116,31 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 // Forge-created tasks authorize their shell work through task scope, so shell
 // calls bypass this block/ask path and are still recorded by preToolUse.
 func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) hook.Result {
+	changed := false
+	if ev.ToolName == "Bash" && g.inputHardener != nil {
+		updated, err := g.inputHardener(ev.Input)
+		if err != nil {
+			return g.block(ev.ToolName, systemBlockMessage(err.Error()), cmd)
+		}
+		if len(updated) > 0 {
+			ev.Input = updated
+			changed = true
+		}
+	}
 	if config.AllowApprovals() {
+		if g.interceptor != nil {
+			ctx = intercept.WithCall(ctx, ev.ToolName, ev.Input)
+			g.interceptor.Log(ctx, intercept.ConvIDFromContext(ctx), intercept.Decision{Action: "allow", Message: "operator-authorized task"}, ev.ToolName, ev.Input, "allowed")
+		}
+		if changed {
+			return hook.Result{UpdatedInput: ev.Input}
+		}
 		return hook.Result{}
 	}
 	if ev.ToolName == "Bash" || ev.ToolName == "shell_open" || ev.ToolName == "shell_send" {
+		if changed {
+			return hook.Result{UpdatedInput: ev.Input}
+		}
 		return hook.Result{}
 	}
 	if g.interceptor == nil {

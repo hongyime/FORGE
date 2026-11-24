@@ -348,7 +348,7 @@ steps:
   - tool: bash
     params:
       handoff: planner
-      payload: '%s'
+      payload: %s
       inverse: 'shell-only, no persistent changes'
       objective: 'Authorize %s %s escape on {host}.'
     needs_llm: true
@@ -359,7 +359,7 @@ produces: [foothold]
 reversible: true
 preconditions: [target-authorization-confirmed, os-linux]
 # Auto-generated from GTFOBins on %s
-`, name, escapeType, name, escapeType, name, payload, name, escapeType, time.Now().Format("2006-01-02"))
+`, name, escapeType, name, escapeType, name, yamlQuote(payload), name, escapeType, time.Now().Format("2006-01-02"))
 }
 
 // writeRecipe writes a recipe file.

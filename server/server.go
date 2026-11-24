@@ -363,8 +363,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// FORGE_ADMIN_PASSWORD, when configured, before any request.
 	s.bootstrapAuth()
 	s.initSideQuestions()
-	// 熔断阈值/冷却是失败路径上的热参数，启动时把全局重试策略推给 Registry 一次；
-	// 之后每次保存策略再推一次（saveLLMRetryPolicy）。
+	// Circuit-breaker thresholds and cooldowns are hot failure-path settings;
+	// apply the retry policy at startup and again whenever the policy is saved.
 	s.applyRetryPolicy()
 	// Every task uses a stable task router. An empty explicit chain is resolved by
 	// that router through Agent bindings and then the global provider, so adding a
