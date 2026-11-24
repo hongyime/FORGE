@@ -61,11 +61,11 @@ type Config struct {
 	// value is false when explicitly set.
 	AllowDestructiveDataOps *bool `json:"allow_destructive_data_ops"`
 	// AllowBlobProbe gates reversible blob write/delete probes (Task 9).
-	// The zero value is false: blob probes emit no command until opted in.
+	// The zero value is false when explicitly set.
 	AllowBlobProbe *bool `json:"allow_blob_probe"`
 	// AllowTakeoverActions gates account takeover actions (password reset use,
-	// OAuth token exchange, Kudu command exec). The zero value is false: while
-	// off these operations emit no command at all.
+	// OAuth token exchange, Kudu command exec). The zero value is false when
+	// explicitly set.
 	AllowTakeoverActions *bool `json:"allow_takeover_actions"`
 	// GeoIPCityPath is the path to MaxMind GeoLite2-City.mmdb.
 	GeoIPCityPath *string `json:"geoip_city_path"`

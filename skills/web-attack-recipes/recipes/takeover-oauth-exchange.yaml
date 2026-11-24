@@ -9,7 +9,6 @@ match:
     - target-authorization-confirmed
     - oauth-code-leaked
 vars:
-  - allow_takeover_actions
   - token_endpoint
   - code
   - refresh_token

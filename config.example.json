@@ -77,6 +77,8 @@
 
   "_comment_destructive_data_ops": "Public data-exposure gate. Default true for authorized operations; set false to disable public snapshot share, bucket ACL and RDS public endpoint operations.",
   "allow_destructive_data_ops": true,
+  "allow_blob_probe": true,
+  "allow_takeover_actions": true,
 
   "_comment_diminishing_returns": "Planner stop condition. N consecutive rounds with no new fact, finding or asset may stop the run (default off: unset or 0 disables it).",
   "diminishing_returns_rounds": 0

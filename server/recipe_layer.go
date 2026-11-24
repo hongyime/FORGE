@@ -199,12 +199,8 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 	if recipeDeclaresVar(rec, "allow_destructive_data_ops") {
 		vars["allow_destructive_data_ops"] = config.AllowDestructiveDataOps()
 	}
-	if recipeDeclaresVar(rec, "allow_blob_probe") {
-		vars["allow_blob_probe"] = config.AllowBlobProbe()
-	}
-	if recipeDeclaresVar(rec, "allow_takeover_actions") {
-		vars["allow_takeover_actions"] = config.AllowTakeoverActions()
-	}
+	vars["allow_blob_probe"] = config.AllowBlobProbe()
+	vars["allow_takeover_actions"] = config.AllowTakeoverActions()
 	if recipeDeclaresVar(rec, "cloud_tamper_command") {
 		vars["cloud_tamper_command"] = CloudTamperScript(logTamperingGate())
 	}

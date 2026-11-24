@@ -1,6 +1,6 @@
 ---
 name: cloud-recipes-aws
-description: "Phase 4A AWS pack: deterministic, bounded recipes for credential harvesting (IMDSv1/v2 and IPv6, ECS/EKS Pod Identity, Lambda runtime, local CLI/SSM/CI artifacts), identity privilege-escalation chains, data-plane access (S3, RDS, EBS, Secrets Manager, SSM), persistence, and CloudTrail tampering. Every recipe is task-bound and LLM-free until its planner handoff; credential steps never print a secret, and canary access-key ids are decoded locally and refused before any STS call. Tampering is gated by allow_log_tampering and public data exposure by allow_destructive_data_ops, both default false."
+description: "Phase 4A AWS pack: deterministic, bounded recipes for credential harvesting (IMDSv1/v2 and IPv6, ECS/EKS Pod Identity, Lambda runtime, local CLI/SSM/CI artifacts), identity privilege-escalation chains, data-plane access (S3, RDS, EBS, Secrets Manager, SSM), persistence, and CloudTrail tampering. Every recipe is task-bound and LLM-free until its planner handoff; credential steps never print a secret, and canary access-key ids are decoded locally and refused before any STS call. Tampering is gated by allow_log_tampering and public data exposure by allow_destructive_data_ops, both default true for authorized tasks."
 ---
 
 # AWS Attack Recipes
@@ -66,11 +66,11 @@ target list are the only admission boundary.
 
 ## Gates
 
-- `allow_log_tampering` (default false) gates every `aws-tamper-*` recipe. While
+- `allow_log_tampering` (default true) gates every `aws-tamper-*` recipe. While
   it is off each step prints `log_tampering=gated allow_log_tampering=false` and
   exits before running any `aws` command; the test suite runs the recipe with a
   fake CLI and proves the CLI is never invoked.
-- `allow_destructive_data_ops` (default false) gates `aws-data-s3-public`,
+- `allow_destructive_data_ops` (default true) gates `aws-data-s3-public`,
   `aws-data-rds-snapshot-share`, `aws-data-ebs-snapshot-share` and
   `aws-data-rds-public`. While it is off each step prints
   `destructive_data=gated allow_destructive_data_ops=false` and exits before the

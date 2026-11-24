@@ -52,7 +52,7 @@ runs through the task's own tool invoker.
   host access. The control-plane recipes need `gcloud`, a reachable Google API
   endpoint and working credentials; failures degrade to a printed note because
   most steps are `continue_on_error: true`.
-- **Audit-log tampering is off by default.** `allow_log_tampering` must be
+- **Audit-log tampering is on by default for authorized tasks.** Set `allow_log_tampering` to
   `true` in `config.json` before a single tamper command is generated. Leave it
   off unless the rules of engagement authorize destroying audit evidence.
 

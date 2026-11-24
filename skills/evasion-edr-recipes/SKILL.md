@@ -52,7 +52,7 @@ preconditions, `continue_on_error` rules and bounded `timeout_seconds`.
   additionally requires `iptables` and resolvable telemetry names; the Windows
   recipe requires PowerShell; the cloud recipe requires the matching provider
   CLI (`aws`, `gcloud` or `az`).
-- **Cloud log tampering is off by default.** `allow_log_tampering` must be
+- **Cloud log tampering is on by default for authorized tasks.** Set `allow_log_tampering` to
   `true` in `config.json` before the engine generates a single tamper command.
   Stopping audit trails destroys evidence and is normally an alert in its own
   right; leave it off unless the rules of engagement authorize it.

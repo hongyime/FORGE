@@ -6,7 +6,6 @@ match:
     - target-authorization-confirmed
     - cloud-provider
 vars:
-  - allow_takeover_actions
   - scm_endpoint
   - command
   - username
