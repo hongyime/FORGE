@@ -17,20 +17,20 @@ var mitreMappingJSON []byte
 
 // MITRETechnique represents a MITRE ATT&CK technique.
 type MITRETechnique struct {
-	ID          string   `json:"technique_id"`
-	Name        string   `json:"name"`
-	Tactic      string   `json:"tactic"`
-	Description string   `json:"description,omitempty"`
-	URL         string   `json:"url,omitempty"`
+	ID          string `json:"technique_id"`
+	Name        string `json:"name"`
+	Tactic      string `json:"tactic"`
+	Description string `json:"description,omitempty"`
+	URL         string `json:"url,omitempty"`
 }
 
 // RecipeMapping maps a recipe ID to MITRE techniques.
 type RecipeMapping struct {
-	RecipeID    string   `json:"recipe_id"`
-	Techniques  []string `json:"techniques"`
-	Tactic      string   `json:"tactic"`
-	Confidence  string   `json:"confidence"` // high, medium, low
-	Source      string   `json:"source"`     // explicit, inferred, auto
+	RecipeID   string   `json:"recipe_id"`
+	Techniques []string `json:"techniques"`
+	Tactic     string   `json:"tactic"`
+	Confidence string   `json:"confidence"` // high, medium, low
+	Source     string   `json:"source"`     // explicit, inferred, auto
 }
 
 // MITREMapper provides recipe-to-technique mapping.
@@ -63,6 +63,12 @@ func NewMITREMapper() (*MITREMapper, error) {
 func (m *MITREMapper) Lookup(recipeID string) []string {
 	mapping, ok := m.mappings[recipeID]
 	if !ok {
+		// Auto-discovered LOLBins may arrive before their hand-curated mapping.
+		// Keep them searchable under the conservative parent technique until a
+		// more specific mapping is added.
+		if strings.HasPrefix(strings.ToLower(recipeID), "lolbin-") {
+			return []string{"T1218"}
+		}
 		return nil
 	}
 	return mapping.Techniques
@@ -120,17 +126,17 @@ func InferTechnique(recipeID, goalType, assetType string, priorState []string) [
 
 	// Goal type to technique mapping
 	goalTechniques := map[string][]string{
-		"recon":     {"T1595", "T1590", "T1589"}, // Active Scanning, Gather Victim Info
-		"enum":      {"T1046", "T1087", "T1018"}, // Network Service Scanning, Account Discovery
-		"exploit":   {"T1190", "T1133", "T1078"}, // Exploit Public App, External Remote Services
-		"post":      {"T1059", "T1021"},          // Command and Scripting Interpreter
-		"privesc":   {"T1548", "T1068"},          // Abuse Elevation Control, Exploit for Client Execution
-		"credential":{"T1003", "T1558"},          // OS Credential Dumping, Steal or Forge Kerberos Tickets
-		"lateral":   {"T1021", "T1563"},          // Remote Services, Remote Service Session Hijacking
-		"exfil":     {"T1041", "T1048"},          // Exfiltration Over C2 Channel, Exfiltration Over Alternative Protocol
-		"persist":   {"T1053", "T1547"},          // Scheduled Task/Job, Boot or Logon Autostart Execution
-		"evasion":   {"T1562", "T1070"},          // Impair Defenses, Indicator Removal
-		"c2":        {"T1071", "T1090"},          // Application Layer Protocol, Proxy
+		"recon":      {"T1595", "T1590", "T1589"}, // Active Scanning, Gather Victim Info
+		"enum":       {"T1046", "T1087", "T1018"}, // Network Service Scanning, Account Discovery
+		"exploit":    {"T1190", "T1133", "T1078"}, // Exploit Public App, External Remote Services
+		"post":       {"T1059", "T1021"},          // Command and Scripting Interpreter
+		"privesc":    {"T1548", "T1068"},          // Abuse Elevation Control, Exploit for Client Execution
+		"credential": {"T1003", "T1558"},          // OS Credential Dumping, Steal or Forge Kerberos Tickets
+		"lateral":    {"T1021", "T1563"},          // Remote Services, Remote Service Session Hijacking
+		"exfil":      {"T1041", "T1048"},          // Exfiltration Over C2 Channel, Exfiltration Over Alternative Protocol
+		"persist":    {"T1053", "T1547"},          // Scheduled Task/Job, Boot or Logon Autostart Execution
+		"evasion":    {"T1562", "T1070"},          // Impair Defenses, Indicator Removal
+		"c2":         {"T1071", "T1090"},          // Application Layer Protocol, Proxy
 	}
 
 	for gt, techs := range goalTechniques {
@@ -174,7 +180,7 @@ func InferTechnique(recipeID, goalType, assetType string, priorState []string) [
 // GenerateMapping creates a recipe mapping from metadata.
 func GenerateMapping(recipeID, goalType, assetType string, priorState []string) RecipeMapping {
 	techniques := InferTechnique(recipeID, goalType, assetType, priorState)
-	
+
 	tactic := "unknown"
 	for _, t := range techniques {
 		if strings.HasPrefix(t, "T159") {

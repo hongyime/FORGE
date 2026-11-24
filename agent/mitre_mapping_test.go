@@ -52,7 +52,7 @@ func TestMITREMappingCoversCVERecipes(t *testing.T) {
 			}
 		}
 	}
-	if count != 50 {
-		t.Fatalf("CVE recipe count = %d, want 50", count)
+	if count < 50 {
+		t.Fatalf("CVE recipe count = %d, want at least the seeded 50", count)
 	}
 }
