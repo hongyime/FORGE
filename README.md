@@ -261,6 +261,8 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **Task authorization boundary.** Every task created in FORGE is operator-authorized by default. The task's persisted scope is the traffic boundary: speculative discovery, exploitation, lateral movement, privilege escalation, and destructive techniques may be considered within that scope. Phase 3 records a formal candidate node even when no known signature is confirmed, so Phase 4 can continue task-scoped speculative testing. No task may dispatch work outside its persisted scope.
 
+**Pivot campaign behavior.** Discovered hostnames and IPs are tagged `source=pivot` when entering the campaign queue, so in-scope pivot expansion is not discarded. Campaign progression drains the queued candidate frontier and is not capped at four iterations.
+
 **Boundary.** Per operator policy, the target list is an auditable record, not an enforcement boundary. Traffic to a target absent from the list is not blocked and does not require operator or guard approval, and FORGE adds discovered targets autonomously. Containment is enforced at credential facts and at the asset gates. See `docs/cairn-autonomy.md`.
 
 ## Configuration

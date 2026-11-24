@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	// typedLadderIterationBudget bounds how many typed-ladder passes one task
-	// may run. shortcut: 4 passes, raise only with an operator budget control.
+	// typedLadderIterationBudget is retained as legacy metadata for existing
+	// iteration rows; campaign progression is queue-driven and not capped here.
 	typedLadderIterationBudget = 4
 	// typedLadderMaxReentries bounds enumerate re-entry from exploit or pivot.
 	typedLadderMaxReentries = 2
@@ -188,9 +188,6 @@ func (s *Server) advanceLadderCampaign(ctx context.Context, t *Task, taskID int6
 	if err := s.enqueueHarvestedCandidates(t, taskID, active.Target); err != nil {
 		return false, err
 	}
-	if active.Iteration >= active.Budget {
-		return false, nil
-	}
 	var created *db.LadderIteration
 	for {
 		next, err := store.NextLadderCandidate(taskID)
@@ -254,12 +251,12 @@ func (s *Server) harvestTaskCandidates(t *Task, taskID int64, goal string) []lad
 				if a == nil {
 					continue
 				}
-				source := "enumerate"
+				source := "pivot"
 				if a.Domain != "" {
 					raw = append(raw, ladderCandidate{Target: a.Domain, Kind: "domain", Source: source})
 				}
 				if a.IP != "" {
-					raw = append(raw, ladderCandidate{Target: a.IP, Kind: "ip", Source: "recon"})
+					raw = append(raw, ladderCandidate{Target: a.IP, Kind: "ip", Source: source})
 				}
 				if a.URL != "" {
 					raw = append(raw, ladderCandidate{Target: a.URL, Kind: "url", Source: source})
@@ -303,16 +300,12 @@ func candidatesFromFacts(facts []*db.Node) []ladderCandidate {
 func candidatesFromContractPayload(payload map[string]any) []ladderCandidate {
 	var out []ladderCandidate
 	if dns, ok := payload["dns"].(map[string]any); ok {
-		for typ, raw := range dns {
-			source := "recon"
-			if strings.EqualFold(typ, "PTR") {
-				source = "recon"
-			}
-			out = append(out, hostListCandidates(raw, source)...)
+		for _, raw := range dns {
+			out = append(out, hostListCandidates(raw, "pivot")...)
 		}
 	}
-	out = append(out, hostListCandidates(payload["tls_san"], "recon")...)
-	out = append(out, hostListCandidates(payload["osint"], "osint")...)
+	out = append(out, hostListCandidates(payload["tls_san"], "pivot")...)
+	out = append(out, hostListCandidates(payload["osint"], "pivot")...)
 	if rows, ok := payload["ip_asn"].([]any); ok {
 		for _, row := range rows {
 			m, _ := row.(map[string]any)
@@ -320,7 +313,7 @@ func candidatesFromContractPayload(payload map[string]any) []ladderCandidate {
 				continue
 			}
 			if ip, _ := m["ip"].(string); ip != "" {
-				out = append(out, ladderCandidate{Target: ip, Kind: "ip", Source: "recon"})
+				out = append(out, ladderCandidate{Target: ip, Kind: "ip", Source: "pivot"})
 			}
 		}
 	}

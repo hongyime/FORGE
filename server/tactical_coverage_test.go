@@ -217,10 +217,10 @@ func TestTypedReconIPContractIsMoreThanPTR(t *testing.T) {
 	}
 }
 
-func TestCampaignDequeuesNextTargetAndExhaustsBudget(t *testing.T) {
+func TestCampaignDequeuesBeyondLegacyBudget(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
-	for _, host := range []string{"a.example.com", "b.example.com", "c.example.com", "d.example.com"} {
+	for _, host := range []string{"a.example.com", "b.example.com", "c.example.com", "d.example.com", "e.example.com", "f.example.com"} {
 		if _, err := s.m.PG().EnqueueLadderCandidate(db.LadderCandidate{
 			TaskID: taskID, DedupeKey: ladderDedupeKey("domain", host), Target: host, Kind: "domain", Source: "recon",
 		}); err != nil {
@@ -239,15 +239,15 @@ func TestCampaignDequeuesNextTargetAndExhaustsBudget(t *testing.T) {
 	if !s.runTypedGoalEngine(context.Background(), task) {
 		t.Fatal("typed engine did not run")
 	}
-	if got := len(runner.firstCalls()); got != typedLadderIterationBudget*7 {
-		t.Fatalf("phase calls=%d, want %d", got, typedLadderIterationBudget*7)
+	if got := len(runner.firstCalls()); got != 6*7 {
+		t.Fatalf("phase calls=%d, want 6 iterations", got)
 	}
 	iterations, err := s.m.PG().ListLadderIterations(taskID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(iterations) != typedLadderIterationBudget {
-		t.Fatalf("iterations=%d, want budget %d", len(iterations), typedLadderIterationBudget)
+	if len(iterations) != 6 {
+		t.Fatalf("iterations=%d, want all 6 queued targets", len(iterations))
 	}
 	if iterations[len(iterations)-1].Outcome != "exhausted" {
 		t.Fatalf("last outcome=%s", iterations[len(iterations)-1].Outcome)
@@ -256,8 +256,8 @@ func TestCampaignDequeuesNextTargetAndExhaustsBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(candidates) != 4 {
-		t.Fatalf("candidates=%d, want 4 after duplicate rejection", len(candidates))
+	if len(candidates) != 6 {
+		t.Fatalf("candidates=%d, want 6 after duplicate rejection", len(candidates))
 	}
 	queued := 0
 	for _, c := range candidates {
@@ -271,7 +271,7 @@ func TestCampaignDequeuesNextTargetAndExhaustsBudget(t *testing.T) {
 	if s.engine.Started(task.ID) {
 		t.Fatal("planner closed the loop")
 	}
-	manifest, err := s.m.PG().LoadEvidenceManifest(taskID, typedLadderIterationBudget)
+	manifest, err := s.m.PG().LoadEvidenceManifest(taskID, 6)
 	if err != nil || manifest == nil || !manifest.Sealed {
 		t.Fatalf("manifest=%v err=%v", manifest, err)
 	}
