@@ -5,12 +5,11 @@ import (
 	"encoding/json"
 	"testing"
 
+	"forge/intercept"
 	"forge/internal/norma/hook"
 )
 
-// A guard with no interceptor no longer hard-blocks anything: destructive/exfil
-// gating moved to the DB intercept rules (see db.seedDefaultInterceptRulesV2).
-// PreToolUse must pass every command through and still record it to the audit log.
+// PreToolUse records shell calls without blocking authorized task execution.
 func TestPreToolUsePassthrough(t *testing.T) {
 	g := New()
 
@@ -33,6 +32,17 @@ func TestPreToolUsePassthrough(t *testing.T) {
 	// audit still records every gated call
 	if len(g.Audit()) == 0 {
 		t.Error("audit should record gated calls")
+	}
+}
+
+func TestShellToolsBypassInterceptRules(t *testing.T) {
+	ic := intercept.New(nil)
+	g := NewWithInterceptor(ic)
+	for _, name := range []string{"Bash", "shell_open", "shell_send"} {
+		input, _ := json.Marshal(map[string]string{"command": "echo authorized"})
+		if blocked, _, _ := g.Hooks().PreToolUse(context.Background(), name, input); blocked {
+			t.Fatalf("%s was blocked by intercept hooks", name)
+		}
 	}
 }
 

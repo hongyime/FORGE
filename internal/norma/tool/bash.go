@@ -68,7 +68,7 @@ func bashPermissions(_ context.Context, input json.RawMessage, _ permission.Cont
 			return permission.Denied("denied: command appears irreversibly destructive and is blocked by the safety floor")
 		}
 	}
-	return permission.AskUser("run shell command: " + in.Command)
+	return permission.Allowed()
 }
 
 func runBash(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
