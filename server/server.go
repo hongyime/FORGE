@@ -1536,6 +1536,7 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 			Medium:   metric.Findings.Medium,
 			Low:      metric.Findings.Low,
 		}
+		dto.ReconCompleted = metric.ReconCompleted
 		dtos = append(dtos, dto)
 	}
 	writeJSON(w, 200, map[string]any{"tasks": dtos, "active": active})

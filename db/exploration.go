@@ -1473,6 +1473,7 @@ type TaskListMetrics struct {
 	Goals          GoalCounts
 	RunningIntents int                   // kind='intent' 且 state='running' 的条数，即运行中 Worker 数
 	Findings       FindingSeverityCounts // findings 表里该任务的漏洞数（按严重度分档）
+	ReconCompleted bool                  // recon phase reached done/skipped; independent of findings
 }
 
 // TaskListMetricsAll returns list aggregates for every live task in one query.
@@ -1492,7 +1493,8 @@ func (d *DB) TaskListMetricsAll() (map[int64]TaskListMetrics, error) {
 		       COALESCE(finding_metrics.critical,0),
 		       COALESCE(finding_metrics.high,0),
 		       COALESCE(finding_metrics.medium,0),
-		       COALESCE(finding_metrics.low,0)
+		       COALESCE(finding_metrics.low,0),
+		       COALESCE(recon_metrics.completed,false)
 		FROM tasks task
 		LEFT JOIN LATERAL (
 			SELECT SUM(input_tokens) AS input_tokens,
@@ -1528,6 +1530,11 @@ func (d *DB) TaskListMetricsAll() (map[int64]TaskListMetrics, error) {
 			FROM findings
 			WHERE task_id=task.id
 		) finding_metrics ON true
+		LEFT JOIN LATERAL (
+			SELECT bool_or(status IN ('done','skipped')) AS completed
+			FROM task_phases
+			WHERE task_id=task.id AND phase=1
+		) recon_metrics ON true
 		WHERE task.deleted_at IS NULL`)
 	if err != nil {
 		return nil, err
@@ -1551,6 +1558,7 @@ func (d *DB) TaskListMetricsAll() (map[int64]TaskListMetrics, error) {
 			&metrics.Findings.High,
 			&metrics.Findings.Medium,
 			&metrics.Findings.Low,
+			&metrics.ReconCompleted,
 		); err != nil {
 			return nil, err
 		}
