@@ -803,6 +803,7 @@ type Agent struct {
 	Name             string `json:"name"`
 	Description      string `json:"description"`
 	Role             string `json:"role"`
+	Class            string `json:"class"` // production | platform | test
 	Builtin          bool   `json:"builtin"`
 	Enabled          bool   `json:"enabled"`
 	LLMProfileID     *int64 `json:"llm_profile_id"`    // 绑定的 LLM 配置;nil=跟随任务/会话 pin,再回退全局激活
@@ -834,7 +835,24 @@ func scanAgent(sc interface{ Scan(...any) error }) (*Agent, error) {
 		v := prof.Int64
 		a.LLMProfileID = &v
 	}
+	if err == nil {
+		a.Class = agentClass(a.Key, a.Role)
+	}
 	return &a, err
+}
+
+func agentClass(key, role string) string {
+	switch key {
+	case "planner", "worker", "reporter":
+		return "production"
+	case "auto", "goals", "mainagent", "pentest":
+		return "platform"
+	default:
+		if role == "assistant" && !strings.HasPrefix(key, "lock_agent_") && !strings.HasPrefix(key, "write_lock_agent_") {
+			return "platform"
+		}
+		return "test"
+	}
 }
 
 func (d *DB) ListAgents() ([]*Agent, error) {

@@ -1224,6 +1224,7 @@ export interface Agent {
   name: string;
   description?: string;
   role: string;
+  class: "production" | "platform" | "test";
   builtin: boolean;
   enabled: boolean;
   llm_profile_id?: number | null; // 绑定的 LLM 配置；null/absent = 跟随任务/会话/全局
