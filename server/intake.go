@@ -81,11 +81,17 @@ func validateDomainTarget(value string) (string, error) {
 	if len(value) > 253 || !strings.Contains(value, ".") {
 		return "", fmt.Errorf("not a domain or IP")
 	}
+	if strings.IndexFunc(value, func(r rune) bool { return r < 0x21 || r > 0x7e }) >= 0 {
+		return "", fmt.Errorf("invalid domain")
+	}
 	if isBlockedCodeIdentifier(value) {
 		return "", fmt.Errorf("blocked code identifier: %s", value)
 	}
 	for _, label := range strings.Split(value, ".") {
 		if label == "" || len(label) > 63 {
+			return "", fmt.Errorf("invalid domain")
+		}
+		if strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
 			return "", fmt.Errorf("invalid domain")
 		}
 		for _, r := range label {
