@@ -158,12 +158,12 @@ func recordTypedVulnCandidateNode(t *Task, taskID int64, assetIDs []int64, summa
 	if t == nil || t.Store == nil || taskID <= 0 {
 		return fmt.Errorf("typed vuln: cannot record task candidate node")
 	}
-	_, err := t.Store.AddNode(db.KindFinding, map[string]any{
+	_, err := t.Store.AddNode(db.KindFact, map[string]any{
 		"summary": summary,
 		"phase":   "vuln",
 		"status":  "candidate",
 		"task_id": taskID,
-	}, 0, "candidate", "typed-vuln", assetIDs)
+	}, 0, "confirmed", "typed-vuln", assetIDs)
 	return err
 }
 

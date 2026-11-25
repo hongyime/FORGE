@@ -125,12 +125,12 @@ func TestTypedVulnSkipsWithoutCandidates(t *testing.T) {
 	if len(evidence) != 1 || evidence[0] != "vuln completed findings=0 candidates=0" {
 		t.Fatalf("evidence = %v, want Phase 3 completion evidence", evidence)
 	}
-	findings, err := task.Store.ListByKind(db.KindFinding, 10)
+	facts, err := task.Store.ListByKind(db.KindFact, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(findings) != 1 || findings[0].State != "candidate" {
-		t.Fatalf("formal Phase 3 nodes = %#v, want one candidate node", findings)
+	if len(facts) != 1 || facts[0].State != "confirmed" || len(facts[0].Payload) == 0 {
+		t.Fatalf("formal Phase 3 nodes = %#v, want one confirmed candidate fact", facts)
 	}
 
 	// An enumerated service with no corpus candidate still reaches the runner and
