@@ -118,8 +118,8 @@ func TestRecipeGenerator_GenerateCVERecipe(t *testing.T) {
 	g := NewRecipeGenerator(templateDir, "")
 
 	record := feedsources.Record{
-		CVE:    "CVE-2024-1234",
-		Title:  "Test Product Vulnerability",
+		CVE:     "CVE-2024-1234",
+		Title:   "Test Product Vulnerability",
 		DueDate: "2024-06-01",
 	}
 
@@ -321,6 +321,27 @@ func TestLOLBASSync_GenerateRecipe(t *testing.T) {
 	}
 }
 
+func TestLOLBASSync_GenerateRecipeIsLoadable(t *testing.T) {
+	s := NewLOLBASSync("")
+	recipe := s.generateLOLBASRecipe(LOLBASEntry{
+		Name:        "Coregen.exe",
+		Description: `Loads a "quoted" path and C:\\Windows\\System32\\x.dll.`,
+		Commands: []struct {
+			Command     string `json:"Command"`
+			Description string `json:"Description"`
+			Category    string `json:"Category"`
+		}{{Command: `coregen.exe "C:\\Windows\\System32\\x.dll"`}},
+	})
+	dir := t.TempDir()
+	path := filepath.Join(dir, "recipe.yaml")
+	if err := os.WriteFile(path, []byte(recipe), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recipes.LoadDir(dir); err != nil {
+		t.Fatalf("generated LOLBAS recipe is not loadable: %v\n%s", err, recipe)
+	}
+}
+
 // TestDynamicChainBuilder_RecipeMatches tests recipe matching logic.
 func TestDynamicChainBuilder_RecipeMatches(t *testing.T) {
 	rs := &recipes.Set{}
@@ -336,8 +357,8 @@ func TestDynamicChainBuilder_RecipeMatches(t *testing.T) {
 			name: "exact match",
 			recipe: recipes.Recipe{
 				Match: recipes.Match{
-					GoalType:   recipes.Field{"exploit"},
-					AssetType:  recipes.Field{"service"},
+					GoalType:  recipes.Field{"exploit"},
+					AssetType: recipes.Field{"service"},
 				},
 			},
 			state: recipes.State{
@@ -350,8 +371,8 @@ func TestDynamicChainBuilder_RecipeMatches(t *testing.T) {
 			name: "wildcard goal",
 			recipe: recipes.Recipe{
 				Match: recipes.Match{
-					GoalType:   recipes.Field{"*"},
-					AssetType:  recipes.Field{"service"},
+					GoalType:  recipes.Field{"*"},
+					AssetType: recipes.Field{"service"},
 				},
 			},
 			state: recipes.State{
@@ -364,8 +385,8 @@ func TestDynamicChainBuilder_RecipeMatches(t *testing.T) {
 			name: "goal mismatch",
 			recipe: recipes.Recipe{
 				Match: recipes.Match{
-					GoalType:   recipes.Field{"enum"},
-					AssetType:  recipes.Field{"service"},
+					GoalType:  recipes.Field{"enum"},
+					AssetType: recipes.Field{"service"},
 				},
 			},
 			state: recipes.State{
@@ -378,8 +399,8 @@ func TestDynamicChainBuilder_RecipeMatches(t *testing.T) {
 			name: "asset mismatch",
 			recipe: recipes.Recipe{
 				Match: recipes.Match{
-					GoalType:   recipes.Field{"exploit"},
-					AssetType:  recipes.Field{"host"},
+					GoalType:  recipes.Field{"exploit"},
+					AssetType: recipes.Field{"host"},
 				},
 			},
 			state: recipes.State{

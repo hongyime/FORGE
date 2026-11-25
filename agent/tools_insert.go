@@ -246,13 +246,13 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			}
 
 			for i, item := range a.Assets {
-				// 资产闸门：先拦截后允许，被拒的资产禁止插入（跳过 Upsert 及后续副作用）。
+				// Asset gate: deny before allow; rejected assets skip Upsert and side effects.
 				domains, ips, urls := assetInterceptCandidates(item)
 				if !config.AllowTargetBoundary() {
 					if d := db.EvaluateAssetGate(blockRules, allowRules, domains, ips, urls); !d.Allowed {
 						errs = append(errs, errEntry{
 							Index: i,
-							Error: fmt.Sprintf("资产 %s %s，已禁止插入", assetInputLabel(item), d.Reason),
+							Error: fmt.Sprintf("Asset %s %s; insertion is blocked", assetInputLabel(item), d.Reason),
 						})
 						continue
 					}

@@ -445,7 +445,7 @@ match:
   prior_state:
     - target-authorization-confirmed
     - os-windows
-	notes: %s
+notes: %s
 steps:
   - tool: bash
     transport: target
