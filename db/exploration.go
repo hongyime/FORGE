@@ -209,7 +209,9 @@ VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 		return 0, err
 	}
 	for _, a := range anchors {
-		if _, err := tx.Exec(`INSERT INTO exploration_anchors(node_id, asset_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, id, a); err != nil {
+		if _, err := tx.Exec(`INSERT INTO exploration_anchors(node_id, asset_id)
+			SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM assets WHERE id=$2)
+			ON CONFLICT DO NOTHING`, id, a); err != nil {
 			return 0, err
 		}
 	}
