@@ -70,6 +70,19 @@ profile and is the only source of credential material in a CLI child process.
 | Antigravity | Explicit Google sign-in or an explicit enterprise/API-key method. | Treat the native agent as the token owner; browser callbacks are tied to one pending enrollment and account confirmation, not a successful HTTP callback alone. |
 | Future CLI adapters (Cursor Agent, Grok, fx) | Their documented local login command. | Add an adapter only after it has a non-interactive readiness probe, bounded runner, cancellation, secret masking, and usage/error mapping. |
 
+### Kiro CLI decision (T1, 2026-11-27)
+
+The non-secret host-store inspection found only the SQLite table names
+`auth_kv`, `conversations`, `conversations_v2`, `extracted_kas_versions`,
+`history`, `migrations`, `pinned_bin_versions`, and `state`; no rows or token
+material were read. `kiro-cli whoami` completed within the bounded readiness
+check with its output suppressed. Its local help documents Builder ID, social,
+and Identity Center device-flow login, but exposes no stable direct OAuth
+refresh or chat API contract; static binary inspection exposed no endpoint
+identifiers. Decision D1: retain Kiro as a host-CLI provider. Its read-only
+`data.sqlite3` mount must be copied into the per-turn runtime, rather than
+adding a direct-OAuth route in T4.
+
 No prompt, model call, or provider refresh is permitted merely to discover
 credentials. Discovery establishes binary/version/config presence. An explicit
 "Verify account" action may run one tightly bounded, read-only model turn;

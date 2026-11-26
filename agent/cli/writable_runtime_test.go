@@ -90,3 +90,48 @@ func TestEnsureWritableRuntimeMirrorsOpencodeDataHome(t *testing.T) {
 		t.Fatalf("mirrored opencode data home is not writable: %v", err)
 	}
 }
+
+func TestEnsureWritableRuntimeCopiesKiroSQLiteDatabase(t *testing.T) {
+	tempBase := t.TempDir()
+	sourceHome := filepath.Join(tempBase, "kiro-home")
+	database := filepath.Join(sourceHome, ".local", "share", "kiro-cli", "data.sqlite3")
+	if err := os.MkdirAll(filepath.Dir(database), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(database, []byte("sqlite test database"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sourceHome, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(sourceHome, 0o755) }()
+
+	turnDir := filepath.Join(tempBase, "turn")
+	if err := os.MkdirAll(turnDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := ensureWritableRuntime(turnDir, []string{"HOME=" + sourceHome})
+	mirroredHome := strings.TrimPrefix(env[0], "HOME=")
+	if mirroredHome == sourceHome {
+		t.Fatal("kiro home was not isolated")
+	}
+
+	mirroredDatabase := filepath.Join(mirroredHome, ".local", "share", "kiro-cli", "data.sqlite3")
+	info, err := os.Lstat(mirroredDatabase)
+	if err != nil {
+		t.Fatalf("stat mirrored Kiro database: %v", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		t.Fatal("Kiro SQLite database must be copied, not symlinked to the read-only mount")
+	}
+	if info.Mode().Perm()&0o200 == 0 {
+		t.Fatalf("mirrored Kiro database is not writable: %v", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(mirroredDatabase)
+	if err != nil {
+		t.Fatalf("read mirrored Kiro database: %v", err)
+	}
+	if string(data) != "sqlite test database" {
+		t.Fatalf("mirrored Kiro database content mismatch: %q", data)
+	}
+}

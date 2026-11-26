@@ -17,7 +17,8 @@ var writableWatchEnv = []string{
 // must be writable by the running CLI process (e.g. CODEX_HOME or XDG_DATA_HOME
 // mounted read-only by container orchestration). If a configured directory is
 // not writable, it creates an isolated writable mirror inside turnDir and
-// symlinks the read-only contents, rewriting the environment variable for this turn.
+// symlinks the read-only contents, except SQLite databases which need writable
+// per-turn copies, rewriting the environment variable for this turn.
 func ensureWritableRuntime(turnDir string, env []string) []string {
 	if turnDir == "" || len(env) == 0 {
 		return env
@@ -84,6 +85,12 @@ func mirrorDirContents(srcDir, dstDir string) error {
 				continue
 			}
 			_ = mirrorDirContents(srcPath, dstPath)
+		} else if strings.HasSuffix(entry.Name(), ".sqlite3") {
+			data, err := os.ReadFile(srcPath)
+			if err != nil {
+				continue
+			}
+			_ = os.WriteFile(dstPath, data, 0o600)
 		} else {
 			_ = os.Symlink(srcPath, dstPath)
 		}
