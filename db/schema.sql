@@ -506,7 +506,8 @@ ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS cli_home     TEXT NOT NULL DEF
 ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_kind_check;
 ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_kind_check
     CHECK ((kind = 'http' AND cli_adapter = '')
-        OR (kind = 'cli' AND cli_adapter IN ('codex','claude','gemini','opencode','pi','agy','copilot','kiro-cli')));
+        OR (kind = 'cli' AND cli_adapter IN ('codex','claude','gemini','opencode','pi','agy','copilot','kiro-cli'))
+        OR (kind = 'oauth' AND cli_adapter = ''));
 
 -- Non-secret credential-source metadata. CLI tokens remain in the provider's
 -- own store and are never copied into this table.
@@ -522,16 +523,30 @@ ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS allow_unverified_dispatch BOOL
 UPDATE llm_profiles SET credential_source_ref='unbound', cli_home=''
 WHERE kind='cli' AND credential_source_ref='';
 UPDATE llm_profiles
-SET credential_source = CASE WHEN kind = 'cli' THEN 'cli_login' ELSE 'api_key' END
+SET credential_source = CASE
+    WHEN kind = 'cli' THEN 'cli_login'
+    WHEN kind = 'oauth' THEN 'oauth'
+    ELSE 'api_key'
+END
 WHERE credential_source = '';
 ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_credential_source_check;
 ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_source_check
-    CHECK (credential_source IN ('api_key','cli_login'));
+    CHECK (credential_source IN ('api_key','cli_login','oauth'));
 ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_credential_verification_check;
 ALTER TABLE llm_profiles ADD CONSTRAINT llm_profiles_credential_verification_check
-    CHECK (credential_verification_state IN ('unverified','ready','failed','unbound'));
+    CHECK (credential_verification_state IN ('unverified','ready','failed','expired','unbound'));
 UPDATE llm_profiles SET credential_verification_state='unbound'
 WHERE kind='cli' AND credential_source_ref='unbound';
+
+-- OAuth bundles are encrypted by the server vault before insertion. The
+-- database contains only the opaque ciphertext, never a raw access or refresh
+-- token. profile_id is unique so revocation cascades with its profile.
+CREATE TABLE IF NOT EXISTS oauth_token_bundles (
+    profile_id       BIGINT PRIMARY KEY REFERENCES llm_profiles(id) ON DELETE CASCADE,
+    encrypted_bundle TEXT NOT NULL CHECK (encrypted_bundle LIKE 'enc:%'),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- CLI calls have a separate, safe ledger. HTTP llm_records intentionally
 -- retain their existing debugging semantics; CLI child output never enters it.

@@ -67,8 +67,8 @@ type LLMProfile struct {
 	SessionHeaderKey string `json:"session_header_key"`
 	// Kind selects the provider category: "" / "http" (zero value) = the
 	// historical HTTP-compatible endpoint path; "cli" = a locally installed CLI
-	// adapter (CLIAdapter names the backend, currently "codex"). An explicit
-	// category, NOT a disguised base URL (audit §9).
+	// adapter; "oauth" = a direct OAuth adapter whose token bundle is stored
+	// separately and encrypted. An explicit category, NOT a disguised base URL.
 	// Old databases scan as http via COALESCE in profileCols.
 	Kind string `json:"kind"`
 	// CLIAdapter names the CLI backend when Kind=="cli"; empty for HTTP profiles.
@@ -80,8 +80,8 @@ type LLMProfile struct {
 	// CLIHome is retained only to scrub historical rows; profiles no longer
 	// serialize or use a user-supplied credentials path.
 	CLIHome string `json:"-"`
-	// Credential metadata is non-secret: CLI tokens remain owned by the CLI and
-	// are never read or stored by FORGE.
+	// Credential metadata is non-secret. OAuth bundles stay in their dedicated
+	// encrypted table and never serialize with a profile.
 	CredentialSource            string     `json:"credential_source"`
 	CredentialSourceRef         string     `json:"credential_source_ref,omitempty"`
 	AllowUnverifiedDispatch     bool       `json:"allow_unverified_dispatch"`
@@ -174,17 +174,28 @@ WHERE id = COALESCE((SELECT merged_into FROM llm_profiles WHERE id=$1), $1)`, id
 // PoolProfiles returns the failover chain in run order, api keys included: the
 // active profile first, then every other keyed profile that isn't excluded, by
 // priority DESC (id ASC to stay stable). Profiles without an api key can't serve
-// a request, so they never enter the chain — EXCEPT kind='cli' profiles, whose
-// credentials are held by the local CLI account and never live in FORGE storage
-// (工作包 C): they join the failover chain without any key. The ordering IS the
-// policy — callers walk the slice front to back.
+// a request, so they never enter the chain — except credential-owned CLI and
+// ready OAuth profiles. An unready OAuth profile aborts selection with a
+// re-login error rather than falling back to a paid or CLI profile.
 func (d *DB) PoolProfiles() ([]*LLMProfile, error) {
+	var oauthBlocked bool
+	if err := d.QueryRow(`SELECT EXISTS(
+SELECT 1 FROM llm_profiles
+WHERE kind='oauth' AND merged_into IS NULL AND (is_default OR NOT pool_exclude)
+  AND credential_verification_state <> 'ready')`).Scan(&oauthBlocked); err != nil {
+		return nil, err
+	}
+	if oauthBlocked {
+		return nil, ErrOAuthReLoginRequired
+	}
 	rows, err := d.Query(`SELECT ` + profileColsKey + ` FROM llm_profiles
-WHERE ((COALESCE(api_key,'') <> '' AND COALESCE(kind,'http') <> 'cli')
+WHERE ((COALESCE(api_key,'') <> '' AND COALESCE(kind,'http') NOT IN ('cli','oauth'))
        OR (COALESCE(kind,'http') = 'cli'
            AND COALESCE(credential_verification_state,'unverified') NOT IN ('failed','unbound')
            AND (COALESCE(credential_verification_state,'unverified') = 'ready'
-                OR COALESCE(allow_unverified_dispatch,false))))
+                OR COALESCE(allow_unverified_dispatch,false)))
+       OR (COALESCE(kind,'http') = 'oauth'
+           AND COALESCE(credential_verification_state,'unverified') = 'ready'))
   AND (is_default OR NOT pool_exclude)
   AND merged_into IS NULL
 ORDER BY is_default DESC, priority DESC, id ASC`)
@@ -292,6 +303,18 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		if p.Format == "" {
 			p.Format = "anthropic"
 		}
+	case "oauth":
+		// OAuth tokens live only in oauth_token_bundles, sealed by the server
+		// vault. An OAuth profile must never retain an HTTP key or CLI route.
+		p.APIKey = ""
+		p.APIKeyHint = ""
+		p.CLIAdapter = ""
+		p.CLIExePath = ""
+		p.CLIHome = ""
+		p.AllowUnverifiedDispatch = false
+		if p.Format == "" {
+			p.Format = "openai-responses"
+		}
 	default:
 		return 0, fmt.Errorf("invalid llm profile kind %q", p.Kind)
 	}
@@ -324,10 +347,9 @@ VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$
 			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch).Scan(&id)
 		return id, err
 	}
-	// CLI 行不许走这个「空 key 保留旧值」分支:该 UPDATE 不含 api_key 列,会让
-	// HTTP→CLI 翻转遗留库内凭证(审计 §9)。CLI 更新恒走下方带 key 的 UPDATE,
-	// 以归一为空的 api_key/hint 覆写旧行。
-	if p.APIKey == "" && p.Kind != "cli" {
+	// CLI/OAuth rows must not take the "empty key preserves old value" branch:
+	// an HTTP-to-credential-owned transition must overwrite any old API key.
+	if p.APIKey == "" && p.Kind != "cli" && p.Kind != "oauth" {
 		_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,rate_per_second=$6,rate_per_minute=$7,context_window_k=$8,reasoning_effort=$9,priority=$10,pool_exclude=$11,thinking_type=$12,streaming=$13,max_tokens=$14,max_tokens_field=$15,session_header_key=$16,kind=$17,cli_adapter=$18,cli_exe_path=$19,cli_home=$20,retry_connect_attempts=$21,retry_connect_interval_ms=$22,retry_empty_attempts=$23,retry_empty_interval_ms=$24,retry_stream_attempts=$25,retry_stream_interval_ms=$26,fingerprint=$27,credential_source=$28,credential_account_hint=$29,credential_verification_state=$30,credential_verified_at=$31,credential_last_error=$32,credential_source_ref=$33,allow_unverified_dispatch=$34 WHERE id=$35`,
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
@@ -345,6 +367,8 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 	source := "api_key"
 	if p.Kind == "cli" {
 		source = "cli_login"
+	} else if p.Kind == "oauth" {
+		source = "oauth"
 	}
 	if p.ID > 0 {
 		existing, err := d.ProfileByID(p.ID)
@@ -366,6 +390,22 @@ func (d *DB) applyCredentialMetadata(p *LLMProfile) error {
 		}
 	}
 	p.CredentialSource = source
+	if p.Kind == "oauth" {
+		switch p.CredentialVerificationState {
+		case "", "unverified":
+			p.CredentialVerificationState = "unverified"
+			p.CredentialVerifiedAt = nil
+		case "ready":
+			now := time.Now().UTC()
+			p.CredentialVerifiedAt = &now
+		case "failed", "expired", "unbound":
+			p.CredentialVerifiedAt = nil
+		default:
+			return fmt.Errorf("invalid OAuth credential verification state %q", p.CredentialVerificationState)
+		}
+		p.CredentialLastError = ""
+		return nil
+	}
 	if p.Kind == "cli" && p.CredentialVerificationState == "ready" && p.CredentialSourceRef != "" && p.CredentialSourceRef != "unbound" {
 		now := time.Now().UTC()
 		p.CredentialVerifiedAt = &now
