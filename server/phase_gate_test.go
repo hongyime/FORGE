@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"forge/agent/recipes"
 	"forge/db"
 	"forge/server/phase"
 )
@@ -14,23 +15,62 @@ func TestPhaseGateAllowsSpeculativeExploitWithinTaskScope(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
 	seedTypedExploitEndpointFact(t, task)
-	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "test"); err != nil {
+	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "manual"); err != nil {
 		t.Fatal(err)
 	}
 	seedTypedPhasesThrough(t, s.m, taskID, phase.PhaseVuln)
 
+	if ok, reason := s.phaseGate(task, "domain", phase.PhaseExploit); !ok || reason != "" {
+		t.Fatalf("exploit gate = %v,%q; want allowed within task scope", ok, reason)
+	}
+	pack := writeTypedRecipePack(t, typedExploitWebSkill, `id: speculative-probe
+match:
+  goal_type: [exploit]
+  asset_type: [endpoint, web]
+  prior_state: [target-authorization-confirmed]
+notes: "Speculative exploit probe for {url}."
+steps:
+  - tool: bash
+    params:
+      command: 'echo probe={url}'
+    needs_llm: false
+    timeout_seconds: 5
+    continue_on_error: false
+`)
+	s.engine.recipeSetFn = func(skill string) (*recipes.Set, error) {
+		if skill == typedExploitWebSkill {
+			return pack, nil
+		}
+		return nil, os.ErrNotExist
+	}
+	calls := &typedEnumToolCalls{out: func(string) string { return "probe=ok" }}
+	s.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls.invoker(t), func() {}
+	}
+
 	evidence, err := s.runTypedExploit(context.Background(), task, "domain")
 	if err != nil {
-		t.Fatalf("gated exploit must skip, not fail: %v", err)
+		t.Fatalf("speculative exploit failed: %v", err)
 	}
-	if len(evidence) != 0 {
-		t.Fatalf("evidence = %v, want no gate evidence", evidence)
+	joined := strings.Join(evidence, "\n")
+	if strings.Contains(joined, SkipEvidencePrefix) {
+		t.Fatalf("evidence = %v, want no gate skip within task scope", evidence)
+	}
+	if !strings.Contains(joined, "speculative-probe completed") {
+		t.Fatalf("evidence = %v, want speculative-probe completion", evidence)
+	}
+	bash, _ := calls.snapshot()
+	if len(bash) != 1 || !strings.Contains(bash[0], "https://example.com/item?id=1") {
+		t.Fatalf("bash calls = %v, want one speculative probe", bash)
 	}
 }
 
 func TestPhaseGateAllowsWithEvidence(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
+	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "manual"); err != nil {
+		t.Fatal(err)
+	}
 	seedTypedExploitEndpointFact(t, task)
 	seedTypedExploitFinding(t, task)
 	seedTypedEnumReconFact(t, task, "80/tcp open http Apache httpd 2.4.49")
@@ -70,11 +110,45 @@ func TestPhaseGateReportAlwaysProceeds(t *testing.T) {
 func TestPhaseGateAllowsPostWithoutFootholdWithinTaskScope(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
-	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "test"); err != nil {
+	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "manual"); err != nil {
 		t.Fatal(err)
 	}
 	if ok, reason := s.phaseGate(task, "domain", phase.PhasePost); !ok || reason != "" {
 		t.Fatalf("post gate = %v,%q; want allowed without foothold", ok, reason)
+	}
+}
+
+func TestScopePhaseInitializesTaskScopeForTypedGoals(t *testing.T) {
+	for _, tc := range []struct {
+		goal     string
+		kind     string
+		wantKind string
+	}{
+		{"example.com", "domain", "root_domain"},
+		{"app.example.com", "domain", "subdomain"},
+		{"203.0.113.7", "ip", "ip"},
+		{"https://target.example.com/login", "url", "subdomain"},
+	} {
+		t.Run(tc.goal, func(t *testing.T) {
+			s, task, taskID, cleanup := typedGoalFixture(t, tc.goal)
+			defer cleanup()
+			if _, err := (scopeRunner{s: s, t: task, kind: tc.kind}).RunPhase(context.Background(), taskID, phase.PhaseScope); err != nil {
+				t.Fatalf("scope runner: %v", err)
+			}
+			scopes, err := s.m.Assets().ListTaskScope(taskID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(scopes) != 1 || scopes[0].Kind != tc.wantKind || scopes[0].Source != "auto" {
+				t.Fatalf("task_scope = %+v, want 1 auto row of kind %q", scopes, tc.wantKind)
+			}
+			if ok, reason := s.phaseGate(task, tc.kind, phase.PhaseExploit); !ok || reason != "" {
+				t.Fatalf("exploit gate after scope phase = %v,%q, want allowed", ok, reason)
+			}
+			if ok, reason := s.phaseGate(task, tc.kind, phase.PhasePost); !ok || reason != "" {
+				t.Fatalf("post gate after scope phase = %v,%q, want allowed", ok, reason)
+			}
+		})
 	}
 }
 

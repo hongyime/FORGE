@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/url"
+	"strings"
 
 	"forge/db"
 	"forge/server/phase"
@@ -55,7 +58,66 @@ func (s *Server) recordTargetAuthorization(t *Task) ([]string, error) {
 	if err := pg.SeedCoverageLedger(taskID); err != nil {
 		return nil, fmt.Errorf("typed scope: seed coverage ledger: %w", err)
 	}
+	if err := s.ensureTypedTaskScope(t, taskID); err != nil {
+		return nil, fmt.Errorf("typed scope: ensure task scope: %w", err)
+	}
 	return []string{"roe recorded", EvidenceTargetAuthorizationConfirmed}, nil
+}
+
+func (s *Server) ensureTypedTaskScope(t *Task, taskID int64) error {
+	if s == nil || s.m == nil || taskID <= 0 || t == nil {
+		return nil
+	}
+	as := s.m.Assets()
+	if as == nil {
+		return nil
+	}
+	scopes, err := as.ListTaskScope(taskID)
+	if err != nil {
+		return err
+	}
+	if len(scopes) > 0 {
+		return nil
+	}
+	target := strings.TrimSpace(s.ladderGoal(t))
+	kind, ok := classifyTypedGoal(target)
+	if !ok {
+		return nil
+	}
+	return seedTypedTargetAutoScope(as, taskID, kind, target)
+}
+
+func seedTypedTargetAutoScope(as *db.AssetStore, taskID int64, kind, target string) error {
+	if as == nil || taskID <= 0 {
+		return nil
+	}
+	target = strings.TrimSpace(target)
+	switch kind {
+	case "ip":
+		return as.AddAutoScope(taskID, "ip", "", "", target)
+	case "url":
+		rawURL := target
+		if !strings.Contains(rawURL, "://") {
+			rawURL = "http://" + rawURL
+		}
+		scopeIP := ""
+		if u, err := url.Parse(rawURL); err == nil && net.ParseIP(u.Hostname()) != nil {
+			scopeIP = u.Hostname()
+		}
+		return as.AddAutoScope(taskID, "service", "", rawURL, scopeIP)
+	case "domain":
+		d := db.DomainKey(target)
+		if d == "" {
+			return nil
+		}
+		_, isApex := db.RootDomain(d)
+		scopeKind := "subdomain"
+		if isApex {
+			scopeKind = "root_domain"
+		}
+		return as.AddAutoScope(taskID, scopeKind, d, "", "")
+	}
+	return nil
 }
 
 func (s *Server) recordTargetAuthorizationDecision(t *Task, taskID int64) {

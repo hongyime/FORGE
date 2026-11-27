@@ -44,6 +44,9 @@ func (s *Server) gateVuln(t *Task, kind string) (bool, string) {
 	if err == nil && len(typedReconOpenPorts(facts, s.gateAssets(typedReconTaskID(t)))) > 0 {
 		return true, ""
 	}
+	if s == nil || s.m == nil || s.m.Assets() == nil {
+		return false, GateReasonNoScope
+	}
 	if scopes, err := s.m.Assets().ListTaskScope(typedReconTaskID(t)); err != nil || len(scopes) == 0 {
 		return false, GateReasonNoScope
 	}
@@ -57,12 +60,12 @@ func (s *Server) gateExploit(t *Task, kind string) (bool, string) {
 		return false, GateReasonNoEnumeration
 	}
 	taskID := typedReconTaskID(t)
-	if taskID <= 0 || s.m == nil || s.m.PG() == nil {
-		return false, GateReasonNoEnumeration
+	if taskID <= 0 || s == nil || s.m == nil || s.m.PG() == nil || s.m.Assets() == nil {
+		return false, GateReasonNoScope
 	}
 	scopes, err := s.m.Assets().ListTaskScope(taskID)
 	if err != nil || len(scopes) == 0 {
-		return false, GateReasonNoEnumeration
+		return false, GateReasonNoScope
 	}
 	if config.AllowApprovals() {
 		return true, ""
@@ -78,17 +81,17 @@ func (s *Server) gateExploit(t *Task, kind string) (bool, string) {
 // Phase 5 remains eligible even when Phase 4 did not prove a foothold.
 func (s *Server) gatePost(t *Task) (bool, string) {
 	if t == nil || s == nil || s.m == nil || s.m.Assets() == nil {
-		return false, GateReasonNoEnumeration
+		return false, GateReasonNoScope
 	}
 	taskID := typedReconTaskID(t)
 	if taskID <= 0 {
-		return false, GateReasonNoEnumeration
+		return false, GateReasonNoScope
 	}
 	scopes, err := s.m.Assets().ListTaskScope(taskID)
 	if err == nil && len(scopes) > 0 {
 		return true, ""
 	}
-	return false, GateReasonNoEnumeration
+	return false, GateReasonNoScope
 }
 
 // phaseAuthorizationConfirmed accepts the operator approval or the scope
