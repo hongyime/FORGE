@@ -13,6 +13,7 @@ func TestTypedExploitChainEvaluation(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "https://target-with-web.example.com")
 	defer cleanup()
 
+	seedTypedGoalScope(t, s, taskID, "https://target-with-web.example.com")
 	seedTypedExploitEndpointFact(t, task)
 	seedTypedExploitFinding(t, task)
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
@@ -50,6 +51,7 @@ func TestTypedPostChainEvaluation(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
 
+	seedTypedGoalScope(t, s, taskID, "example.com")
 	seedTypedPostFootholdFact(t, task)
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
 		t.Fatal(err)

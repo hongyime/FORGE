@@ -87,6 +87,17 @@ func typedGoalFixture(t *testing.T, goal string) (*Server, *Task, int64, func())
 	return s, task, taskID, cleanup
 }
 
+func seedTypedGoalScope(t *testing.T, s *Server, taskID int64, target string) {
+	t.Helper()
+	kind, ok := classifyTypedGoal(target)
+	if !ok {
+		t.Fatalf("seedTypedGoalScope: %q is not a typed goal", target)
+	}
+	if err := seedTypedTargetAutoScope(s.m.Assets(), taskID, kind, target); err != nil {
+		t.Fatalf("seedTypedGoalScope(%q): %v", target, err)
+	}
+}
+
 func deleteLadderTaskRows(pg *db.DB, taskID int64) {
 	if pg == nil || taskID <= 0 {
 		return
