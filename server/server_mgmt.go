@@ -2029,6 +2029,10 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	p := body.LLMProfile
 	p.APIKey = body.APIKey
 	p.Streaming = body.Streaming == nil || *body.Streaming
+	if p.Kind == "oauth" {
+		writeErr(w, 400, "OAuth profiles must be enrolled through the OAuth enrollment endpoint")
+		return
+	}
 	// max_tokens: negative is meaningless, clamp to zero (= don't send the field). The field-name
 	// switch (MaxTokensField) is only meaningful for Chat Completions format — anthropic and
 	// openai-responses have fixed field names, storing a value would mislead future readers, so

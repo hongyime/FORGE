@@ -707,7 +707,7 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 	cfg := s.profileConfig(p)
 	// 空 key 闸门只属 HTTP 档案:CLI 档案的凭证由本机 CLI 账户持有,存储内
 	// api_key 恒空 —— 空 key 对 CLI 不是「未配置」信号。
-	if !profileDispatchEligible(p) || (p.Kind != "cli" && cfg.APIKey == "") {
+	if !profileDispatchEligible(p) || (p.Kind != "cli" && p.Kind != "oauth" && cfg.APIKey == "") {
 		return cfg, false
 	}
 	s.cfgMu.Lock()
@@ -720,8 +720,14 @@ func (s *Server) loadLLMConfig() (agent.Config, bool) {
 // Failed and unbound credentials never route; an unverified source requires an
 // explicit operator acknowledgement.
 func profileDispatchEligible(p *db.LLMProfile) bool {
-	return p != nil && (p.Kind != "cli" || (p.CredentialVerificationState != "failed" &&
-		p.CredentialVerificationState != "unbound" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch)))
+	if p == nil {
+		return false
+	}
+	if p.Kind == "oauth" {
+		return p.CredentialVerificationState == "ready"
+	}
+	return p.Kind != "cli" || (p.CredentialVerificationState != "failed" &&
+		p.CredentialVerificationState != "unbound" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch))
 }
 
 // VerifyProfile executes the explicit "Verify account" action for a CLI profile:
@@ -914,7 +920,7 @@ func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 		return agent.Config{}, false
 	}
 	cfg := s.profileConfig(p)
-	if !profileDispatchEligible(p) || (p.Kind != "cli" && cfg.APIKey == "") {
+	if !profileDispatchEligible(p) || (p.Kind != "cli" && p.Kind != "oauth" && cfg.APIKey == "") {
 		return cfg, false
 	}
 	return cfg, true
@@ -982,17 +988,32 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 	}
 	generation := s.provCacheGen
 	s.provCacheMu.Unlock()
+	profile, err := s.m.pg.ProfileByID(id)
+	if err != nil || profile == nil {
+		return nil, agent.Config{}, false
+	}
 	cfg, ok := s.loadProfileConfig(id)
+	if profile.Kind == "oauth" && !ok {
+		return reloginProvider{}, s.profileConfig(profile), true
+	}
 	if !ok {
 		return nil, agent.Config{}, false
 	}
-	prov, err := cfg.NewProvider()
+	var prov llm.Provider
+	if profile.Kind == "oauth" {
+		prov, err = s.oauthProviderForProfile(profile)
+	} else {
+		prov, err = cfg.NewProvider()
+	}
 	if err != nil {
+		if profile.Kind == "oauth" {
+			return reloginProvider{}, cfg, true
+		}
 		log.Printf("[engine] build provider for LLM profile %d failed: %v", id, err)
 		return nil, agent.Config{}, false
 	}
 	// Wrap with recorder, tagged with this profile's name.
-	if p, _ := s.m.pg.ProfileByID(id); p != nil {
+	if p := profile; p != nil {
 		if p.Kind == "cli" {
 			prov = llmrec.WrapCLI(prov, s.m.PG(), p.ID, p.CredentialSourceRef, p.CLIAdapter, cfg.Model)
 		} else {
@@ -1185,6 +1206,8 @@ func (s *Server) Handler() http.Handler {
 	// 端点 —— cli 配置绝不借道 HTTP 完成调用测试(设计 §8)。
 	mux.HandleFunc("POST /api/llm/cli-probe", s.pgCliProbe)
 	mux.HandleFunc("POST /api/llm/profiles/{id}/credential/{action}", s.pgCLICredentialAction)
+	mux.HandleFunc("POST /api/llm/oauth/{provider}/enroll", s.pgOAuthEnroll)
+	mux.HandleFunc("POST /api/llm/profiles/{id}/oauth/{action}", s.pgOAuthCredentialAction)
 	// Host-wide installed-CLI discovery: default deep=0 never spends a model
 	// turn; deep=1 opts into readiness probing.
 	mux.HandleFunc("GET /api/system/campaign/telemetry", s.campaignTelemetryEndpoint)

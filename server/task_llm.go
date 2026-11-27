@@ -580,6 +580,11 @@ func (s *Server) agentBindingProvider(agentKey string) (llm.Provider, agent.Conf
 // environment config) — the last resort once a role has neither a binding nor a
 // task chain.
 func (s *Server) globalProvider() (llm.Provider, agent.Config, bool) {
+	if s.m != nil && s.m.pg != nil {
+		if active, err := s.m.pg.ActiveProfile(); err == nil && active != nil && active.Kind == "oauth" && active.CredentialVerificationState != "ready" {
+			return reloginProvider{}, s.profileConfig(active), true
+		}
+	}
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	if !s.llmOn || s.llmProv == nil {
