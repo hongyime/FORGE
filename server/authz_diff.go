@@ -137,6 +137,7 @@ func authzDiffTool(s *Server) actool.CoreTool {
 				return jsonResult(map[string]any{"identity_a": a, "identity_b": b, "differential": false})
 			}
 			findingID := int64(0)
+			assetIDs := s.authzDiffAssetIDs(taskID, url, method)
 			if rec != nil {
 				evidence, _ := json.Marshal(map[string]any{"identity_a": a, "identity_b": b, "method": method, "url": url})
 				recorded, rerr := rec.RecordFinding(ctx, db.RecordFindingInput{
@@ -145,8 +146,12 @@ func authzDiffTool(s *Server) actool.CoreTool {
 					Severity: db.SeverityHigh,
 					Summary:  fmt.Sprintf("%s %s returned different status/body/keys for %s vs %s", method, url, args.IdentityA.Label, args.IdentityB.Label),
 					Evidence: string(evidence), Worker: "authz_diff",
+					AssetIDs: assetIDs,
 				})
-				if rerr == nil && recorded != nil {
+				if rerr != nil {
+					return actool.Errorf("authz_diff: record finding: " + rerr.Error()), nil
+				}
+				if recorded != nil {
 					findingID = recorded.FindingID
 				}
 			}
@@ -154,7 +159,7 @@ func authzDiffTool(s *Server) actool.CoreTool {
 			if findingID > 0 {
 				payload["finding_id"] = findingID
 			}
-			if _, err := rec.AddNode(db.KindFact, payload, 5, "confirmed", "authz_diff", nil); err != nil {
+			if _, err := rec.AddNode(db.KindFact, payload, 5, "confirmed", "authz_diff", assetIDs); err != nil {
 				return actool.Errorf("authz_diff: record differential fact: " + err.Error()), nil
 			}
 			return jsonResult(map[string]any{"identity_a": a, "identity_b": b, "differential": true, "finding_id": findingID})
@@ -170,6 +175,29 @@ func (s *Server) authzDiffStore(taskID int64) (*db.ExplorationStore, bool) {
 		return nil, false
 	}
 	return t.Store, true
+}
+
+func (s *Server) authzDiffAssetIDs(taskID int64, rawURL, method string) []int64 {
+	if s == nil || s.m == nil || s.m.Assets() == nil || taskID <= 0 {
+		return nil
+	}
+	as := s.m.Assets()
+	assets, err := as.QueryByTask(taskID, "", 100, 0)
+	if err == nil {
+		if ids := typedURLEndpointAssetIDs(assets, rawURL); len(ids) > 0 {
+			return ids
+		}
+	}
+	if rawURL != "" {
+		if m := strings.ToUpper(strings.TrimSpace(method)); m != "" {
+			if id, uerr := as.UpsertEndpoint(db.UpsertEndpointReq{
+				URL: rawURL, Method: m, TaskID: taskID,
+			}); uerr == nil && id > 0 {
+				return []int64{id}
+			}
+		}
+	}
+	return typedReconAnchors(assets)
 }
 
 func fetchAuthzIdentity(ctx context.Context, url, method string, identity authzIdentity) (authzResponse, error) {

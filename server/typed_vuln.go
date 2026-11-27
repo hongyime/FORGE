@@ -112,7 +112,17 @@ func (s *Server) runTypedVuln(ctx context.Context, t *Task, kind string) ([]stri
 		}
 		confirmed := 0
 		if step.OK {
-			rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, host, c.assetIDs, []byte(step.Output))
+			ids := c.assetIDs
+			if len(ids) == 0 {
+				ids = anchors
+			}
+			if len(ids) == 0 {
+				if aid, aerr := s.recordTypedEnumServiceAsset(t, host, typedOpenPort{Port: c.port, Protocol: "tcp"}); aerr == nil && aid > 0 {
+					ids = []int64{aid}
+					anchors = append(anchors, aid)
+				}
+			}
+			rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, host, ids, []byte(step.Output))
 			if rerr != nil {
 				recordErr(rerr)
 				status = "error"

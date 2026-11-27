@@ -252,7 +252,17 @@ func (s *Server) runTypedURLVuln(ctx context.Context, t *Task) ([]string, error)
 	}
 	confirmed := 0
 	if step.OK {
-		rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, target.Host, typedURLEndpointAssetIDs(assets, target.URL), []byte(step.Output))
+		assetIDs := typedURLEndpointAssetIDs(assets, target.URL)
+		if len(assetIDs) == 0 {
+			assetIDs = anchors
+		}
+		if len(assetIDs) == 0 {
+			if aid, aerr := s.recordTypedEnumEndpointAsset(t, target.URL); aerr == nil && aid > 0 {
+				assetIDs = []int64{aid}
+				anchors = append(anchors, aid)
+			}
+		}
+		rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, target.Host, assetIDs, []byte(step.Output))
 		if rerr != nil {
 			return nil, rerr
 		}

@@ -221,7 +221,17 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		}
 		confirmed := 0
 		if step.OK {
-			rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, host, typedEnumAssetIDs(serviceAssets[p.key()]), []byte(step.Output))
+			ids := typedEnumAssetIDs(serviceAssets[p.key()])
+			if len(ids) == 0 {
+				ids = anchors
+			}
+			if len(ids) == 0 {
+				if aid, aerr := s.recordTypedEnumServiceAsset(t, host, p); aerr == nil && aid > 0 {
+					ids = []int64{aid}
+					anchors = append(anchors, aid)
+				}
+			}
+			rep, rerr := recordConfirmedNuclei(ctx, t.Store, taskID, host, ids, []byte(step.Output))
 			if rerr != nil {
 				recordErr(rerr)
 				status = "error"
