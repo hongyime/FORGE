@@ -8,6 +8,7 @@ import (
 
 	"forge/agent/recipes"
 	"forge/db"
+	"forge/server/phase"
 )
 
 func seedTypedPostFootholdFact(t *testing.T, task *Task) {
@@ -29,6 +30,7 @@ func typedPostPackFixture(t *testing.T, skill, body string) *recipes.Set {
 func TestTypedPostRunsPersistenceAfterFoothold(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
+	seedTypedGoalScope(t, s, taskID, "example.com")
 	seedTypedPostFootholdFact(t, task)
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
 		t.Fatal(err)
@@ -97,24 +99,49 @@ func TestTypedPostSkipsWithoutFoothold(t *testing.T) {
 
 	evidence, err := s.runTypedPost(context.Background(), task, "domain")
 	if err != nil {
-		t.Fatalf("run typed post without a foothold: %v", err)
+		t.Fatalf("run typed post without scope: %v", err)
 	}
-	if len(evidence) != 1 || evidence[0] != typedPostSkipEvidence {
-		t.Fatalf("evidence = %v, want %q", evidence, typedPostSkipEvidence)
+	wantSkip := phaseSkipEvidence(phase.PhasePost, GateReasonNoScope)
+	if len(evidence) != 1 || evidence[0] != wantSkip {
+		t.Fatalf("evidence = %v, want %q", evidence, wantSkip)
 	}
 	bash, web := calls.snapshot()
 	if len(bash) != 0 || len(web) != 0 {
-		t.Fatalf("foothold-free post ran tools: bash=%v web=%v", bash, web)
+		t.Fatalf("unscoped post ran tools: bash=%v web=%v", bash, web)
 	}
-	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
+
+	// Once task scope exists, post remains eligible without a foothold (ecd80893).
+	// Use a fresh fixture because Part 1 intentionally records skipped
+	// task_tactical_states rows for taskID at iteration 1.
+	s2, task2, taskID2, cleanup2 := typedGoalFixture(t, "example.com")
+	defer cleanup2()
+	calls2 := &typedEnumToolCalls{out: func(string) string { return "" }}
+	s2.engine.recipeInvokerFn = func(context.Context, *Task) (recipes.ToolInvoker, func()) {
+		return calls2.invoker(t), func() {}
+	}
+	seedTypedGoalScope(t, s2, taskID2, "example.com")
+	evidence, err = s2.runTypedPost(context.Background(), task2, "domain")
+	if err != nil {
+		t.Fatalf("run typed post without a foothold: %v", err)
+	}
+	joined := strings.Join(evidence, "\n")
+	if strings.Contains(joined, "[post "+SkipEvidencePrefix) || !strings.Contains(joined, "evidence sealed") {
+		t.Fatalf("evidence = %v, want scoped post without foothold to run and seal evidence", evidence)
+	}
+	bash, web = calls2.snapshot()
+	if len(bash) != 0 || len(web) != 0 {
+		t.Fatalf("foothold-free post ran tools without matching vars: bash=%v web=%v", bash, web)
+	}
+	if n := s2.engine.TotalLLMCalls(task2.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)
 	}
-	t.Logf("post skip evidence=%v llm_calls=%d", evidence, s.engine.TotalLLMCalls(task.ID))
+	t.Logf("post without foothold evidence=%v llm_calls=%d", evidence, s2.engine.TotalLLMCalls(task2.ID))
 }
 
 func TestTypedPostDoesNotRefuseRecipeGateDeclaration(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
+	seedTypedGoalScope(t, s, taskID, "example.com")
 	seedTypedPostFootholdFact(t, task)
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
 		t.Fatal(err)
@@ -159,8 +186,8 @@ steps:
 		t.Fatalf("evidence = %v, want completion", evidence)
 	}
 	facts := typedEnumFactsByRecipe(t, task, "persist-gated")
-	if len(facts) != 1 || facts[0]["status"] != "completed" {
-		t.Fatalf("facts = %v, want one completed fact", facts)
+	if len(facts) != 1 || facts[0]["status"] != "ok" {
+		t.Fatalf("facts = %v, want one ok fact", facts)
 	}
 	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)
