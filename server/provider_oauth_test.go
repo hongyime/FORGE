@@ -58,3 +58,34 @@ func TestOAuthProfileResolutionFailsClosed(t *testing.T) {
 		t.Fatalf("expired OAuth profile fell through instead of requiring login: %v", err)
 	}
 }
+
+func TestUnsupportedOAuthAdapterFailsClosed(t *testing.T) {
+	_, err := (&Server{}).oauthProviderForProfile(&db.LLMProfile{ID: 1, Kind: "oauth", CredentialSourceRef: "kiro-cli", CredentialVerificationState: "ready"})
+	if !errors.Is(err, db.ErrOAuthReLoginRequired) {
+		t.Fatalf("unsupported direct OAuth adapter error = %v", err)
+	}
+}
+
+func TestGeminiAndCopilotEnrollmentMasksBundles(t *testing.T) {
+	m, _, h, tok := newCredsTestServer(t)
+	t.Cleanup(func() { _ = m.Close() })
+	for _, tc := range []struct {
+		provider, model, secret string
+		bundle                  map[string]any
+	}{
+		{"gemini", "gemini-oauth-test", "gemini-refresh-secret", map[string]any{"accessToken": "gemini-access", "refreshToken": "gemini-refresh-secret", "expiresAt": 0}},
+		{"copilot", "copilot-oauth-test", "github-source-secret", map[string]any{"githubToken": "github-source-secret"}},
+	} {
+		code, body := credsRequest(t, h, tok, http.MethodPost, "/api/llm/oauth/"+tc.provider+"/enroll", map[string]any{"name": uniqueProfileName(tc.provider), "model": tc.model, "flow": "import", "token_bundle": tc.bundle})
+		if code != http.StatusOK || bytes.Contains(body, []byte(tc.secret)) {
+			t.Fatalf("%s enrollment=%d/%s", tc.provider, code, body)
+		}
+		var out struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal(body, &out); err != nil || out.ID == 0 {
+			t.Fatalf("%s result=%s err=%v", tc.provider, body, err)
+		}
+		t.Cleanup(func() { _ = m.pg.DeleteProfile(out.ID) })
+	}
+}

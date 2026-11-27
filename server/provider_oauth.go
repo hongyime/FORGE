@@ -51,6 +51,10 @@ func (s *Server) oauthProviderForProfile(p *db.LLMProfile) (llm.Provider, error)
 		return oauth.NewClaude(oauth.ClaudeConfig{Model: p.Model, ThinkingType: p.ThinkingType, ReasoningEffort: p.ReasoningEffort, APIBase: p.BaseURL, HTTPClient: client, Store: store})
 	case "codex":
 		return oauth.NewCodex(oauth.CodexConfig{Model: p.Model, ReasoningEffort: p.ReasoningEffort, APIBase: p.BaseURL, HTTPClient: client, Store: store})
+	case "gemini":
+		return oauth.NewGemini(oauth.GeminiConfig{Model: p.Model, APIBase: p.BaseURL, HTTPClient: client, Store: store})
+	case "copilot":
+		return oauth.NewCopilot(oauth.CopilotConfig{Model: p.Model, APIBase: p.BaseURL, HTTPClient: client, Store: store})
 	default:
 		return nil, db.ErrOAuthReLoginRequired
 	}
@@ -100,7 +104,7 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	provider := r.PathValue("provider")
-	if provider != "claude" && provider != "codex" {
+	if provider != "claude" && provider != "codex" && provider != "gemini" && provider != "copilot" {
 		writeErr(w, 404, "unknown OAuth provider")
 		return
 	}
@@ -117,10 +121,15 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var valid error
-	if provider == "claude" {
+	switch provider {
+	case "claude":
 		valid = oauth.ValidateClaudeBundle(req.TokenBundle)
-	} else {
+	case "codex":
 		valid = oauth.ValidateCodexAuthJSON(req.TokenBundle)
+	case "gemini":
+		valid = oauth.ValidateGeminiBundle(req.TokenBundle)
+	case "copilot":
+		valid = oauth.ValidateCopilotBundle(req.TokenBundle)
 	}
 	if valid != nil {
 		writeErr(w, 400, "OAuth token bundle requires re-login")
@@ -177,11 +186,16 @@ func (s *Server) pgOAuthCredentialAction(w http.ResponseWriter, r *http.Request)
 	case "verify":
 		raw, loadErr := s.oauthStore(id).Load()
 		if loadErr == nil {
-			if p.CredentialSourceRef == "claude" {
+			switch p.CredentialSourceRef {
+			case "claude":
 				loadErr = oauth.ValidateClaudeBundle(raw)
-			} else if p.CredentialSourceRef == "codex" {
+			case "codex":
 				loadErr = oauth.ValidateCodexAuthJSON(raw)
-			} else {
+			case "gemini":
+				loadErr = oauth.ValidateGeminiBundle(raw)
+			case "copilot":
+				loadErr = oauth.ValidateCopilotBundle(raw)
+			default:
 				loadErr = db.ErrOAuthReLoginRequired
 			}
 		}

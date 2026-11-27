@@ -3,6 +3,7 @@ package server
 import (
 	"testing"
 
+	"forge/agent/cli"
 	"forge/db"
 )
 
@@ -62,5 +63,19 @@ func TestCLIFallbackSuppressRoundTrip(t *testing.T) {
 	m.suppressCLIFallback("")
 	if len(m.cliFallbackSuppressed()) != 1 {
 		t.Fatal("blank suppress should be a no-op")
+	}
+}
+
+func TestKiroCLIStaysEligibleAsHostCLI(t *testing.T) {
+	spec, ok := cli.LookupAdapter("kiro-cli")
+	if !ok || spec.Bin != "kiro-cli" {
+		t.Fatalf("kiro-cli host adapter = %+v, found=%v", spec, ok)
+	}
+	p := &db.LLMProfile{Kind: "cli", CLIAdapter: "kiro-cli", CredentialVerificationState: "ready"}
+	if !profileDispatchEligible(p) {
+		t.Fatal("verified kiro-cli profile must remain eligible for host-CLI dispatch")
+	}
+	if _, err := (&Server{}).oauthProviderForProfile(&db.LLMProfile{Kind: "oauth", CredentialSourceRef: "kiro-cli", CredentialVerificationState: "ready"}); err != db.ErrOAuthReLoginRequired {
+		t.Fatalf("kiro-cli direct OAuth must fail closed, got %v", err)
 	}
 }
