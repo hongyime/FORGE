@@ -204,10 +204,19 @@ func TestRecipeEngineFailingStepAborts(t *testing.T) {
 		"recipe-fail.example.test")
 	fake := &fakeRecipeInvoker{fail: true}
 	e := recipeTestEngine(t, m, fake)
+	plannerCalls := 0
+	e.planFn = func(context.Context, int64, *db.AssetStore, *db.ExplorationStore, string,
+		[]agent.TriggerEvent, func(db.Activity)) (bool, string, error) {
+		plannerCalls++
+		return false, "", nil
+	}
 	e.runPlannerRound(context.Background(), task, &agent.Planner{}, "edge")
 
 	if len(fake.calls) != 1 {
 		t.Fatalf("invoker calls=%d, want only the failing first step", len(fake.calls))
+	}
+	if plannerCalls != 0 {
+		t.Fatalf("round 1 planner_calls=%d, want 0", plannerCalls)
 	}
 	if got := e.TotalLLMCalls(task.ID); got != 0 {
 		t.Fatalf("llm_calls=%d, want 0", got)
@@ -233,10 +242,14 @@ func TestRecipeEngineFailingStepAborts(t *testing.T) {
 	t.Logf("calls=%d status=%v error=%q intents=%d llm_calls=%d", len(fake.calls), meta["recipe_status"],
 		meta["error"], len(intents), e.TotalLLMCalls(task.ID))
 
-	// A second round must not execute the recipe again (terminal abort is memoized).
+	// A second round must not execute the recipe again (terminal abort is memoized)
+	// and may fall through to the planner once all deterministic recipes are spent.
 	e.runPlannerRound(context.Background(), task, &agent.Planner{}, "edge")
 	if len(fake.calls) != 1 {
 		t.Fatalf("retry calls=%d, want the abort to stay terminal", len(fake.calls))
+	}
+	if plannerCalls != 1 {
+		t.Fatalf("round 2 planner_calls=%d, want 1 after exhausted recipe", plannerCalls)
 	}
 }
 func hasRecipeDecision(t *testing.T, task *Task) bool {
