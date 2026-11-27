@@ -18,9 +18,9 @@ import (
 )
 
 var (
-	ErrEvidenceConflict = errors.New("流量证据已变更，请刷新后重试")
-	ErrFindingNotFound  = errors.New("漏洞不存在")
-	ErrEvidenceNotFound = errors.New("流量证据不存在")
+	ErrEvidenceConflict = errors.New("traffic evidence changed; refresh and retry")
+	ErrFindingNotFound  = errors.New("finding not found")
+	ErrEvidenceNotFound = errors.New("traffic evidence not found")
 )
 
 // FindingRecordHook is invoked after a finding transaction commits successfully (if non-nil).
@@ -71,13 +71,13 @@ func NormalizeTrafficRefs(refs []TrafficRef) ([]TrafficRef, error) {
 	for _, ref := range refs {
 		ref.TrafficID = strings.TrimSpace(ref.TrafficID)
 		if ref.TrafficID == "" {
-			return nil, errors.New("traffic_id 不能为空")
+			return nil, errors.New("traffic_id is required")
 		}
 		if ref.Role == "" {
 			ref.Role = "supporting"
 		}
 		if !ValidTrafficRole(ref.Role) {
-			return nil, fmt.Errorf("无效的流量用途 %q", ref.Role)
+			return nil, fmt.Errorf("invalid traffic evidence role %q", ref.Role)
 		}
 		if !seen[ref.TrafficID] {
 			out = append(out, ref)
@@ -206,7 +206,7 @@ func LockFindingEvidenceTx(tx *sql.Tx, findingID int64, version *int64) error {
 
 func InsertEvidenceSnapshotTx(tx *sql.Tx, s TrafficEvidenceSnapshot) error {
 	if s.ID != TrafficSnapshotID(s) {
-		return errors.New("证据快照元数据哈希不匹配")
+		return errors.New("traffic evidence snapshot metadata hash does not match")
 	}
 	// The ID was computed over the normalized form; store those same bytes.
 	id := s.ID
@@ -295,7 +295,7 @@ func (d *DB) GetFindingTraffic(ctx context.Context, findingID int64) (out *Findi
 
 func (d *DB) EditFindingTraffic(ctx context.Context, findingID, bindingID, version int64, role, note *string, remove bool, order []int64) error {
 	if role != nil && !ValidTrafficRole(*role) {
-		return errors.New("无效的流量用途")
+		return errors.New("invalid traffic evidence role")
 	}
 	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		if err := LockFindingEvidenceTx(tx, findingID, &version); err != nil {
@@ -368,17 +368,30 @@ type RecordedFinding struct {
 // ctx 由调用方传入本次事务所用的上下文（而非在内部取 context.Background）：
 // 事务内新加的推送事件写入同样应受调用方的取消与超时约束。
 func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, prepared []PreparedTrafficEvidence) (*RecordedFinding, error) {
+	if in.TaskID <= 0 {
+		return nil, errors.New("task_id must be positive")
+	}
 	if err := LockTaskEvidenceTx(tx, in.TaskID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("task_id must reference an existing task")
+		}
 		return nil, err
 	}
-	if in.TaskID > 0 {
-		var expID int64
-		if err := tx.QueryRow(`SELECT exploration_id FROM tasks WHERE id=$1`, in.TaskID).Scan(&expID); err != nil {
-			return nil, err
+	var expID int64
+	if err := tx.QueryRow(`SELECT exploration_id FROM tasks WHERE id=$1`, in.TaskID).Scan(&expID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("task_id must reference an existing task")
 		}
-		if expID != in.ExplorationID {
-			return nil, errors.New("漏洞所属任务与探索记录不匹配")
-		}
+		return nil, err
+	}
+	if expID != in.ExplorationID {
+		return nil, errors.New("task does not match exploration")
+	}
+	if err := validateFindingAssetsTx(tx, in.TaskID, in.ExplorationID, in.AssetIDs); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(in.Evidence) == "" && len(prepared) == 0 {
+		return nil, errors.New("finding requires non-empty evidence or prepared traffic evidence")
 	}
 	if in.IntentID > 0 {
 		var ok bool
@@ -386,7 +399,7 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, err
 		}
 		if !ok {
-			return nil, errors.New("intent_id 必须是本任务的意图（关联任务意图只读）")
+			return nil, errors.New("intent_id must reference an intent in this task")
 		}
 	}
 	verdict := strings.TrimSpace(in.Verdict)
@@ -465,6 +478,31 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, o
 	var err error
 	out.Traffic, err = FindingTrafficTx(tx, out.FindingID)
 	return out, err
+}
+
+func validateFindingAssetsTx(tx *sql.Tx, taskID, explorationID int64, assetIDs []int64) error {
+	if len(assetIDs) == 0 {
+		return errors.New("asset_ids is required")
+	}
+	for _, assetID := range assetIDs {
+		if assetID <= 0 {
+			return errors.New("asset_ids must reference assets belonging to the task")
+		}
+		var valid bool
+		err := tx.QueryRow(`SELECT EXISTS(
+SELECT 1 FROM assets a WHERE a.id=$1 AND (
+	$2 = ANY(a.task_ids)
+	OR EXISTS(SELECT 1 FROM task_asset_links l WHERE l.task_id=$2 AND l.asset_id=a.id)
+	OR EXISTS(SELECT 1 FROM exploration_anchors ea JOIN exploration_nodes n ON n.id=ea.node_id WHERE ea.asset_id=a.id AND n.exploration_id=$3)
+))`, assetID, taskID, explorationID).Scan(&valid)
+		if err != nil {
+			return err
+		}
+		if !valid {
+			return errors.New("asset_ids must reference assets belonging to the task")
+		}
+	}
+	return nil
 }
 
 // RecordFinding is the atomic legacy/no-recorder path used by tools and tests.

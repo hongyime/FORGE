@@ -2,6 +2,8 @@ package db
 
 import (
 	"context"
+	"database/sql"
+	"strings"
 	"testing"
 )
 
@@ -71,6 +73,84 @@ func TestFingerprintStableAcrossRuns(t *testing.T) {
 	}
 	if findingFingerprint(RecordFindingInput{VulnClass: "sqli", Name: "SQL Injection", AssetIDs: []int64{3}}) == findingFingerprint(base) {
 		t.Fatal("fingerprint ignored the asset set")
+	}
+}
+
+func TestRecordFindingRequiresTaskAssetAndEvidenceProvenance(t *testing.T) {
+	d, _, _ := testSetup(t)
+	t.Cleanup(func() { d.Close() })
+	task := verificationTask(t, d, "finding-provenance.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "finding-provenance.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTask := verificationTask(t, d, "other-finding-provenance.example")
+	otherAssetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "other-finding-provenance.example", TaskID: otherTask.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := RecordFindingInput{TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "xss", Severity: SeverityHigh, Summary: "provenance", Worker: "test", AssetIDs: []int64{assetID}, Evidence: "command output"}
+
+	for _, tc := range []struct {
+		name string
+		in   RecordFindingInput
+		want string
+	}{
+		{"missing task", func() RecordFindingInput { in := base; in.TaskID = 0; return in }(), "task_id must be positive"},
+		{"unknown task", func() RecordFindingInput { in := base; in.TaskID += 999999; return in }(), "task_id must reference an existing task"},
+		{"missing assets", func() RecordFindingInput { in := base; in.AssetIDs = nil; return in }(), "asset_ids is required"},
+		{"invalid asset", func() RecordFindingInput { in := base; in.AssetIDs = []int64{assetID + 999999}; return in }(), "asset_ids must reference assets belonging to the task"},
+		{"foreign asset", func() RecordFindingInput { in := base; in.AssetIDs = []int64{otherAssetID}; return in }(), "asset_ids must reference assets belonging to the task"},
+		{"missing evidence", func() RecordFindingInput { in := base; in.Evidence = " \t\n"; return in }(), "finding requires non-empty evidence or prepared traffic evidence"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := d.Exploration(task.ExplorationID).RecordFinding(context.Background(), tc.in)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error=%v, want English %q", err, tc.want)
+			}
+		})
+	}
+	wrongExploration := base
+	wrongExploration.ExplorationID++
+	err = d.WithEvidenceTx(context.Background(), func(tx *sql.Tx) error {
+		_, err := RecordFindingTx(context.Background(), tx, wrongExploration, nil)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "task does not match exploration") {
+		t.Fatalf("wrong exploration error=%v", err)
+	}
+
+	if _, err := d.Exploration(task.ExplorationID).RecordFinding(context.Background(), base); err != nil {
+		t.Fatalf("valid raw-only finding: %v", err)
+	}
+
+	prepared := PreparedTrafficEvidence{Ref: TrafficRef{TrafficID: "captured-traffic", Role: "proof"}, Snapshot: TrafficEvidenceSnapshot{SourceTrafficID: "captured-traffic", CapturedAt: 1, URL: "https://finding-provenance.example/", Method: "GET", Status: 200}}
+	prepared.Snapshot.ID = TrafficSnapshotID(prepared.Snapshot)
+	trafficOnly := base
+	trafficOnly.Evidence = ""
+	if err := d.WithEvidenceTx(context.Background(), func(tx *sql.Tx) error {
+		_, err := RecordFindingTx(context.Background(), tx, trafficOnly, []PreparedTrafficEvidence{prepared})
+		return err
+	}); err != nil {
+		t.Fatalf("valid traffic-backed finding: %v", err)
+	}
+}
+
+func TestFindingProvenanceErrorsAreEnglishAndLegacyRowsRemainReadable(t *testing.T) {
+	d, _, _ := testSetup(t)
+	t.Cleanup(func() { d.Close() })
+	invalidRole := "invalid"
+	if err := d.EditFindingTraffic(context.Background(), 1, 1, 0, &invalidRole, nil, false, nil); err == nil || !strings.Contains(err.Error(), "invalid traffic evidence role") {
+		t.Fatalf("invalid role error=%v", err)
+	}
+	legacyID, err := d.AddFinding(0, 0, "legacy", "legacy row", SeverityLow, "historic", "", "migration", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = d.DeleteFinding(legacyID) })
+	legacy, err := d.GetFinding(legacyID)
+	if err != nil || legacy == nil || legacy.TaskID != nil || len(legacy.AssetIDs) != 0 || legacy.Evidence != "" {
+		t.Fatalf("legacy finding changed or unreadable: %+v err=%v", legacy, err)
 	}
 }
 

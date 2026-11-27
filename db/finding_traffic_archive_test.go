@@ -33,7 +33,11 @@ func TestFindingTrafficLegacyArchiveDefaults(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { d.Exec(`DELETE FROM task_archives WHERE task_id=$1`, task.ID); d.DeleteTask(task.ID) }()
-			f, err := d.Exploration(task.ExplorationID).RecordFinding(t.Context(), RecordFindingInput{TaskID: task.ID, ExplorationID: task.ExplorationID, Summary: "legacy", Severity: "low"})
+			assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: fmt.Sprintf("legacy-%d.example", task.ID), TaskID: task.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := d.Exploration(task.ExplorationID).RecordFinding(t.Context(), RecordFindingInput{TaskID: task.ID, ExplorationID: task.ExplorationID, Summary: "legacy", Severity: "low", Evidence: "legacy archive fixture", AssetIDs: []int64{assetID}})
 			if err != nil {
 				t.Fatal(err)
 			}

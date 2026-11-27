@@ -555,10 +555,14 @@ func TestSetFindingStatusWithNotifyOnlyEmitsOnRealChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.DeleteTask(tk.ID)
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "finding-status-notify.example", TaskID: tk.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	es := d.Exploration(tk.ExplorationID)
 	f, err := es.RecordFinding(ctx, RecordFindingInput{
 		TaskID: tk.ID, Worker: "test", VulnClass: "SQL注入", Name: "状态变更用例",
-		Severity: "high", Summary: "摘要",
+		Severity: "high", Summary: "摘要", Evidence: "notification fixture", AssetIDs: []int64{assetID},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -849,10 +853,14 @@ func TestFinishFindingRetestEmitsStatusChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.DeleteTask(tk.ID)
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "finding-retest-notify.example", TaskID: tk.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	es := d.Exploration(tk.ExplorationID)
 	f, err := es.RecordFinding(ctx, RecordFindingInput{
 		TaskID: tk.ID, Worker: "test", VulnClass: "SQL注入", Name: "复测目标",
-		Severity: "high", Summary: "摘要",
+		Severity: "high", Summary: "摘要", Evidence: "retest fixture", AssetIDs: []int64{assetID},
 	})
 	if err != nil {
 		t.Fatal(err)

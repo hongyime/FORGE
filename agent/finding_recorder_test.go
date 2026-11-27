@@ -26,6 +26,10 @@ func TestReportFindingOptionalTrafficWithoutCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.DeleteTask(task.ID)
+	assetID, err := d.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "tcp-evidence.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ts := NewToolSet(nil, "")
 	ts.ts, ts.taskID = d.Exploration(task.ExplorationID), task.ID
 	ts.SetFindingRecorder(evidence.New(d, nil, t.TempDir()))
@@ -33,7 +37,7 @@ func TestReportFindingOptionalTrafficWithoutCapture(t *testing.T) {
 	ts.notifyFinding = func(int64, string) { notices++ }
 	for i, refs := range []string{"", `,"traffic_refs":[]`, `,"traffic_refs":null`} {
 		summary := fmt.Sprintf("verified TCP fixture %d", i)
-		res, err := ts.addFinding().Call(t.Context(), json.RawMessage(`{"vulnclass":"TCP","severity":"low","summary":"`+summary+`","evidence":"command output proves the finding"`+refs+`}`), nil)
+		res, err := ts.addFinding().Call(t.Context(), json.RawMessage(fmt.Sprintf(`{"vulnclass":"TCP","severity":"low","summary":%q,"asset_ids":[%d],"evidence":"command output proves the finding"%s}`, summary, assetID, refs)), nil)
 		if err != nil || !strings.HasPrefix(res.Flatten(), "finding recorded: ") {
 			t.Fatalf("optional traffic rejected: %v %s", err, res.Flatten())
 		}
@@ -62,6 +66,10 @@ func TestReportFindingAtomicContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.DeleteTask(task.ID)
+	assetID, err := d.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "report-contract.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ts := NewToolSet(nil, "")
 	ts.ts = d.Exploration(task.ExplorationID)
 	ts.taskID = task.ID
@@ -84,7 +92,7 @@ func TestReportFindingAtomicContract(t *testing.T) {
 		t.Fatal("notified before commit")
 	}
 	ts.SetFindingRecorder(nil)
-	got := call(`{"vulnclass":"TEST","summary":"legacy report","severity":"low"}`)
+	got := call(fmt.Sprintf(`{"vulnclass":"TEST","summary":"legacy report","severity":"low","asset_ids":[%d],"evidence":"command output"}`, assetID))
 	lines := strings.SplitN(got, "\n", 2)
 	if len(lines) != 2 {
 		t.Fatal(got)
@@ -105,5 +113,38 @@ func TestReportFindingAtomicContract(t *testing.T) {
 	}
 	if notices != 1 {
 		t.Fatal("failed tool triggered reporter")
+	}
+}
+
+func TestReportFindingRequiresAssetAndEvidenceProvenance(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+	task, err := d.CreateTask("provenance tool", "fixture", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteTask(task.ID)
+	assetID, err := d.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "report-provenance.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := NewToolSet(nil, "")
+	ts.ts, ts.taskID = d.Exploration(task.ExplorationID), task.ID
+	call := func(body string) string {
+		t.Helper()
+		res, err := ts.addFinding().Call(t.Context(), json.RawMessage(body), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Flatten()
+	}
+	if got := call(`{"vulnclass":"TEST","severity":"low","summary":"missing asset","evidence":"proof"}`); !strings.Contains(got, "asset_ids is required") {
+		t.Fatalf("missing asset result=%q", got)
+	}
+	if got := call(fmt.Sprintf(`{"vulnclass":"TEST","severity":"low","summary":"missing evidence","asset_ids":[%d]}`, assetID)); !strings.Contains(got, "finding requires non-empty evidence or prepared traffic evidence") {
+		t.Fatalf("missing evidence result=%q", got)
+	}
+	if got := call(fmt.Sprintf(`{"vulnclass":"TEST","severity":"low","summary":"valid raw","asset_ids":[%d],"evidence":"command output"}`, assetID)); !strings.HasPrefix(got, "finding recorded: ") {
+		t.Fatalf("valid raw result=%q", got)
 	}
 }

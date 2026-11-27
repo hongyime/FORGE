@@ -30,6 +30,10 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assetID, err := d.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "abandon-goal.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
 
 	store := d.Exploration(task.ExplorationID)
@@ -68,6 +72,7 @@ func TestAbandonGoalToolValidations(t *testing.T) {
 		Summary:       "WAF blocks all traffic",
 		Evidence:      "HTTP 403 Forbidden with Cloudflare block page on all endpoints",
 		Worker:        "worker-1",
+		AssetIDs:      []int64{assetID},
 	})
 	if err != nil {
 		t.Fatal(err)
