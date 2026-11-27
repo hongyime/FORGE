@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="visual-explainer-version" content="1.0.0">
+<title>FORGE Final Upgrade Plan — Decisions Locked (Fresh Go TDD)</title>
+<style>
+:root{--background:#101418;--surface:#171D23;--raised:#202830;--border:#36434F;--text:#E8EDF2;--muted:#A8B5C2;--accent:#67D4E8;--accent-soft:#182D34;--radius:12px;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--background);color:var(--text);font-size:17px;line-height:1.65}a{color:var(--accent);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}button,summary,a{-webkit-tap-highlight-color:transparent}button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:5px}button{font:inherit}svg{display:block;max-width:100%;height:auto}svg text{font-family:"Segoe UI",system-ui,sans-serif}p{margin:0 0 16px}h1,h2,h3{line-height:1.15;letter-spacing:-.025em}h1{font-size:clamp(32px,5vw,52px);font-weight:650;max-width:840px;margin:20px 0}h2{font-size:27px;font-weight:600;margin:0 0 12px}h3{font-size:19px;font-weight:600;margin:0 0 10px}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{font-size:.88em;color:var(--accent)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.7;margin:0}small,.muted{color:var(--muted)}[hidden]{display:none!important}
+.page{width:min(1080px,calc(100% - 80px));margin:auto}.masthead{padding:28px 0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);gap:16px}.brand{font-size:14px;font-weight:650;letter-spacing:.035em}.brand::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:10px}.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}.intro{padding:52px 0 32px}.lead{font-size:19px;color:var(--muted);max-width:820px}.toc{display:flex;gap:26px;padding:0 0 28px;border-bottom:1px solid var(--border);flex-wrap:wrap}.toc a{font-size:14px;color:var(--muted);text-decoration:none}.toc a:hover{color:var(--accent)}.toc span{color:var(--accent);margin-right:7px}.section{padding:40px 0;border-bottom:1px solid var(--border)}.section-heading{display:flex;gap:18px;align-items:baseline;margin-bottom:20px}.number{font-size:13px;color:var(--accent);font-family:ui-monospace,Consolas,monospace}.section-description{max-width:780px;color:var(--muted)}.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:28px}.flow{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:36px}.flow li{position:relative;padding:8px 0}.flow li:not(:last-child)::after{content:"→";position:absolute;right:-25px;top:37px;color:var(--accent);font-size:23px}.step-kicker{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.09em;display:block;margin-bottom:12px}.flow p{font-size:15px;color:var(--muted);margin-bottom:0}.caption{font-size:14px;color:var(--muted);margin:16px 0 0;max-width:860px}.diagram-tabs{display:flex;gap:8px;margin:24px 0 14px;flex-wrap:wrap}.diagram-tabs button{border:1px solid var(--border);border-radius:7px;background:transparent;color:var(--muted);font-size:13px;padding:8px 14px;cursor:pointer}.diagram-tabs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}.diagram{margin:0}.diagram+.diagram{margin-top:24px}.diagram-frame{overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px}.diagram-frame svg{min-width:680px;width:100%}.diagram-label{font-size:13px;color:var(--muted);margin-bottom:16px}.reading-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:48px}.reading-grid p{color:var(--muted);font-size:16px}.rule{border-left:2px solid var(--accent);padding-left:20px;margin:24px 0}.rule p{color:var(--text)}details{border-top:1px solid var(--border);padding:16px 0}details:last-child{border-bottom:1px solid var(--border)}summary{cursor:pointer;font-size:15px;font-weight:600}details>p,details>pre,details>ul{margin:14px 0 0;color:var(--muted)}details>ul{padding-left:20px;font-size:14px;line-height:1.6}details li+li{margin-top:6px}.next{list-style:none;counter-reset:actions;padding:0;margin:0}.next li{counter-increment:actions;display:grid;grid-template-columns:32px 1fr;gap:14px;padding:18px 0;border-top:1px solid var(--border)}.next li:first-child{border-top:0;padding-top:0}.next li::before{content:counter(actions,decimal-leading-zero);font-size:13px;color:var(--accent);padding-top:3px;font-family:ui-monospace,Consolas,monospace}.next strong{font-weight:600}.next p{color:var(--muted);font-size:15px;margin:4px 0 0}.footer{padding:24px 0 40px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:20px}.node{fill:var(--raised);stroke:var(--border);stroke-width:1.5}.node-accent{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}.edge{fill:none;stroke:var(--muted);stroke-width:1.5}.edge-accent{fill:none;stroke:var(--accent);stroke-width:1.5}.svg-text{fill:var(--text);font-size:17px}.svg-sub{fill:var(--muted);font-size:13px}.boundary{fill:none;stroke:var(--border);stroke-width:1.5;stroke-dasharray:6 5}
+.table-wrap{overflow:auto;margin:28px 0 0;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}.data-table{width:100%;border-collapse:collapse;font-size:15px;min-width:760px}.data-table th,.data-table td{padding:14px 16px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}.data-table th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);background:var(--raised)}.data-table tr:last-child td{border-bottom:0}.data-table td{color:var(--muted)}.data-table strong{color:var(--text)}.tag{display:inline-block;margin-top:6px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:ui-monospace,Consolas,monospace;color:var(--text);background:var(--raised)}.tag-accent{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}.license-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:28px 0 0}.license-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px}.license-card.accent{border-color:var(--accent);background:var(--accent-soft)}.license-card p{font-size:15px;color:var(--muted);margin:8px 0 0}
+@media(max-width:700px){.page{width:calc(100% - 40px)}.masthead{padding:20px 0}.intro{padding:34px 0 24px}.lead{font-size:17px}.section{padding:30px 0}.section-heading{gap:12px}.reading-grid,.license-grid{grid-template-columns:1fr;gap:20px}.panel{padding:22px}.flow{grid-template-columns:1fr;gap:28px}.flow li:not(:last-child)::after{content:"↓";left:0;right:auto;top:auto;bottom:-29px}.diagram-frame{padding:18px}.footer{flex-direction:column;gap:6px}.toc{gap:18px}.masthead .eyebrow{font-size:10px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{:root{--background:#FFFFFF;--surface:#FFFFFF;--raised:#F2F4F5;--border:#67727D;--text:#111820;--muted:#344350;--accent:#075A6B;--accent-soft:#E8F0F2;color-scheme:light}body{font-size:11pt}.page{width:100%}.intro,.section{padding:20px 0}.toc,.diagram-tabs{display:none!important}.diagram[hidden]{display:block!important}.diagram-frame{overflow:visible;break-inside:avoid}.diagram-frame svg{min-width:0}.reading-grid,.license-grid{display:block}details>*{display:block}h1{font-size:30pt}a{color:var(--accent)}.footer{padding-bottom:0}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <div class="brand">FORGE Competitive Plan</div>
+    <div class="eyebrow">Final Decisions Locked · Fresh Go TDD · 2026-11-26</div>
+  </header>
+
+  <main>
+    <div class="intro">
+      <div class="eyebrow">Final Decision Record · Plain Language</div>
+      <h1>Rewrite Approved Patterns in Fresh Go (TDD), Stay Deterministic First, and Keep Existing Gates Untouched.</h1>
+      <p class="lead"><strong>The locked-in plan in one sentence:</strong> Because all three reference repos are written in Python or TypeScript (not Go), FORGE will rewrite every approved idea from scratch in <strong>Go</strong> using <strong>TDD</strong> (Test-Driven Development: write a failing test first, make it pass, then clean up — <em>Red → Green → Refactor</em>), taking <strong>Decepticon's</strong> subscription login store + strict re-login errors, <strong>Cairn's</strong> 10-token health ping, timeout wrap-up, and host-CLI safety net for <code>kiro-cli</code>, and <strong>LuaN1aoAgent's</strong> hard evidence rules, container cleanup, and background event logs — while <strong>dropping</strong> the locked container/network gate so FORGE's existing bypass gates and autonomous target growth (<code>AGENTS.md</code>) stay exactly as they are.</p>
+    </div>
+
+    <nav class="toc" aria-label="Document sections">
+      <a href="#overview"><span>01</span>Visual overview</a>
+      <a href="#details"><span>02</span>Final decisions &amp; tuning</a>
+      <a href="#next-steps"><span>03</span>TDD next steps</a>
+    </nav>
+
+    <section class="section" id="overview" aria-labelledby="overview-title">
+      <div class="section-heading"><span class="number">01</span><h2 id="overview-title">Visual overview</h2></div>
+      <p class="section-description">Switch between the four views below: (a) the three repos and why everything is rewritten in Go, (b) your login stack and the <code>kiro-cli</code> safety gate, (c) what was approved vs explicitly dropped, and (d) your locked decisions (<code>D1</code>–<code>D6</code>).</p>
+
+      <div class="panel">
+        <ol class="flow" aria-label="Locked plan summary">
+          <li><span class="step-kicker">1 · Fresh Go + TDD</span><h3>Logins &amp; <code>kiro-cli</code> Net</h3><p>Write tests first (Red → Green → Refactor). Port Decepticon's login store with clear re-login errors (no surprise API bills), add Cairn's 10-token ping, and keep Cairn's host-CLI mode until <code>kiro-cli</code> direct login is 100% proven.</p></li>
+          <li><span class="step-kicker">2 · Deterministic First</span><h3>Zero Unnecessary AI</h3><p>Typed target runs already make <code>0</code> AI calls. Expand whiteboard rules so free-text tasks stay rule-based too, auto-pick models with fixed Go rules, confirm deterministic bugs immediately, and run the verifier only on AI-written prose.</p></li>
+          <li><span class="step-kicker">3 · Tunable &amp; Gate-Free</span><h3>No New Network Gates</h3><p>Layer <code>60s / 15 KB / 5 MB</code> caps onto FORGE's <em>existing</em> interactive shells (<code>shell_*</code>), add configurable knobs + monitoring counters, async JSONL logs, reaper, benchmarks, and ASCII CI checks — and <strong>drop</strong> the locked network gate.</p></li>
+        </ol>
+      </div>
+      <p class="caption">Reconciles your competitive audit (Cairn, Decepticon, LuaN1aoAgent), FORGE's actual Go codebase, and your locked decisions. Discussion &amp; planning artifact only — zero FORGE code was modified.</p>
+
+      <div class="diagram-tabs" id="diagram-controls" role="group" aria-label="Choose a competitive plan diagram" hidden>
+        <button type="button" data-view="diagram-repos" aria-controls="diagram-repos" aria-pressed="true">(a) 3 Repos → Fresh Go</button>
+        <button type="button" data-view="diagram-verdict" aria-controls="diagram-verdict" aria-pressed="false">(b) Logins &amp; kiro-cli</button>
+        <button type="button" data-view="diagram-roadmap" aria-controls="diagram-roadmap" aria-pressed="false">(c) Approved vs Dropped</button>
+        <button type="button" data-view="diagram-decisions" aria-controls="diagram-decisions" aria-pressed="false">(d) Locked Decisions D1–D6</button>
+      </div>
+
+      <!-- DIAGRAM (A): THE THREE REPOS SIDE BY SIDE -->
+      <figure class="diagram" id="diagram-repos">
+        <p class="caption">Diagram (a): All three repos are Python or TypeScript — none are Go backends — so FORGE studies their ideas and writes clean, test-first Go.</p>
+        <div class="diagram-frame" tabindex="0" role="region" aria-label="Three repositories side by side comparison diagram; scroll horizontally on narrow screens">
+          <div class="diagram-label">Side-by-side comparison · why fresh Go TDD avoids both language mismatch and AGPL strings</div>
+          <svg viewBox="0 0 980 515" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="repos-title repos-desc">
+            <title id="repos-title">Cairn vs Decepticon vs LuaN1aoAgent side by side</title>
+            <desc id="repos-desc">Comparison of Cairn (Python, AGPL-3.0), Decepticon (Python, Apache-2.0), and LuaN1aoAgent (TypeScript, AGPL-3.0). None of the three main backends are in Go, and none support kiro-cli, so FORGE rewrites all approved patterns in fresh Go using TDD.</desc>
+
+            <!-- Column 1: Cairn -->
+            <rect x="20" y="20" width="296" height="395" rx="10" class="node"/>
+            <text x="168" y="52" text-anchor="middle" class="svg-text">1. Cairn (oritera/Cairn)</text>
+            <text x="168" y="74" text-anchor="middle" class="svg-sub">Language: Python · AGPL-3.0</text>
+            <line x1="40" y1="90" x2="296" y2="90" class="edge"/>
+            <text x="40" y="116" class="svg-sub">CORE SHAPE</text>
+            <text x="40" y="138" class="svg-sub">Python scheduler + SQLite board</text>
+            <text x="40" y="158" class="svg-sub">(FORGE already has this board loop)</text>
+            <text x="40" y="190" class="svg-sub">APPROVED IDEAS TO WRITE IN GO</text>
+            <text x="40" y="212" class="svg-sub">• #2: 10-token live health ping (2xx)</text>
+            <text x="40" y="232" class="svg-sub">• #3: Host-CLI mode (protects kiro)</text>
+            <text x="40" y="252" class="svg-sub">• #8: 1 wrap-up turn on timeout</text>
+            <text x="40" y="286" class="svg-sub">LOGINS &amp; KIRO-CLI</text>
+            <text x="40" y="308" class="svg-sub">Host CLIs or keys · No OAuth store</text>
+            <text x="40" y="328" class="svg-sub">No kiro-cli support</text>
+            <text x="40" y="380" class="svg-sub">Action: Rewrite patterns in Go (TDD)</text>
+
+            <!-- Column 2: Decepticon (Accent) -->
+            <rect x="342" y="20" width="296" height="395" rx="10" class="node-accent"/>
+            <text x="490" y="52" text-anchor="middle" class="svg-text">2. Decepticon (Closest Fit)</text>
+            <text x="490" y="74" text-anchor="middle" class="svg-sub">Language: Python · Apache-2.0</text>
+            <line x1="362" y1="90" x2="618" y2="90" class="edge-accent"/>
+            <text x="362" y="116" class="svg-sub">CORE SHAPE</text>
+            <text x="362" y="138" class="svg-sub">Task manager + findings (Python)</text>
+            <text x="362" y="158" class="svg-sub">(Uses LiteLLM proxy + Neo4j graph)</text>
+            <text x="362" y="190" class="svg-sub">APPROVED IDEAS TO PORT TO GO</text>
+            <text x="362" y="212" class="svg-sub">• #1: Shared OAuth login store + 401</text>
+            <text x="362" y="232" class="svg-sub">• #7: Output caps on existing shell_*</text>
+            <text x="362" y="252" class="svg-sub">• #9: Clean 5/10/23 benchmark suite</text>
+            <text x="362" y="286" class="svg-sub">LOGINS &amp; KIRO-CLI</text>
+            <text x="362" y="308" class="svg-sub">Covers Claude, Codex, Gemini, Copilot</text>
+            <text x="362" y="328" class="svg-sub">No kiro-cli, opencode, pi, or agy</text>
+            <text x="362" y="380" class="svg-sub">Action: Port OAuth + bash limits in Go</text>
+
+            <!-- Column 3: LuaN1aoAgent -->
+            <rect x="664" y="20" width="296" height="395" rx="10" class="node"/>
+            <text x="812" y="52" text-anchor="middle" class="svg-text">3. LuaN1aoAgent (SanMuzZzZz)</text>
+            <text x="812" y="74" text-anchor="middle" class="svg-sub">Language: TypeScript · AGPL-3.0</text>
+            <line x1="684" y1="90" x2="940" y2="90" class="edge"/>
+            <text x="684" y="116" class="svg-sub">CORE SHAPE</text>
+            <text x="684" y="138" class="svg-sub">3-role agent + strict proof &amp; logs</text>
+            <text x="684" y="158" class="svg-sub">(Only network-image had Go helper)</text>
+            <text x="684" y="190" class="svg-sub">TAKEN vs DROPPED</text>
+            <text x="684" y="212" class="svg-sub">• TAKE #4: Hard evidence provenance</text>
+            <text x="684" y="232" class="svg-sub">• TAKE #6: Stale Docker/image reaper</text>
+            <text x="684" y="252" class="svg-sub">• TAKE #10 + JSONL: Role caps + logs</text>
+            <text x="684" y="272" class="svg-sub">• DROP #5: Locked net/TUN gate (NO)</text>
+            <text x="684" y="308" class="svg-sub">LOGINS &amp; KIRO-CLI</text>
+            <text x="684" y="328" class="svg-sub">Paid API keys only · No kiro-cli</text>
+            <text x="684" y="380" class="svg-sub">Action: Fresh Go, zero AGPL code/gates</text>
+
+            <!-- Bottom comparison bar -->
+            <rect x="20" y="432" width="940" height="64" rx="8" class="boundary"/>
+            <text x="490" y="458" text-anchor="middle" class="svg-sub">LANGUAGE REALITY: 0 of 3 main backends are written in Go (Python / Python / TypeScript).</text>
+            <text x="490" y="480" text-anchor="middle" class="svg-sub">Rewriting approved patterns in fresh Go via TDD (write tests first) keeps FORGE fast, native, and license-clean.</text>
+          </svg>
+        </div>
+        <figcaption class="caption">Every approved pattern is rewritten in Go using Red → Green → Refactor TDD; LuaN1ao's locked network gate (#5) is explicitly dropped.</figcaption>
+      </figure>
+
+      <!-- DIAGRAM (B): THE VERDICT & STACK FIT -->
+      <figure class="diagram" id="diagram-verdict">
+        <p class="caption">Diagram (b): Locked login architecture for Claude, Codex, and <code>kiro-cli</code> — verified against FORGE's actual code (<code>docs/byo-llm-auth-design.md</code> and <code>agent/cli/</code>).</p>
+        <div class="diagram-frame" tabindex="0" role="region" aria-label="Verdict diagram showing locked login plan for Claude, Codex, and kiro-cli; scroll horizontally on narrow screens">
+          <div class="diagram-label">Locked login rules (D1 &amp; D2) + kiro-cli verification reality</div>
+          <svg viewBox="0 0 980 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="verdict-title verdict-desc">
+            <title id="verdict-title">Locked login plan and kiro-cli safety net</title>
+            <desc id="verdict-desc">Claude OAuth and Codex map to Decepticon's login store pattern in Go with strict re-login errors (D2). Neither Decepticon nor t3code replaces kiro-cli with direct web OAuth, so FORGE keeps Cairn's host-CLI mode (D1) until kiro-cli direct login is verified.</desc>
+            <defs>
+              <marker id="verdict-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A8B5C2"/></marker>
+              <marker id="verdict-arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#67D4E8"/></marker>
+            </defs>
+
+            <!-- Left: Operator Stack -->
+            <rect x="20" y="20" width="230" height="386" rx="10" class="boundary"/>
+            <text x="135" y="46" text-anchor="middle" class="svg-sub">YOUR LOGIN STACK</text>
+
+            <rect x="36" y="66" width="198" height="76" rx="8" class="node-accent"/>
+            <text x="135" y="96" text-anchor="middle" class="svg-text">Claude OAuth</text>
+            <text x="135" y="118" text-anchor="middle" class="svg-sub">Subscription login (Pro/Max)</text>
+
+            <rect x="36" y="162" width="198" height="76" rx="8" class="node-accent"/>
+            <text x="135" y="192" text-anchor="middle" class="svg-text">Codex</text>
+            <text x="135" y="214" text-anchor="middle" class="svg-sub">auth.json ChatGPT OAuth</text>
+
+            <rect x="36" y="264" width="198" height="122" rx="8" class="node"/>
+            <text x="135" y="294" text-anchor="middle" class="svg-text">kiro-cli</text>
+            <text x="135" y="316" text-anchor="middle" class="svg-sub">AWS Kiro (data.sqlite3)</text>
+            <text x="135" y="336" text-anchor="middle" class="svg-sub">Has 0 direct OAuth code</text>
+            <text x="135" y="356" text-anchor="middle" class="svg-sub">Fix :ro symlink bug in</text>
+            <text x="135" y="374" text-anchor="middle" class="svg-sub">writable_runtime.go</text>
+
+            <!-- Middle: Reference Reality -->
+            <rect x="310" y="66" width="320" height="172" rx="10" class="node-accent"/>
+            <text x="470" y="96" text-anchor="middle" class="svg-text">Decepticon + Cairn (In Go)</text>
+            <text x="470" y="120" text-anchor="middle" class="svg-sub">Directly covers Claude &amp; Codex</text>
+            <text x="470" y="146" text-anchor="middle" class="svg-sub">• File watch (mtime+size) + atomic save</text>
+            <text x="470" y="168" text-anchor="middle" class="svg-sub">• Expiry check + 1 refresh on 401 error</text>
+            <text x="470" y="190" text-anchor="middle" class="svg-sub">• 10-token live ping (2xx) before tasks</text>
+            <text x="470" y="212" text-anchor="middle" class="svg-sub">• D2 LOCKED: Fail with re-login error</text>
+
+            <rect x="310" y="264" width="320" height="122" rx="10" class="node"/>
+            <text x="470" y="294" text-anchor="middle" class="svg-text">KIRO-CLI VERIFICATION GAP</text>
+            <text x="470" y="318" text-anchor="middle" class="svg-sub">• Decepticon: 0 Kiro support (4/8 only)</text>
+            <text x="470" y="338" text-anchor="middle" class="svg-sub">• t3code: keeps host CLIs running too</text>
+            <text x="470" y="358" text-anchor="middle" class="svg-sub">• Kiro refresh/chat API still uncaptured</text>
+            <text x="470" y="378" text-anchor="middle" class="svg-sub">→ Not safe to drop CLI for Kiro yet</text>
+
+            <!-- Right: FORGE Target -->
+            <rect x="690" y="66" width="270" height="320" rx="10" class="node"/>
+            <text x="825" y="96" text-anchor="middle" class="svg-text">FORGE Go Runtime</text>
+            <text x="825" y="120" text-anchor="middle" class="svg-sub">TDD Red → Green → Refactor</text>
+            <line x1="710" y1="136" x2="940" y2="136" class="edge"/>
+            <text x="710" y="164" class="svg-sub">1. Encrypted DB vault + file cache</text>
+            <text x="710" y="186" class="svg-sub">2. Direct HTTPS for Claude &amp; Codex</text>
+            <text x="710" y="208" class="svg-sub">3. 10-token live ping before tasks</text>
+            <text x="710" y="230" class="svg-sub">4. D2: Re-login error (0 paid fallback)</text>
+            <text x="710" y="268" class="svg-sub">D1 RULE LOCKED FOR KIRO-CLI:</text>
+            <text x="710" y="290" class="svg-sub">Keep Cairn host-CLI mode alive</text>
+            <text x="710" y="310" class="svg-sub">until Kiro direct OAuth is captured</text>
+            <text x="710" y="330" class="svg-sub">and passes real TDD tests — only</text>
+            <text x="710" y="350" class="svg-sub">remove CLI once 100% proven.</text>
+
+            <!-- Arrows -->
+            <path d="M 234 104 H 310" class="edge-accent" marker-end="url(#verdict-arrow-cyan)"/>
+            <path d="M 234 200 H 310" class="edge-accent" marker-end="url(#verdict-arrow-cyan)"/>
+            <path d="M 234 325 H 310" class="edge" stroke-dasharray="5 4" marker-end="url(#verdict-arrow)"/>
+            <path d="M 630 152 H 690" class="edge-accent" marker-end="url(#verdict-arrow-cyan)"/>
+            <path d="M 630 325 H 690" class="edge" stroke-dasharray="5 4" marker-end="url(#verdict-arrow)"/>
+          </svg>
+        </div>
+        <figcaption class="caption"><code>t3code</code> also keeps host CLIs running, and Decepticon does not cover Kiro — so keeping host-CLI mode for <code>kiro-cli</code> until direct OAuth is proven protects your working setup.</figcaption>
+      </figure>
+
+      <!-- DIAGRAM (C): FINAL APPROVED SCOPE VS DROPPED -->
+      <figure class="diagram" id="diagram-roadmap">
+        <p class="caption">Diagram (c): Everything approved for fresh-Go TDD implementation (including deterministic-first rules and configurable counters) vs what we explicitly dropped.</p>
+        <div class="diagram-frame" tabindex="0" role="region" aria-label="Approved scope versus dropped items diagram; scroll horizontally on narrow screens">
+          <div class="diagram-label">Approved Go TDD workstreams + deterministic rules vs dropped network gate</div>
+          <svg viewBox="0 0 980 870" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="road-title road-desc">
+            <title id="road-title">Final approved vs dropped scope for FORGE</title>
+            <desc id="road-desc">Approved items: #1 OAuth store with strict re-login error, #2 10-token live ping, #3 host-CLI safety net for kiro-cli, #4 hard deterministic evidence rules with prose-only verifier, #6 stale container reaper, #7 output limits and anti-hang upgrades on existing shell tools, #8 timeout conclude pass, #9 clean 5/10/23 benchmarks, #10 deterministic per-role model sizing, plus async JSONL mirrors, ASCII CI gate, deterministic whiteboard expansion, and configurable limits with monitoring counters. Explicitly dropped: #5 Locked Sandbox and Go TUN Virtual Network Gate.</desc>
+
+            <!-- Row 1: #1 and #2 -->
+            <rect x="20" y="20" width="460" height="114" rx="8" class="node-accent"/>
+            <text x="38" y="46" class="svg-text">1. OAuth Store + Strict Re-Login Error [YES]</text>
+            <text x="38" y="70" class="svg-sub">Go port of oauth_token_store.py + encrypted DB vault</text>
+            <text x="38" y="90" class="svg-sub">File-watch cache, atomic saves, 1 retry on 401 error</text>
+            <text x="38" y="110" class="svg-sub">D2: Clear re-login error — zero silent paid API fallback</text>
+
+            <rect x="500" y="20" width="460" height="114" rx="8" class="node-accent"/>
+            <text x="518" y="46" class="svg-text">2. Live 10-Token Ping + 3. kiro-cli Safety [YES]</text>
+            <text x="518" y="70" class="svg-sub">#2: 10-token live HTTP ping (2xx) before every task</text>
+            <text x="518" y="90" class="svg-sub">#3: Keep host-CLI mode for kiro-cli + fix :ro symlink</text>
+            <text x="518" y="110" class="svg-sub">D1: Drop CLI mode only after Kiro OAuth is 100% proven</text>
+
+            <!-- Row 2: #4 and #10 + Whiteboard -->
+            <rect x="20" y="150" width="460" height="114" rx="8" class="node-accent"/>
+            <text x="38" y="176" class="svg-text">4. Deterministic Proof + Prose Verifier [YES]</text>
+            <text x="38" y="200" class="svg-sub">Hard DB rule: task + asset + real evidence/traffic</text>
+            <text x="38" y="220" class="svg-sub">Nuclei/recipes/HTTP rules = confirmed (0 AI calls)</text>
+            <text x="38" y="240" class="svg-sub">Verifier runs ONLY on AI prose (safe if rate-limited)</text>
+
+            <rect x="500" y="150" width="460" height="114" rx="8" class="node-accent"/>
+            <text x="518" y="176" class="svg-text">10. Deterministic Role Pool + Whiteboard [YES]</text>
+            <text x="518" y="200" class="svg-sub">Fixed Go rules auto-pick Planner 16K / Worker 8K / Verif 4K</text>
+            <text x="518" y="220" class="svg-sub">Typed target tasks already use 0 AI calls (Scope to Report)</text>
+            <text x="518" y="240" class="svg-sub">Expand rule_layer.go so free-text tasks skip AI when possible</text>
+
+            <!-- Row 3: #7 and #8 -->
+            <rect x="20" y="280" width="460" height="114" rx="8" class="node"/>
+            <text x="38" y="306" class="svg-text">7. Caps on EXISTING Interactive Shells [YES]</text>
+            <text x="38" y="330" class="svg-sub">FORGE already has shell_open / send / read / close / list</text>
+            <text x="38" y="350" class="svg-sub">Add 15 KB inline / .scratch / 5 MB kill + color stripping</text>
+            <text x="38" y="370" class="svg-sub">Add 60s auto-background + 3-read stale warning (no tmux)</text>
+
+            <rect x="500" y="280" width="460" height="114" rx="8" class="node"/>
+            <text x="518" y="306" class="svg-text">8. Conclude Turn + 6. Container Reaper [YES]</text>
+            <text x="518" y="330" class="svg-sub">#8: 1 bounded tools-off summary turn when task times out</text>
+            <text x="518" y="350" class="svg-sub">#6: Reaper deletes ONLY stale FORGE containers/images</text>
+            <text x="518" y="370" class="svg-sub">Zero network or approval gates added by cleanup</text>
+
+            <!-- Row 4: #9 and Extras + Counters -->
+            <rect x="20" y="410" width="460" height="114" rx="8" class="node"/>
+            <text x="38" y="436" class="svg-text">9. Benchmarks + English ASCII CI Gate [YES]</text>
+            <text x="38" y="460" class="svg-sub">cmd/forge-bench: 5 smoke / 10 CI / 23 nightly clean tests</text>
+            <text x="38" y="480" class="svg-sub">Translate leftover non-English strings (incl. shell_* prompts)</text>
+            <text x="38" y="500" class="svg-sub">CI check blocks new non-ASCII source (keeps references/)</text>
+
+            <rect x="500" y="410" width="460" height="114" rx="8" class="node"/>
+            <text x="518" y="436" class="svg-text">Async JSONL + Tunable Knobs/Counters [YES]</text>
+            <text x="518" y="460" class="svg-sub">Background JSONL mirrors (16 events / 45s / task end)</text>
+            <text x="518" y="480" class="svg-sub">Zero slowdown or changes to AGENTS.md bypass gates</text>
+            <text x="518" y="500" class="svg-sub">Env knobs + 0-AI hit counters so you can tune defaults</text>
+
+            <!-- Dropped Box -->
+            <rect x="20" y="546" width="940" height="132" rx="8" class="boundary"/>
+            <text x="40" y="576" class="svg-text">EXPLICITLY DROPPED — DO NOT BUILD</text>
+            <text x="40" y="604" class="svg-sub">• Item #5 / Roadmap Item 4: Locked Container Sandbox + Go Virtual Network (TUN) Gate — REJECTED.</text>
+            <text x="40" y="626" class="svg-sub">  Reason: Keep FORGE's current bypass logging, default-off gates, and autonomous feed/targets.txt growth (AGENTS.md).</text>
+            <text x="40" y="652" class="svg-sub">• No new approval gates or blocking checks added to guard/ or intercept/ anywhere in the logging or verifier path.</text>
+
+            <!-- Guardrails Box -->
+            <rect x="20" y="694" width="940" height="154" rx="8" class="boundary"/>
+            <text x="40" y="724" class="svg-text">BUILD METHOD &amp; GUARDRAILS (TDD IN FRESH GO)</text>
+            <text x="40" y="750" class="svg-sub">• Write tests first (Red → Green → Refactor) for every approved unit before touching production Go code.</text>
+            <text x="40" y="772" class="svg-sub">• Never copy AGPL-3.0 code from Cairn/LuaN1ao; write fresh Go. Never embed Python/LiteLLM or Node.js servers.</text>
+            <text x="40" y="794" class="svg-sub">• Never bundle third-party benchmark targets; build clean internal fixtures in cmd/forge-bench.</text>
+            <text x="40" y="816" class="svg-sub">• Never delete CLI mode before kiro-cli (and all 8 adapters) pass real contract tests.</text>
+          </svg>
+        </div>
+        <figcaption class="caption">All 9 approved upgrades keep AI usage deterministic-first and preserve FORGE's existing bypass/autonomous-target rules; Item #5 (the locked network gate) is out.</figcaption>
+      </figure>
+
+      <!-- DIAGRAM (D): LOCKED DECISION SCORECARD -->
+      <figure class="diagram" id="diagram-decisions">
+        <p class="caption">Diagram (d): All six decision points (<code>D1</code>–<code>D6</code>) are now resolved and ready to turn into TDD work tickets.</p>
+        <div class="diagram-frame" tabindex="0" role="region" aria-label="Locked decisions scorecard diagram; scroll horizontally on narrow screens">
+          <div class="diagram-label">Final decision scorecard · D1–D6 locked · zero code changed yet</div>
+          <svg viewBox="0 0 980 544" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dec-title dec-desc">
+            <title id="dec-title">Locked decisions D1 through D6 for FORGE</title>
+            <desc id="dec-desc">All six decisions resolved: D1 keep host-CLI mode for kiro-cli until direct OAuth is 100% proven; D2 fail clearly with re-login error and zero paid fallback; D3 deterministic Go auto-pick model pool and rule-layer expansion; D4 drop locked sandbox and TUN network gate while keeping container reaper; D5 hard deterministic evidence rules with AI verifier only on unstructured prose; D6 approve 10-token ping, existing shell_* output caps, conclude pass, 5/10/23 benchmarks, async JSONL mirrors, ASCII CI gate, and env knobs with 0-AI tuning counters.</desc>
+
+            <rect x="20" y="20" width="940" height="76" rx="8" class="node-accent"/>
+            <text x="40" y="48" class="svg-text">D1 [LOCKED] · Keep Host-CLI Mode (#3) Until kiro-cli Direct OAuth Is 100% Proven</text>
+            <text x="40" y="74" class="svg-sub">Decision: Check kiro-cli data.sqlite3 &amp; endpoints first; keep CLI safety net until all 8 adapters pass real tests, then remove CLI.</text>
+
+            <rect x="20" y="108" width="940" height="76" rx="8" class="node-accent"/>
+            <text x="40" y="136" class="svg-text">D2 [LOCKED] · Strict OAuth Isolation → Clear "Re-Login" Error (0 Paid API Fallback)</text>
+            <text x="40" y="162" class="svg-sub">Decision: If Claude or Codex subscription login expires after 1 refresh attempt, stop that profile cleanly with a re-login message.</text>
+
+            <rect x="20" y="196" width="940" height="76" rx="8" class="node-accent"/>
+            <text x="40" y="224" class="svg-text">D3 [LOCKED] · Deterministic Auto-Pick Models (#10) + Rule-Based Whiteboard</text>
+            <text x="40" y="250" class="svg-sub">Decision: Use deterministic Go rules (Planner 16K high, Worker 8K low, Verifier 4K med) + expand rule_layer.go to avoid AI calls.</text>
+
+            <rect x="20" y="284" width="940" height="76" rx="8" class="node"/>
+            <text x="40" y="312" class="svg-text">D4 [LOCKED] · DROP Locked Sandbox &amp; TUN Gate (#5); KEEP Container Reaper (#6)</text>
+            <text x="40" y="338" class="svg-sub">Decision: NO to virtual network gate — keep AGENTS.md bypass gates &amp; autonomous target growth. YES to stale container/image reaper.</text>
+
+            <rect x="20" y="372" width="940" height="76" rx="8" class="node-accent"/>
+            <text x="40" y="400" class="svg-text">D5 [LOCKED] · Deterministic Proof (#4) + Verifier ONLY on Unstructured AI Prose</text>
+            <text x="40" y="426" class="svg-sub">Decision: Hard task+asset+evidence rules; deterministic scans = confirmed (0 AI); prose findings stay safe if free-tier AI is blocked.</text>
+
+            <rect x="20" y="460" width="940" height="64" rx="8" class="node-accent"/>
+            <text x="40" y="486" class="svg-sub">D6 [LOCKED] · Approved: 10-token ping (#2), existing shell_* limits (60s/15KB/5MB) + wrap-up (#7/#8), 5/10/23 bench (#9),</text>
+            <text x="40" y="508" class="svg-sub">async JSONL (16/45s), strict ASCII CI check, AND config/env knobs + 0-AI counters so you can monitor and tune every threshold.</text>
+          </svg>
+        </div>
+        <figcaption class="caption">All 6 decisions are locked. Nothing in FORGE's Go, web, or recipe code has been touched yet — ready for TDD ticket breakdown when you say go.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section" id="details" aria-labelledby="details-title">
+      <div class="section-heading"><span class="number">02</span><h2 id="details-title">Final decisions, deterministic design &amp; tuning</h2></div>
+      <div class="reading-grid">
+        <div>
+          <h3>Key findings verified from FORGE's code during our discussion.</h3>
+          <p><strong>1. Where FORGE uses AI vs deterministic rules today:</strong> All normal target-list / intake tasks (IPs, domains, URLs) already run <strong>100% deterministically (<code>0</code> AI calls)</strong> from <code>Scope</code> through <code>Report</code> via FORGE's typed ladder (<code>server/typed_goal.go</code>). Only free-text goals wake the AI Planner — and we can cut those wakeups too by expanding <code>server/rule_layer.go</code> so deterministic rules handle follow-up recipes directly.</p>
+          <p><strong>2. Interactive shells already exist in FORGE:</strong> Checking <code>internal/norma/tool/shell_tools.go</code> and <code>shell_session.go</code> showed FORGE already has persistent interactive PTY sessions (<code>shell_open</code>, <code>shell_send</code>, <code>shell_read</code>, <code>shell_close</code>, <code>shell_list</code>). So <code>#7</code> simply layers token-saving output caps (<code>15 KB / 5 MB</code>), color stripping, <code>60s</code> auto-background, and <code>3</code>-read stale warnings onto those existing tools — no <code>tmux</code> needed.</p>
+          <div class="rule">
+            <p><strong>3. Tunable limits with zero-AI monitoring:</strong> Instead of guessing limits forever, <code>60s / 15 KB / 5 MB</code> and <code>16 events / 45s</code> become config/env settings (just like <code>FORGE_WEB_TIMEOUT_SECONDS</code> in <code>config/env.go</code>), paired with simple deterministic counters tracking how often each limit triggers alongside your <code>5 / 10 / 23</code> benchmark scores.</p>
+          </div>
+          <p><strong>4. Existing gates stay untouched (<code>AGENTS.md</code>):</strong> Verified in <code>config/config.go</code> and <code>guard/guard.go</code> that all approval and target-boundary gates default to bypass (<code>true</code>), and discovered targets append directly to <code>feed/targets.txt</code>. Dropping Item #5 and keeping JSONL logging asynchronous guarantees zero new gates and zero slowdown.</p>
+        </div>
+        <div>
+          <details open>
+            <summary>Glossary: every technical term in plain English</summary>
+            <p><strong>TDD (Red → Green → Refactor):</strong> Writing an automated test that fails first (<em>Red</em>), writing just enough Go code to make it pass (<em>Green</em>), then cleaning up the code while tests stay green (<em>Refactor</em>).<br>
+            <strong>OAuth token store:</strong> A shared safe login manager that reads subscription tokens, checks file modified-time and size (<code>mtime+size</code>) for changes, saves safely without half-written files (<code>atomic writes</code>), and retries once after refreshing an expired <code>401</code> login error.<br>
+            <strong>10-token ping (<code>http_ping</code>):</strong> A tiny real API request asking for at most 10 tokens before a task starts; only an HTTP <code>2xx</code> success counts as healthy.<br>
+            <strong>Evidence provenance:</strong> A strict rule in code and database meaning a vulnerability finding cannot be saved unless it links to a real task, asset, and evidence/traffic record.<br>
+            <strong>Resource reaper:</strong> A background janitor that deletes leftover containers and Docker images once a FORGE task finishes or is abandoned.<br>
+            <strong>PTY persistent shell (<code>shell_*</code>):</strong> A long-lived interactive terminal session (pseudo-terminal, or <code>PTY</code>) FORGE already uses for tools like <code>msfconsole</code> or <code>ssh</code>; stripping terminal color codes (<code>ANSI</code>) and capping output saves AI quota.<br>
+            <strong>Conclude-fallback pass:</strong> One final tools-off AI summary turn after a timeout so partial discoveries are saved instead of discarded.<br>
+            <strong>JSONL mirror + ASCII CI check:</strong> Line-by-line JSON archive files synced asynchronously alongside PostgreSQL, plus an automated test check (<code>CI</code>) blocking new non-English text in tracked code and prompts.</p>
+          </details>
+          <details open>
+            <summary>The <code>kiro-cli</code> verification plan (why we keep CLI backup first)</summary>
+            <p>Decepticon covers 4 of FORGE's 8 CLI adapters (<code>claude</code>, <code>codex</code>, <code>copilot</code>, <code>gemini</code>) — <strong>not Kiro</strong>. Remote reference <code>t3code</code> also keeps host CLIs running rather than calling Kiro directly. Meanwhile, FORGE's audit doc already logged <code>cli-kiro-cli</code> failing (ID <code>1416</code>, <code>host_resource</code>), and <code>agent/cli/writable_runtime.go</code> symlinks <code>data.sqlite3</code> straight to a read-only mount. So we keep Cairn's host-CLI mode for <code>kiro-cli</code> (and fix that symlink issue) until we inspect <code>data.sqlite3</code>, capture Kiro's refresh/chat endpoints, and pass real TDD tests.</p>
+          </details>
+          <details>
+            <summary>Reference files mapped from the 3 repos + FORGE files verified</summary>
+            <ul>
+              <li><strong>Cairn (<code>oritera/Cairn</code>, Python, AGPL-3.0 — rewrite in Go):</strong> <code>health.py</code>, <code>adapters/claudecode.py</code> &amp; <code>codex.py</code>, <code>scheduler/loop.py</code> + <code>worker_select.py</code>, <code>server/db.py</code>, <code>prompts/default/*_conclude.md</code>, <code>dispatch.local.example.yaml</code>, <code>docs/specs/</code>, <code>container/AGENTS.md</code>.</li>
+              <li><strong>Decepticon (<code>BitterSecurity/Decepticon</code>, Python, Apache-2.0 — port to Go):</strong> <code>config/oauth_token_store.py</code>, <code>claude_code_handler.py</code>, <code>codex_chatgpt_handler.py</code>, <code>auth_handler.py</code>, <code>tools/bash/bash.py</code> (lines 13–20 output bounds/ANSI/stale), <code>benchmark/</code> + <code>model-catalog/catalog.json</code>, <code>AGENTS.md</code>.</li>
+              <li><strong>LuaN1aoAgent (<code>SanMuzZzZz/LuaN1aoAgent</code>, TS, AGPL-3.0 — rewrite in Go; net gate dropped):</strong> <code>src/docker-resource-reaper.ts</code>, <code>src/llm-config.ts</code>, <code>src/epoch-budget-clock.ts</code>, <code>src/stores/</code> + <code>projector-coordinator.ts</code>. <em>(Explicitly dropped: <code>network-image/</code> &amp; <code>executor-sandbox-docker.ts</code>.)</em></li>
+              <li><strong>FORGE files verified:</strong> <code>docs/byo-llm-auth-design.md</code>, <code>docs/competitive-upgrade-assessment.md</code>, <code>config/config.go</code>, <code>config/env.go</code>, <code>guard/guard.go</code>, <code>server/rule_layer.go</code>, <code>server/typed_goal.go</code>, <code>internal/norma/tool/shell_tools.go</code>, <code>internal/norma/tool/shell_session.go</code>.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Editable Mermaid source for the four diagrams</summary>
+            <pre>%% (a) Three Repos -> Fresh Go
+flowchart TB
+  C["Cairn (Python · AGPL-3.0)\n10-tok ping · host-CLI mode · conclude pass\nNo OAuth store · No kiro-cli"]
+  D["Decepticon (Python · Apache-2.0)\noauth_token_store.py + Claude/Codex\nshell bounds · benchmark + catalog\nNo kiro-cli"]
+  L["LuaN1aoAgent (TypeScript · AGPL-3.0)\nKEEP: evidence rules · reaper · JSONL · role caps\nDROP: locked sandbox + net gate"]
+
+%% (b) Logins &amp; kiro-cli Safety Net
+flowchart LR
+  Claude["Claude OAuth"] --&gt; GoOAuth["FORGE Go Vault + 10-Tok Ping\n(D2: Re-login error, 0 paid fallback)"]
+  Codex["Codex (auth.json)"] --&gt; GoOAuth
+  Kiro["kiro-cli (data.sqlite3)"] -.-&gt; KiroGap["D1: Keep host-CLI mode until\nKiro direct OAuth is 100% proven"]
+
+%% (c) Approved vs Dropped Scope
+flowchart TB
+  App["APPROVED (Fresh Go TDD)\n#1 OAuth Store · #2 10-Tok Ping · #3 Host-CLI Net\n#4 Hard Proof + Prose-Only Verifier · #6 Reaper\n#7 Existing shell_* Caps · #8 Conclude Turn\n#9 5/10/23 Bench · #10 Auto Role Pool + Whiteboard\nAsync JSONL · ASCII CI · Env Knobs + 0-AI Counters"]
+  Drop["DROPPED\n#5 Locked Container Sandbox + Go TUN Network Gate\n(Keep AGENTS.md bypass gates &amp; autonomous targets)"]
+
+%% (d) Locked Decisions D1-D6
+flowchart TB
+  D1["D1 [LOCKED]: Keep CLI for kiro-cli until direct OAuth proven"]
+  D2["D2 [LOCKED]: Clear re-login error, 0 silent paid fallback"]
+  D3["D3 [LOCKED]: Deterministic Go model pool + expanded rules"]
+  D4["D4 [LOCKED]: DROP locked net gate (#5); KEEP reaper (#6)"]
+  D5["D5 [LOCKED]: Hard proof + verifier ONLY on prose findings"]
+  D6["D6 [LOCKED]: Ping, shell_* caps, wrap-up, bench, JSONL, ASCII, counters"]</pre>
+          </details>
+        </div>
+      </div>
+
+      <div class="license-grid" aria-label="License reality in plain words">
+        <div class="license-card accent">
+          <h3>Fresh Go TDD = Clean on Both Licenses</h3>
+          <p><strong>Why this got easy:</strong> Cairn and Decepticon are Python, and LuaN1aoAgent is TypeScript — so we cannot copy-paste their files into FORGE's Go backend anyway.</p>
+          <p><strong>What writing fresh Go tests-first gives us:</strong> Zero <code>AGPL-3.0</code> license strings on FORGE, clean Go code matching FORGE's architecture, and Decepticon's permissive <code>Apache-2.0</code> patterns ported safely.</p>
+        </div>
+        <div class="license-card">
+          <h3>Free-Tier AI &amp; Deterministic Guardrail</h3>
+          <p><strong>Why deterministic-first matters:</strong> Free-tier AI quotas run out quickly and requests can be blocked or rate-limited.</p>
+          <p><strong>Our rule across the plan:</strong> Typed scans, model picking, evidence proof, monitoring counters, and JSONL logs use <strong><code>0</code> AI calls</strong>; the verifier only checks unstructured AI prose and never stalls scans if quota runs dry.</p>
+        </div>
+      </div>
+
+      <p class="caption">Full decision matrix covering all 10 items + roadmap extras, with every cost, license reality, and locked decision recorded. Scroll sideways on narrow screens.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Final locked decision matrix; scroll horizontally on narrow screens">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Item &amp; Source</th>
+              <th>(1) What It Is (1 Sentence)</th>
+              <th>(2) Why We Want It &amp; (3) Without It</th>
+              <th>(4) Cost: Effort, Risk, Money &amp; Go Rewrite</th>
+              <th>(5) Locked Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>#1 · OAuth Token Store + Handlers</strong><br><span class="tag tag-accent">APPROVED · D2</span></td>
+              <td>Rewrite Decepticon's shared subscription-login store (file-watch cache, atomic saves, expiry check, single <code>401</code> refresh-and-retry) in Go using FORGE's encrypted DB vault.</td>
+              <td><strong>Why:</strong> Fixes login detection bugs and cuts CLI startup overhead.<br><strong>Without it:</strong> Expired logins fail mid-scan and burn extra CLI boot time.</td>
+              <td><strong>Effort:</strong> High (TDD per adapter).<br><strong>Risk:</strong> High on <code>kiro-cli</code> (0/3 blueprint).<br><strong>Money:</strong> Uses subscriptions; stops surprise API bills.<br><span class="tag tag-accent">Apache-2.0 → Fresh Go TDD</span></td>
+              <td><strong>LOCKED (D2):</strong> Port to Go; fail clearly with a <strong>"re-login" error</strong> (zero silent fallback to paid API keys).</td>
+            </tr>
+            <tr>
+              <td><strong>#2 · Live 10-Token Health Probe</strong><br><span class="tag tag-accent">APPROVED · D6</span></td>
+              <td>Check each AI profile before a task starts using a tiny, proxy-aware 10-token HTTP request where only HTTP <code>2xx</code> counts as healthy.</td>
+              <td><strong>Why:</strong> Proves the login and proxy actually work right now.<br><strong>Without it:</strong> Stale config checks mark broken profiles "ready" until scans fail.</td>
+              <td><strong>Effort:</strong> Low–Medium.<br><strong>Risk:</strong> Low (sanitize errors; never leak tokens).<br><strong>Money:</strong> ~10 tokens per check (near zero).<br><span class="tag">Design → Fresh Go TDD</span></td>
+              <td><strong>LOCKED:</strong> Approve 10-token live probes before every task and on manual Verify.</td>
+            </tr>
+            <tr>
+              <td><strong>#3 · Host-CLI Mode (<code>kiro-cli</code> Net)</strong><br><span class="tag tag-accent">APPROVED · D1</span></td>
+              <td>Keep Cairn's "use host CLIs as-is" mode alive (and fix <code>writable_runtime.go</code>'s read-only <code>data.sqlite3</code> symlink) as an explicit safety net.</td>
+              <td><strong>Why:</strong> Neither Decepticon nor <code>t3code</code> replaces <code>kiro-cli</code> over direct web OAuth.<br><strong>Without it:</strong> Deleting CLI mode today would break <code>kiro-cli</code>.</td>
+              <td><strong>Effort:</strong> Low.<br><strong>Risk:</strong> Zero if kept; high if removed early.<br><strong>Money:</strong> Zero extra cost.<br><span class="tag">Design → Fresh Go TDD</span></td>
+              <td><strong>LOCKED (D1):</strong> Keep host-CLI mode until Kiro direct OAuth is captured, built, and <strong>100% proven</strong> in tests — only remove CLI then.</td>
+            </tr>
+            <tr>
+              <td><strong>#4 · Evidence Provenance + Verifier</strong><br><span class="tag tag-accent">APPROVED · D5</span></td>
+              <td>Enforce in DB/API that every finding links to a task, asset, and real evidence/traffic — with deterministic scans confirmed immediately and an AI verifier only for AI-written prose.</td>
+              <td><strong>Why:</strong> Stops unbacked guesses without wasting free-tier AI quota.<br><strong>Without it:</strong> Empty findings slip in or extra AI calls block/burn quota.</td>
+              <td><strong>Effort:</strong> Medium.<br><strong>Risk:</strong> Low (never stalls scans if free-tier AI is blocked; stays <code>needs_validation</code>).<br><strong>Money:</strong> <code>0</code> AI calls for Nuclei/recipes/HTTP.<br><span class="tag">Design → Fresh Go TDD</span></td>
+              <td><strong>LOCKED (D5):</strong> Hard proof rules + deterministic scans confirmed (<code>0</code> AI); verifier runs <strong>only</strong> on unstructured prose findings.</td>
+            </tr>
+            <tr>
+              <td><strong>#5 · Locked Sandbox + Go TUN Net Gate</strong><br><span class="tag">DROPPED · D4</span></td>
+              <td>Force every task into a locked container whose TCP traffic routes through a virtual network card (TUN) enforcing strict egress scope.</td>
+              <td><strong>Why dropped:</strong> Would alter/restrict FORGE's current bypass gates and autonomous target discovery (<code>AGENTS.md</code>).</td>
+              <td><strong>Saved Effort:</strong> High Linux namespace/TUN work avoided.<br><strong>Gates:</strong> Zero new gates added.<br><span class="tag">EXPLICITLY DROPPED</span></td>
+              <td><strong>LOCKED (NO):</strong> Do <strong>not</strong> build. Keep current <code>AGENTS.md</code> bypass logging &amp; autonomous <code>feed/targets.txt</code> behavior.</td>
+            </tr>
+            <tr>
+              <td><strong>#6 · Container &amp; Image Resource Reaper</strong><br><span class="tag tag-accent">APPROVED · D4</span></td>
+              <td>Label FORGE-owned containers/images with task leases and periodically delete only stale, finished, or abandoned FORGE resources.</td>
+              <td><strong>Why:</strong> Stops leftover Docker images and containers from filling disk.<br><strong>Without it:</strong> Crashed or long runs leak containers and storage.</td>
+              <td><strong>Effort:</strong> Low–Medium.<br><strong>Risk:</strong> Low (FORGE labels protect unrelated Docker containers; zero net gates).<br><strong>Money:</strong> Saves disk and RAM.<br><span class="tag">Design → Fresh Go TDD</span></td>
+              <td><strong>LOCKED:</strong> Approve stale FORGE container/image reaper (with zero network gates).</td>
+            </tr>
+            <tr>
+              <td><strong>#7 · Output &amp; Anti-Hang Caps on Existing <code>shell_*</code></strong><br><span class="tag tag-accent">APPROVED · D6</span></td>
+              <td>Layer <code>15 KB</code> inline / <code>.scratch</code> / <code>5 MB</code> kill caps, color stripping, <code>60s</code> auto-background, and <code>3</code>-read stale warnings onto FORGE's <em>existing</em> <code>shell_*</code> PTY tools.</td>
+              <td><strong>Why:</strong> FORGE already has interactive shells — adding caps cuts free-tier token waste and stops hung scans.<br><strong>Without it:</strong> Raw dumps overflow AI context.</td>
+              <td><strong>Effort:</strong> Low–Medium.<br><strong>Risk:</strong> Low (keeps Go PTY; no <code>tmux</code> needed).<br><strong>Money:</strong> Saves AI tokens.<br><span class="tag tag-accent">Apache-2.0 → Fresh Go TDD</span></td>
+              <td><strong>LOCKED:</strong> Approve upgrades on existing <code>shell_*</code> tools, with configurable env limits + monitoring counters.</td>
+            </tr>
+            <tr>
+              <td><strong>#8 · Timeout Conclude-Fallback Pass</strong><br><span class="tag tag-accent">APPROVED · D6</span></td>
+              <td>When a task hits timeout or stalls with unusable output, run one bounded tools-disabled wrap-up turn to summarize discoveries so far.</td>
+              <td><strong>Why:</strong> Rescues real recon and discoveries from timed-out runs.<br><strong>Without it:</strong> Long runs drop partial results when the clock expires.</td>
+              <td><strong>Effort:</strong> Low.<br><strong>Risk:</strong> Low.<br><strong>Money:</strong> 1 final turn on timeout only.<br><span class="tag">Design → Fresh Go TDD</span></td>
+              <td><strong>LOCKED:</strong> Approve <code>1</code> tools-off wrap-up turn on timeout.</td>
+            </tr>
+            <tr>
+              <td><strong>#9 · <code>cmd/forge-bench</code> (5 / 10 / 23 Tiers)</strong><br><span class="tag tag-accent">APPROVED · D6</span></td>
+              <td>Build an internal scoreboard using clean fixtures across 5 smoke, 10 normal CI, and 23 nightly vulnerability tests plus a model-capability catalog.</td>
+              <td><strong>Why:</strong> Proves objectively whether prompt, rule, or model changes improve results.<br><strong>Without it:</strong> Regressions go unnoticed.</td>
+              <td><strong>Effort:</strong> Medium.<br><strong>Risk:</strong> Low (clean internal fixtures only).<br><strong>Money:</strong> Test runs use quota; counters track trends.<br><span class="tag tag-accent">Apache-2.0 → Fresh Go TDD</span></td>
+              <td><strong>LOCKED:</strong> Approve <code>5 / 10 / 23</code> clean benchmark tiers alongside tuning counters.</td>
+            </tr>
+            <tr>
+              <td><strong>#10 · Deterministic Role Pool + Whiteboard Rules</strong><br><span class="tag tag-accent">APPROVED · D3</span></td>
+              <td>Use deterministic Go rules to auto-pick models by role (Planner <code>16K</code> high, Worker <code>8K</code> low, Verifier <code>4K</code> med) and expand <code>rule_layer.go</code> so free-text tasks skip AI when rules apply.</td>
+              <td><strong>Why:</strong> Cuts free-tier burn and avoids waking the AI Planner when deterministic rules work.<br><strong>Without it:</strong> Over-spends AI quota on routine steps.</td>
+              <td><strong>Effort:</strong> Medium.<br><strong>Risk:</strong> Low (honors manual pins first).<br><strong>Money:</strong> Major token savings (<code>0</code> AI for selection).<br><span class="tag">Design → Fresh Go TDD</span></td>
+              <td><strong>LOCKED (D3):</strong> Approve deterministic auto-pick + expanding deterministic whiteboard rules.</td>
+            </tr>
+            <tr>
+              <td><strong>Roadmap Extras · JSONL + ASCII CI + Tunable Counters</strong><br><span class="tag tag-accent">APPROVED · D6</span></td>
+              <td>Mirror events to JSONL files asynchronously (<code>16</code> events / <code>45s</code>), enforce English-only ASCII via CI (incl. <code>shell_*</code> prompts), and expose env knobs + <code>0</code>-AI trigger counters for tuning.</td>
+              <td><strong>Why:</strong> Clean replay logs, consistent English codebase, and real numbers to tune thresholds.<br><strong>Without it:</strong> Hardcoded constants stay guesswork.</td>
+              <td><strong>Effort:</strong> Medium (mechanical English cleanup).<br><strong>Risk:</strong> Low (zero blocking on gates; <code>references/</code> untouched).<br><strong>Money:</strong> Zero extra AI cost.<br><span class="tag">Fresh Go TDD</span></td>
+              <td><strong>LOCKED:</strong> Approve async JSONL (<code>16 / 45s</code>), strict ASCII CI check, and env knobs + monitoring counters.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="next-steps" aria-labelledby="next-title">
+      <div class="section-heading"><span class="number">03</span><h2 id="next-title">TDD next steps (when you say go)</h2></div>
+      <ol class="next">
+        <li><div><strong>Step 1 — Verify <code>kiro-cli</code> on your host before removing any CLI code.</strong><p>Inspect <code>~/.local/share/kiro-cli/data.sqlite3</code>'s non-secret table layout, capture Kiro's refresh/chat endpoints, and fix <code>writable_runtime.go</code> symlinking <code>data.sqlite3</code> to a read-only mount. Keep host-CLI mode active for <code>kiro-cli</code> until proven.</p></div></li>
+        <li><div><strong>Step 2 — Convert locked scope into TDD implementation tickets.</strong><p>Break approved items (<code>#1–#4</code>, <code>#6–#10</code>, JSONL mirrors, deterministic whiteboard rules, ASCII CI check, and env knobs/counters — excluding dropped <code>#5</code>) into small ordered tickets with clear Go test targets.</p></div></li>
+        <li><div><strong>Step 3 — Build every unit strictly Red → Green → Refactor in Go.</strong><p>Write failing Go unit/contract tests first (expired-login <code>401</code> retry, 10-token ping, hard finding invariants, <code>shell_*</code> <code>15 KB / 5 MB / 60s</code> caps, deterministic role scoring, reaper labels, async JSONL flush), implement minimal Go, refactor cleanly, and run <code>go test ./...</code> + <code>go build ./cmd/forge</code>.</p></div></li>
+        <li><div><strong>Step 4 — Monitor deterministic counters &amp; tune limits from real runs.</strong><p>Watch the <code>0</code>-AI trigger counters (how often scans hit <code>15 KB</code>, <code>5 MB</code>, <code>60s</code>, or <code>16 / 45s</code> flushes) alongside <code>cmd/forge-bench</code> (<code>5 / 10 / 23</code>) to adjust env knobs based on actual data.</p></div></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>FORGE Competitive Plan · Final Decisions Locked</span>
+    <span>Standalone HTML · Offline-Safe · Zero Secrets</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const controls = document.getElementById('diagram-controls');
+  const buttons = [...controls.querySelectorAll('button[data-view]')];
+  const validViews = new Set(buttons.map((b) => b.dataset.view));
+  function show(id) {
+    const target = validViews.has(id) ? id : 'diagram-repos';
+    for (const button of buttons) {
+      const selected = button.dataset.view === target;
+      button.setAttribute('aria-pressed', String(selected));
+      document.getElementById(button.dataset.view).hidden = !selected;
+    }
+  }
+  controls.hidden = false;
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      show(button.dataset.view);
+      if (history.replaceState) history.replaceState(null, '', '#' + button.dataset.view);
+    });
+  }
+  const hash = location.hash ? location.hash.slice(1) : '';
+  show(validViews.has(hash) ? hash : 'diagram-repos');
+})();
+</script>
+</body>
+</html>
