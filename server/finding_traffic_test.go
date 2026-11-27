@@ -36,7 +36,18 @@ func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(str
 		t.Fatal(err)
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
-	t.Cleanup(func() { m.pg.Exec(`DELETE FROM task_archives WHERE task_id=$1`, tid); m.pg.DeleteTask(tid) })
+	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("evidence-api-%d.example", tid),
+		TaskID: tid,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		m.pg.Exec(`DELETE FROM task_archives WHERE task_id=$1`, tid)
+		m.pg.DeleteTask(tid)
+		_, _ = m.Assets().DeleteByIDs([]int64{assetID})
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir(), "")
@@ -57,7 +68,11 @@ func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(str
 		s.Handler().ServeHTTP(w, r)
 		return w
 	}
-	input := db.RecordFindingInput{TaskID: tid, ExplorationID: task.ExpID, Worker: "test", VulnClass: "TEST", Summary: "bound evidence", Name: "Evidence API", Severity: "low"}
+	input := db.RecordFindingInput{
+		TaskID: tid, ExplorationID: task.ExpID, Worker: "test", VulnClass: "TEST",
+		Summary: "bound evidence", Name: "Evidence API", Severity: "low",
+		Evidence: "traffic evidence API fixture", AssetIDs: []int64{assetID},
+	}
 	f, err := s.evidenceStore().Record(context.Background(), input, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +204,15 @@ func TestFindingTrafficAPIAndExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := s.evidenceStore().Record(t.Context(), db.RecordFindingInput{TaskID: task.ID, ExplorationID: task.ExplorationID, Summary: "other", Severity: "low"}, nil)
+	otherAssets, err := s.m.Assets().QueryByTask(task.ID, "", 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.evidenceStore().Record(t.Context(), db.RecordFindingInput{
+		TaskID: task.ID, ExplorationID: task.ExplorationID,
+		Summary: "other", Severity: "low", Evidence: "other finding fixture",
+		AssetIDs: typedReconAnchors(otherAssets),
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +290,19 @@ func TestFindingTrafficArchiveV3RoundTripAndRetry(t *testing.T) {
 	}
 	sid, _ := strconv.ParseInt(sharedTask.ID, 10, 64)
 	defer s.m.pg.DeleteTask(sid)
-	shared, err := s.evidenceStore().Record(ctx, db.RecordFindingInput{TaskID: sid, ExplorationID: sharedTask.ExpID, Summary: "shared", Severity: "low"}, []db.TrafficRef{{TrafficID: "original"}})
+	sharedAssetID, err := s.m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("shared-evidence-%d.example", sid),
+		TaskID: sid,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = s.m.Assets().DeleteByIDs([]int64{sharedAssetID}) }()
+	shared, err := s.evidenceStore().Record(ctx, db.RecordFindingInput{
+		TaskID: sid, ExplorationID: sharedTask.ExpID,
+		Summary: "shared", Severity: "low", Evidence: "shared finding fixture",
+		AssetIDs: []int64{sharedAssetID},
+	}, []db.TrafficRef{{TrafficID: "original"}})
 	if err != nil {
 		t.Fatal(err)
 	}

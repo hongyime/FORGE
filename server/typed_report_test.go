@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,11 +21,27 @@ func TestTypedReportGeneratesArtifacts(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
 	const secret = "SuperSecretValue12345"
+	assetID, err := s.m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("typed-report-%d.example", taskID),
+		TaskID: taskID,
+	})
+	if err != nil {
+		t.Fatalf("seed report asset: %v", err)
+	}
+	secondAssetID, err := s.m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("typed-report-uncovered-%d.example", taskID),
+		TaskID: taskID,
+	})
+	if err != nil {
+		t.Fatalf("seed second report asset: %v", err)
+	}
+	defer func() { _, _ = s.m.Assets().DeleteByIDs([]int64{assetID, secondAssetID}) }()
 
 	ctx := context.Background()
 	first, err := task.Store.RecordFinding(ctx, db.RecordFindingInput{
 		TaskID: taskID, VulnClass: "sqli", Name: "SQL injection in login", Severity: "high",
 		Summary: "Authentication bypass with password=" + secret, Evidence: "POST /login -> 200", Worker: "worker",
+		AssetIDs: []int64{assetID},
 	})
 	if err != nil {
 		t.Fatalf("record first finding: %v", err)
@@ -32,6 +49,7 @@ func TestTypedReportGeneratesArtifacts(t *testing.T) {
 	second, err := task.Store.RecordFinding(ctx, db.RecordFindingInput{
 		TaskID: taskID, VulnClass: "xss", Name: "Reflected XSS in search", Severity: "medium",
 		Summary: "The q parameter is reflected unescaped.", Evidence: "GET /search?q=<script>", Worker: "worker",
+		AssetIDs: []int64{assetID},
 	})
 	if err != nil {
 		t.Fatalf("record second finding: %v", err)

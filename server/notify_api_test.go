@@ -37,8 +37,9 @@ type notifyFixture struct {
 	request func(method, path, body string) *httptest.ResponseRecorder
 	n       *Notifier
 	// 自建的 task/exploration：用例把漏洞记到这里，与其它用例的数据隔离。
-	taskID int64
-	expID  int64
+	taskID  int64
+	expID   int64
+	assetID int64
 	// cleanupMark 之后产生的事件在清理时一并删除。
 	cleanupMark int64
 }
@@ -68,7 +69,17 @@ func newNotifyFixture(t *testing.T) *notifyFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { pg.Exec(`DELETE FROM tasks WHERE id=$1`, taskID) })
+	assetID, err := s.m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("notify-%d.example", taskID),
+		TaskID: taskID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pg.Exec(`DELETE FROM tasks WHERE id=$1`, taskID)
+		_, _ = s.m.Assets().DeleteByIDs([]int64{assetID})
+	})
 
 	var mark int64
 	if err := pg.QueryRow(`SELECT COALESCE(max(id),0) FROM notification_events`).Scan(&mark); err != nil {
@@ -85,7 +96,7 @@ func newNotifyFixture(t *testing.T) *notifyFixture {
 		t.Fatal(err)
 	}
 
-	f := &notifyFixture{s: s, pg: pg, request: request, n: newNotifier(s), taskID: taskID, expID: task.ExpID, cleanupMark: mark}
+	f := &notifyFixture{s: s, pg: pg, request: request, n: newNotifier(s), taskID: taskID, expID: task.ExpID, assetID: assetID, cleanupMark: mark}
 	t.Cleanup(func() {
 		if _, err := pg.Exec(`DELETE FROM notification_events WHERE id > $1`, f.cleanupMark); err != nil {
 			t.Logf("清理通知事件失败: %v", err)
@@ -111,6 +122,7 @@ func (f *notifyFixture) record(t *testing.T, vulnclass, severity string) int64 {
 		Severity:      severity,
 		Summary:       vulnclass + " 的摘要",
 		Evidence:      "poc",
+		AssetIDs:      []int64{f.assetID},
 	}, nil)
 	if err != nil {
 		t.Fatalf("记录漏洞失败: %v", err)

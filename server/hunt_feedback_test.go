@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -48,9 +49,17 @@ func TestHuntFindingFeedbackVisibleAndDeduped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("hunt-%d.example", tid),
+		TaskID: tid,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		m.pg.Exec(`DELETE FROM task_archives WHERE task_id=$1`, tid)
 		m.pg.DeleteTask(tid)
+		_, _ = m.Assets().DeleteByIDs([]int64{assetID})
 	})
 
 	ts := agent.NewToolSet(task.Store, "worker")
@@ -70,6 +79,7 @@ func TestHuntFindingFeedbackVisibleAndDeduped(t *testing.T) {
 		"severity":  "critical",
 		"summary":   summary,
 		"evidence":  "GET /probe -> 500 with a stack trace",
+		"asset_ids": []int64{assetID},
 	}
 	call := func() db.RecordedFinding {
 		t.Helper()
