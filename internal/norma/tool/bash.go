@@ -6,9 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"forge/internal/norma/permission"
@@ -93,7 +97,11 @@ func runBash(ctx context.Context, input json.RawMessage, tc *ToolContext) (Resul
 
 	// Background-capable path: requires a task manager on the context.
 	if tc != nil && tc.Tasks != nil && !BackgroundTasksDisabled() {
-		return runBashManaged(ctx, tc, in.Command, timeout, in.RunInBackground)
+		foreground := timeout
+		if auto := currentShellLimits().autoBackground; auto > 0 && foreground > auto && autoBackgroundAllowed(in.Command) {
+			foreground = auto
+		}
+		return runBashManaged(ctx, tc, in.Command, foreground, in.RunInBackground)
 	}
 	// Fallback: synchronous execution (unchanged legacy behavior).
 	return runBashSync(ctx, tc, in.Command, timeout)
@@ -103,75 +111,192 @@ func runBash(ctx context.Context, input json.RawMessage, tc *ToolContext) (Resul
 // background launch and timeout auto-backgrounding.
 func runBashManaged(ctx context.Context, tc *ToolContext, command string, timeout time.Duration, explicitBG bool) (Result, error) {
 	spec := SpawnSpec{Command: command, Kind: KindBash, WorkingDir: tc.WorkingDir, Description: short(command), Env: tc.Env}
-
+	t, err := tc.Tasks.Spawn(spec)
+	if err != nil {
+		return Errorf("Error: failed to start background command: " + err.Error()), nil
+	}
+	stopWatch, hardHit := watchBashOutputLimit(tc.Tasks, t, currentShellLimits().hardBytes)
 	if explicitBG {
-		t, err := tc.Tasks.Spawn(spec)
-		if err != nil {
-			return Errorf("Error: failed to start background command: " + err.Error()), nil
-		}
 		tc.Tasks.Background(t.ID)
 		return Text(fmt.Sprintf(
 			"Running in background as %s. Output file: %s\nUse TaskOutput{task_id:%q} or Read to read its output; you are notified when it completes.",
 			t.ID, t.OutputPath, t.ID)), nil
 	}
 
-	t, finished, output, err := tc.Tasks.RunForeground(ctx, spec, timeout)
-	if err != nil {
-		if t != nil {
-			tc.Tasks.Forget(t.ID)
-		}
-		return Errorf("Error: " + err.Error()), nil
+	if timeout <= 0 {
+		timeout = 120 * time.Second
 	}
-	if finished {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-t.done:
+		stopWatch()
+		output, oversized := readBashOutput(t.OutputPath, currentShellLimits().hardBytes)
+		if oversized && !hardHit.Load() {
+			hardHit.Store(true)
+			shellCounters.hardKilled.Add(1)
+		}
 		info, _ := tc.Tasks.Get(t.ID)
 		tc.Tasks.Forget(t.ID)
+		if hardHit.Load() {
+			return Errorf(shellOutput(tc, output) + fmt.Sprintf("\n\n[output killed after %d bytes]", currentShellLimits().hardBytes)), nil
+		}
 		if info.Status == TaskFailed {
 			if strings.TrimSpace(output) == "" {
 				output = "(no output)"
 			}
-			return Errorf(fmt.Sprintf("%s\n\n[exit code %d]", Capture(tc, output), info.ExitCode)), nil
+			return Errorf(fmt.Sprintf("%s\n\n[exit code %d]", shellOutput(tc, output), info.ExitCode)), nil
 		}
 		if strings.TrimSpace(output) == "" {
 			output = "(command produced no output)"
 		}
-		return Text(Capture(tc, output)), nil
+		return Text(shellOutput(tc, output)), nil
+	case <-timer.C:
+		if autoBackgroundAllowed(command) {
+			tc.Tasks.Background(t.ID)
+			shellCounters.autoBackgrounded.Add(1)
+			return Text(fmt.Sprintf(
+				"Command still running after %s; moved to background as %s. Output file: %s\nUse TaskOutput{task_id:%q} to read its output; you are notified when it completes.",
+				timeout, t.ID, t.OutputPath, t.ID)), nil
+		}
+		output, _ := readBashOutput(t.OutputPath, currentShellLimits().hardBytes)
+		tc.Tasks.Kill(t.ID)
+		<-t.done
+		stopWatch()
+		tc.Tasks.Forget(t.ID)
+		return Errorf(shellOutput(tc, output) + fmt.Sprintf("\n\n[command timed out after %s]", timeout)), nil
+	case <-ctx.Done():
+		tc.Tasks.Kill(t.ID)
+		<-t.done
+		stopWatch()
+		tc.Tasks.Forget(t.ID)
+		return Errorf("Error: " + ctx.Err().Error()), nil
 	}
+}
 
-	// Timed out while still running.
-	if autoBackgroundAllowed(command) {
-		tc.Tasks.Background(t.ID)
-		return Text(fmt.Sprintf(
-			"Command still running after %s; moved to background as %s. Output file: %s\nUse TaskOutput{task_id:%q} to read its output; you are notified when it completes.",
-			timeout, t.ID, t.OutputPath, t.ID)), nil
+func watchBashOutputLimit(m *Manager, t *Task, limit int) (func(), *atomic.Bool) {
+	stop := make(chan struct{})
+	var hit atomic.Bool
+	go func() {
+		ticker := time.NewTicker(25 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.done:
+				return
+			case <-ticker.C:
+				if info, err := os.Stat(t.OutputPath); err == nil && info.Size() > int64(limit) {
+					if m.Kill(t.ID) {
+						hit.Store(true)
+						shellCounters.hardKilled.Add(1)
+					}
+					return
+				}
+			}
+		}
+	}()
+	return func() { close(stop) }, &hit
+}
+
+func readBashOutput(path string, limit int) (string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
 	}
-	out, _ := tc.Tasks.Output(t.ID, 0)
-	tc.Tasks.Kill(t.ID)
-	tc.Tasks.Forget(t.ID)
-	return Errorf(Capture(tc, out) + fmt.Sprintf("\n\n[command timed out after %s]", timeout)), nil
+	defer f.Close()
+	b, _ := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	return string(b[:minInt(len(b), limit)]), len(b) > limit
+}
+
+type hardOutputBuffer struct {
+	mu      sync.Mutex
+	buf     bytes.Buffer
+	limit   int
+	hit     chan struct{}
+	tripped bool
+}
+
+func newHardOutputBuffer(limit int) *hardOutputBuffer {
+	return &hardOutputBuffer{limit: limit, hit: make(chan struct{}, 1)}
+}
+
+func (b *hardOutputBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	remaining := b.limit - b.buf.Len()
+	if remaining > 0 {
+		b.buf.Write(p[:minInt(len(p), remaining)])
+	}
+	if len(p) > remaining && !b.tripped {
+		b.tripped = true
+		select {
+		case b.hit <- struct{}{}:
+		default:
+		}
+	}
+	b.mu.Unlock()
+	return len(p), nil
+}
+
+func (b *hardOutputBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 // runBashSync is the original blocking implementation, used when no task manager
 // is available (background execution disabled).
 func runBashSync(ctx context.Context, tc *ToolContext, command string, timeout time.Duration) (Result, error) {
-	cctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
+	limits := currentShellLimits()
 	shell, flags := shellCmd()
-	cmd := exec.CommandContext(cctx, shell, append(flags, command)...)
+	cmd := exec.Command(shell, append(flags, command)...)
 	if tc != nil {
 		cmd.Dir = tc.WorkingDir
 		if env := withEnv(tc.Env); env != nil {
 			cmd.Env = env
 		}
 	}
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	err := cmd.Run()
+	buf := newHardOutputBuffer(limits.hardBytes)
+	cmd.Stdout = buf
+	cmd.Stderr = buf
+	if err := cmd.Start(); err != nil {
+		return Errorf("Error: " + err.Error()), nil
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	var err error
+	hardKilled := false
+	select {
+	case err = <-done:
+	case <-buf.hit:
+		hardKilled = true
+		shellCounters.hardKilled.Add(1)
+		treeKill(cmd.Process)
+		err = <-done
+	case <-timer.C:
+		treeKill(cmd.Process)
+		err = <-done
+	case <-ctx.Done():
+		treeKill(cmd.Process)
+		err = <-done
+	}
 
-	out := Capture(tc, buf.String())
-	if cctx.Err() == context.DeadlineExceeded {
-		return Errorf(out + fmt.Sprintf("\n\n[command timed out after %s]", timeout)), nil
+	out := shellOutput(tc, buf.String())
+	if hardKilled {
+		return Errorf(out + fmt.Sprintf("\n\n[output killed after %d bytes]", limits.hardBytes)), nil
+	}
+	if ctx.Err() != nil {
+		return Errorf(out + "\n\n[command cancelled]"), nil
 	}
 	if err != nil {
 		var ee *exec.ExitError

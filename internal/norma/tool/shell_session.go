@@ -2,6 +2,7 @@ package tool
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"os/exec"
@@ -65,7 +66,12 @@ type ptySession struct {
 	lastOut  time.Time
 	exitedAt time.Time
 
-	readCur  int64         // tool-side read cursor (shell_read without since_cursor continues here)
+	readCur  int64 // tool-side read cursor (shell_read without since_cursor continues here)
+	hardCap  int64 // total PTY output ceiling before the process is killed
+	hardKill bool
+	staleSum [sha256.Size]byte
+	staleN   int
+	staleHit bool
 	notifyCh chan struct{} // pinged on new output
 	done     chan struct{} // closed when the process exits
 }
@@ -94,11 +100,49 @@ func (s *ptySession) append(p []byte) {
 		_, _ = s.emu.Write(p)
 	}
 	s.lastOut = time.Now()
+	s.staleN = 0
+	s.staleHit = false
+	shouldKill := s.hardCap > 0 && s.total > s.hardCap && !s.hardKill
+	if shouldKill {
+		s.hardKill = true
+	}
 	s.mu.Unlock()
+	if shouldKill {
+		shellCounters.hardKilled.Add(1)
+		go s.kill()
+	}
 	select {
 	case s.notifyCh <- struct{}{}:
 	default:
 	}
+}
+
+func (s *ptySession) resetStale() {
+	s.mu.Lock()
+	s.staleN = 0
+	s.staleHit = false
+	s.staleSum = [sha256.Size]byte{}
+	s.mu.Unlock()
+}
+
+func (s *ptySession) staleHint(output string) string {
+	sum := sha256.Sum256([]byte(output))
+	threshold := currentShellLimits().staleReads
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sum != s.staleSum {
+		s.staleSum = sum
+		s.staleN = 1
+		s.staleHit = false
+		return ""
+	}
+	s.staleN++
+	if s.staleN < threshold || s.staleHit {
+		return ""
+	}
+	s.staleHit = true
+	shellCounters.staleWarned.Add(1)
+	return fmt.Sprintf("\n[STALE] %d identical passive reads; output is unchanged. Stop polling and pivot, send new input, or close this session.", threshold)
 }
 
 func (s *ptySession) tailStr(n int) string {
@@ -316,6 +360,7 @@ func (m *Manager) openSession(command, workDir string, env []string, rows, cols 
 	s := &ptySession{
 		id: id, command: command, rows: rows, cols: cols, mode: mode, prompt: prompt,
 		cmd: cmd, ptmx: ptmx, state: "running", lastOut: time.Now(),
+		hardCap:  int64(currentShellLimits().hardBytes),
 		notifyCh: make(chan struct{}, 1), done: make(chan struct{}),
 	}
 	m.sessMu.Lock()

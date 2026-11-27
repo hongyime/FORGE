@@ -88,6 +88,16 @@ type Env struct {
 	WebTimeoutSeconds int
 	// WebMaxBytes is the maximum web response body size in bytes.
 	WebMaxBytes int
+	// ShellAutoBackgroundSeconds is the longest foreground Bash/shell wait.
+	ShellAutoBackgroundSeconds int
+	// ShellInlineOutputBytes is the maximum command output returned inline.
+	ShellInlineOutputBytes int
+	// ShellScratchPreviewBytes caps the preview retained for scratch output.
+	ShellScratchPreviewBytes int
+	// ShellHardOutputBytes terminates commands that exceed the output budget.
+	ShellHardOutputBytes int
+	// ShellStaleReadThreshold is the identical passive-read warning threshold.
+	ShellStaleReadThreshold int
 	// SecurityHeadersStrict requires strict security headers.
 	SecurityHeadersStrict bool
 	// SecurityHeadersHSTSMaxAge is the HSTS max-age in seconds.
@@ -131,6 +141,11 @@ func LoadEnv() Env {
 	e.WebUserAgent = envString("FORGE_WEB_USER_AGENT", "forge/1.0")
 	e.WebTimeoutSeconds = envInt("FORGE_WEB_TIMEOUT_SECONDS", 20, 1, 300, &w)
 	e.WebMaxBytes = envInt("FORGE_WEB_MAX_BYTES", 2_000_000, 1024, 20_000_000, &w)
+	e.ShellAutoBackgroundSeconds = envInt("FORGE_SHELL_AUTO_BACKGROUND_SECONDS", 60, 1, 600, &w)
+	e.ShellInlineOutputBytes = envInt("FORGE_SHELL_INLINE_OUTPUT_BYTES", 15<<10, 1024, 1<<20, &w)
+	e.ShellScratchPreviewBytes = envInt("FORGE_SHELL_SCRATCH_PREVIEW_BYTES", 100<<10, 1024, 5<<20, &w)
+	e.ShellHardOutputBytes = envInt("FORGE_SHELL_HARD_OUTPUT_BYTES", 5<<20, 1024, 50<<20, &w)
+	e.ShellStaleReadThreshold = envInt("FORGE_SHELL_STALE_READ_THRESHOLD", 3, 1, 20, &w)
 	e.SecurityHeadersStrict = envBool("FORGE_SECURITY_HEADERS_STRICT", false, &w)
 	e.SecurityHeadersHSTSMaxAge = envInt("FORGE_SECURITY_HEADERS_HSTS_MAX_AGE", 0, 0, int(^uint(0)>>1), &w)
 	e.ConnectorPluginDirs = envList("FORGE_CONNECTOR_PLUGIN_DIRS")
@@ -169,6 +184,11 @@ func (e Env) Redacted() map[string]string {
 		"FORGE_WEB_USER_AGENT":                e.WebUserAgent,
 		"FORGE_WEB_TIMEOUT_SECONDS":           strconv.Itoa(e.WebTimeoutSeconds),
 		"FORGE_WEB_MAX_BYTES":                 strconv.Itoa(e.WebMaxBytes),
+		"FORGE_SHELL_AUTO_BACKGROUND_SECONDS": strconv.Itoa(e.ShellAutoBackgroundSeconds),
+		"FORGE_SHELL_INLINE_OUTPUT_BYTES":     strconv.Itoa(e.ShellInlineOutputBytes),
+		"FORGE_SHELL_SCRATCH_PREVIEW_BYTES":   strconv.Itoa(e.ShellScratchPreviewBytes),
+		"FORGE_SHELL_HARD_OUTPUT_BYTES":       strconv.Itoa(e.ShellHardOutputBytes),
+		"FORGE_SHELL_STALE_READ_THRESHOLD":    strconv.Itoa(e.ShellStaleReadThreshold),
 		"FORGE_SECURITY_HEADERS_STRICT":       strconv.FormatBool(e.SecurityHeadersStrict),
 		"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE": strconv.Itoa(e.SecurityHeadersHSTSMaxAge),
 		"FORGE_CONNECTOR_PLUGIN_DIRS":         strings.Join(e.ConnectorPluginDirs, ","),

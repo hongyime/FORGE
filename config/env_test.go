@@ -31,6 +31,11 @@ var allEnvVars = []string{
 	"FORGE_WEB_USER_AGENT",
 	"FORGE_WEB_TIMEOUT_SECONDS",
 	"FORGE_WEB_MAX_BYTES",
+	"FORGE_SHELL_AUTO_BACKGROUND_SECONDS",
+	"FORGE_SHELL_INLINE_OUTPUT_BYTES",
+	"FORGE_SHELL_SCRATCH_PREVIEW_BYTES",
+	"FORGE_SHELL_HARD_OUTPUT_BYTES",
+	"FORGE_SHELL_STALE_READ_THRESHOLD",
 	"FORGE_SECURITY_HEADERS_STRICT",
 	"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE",
 	"FORGE_CONNECTOR_PLUGIN_DIRS",
@@ -98,6 +103,11 @@ func TestLoadEnvDefaults(t *testing.T) {
 	if e.WebMaxBytes != 2_000_000 {
 		t.Fatalf("WebMaxBytes default = %d", e.WebMaxBytes)
 	}
+	if e.ShellAutoBackgroundSeconds != 60 || e.ShellInlineOutputBytes != 15<<10 ||
+		e.ShellScratchPreviewBytes != 100<<10 || e.ShellHardOutputBytes != 5<<20 ||
+		e.ShellStaleReadThreshold != 3 {
+		t.Fatalf("shell limit defaults = %+v", e)
+	}
 	if e.SecurityHeadersStrict {
 		t.Fatal("SecurityHeadersStrict must default to false")
 	}
@@ -142,6 +152,11 @@ func TestLoadEnvParsesSetValues(t *testing.T) {
 		{"user agent", map[string]string{"FORGE_WEB_USER_AGENT": "recon-bot/2.0"}, func(e Env) string { return e.WebUserAgent }, "recon-bot/2.0"},
 		{"timeout", map[string]string{"FORGE_WEB_TIMEOUT_SECONDS": "45"}, func(e Env) string { return strconv.Itoa(e.WebTimeoutSeconds) }, "45"},
 		{"max bytes", map[string]string{"FORGE_WEB_MAX_BYTES": "5000"}, func(e Env) string { return strconv.Itoa(e.WebMaxBytes) }, "5000"},
+		{"shell auto background", map[string]string{"FORGE_SHELL_AUTO_BACKGROUND_SECONDS": "45"}, func(e Env) string { return strconv.Itoa(e.ShellAutoBackgroundSeconds) }, "45"},
+		{"shell inline cap", map[string]string{"FORGE_SHELL_INLINE_OUTPUT_BYTES": "16384"}, func(e Env) string { return strconv.Itoa(e.ShellInlineOutputBytes) }, "16384"},
+		{"shell scratch preview", map[string]string{"FORGE_SHELL_SCRATCH_PREVIEW_BYTES": "131072"}, func(e Env) string { return strconv.Itoa(e.ShellScratchPreviewBytes) }, "131072"},
+		{"shell hard cap", map[string]string{"FORGE_SHELL_HARD_OUTPUT_BYTES": "6291456"}, func(e Env) string { return strconv.Itoa(e.ShellHardOutputBytes) }, "6291456"},
+		{"shell stale threshold", map[string]string{"FORGE_SHELL_STALE_READ_THRESHOLD": "4"}, func(e Env) string { return strconv.Itoa(e.ShellStaleReadThreshold) }, "4"},
 		{"security strict", map[string]string{"FORGE_SECURITY_HEADERS_STRICT": "on"}, func(e Env) string { return strconv.FormatBool(e.SecurityHeadersStrict) }, "true"},
 		{"hsts", map[string]string{"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE": "86400"}, func(e Env) string { return strconv.Itoa(e.SecurityHeadersHSTSMaxAge) }, "86400"},
 		{"plugin dirs", map[string]string{"FORGE_CONNECTOR_PLUGIN_DIRS": " a, b ,, c "}, func(e Env) string { return strings.Join(e.ConnectorPluginDirs, "|") }, "a|b|c"},
@@ -178,6 +193,9 @@ func TestEnvBadValuesClampAndWarn(t *testing.T) {
 		{"max bytes low", map[string]string{"FORGE_WEB_MAX_BYTES": "10"}, func(e Env) string { return strconv.Itoa(e.WebMaxBytes) }, "1024", "FORGE_WEB_MAX_BYTES"},
 		{"max bytes high", map[string]string{"FORGE_WEB_MAX_BYTES": "999999999"}, func(e Env) string { return strconv.Itoa(e.WebMaxBytes) }, "20000000", "FORGE_WEB_MAX_BYTES"},
 		{"bad max bytes", map[string]string{"FORGE_WEB_MAX_BYTES": "lots"}, func(e Env) string { return strconv.Itoa(e.WebMaxBytes) }, "2000000", "FORGE_WEB_MAX_BYTES"},
+		{"shell inline cap low", map[string]string{"FORGE_SHELL_INLINE_OUTPUT_BYTES": "1"}, func(e Env) string { return strconv.Itoa(e.ShellInlineOutputBytes) }, "1024", "FORGE_SHELL_INLINE_OUTPUT_BYTES"},
+		{"shell hard cap high", map[string]string{"FORGE_SHELL_HARD_OUTPUT_BYTES": "999999999"}, func(e Env) string { return strconv.Itoa(e.ShellHardOutputBytes) }, "52428800", "FORGE_SHELL_HARD_OUTPUT_BYTES"},
+		{"shell stale threshold invalid", map[string]string{"FORGE_SHELL_STALE_READ_THRESHOLD": "nope"}, func(e Env) string { return strconv.Itoa(e.ShellStaleReadThreshold) }, "3", "FORGE_SHELL_STALE_READ_THRESHOLD"},
 		{"hsts negative", map[string]string{"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE": "-5"}, func(e Env) string { return strconv.Itoa(e.SecurityHeadersHSTSMaxAge) }, "0", "FORGE_SECURITY_HEADERS_HSTS_MAX_AGE"},
 	}
 

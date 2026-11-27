@@ -4,11 +4,196 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
+	"strings"
+	"sync/atomic"
 	"time"
 
+	"forge/config"
 	"forge/internal/norma/permission"
 )
+
+const shellScratchTTL = time.Hour
+
+var (
+	shellOutputSeq atomic.Int64
+	ansiEscape     = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\a]*(?:\a|\x1b\\)|[()][0-2AB])`)
+	shellCounters  struct {
+		autoBackgrounded atomic.Int64
+		inlineOffloaded  atomic.Int64
+		hardKilled       atomic.Int64
+		staleWarned      atomic.Int64
+		ansiBytesSaved   atomic.Int64
+	}
+)
+
+type shellLimits struct {
+	autoBackground time.Duration
+	inlineBytes    int
+	previewBytes   int
+	hardBytes      int
+	staleReads     int
+}
+
+// ShellLimitCounterSnapshot is a read-only record of deterministic shell
+// limit actions. It is intentionally independent of model usage.
+type ShellLimitCounterSnapshot struct {
+	AutoBackgrounded int64
+	InlineOffloaded  int64
+	HardKilled       int64
+	StaleWarned      int64
+	ANSIBytesSaved   int64
+}
+
+// ShellLimitCounters returns the process-local deterministic shell counters.
+func ShellLimitCounters() ShellLimitCounterSnapshot {
+	return ShellLimitCounterSnapshot{
+		AutoBackgrounded: shellCounters.autoBackgrounded.Load(),
+		InlineOffloaded:  shellCounters.inlineOffloaded.Load(),
+		HardKilled:       shellCounters.hardKilled.Load(),
+		StaleWarned:      shellCounters.staleWarned.Load(),
+		ANSIBytesSaved:   shellCounters.ansiBytesSaved.Load(),
+	}
+}
+
+func resetShellLimitCounters() {
+	shellCounters.autoBackgrounded.Store(0)
+	shellCounters.inlineOffloaded.Store(0)
+	shellCounters.hardKilled.Store(0)
+	shellCounters.staleWarned.Store(0)
+	shellCounters.ansiBytesSaved.Store(0)
+}
+
+func currentShellLimits() shellLimits {
+	e := config.LoadEnv()
+	return shellLimits{
+		autoBackground: time.Duration(e.ShellAutoBackgroundSeconds) * time.Second,
+		inlineBytes:    e.ShellInlineOutputBytes,
+		previewBytes:   e.ShellScratchPreviewBytes,
+		hardBytes:      e.ShellHardOutputBytes,
+		staleReads:     e.ShellStaleReadThreshold,
+	}
+}
+
+func shellOutput(tc *ToolContext, output string) string {
+	output = strings.ToValidUTF8(output, "�")
+	withoutANSI := ansiEscape.ReplaceAllString(output, "")
+	if saved := len(output) - len(withoutANSI); saved > 0 {
+		shellCounters.ansiBytesSaved.Add(int64(saved))
+	}
+	output = compressScanLines(withoutANSI)
+	limits := currentShellLimits()
+	if len(output) <= limits.inlineBytes {
+		return output
+	}
+	dir := shellScratchDir(tc)
+	if dir == "" {
+		return truncate(output, limits.inlineBytes) + "\n[output truncated; scratch directory unavailable]"
+	}
+	path, err := spillShellOutput(dir, output)
+	if err != nil {
+		return truncate(output, limits.inlineBytes) + "\n[output truncated; scratch write failed]"
+	}
+	shellCounters.inlineOffloaded.Add(1)
+	preview := limits.inlineBytes / 2
+	if preview > limits.previewBytes {
+		preview = limits.previewBytes
+	}
+	if preview > len(output) {
+		preview = len(output)
+	}
+	ref := path
+	if tc != nil && tc.WorkingDir != "" {
+		if rel, err := filepath.Rel(tc.WorkingDir, path); err == nil && !strings.HasPrefix(rel, "..") {
+			ref = rel
+		}
+	}
+	return fmt.Sprintf("%s\n\n[output offloaded: %d bytes; full output saved to %s; preview %d bytes]", output[:preview], len(output), ref, preview)
+}
+
+func shellScratchDir(tc *ToolContext) string {
+	if tc == nil {
+		return ""
+	}
+	if tc.WorkingDir != "" {
+		return filepath.Join(tc.WorkingDir, ".scratch")
+	}
+	if tc.OutputDir != "" {
+		return filepath.Join(filepath.Dir(tc.OutputDir), ".scratch")
+	}
+	return ""
+}
+
+func spillShellOutput(dir, output string) (string, error) {
+	if info, err := os.Lstat(dir); err == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
+		return "", fmt.Errorf("scratch path is not a directory")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	pruneShellScratch(dir, time.Now())
+	path := filepath.Join(dir, fmt.Sprintf("shell-output-%d-%d.txt", time.Now().UnixNano(), shellOutputSeq.Add(1)))
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if _, err := f.WriteString(output); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func pruneShellScratch(dir string, now time.Time) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !strings.HasPrefix(entry.Name(), "shell-output-") {
+			continue
+		}
+		info, err := entry.Info()
+		if err == nil && info.ModTime().Before(now.Add(-shellScratchTTL)) {
+			_ = os.Remove(filepath.Join(dir, entry.Name()))
+		}
+	}
+}
+
+func compressScanLines(output string) string {
+	lines := strings.Split(output, "\n")
+	var kept []string
+	for start := 0; start < len(lines); {
+		end := start + 1
+		sig := scanLineSignature(lines[start])
+		for end < len(lines) && sig != "" && scanLineSignature(lines[end]) == sig {
+			end++
+		}
+		count := end - start
+		if sig != "" && count > 6 {
+			kept = append(kept, lines[start], lines[start+1], lines[start+2])
+			kept = append(kept, fmt.Sprintf("[... %d similar lines omitted ...]", count-6))
+			kept = append(kept, lines[end-3], lines[end-2], lines[end-1])
+		} else {
+			kept = append(kept, lines[start:end]...)
+		}
+		start = end
+	}
+	return strings.Join(kept, "\n")
+}
+
+func scanLineSignature(line string) string {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return ""
+	}
+	if len(line) > 40 {
+		line = line[:40]
+	}
+	return line
+}
 
 // The interactive-shell tool family (opt-in; NOT in DefaultTools). ShellSessionTools
 // returns all five. They require a task Manager on the ToolContext (tc.Tasks) — that is
@@ -71,6 +256,16 @@ func ms(v int, def int) time.Duration {
 		v = def
 	}
 	return time.Duration(v) * time.Millisecond
+}
+
+func shellForegroundWait(command string, requested time.Duration) (time.Duration, bool) {
+	if !autoBackgroundAllowed(command) {
+		return requested, false
+	}
+	if auto := currentShellLimits().autoBackground; auto > 0 && requested > auto {
+		return auto, true
+	}
+	return requested, false
 }
 
 // NewShellOpen 开一个交互会话。
@@ -147,9 +342,17 @@ func NewShellOpen() CoreTool {
 		quiet, grace := ms(a.QuietMs, sessDefQuietMs), ms(a.StartupGraceMs, sessDefGraceMs)
 		switch mode {
 		case "interactive":
-			by := s.waitComplete(ctx, quiet, grace, ms(0, sessWaitCapMs), pr, "")
+			wait, auto := shellForegroundWait(a.Command, ms(0, sessWaitCapMs))
+			by := s.waitComplete(ctx, quiet, grace, wait, pr, "")
 			out, cur, _ := s.readSince(0, 0, sessDefReadByte*4, false)
-			return jsonResult(map[string]any{"session_id": s.id, "state": "running", "done_by": by, "output": out, "cursor": cur, "running": s.running()})
+			res := map[string]any{"session_id": s.id, "state": "running", "done_by": by, "output": shellOutput(tc, out), "cursor": cur, "running": s.running()}
+			if auto && by == "timeout" && s.running() {
+				go m.dispatchWaiter(s, quiet, 0, ms(0, sessWaitCapMs))
+				shellCounters.autoBackgrounded.Add(1)
+				res["auto_backgrounded"] = true
+				res["reminder"] = "Session continues in the background; you will be notified when it completes."
+			}
+			return jsonResult(res)
 		case "dispatch":
 			go m.dispatchWaiter(s, quiet, grace, ms(0, sessWaitCapMs))
 			return jsonResult(map[string]any{"session_id": s.id, "state": "running", "dispatched": true})
@@ -232,6 +435,7 @@ func NewShellSend() CoreTool {
 		if _, err := s.ptmx.Write(payload); err != nil {
 			return Errorf("写入失败: " + err.Error()), nil
 		}
+		s.resetStale()
 		wait := a.Wait == nil || *a.Wait
 		if !wait {
 			return jsonResult(map[string]any{"session_id": s.id, "sent": len(payload), "running": s.running()})
@@ -242,9 +446,18 @@ func NewShellSend() CoreTool {
 				pr = re
 			}
 		}
-		by := s.waitComplete(ctx, ms(a.QuietMs, sessDefQuietMs), 0, ms(a.TimeoutMs, sessWaitCapMs), pr, "")
+		quiet := ms(a.QuietMs, sessDefQuietMs)
+		waitFor, auto := shellForegroundWait(s.command, ms(a.TimeoutMs, sessWaitCapMs))
+		by := s.waitComplete(ctx, quiet, 0, waitFor, pr, "")
 		out, cur, omitted := s.readSince(before, 0, sessDefReadByte, false)
-		return jsonResult(map[string]any{"session_id": s.id, "output": out, "done_by": by, "cursor": cur, "running": s.running(), "omitted": omitted})
+		res := map[string]any{"session_id": s.id, "output": shellOutput(tc, out), "done_by": by, "cursor": cur, "running": s.running(), "omitted": omitted}
+		if auto && by == "timeout" && s.running() {
+			go m.dispatchWaiter(s, quiet, 0, ms(0, sessWaitCapMs))
+			shellCounters.autoBackgrounded.Add(1)
+			res["auto_backgrounded"] = true
+			res["reminder"] = "Session continues in the background; you will be notified when it completes."
+		}
+		return jsonResult(res)
 	})
 }
 
@@ -280,7 +493,8 @@ func NewShellRead() CoreTool {
 		}
 		if a.View == "screen" {
 			grid, rows, cols, cx, cy := s.screen()
-			return jsonResult(map[string]any{"view": "screen", "screen": grid, "rows": rows, "cols": cols,
+			grid += s.staleHint(grid)
+			return jsonResult(map[string]any{"view": "screen", "screen": shellOutput(tc, grid), "rows": rows, "cols": cols,
 				"cursor": map[string]int{"row": cy, "col": cx}, "running": s.running()})
 		}
 		var from int64
@@ -298,7 +512,8 @@ func NewShellRead() CoreTool {
 		}
 		out, cur, omitted := s.readSince(from, maxLines, maxBytes, a.Drain)
 		s.setReadCursor(cur)
-		res := map[string]any{"view": "stream", "output": out, "cursor": cur, "running": s.running(), "omitted": omitted}
+		out += s.staleHint(out)
+		res := map[string]any{"view": "stream", "output": shellOutput(tc, out), "cursor": cur, "running": s.running(), "omitted": omitted}
 		if ec := s.exit(); ec != nil {
 			res["exit_code"] = *ec
 		}
@@ -348,7 +563,7 @@ func NewShellList() CoreTool {
 				"mode": s.mode, "idle_ms": time.Since(s.lastOut).Milliseconds()})
 			s.mu.Unlock()
 		}
-		return jsonResult(map[string]any{"sessions": out})
+		return jsonResult(map[string]any{"sessions": out, "limits": ShellLimitCounters()})
 	})
 }
 
