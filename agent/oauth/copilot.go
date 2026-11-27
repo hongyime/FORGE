@@ -24,6 +24,20 @@ type CopilotConfig struct {
 }
 type Copilot struct{ cfg CopilotConfig }
 
+func (p *Copilot) probe(ctx context.Context) ProbeResult {
+	body, endpoint, _, err := probeRequest("copilot", p.cfg.APIBase, p.cfg.Model, "", true)
+	if err != nil {
+		return probeFailure(err)
+	}
+	return probeOAuthRequest(ctx, p.cfg.HTTPClient, endpoint, body, func(access string) http.Header {
+		h := make(http.Header)
+		h.Set("authorization", "Bearer "+access)
+		h.Set("content-type", "application/json")
+		h.Set("editor-version", "vscode/1.95.0")
+		return h
+	}, func(force bool) (string, error) { return p.bearer(ctx, force) })
+}
+
 func NewCopilot(cfg CopilotConfig) (*Copilot, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("OAuth token store is required")

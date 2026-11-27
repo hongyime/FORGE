@@ -29,6 +29,23 @@ type CodexConfig struct {
 // Codex reads and refreshes the standard Codex auth.json token shape.
 type Codex struct{ cfg CodexConfig }
 
+func (p *Codex) probe(ctx context.Context) ProbeResult {
+	body, endpoint, _, err := probeRequest("codex", p.cfg.APIBase, p.cfg.Model, "", true)
+	if err != nil {
+		return probeFailure(err)
+	}
+	return probeOAuthRequest(ctx, p.cfg.HTTPClient, endpoint, body, func(access string) http.Header {
+		h := make(http.Header)
+		h.Set("authorization", "Bearer "+access)
+		h.Set("content-type", "application/json")
+		h.Set("originator", "codex_cli_rs")
+		return h
+	}, func(force bool) (string, error) {
+		t, err := p.tokens(ctx, force)
+		return t.AccessToken, err
+	})
+}
+
 func NewCodex(cfg CodexConfig) (*Codex, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("OAuth token store is required")
@@ -257,6 +274,9 @@ func codexBody(model, reasoningEffort string, request llm.CompletionRequest, str
 		flushText()
 	}
 	body := map[string]any{"model": model, "input": input, "instructions": strings.Join(request.System, "\n\n"), "stream": stream, "store": false, "include": []string{"reasoning.encrypted_content"}}
+	if request.MaxTokens > 0 {
+		body["max_output_tokens"] = request.MaxTokens
+	}
 	if body["instructions"] == "" {
 		body["instructions"] = "You are Codex, a coding assistant for the terminal."
 	}

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"forge/agent"
 	"forge/db"
@@ -351,6 +352,17 @@ func (s *Server) hasReadyQueuedTask(excludeID string) bool {
 }
 
 func (s *Server) startAdmittedTask(t *Task, mode string) {
+	probeCtx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
+	err := s.preflightTaskLLM(probeCtx, t)
+	cancel()
+	if err != nil {
+		s.engine.Pause(t.ID, agent.Causef("llm_health_probe_failed", "LLM health probe failed", "The selected LLM profile did not pass its live health probe; the task remains queued until it recovers."))
+		if queueErr := s.m.EnqueueTask(t.ID, mode); queueErr != nil {
+			log.Printf("[llm] task %s health probe failed and could not queue: %v", t.ID, queueErr)
+		}
+		s.engine.emitActivity(t, db.Activity{Worker: "system", Kind: "text", IsError: true, Summary: "Queued: selected LLM profile did not pass its health probe"})
+		return
+	}
 	if t.AdmissionSource == db.TaskAdmissionFeed {
 		target, _, err := normalizeIntakeTarget(t.Goal)
 		if err != nil {

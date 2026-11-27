@@ -27,6 +27,22 @@ type GeminiConfig struct {
 
 type Gemini struct{ cfg GeminiConfig }
 
+func (p *Gemini) probe(ctx context.Context) ProbeResult {
+	body, endpoint, _, err := probeRequest("gemini", p.cfg.APIBase, p.cfg.Model, "", true)
+	if err != nil {
+		return probeFailure(err)
+	}
+	return probeOAuthRequest(ctx, p.cfg.HTTPClient, endpoint, body, func(access string) http.Header {
+		h := make(http.Header)
+		h.Set("authorization", "Bearer "+access)
+		h.Set("content-type", "application/json")
+		return h
+	}, func(force bool) (string, error) {
+		t, err := p.token(ctx, force)
+		return t.AccessToken, err
+	})
+}
+
 func NewGemini(cfg GeminiConfig) (*Gemini, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("OAuth token store is required")

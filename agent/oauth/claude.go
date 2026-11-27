@@ -37,6 +37,24 @@ type ClaudeConfig struct {
 // Claude is a direct Anthropic Messages OAuth provider.
 type Claude struct{ cfg ClaudeConfig }
 
+func (p *Claude) probe(ctx context.Context) ProbeResult {
+	body, endpoint, _, err := probeRequest("claude", p.cfg.APIBase, p.cfg.Model, "", true)
+	if err != nil {
+		return probeFailure(err)
+	}
+	return probeOAuthRequest(ctx, p.cfg.HTTPClient, endpoint, body, func(access string) http.Header {
+		h := make(http.Header)
+		h.Set("authorization", "Bearer "+access)
+		h.Set("anthropic-version", "2023-06-01")
+		h.Set("anthropic-beta", "claude-code-20250219,oauth-2025-04-20")
+		h.Set("content-type", "application/json")
+		return h
+	}, func(force bool) (string, error) {
+		t, err := p.tokens(ctx, force)
+		return t.AccessToken, err
+	})
+}
+
 func NewClaude(cfg ClaudeConfig) (*Claude, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("OAuth token store is required")

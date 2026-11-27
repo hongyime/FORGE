@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"iter"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"forge/agent/oauth"
 	"forge/db"
@@ -64,14 +66,76 @@ func oauthHTTPClient(proxy string) (*http.Client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	if strings.TrimSpace(proxy) == "" {
 		transport.Proxy = http.ProxyFromEnvironment
-		return &http.Client{Transport: transport}, nil
+		return &http.Client{Transport: transport, Timeout: 30 * time.Second}, nil
 	}
 	u, err := url.Parse(proxy)
 	if err != nil || u.Scheme == "" {
 		return nil, errors.New("invalid OAuth proxy")
 	}
 	transport.Proxy = http.ProxyURL(u)
-	return &http.Client{Transport: transport}, nil
+	return &http.Client{Transport: transport, Timeout: 30 * time.Second}, nil
+}
+
+func (s *Server) probeProfile(ctx context.Context, p *db.LLMProfile) oauth.ProbeResult {
+	client, err := oauthHTTPClient(p.Proxy)
+	if err != nil {
+		return oauth.ProbeResult{Detail: "request failed", Err: err}
+	}
+	cfg := oauth.ProbeConfig{Provider: p.Format, BaseURL: p.BaseURL, Model: p.Model, APIKey: p.APIKey, HTTPClient: client}
+	if p.Kind == "oauth" {
+		cfg.Provider, cfg.Store = p.CredentialSourceRef, s.oauthStore(p.ID)
+	}
+	return oauth.Probe(ctx, cfg)
+}
+
+// preflightTaskLLM probes exactly the profile each task role would select. A
+// failed OAuth profile is marked unavailable before dispatch, so a pinned OAuth
+// identity cannot silently consume a paid API-key fallback.
+func (s *Server) preflightTaskLLM(ctx context.Context, t *Task) error {
+	if s == nil || s.m == nil || s.m.pg == nil || t == nil {
+		return nil
+	}
+	state := t.llmStateSnapshot()
+	ids := map[int64]struct{}{}
+	for _, role := range []string{"goals", "planner", "worker", "mainagent"} {
+		if id := s.effectiveProfileForAgent(role, nil); id != nil {
+			ids[*id] = struct{}{}
+			continue
+		}
+		if state.ActiveID != nil {
+			ids[*state.ActiveID] = struct{}{}
+		}
+	}
+	if len(ids) == 0 {
+		active, err := s.m.pg.ActiveProfile()
+		if err != nil || active == nil {
+			return nil
+		}
+		ids[active.ID] = struct{}{}
+	}
+	for id := range ids {
+		p, err := s.m.pg.ProfileByID(id)
+		if err != nil || p == nil || p.Kind == "cli" {
+			continue
+		}
+		result := s.probeProfile(ctx, p)
+		if result.Healthy {
+			continue
+		}
+		if p.Kind == "oauth" {
+			state, class := "failed", "probe"
+			if errors.Is(result.Err, oauth.ErrReLoginRequired) || result.Status == http.StatusUnauthorized {
+				state, class = "expired", "auth"
+			}
+			_, _ = s.m.pg.Exec(`UPDATE llm_profiles SET credential_verification_state=$2,credential_verified_at=NULL,credential_last_error=$3 WHERE id=$1 AND kind='oauth'`, p.ID, state, class)
+			s.invalidateProfileAgents()
+			if errors.Is(result.Err, oauth.ErrReLoginRequired) {
+				return db.ErrOAuthReLoginRequired
+			}
+		}
+		return fmt.Errorf("LLM profile health probe failed: %s", result.Detail)
+	}
+	return nil
 }
 
 // reloginProvider is deliberately a provider instead of a resolver fallback:
@@ -184,25 +248,15 @@ func (s *Server) pgOAuthCredentialAction(w http.ResponseWriter, r *http.Request)
 	case "status":
 		writeJSON(w, http.StatusOK, map[string]any{"state": p.CredentialVerificationState, "provider": p.CredentialSourceRef, "verified_at": p.CredentialVerifiedAt})
 	case "verify":
-		raw, loadErr := s.oauthStore(id).Load()
-		if loadErr == nil {
-			switch p.CredentialSourceRef {
-			case "claude":
-				loadErr = oauth.ValidateClaudeBundle(raw)
-			case "codex":
-				loadErr = oauth.ValidateCodexAuthJSON(raw)
-			case "gemini":
-				loadErr = oauth.ValidateGeminiBundle(raw)
-			case "copilot":
-				loadErr = oauth.ValidateCopilotBundle(raw)
-			default:
-				loadErr = db.ErrOAuthReLoginRequired
+		result := s.probeProfile(r.Context(), p)
+		if !result.Healthy {
+			state, class, message := "failed", "probe", "OAuth profile verification failed"
+			if errors.Is(result.Err, oauth.ErrReLoginRequired) || result.Status == http.StatusUnauthorized {
+				state, class, message = "expired", "auth", "OAuth profile requires re-login"
 			}
-		}
-		if loadErr != nil {
-			_, _ = pg.Exec(`UPDATE llm_profiles SET credential_verification_state='expired',credential_verified_at=NULL,credential_last_error='auth' WHERE id=$1 AND kind='oauth'`, id)
+			_, _ = pg.Exec(`UPDATE llm_profiles SET credential_verification_state=$2,credential_verified_at=NULL,credential_last_error=$3 WHERE id=$1 AND kind='oauth'`, id, state, class)
 			s.invalidateProfileAgents()
-			writeErr(w, http.StatusConflict, "OAuth profile requires re-login")
+			writeErr(w, http.StatusConflict, message)
 			return
 		}
 		_, err = pg.Exec(`UPDATE llm_profiles SET credential_verification_state='ready',credential_verified_at=now(),credential_last_error='' WHERE id=$1 AND kind='oauth'`, id)
