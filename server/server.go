@@ -492,7 +492,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		db.FindingRecordHook = func(ctx context.Context, in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, out *db.RecordedFinding) {
 			s.enqueueFindingEvidence(in, prepared)
+			s.enqueueFindingVerification(in, out)
 		}
+		go s.runFindingVerifier(s.ctx)
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
 		go newScheduler(s).Run(s.ctx) // P3 触发器调度(定时/finding/目标事件),仅自定义 agent

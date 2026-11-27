@@ -415,6 +415,11 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, derr
 		} else if findingID > 0 {
 			existing := &RecordedFinding{FindingID: findingID, NodeID: nodeID, Deduplicated: true}
+			if verdict == VerdictNeedsValidation {
+				if err := EnqueueFindingVerificationTx(tx, findingID); err != nil {
+					return nil, err
+				}
+			}
 			if err := AddFindingTrafficTx(tx, findingID, prepared); err != nil {
 				return nil, err
 			}
@@ -426,6 +431,11 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, derr
 		} else if findingID > 0 {
 			existing := &RecordedFinding{FindingID: findingID, NodeID: nodeID, Deduplicated: true}
+			if verdict == VerdictNeedsValidation {
+				if err := EnqueueFindingVerificationTx(tx, findingID); err != nil {
+					return nil, err
+				}
+			}
 			if err := AddFindingTrafficTx(tx, findingID, prepared); err != nil {
 				return nil, err
 			}
@@ -474,6 +484,14 @@ VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, o
 	})
 	if err := AddFindingTrafficTx(tx, out.FindingID, prepared); err != nil {
 		return nil, err
+	}
+	if verdict == VerdictNeedsValidation {
+		if _, err := tx.Exec(`UPDATE findings SET verifier_state='queued' WHERE id=$1`, out.FindingID); err != nil {
+			return nil, err
+		}
+		if err := EnqueueFindingVerificationTx(tx, out.FindingID); err != nil {
+			return nil, err
+		}
 	}
 	var err error
 	out.Traffic, err = FindingTrafficTx(tx, out.FindingID)

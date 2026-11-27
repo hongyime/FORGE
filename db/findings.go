@@ -34,11 +34,13 @@ type DBFinding struct {
 	// Verdict is the verification axis (confirmed / needs_validation / rejected),
 	// DISTINCT from Status (triage: pending/confirmed/resolved/false_positive/...)
 	// and from finding_retests.verdict (the outcome of one manual retest run).
-	Verdict         string
-	Fingerprint     string
-	Report          string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
-	CreatedAt       time.Time
-	TaskDescription string // populated via LEFT JOIN on tasks
+	Verdict          string
+	VerdictRationale string
+	VerifierState    string
+	Fingerprint      string
+	Report           string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
+	CreatedAt        time.Time
+	TaskDescription  string // populated via LEFT JOIN on tasks
 }
 
 // Finding triage states (findings.status).
@@ -143,13 +145,70 @@ func (d *DB) SetFindingVerdict(id int64, verdict string) error {
 	return nil
 }
 
+// SetFindingVerification updates only the verification axis and its audit
+// fields; triage status is intentionally never touched here.
+func (d *DB) SetFindingVerification(id int64, verdict, rationale, state string) error {
+	if !ValidFindingVerdict(verdict) {
+		return fmt.Errorf("invalid finding verdict %q", verdict)
+	}
+	res, err := d.Exec(`UPDATE findings SET verdict=$1, verdict_rationale=$2, verifier_state=$3 WHERE id=$4`, verdict, rationale, state, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	if state == "completed" {
+		if _, err := d.Exec(`UPDATE finding_verification_queue SET state='completed', updated_at=now() WHERE finding_id=$1`, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func EnqueueFindingVerificationTx(tx *sql.Tx, findingID int64) error {
+	_, err := tx.Exec(`INSERT INTO finding_verification_queue(finding_id,state) VALUES($1,'queued') ON CONFLICT(finding_id) DO NOTHING`, findingID)
+	return err
+}
+
+// ClaimFindingVerification atomically reserves one queued verification. A
+// false result means it was already completed or is being processed elsewhere.
+func (d *DB) ClaimFindingVerification(findingID int64) (bool, error) {
+	res, err := d.Exec(`UPDATE finding_verification_queue SET state='running', attempts=attempts+1, updated_at=now() WHERE finding_id=$1 AND state='queued'`, findingID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// RequeueFindingVerification leaves the original finding intact after a
+// transient verifier failure; scans never depend on verification success.
+func (d *DB) RequeueFindingVerification(findingID int64) error {
+	_, err := d.Exec(`UPDATE finding_verification_queue SET state='queued', updated_at=now() WHERE finding_id=$1 AND state='running'`, findingID)
+	if err != nil {
+		return err
+	}
+	_, err = d.Exec(`UPDATE findings SET verifier_state='queued' WHERE id=$1 AND verdict='needs_validation'`, findingID)
+	return err
+}
+
+func (d *DB) NextQueuedFindingVerification() (int64, error) {
+	var id int64
+	err := d.QueryRow(`SELECT finding_id FROM finding_verification_queue WHERE state='queued' ORDER BY created_at LIMIT 1`).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
 // findingSelectCols is the column list (with task_description join) every finding
 // list query selects, so scanFinding stays in sync across callers.
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
 	       f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
 	       COALESCE(t.description, '') AS task_description, f.evidence_version, f.report_evidence_version,
  (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id),
- COALESCE(f.verdict,'confirmed'), COALESCE(f.fingerprint,'')`
+ COALESCE(f.verdict,'confirmed'), COALESCE(f.fingerprint,''), COALESCE(f.verdict_rationale,''), COALESCE(f.verifier_state,'')`
 
 // scanFindings materializes rows selected via findingSelectCols.
 func scanFindings(rows interface {
@@ -162,7 +221,7 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Verdict, &f.Fingerprint); err != nil {
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Verdict, &f.Fingerprint, &f.VerdictRationale, &f.VerifierState); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -696,7 +755,7 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Verdict, &f.Fingerprint, &f.Report)
+		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Verdict, &f.Fingerprint, &f.VerdictRationale, &f.VerifierState, &f.Report)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -820,9 +879,12 @@ func (d *DB) SetFindingSummary(id int64, summary string) (int64, error) {
 type FindingMeta struct {
 	TrafficCount int
 
-	ID       int64
-	Status   string
-	AssetIDs []int64
+	ID               int64
+	Status           string
+	Verdict          string
+	VerdictRationale string
+	VerifierState    string
+	AssetIDs         []int64
 }
 
 // FindingMetaByNodeID maps a task's finding node ids to their standalone-row
@@ -840,7 +902,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 	if taskID <= 0 {
 		return out, nil
 	}
-	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id) FROM findings
+	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), COALESCE(verdict,'confirmed'), COALESCE(verdict_rationale,''), COALESCE(verifier_state,''), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id) FROM findings
 		WHERE task_id=$1 AND node_id IS NOT NULL`, taskID)
 	if err != nil {
 		return out, err
@@ -850,7 +912,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 		var nid int64
 		var m FindingMeta
 		var aidsJSON string
-		if err := rows.Scan(&nid, &m.ID, &m.Status, &aidsJSON, &m.TrafficCount); err != nil {
+		if err := rows.Scan(&nid, &m.ID, &m.Status, &m.Verdict, &m.VerdictRationale, &m.VerifierState, &aidsJSON, &m.TrafficCount); err != nil {
 			return out, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &m.AssetIDs)

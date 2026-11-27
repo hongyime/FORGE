@@ -73,6 +73,9 @@ func TestRecordConfirmedNucleiPersistsConfirmedMatch(t *testing.T) {
 	if got.Name != "Apache path traversal" {
 		t.Fatalf("name = %q, want the nuclei info name", got.Name)
 	}
+	if got.Verdict != db.VerdictConfirmed {
+		t.Fatalf("verdict = %q, want deterministic confirmation", got.Verdict)
+	}
 }
 
 func TestReadBoundedFileEmptyFileReturnsEmptySlice(t *testing.T) {

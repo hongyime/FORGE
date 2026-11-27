@@ -122,6 +122,7 @@ func recordConfirmedNuclei(ctx context.Context, rec bannerFindingRecorder, taskI
 			Evidence:  string(evidence),
 			Worker:    "recipe",
 			AssetIDs:  assetIDs,
+			Verdict:   db.VerdictConfirmed,
 			Dedupe:    true,
 		})
 		if err != nil {

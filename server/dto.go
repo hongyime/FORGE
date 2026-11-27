@@ -319,15 +319,18 @@ type FindingDTO struct {
 	ReportStale           bool                       `json:"report_stale"`
 	TrafficBindings       []db.FindingTrafficBinding `json:"traffic_bindings,omitempty"`
 
-	ID        string `json:"id"`
-	FindingID string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
-	VulnClass string `json:"vulnclass"`
-	Name      string `json:"name,omitempty"` // 漏洞名称;为空时前端回退展示 vulnclass
-	Severity  string `json:"severity"`       // critical | high | medium | low
-	Status    string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
-	Summary   string `json:"summary"`
-	Evidence  string `json:"evidence"`
-	Report    string `json:"report,omitempty"` // 详细报告(Markdown);仅详情接口返回,列表为空
+	ID               string `json:"id"`
+	FindingID        string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	VulnClass        string `json:"vulnclass"`
+	Name             string `json:"name,omitempty"` // 漏洞名称;为空时前端回退展示 vulnclass
+	Severity         string `json:"severity"`       // critical | high | medium | low
+	Status           string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
+	Verdict          string `json:"verdict,omitempty"`
+	VerdictRationale string `json:"verdict_rationale,omitempty"`
+	VerifierState    string `json:"verifier_state,omitempty"`
+	Summary          string `json:"summary"`
+	Evidence         string `json:"evidence"`
+	Report           string `json:"report,omitempty"` // 详细报告(Markdown);仅详情接口返回,列表为空
 
 	IntentID        string            `json:"intent_id,omitempty"`
 	ParamID         string            `json:"param_id,omitempty"`
@@ -426,6 +429,9 @@ func findingDTOsForOwner(taskID, description string, in []*db.Node, meta map[int
 		if m, ok := meta[n.ID]; ok {
 			d.FindingID = i64s(m.ID)
 			d.Status = m.Status
+			d.Verdict = m.Verdict
+			d.VerdictRationale = m.VerdictRationale
+			d.VerifierState = m.VerifierState
 			d.TrafficCount = m.TrafficCount
 			d.Assets = findingAssetDTOs(m.AssetIDs, assets)
 		}
@@ -458,14 +464,17 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		FindingID:    i64s(f.ID),
 		TrafficCount: f.TrafficCount, EvidenceVersion: f.EvidenceVersion, ReportEvidenceVersion: f.ReportEvidenceVersion,
 		ReportStale: f.Report != "" && f.EvidenceVersion != f.ReportEvidenceVersion, TrafficBindings: f.TrafficBindings,
-		VulnClass: f.VulnClass,
-		Name:      f.Name,
-		Severity:  f.Severity,
-		Status:    status,
-		Summary:   f.Summary,
-		Evidence:  f.Evidence,
-		Report:    f.Report,
-		TS:        rfc3339(f.CreatedAt),
+		VulnClass:        f.VulnClass,
+		Name:             f.Name,
+		Severity:         f.Severity,
+		Status:           status,
+		Verdict:          f.Verdict,
+		VerdictRationale: f.VerdictRationale,
+		VerifierState:    f.VerifierState,
+		Summary:          f.Summary,
+		Evidence:         f.Evidence,
+		Report:           f.Report,
+		TS:               rfc3339(f.CreatedAt),
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {

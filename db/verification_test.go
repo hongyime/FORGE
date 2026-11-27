@@ -154,6 +154,43 @@ func TestFindingProvenanceErrorsAreEnglishAndLegacyRowsRemainReadable(t *testing
 	}
 }
 
+func TestFindingVerificationQueueIsTransactionalAndIdempotent(t *testing.T) {
+	d, _, _ := testSetup(t)
+	t.Cleanup(func() { d.Close() })
+	task := verificationTask(t, d, "verification-queue.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "verification-queue.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prose := RecordFindingInput{TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "xss", Severity: SeverityHigh, Summary: "prose", Evidence: "agent prose", Worker: "worker", AssetIDs: []int64{assetID}, Verdict: VerdictNeedsValidation, Dedupe: true}
+	first, err := d.Exploration(task.ExplorationID).RecordFinding(context.Background(), prose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = d.Exploration(task.ExplorationID).RecordFinding(context.Background(), prose); err != nil {
+		t.Fatal(err)
+	}
+	f, err := d.GetFinding(first.FindingID)
+	if err != nil || f.Verdict != VerdictNeedsValidation || f.VerifierState != "queued" || f.Status != FindingPending {
+		t.Fatalf("finding=%+v err=%v", f, err)
+	}
+	var count int
+	if err := d.QueryRow(`SELECT count(*) FROM finding_verification_queue WHERE finding_id=$1 AND state='queued'`, first.FindingID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("queue count=%d err=%v", count, err)
+	}
+	if err := d.SetFindingVerification(first.FindingID, VerdictRejected, "evidence contradicted", "completed"); err != nil {
+		t.Fatal(err)
+	}
+	f, err = d.GetFinding(first.FindingID)
+	if err != nil || f.Verdict != VerdictRejected || f.VerdictRationale != "evidence contradicted" || f.VerifierState != "completed" || f.Status != FindingPending {
+		t.Fatalf("verification update touched wrong fields: %+v err=%v", f, err)
+	}
+	claimed, err := d.ClaimFindingVerification(first.FindingID)
+	if err != nil || claimed {
+		t.Fatalf("completed job claimed=%v err=%v", claimed, err)
+	}
+}
+
 func TestObjectiveExcludesNeedsValidation(t *testing.T) {
 	d, _, _ := testSetup(t)
 	defer d.Close()

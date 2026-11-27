@@ -1368,6 +1368,8 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS report TEXT NOT NULL DEFAULT '';
 -- confirmed | needs_validation | rejected. Default keeps every historical row
 -- counting as confirmed.
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS verdict TEXT NOT NULL DEFAULT 'confirmed';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verdict_rationale TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verifier_state TEXT NOT NULL DEFAULT '';
 -- Stable dedupe fingerprint: normalized title + asset + root-cause key.
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS fingerprint TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_findings_task ON findings(task_id, created_at DESC);
@@ -1376,6 +1378,17 @@ CREATE INDEX IF NOT EXISTS idx_findings_time ON findings(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status, created_at DESC);
 -- 「按资产」视图靠 asset_ids @> '[<id>]' 反查发现,没有这个 GIN 索引就是全表扫。
 CREATE INDEX IF NOT EXISTS idx_findings_asset_ids ON findings USING GIN(asset_ids jsonb_path_ops);
+
+-- Durable, idempotent work queue for the read-only prose verifier. Historical
+-- findings have no row here and retain their confirmed default.
+CREATE TABLE IF NOT EXISTS finding_verification_queue (
+    finding_id BIGINT PRIMARY KEY REFERENCES findings(id) ON DELETE CASCADE,
+    state TEXT NOT NULL DEFAULT 'queued',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finding_verification_queue_state ON finding_verification_queue(state, created_at);
 
 -- Boundary x attack-class coverage ledger (additive to asset-% coverage).
 CREATE TABLE IF NOT EXISTS coverage_ledger (
