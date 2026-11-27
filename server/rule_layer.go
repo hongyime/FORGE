@@ -65,13 +65,12 @@ func rulesDir() string {
 }
 
 // tryRuleIntent evaluates the deterministic rule layer for one planner round.
-// It only runs on an idle frontier and on rounds with no trigger event: a
-// reactive round (worker done / finding) belongs to the planner, which can also
-// judge goal completion. Each rule is applied at most once per task (deduped by
-// the intent payload's rule_id), so the planner takes over after that intent
-// finishes.
+// It runs on an idle frontier for an unprompted round or ordinary worker
+// completion/discovery. Interactive or unknown triggers retain planner context.
+// Each rule is applied at most once per task (deduped by the intent payload's
+// rule_id), so a spent match never loops indefinitely.
 func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.TriggerEvent) (bool, error) {
-	if e.ruleSet == nil || t == nil || t.Store == nil || len(triggers) > 0 {
+	if e.ruleSet == nil || t == nil || t.Store == nil || !routineRuleTriggers(triggers) {
 		return false, nil
 	}
 	taskID, err := strconv.ParseInt(t.ID, 10, 64)
@@ -105,70 +104,107 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 		return false, fmt.Errorf("rule layer: read facts: %w", ferr)
 	}
 	st := ruleStateWithFacts(t.Goal, assets, authorized, hasFindings, facts)
-	rule, score, ok := e.ruleSet.MatchBest(st)
-	if !ok {
-		return false, nil
-	}
-	log.Printf("[rules] task %s matched %s score=%d", t.ID, rule.ID, score)
-	if rule.Action.Kind() == "goal" {
-		id, gerr := e.mintRuleGoal(t, rule)
-		if gerr != nil {
-			return false, gerr
-		}
-		if id == 0 {
-			return false, nil // this goal rule already minted its goal for the task
-		}
-		meta, _ := json.Marshal(map[string]any{
-			"decision_source": "rule",
-			"rule_id":         rule.ID,
-			"node_kind":       db.KindGoal,
-		})
-		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "decision", NodeID: &id,
-			Summary:  fmt.Sprintf("Deterministic goal rule %s matched; goal #%d minted without an LLM call", rule.ID, id),
-			Metadata: meta})
-		log.Printf("[rules] task %s rule %s matched -> goal #%d (no planner LLM call)", t.ID, rule.ID, id)
-		t.Notify()
-		return true, nil
-	}
-	// A skill action is executed as a deterministic recipe when that skill
-	// declares one matching the same state. No recipe match (or a load error)
-	// falls through to the pre-existing intent path unchanged.
-	if rule.Action.Kind() == "skill" {
-		handled, rerr := e.tryRuleRecipe(ctx, t, rule, st, assets)
-		if rerr != nil {
-			log.Printf("[rules] task %s recipe %s: %v", t.ID, rule.Action.Skill, rerr)
-		}
-		if handled {
-			return true, nil
-		}
-	}
 	intents, err := t.Store.ListByKind(db.KindIntent, 1000)
 	if err != nil {
 		return false, err
 	}
-	if ruleAlreadyApplied(intents, rule.ID) {
-		return false, nil
+	for _, match := range matchingRules(e.ruleSet, st) {
+		rule, score := match.rule, match.score
+		log.Printf("[rules] task %s matched %s score=%d", t.ID, rule.ID, score)
+		if rule.Action.Kind() == "goal" {
+			id, gerr := e.mintRuleGoal(t, rule)
+			if gerr != nil {
+				return false, gerr
+			}
+			if id == 0 {
+				continue // this goal rule already minted its goal; try the next match
+			}
+			meta, _ := json.Marshal(map[string]any{
+				"decision_source": "rule",
+				"rule_id":         rule.ID,
+				"node_kind":       db.KindGoal,
+			})
+			e.emitActivity(t, db.Activity{Worker: "planner", Kind: "decision", NodeID: &id,
+				Summary:  fmt.Sprintf("Deterministic goal rule %s matched; goal #%d minted without an LLM call", rule.ID, id),
+				Metadata: meta})
+			log.Printf("[rules] task %s rule %s matched -> goal #%d (no planner LLM call)", t.ID, rule.ID, id)
+			t.Notify()
+			return true, nil
+		}
+		// A skill action is executed as a deterministic recipe when that skill
+		// declares one matching the same state. No recipe match (or a load error)
+		// falls through to the pre-existing intent path unchanged.
+		if rule.Action.Kind() == "skill" {
+			handled, exhausted, rerr := e.tryRuleRecipeStatus(ctx, t, rule, st, assets)
+			if rerr != nil {
+				log.Printf("[rules] task %s recipe %s: %v", t.ID, rule.Action.Skill, rerr)
+			}
+			if handled && !exhausted {
+				return true, nil
+			}
+			if exhausted {
+				continue // every matching recipe already reached a terminal state
+			}
+		}
+		if ruleAlreadyApplied(intents, rule.ID) {
+			continue
+		}
+		extra := map[string]any{
+			"decision_source": "rule",
+			"rule_id":         rule.ID,
+			"action": map[string]any{
+				"kind":   rule.Action.Kind(),
+				"name":   rule.Action.Name(),
+				"params": rule.Action.Params,
+			},
+		}
+		id, err := agent.EnqueueIntent(agent.IntentRequest{
+			Store: t.Store, Assets: e.assets(), TaskID: taskID,
+			Summary: rule.IntentSummary(), AssetIDs: ruleAnchors(rule, assets),
+			Priority: ruleIntentPriority, Extra: extra, Origin: "rule",
+		})
+		if err != nil {
+			return false, err
+		}
+		log.Printf("[rules] task %s rule %s matched -> intent #%d (no planner LLM call)", t.ID, rule.ID, id)
+		e.recordDecision(t, planDecision{Source: "rule", RuleID: rule.ID, IntentID: id, Score: score})
+		return true, nil
 	}
-	extra := map[string]any{
-		"decision_source": "rule",
-		"rule_id":         rule.ID,
-		"action": map[string]any{
-			"kind":   rule.Action.Kind(),
-			"name":   rule.Action.Name(),
-			"params": rule.Action.Params,
-		},
+	return false, nil
+}
+
+// routineRuleTriggers keeps deterministic post-worker rounds bounded while
+// preserving planner context for every interactive or unrecognized event.
+func routineRuleTriggers(triggers []agent.TriggerEvent) bool {
+	for _, trigger := range triggers {
+		switch strings.ToLower(strings.TrimSpace(trigger.Kind)) {
+		case "done", "finding":
+		default:
+			return false
+		}
 	}
-	id, err := agent.EnqueueIntent(agent.IntentRequest{
-		Store: t.Store, Assets: e.assets(), TaskID: taskID,
-		Summary: rule.IntentSummary(), AssetIDs: ruleAnchors(rule, assets),
-		Priority: ruleIntentPriority, Extra: extra, Origin: "rule",
-	})
-	if err != nil {
-		return false, err
+	return true
+}
+
+type scoredRule struct {
+	rule  rules.Rule
+	score int
+}
+
+// matchingRules returns all matching rules in the same score order as
+// MatchBest, allowing spent rules to yield to the next deterministic action.
+func matchingRules(set *rules.Set, st rules.State) []scoredRule {
+	if set == nil {
+		return nil
 	}
-	log.Printf("[rules] task %s rule %s matched -> intent #%d (no planner LLM call)", t.ID, rule.ID, id)
-	e.recordDecision(t, planDecision{Source: "rule", RuleID: rule.ID, IntentID: id, Score: score})
-	return true, nil
+	var matches []scoredRule
+	for _, rule := range set.Rules() {
+		if score, ok := rule.Score(st); ok {
+			matches = append(matches, scoredRule{rule: rule, score: score})
+		}
+	}
+	sort.SliceStable(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
+	return matches
 }
 
 // mintRuleGoal creates the open goal a goal rule declares, linked to the task

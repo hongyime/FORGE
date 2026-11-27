@@ -162,14 +162,22 @@ func (e *Engine) recordTaskPersona(t *Task, idx int, p *HTTPProfile) {
 }
 
 // tryRuleRecipe executes a skill action's matching recipe deterministically.
-// It returns handled=true when the recipe layer took ownership of the rule
-// (completed, handed off, aborted, or already applied). handled=false means the
-// caller should fall back to the pre-existing skill-intent path.
 func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st rules.State, assets []*db.Asset) (bool, error) {
+	handled, _, err := e.tryRuleRecipeStatus(ctx, t, rule, st, assets)
+	return handled, err
+}
+
+// tryRuleRecipeStatus executes a matching recipe and reports whether all
+// matching recipes were already terminal.
+// It returns handled=true when the recipe layer took ownership of the rule
+// (completed, handed off, or aborted). exhausted=true means every matching
+// recipe was already applied, so the caller can try its next rule. handled=false
+// means the caller should fall back to the pre-existing skill-intent path.
+func (e *Engine) tryRuleRecipeStatus(ctx context.Context, t *Task, rule rules.Rule, st rules.State, assets []*db.Asset) (handled, exhausted bool, err error) {
 	set, err := e.recipeSet(rule.Action.Skill)
 	if err != nil {
 		log.Printf("[recipe] task %s skill %s: %v (falling back to intent)", t.ID, rule.Action.Skill, err)
-		return false, nil
+		return false, false, nil
 	}
 	multi := recipeMulti(rule)
 	recipeState := recipes.State{GoalType: st.GoalType, AssetTypes: st.AssetTypes, PriorState: st.PriorState}
@@ -178,7 +186,7 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 	}
 	rec, score, ok := ruleRecipe(set, rule, recipeState)
 	if !ok {
-		return false, nil
+		return false, false, nil
 	}
 	if multi {
 		if next, nextScore, nextOK := e.nextUnappliedRecipe(t, rule.ID, set, recipeState); nextOK {
@@ -187,7 +195,7 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 	}
 	log.Printf("[recipe] task %s: %s score=%d", t.ID, rec.ID, score)
 	if e.recipeAlreadyApplied(t, rule.ID, rec.ID) {
-		return true, nil
+		return true, true, nil
 	}
 	inv, cleanup := e.recipeInvoker(ctx, t)
 	defer cleanup()
@@ -238,7 +246,7 @@ func (e *Engine) tryRuleRecipe(ctx context.Context, t *Task, rule rules.Rule, st
 	if runErr != nil {
 		log.Printf("[recipe] task %s skill %s recipe %s aborted: %v", t.ID, rule.Action.Skill, rec.ID, runErr)
 	}
-	return true, nil
+	return true, false, nil
 }
 
 // ruleRecipe picks the recipe a skill rule dispatches. A rule that names a
