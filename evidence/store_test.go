@@ -33,7 +33,18 @@ func evidenceFixture(t *testing.T) (*Store, db.RecordFindingInput, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { pg.DeleteFindingsByTask(task.ID); pg.DeleteTask(task.ID) })
+	assetID, err := pg.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("evidence-%d.example", task.ID),
+		TaskID: task.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pg.DeleteFindingsByTask(task.ID)
+		pg.DeleteTask(task.ID)
+		_, _ = pg.Assets().DeleteByIDs([]int64{assetID})
+	})
 	dir := t.TempDir()
 	tr, err := traffic.Open(filepath.Join(dir, "traffic"), ":0")
 	if err != nil {
@@ -41,7 +52,13 @@ func evidenceFixture(t *testing.T) (*Store, db.RecordFindingInput, string) {
 	}
 	t.Cleanup(func() { tr.Close() })
 	store := New(pg, tr, filepath.Join(dir, "evidence"))
-	in := db.RecordFindingInput{TaskID: task.ID, ExplorationID: task.ExplorationID, Worker: "test", VulnClass: "TEST", Name: "Evidence fixture", Severity: "low", Summary: "local test"}
+	in := db.RecordFindingInput{
+		TaskID: task.ID, ExplorationID: task.ExplorationID,
+		Worker: "test", VulnClass: "TEST", Name: "Evidence fixture",
+		Severity: "low", Summary: "local test",
+		Evidence: "verified local evidence fixture",
+		AssetIDs: []int64{assetID},
+	}
 	return store, in, dir
 }
 
