@@ -12,10 +12,68 @@ import (
 	"time"
 
 	"forge/agent"
+	"forge/agent/oauth"
 	"forge/db"
 	"forge/internal/norma/harness"
 	"forge/internal/norma/llm"
 )
+
+func TestRoleBudgetAppliesFixedPerRoundCaps(t *testing.T) {
+	for _, tc := range []struct {
+		role, thinking, effort string
+		maxTokens              int
+	}{
+		{"planner", "enabled", "high", 16384},
+		{"goals", "enabled", "high", 16384},
+		{"worker", "disabled", "low", 8192},
+		{"verifier", "enabled", "medium", 4096},
+	} {
+		t.Run(tc.role, func(t *testing.T) {
+			cfg := applyRoleBudget(tc.role, agent.Config{MaxTokens: 1, ThinkingType: "disabled", ReasoningEffort: "max"})
+			if cfg.MaxTokens != tc.maxTokens || cfg.ThinkingType != tc.thinking || cfg.ReasoningEffort != tc.effort {
+				t.Fatalf("config=%+v", cfg)
+			}
+		})
+	}
+}
+
+func TestRoleSelectionPreservesAgentBindingThenRetainedProfile(t *testing.T) {
+	catalog := oauth.NewCatalog()
+	catalog.Refresh([]oauth.CatalogProfile{{ID: 3, Model: "gpt-5.6-luna", Ready: true}})
+	binding, retained := int64(1), int64(2)
+	if got, ok := selectRoleProfile("worker", &binding, &retained, catalog); !ok || got != binding {
+		t.Fatalf("binding selected profile=%d ok=%v, want %d", got, ok, binding)
+	}
+	if got, ok := selectRoleProfile("worker", nil, &retained, catalog); !ok || got != retained {
+		t.Fatalf("retained selected profile=%d ok=%v, want %d", got, ok, retained)
+	}
+	if got, ok := selectRoleProfile("worker", nil, nil, catalog); !ok || got != 3 {
+		t.Fatalf("pool selected profile=%d ok=%v, want 3", got, ok)
+	}
+}
+
+func TestRolePoolFailsClosedForExpiredOAuth(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) - skipping", err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	s := New(context.Background(), m, t.TempDir(), t.TempDir(), t.TempDir(), "standalone")
+	paidID, err := m.pg.SaveProfile(&db.LLMProfile{Name: uniqueProfileName("role-pool-paid"), Format: "openai", Model: "gpt-5.6-luna", APIKey: "paid-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.pg.DeleteProfile(paidID) })
+	oauthID, err := m.pg.SaveProfile(&db.LLMProfile{Name: uniqueProfileName("role-pool-expired"), Kind: "oauth", Format: "openai-responses", Model: "gpt-5.6-terra", CredentialSourceRef: "codex", CredentialVerificationState: "expired"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.pg.DeleteProfile(oauthID) })
+
+	if _, _, ok, err := s.rolePoolProvider("worker"); ok || !errors.Is(err, db.ErrOAuthReLoginRequired) {
+		t.Fatalf("expired OAuth pool result ok=%v err=%v; paid fallback must not run", ok, err)
+	}
+}
 
 type scriptedLLMProvider struct {
 	events []llm.StreamEvent

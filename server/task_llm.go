@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"forge/agent"
+	"forge/agent/oauth"
 	"forge/db"
 	"forge/internal/norma/llm"
 	"forge/internal/norma/transcript"
@@ -105,9 +106,9 @@ type taskLLMStreamHooks struct {
 type taskLLMFailureMarker func(taskID, profileID, revision int64, reason string) (db.TaskLLMTransition, error)
 
 // current resolves the provider this role runs on, by precedence:
-// Agent 绑定 → 任务 LLM 配置链 → 全局/环境配置。
-// 绑定优先于任务链：某个角色被显式指定了模型，就一直跑在那个模型上；绑定不存在或
-// 构建失败时才降级到任务链，任务链为空时再降级到全局配置。
+// agent binding → retained task chain → deterministic ready pool → global/env.
+// A binding wins over the task chain; the role pool is only considered when no
+// explicit or retained model exists.
 // 返回的 profile id 只有走任务链时才非零 —— streamTaskLLM 以此判断额度错误是否
 // 应该推进任务的故障转移状态（绑定/全局路径不改任务链状态，沿用既有语义）。
 func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
@@ -135,7 +136,8 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	t, _ := r.s.m.Task(r.taskID)
 	sel := taskLLMSelection{task: t, revision: pt.LLMChainRevision}
 	if prov, cfg, ok := r.s.agentBindingProvider(r.agentKey); ok {
-		sel.provider, sel.retry = prov, cfg.Retry
+		cfg = applyRoleBudget(r.agentKey, cfg)
+		sel.provider, sel.retry = roleBudgetProvider{Provider: prov, thinking: cfg.ThinkingType}, cfg.Retry
 		return sel, nil
 	}
 	if len(pt.LLMProfileIDs) > 0 {
@@ -151,6 +153,13 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 		if !ok {
 			return sel, fmt.Errorf("LLM profile #%d is missing or invalid", sel.profileID)
 		}
+		cfg = applyRoleBudget(r.agentKey, cfg)
+		sel.provider, sel.retry = roleBudgetProvider{Provider: prov, thinking: cfg.ThinkingType}, cfg.Retry
+		return sel, nil
+	}
+	if prov, cfg, ok, poolErr := r.s.rolePoolProvider(r.agentKey); poolErr != nil {
+		return sel, poolErr
+	} else if ok {
 		sel.provider, sel.retry = prov, cfg.Retry
 		return sel, nil
 	}
@@ -158,12 +167,13 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	if !ok {
 		return sel, fmt.Errorf("task %s has no available fallback LLM provider", r.taskID)
 	}
-	sel.provider, sel.retry = prov, cfg.Retry
+	cfg = applyRoleBudget(r.agentKey, cfg)
+	sel.provider, sel.retry = roleBudgetProvider{Provider: prov, thinking: cfg.ThinkingType}, cfg.Retry
 	return sel, nil
 }
 
 // activeCfg resolves the task's currently-active LLM config, mirroring current()'s
-// source precedence (agent binding → active chain profile → global). Read-only and
+// source precedence (agent binding → active chain profile → ready pool → global). Read-only and
 // best-effort: ok=false when nothing resolves, leaving the per-setting fallback to
 // the caller. If failover switches profiles, the change takes effect on the next
 // agent run (a fresh Session is built per run in captureRun).
@@ -177,15 +187,20 @@ func (r *taskLLMRuntime) activeCfg() (agent.Config, bool) {
 		return agent.Config{}, false
 	}
 	if _, cfg, ok := r.s.agentBindingProvider(r.agentKey); ok {
-		return cfg, true
+		return applyRoleBudget(r.agentKey, cfg), true
 	}
 	if len(pt.LLMProfileIDs) > 0 && pt.ActiveLLMProfileID != nil {
 		if _, cfg, ok := r.s.providerForProfile(*pt.ActiveLLMProfileID); ok {
-			return cfg, true
+			return applyRoleBudget(r.agentKey, cfg), true
 		}
 	}
-	if _, cfg, ok := r.s.globalProvider(); ok {
+	if _, cfg, ok, err := r.s.rolePoolProvider(r.agentKey); err != nil {
+		return agent.Config{}, false
+	} else if ok {
 		return cfg, true
+	}
+	if _, cfg, ok := r.s.globalProvider(); ok {
+		return applyRoleBudget(r.agentKey, cfg), true
 	}
 	return agent.Config{}, false
 }
@@ -576,6 +591,81 @@ func (s *Server) agentBindingProvider(agentKey string) (llm.Provider, agent.Conf
 	return s.poolForBinding(*id, prov, cfg), cfg, true
 }
 
+// roleBudgetProvider applies the role's per-request thinking switch without
+// changing a user-pinned profile's selected model or provider instance.
+type roleBudgetProvider struct {
+	llm.Provider
+	thinking string
+}
+
+func (p roleBudgetProvider) Stream(ctx context.Context, request llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
+	request.Thinking = p.thinking
+	return p.Provider.Stream(ctx, request)
+}
+
+func (p roleBudgetProvider) Complete(ctx context.Context, request llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
+	request.Thinking = p.thinking
+	return p.Provider.Complete(ctx, request)
+}
+
+func applyRoleBudget(agentKey string, cfg agent.Config) agent.Config {
+	if budget, ok := oauth.BudgetForRole(agentKey); ok {
+		cfg.MaxTokens = budget.MaxTokens
+		cfg.ThinkingType = budget.ThinkingType
+		cfg.ReasoningEffort = budget.ReasoningEffort
+	}
+	return cfg
+}
+
+// selectRoleProfile preserves explicit binding and a task's retained profile
+// before consulting the deterministic pool catalog.
+func selectRoleProfile(agentKey string, binding, retained *int64, catalog *oauth.Catalog) (int64, bool) {
+	if binding != nil {
+		return *binding, true
+	}
+	if retained != nil {
+		return *retained, true
+	}
+	profile, _, ok := catalog.Select(agentKey)
+	return profile.ID, ok
+}
+
+// rolePoolProvider resolves an unbound role from ready pool profiles. PoolProfiles
+// is also the OAuth isolation boundary: its re-login error must reach the caller
+// instead of allowing paid-key or CLI fallback.
+func (s *Server) rolePoolProvider(agentKey string) (llm.Provider, agent.Config, bool, error) {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return nil, agent.Config{}, false, nil
+	}
+	profiles, err := s.m.pg.PoolProfiles()
+	if err != nil {
+		return nil, agent.Config{}, false, err
+	}
+	if len(profiles) == 0 {
+		return nil, agent.Config{}, false, nil
+	}
+	if s.roleCatalog == nil {
+		s.roleCatalog = oauth.NewCatalog()
+	}
+	candidates := make([]oauth.CatalogProfile, 0, len(profiles))
+	for _, profile := range profiles {
+		candidates = append(candidates, oauth.CatalogProfile{ID: profile.ID, Model: profile.Model, Priority: profile.Priority, Ready: profileDispatchEligible(profile)})
+	}
+	// Refresh is cheap local classification and re-checks OAuth readiness on every
+	// selection, including profiles changed outside this process.
+	s.roleCatalog.Refresh(candidates)
+	id, ok := selectRoleProfile(agentKey, nil, nil, s.roleCatalog)
+	if !ok {
+		return nil, agent.Config{}, false, nil
+	}
+	provider, cfg, ok := s.providerForProfile(id)
+	if !ok {
+		return nil, agent.Config{}, false, nil
+	}
+	cfg = applyRoleBudget(agentKey, cfg)
+	return roleBudgetProvider{Provider: provider, thinking: cfg.ThinkingType}, cfg, true, nil
+}
+
 // globalProvider returns the process-wide provider (persisted active profile or
 // environment config) — the last resort once a role has neither a binding nor a
 // task chain.
@@ -607,14 +697,23 @@ func (s *Server) taskRuntimeAvailable(t *Task, agentKeys ...string) bool {
 		if state.ActiveID != nil {
 			_, _, unboundReady = s.providerForProfile(*state.ActiveID)
 		}
-	} else {
-		_, _, unboundReady = s.globalProvider()
 	}
 	for _, key := range agentKeys {
 		if _, _, ok := s.agentBindingProvider(key); ok {
 			continue
 		}
-		if !unboundReady {
+		if len(state.ProfileIDs) > 0 {
+			if unboundReady {
+				continue
+			}
+			return false
+		}
+		if _, _, ok, err := s.rolePoolProvider(key); err != nil {
+			return false // OAuth profile needs re-login; never fall through.
+		} else if ok {
+			continue
+		}
+		if _, _, ok := s.globalProvider(); !ok {
 			return false
 		}
 	}

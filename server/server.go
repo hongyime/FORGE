@@ -23,6 +23,7 @@ import (
 
 	"forge/agent"
 	"forge/agent/creds"
+	"forge/agent/oauth"
 	"forge/agent/recipes"
 	"forge/config"
 	"forge/db"
@@ -258,6 +259,10 @@ type Server struct {
 	provByProfile map[int64]*provEntry
 	provCacheGen  uint64
 
+	// roleCatalog is the non-secret, deterministic model-capability cache used
+	// only after explicit agent and task bindings have been considered.
+	roleCatalog *oauth.Catalog
+
 	// llmHealth is the process-wide circuit-breaker state for LLM failover (轮询).
 	// It deliberately lives OUTSIDE the provider caches: rebuilding the chain
 	// (saving an unrelated profile, flipping a setting) must not erase what we
@@ -328,7 +333,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
-		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
+		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg), roleCatalog: oauth.NewCatalog(),
 		credsVault: creds.NewVault(),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	m.adoptStarter = s.startAdmittedTask
@@ -1071,6 +1076,9 @@ func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 // save/activate/delete — or an agent's binding change — rebuilds pinned tasks' agents
 // (and re-resolves each agent's bound model) on their next round.
 func (s *Server) invalidateProfileAgents() {
+	if s.roleCatalog != nil {
+		s.roleCatalog.Invalidate()
+	}
 	s.profMu.Lock()
 	s.profChatAgents = map[int64]*agent.ChatAgent{}
 	s.profMu.Unlock()
