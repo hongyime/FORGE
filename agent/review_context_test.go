@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -26,6 +28,13 @@ func TestWorkerReviewContextAcrossToolCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
+	// AllowApprovals defaults to true (6fdc3851), bypassing guard rule/judge
+	// evaluation; disable it here so this test exercises the worker review path.
+	cfgPath := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"allow_approvals":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FORGE_CONFIG", cfgPath)
 	expID, err := d.CreateExploration("只操作隔离测试目录", "验证创建和清理")
 	if err != nil {
 		t.Fatal(err)
