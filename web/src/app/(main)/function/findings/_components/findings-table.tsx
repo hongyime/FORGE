@@ -34,11 +34,29 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getDateLocale } from "@/i18n/datetime";
-import type { ActiveFindingRetest, Finding, FindingStatus, Severity } from "@/lib/types";
+import type {
+  ActiveFindingRetest,
+  Finding,
+  FindingStatus,
+  Severity,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -57,14 +75,16 @@ export const FINDING_STATUSES: FindingStatus[] = [
 
 export const UNASSIGNED_TASK = "__unassigned__";
 
-// 行内编辑缓冲:当前展开行的名称/类别/严重等级.
 export interface FindingEdit {
   name: string;
   vulnclass: string;
   severity: Severity;
 }
 
-export type FindingReport = { status: "loading" | "done" | "error"; text: string };
+export type FindingReport = {
+  status: "loading" | "done" | "error";
+  text: string;
+};
 
 // Exploration node ids are only unique inside a task. Prefer the persisted
 // finding id and otherwise namespace the node id by task so editing one group
@@ -94,7 +114,7 @@ interface FindingsTableProps {
   selectedIds: Set<string>;
   onToggleSelected: (id: string, checked: boolean) => void;
   onToggleSelectedPage: (ids: string[], checked: boolean) => void;
-  /** 当前展开行的 findingRowKey;null = 全部收起. */
+
   expandedKey: string | null;
   onToggleRow: (finding: Finding) => void;
   reports: Record<string, FindingReport>;
@@ -107,12 +127,10 @@ interface FindingsTableProps {
   activeRetests: Record<string, ActiveFindingRetest>;
   onDeepen: (finding: Finding) => void;
   onDelete: (finding: Finding) => void;
-  /** 全选框的无障碍标签,平铺视图与分组视图措辞不同. */
+
   selectAllLabel?: string;
 }
 
-// FindingsTable 是发现列表的表格主体,平铺视图与按任务分组视图共用同一份行渲染
-// (勾选 / 行内展开 / 行内改名与改状态 / 复测 / 深入 / 删除),差异只在外层容器与分页.
 export function FindingsTable({
   items,
   selectedIds,
@@ -135,8 +153,12 @@ export function FindingsTable({
   const t = useTranslations("findings");
   const tStatus = useTranslations("status");
   const resolvedSelectAllLabel = selectAllLabel ?? t("selectAllPage");
-  const selectableIds = items.map((finding) => finding.finding_id).filter((id): id is string => Boolean(id));
-  const selectedCount = selectableIds.filter((id) => selectedIds.has(id)).length;
+  const selectableIds = items
+    .map((finding) => finding.finding_id)
+    .filter((id): id is string => Boolean(id));
+  const selectedCount = selectableIds.filter((id) =>
+    selectedIds.has(id),
+  ).length;
   let headerChecked: boolean | "indeterminate" = false;
   if (selectableIds.length > 0 && selectedCount === selectableIds.length) {
     headerChecked = true;
@@ -145,14 +167,15 @@ export function FindingsTable({
   }
 
   return (
-    /* 固定列宽保证展开内容不撑开表格;窄屏只在表格内部横向滚动. */
     <Table className="min-w-[60rem] table-fixed">
       <TableHeader>
         <TableRow>
           <TableHead className="w-8">
             <Checkbox
               checked={headerChecked}
-              onCheckedChange={(checked) => onToggleSelectedPage(selectableIds, checked === true)}
+              onCheckedChange={(checked) =>
+                onToggleSelectedPage(selectableIds, checked === true)
+              }
               aria-label={resolvedSelectAllLabel}
             />
           </TableHead>
@@ -180,7 +203,11 @@ export function FindingsTable({
                 aria-expanded={open}
                 onClick={() => onToggleRow(f)}
                 onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                  if (
+                    event.target !== event.currentTarget ||
+                    (event.key !== "Enter" && event.key !== " ")
+                  )
+                    return;
                   event.preventDefault();
                   onToggleRow(f);
                 }}
@@ -189,14 +216,19 @@ export function FindingsTable({
                   {f.finding_id && (
                     <Checkbox
                       checked={selectedIds.has(f.finding_id)}
-                      onCheckedChange={(c) => onToggleSelected(f.finding_id as string, c === true)}
+                      onCheckedChange={(c) =>
+                        onToggleSelected(f.finding_id as string, c === true)
+                      }
                       aria-label={t("table.selectOne")}
                     />
                   )}
                 </TableCell>
                 <TableCell>
                   <ChevronRightIcon
-                    className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")}
+                    className={cn(
+                      "size-4 text-muted-foreground transition-transform",
+                      open && "rotate-90",
+                    )}
                   />
                 </TableCell>
                 <TableCell>
@@ -214,10 +246,18 @@ export function FindingsTable({
                         {f.name || f.vulnclass || t("table.unclassified")}
                       </Link>
                     ) : (
-                      <span className="truncate font-medium">{f.name || f.vulnclass || t("table.unclassified")}</span>
+                      <span className="truncate font-medium">
+                        {f.name || f.vulnclass || t("table.unclassified")}
+                      </span>
                     )}
-                    <span className="truncate text-muted-foreground text-xs">{f.summary}</span>
-                    <Badge variant="outline">{t("table.trafficEvidence", { count: f.traffic_count ?? 0 })}</Badge>
+                    <span className="truncate text-muted-foreground text-xs">
+                      {f.summary}
+                    </span>
+                    <Badge variant="outline">
+                      {t("table.trafficEvidence", {
+                        count: f.traffic_count ?? 0,
+                      })}
+                    </Badge>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -233,7 +273,9 @@ export function FindingsTable({
                         </code>
                       ))}
                       {f.assets.length > 3 && (
-                        <span className="text-muted-foreground text-xs">+{f.assets.length - 3}</span>
+                        <span className="text-muted-foreground text-xs">
+                          +{f.assets.length - 3}
+                        </span>
                       )}
                     </div>
                   ) : (
@@ -242,8 +284,16 @@ export function FindingsTable({
                 </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   {f.finding_id ? (
-                    <Select value={f.status} onValueChange={(v) => onStatusChange(f, v as FindingStatus)}>
-                      <SelectTrigger size="sm" className="h-7 w-full border-none px-1 shadow-none focus-visible:ring-0">
+                    <Select
+                      value={f.status}
+                      onValueChange={(v) =>
+                        onStatusChange(f, v as FindingStatus)
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="h-7 w-full border-none px-1 shadow-none focus-visible:ring-0"
+                      >
                         <StatusBadge domain="finding" value={f.status} dot />
                       </SelectTrigger>
                       <SelectContent position="popper" align="end">
@@ -273,23 +323,39 @@ export function FindingsTable({
                     <span className="text-muted-foreground">--</span>
                   )}
                 </TableCell>
-                <TableCell className="text-muted-foreground text-xs tabular-nums">{fmtTime(f.ts)}</TableCell>
+                <TableCell className="text-muted-foreground text-xs tabular-nums">
+                  {fmtTime(f.ts)}
+                </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
                     {retest ? (
-                      <Button size="sm" variant="ghost" disabled title={t("table.retestingTitle")}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled
+                        title={t("table.retestingTitle")}
+                      >
                         <Spinner data-icon="inline-start" />
                         {t("table.retesting")}
                       </Button>
                     ) : null}
                     {!retest && f.finding_id && !f.inherited ? (
-                      <Button size="sm" variant="ghost" onClick={() => onRetest(f)} title={t("table.retestTitle")}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onRetest(f)}
+                        title={t("table.retestTitle")}
+                      >
                         <RotateCcwIcon data-icon="inline-start" />
                         {t("table.retest")}
                       </Button>
                     ) : null}
                     {f.finding_id && f.task_id && (
-                      <Button size="sm" variant="ghost" onClick={() => onDeepen(f)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onDeepen(f)}
+                      >
                         <FlaskConicalIcon data-icon="inline-start" />
                         {t("table.deepen")}
                       </Button>
@@ -308,18 +374,27 @@ export function FindingsTable({
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>{t("table.deleteConfirmTitle")}</AlertDialogTitle>
+                            <AlertDialogTitle>
+                              {t("table.deleteConfirmTitle")}
+                            </AlertDialogTitle>
                             <AlertDialogDescription className="break-words">
-                              「
+                              "
                               <span className="break-all">
-                                {f.name || f.vulnclass || f.summary || `#${f.finding_id}`}
+                                {f.name ||
+                                  f.vulnclass ||
+                                  f.summary ||
+                                  `#${f.finding_id}`}
                               </span>
-                              」 {t("table.deleteConfirmBody")}
+                              " {t("table.deleteConfirmBody")}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => onDelete(f)}>{t("common.delete")}</AlertDialogAction>
+                            <AlertDialogCancel>
+                              {t("common.cancel")}
+                            </AlertDialogCancel>
+                            <AlertDialogAction onClick={() => onDelete(f)}>
+                              {t("common.delete")}
+                            </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
@@ -329,34 +404,54 @@ export function FindingsTable({
               </TableRow>
               {open && (
                 <TableRow className="hover:bg-transparent">
-                  {/* whitespace-normal 覆盖 TableCell 默认的 nowrap,否则展开区文字
-                      被强制单行,直接溢出单元格. */}
-                  <TableCell colSpan={COLUMN_COUNT} className="whitespace-normal bg-muted/30">
+                  {}
+                  <TableCell
+                    colSpan={COLUMN_COUNT}
+                    className="whitespace-normal bg-muted/30"
+                  >
                     <div className="flex flex-col gap-2 px-2 py-1">
-                      {/* 行内编辑:名称/类别/严重等级,可改并保存(仅独立 finding 行). */}
+                      {}
                       {f.finding_id && edit && (
                         <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background px-3 py-2.5">
                           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
-                            <Label className="text-muted-foreground text-xs">{t("table.editName")}</Label>
+                            <Label className="text-muted-foreground text-xs">
+                              {t("table.editName")}
+                            </Label>
                             <Input
                               value={edit.name}
-                              onChange={(e) => onEditChange((s) => (s ? { ...s, name: e.target.value } : s))}
+                              onChange={(e) =>
+                                onEditChange((s) =>
+                                  s ? { ...s, name: e.target.value } : s,
+                                )
+                              }
                               placeholder={t("table.editNamePlaceholder")}
                             />
                           </div>
                           <div className="flex min-w-[10rem] flex-col gap-1">
-                            <Label className="text-muted-foreground text-xs">{t("table.editCategory")}</Label>
+                            <Label className="text-muted-foreground text-xs">
+                              {t("table.editCategory")}
+                            </Label>
                             <Input
                               value={edit.vulnclass}
-                              onChange={(e) => onEditChange((s) => (s ? { ...s, vulnclass: e.target.value } : s))}
+                              onChange={(e) =>
+                                onEditChange((s) =>
+                                  s ? { ...s, vulnclass: e.target.value } : s,
+                                )
+                              }
                               placeholder={t("table.editCategoryPlaceholder")}
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <Label className="text-muted-foreground text-xs">{t("table.editSeverity")}</Label>
+                            <Label className="text-muted-foreground text-xs">
+                              {t("table.editSeverity")}
+                            </Label>
                             <Select
                               value={edit.severity}
-                              onValueChange={(v) => onEditChange((s) => (s ? { ...s, severity: v as Severity } : s))}
+                              onValueChange={(v) =>
+                                onEditChange((s) =>
+                                  s ? { ...s, severity: v as Severity } : s,
+                                )
+                              }
                             >
                               <SelectTrigger size="sm" className="w-28">
                                 <SelectValue />
@@ -370,7 +465,11 @@ export function FindingsTable({
                               </SelectContent>
                             </Select>
                           </div>
-                          <Button size="sm" disabled={saving} onClick={() => onSave(f)}>
+                          <Button
+                            size="sm"
+                            disabled={saving}
+                            onClick={() => onSave(f)}
+                          >
                             {saving ? t("common.saving") : t("common.save")}
                           </Button>
                         </div>
@@ -381,15 +480,25 @@ export function FindingsTable({
                         {f.vulnclass && (
                           <span>
                             {t("table.typeInline")}
-                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
+                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">
+                              {f.vulnclass}
+                            </code>
                           </span>
                         )}
-                        {f.param_id && <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.param_id}</code>}
+                        {f.param_id && (
+                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono">
+                            {f.param_id}
+                          </code>
+                        )}
                         {f.assets && f.assets.length > 0 && (
                           <span className="flex flex-wrap items-center gap-1">
                             {t("table.assetInline")}
                             {f.assets.map((a) => (
-                              <code key={a.id} className="rounded bg-muted px-1.5 py-0.5 font-mono" title={a.type}>
+                              <code
+                                key={a.id}
+                                className="rounded bg-muted px-1.5 py-0.5 font-mono"
+                                title={a.type}
+                              >
                                 {a.label}
                               </code>
                             ))}
@@ -400,7 +509,7 @@ export function FindingsTable({
                         {f.evidence}
                       </pre>
 
-                      {/* 详细报告(Markdown):展开时按 finding_id 懒加载,免进详情页即可查看. */}
+                      {}
                       {f.finding_id && (
                         <div className="flex flex-col gap-1.5">
                           <div className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
@@ -408,27 +517,37 @@ export function FindingsTable({
                               <FileTextIcon className="size-3.5" />
                               {t("table.detailReport")}
                             </span>
-                            {reports[rowKey]?.status === "done" && reports[rowKey]?.text.trim() && (
-                              <CopyButton
-                                text={reports[rowKey]?.text}
-                                successMessage={t("table.reportCopied")}
-                                variant="ghost"
-                                className="h-6 px-2 text-xs"
-                              />
-                            )}
+                            {reports[rowKey]?.status === "done" &&
+                              reports[rowKey]?.text.trim() && (
+                                <CopyButton
+                                  text={reports[rowKey]?.text}
+                                  successMessage={t("table.reportCopied")}
+                                  variant="ghost"
+                                  className="h-6 px-2 text-xs"
+                                />
+                              )}
                           </div>
                           {(() => {
                             const rep = reports[rowKey];
                             if (!rep || rep.status === "loading")
-                              return <p className="text-muted-foreground text-xs">{t("common.loading")}</p>;
+                              return (
+                                <p className="text-muted-foreground text-xs">
+                                  {t("common.loading")}
+                                </p>
+                              );
                             if (rep.status === "error")
-                              return <p className="text-muted-foreground text-xs">{t("table.reportLoadFailed")}</p>;
+                              return (
+                                <p className="text-muted-foreground text-xs">
+                                  {t("table.reportLoadFailed")}
+                                </p>
+                              );
                             if (!rep.text.trim())
-                              return <p className="text-muted-foreground text-xs">{t("table.reportEmpty")}</p>;
+                              return (
+                                <p className="text-muted-foreground text-xs">
+                                  {t("table.reportEmpty")}
+                                </p>
+                              );
                             return (
-                              // break-words 会继承到段落/列表,pre 另加
-                              // whitespace-pre-wrap 让代码块也换行----否则长代码行/长 URL
-                              // 会撑宽 colSpan 单元格,把整张表挤出横向滚动条.
                               <div className="min-w-0 break-words rounded-md border bg-background px-3 py-2 [&_pre]:whitespace-pre-wrap">
                                 <Markdown text={rep.text} />
                               </div>
@@ -445,7 +564,10 @@ export function FindingsTable({
         })}
         {items.length === 0 && (
           <TableRow>
-            <TableCell colSpan={COLUMN_COUNT} className="py-12 text-center text-muted-foreground text-sm">
+            <TableCell
+              colSpan={COLUMN_COUNT}
+              className="py-12 text-center text-muted-foreground text-sm"
+            >
               {t("empty")}
             </TableCell>
           </TableRow>

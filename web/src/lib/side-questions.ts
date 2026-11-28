@@ -19,7 +19,12 @@ export interface SideExchange {
   created_at: string;
   sequence: number;
   context?: {
-    phase?: "preparing" | "summarizing_history" | "compressing_snapshot" | "retrying" | "answering";
+    phase?:
+      | "preparing"
+      | "summarizing_history"
+      | "compressing_snapshot"
+      | "retrying"
+      | "answering";
     recent_exchanges: number;
     history_summarized: boolean;
     snapshot_summarized: boolean;
@@ -33,19 +38,30 @@ export interface SideHistory {
   items: SideExchange[];
   current: SideExchange | null;
   next_cursor: number;
-  snapshot: { captured_at: string; model: SideModel; available: boolean; reason: string } | null;
+  snapshot: {
+    captured_at: string;
+    model: SideModel;
+    available: boolean;
+    reason: string;
+  } | null;
 }
 
-async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  return http<T>(path.replace(/^\/api/, ""), { method, body: body === undefined ? undefined : JSON.stringify(body) });
+async function request<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  return http<T>(path.replace(/^\/api/, ""), {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 export const sideAPI = {
-  // 历史必须归一化后再交给调用方:items 一旦不是数组,消费端的 setState updater 会抛,
-  // 而 React 会把 updater 的异常推迟到 render 阶段重抛 ---- 那时调用方的 catch 已经够不着,
-  // 整页直接被错误边界接管.
   history: async (parent: string, before = 0) => {
-    const data = await request<Partial<SideHistory>>(`${parent}/side-questions?before=${before}`);
+    const data = await request<Partial<SideHistory>>(
+      `${parent}/side-questions?before=${before}`,
+    );
     return {
       items: Array.isArray(data?.items) ? data.items : [],
       current: data?.current ?? null,
@@ -54,7 +70,10 @@ export const sideAPI = {
     } satisfies SideHistory;
   },
   ask: (parent: string, question: string, client_request_id: string) =>
-    request<SideExchange>(`${parent}/side-questions`, "POST", { question, client_request_id }),
+    request<SideExchange>(`${parent}/side-questions`, "POST", {
+      question,
+      client_request_id,
+    }),
   clear: (parent: string) => request(`${parent}/side-questions`, "DELETE"),
   cancel: (id: string) => request(`/api/side-questions/${id}/cancel`, "POST"),
 };

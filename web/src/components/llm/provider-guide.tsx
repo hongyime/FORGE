@@ -1,14 +1,5 @@
 "use client";
 
-// LLM 引导向导(provider-guide):三处共用 ----
-//   1) /setup 初始化密码后的可选引导(setup/page.tsx)
-//   2) 登录后检测到还没有任何配置时的首次引导((main)/layout.tsx)
-//   3) 系统设置 -> LLM 页的「配置引导」入口(system/llm/page.tsx)
-// 只复用既有 profile 体系(POST /llm/profiles -> activate /llm/models /llm/test),
-// 不新增第二套供配置系统;CLI 提供方(kind=cli,设计 section 2.1)也复用同一套卡片:
-// 表单只要 name/model,凭证留在本机 CLI 账户,连接测试走 cli-probe 三态就绪检查(设计 section 2.3).
-// 纯逻辑(预设/校验/载荷)在 provider-guide-state.ts,此处只管渲染与调用.
-
 import * as React from "react";
 
 import { ArrowLeftIcon, Loader2Icon } from "lucide-react";
@@ -26,7 +17,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +56,10 @@ const PROVIDER_OPTIONS: { id: GuideProvider; key: string }[] = [
   { id: "openai", key: "openai" },
   { id: "openai-responses", key: "openaiResponses" },
   { id: "custom", key: "custom" },
-  ...CLI_ADAPTERS.map((c) => ({ id: c.provider, key: CLI_OPTION_KEYS[c.adapter] })),
+  ...CLI_ADAPTERS.map((c) => ({
+    id: c.provider,
+    key: CLI_OPTION_KEYS[c.adapter],
+  })),
 ];
 
 export function ProviderGuide({
@@ -69,11 +69,11 @@ export function ProviderGuide({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  /** configured=true:已保存并激活了新配置;false:用户跳过/关掉了向导. */
+
   onFinish: (configured: boolean) => void;
 }) {
   const t = useTranslations("llmGuide");
-  const [step, setStep] = React.useState(0); // 0=选接入形态 1=填写并验证
+  const [step, setStep] = React.useState(0);
   const [form, setForm] = React.useState<GuideForm>({
     provider: "anthropic",
     name: "",
@@ -87,14 +87,20 @@ export function ProviderGuide({
   const [loadingModels, setLoadingModels] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  // 成功保存或跳过后置位:让 Radix 的右上角 X 关闭不再走 finish(避免 onFinish 被再触发一次).
+
   const finishedRef = React.useRef(false);
 
-  // 每次打开都是一次干净的引导,不留下上一次的残影.
   React.useEffect(() => {
     if (!open) return;
     setStep(0);
-    setForm({ provider: "anthropic", name: "", apiKey: "", baseUrl: "", proxy: "", model: "" });
+    setForm({
+      provider: "anthropic",
+      name: "",
+      apiKey: "",
+      baseUrl: "",
+      proxy: "",
+      model: "",
+    });
     setError(null);
     setModels([]);
     setLoadingModels(false);
@@ -103,12 +109,14 @@ export function ProviderGuide({
     finishedRef.current = false;
   }, [open]);
 
-  // 点接入形态卡片即进入下一步;已手填的名字优先保留,只在「自动名/空名」时换成新预设.
   function chooseProvider(p: GuideProvider) {
     setForm((f) => ({
       ...f,
       provider: p,
-      name: f.name && f.name !== defaultGuideName(f.provider) ? f.name : defaultGuideName(p),
+      name:
+        f.name && f.name !== defaultGuideName(f.provider)
+          ? f.name
+          : defaultGuideName(p),
     }));
     setError(null);
     setStep(1);
@@ -131,7 +139,9 @@ export function ProviderGuide({
         setModels(r.models);
         toast.success(t("models.loaded", { n: r.models.length }));
       } else {
-        toast.error(t("models.failed", { error: r.error ?? t("test.unknown") }));
+        toast.error(
+          t("models.failed", { error: r.error ?? t("test.unknown") }),
+        );
       }
     } catch (e) {
       toast.error(t("models.failed", { error: (e as Error).message }));
@@ -145,18 +155,21 @@ export function ProviderGuide({
     setTesting(true);
     try {
       if (isCli) {
-        // CLI 档案的「测试」不是发一次补全,而是本机就绪探测(设计 section 2.3):
-        // installed -> supported -> ready 三态独立评估,失败时 hint 指明缺哪一环.
-        const r = await api.llmCliProbe(cliAdapterOf(form.provider) ?? undefined);
+        const r = await api.llmCliProbe(
+          cliAdapterOf(form.provider) ?? undefined,
+        );
         if (r.ready) {
-          toast.success(t("cliProbe.ready", { version: r.version || r.adapter }));
+          toast.success(
+            t("cliProbe.ready", { version: r.version || r.adapter }),
+          );
         } else {
-          toast.error(t("cliProbe.notReady", { hint: r.hint || t("test.unknown") }));
+          toast.error(
+            t("cliProbe.notReady", { hint: r.hint || t("test.unknown") }),
+          );
         }
         return;
       }
-      // 思考参数留空/流式默认:与 buildGuidePayload 存出来的配置实际会发的请求保持一致,
-      // 避免「引导里测试通过,会话里却因参数不同失败」的错位.
+
       const r = await api.testLLM(
         resolveFormat(form.provider),
         form.model.trim(),
@@ -170,9 +183,17 @@ export function ProviderGuide({
         "",
       );
       if (r.ok) {
-        toast.success(t("test.ok", { latency: r.latency_ms ?? "?", model: r.model ?? form.model.trim() }), {
-          description: r.reply ? t("test.reply", { reply: r.reply }) : undefined,
-        });
+        toast.success(
+          t("test.ok", {
+            latency: r.latency_ms ?? "?",
+            model: r.model ?? form.model.trim(),
+          }),
+          {
+            description: r.reply
+              ? t("test.reply", { reply: r.reply })
+              : undefined,
+          },
+        );
       } else {
         toast.error(t("test.failed", { error: r.error ?? t("test.unknown") }));
       }
@@ -196,7 +217,11 @@ export function ProviderGuide({
       const { id } = await api.saveLLMProfile(buildGuidePayload(form));
       await api.activateLLMProfile(String(id));
       finishedRef.current = true;
-      toast.success(t("toast.saved", { name: (form.name.trim() || defaultGuideName(form.provider)).trim() }));
+      toast.success(
+        t("toast.saved", {
+          name: (form.name.trim() || defaultGuideName(form.provider)).trim(),
+        }),
+      );
       onOpenChange(false);
       onFinish(true);
     } catch (e) {
@@ -212,7 +237,6 @@ export function ProviderGuide({
     onFinish(false);
   }
 
-  // Radix 的 X / ESC 关闭:除非已经完成或跳过,否则视作「不配置,以后再说」.
   function handleClose(next: boolean) {
     if (next) return;
     if (!finishedRef.current) {
@@ -244,8 +268,12 @@ export function ProviderGuide({
                 className="h-auto w-full flex-col items-start gap-0.5 py-3 text-left"
                 onClick={() => chooseProvider(o.id)}
               >
-                <span className="font-medium text-sm">{t(`provider.${o.key}.name`)}</span>
-                <span className="text-muted-foreground text-xs">{t(`provider.${o.key}.desc`)}</span>
+                <span className="font-medium text-sm">
+                  {t(`provider.${o.key}.name`)}
+                </span>
+                <span className="text-muted-foreground text-xs">
+                  {t(`provider.${o.key}.desc`)}
+                </span>
               </Button>
             ))}
           </div>
@@ -256,7 +284,9 @@ export function ProviderGuide({
               <Input
                 id="pg-name"
                 value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, name: e.target.value }))
+                }
                 placeholder={t("name.placeholder")}
               />
             </div>
@@ -268,13 +298,17 @@ export function ProviderGuide({
                   id="pg-key"
                   type="password"
                   value={form.apiKey}
-                  onChange={(e) => setForm((f) => ({ ...f, apiKey: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, apiKey: e.target.value }))
+                  }
                   placeholder={t("apiKey.placeholder")}
                   autoComplete="off"
                 />
               </div>
             )}
-            {isCli && <p className="text-muted-foreground text-xs">{t("cli.hint")}</p>}
+            {isCli && (
+              <p className="text-muted-foreground text-xs">{t("cli.hint")}</p>
+            )}
 
             {isCustom && (
               <div className="grid gap-2">
@@ -283,10 +317,14 @@ export function ProviderGuide({
                   id="pg-baseurl"
                   className="font-mono"
                   value={form.baseUrl}
-                  onChange={(e) => setForm((f) => ({ ...f, baseUrl: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, baseUrl: e.target.value }))
+                  }
                   placeholder={t("baseUrl.placeholder")}
                 />
-                <p className="text-muted-foreground text-xs">{t("baseUrl.hint")}</p>
+                <p className="text-muted-foreground text-xs">
+                  {t("baseUrl.hint")}
+                </p>
               </div>
             )}
 
@@ -296,7 +334,9 @@ export function ProviderGuide({
                 <Input
                   id="pg-proxy"
                   value={form.proxy}
-                  onChange={(e) => setForm((f) => ({ ...f, proxy: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, proxy: e.target.value }))
+                  }
                   placeholder={t("proxy.placeholder")}
                 />
               </div>
@@ -309,18 +349,28 @@ export function ProviderGuide({
                   id="pg-model"
                   className="font-mono"
                   value={form.model}
-                  onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, model: e.target.value }))
+                  }
                   placeholder={t("model.placeholder")}
                 />
                 {!isCli && (
-                  <Button type="button" variant="outline" disabled={loadingModels} onClick={() => void loadModels()}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={loadingModels}
+                    onClick={() => void loadModels()}
+                  >
                     {loadingModels && <Loader2Icon className="animate-spin" />}
                     {t("models.load")}
                   </Button>
                 )}
               </div>
               {!isCli && models.length > 0 && (
-                <Select value={form.model || undefined} onValueChange={(v) => setForm((f) => ({ ...f, model: v }))}>
+                <Select
+                  value={form.model || undefined}
+                  onValueChange={(v) => setForm((f) => ({ ...f, model: v }))}
+                >
                   <SelectTrigger aria-label={t("model.label")}>
                     <SelectValue placeholder={t("models.hint")} />
                   </SelectTrigger>
@@ -333,7 +383,9 @@ export function ProviderGuide({
                   </SelectContent>
                 </Select>
               )}
-              {error && <p className="text-destructive text-sm">{validationMsg}</p>}
+              {error && (
+                <p className="text-destructive text-sm">{validationMsg}</p>
+              )}
             </div>
           </div>
         )}
@@ -343,14 +395,30 @@ export function ProviderGuide({
             {t("skip")}
           </Button>
           <div className={cn("flex gap-2", step === 0 && "hidden")}>
-            <Button type="button" variant="outline" size="sm" onClick={() => setStep(0)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setStep(0)}
+            >
               <ArrowLeftIcon />
               {t("back")}
             </Button>
-            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void testConnection()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={saving}
+              onClick={() => void testConnection()}
+            >
               {testing ? t("test.testing") : t("test.run")}
             </Button>
-            <Button type="button" size="sm" disabled={saving} onClick={() => void save()}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={saving}
+              onClick={() => void save()}
+            >
               {saving ? t("act.saving") : t("act.save")}
             </Button>
           </div>

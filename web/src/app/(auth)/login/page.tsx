@@ -9,7 +9,14 @@ import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -26,16 +33,16 @@ export default function LoginPage() {
   const [readToEnd, setReadToEnd] = useState(false);
   const termsBodyRef = useRef<HTMLDivElement>(null);
 
-  // 滚动到条款底部(含无需滚动即可完整展示的情况)方可点击「同意」.
   function handleTermsScroll() {
     const el = termsBodyRef.current;
     if (!el) return;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setReadToEnd(true);
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 8)
+      setReadToEnd(true);
   }
 
   useEffect(() => {
     if (!termsOpen) return;
-    // 打开时重置,并处理内容本就不足一屏,无法触发滚动的场景.
+
     setReadToEnd(false);
     const el = termsBodyRef.current;
     if (el && el.scrollHeight <= el.clientHeight + 8) setReadToEnd(true);
@@ -78,7 +85,10 @@ export default function LoginPage() {
 
   if (checking) {
     return (
-      <div role="status" className="flex min-h-dvh items-center justify-center text-muted-foreground">
+      <div
+        role="status"
+        className="flex min-h-dvh items-center justify-center text-muted-foreground"
+      >
         {t("login.checking")}
       </div>
     );
@@ -92,7 +102,9 @@ export default function LoginPage() {
           <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
           <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
           <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
-          <span className="relative font-semibold text-5xl text-primary-foreground tracking-tight">FORGE</span>
+          <span className="relative font-semibold text-5xl text-primary-foreground tracking-tight">
+            FORGE
+          </span>
         </div>
       </div>
 
@@ -100,13 +112,22 @@ export default function LoginPage() {
       <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
         <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
           <div className="space-y-4 text-center">
-            <h2 className="font-medium text-2xl tracking-tight">{t("login.title")}</h2>
-            <p className="mx-auto max-w-xl text-muted-foreground">{t("login.welcome")}</p>
+            <h2 className="font-medium text-2xl tracking-tight">
+              {t("login.title")}
+            </h2>
+            <p className="mx-auto max-w-xl text-muted-foreground">
+              {t("login.welcome")}
+            </p>
           </div>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="username">{t("login.username")}</Label>
-              <Input id="username" value="FORGE" readOnly className="bg-muted text-muted-foreground" />
+              <Input
+                id="username"
+                value="FORGE"
+                readOnly
+                className="bg-muted text-muted-foreground"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">{t("login.password")}</Label>
@@ -127,7 +148,10 @@ export default function LoginPage() {
                 onCheckedChange={(v) => setAgreed(v === true)}
                 className="mt-0.5"
               />
-              <Label htmlFor="agree-terms" className="font-normal text-muted-foreground text-sm leading-relaxed">
+              <Label
+                htmlFor="agree-terms"
+                className="font-normal text-muted-foreground text-sm leading-relaxed"
+              >
                 {t.rich("login.agree", {
                   terms: (chunks) => (
                     <button
@@ -142,7 +166,11 @@ export default function LoginPage() {
               </Label>
             </div>
             {error && <p className="text-destructive text-sm">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loading || !password || !agreed}
+            >
               {loading ? t("login.submitting") : t("login.submit")}
             </Button>
           </form>
@@ -156,7 +184,9 @@ export default function LoginPage() {
               <ShieldCheck className="size-5" />
             </div>
             <div className="space-y-0.5">
-              <DialogTitle className="text-base">{t("terms.title")}</DialogTitle>
+              <DialogTitle className="text-base">
+                {t("terms.title")}
+              </DialogTitle>
               <p className="text-muted-foreground text-xs">{t("terms.meta")}</p>
             </div>
           </DialogHeader>
@@ -168,7 +198,10 @@ export default function LoginPage() {
           >
             <p className="rounded-lg border bg-muted/40 p-3 text-foreground/80">
               {t("terms.intro")}
-              <span className="font-medium text-foreground"> {t("terms.introEmphasis")}</span>
+              <span className="font-medium text-foreground">
+                {" "}
+                {t("terms.introEmphasis")}
+              </span>
             </p>
 
             <section className="space-y-1.5">
@@ -237,7 +270,10 @@ export default function LoginPage() {
               </h4>
               <p className="pl-7">
                 {t("terms.a6Body")}
-                <span className="font-medium text-foreground"> {t("terms.a6Emphasis")}</span>
+                <span className="font-medium text-foreground">
+                  {" "}
+                  {t("terms.a6Emphasis")}
+                </span>
               </p>
             </section>
 

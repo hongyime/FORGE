@@ -20,9 +20,7 @@ export default function SetupPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
-  // 초기화 상태를 확인하지 못했을 때 "미초기화"로 간주하면 안 된다. 이미 비밀번호가 있는
-  // 인스턴스에 초기화 폼을 띄우게 되고, 그대로 입력하면 기존 비밀번호를 덮어쓸 수 있으므로
-  // 이때는 입구를 닫는다.
+
   const [unavailable, setUnavailable] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
@@ -33,7 +31,11 @@ export default function SetupPage() {
         if (initialized) router.replace("/login");
       })
       .catch((err) => {
-        setError(err instanceof Error && err.message ? err.message : t("setup.errorBackend"));
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : t("setup.errorBackend"),
+        );
         setUnavailable(true);
       })
       .finally(() => setChecking(false));
@@ -71,7 +73,9 @@ export default function SetupPage() {
           <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
           <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
           <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
-          <span className="relative font-semibold text-5xl text-primary-foreground tracking-tight">FORGE</span>
+          <span className="relative font-semibold text-5xl text-primary-foreground tracking-tight">
+            FORGE
+          </span>
         </div>
       </div>
 
@@ -88,8 +92,14 @@ export default function SetupPage() {
           </div>
           {unavailable ? (
             <div className="flex flex-col gap-4">
-              {error && <p className="text-center text-destructive text-sm">{error}</p>}
-              <Button type="button" className="w-full" onClick={() => window.location.reload()}>
+              {error && (
+                <p className="text-center text-destructive text-sm">{error}</p>
+              )}
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => window.location.reload()}
+              >
                 {t("setup.retry")}
               </Button>
             </div>
@@ -120,7 +130,11 @@ export default function SetupPage() {
                   />
                 </div>
                 {error && <p className="text-destructive text-sm">{error}</p>}
-                <Button type="submit" className="w-full" disabled={loading || !password || !confirm}>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={loading || !password || !confirm}
+                >
                   {loading ? t("setup.submitting") : t("setup.submit")}
                 </Button>
               </form>

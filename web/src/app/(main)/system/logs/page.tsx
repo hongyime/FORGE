@@ -11,7 +11,6 @@ import { MOCK } from "@/lib/mock/enabled";
 import type { LogLine } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// Mock 데모: 백엔드 SSE 가 없으므로 예시 로그 몇 줄을 채워 둔다.
 const MOCK_LOGS: LogLine[] = [
   {
     seq: 1,
@@ -104,13 +103,17 @@ export default function LogsPage() {
       setLines(MOCK_LOGS);
       return;
     }
-    const es = new EventSource(sseUrl("/api/logs/stream"), { withCredentials: true });
+    const es = new EventSource(sseUrl("/api/logs/stream"), {
+      withCredentials: true,
+    });
     es.addEventListener("gap", () => setRecoveryNotice(true));
     es.onmessage = (e) => {
       if (pausedRef.current) return;
       try {
         const l = JSON.parse(e.data) as LogLine;
-        setLines((prev) => (prev.some((x) => x.seq === l.seq) ? prev : [...prev, l].slice(-3000)));
+        setLines((prev) =>
+          prev.some((x) => x.seq === l.seq) ? prev : [...prev, l].slice(-3000),
+        );
       } catch {
         /* ignore malformed frame */
       }
@@ -127,10 +130,14 @@ export default function LogsPage() {
     if (loadingHistory) return;
     setLoadingHistory(true);
     try {
-      const params = minDbId > 0 ? `?before=${minDbId}&limit=200` : `?limit=200`;
+      const params =
+        minDbId > 0 ? `?before=${minDbId}&limit=200` : `?limit=200`;
       const res = await fetch(`/api/logs/history${params}`);
       if (!res.ok) return;
-      const data = (await res.json()) as { items: LogLine[]; has_more: boolean };
+      const data = (await res.json()) as {
+        items: LogLine[];
+        has_more: boolean;
+      };
       if (data.items?.length) {
         // Assign synthetic seq numbers below current minimum to keep dedup working.
         setLines((prev) => {
@@ -162,7 +169,9 @@ export default function LogsPage() {
     return lines.filter(
       (l) =>
         (level === "all" || l.level === level) &&
-        (!needle || l.text.toLowerCase().includes(needle) || l.tag.toLowerCase().includes(needle)),
+        (!needle ||
+          l.text.toLowerCase().includes(needle) ||
+          l.tag.toLowerCase().includes(needle)),
     );
   }, [lines, q, level]);
 
@@ -216,21 +225,36 @@ export default function LogsPage() {
           >
             {paused ? t("paused") : t("pause")}
           </Button>
-          <Button size="sm" variant="outline" className="h-8" onClick={() => setLines([])}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8"
+            onClick={() => setLines([])}
+          >
             {t("clear")}
           </Button>
           <span className="ml-auto text-muted-foreground text-xs">
             {t("totalLines", { count: counts.total })} .{" "}
-            <span className="text-amber-600 dark:text-amber-400">{t("warnCount", { count: counts.warn })}</span> .{" "}
-            <span className="text-red-600 dark:text-red-400">{t("errorCount", { count: counts.error })}</span>
+            <span className="text-amber-600 dark:text-amber-400">
+              {t("warnCount", { count: counts.warn })}
+            </span>{" "}
+            .{" "}
+            <span className="text-red-600 dark:text-red-400">
+              {t("errorCount", { count: counts.error })}
+            </span>
           </span>
         </div>
-        {recoveryNotice && <p className="text-amber-600 text-xs dark:text-amber-400">{t("recoveryNotice")}</p>}
+        {recoveryNotice && (
+          <p className="text-amber-600 text-xs dark:text-amber-400">
+            {t("recoveryNotice")}
+          </p>
+        )}
 
         <div
           onScroll={(e) => {
             const el = e.currentTarget;
-            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            stick.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           }}
           className="h-[calc(100vh-14rem)] overflow-auto rounded-lg border bg-card p-2 font-mono text-xs leading-relaxed"
         >
@@ -248,17 +272,42 @@ export default function LogsPage() {
             </div>
           )}
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-muted-foreground">{t("empty")}</p>
+            <p className="py-10 text-center text-muted-foreground">
+              {t("empty")}
+            </p>
           ) : (
             filtered.map((l) => {
               const body =
-                l.tag && l.text.startsWith(`[${l.tag}]`) ? l.text.slice(l.tag.length + 2).trimStart() : l.text;
+                l.tag && l.text.startsWith(`[${l.tag}]`)
+                  ? l.text.slice(l.tag.length + 2).trimStart()
+                  : l.text;
               return (
-                <div key={l.seq} className="flex items-start gap-2 px-1 py-0.5 hover:bg-muted/40">
-                  <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", levelDot[l.level])} />
-                  <span className="shrink-0 text-muted-foreground tabular-nums">{fmtTime(l.ts)}</span>
-                  {l.tag && <span className="shrink-0 rounded bg-muted px-1 text-2xs text-foreground/70">{l.tag}</span>}
-                  <span className={cn("min-w-0 whitespace-pre-wrap break-words", levelTone[l.level])}>{body}</span>
+                <div
+                  key={l.seq}
+                  className="flex items-start gap-2 px-1 py-0.5 hover:bg-muted/40"
+                >
+                  <span
+                    className={cn(
+                      "mt-1.5 size-1.5 shrink-0 rounded-full",
+                      levelDot[l.level],
+                    )}
+                  />
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {fmtTime(l.ts)}
+                  </span>
+                  {l.tag && (
+                    <span className="shrink-0 rounded bg-muted px-1 text-2xs text-foreground/70">
+                      {l.tag}
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "min-w-0 whitespace-pre-wrap break-words",
+                      levelTone[l.level],
+                    )}
+                  >
+                    {body}
+                  </span>
                 </div>
               );
             })

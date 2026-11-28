@@ -25,9 +25,20 @@ import { useTranslations } from "next-intl";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDateLocale } from "@/i18n/datetime";
 import { api } from "@/lib/api";
@@ -40,9 +51,6 @@ const POLL_MS = 8000;
 
 type KindMeta = { icon: LucideIcon; dot: string; chip: string };
 
-// 播报板自己的展示元数据.刻意不复用探索链路图那份:图是拓扑视角(节点卡片,连线配色),
-// 播报是流水视角(时间轴行),两边的信息密度和配色需求不同,各自演进更省事.
-// 文案走 i18n(taskDetail.broadcastTab.kind),这里只留图标与配色.
 const KIND_META: Record<string, KindMeta> = {
   begin: {
     icon: FlagIcon,
@@ -90,11 +98,15 @@ function kindKeyOf(kind: string): string {
   return kind in KIND_META ? kind : "fact";
 }
 
-// 可筛选的类型.起点(fact/state=origin)不单独列,它跟着「事实」一起过滤.
-const FILTER_KINDS: ExploreKind[] = ["goal", "intent", "fact", "finding", "hint", "digest"];
+const FILTER_KINDS: ExploreKind[] = [
+  "goal",
+  "intent",
+  "fact",
+  "finding",
+  "hint",
+  "digest",
+];
 
-// goal / intent 的状态语义由全局 status 表提供(StatusBadge);其余类型的状态只在
-// 图和播报里出现,这里补一份(文案走 i18n,这里只留配色).
 const STATE_TONE: Record<string, Record<string, Tone>> = {
   fact: {
     origin: "slate",
@@ -115,7 +127,6 @@ const STATE_TONE: Record<string, Record<string, Tone>> = {
   },
 };
 
-// 任务根是 state=origin 的 fact,播报里读作「起点」.
 function viewKind(n: TaskNode): string {
   return n.type === "fact" && n.state === "origin" ? "begin" : n.type;
 }
@@ -142,7 +153,7 @@ function summaryOf(n: TaskNode): string {
         if (typeof v === "string" && v.trim()) return v;
       }
     } catch {
-      return raw; // 非 JSON payload:原样播报
+      return raw;
     }
   }
   return raw;
@@ -157,7 +168,11 @@ function prettyPayload(raw: string | undefined, emptyLabel: string): string {
   }
 }
 
-const dayFmt = new Intl.DateTimeFormat(getDateLocale(), { month: "long", day: "numeric", weekday: "short" });
+const dayFmt = new Intl.DateTimeFormat(getDateLocale(), {
+  month: "long",
+  day: "numeric",
+  weekday: "short",
+});
 const clockFmt = new Intl.DateTimeFormat(getDateLocale(), {
   hour: "2-digit",
   minute: "2-digit",
@@ -167,8 +182,10 @@ const clockFmt = new Intl.DateTimeFormat(getDateLocale(), {
 
 function NodeStateBadge({ node }: { node: TaskNode }) {
   const t = useTranslations("taskDetail.broadcastTab");
-  if (node.type === "goal") return <StatusBadge domain="goal" value={node.state} dot />;
-  if (node.type === "intent") return <StatusBadge domain="intent" value={node.state} dot />;
+  if (node.type === "goal")
+    return <StatusBadge domain="goal" value={node.state} dot />;
+  if (node.type === "intent")
+    return <StatusBadge domain="intent" value={node.state} dot />;
   const tone = STATE_TONE[node.type]?.[node.state];
   if (!tone) return null;
   return (
@@ -189,23 +206,36 @@ function KindChip({ kind }: { kind: string }) {
   const key = kindKeyOf(kind);
   const meta = KIND_META[key];
   return (
-    <span className={cn("whitespace-nowrap rounded px-1.5 py-0.5 font-medium text-xs", meta.chip)}>
+    <span
+      className={cn(
+        "whitespace-nowrap rounded px-1.5 py-0.5 font-medium text-xs",
+        meta.chip,
+      )}
+    >
       {t(`kind.${key}`)}
     </span>
   );
 }
 
-// 节点锚定的资产:类型标签 + 可辨识文本.数据随播报页一起下发(node id -> 资产),
-// 展开时直接展示,不额外请求.类型文案走 i18n(assetType),未覆盖的类型退回原始字符串.
-function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: boolean }) {
+function AssetList({
+  assets,
+  dense = false,
+}: {
+  assets: FindingAsset[];
+  dense?: boolean;
+}) {
   const t = useTranslations("taskDetail.broadcastTab");
   if (assets.length === 0) return null;
   return (
     <div>
-      <div className="mb-1.5 font-medium text-muted-foreground text-xs">{t("assets", { count: assets.length })}</div>
+      <div className="mb-1.5 font-medium text-muted-foreground text-xs">
+        {t("assets", { count: assets.length })}
+      </div>
       <ul className="flex flex-wrap gap-1.5">
         {assets.map((a) => {
-          const typeLabel = t.has(`assetType.${a.type}`) ? t(`assetType.${a.type}`) : a.type;
+          const typeLabel = t.has(`assetType.${a.type}`)
+            ? t(`assetType.${a.type}`)
+            : a.type;
           return (
             <li
               key={a.id}
@@ -215,7 +245,9 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
               )}
               title={`${typeLabel} . ${a.label}`}
             >
-              <span className="shrink-0 rounded bg-muted px-1 text-2xs text-muted-foreground">{typeLabel}</span>
+              <span className="shrink-0 rounded bg-muted px-1 text-2xs text-muted-foreground">
+                {typeLabel}
+              </span>
               <code className="truncate font-mono text-xs">{a.label}</code>
             </li>
           );
@@ -225,9 +257,13 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
   );
 }
 
-// 悬停在上下游条目上时弹出的节点名片:类型/状态/来源/时间 + 摘要 + payload 片段 + 涉及资产.
-// 数据来自本页已经拿到的 refs,不额外发请求----播报接口已经把邻居节点整份带回来了.
-function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsset[] }) {
+function RelatedNodeCard({
+  node,
+  assets,
+}: {
+  node: TaskNode;
+  assets: FindingAsset[];
+}) {
   const t = useTranslations("taskDetail.broadcastTab");
   const kind = viewKind(node);
   const ts = Date.parse(node.ts);
@@ -236,18 +272,28 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <KindChip kind={kind} />
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{node.id}</code>
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
+          #{node.id}
+        </code>
         <NodeStateBadge node={node} />
         {node.priority > 0 && (kind === "goal" || kind === "intent") && (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">P{node.priority}</span>
+          <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
+            P{node.priority}
+          </span>
         )}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground text-xs">
         <span>{t("fieldType", { label: t(`kind.${kindKeyOf(kind)}`) })}</span>
         <span>{t("fieldSource", { origin: node.origin || "system" })}</span>
-        <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString(getDateLocale())}</span>
+        <span>
+          {Number.isNaN(ts)
+            ? node.ts
+            : new Date(ts).toLocaleString(getDateLocale())}
+        </span>
       </div>
-      <p className="line-clamp-4 break-words text-xs">{summary || t("noSummary")}</p>
+      <p className="line-clamp-4 break-words text-xs">
+        {summary || t("noSummary")}
+      </p>
       <AssetList assets={assets} dense />
       <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded border bg-muted/40 p-2 font-mono text-2xs">
         {prettyPayload(node.payload, t("noPayload"))}
@@ -256,7 +302,6 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
   );
 }
 
-// 一条播报涉及的上下游:上游 = 指向本节点的边,下游 = 本节点指出去的边.
 function RelatedList({
   title,
   rows,
@@ -272,12 +317,17 @@ function RelatedList({
   if (rows.length === 0) return null;
   return (
     <div className="min-w-0 flex-1">
-      <div className="mb-1.5 font-medium text-muted-foreground text-xs">{title}</div>
+      <div className="mb-1.5 font-medium text-muted-foreground text-xs">
+        {title}
+      </div>
       <ul className="flex flex-col gap-1.5">
         {rows.map((row) => {
           const node = refs[row.id];
           return (
-            <li key={`${row.rel}-${row.id}`} className="flex min-w-0 items-center gap-2 text-xs">
+            <li
+              key={`${row.rel}-${row.id}`}
+              className="flex min-w-0 items-center gap-2 text-xs"
+            >
               <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
                 {t.has(`rel.${row.rel}`) ? t(`rel.${row.rel}`) : row.rel}
               </span>
@@ -289,15 +339,22 @@ function RelatedList({
                       className="flex min-w-0 cursor-help items-center gap-2 text-left hover:underline"
                     >
                       <KindChip kind={viewKind(node)} />
-                      <span className="truncate">{summaryOf(node) || t("nodeRef", { id: node.id })}</span>
+                      <span className="truncate">
+                        {summaryOf(node) || t("nodeRef", { id: node.id })}
+                      </span>
                     </button>
                   </HoverCardTrigger>
                   <HoverCardContent align="start" className="w-96">
-                    <RelatedNodeCard node={node} assets={assets[node.id] ?? []} />
+                    <RelatedNodeCard
+                      node={node}
+                      assets={assets[node.id] ?? []}
+                    />
                   </HoverCardContent>
                 </HoverCard>
               ) : (
-                <span className="text-muted-foreground">{t("nodeRef", { id: row.id })}</span>
+                <span className="text-muted-foreground">
+                  {t("nodeRef", { id: row.id })}
+                </span>
               )}
             </li>
           );
@@ -329,28 +386,38 @@ function BroadcastRow({
   const Icon = meta.icon;
   const ts = Date.parse(node.ts);
   const summary = summaryOf(node);
-  const upstream = edges.filter((e) => e.dst === node.id).map((e) => ({ rel: e.rel, id: e.src }));
-  const downstream = edges.filter((e) => e.src === node.id).map((e) => ({ rel: e.rel, id: e.dst }));
+  const upstream = edges
+    .filter((e) => e.dst === node.id)
+    .map((e) => ({ rel: e.rel, id: e.src }));
+  const downstream = edges
+    .filter((e) => e.src === node.id)
+    .map((e) => ({ rel: e.rel, id: e.dst }));
 
-  // 相对时间:阈值切档,文案与单位走 i18n.ts 解析失败(NaN)时返回空串,不显示.
   const relTime = (tsMs: number, nowMs: number): string => {
     if (!nowMs || !tsMs) return "";
     const sec = Math.max(0, (nowMs - tsMs) / 1000);
     if (sec < 60) return t("relTime.now");
-    if (sec < 3600) return t("relTime.minutes", { count: Math.floor(sec / 60) });
-    if (sec < 86400) return t("relTime.hours", { count: Math.floor(sec / 3600) });
+    if (sec < 3600)
+      return t("relTime.minutes", { count: Math.floor(sec / 60) });
+    if (sec < 86400)
+      return t("relTime.hours", { count: Math.floor(sec / 3600) });
     return t("relTime.days", { count: Math.floor(sec / 86400) });
   };
 
   return (
-    <div className={cn("relative grid grid-cols-[4.5rem_1.75rem_1fr] gap-x-2", fresh && "bg-primary/5")}>
-      {/* 时间列 */}
+    <div
+      className={cn(
+        "relative grid grid-cols-[4.5rem_1.75rem_1fr] gap-x-2",
+        fresh && "bg-primary/5",
+      )}
+    >
+      {}
       <div className="py-3 text-right text-muted-foreground text-xs tabular-nums">
         <div>{Number.isNaN(ts) ? "--:--:--" : clockFmt.format(ts)}</div>
         <div className="text-2xs opacity-70">{relTime(ts, now)}</div>
       </div>
 
-      {/* 时间轴:竖线 + 类型圆点 */}
+      {}
       <div className="relative flex justify-center">
         <span className="absolute inset-y-0 w-px bg-border" />
         <span
@@ -363,7 +430,7 @@ function BroadcastRow({
         </span>
       </div>
 
-      {/* 内容列 */}
+      {}
       <div className="min-w-0 border-b py-3 pr-1 last:border-b-0">
         <button
           type="button"
@@ -371,24 +438,35 @@ function BroadcastRow({
           className="flex w-full min-w-0 items-start gap-2 text-left"
         >
           <ChevronRightIcon
-            className={cn("mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+            className={cn(
+              "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-90",
+            )}
           />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <KindChip kind={kind} />
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{node.id}</code>
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
+                #{node.id}
+              </code>
               <NodeStateBadge node={node} />
               {node.priority > 0 && (kind === "goal" || kind === "intent") && (
-                <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">P{node.priority}</span>
+                <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
+                  P{node.priority}
+                </span>
               )}
               {fresh && (
                 <span className="rounded bg-primary px-1.5 py-0.5 font-semibold text-2xs text-primary-foreground">
                   {t("fresh")}
                 </span>
               )}
-              <span className="ml-auto shrink-0 text-muted-foreground text-xs">{node.origin || "system"}</span>
+              <span className="ml-auto shrink-0 text-muted-foreground text-xs">
+                {node.origin || "system"}
+              </span>
             </div>
-            <p className={cn("mt-1 text-sm", !open && "line-clamp-2")}>{summary || t("nodeRef", { id: node.id })}</p>
+            <p className={cn("mt-1 text-sm", !open && "line-clamp-2")}>
+              {summary || t("nodeRef", { id: node.id })}
+            </p>
           </div>
         </button>
 
@@ -398,25 +476,49 @@ function BroadcastRow({
               <span>
                 {t("node")} <code className="font-mono">#{node.id}</code>
               </span>
-              <span>{t("fieldType", { label: t(`kind.${kindKeyOf(kind)}`) })}</span>
-              <span>{t("fieldSource", { origin: node.origin || "system" })}</span>
-              <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString(getDateLocale())}</span>
+              <span>
+                {t("fieldType", { label: t(`kind.${kindKeyOf(kind)}`) })}
+              </span>
+              <span>
+                {t("fieldSource", { origin: node.origin || "system" })}
+              </span>
+              <span>
+                {Number.isNaN(ts)
+                  ? node.ts
+                  : new Date(ts).toLocaleString(getDateLocale())}
+              </span>
             </div>
             {node.state === "deleted" && node.delete_reason && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs">
-                <span className="font-medium text-destructive">{t("deleteReason")}</span>
-                <span className="ml-2 break-words text-muted-foreground">{node.delete_reason}</span>
+                <span className="font-medium text-destructive">
+                  {t("deleteReason")}
+                </span>
+                <span className="ml-2 break-words text-muted-foreground">
+                  {node.delete_reason}
+                </span>
               </div>
             )}
             <AssetList assets={assets[node.id] ?? []} />
             {(upstream.length > 0 || downstream.length > 0) && (
               <div className="flex flex-col gap-3 sm:flex-row">
-                <RelatedList title={t("upstream")} rows={upstream} refs={refs} assets={assets} />
-                <RelatedList title={t("downstream")} rows={downstream} refs={refs} assets={assets} />
+                <RelatedList
+                  title={t("upstream")}
+                  rows={upstream}
+                  refs={refs}
+                  assets={assets}
+                />
+                <RelatedList
+                  title={t("downstream")}
+                  rows={downstream}
+                  refs={refs}
+                  assets={assets}
+                />
               </div>
             )}
             <div>
-              <div className="mb-1.5 font-medium text-muted-foreground text-xs">payload</div>
+              <div className="mb-1.5 font-medium text-muted-foreground text-xs">
+                payload
+              </div>
               <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-3 font-mono text-xs">
                 {prettyPayload(node.payload, t("noPayload"))}
               </pre>
@@ -442,7 +544,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const [items, setItems] = React.useState<TaskNode[]>([]);
   const [edges, setEdges] = React.useState<Edge[]>([]);
   const [refs, setRefs] = React.useState<Record<string, TaskNode>>({});
-  const [assets, setAssets] = React.useState<Record<string, FindingAsset[]>>({});
+  const [assets, setAssets] = React.useState<Record<string, FindingAsset[]>>(
+    {},
+  );
   const [total, setTotal] = React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
   const [freshIDs, setFreshIDs] = React.useState<Set<string>>(new Set());
@@ -452,8 +556,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const seenRef = React.useRef<Set<string>>(new Set());
   const baselineRef = React.useRef<number | null>(null);
   const streamRef = React.useRef("");
-  // 只有「最新在前的第 1 页」才是真正的直播位;其余位置轮询只更新未读计数,
-  // 不动列表,免得翻页/展开时内容在脚下变.
+
   const atLive = page === 1 && order === "desc";
 
   React.useEffect(() => {
@@ -462,7 +565,6 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
     return () => clearInterval(t);
   }, []);
 
-  // 输入防抖:打字停 300ms 才真正查询,并回到第一页.
   React.useEffect(() => {
     const t = setTimeout(() => {
       setQuery(queryInput);
@@ -473,9 +575,8 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
 
   React.useEffect(() => {
     let alive = true;
-    let rendered = false; // 本次查询是否已经把内容渲染出来过
-    // 换任务/筛选/排序 = 换了一条播报流:清掉「新」标记和未读基线.翻页不算换流,
-    // 否则回到最新时就没有未读计数可算了.
+    let rendered = false;
+
     const stream = `${taskId}|${kinds.join(",")}|${query}|${order}`;
     if (streamRef.current !== stream) {
       streamRef.current = stream;
@@ -488,7 +589,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         .explorationNodes(taskId, { page, size, kinds, q: query, order })
         .then((r) => {
           if (!alive) return;
-          // 直播位每轮都刷新;其它位置只渲染第一次,之后轮询仅更新未读计数.
+
           if (atLive || !rendered) {
             rendered = true;
             setItems(r.items);
@@ -499,7 +600,13 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           setTotal(r.total);
           if (atLive) {
             const seen = seenRef.current;
-            setFreshIDs(seen.size === 0 ? new Set() : new Set(r.items.filter((n) => !seen.has(n.id)).map((n) => n.id)));
+            setFreshIDs(
+              seen.size === 0
+                ? new Set()
+                : new Set(
+                    r.items.filter((n) => !seen.has(n.id)).map((n) => n.id),
+                  ),
+            );
             seenRef.current = new Set(r.items.map((n) => n.id));
             baselineRef.current = r.total;
             setPending(0);
@@ -509,9 +616,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           }
           setLoaded(true);
         })
-        .catch(() => {
-          // 轮询是尽力而为:保留上一次成功的播报内容,下一轮自动重试.
-        });
+        .catch(() => {});
     void load();
     if (!live) {
       return () => {
@@ -526,7 +631,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   }, [taskId, page, size, kinds, query, order, live, atLive]);
 
   const toggleKind = (kind: ExploreKind) => {
-    setKinds((cur) => (cur.includes(kind) ? cur.filter((k) => k !== kind) : [...cur, kind]));
+    setKinds((cur) =>
+      cur.includes(kind) ? cur.filter((k) => k !== kind) : [...cur, kind],
+    );
     setPage(1);
   };
 
@@ -536,8 +643,6 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
     setPending(0);
   };
 
-  // 服务端的 refs 只补「不在本页的邻居」,同页节点之间的引用要靠 items 自己兜底,
-  // 否则相邻两条播报互相引用时会退化成光秃秃的「节点 #id」.
   const nodeIndex = React.useMemo(() => {
     const idx: Record<string, TaskNode> = { ...refs };
     for (const n of items) idx[n.id] = n;
@@ -548,12 +653,10 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const start = total === 0 ? 0 : (page - 1) * size + 1;
   const end = (page - 1) * size + items.length;
 
-  // 换任务或筛选后条数变少时,把越界的页码收回来.
   React.useEffect(() => {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
 
-  // 按天分组:播报流按日期断行,长任务翻页时还能认出「这是哪天的事」.
   const groups: Array<{ day: string; rows: TaskNode[] }> = [];
   for (const node of items) {
     const ts = Date.parse(node.ts);
@@ -565,7 +668,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
 
   return (
     <Card className="overflow-hidden py-0">
-      {/* 工具条 */}
+      {}
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
         <div className="relative w-full sm:w-64">
           <SearchIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -589,7 +692,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
                 aria-pressed={active}
                 className={cn(
                   "rounded-md border px-2 py-0.5 font-medium text-xs transition-colors",
-                  active ? meta.chip : "border-transparent text-muted-foreground hover:bg-accent",
+                  active
+                    ? meta.chip
+                    : "border-transparent text-muted-foreground hover:bg-accent",
                 )}
               >
                 {t(`kind.${kind}`)}
@@ -619,7 +724,11 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
               setOrder((o) => (o === "desc" ? "asc" : "desc"));
               setPage(1);
             }}
-            aria-label={order === "desc" ? t("toolbar.orderDescAria") : t("toolbar.orderAscAria")}
+            aria-label={
+              order === "desc"
+                ? t("toolbar.orderDescAria")
+                : t("toolbar.orderAscAria")
+            }
           >
             {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
             {order === "desc" ? t("toolbar.newest") : t("toolbar.oldest")}
@@ -637,7 +746,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         </div>
       </div>
 
-      {/* 离开直播位时的未读提示 */}
+      {}
       {!atLive && pending > 0 && (
         <button
           type="button"
@@ -666,7 +775,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           items.length > 0 &&
           groups.map((group) => (
             <div key={group.day}>
-              <div className="py-2 pl-[6.25rem] font-medium text-muted-foreground text-xs">{group.day}</div>
+              <div className="py-2 pl-[6.25rem] font-medium text-muted-foreground text-xs">
+                {group.day}
+              </div>
               {group.rows.map((node) => (
                 <BroadcastRow
                   key={node.id}
@@ -704,7 +815,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             </SelectGroup>
           </SelectContent>
         </Select>
-        <span className="tabular-nums">{tp("range", { from: start, to: end, total })}</span>
+        <span className="tabular-nums">
+          {tp("range", { from: start, to: end, total })}
+        </span>
         <div className="ml-auto flex items-center gap-2">
           <Button
             variant="outline"

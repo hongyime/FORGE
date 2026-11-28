@@ -2,9 +2,6 @@ import type { CompanyScopeKind, CompanyScopeRule } from "@/lib/types";
 
 export const MAX_COMPANY_SCOPE_VALUE_LENGTH = 1024;
 
-// 검증 결과는 지역화 가능한 "오류 코드"로 돌려준다. 이 모듈은 React 밖 순수 함수라
-// 직접 번역할 수 없으므로, 노출 지점(scope-text-editor 는 next-intl 의 t(), mock
-// handler 는 companyScopeErrorText())이 코드를 각 언어 문구로 바꾼다.
 export type CompanyScopeErrorCode =
   | "empty"
   | "tooLong"
@@ -26,21 +23,39 @@ export type ParsedCompanyScopeText = {
   errors: Array<{ line: number; error: CompanyScopeErrorCode }>;
 };
 
-export const COMPANY_SCOPE_KINDS = new Set<CompanyScopeKind>(["domain", "ip", "cidr", "icp", "keyword"]);
+export const COMPANY_SCOPE_KINDS = new Set<CompanyScopeKind>([
+  "domain",
+  "ip",
+  "cidr",
+  "icp",
+  "keyword",
+]);
 
 export function isCompanyScopeKind(value: unknown): value is CompanyScopeKind {
-  return typeof value === "string" && COMPANY_SCOPE_KINDS.has(value as CompanyScopeKind);
+  return (
+    typeof value === "string" &&
+    COMPANY_SCOPE_KINDS.has(value as CompanyScopeKind)
+  );
 }
 
 function isIPv4(value: string): boolean {
   const parts = value.split(".");
   return (
-    parts.length === 4 && parts.every((part) => (part === "0" || /^[1-9]\d{0,2}$/.test(part)) && Number(part) <= 255)
+    parts.length === 4 &&
+    parts.every(
+      (part) =>
+        (part === "0" || /^[1-9]\d{0,2}$/.test(part)) && Number(part) <= 255,
+    )
   );
 }
 
 function isIPv6(value: string): boolean {
-  if (!value.includes(":") || /[^0-9a-f:.]/i.test(value) || value.includes(":::")) return false;
+  if (
+    !value.includes(":") ||
+    /[^0-9a-f:.]/i.test(value) ||
+    value.includes(":::")
+  )
+    return false;
   const halves = value.split("::");
   if (halves.length > 2) return false;
   const countSegments = (half: string): number | null => {
@@ -107,7 +122,9 @@ function domainHostname(value: string): string | null {
   }
 }
 
-export function companyScopeRuleError(rule: CompanyScopeRule): CompanyScopeErrorCode | "" {
+export function companyScopeRuleError(
+  rule: CompanyScopeRule,
+): CompanyScopeErrorCode | "" {
   const value = rule.value.trim();
   if (!value) return "empty";
   if (Array.from(value).length > MAX_COMPANY_SCOPE_VALUE_LENGTH) {
@@ -123,7 +140,11 @@ export function companyScopeRuleError(rule: CompanyScopeRule): CompanyScopeError
       labels.length < 2 ||
       labels.some(
         (label) =>
-          !label || label.length > 63 || label.startsWith("-") || label.endsWith("-") || !/^[a-z0-9-]+$/i.test(label),
+          !label ||
+          label.length > 63 ||
+          label.startsWith("-") ||
+          label.endsWith("-") ||
+          !/^[a-z0-9-]+$/i.test(label),
       )
     ) {
       return "domainInvalid";
@@ -144,9 +165,9 @@ export function companyScopeRuleError(rule: CompanyScopeRule): CompanyScopeError
   return "";
 }
 
-// mock handler(React 밖) 전용: 오류 코드를 한국어 문구로 바꾼다. 실제 UI 는
-// scope-text-editor 가 next-intl 의 t("scopeEditor.error.*") 로 지역화한다.
-export function companyScopeErrorText(code: CompanyScopeErrorCode | "" | undefined): string {
+export function companyScopeErrorText(
+  code: CompanyScopeErrorCode | "" | undefined,
+): string {
   switch (code) {
     case "empty":
       return "Enter a scope value";
@@ -187,7 +208,8 @@ export function classifyCompanyScopeLine(
   const separator = value.lastIndexOf("/");
   if (
     separator > 0 &&
-    (ipVersion(value.slice(0, separator)) !== null || looksLikeIPAddress(value.slice(0, separator)))
+    (ipVersion(value.slice(0, separator)) !== null ||
+      looksLikeIPAddress(value.slice(0, separator)))
   ) {
     const rule: CompanyScopeRule = { kind: "cidr", value };
     const error = companyScopeRuleError(rule);
@@ -196,10 +218,12 @@ export function classifyCompanyScopeLine(
   if (ipVersion(value) !== null) return { line, rule: { kind: "ip", value } };
   if (looksLikeIPAddress(value)) return { line, error: "ipInvalid" };
 
-  const looksLikeDomain = value.includes("://") || (!/\s/.test(value) && value.includes("."));
+  const looksLikeDomain =
+    value.includes("://") || (!/\s/.test(value) && value.includes("."));
   if (looksLikeDomain) {
     const hostname = domainHostname(value);
-    if (hostname && ipVersion(hostname) !== null) return { line, rule: { kind: "ip", value: hostname } };
+    if (hostname && ipVersion(hostname) !== null)
+      return { line, rule: { kind: "ip", value: hostname } };
     const rule: CompanyScopeRule = { kind: "domain", value };
     const error = companyScopeRuleError(rule);
     return error ? { line, error } : { line, rule };
@@ -229,14 +253,18 @@ export function parseCompanyScopeText(
   });
   return {
     rules: issues.flatMap((item) => (item.rule ? [item.rule] : [])),
-    errors: issues.flatMap((item) => (item.error ? [{ line: item.line, error: item.error }] : [])),
+    errors: issues.flatMap((item) =>
+      item.error ? [{ line: item.line, error: item.error }] : [],
+    ),
   };
 }
 
 export function normalizeCompanyScopeValue(rule: CompanyScopeRule): string {
   const value = rule.value.trim();
-  if (rule.kind === "domain") return domainHostname(value) ?? value.toLowerCase();
+  if (rule.kind === "domain")
+    return domainHostname(value) ?? value.toLowerCase();
   if (rule.kind === "icp") return value.toLowerCase().replace(/\s/gu, "");
-  if (rule.kind === "keyword") return value.toLowerCase().split(/\s+/u).filter(Boolean).join(" ");
+  if (rule.kind === "keyword")
+    return value.toLowerCase().split(/\s+/u).filter(Boolean).join(" ");
   return value.toLowerCase();
 }

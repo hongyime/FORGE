@@ -5,7 +5,11 @@ import * as React from "react";
 import { ListTodo } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 // TodoPopover shows the latest TodoWrite state of a session (chat conversation or
@@ -22,7 +26,9 @@ export function TodoPopover({
 }) {
   const tr = useTranslations("todoPopover");
   const [open, setOpen] = React.useState(false);
-  const [todos, setTodos] = React.useState<{ content: string; status: string }[] | null>(null);
+  const [todos, setTodos] = React.useState<
+    { content: string; status: string }[] | null
+  >(null);
   const [loading, setLoading] = React.useState(false);
   const [err, setErr] = React.useState("");
 
@@ -32,7 +38,7 @@ export function TodoPopover({
     setErr("");
     try {
       const detail = await fetchDetail(seq);
-      const start = detail.indexOf("{"); // detail 可能带 "TodoWrite " 前缀
+      const start = detail.indexOf("{");
       const parsed = JSON.parse(start >= 0 ? detail.slice(start) : detail);
       setTodos(Array.isArray(parsed?.todos) ? parsed.todos : []);
     } catch {
@@ -49,7 +55,11 @@ export function TodoPopover({
   }, [open, load]);
 
   const disabled = seq == null;
-  const MARK: Record<string, string> = { pending: "[ ]", in_progress: ">", completed: "[ok]" };
+  const MARK: Record<string, string> = {
+    pending: "[ ]",
+    in_progress: ">",
+    completed: "[ok]",
+  };
   return (
     <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
       <PopoverTrigger asChild>
@@ -69,14 +79,17 @@ export function TodoPopover({
           {loading ? tr("loadingSuffix") : ""}
         </p>
         {err && <p className="px-1 text-destructive text-xs">{err}</p>}
-        {todos && todos.length === 0 && !loading && <p className="px-1 text-muted-foreground text-xs">{tr("empty")}</p>}
+        {todos && todos.length === 0 && !loading && (
+          <p className="px-1 text-muted-foreground text-xs">{tr("empty")}</p>
+        )}
         <ul className="space-y-0.5">
           {todos?.map((t) => (
             <li
               key={`${t.status}:${t.content}`}
               className={cn(
                 "flex gap-1.5 px-1 text-xs",
-                t.status === "completed" && "text-muted-foreground line-through",
+                t.status === "completed" &&
+                  "text-muted-foreground line-through",
               )}
             >
               <span className="shrink-0">{MARK[t.status] ?? "[ ]"}</span>

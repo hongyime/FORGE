@@ -1,8 +1,3 @@
-// LLM 引导向导的纯逻辑层:接入预设,表单校验,保存载荷构造.
-// 不依赖 React 与 API 客户端,便于单测;组件层(provider-guide.tsx)只做渲染与调用.
-
-/** 向导能选择的接入形态.custom = OpenAI 兼容自建端点(需填 base_url);
- *  cli-* = 本机 CLI 适配器(kind=cli,工作包 C):codex + 六种接口稳定的非交互 CLI. */
 export type GuideProvider =
   | "anthropic"
   | "openai"
@@ -17,9 +12,11 @@ export type GuideProvider =
   | "cli-copilot"
   | "cli-kiro";
 
-/** CLI 适配器清单:provider id 后缀即 cli_adapter,name 为预设配置名.
- *  与 agent/cli 的适配器注册表,schema.sql 的 CHECK 三处必须一致. */
-export const CLI_ADAPTERS: { provider: GuideProvider; adapter: string; name: string }[] = [
+export const CLI_ADAPTERS: {
+  provider: GuideProvider;
+  adapter: string;
+  name: string;
+}[] = [
   { provider: "cli-codex", adapter: "codex", name: "Codex CLI" },
   { provider: "cli-claude", adapter: "claude", name: "Claude Code" },
   { provider: "cli-gemini", adapter: "gemini", name: "Gemini CLI" },
@@ -30,7 +27,6 @@ export const CLI_ADAPTERS: { provider: GuideProvider; adapter: string; name: str
   { provider: "cli-kiro", adapter: "kiro-cli", name: "Kiro CLI" },
 ];
 
-/** CLI 适配器 id;非 CLI 形态返回 null. */
 export function cliAdapterOf(p: GuideProvider): string | null {
   return CLI_ADAPTERS.find((c) => c.provider === p)?.adapter ?? null;
 }
@@ -39,9 +35,9 @@ export function isCliProvider(p: GuideProvider): boolean {
   return cliAdapterOf(p) !== null;
 }
 
-/** 各接入形态对应的 profile format.custom 固定走 openai(Chat Completions);
- * CLI 档案发空串:运行时语义由 kind 决定,format 仅满足 DB CHECK(服务端归一). */
-export function resolveFormat(p: GuideProvider): "anthropic" | "openai" | "openai-responses" | "" {
+export function resolveFormat(
+  p: GuideProvider,
+): "anthropic" | "openai" | "openai-responses" | "" {
   if (isCliProvider(p)) return "";
   switch (p) {
     case "openai-responses":
@@ -53,7 +49,6 @@ export function resolveFormat(p: GuideProvider): "anthropic" | "openai" | "opena
   }
 }
 
-/** 预设接入形态的默认配置名;custom 必须自己起名(返回空). */
 export function defaultGuideName(p: GuideProvider): string {
   const cli = CLI_ADAPTERS.find((c) => c.provider === p);
   if (cli) return cli.name;
@@ -69,20 +64,18 @@ export function defaultGuideName(p: GuideProvider): string {
   }
 }
 
-/** 引导表单形态(组件层把受控状态收敛后传入). */
 export interface GuideForm {
   provider: GuideProvider;
   name: string;
   apiKey: string;
-  baseUrl: string; // 仅 provider==="custom" 有意义
+  baseUrl: string;
   proxy: string;
   model: string;
 }
 
-/** 校验错误码(与 i18n key 后缀一致);null = 可以继续. */
-export type GuideFormError = "nameRequired" | "modelRequired" | "baseUrlRequired";
+export type GuideFormError =
+  "nameRequired" | "modelRequired" | "baseUrlRequired";
 
-/** 校验顺序固定:model -> baseUrl(仅 custom)-> name. */
 export function validateForm(f: GuideForm): GuideFormError | null {
   if (!f.model.trim()) return "modelRequired";
   if (f.provider === "custom" && !f.baseUrl.trim()) return "baseUrlRequired";
@@ -90,19 +83,12 @@ export function validateForm(f: GuideForm): GuideFormError | null {
   return null;
 }
 
-/** 全零重试覆盖 = 跟随全局策略;(与 ProfileSheet 的 ZERO_OVERRIDE 同义,此处内联避免组件间耦合). */
 const ZERO_RETRY = {
   connect: { attempts: 0, interval_ms: 0 },
   empty: { attempts: 0, interval_ms: 0 },
   stream: { attempts: 0, interval_ms: 0 },
 };
 
-/**
- * 构造 POST /llm/profiles 的载荷.向导只产出「最小可用」配置:
- *   streaming=true(与 ProfileSheet 的默认一致),思考参数为空(不发送),
- *   限速/优先级/输出上限为 0(跟服务端默认),重试全零(跟随全局策略).
- * 其余高级项(限速,思考开关,session 头等)引导用户改用系统页的完整编辑表单.
- */
 export function buildGuidePayload(f: GuideForm) {
   const adapter = cliAdapterOf(f.provider);
   if (adapter) {
@@ -110,9 +96,9 @@ export function buildGuidePayload(f: GuideForm) {
       name: (f.name.trim() || defaultGuideName(f.provider)).trim(),
       format: "",
       model: f.model.trim(),
-      base_url: "", // CLI 档案(设计 section 2.1):服务端校验 base_url/api_key 必须为空
+      base_url: "",
       proxy: "",
-      api_key: "", // 凭证留在本机 CLI 账户(审计 section 9),FORGE 存储内绝不落 key
+      api_key: "",
       kind: "cli",
       cli_adapter: adapter,
       rate_per_second: 0,

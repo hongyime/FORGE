@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { diffKeys, extractMessageKeys, flattenKeys, isInSync } from "./i18n-keys";
+import {
+  diffKeys,
+  extractMessageKeys,
+  flattenKeys,
+  isInSync,
+} from "./i18n-keys";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,10 +19,13 @@ describe("i18n key guard", () => {
         [
           'function A() { const t = useTranslations("ns.a"); return t("x"); }',
           'function B() { const t = useTranslations("ns.b"); return t("y"); }',
-          'export const raw = "仪表盘";',
+          'export const raw = "\\u4eea\\u8868\\u76d8";',
         ].join("\n"),
       );
-      fs.writeFileSync(path.join(dir, "han.tsx"), "export const raw = <span>仪表盘</span>;");
+      fs.writeFileSync(
+        path.join(dir, "han.tsx"),
+        "export const raw = <span>\\u4eea\\u8868\\u76d8</span>;",
+      );
 
       const { keys } = extractMessageKeys(dir);
       expect([...keys].sort()).toEqual(["ns.a.x", "ns.b.y"]);
@@ -36,6 +44,8 @@ describe("i18n key guard", () => {
   });
 
   it("flattens nested trees and keeps array and primitive leaves", () => {
-    expect(flattenKeys({ a: { b: "x" }, c: ["y"] })).toEqual(new Set(["a.b", "c"]));
+    expect(flattenKeys({ a: { b: "x" }, c: ["y"] })).toEqual(
+      new Set(["a.b", "c"]),
+    );
   });
 });

@@ -2,7 +2,15 @@
 
 import * as React from "react";
 
-import { EyeIcon, GitCompareIcon, PencilIcon, RotateCcwIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  EyeIcon,
+  GitCompareIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  SaveIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -20,12 +28,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { getDateLocale } from "@/i18n/datetime";
 import { useAgentLabels } from "@/lib/agent-i18n";
 import { api } from "@/lib/api";
@@ -42,14 +60,19 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// Traffic tools are host tools gated by the global 流量捕获 switch: bindable, but
 // only usable when capture is on. Keep this list in sync with traffic.SeedToolMetas.
 const TRAFFIC_TOOL_KEYS = new Set(["traffic_search", "traffic_get"]);
 
 // AgentEditor is the tabbed editor for one agent, used inside the agents-page
-// drawer (and reused full-page for deep links). Tabs: 配置与提示词 / MCP / Skill /
+
 // Tools. Config + prompt save as before; visibility + tool bindings toggle live.
-export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?: () => void }) {
+export function AgentEditor({
+  agentKey,
+  onSaved,
+}: {
+  agentKey: string;
+  onSaved?: () => void;
+}) {
   const tr = useTranslations("agentEditor");
   const agentLabels = useAgentLabels();
   const [detail, setDetail] = React.useState<AgentDetail | null>(null);
@@ -68,16 +91,18 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [preview, setPreview] = React.useState("");
   const [maxTurns, setMaxTurns] = React.useState("0");
   const [runSecs, setRunSecs] = React.useState("600");
-  // "" = 跟随(未绑定);否则为 profile id 字符串
+
   const [llmProfileId, setLlmProfileId] = React.useState("");
-  const [llmProfiles, setLlmProfiles] = React.useState<NonNullable<AgentDetail["llm_profiles"]>>([]);
+  const [llmProfiles, setLlmProfiles] = React.useState<
+    NonNullable<AgentDetail["llm_profiles"]>
+  >([]);
   const [webSearch, setWebSearch] = React.useState(false);
   const [interactiveShell, setInteractiveShell] = React.useState(false);
   const [wrapup, setWrapup] = React.useState("");
   const [wrapupDefault, setWrapupDefault] = React.useState("");
   const [wrapupTurns, setWrapupTurns] = React.useState("0");
   const [wrapupTurnsDefault, setWrapupTurnsDefault] = React.useState(5);
-  // 任务级超时收尾词(仅 worker/planner)
+
   const [ttSupported, setTtSupported] = React.useState(false);
   const [ttWrapup, setTtWrapup] = React.useState("");
   const [ttWrapupDefault, setTtWrapupDefault] = React.useState("");
@@ -89,29 +114,21 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     api
       .mcpServers()
       .then(setMcp)
-      .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
-      });
+      .catch(() => {});
     api
       .skills()
       .then(setSkills)
-      .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
-      });
+      .catch(() => {});
     api
       .tools()
       .then(setTools)
-      .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
-      });
+      .catch(() => {});
     api
       .settings()
       .then(setSettings)
-      .catch(() => {
-        /* 조회 실패는 무시하고 기본 상태를 유지한다 */
-      });
+      .catch(() => {});
   }, []);
-  // global gates: traffic tools need 流量捕获, web search needs the master switch.
+
   const captureOn = !!settings?.traffic_capture;
   const webSearchGlobalOn = !!settings?.web_search_enabled;
 
@@ -127,7 +144,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         setSkillVisible(d.visibility?.skill ?? []);
         setMaxTurns(String(d.agent?.max_turns ?? 0));
         setRunSecs(String(d.agent?.run_seconds ?? 600));
-        setLlmProfileId(d.agent?.llm_profile_id != null ? String(d.agent.llm_profile_id) : "");
+        setLlmProfileId(
+          d.agent?.llm_profile_id != null ? String(d.agent.llm_profile_id) : "",
+        );
         setLlmProfiles(d.llm_profiles ?? []);
         setWebSearch(!!d.agent?.web_search);
         setInteractiveShell(!!d.agent?.interactive_shell);
@@ -151,7 +170,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   async function doPreview() {
     try {
       const r = await api.previewAgentPrompt(agentKey, prompt);
-      setPreview(r.error ? tr("preview.renderError", { error: r.error }) : r.rendered);
+      setPreview(
+        r.error ? tr("preview.renderError", { error: r.error }) : r.rendered,
+      );
     } catch (e) {
       setPreview(tr("preview.failed", { error: (e as Error).message }));
     }
@@ -179,7 +200,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     try {
       const turns = Math.max(0, Math.floor(Number(wrapupTurns) || 0));
       await api.saveAgentWrapup(agentKey, wrapup, turns);
-      toast.success(wrapup.trim() || turns > 0 ? tr("toast.wrapupSaved") : tr("toast.wrapupCleared"));
+      toast.success(
+        wrapup.trim() || turns > 0
+          ? tr("toast.wrapupSaved")
+          : tr("toast.wrapupCleared"),
+      );
       reload();
     } catch (e) {
       toast.error(tr("toast.saveFailed", { error: (e as Error).message }));
@@ -215,7 +240,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   }
   async function saveConfig() {
     try {
-      // 只提交本 agent 实际展示的字段,避免把未显示项(如 goals 的 max_turns)覆盖成默认.
       const patch: Parameters<typeof api.saveAgentConfig>[1] = {
         llm_profile_id: llmProfileId === "" ? null : Number(llmProfileId),
       };
@@ -234,7 +258,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   }
   // applyVis optimistically updates, persists, and toasts success/failure. On
   // failure it reverts to the prior selection so the UI never lies about state.
-  async function applyVis(nextMcp: number[], nextSkill: string[], okMsg: string) {
+  async function applyVis(
+    nextMcp: number[],
+    nextSkill: string[],
+    okMsg: string,
+  ) {
     const prevMcp = mcpVisible;
     const prevSkill = skillVisible;
     setMcpVisible(nextMcp);
@@ -268,9 +296,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   }
   async function toggleTool(t: Tool) {
     const on = t.agents.includes(agentKey);
-    const nextAgents = on ? t.agents.filter((k) => k !== agentKey) : [...t.agents, agentKey];
+    const nextAgents = on
+      ? t.agents.filter((k) => k !== agentKey)
+      : [...t.agents, agentKey];
     // optimistic update
-    setTools((ts) => ts.map((x) => (x.key === t.key ? { ...x, agents: nextAgents } : x)));
+    setTools((ts) =>
+      ts.map((x) => (x.key === t.key ? { ...x, agents: nextAgents } : x)),
+    );
     try {
       await api.saveTool(t.key, {
         description: t.description,
@@ -278,22 +310,28 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         agents: nextAgents,
         enabled: t.enabled,
       });
-      toast.success(on ? tr("toast.toolUnbound", { key: t.key }) : tr("toast.toolBound", { key: t.key }));
-      onSaved?.(); // refresh the list so the card's 工具 count stays in sync
+      toast.success(
+        on
+          ? tr("toast.toolUnbound", { key: t.key })
+          : tr("toast.toolBound", { key: t.key }),
+      );
+      onSaved?.();
     } catch (e) {
       toast.error(tr("toast.toolBindFailed", { error: (e as Error).message }));
       reload();
       api
         .tools()
         .then(setTools)
-        .catch(() => {
-          /* 재조회 실패는 무시한다 */
-        });
+        .catch(() => {});
     }
   }
 
   if (loaded && !detail) {
-    return <div className="p-6 text-center text-muted-foreground text-sm">{tr("notFound", { key: agentKey })}</div>;
+    return (
+      <div className="p-6 text-center text-muted-foreground text-sm">
+        {tr("notFound", { key: agentKey })}
+      </div>
+    );
   }
   // config is meaningless for the conversational main agent and the fixed-budget
   // goals decomposer; every other agent (workers, custom assistants) honors it.
@@ -301,9 +339,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   // web search applies to every conversational/executing agent except the one-shot
   // goals decomposer; it's gated by the global master switch.
   const showWebSearch = agentKey !== "goals";
-  // interactive shell (持久 PTY 会话工具族) 同样对除 goals 外的 agent 开放;无全局门控.
+
   const showInteractiveShell = agentKey !== "goals";
-  // 每个 agent(含 goals/mainagent)都跑在某个 LLM 上,故「默认模型」绑定对所有 agent 开放.
+
   // triggers (P3) only attach to custom agents.
   const isCustom = !!detail && !detail.agent?.builtin;
 
@@ -315,11 +353,16 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         <TabsTrigger value="mcp">MCP</TabsTrigger>
         <TabsTrigger value="skill">Skill</TabsTrigger>
         <TabsTrigger value="tools">Tools</TabsTrigger>
-        {isCustom && <TabsTrigger value="triggers">{tr("tab.triggers")}</TabsTrigger>}
+        {isCustom && (
+          <TabsTrigger value="triggers">{tr("tab.triggers")}</TabsTrigger>
+        )}
       </TabsList>
 
-      {/* 配置 + 提示词 */}
-      <TabsContent value="prompt" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {}
+      <TabsContent
+        value="prompt"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
         <div className="grid gap-4">
           <div className="grid gap-3 rounded-md border p-3">
             <div className="grid gap-1.5">
@@ -329,21 +372,28 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               <div className="flex flex-wrap items-center gap-3">
                 <Select
                   value={llmProfileId || "__follow__"}
-                  onValueChange={(v) => setLlmProfileId(v === "__follow__" ? "" : v)}
+                  onValueChange={(v) =>
+                    setLlmProfileId(v === "__follow__" ? "" : v)
+                  }
                 >
                   <SelectTrigger id="llm-profile" className="h-8 w-72">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__follow__">{tr("llm.follow")}</SelectItem>
+                    <SelectItem value="__follow__">
+                      {tr("llm.follow")}
+                    </SelectItem>
                     {llmProfiles.map((p) => (
                       <SelectItem key={p.id} value={String(p.id)}>
-                        {p.name}({p.model}){p.is_default ? tr("llm.defaultSuffix") : ""}
+                        {p.name}({p.model})
+                        {p.is_default ? tr("llm.defaultSuffix") : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <span className="max-w-md text-muted-foreground text-xs">{tr("llm.hint")}</span>
+                <span className="max-w-md text-muted-foreground text-xs">
+                  {tr("llm.hint")}
+                </span>
               </div>
             </div>
             <div className="flex flex-wrap items-end gap-3">
@@ -394,26 +444,36 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     {tr("webSearch.label")}
                   </Label>
                   <span className="text-muted-foreground text-xs">
-                    {webSearchGlobalOn ? tr("webSearch.onHint") : tr("webSearch.offHint")}
+                    {webSearchGlobalOn
+                      ? tr("webSearch.onHint")
+                      : tr("webSearch.offHint")}
                   </span>
                 </div>
               </div>
             )}
             {showInteractiveShell && (
               <div className="flex items-center gap-3 border-t pt-3">
-                <Switch id="interactive-shell" checked={interactiveShell} onCheckedChange={setInteractiveShell} />
+                <Switch
+                  id="interactive-shell"
+                  checked={interactiveShell}
+                  onCheckedChange={setInteractiveShell}
+                />
                 <div className="grid gap-0.5">
                   <Label htmlFor="interactive-shell" className="text-sm">
                     {tr("shell.label")}
                   </Label>
-                  <span className="text-muted-foreground text-xs">{tr("shell.hint")}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {tr("shell.hint")}
+                  </span>
                 </div>
               </div>
             )}
           </div>
 
           <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">{tr("prompt.varsLabel")}</Label>
+            <Label className="text-muted-foreground text-xs">
+              {tr("prompt.varsLabel")}
+            </Label>
             <div className="flex flex-wrap gap-2">
               {variables.map((v) => (
                 <Tooltip key={v.name}>
@@ -431,13 +491,24 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   </TooltipTrigger>
                   <TooltipContent className="max-w-xs">
                     <p className="font-medium">
-                      {agentLabels.varLabel(agentKey, !!detail?.agent?.builtin, v.name, v.description)}
+                      {agentLabels.varLabel(
+                        agentKey,
+                        !!detail?.agent?.builtin,
+                        v.name,
+                        v.description,
+                      )}
                     </p>
-                    <p className="mt-1 text-muted-foreground">{tr("prompt.example", { example: v.example })}</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {tr("prompt.example", { example: v.example })}
+                    </p>
                   </TooltipContent>
                 </Tooltip>
               ))}
-              {variables.length === 0 && <span className="text-muted-foreground text-xs">{tr("prompt.noVars")}</span>}
+              {variables.length === 0 && (
+                <span className="text-muted-foreground text-xs">
+                  {tr("prompt.noVars")}
+                </span>
+              )}
             </div>
           </div>
 
@@ -460,7 +531,8 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 <DialogHeader>
                   <DialogTitle>{tr("preview.title")}</DialogTitle>
                   <DialogDescription>
-                    {tr("preview.descPrefix")} {`{{.Var}}`} {tr("preview.descSuffix")}
+                    {tr("preview.descPrefix")} {`{{.Var}}`}{" "}
+                    {tr("preview.descSuffix")}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-3">
@@ -478,7 +550,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
 
           <Separator />
           <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">{tr("version.historyLabel")}</Label>
+            <Label className="text-muted-foreground text-xs">
+              {tr("version.historyLabel")}
+            </Label>
             <ul className="grid gap-1">
               {versions.map((ver, i) => (
                 <li
@@ -491,7 +565,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                       {tr("version.current")}
                     </Badge>
                   )}
-                  <span className="flex-1 truncate text-muted-foreground">{ver.note}</span>
+                  <span className="flex-1 truncate text-muted-foreground">
+                    {ver.note}
+                  </span>
                   {ver.ts && (
                     <span className="shrink-0 text-muted-foreground/60 tabular-nums">
                       {new Date(ver.ts).toLocaleDateString(getDateLocale(), {
@@ -502,21 +578,35 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                       })}
                     </span>
                   )}
-                  <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setViewVer(ver)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-6 shrink-0"
+                    onClick={() => setViewVer(ver)}
+                  >
                     <EyeIcon className="size-3" />
                   </Button>
                   {i > 0 && versions[0] && (
-                    <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setDiffVer(ver)}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-6 shrink-0"
+                      onClick={() => setDiffVer(ver)}
+                    >
                       <GitCompareIcon className="size-3" />
                     </Button>
                   )}
                 </li>
               ))}
-              {versions.length === 0 && <li className="text-muted-foreground text-xs">{tr("version.none")}</li>}
+              {versions.length === 0 && (
+                <li className="text-muted-foreground text-xs">
+                  {tr("version.none")}
+                </li>
+              )}
             </ul>
           </div>
 
-          {/* 查看版本 dialog */}
+          {}
           <Dialog
             open={!!viewVer}
             onOpenChange={(o) => {
@@ -528,7 +618,10 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 <DialogTitle>
                   v{viewVer?.version}
                   {viewVer?.version === versions[0]?.version && (
-                    <Badge variant="secondary" className="ml-2 px-1.5 py-0 align-middle">
+                    <Badge
+                      variant="secondary"
+                      className="ml-2 px-1.5 py-0 align-middle"
+                    >
                       {tr("version.current")}
                     </Badge>
                   )}
@@ -557,7 +650,8 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                       }
                     }}
                   >
-                    <GitCompareIcon className="mr-1 size-3.5" /> {tr("version.compareCurrent")}
+                    <GitCompareIcon className="mr-1 size-3.5" />{" "}
+                    {tr("version.compareCurrent")}
                   </Button>
                 )}
                 <Button
@@ -566,7 +660,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     if (viewVer) {
                       setPrompt(viewVer.template_text);
                       setViewVer(null);
-                      toast.success(tr("toast.loadedToEditor", { version: viewVer.version }));
+                      toast.success(
+                        tr("toast.loadedToEditor", {
+                          version: viewVer.version,
+                        }),
+                      );
                     }
                   }}
                 >
@@ -576,7 +674,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             </DialogContent>
           </Dialog>
 
-          {/* 版本对比 dialog */}
+          {}
           <Dialog
             open={!!diffVer}
             onOpenChange={(o) => {
@@ -586,7 +684,10 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
                 <DialogTitle>
-                  {tr("diff.title", { from: diffVer?.version ?? "", to: versions[0]?.version ?? "" })}
+                  {tr("diff.title", {
+                    from: diffVer?.version ?? "",
+                    to: versions[0]?.version ?? "",
+                  })}
                 </DialogTitle>
                 <DialogDescription>
                   <span className="inline-flex items-center gap-3 text-xs">
@@ -599,14 +700,20 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   </span>
                 </DialogDescription>
               </DialogHeader>
-              <DiffView oldText={diffVer?.template_text ?? ""} newText={versions[0]?.template_text ?? ""} />
+              <DiffView
+                oldText={diffVer?.template_text ?? ""}
+                newText={versions[0]?.template_text ?? ""}
+              />
             </DialogContent>
           </Dialog>
         </div>
       </TabsContent>
 
-      {/* 收尾提示词 */}
-      <TabsContent value="wrapup" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {}
+      <TabsContent
+        value="wrapup"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
         <div className="grid gap-3">
           <p className="text-muted-foreground text-xs leading-relaxed">
             {tr.rich("wrapup.desc", { b: (c) => <b>{c}</b> })}
@@ -655,7 +762,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             <>
               <Separator />
               <div className="grid gap-1.5">
-                <Label className="text-muted-foreground text-xs">{tr("wrapup.defaultLabel")}</Label>
+                <Label className="text-muted-foreground text-xs">
+                  {tr("wrapup.defaultLabel")}
+                </Label>
                 <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/30 p-2 text-muted-foreground text-xs">
                   {wrapupDefault}
                 </pre>
@@ -705,13 +814,19 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 <Button size="sm" onClick={saveTaskTimeoutWrapup}>
                   {tr("wrapup.save")}
                 </Button>
-                <Button size="sm" variant="outline" onClick={resetTaskTimeoutWrapup}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={resetTaskTimeoutWrapup}
+                >
                   {tr("wrapup.resetDefault")}
                 </Button>
               </div>
               {ttWrapupDefault && (
                 <div className="grid gap-1.5">
-                  <Label className="text-muted-foreground text-xs">{tr("wrapup.defaultLabel")}</Label>
+                  <Label className="text-muted-foreground text-xs">
+                    {tr("wrapup.defaultLabel")}
+                  </Label>
                   <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/30 p-2 text-muted-foreground text-xs">
                     {ttWrapupDefault}
                   </pre>
@@ -722,47 +837,85 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         </div>
       </TabsContent>
 
-      {/* MCP 可见性 */}
-      <TabsContent value="mcp" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {}
+      <TabsContent
+        value="mcp"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
         <p className="mb-3 text-muted-foreground text-xs">{tr("mcp.desc")}</p>
         <div className="grid gap-2">
           {mcp.map((m) => (
-            <label key={m.id} className="flex items-center gap-2 rounded-md border p-2 text-sm">
-              <Checkbox checked={mcpVisible.includes(m.id)} onCheckedChange={() => toggleMcp(m.id)} />
+            <label
+              key={m.id}
+              className="flex items-center gap-2 rounded-md border p-2 text-sm"
+            >
+              <Checkbox
+                checked={mcpVisible.includes(m.id)}
+                onCheckedChange={() => toggleMcp(m.id)}
+              />
               {m.name}
-              <span className="ml-auto text-muted-foreground text-xs">{m.transport}</span>
+              <span className="ml-auto text-muted-foreground text-xs">
+                {m.transport}
+              </span>
             </label>
           ))}
-          {mcp.length === 0 && <span className="text-muted-foreground text-xs">{tr("mcp.none")}</span>}
+          {mcp.length === 0 && (
+            <span className="text-muted-foreground text-xs">
+              {tr("mcp.none")}
+            </span>
+          )}
         </div>
       </TabsContent>
 
-      {/* Skill 可见性 */}
-      <TabsContent value="skill" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {}
+      <TabsContent
+        value="skill"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
         <p className="mb-3 text-muted-foreground text-xs">{tr("skill.desc")}</p>
         <div className="grid gap-2">
           {skills.map((s) => (
-            <label key={s.name} className="flex items-center gap-2 rounded-md border p-2 text-sm">
-              <Checkbox checked={skillVisible.includes(s.name)} onCheckedChange={() => toggleSkill(s.name)} />
+            <label
+              key={s.name}
+              className="flex items-center gap-2 rounded-md border p-2 text-sm"
+            >
+              <Checkbox
+                checked={skillVisible.includes(s.name)}
+                onCheckedChange={() => toggleSkill(s.name)}
+              />
               <span className="font-mono text-xs">{s.name}</span>
-              {s.description && <span className="ml-auto truncate text-muted-foreground text-xs">{s.description}</span>}
+              {s.description && (
+                <span className="ml-auto truncate text-muted-foreground text-xs">
+                  {s.description}
+                </span>
+              )}
             </label>
           ))}
-          {skills.length === 0 && <span className="text-muted-foreground text-xs">{tr("skill.none")}</span>}
+          {skills.length === 0 && (
+            <span className="text-muted-foreground text-xs">
+              {tr("skill.none")}
+            </span>
+          )}
         </div>
       </TabsContent>
 
-      {/* Tools 绑定 */}
-      <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {}
+      <TabsContent
+        value="tools"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+      >
         <p className="mb-3 text-muted-foreground text-xs">{tr("tools.desc")}</p>
         <div className="grid gap-2">
           {tools.map((t) => {
             const isTraffic = TRAFFIC_TOOL_KEYS.has(t.key);
-            const gated = isTraffic && !captureOn; // traffic tools need 流量捕获 on
+            const gated = isTraffic && !captureOn;
             return (
               <label
                 key={t.key}
-                className={cn("flex items-center gap-2 rounded-md border p-2 text-sm", gated && "opacity-60")}
+                className={cn(
+                  "flex items-center gap-2 rounded-md border p-2 text-sm",
+                  gated && "opacity-60",
+                )}
               >
                 <Checkbox
                   checked={t.agents.includes(agentKey)}
@@ -776,12 +929,17 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   </Badge>
                 )}
                 {!t.enabled && (
-                  <Badge variant="outline" className="px-1 py-0 text-2xs text-destructive">
+                  <Badge
+                    variant="outline"
+                    className="px-1 py-0 text-2xs text-destructive"
+                  >
                     {tr("tools.disabledBadge")}
                   </Badge>
                 )}
                 {gated ? (
-                  <span className="ml-auto text-muted-foreground text-xs">{tr("tools.needCapture")}</span>
+                  <span className="ml-auto text-muted-foreground text-xs">
+                    {tr("tools.needCapture")}
+                  </span>
                 ) : (
                   t.description && (
                     <span className="ml-auto line-clamp-1 max-w-[55%] text-muted-foreground text-xs">
@@ -792,13 +950,20 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               </label>
             );
           })}
-          {tools.length === 0 && <span className="text-muted-foreground text-xs">{tr("tools.none")}</span>}
+          {tools.length === 0 && (
+            <span className="text-muted-foreground text-xs">
+              {tr("tools.none")}
+            </span>
+          )}
         </div>
       </TabsContent>
 
-      {/* 触发(P3, 仅自定义 agent) */}
+      {}
       {isCustom && (
-        <TabsContent value="triggers" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <TabsContent
+          value="triggers"
+          className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+        >
           <AgentTriggersTab agentKey={agentKey} agent={detail?.agent} />
         </TabsContent>
       )}
@@ -815,10 +980,15 @@ function computeDiff(oldText: string, newText: string): DiffLine[] {
   const b = newText.split("\n");
   const m = a.length;
   const n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    new Array(n + 1).fill(0),
+  );
   for (let i = 1; i <= m; i++)
     for (let j = 1; j <= n; j++)
-      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      dp[i][j] =
+        a[i - 1] === b[j - 1]
+          ? dp[i - 1][j - 1] + 1
+          : Math.max(dp[i - 1][j], dp[i][j - 1]);
   const result: DiffLine[] = [];
   let i = m;
   let j = n;
@@ -845,7 +1015,10 @@ function diffPrefix(type: string): string {
 }
 
 function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
-  const lines = React.useMemo(() => computeDiff(oldText, newText), [oldText, newText]);
+  const lines = React.useMemo(
+    () => computeDiff(oldText, newText),
+    [oldText, newText],
+  );
   return (
     <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-2 font-mono text-xs leading-5">
       {lines.map((l, idx) => (
@@ -855,11 +1028,14 @@ function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
           className={cn(
             "whitespace-pre-wrap px-1",
             l.type === "del" && "bg-red-500/15 text-red-700 dark:text-red-400",
-            l.type === "add" && "bg-green-500/15 text-green-700 dark:text-green-400",
+            l.type === "add" &&
+              "bg-green-500/15 text-green-700 dark:text-green-400",
             l.type === "same" && "text-muted-foreground",
           )}
         >
-          <span className="mr-1 select-none opacity-50">{diffPrefix(l.type)}</span>
+          <span className="mr-1 select-none opacity-50">
+            {diffPrefix(l.type)}
+          </span>
           {l.text}
         </div>
       ))}
@@ -868,27 +1044,43 @@ function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
 }
 
 // AgentTriggersTab manages a custom agent's P3 triggers: list + add + delete.
-// Each trigger fires (定时/发现finding/目标达成/任务超时/工具调用,可多选) -> a new conversation runs
+
 // in parallel with the base user message + auto context appended by the backend.
-function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent }) {
+function AgentTriggersTab({
+  agentKey,
+  agent,
+}: {
+  agentKey: string;
+  agent?: Agent;
+}) {
   const tr = useTranslations("agentEditor");
   const [triggers, setTriggers] = React.useState<AgentTrigger[]>([]);
   const [tools, setTools] = React.useState<Tool[]>([]);
-  // 触发后处理策略(每 agent);初值来自 agent detail,改动即保存.
-  const [runMode, setRunMode] = React.useState<"serial" | "parallel">(agent?.trigger_run_mode ?? "serial");
-  const [mergeMode, setMergeMode] = React.useState<"by_task" | "all" | "none">(agent?.trigger_merge_mode ?? "all");
+
+  const [runMode, setRunMode] = React.useState<"serial" | "parallel">(
+    agent?.trigger_run_mode ?? "serial",
+  );
+  const [mergeMode, setMergeMode] = React.useState<"by_task" | "all" | "none">(
+    agent?.trigger_merge_mode ?? "all",
+  );
   function policyText(): string {
     if (runMode === "parallel") return tr("triggers.policyParallel");
     if (mergeMode === "by_task") return tr("triggers.policyByTask");
     if (mergeMode === "all") return tr("triggers.policyAll");
     return tr("triggers.policyNone");
   }
-  const [maxParallel, setMaxParallel] = React.useState(String(agent?.trigger_max_parallel ?? 5));
+  const [maxParallel, setMaxParallel] = React.useState(
+    String(agent?.trigger_max_parallel ?? 5),
+  );
   React.useEffect(() => {
     setRunMode(agent?.trigger_run_mode ?? "serial");
     setMergeMode(agent?.trigger_merge_mode ?? "all");
     setMaxParallel(String(agent?.trigger_max_parallel ?? 5));
-  }, [agent?.trigger_run_mode, agent?.trigger_merge_mode, agent?.trigger_max_parallel]);
+  }, [
+    agent?.trigger_run_mode,
+    agent?.trigger_merge_mode,
+    agent?.trigger_max_parallel,
+  ]);
 
   async function saveBehavior(patch: {
     trigger_run_mode?: "serial" | "parallel";
@@ -898,7 +1090,9 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     try {
       await api.saveAgentConfig(agentKey, patch);
     } catch (e) {
-      toast.error(tr("triggers.savePolicyFailed", { error: (e as Error).message }));
+      toast.error(
+        tr("triggers.savePolicyFailed", { error: (e as Error).message }),
+      );
     }
   }
   const [onInterval, setOnInterval] = React.useState(false);
@@ -916,7 +1110,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
   const [taskCreateMsg, setTaskCreateMsg] = React.useState("");
   const [toolNames, setToolNames] = React.useState<string[]>([]);
   const [saving, setSaving] = React.useState(false);
-  // null = 新增模式;非 null = 正在编辑该 id 的触发器.
+
   const [editingId, setEditingId] = React.useState<number | null>(null);
 
   const reload = React.useCallback(() => {
@@ -936,10 +1130,11 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
   }, []);
 
   function toggleTool(key: string) {
-    setToolNames((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+    setToolNames((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
   }
 
-  // resetForm 清空表单并回到「新增」模式.
   function resetForm() {
     setEditingId(null);
     setOnInterval(false);
@@ -958,7 +1153,6 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     setToolNames([]);
   }
 
-  // startEdit 把某条已有触发器灌进表单,进入「编辑」模式.
   function startEdit(t: AgentTrigger) {
     setEditingId(t.id);
     setOnInterval(t.interval_sec > 0);
@@ -977,10 +1171,18 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     setToolNames(t.tool_names);
   }
 
-  // submit 依 editingId 走「新增」或「保存修改」;编辑时保留该触发器的启用状态.
   async function submit() {
-    const n = onInterval ? Math.max(1, Math.floor(Number(intervalSec) || 0)) : 0;
-    if (n === 0 && !onFinding && !onGoalMet && !onTaskTimeout && !onToolCall && !onTaskCreate) {
+    const n = onInterval
+      ? Math.max(1, Math.floor(Number(intervalSec) || 0))
+      : 0;
+    if (
+      n === 0 &&
+      !onFinding &&
+      !onGoalMet &&
+      !onTaskTimeout &&
+      !onToolCall &&
+      !onTaskCreate
+    ) {
       toast.error(tr("triggers.errNoCondition"));
       return;
     }
@@ -1007,7 +1209,10 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     try {
       if (editingId != null) {
         const cur = triggers.find((x) => x.id === editingId);
-        await api.updateTrigger(editingId, { ...body, enabled: cur?.enabled ?? true });
+        await api.updateTrigger(editingId, {
+          ...body,
+          enabled: cur?.enabled ?? true,
+        });
         toast.success(tr("triggers.savedEdit"));
       } else {
         await api.createTrigger(agentKey, { ...body, enabled: true });
@@ -1018,7 +1223,9 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     } catch (e) {
       const msg = (e as Error).message;
       toast.error(
-        editingId != null ? tr("triggers.saveEditFailed", { error: msg }) : tr("triggers.addFailed", { error: msg }),
+        editingId != null
+          ? tr("triggers.saveEditFailed", { error: msg })
+          : tr("triggers.addFailed", { error: msg }),
       );
     } finally {
       setSaving(false);
@@ -1059,22 +1266,28 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
   function condLabel(t: AgentTrigger): string {
     const parts: string[] = [];
-    if (t.interval_sec > 0) parts.push(tr("triggers.cond.everyN", { sec: t.interval_sec }));
+    if (t.interval_sec > 0)
+      parts.push(tr("triggers.cond.everyN", { sec: t.interval_sec }));
     if (t.on_finding) parts.push(tr("triggers.cond.finding"));
     if (t.on_goal_met) parts.push(tr("triggers.cond.goalMet"));
     if (t.on_task_timeout) parts.push(tr("triggers.cond.taskTimeout"));
-    if (t.on_tool_call) parts.push(tr("triggers.cond.toolCall", { count: t.tool_names.length }));
+    if (t.on_tool_call)
+      parts.push(tr("triggers.cond.toolCall", { count: t.tool_names.length }));
     if (t.on_task_create) parts.push(tr("triggers.cond.taskCreate"));
     return parts.join(" . ") || tr("triggers.cond.none");
   }
 
   return (
     <div className="grid gap-4">
-      <p className="text-muted-foreground text-xs">{tr.rich("triggers.desc", { b: (c) => <b>{c}</b> })}</p>
+      <p className="text-muted-foreground text-xs">
+        {tr.rich("triggers.desc", { b: (c) => <b>{c}</b> })}
+      </p>
 
-      {/* 触发后处理策略 */}
+      {}
       <div className="grid gap-3 rounded-md border p-3">
-        <Label className="text-muted-foreground text-xs">{tr("triggers.policyLabel")}</Label>
+        <Label className="text-muted-foreground text-xs">
+          {tr("triggers.policyLabel")}
+        </Label>
         <div className="flex flex-wrap items-center gap-4">
           <div className="grid gap-1">
             <Label className="text-xs">{tr("triggers.runMode")}</Label>
@@ -1091,7 +1304,9 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
               </SelectTrigger>
               <SelectContent position="popper">
                 <SelectItem value="serial">{tr("triggers.serial")}</SelectItem>
-                <SelectItem value="parallel">{tr("triggers.parallel")}</SelectItem>
+                <SelectItem value="parallel">
+                  {tr("triggers.parallel")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1111,7 +1326,9 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
-                <SelectItem value="by_task">{tr("triggers.mergeByTask")}</SelectItem>
+                <SelectItem value="by_task">
+                  {tr("triggers.mergeByTask")}
+                </SelectItem>
                 <SelectItem value="all">{tr("triggers.mergeAll")}</SelectItem>
                 <SelectItem value="none">{tr("triggers.mergeNone")}</SelectItem>
               </SelectContent>
@@ -1142,16 +1359,22 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
         <p className="text-muted-foreground text-xs">{policyText()}</p>
       </div>
 
-      {/* 新增 / 编辑触发器 */}
+      {}
       <div className="grid gap-3 rounded-md border p-3">
         <Label className="text-muted-foreground text-xs">
-          {editingId != null ? tr("triggers.editTitle", { id: editingId }) : tr("triggers.addTitle")}
+          {editingId != null
+            ? tr("triggers.editTitle", { id: editingId })
+            : tr("triggers.addTitle")}
         </Label>
 
-        {/* 定时 */}
+        {}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onInterval} onCheckedChange={(v) => setOnInterval(!!v)} /> {tr("triggers.onInterval")}
+            <Checkbox
+              checked={onInterval}
+              onCheckedChange={(v) => setOnInterval(!!v)}
+            />{" "}
+            {tr("triggers.onInterval")}
           </label>
           {onInterval && (
             <div className="grid gap-1.5">
@@ -1167,7 +1390,9 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                   value={intervalSec}
                   onChange={(e) => setIntervalSec(e.target.value)}
                 />
-                <span className="text-muted-foreground text-xs">{tr("triggers.seconds")}</span>
+                <span className="text-muted-foreground text-xs">
+                  {tr("triggers.seconds")}
+                </span>
               </div>
               <Textarea
                 className="text-xs"
@@ -1183,7 +1408,11 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
         {/* finding */}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onFinding} onCheckedChange={(v) => setOnFinding(!!v)} /> {tr("triggers.onFinding")}
+            <Checkbox
+              checked={onFinding}
+              onCheckedChange={(v) => setOnFinding(!!v)}
+            />{" "}
+            {tr("triggers.onFinding")}
           </label>
           {onFinding && (
             <Textarea
@@ -1196,10 +1425,14 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
           )}
         </div>
 
-        {/* 目标达成 */}
+        {}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onGoalMet} onCheckedChange={(v) => setOnGoalMet(!!v)} /> {tr("triggers.onGoalMet")}
+            <Checkbox
+              checked={onGoalMet}
+              onCheckedChange={(v) => setOnGoalMet(!!v)}
+            />{" "}
+            {tr("triggers.onGoalMet")}
           </label>
           {onGoalMet && (
             <Textarea
@@ -1212,10 +1445,13 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
           )}
         </div>
 
-        {/* 任务超时 */}
+        {}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onTaskTimeout} onCheckedChange={(v) => setOnTaskTimeout(!!v)} />{" "}
+            <Checkbox
+              checked={onTaskTimeout}
+              onCheckedChange={(v) => setOnTaskTimeout(!!v)}
+            />{" "}
             {tr("triggers.onTaskTimeout")}
           </label>
           {onTaskTimeout && (
@@ -1229,23 +1465,35 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
           )}
         </div>
 
-        {/* 工具调用 */}
+        {}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onToolCall} onCheckedChange={(v) => setOnToolCall(!!v)} /> {tr("triggers.onToolCall")}
+            <Checkbox
+              checked={onToolCall}
+              onCheckedChange={(v) => setOnToolCall(!!v)}
+            />{" "}
+            {tr("triggers.onToolCall")}
           </label>
           {onToolCall && (
             <div className="grid gap-1.5">
               <div className="text-muted-foreground text-xs">
-                {tr.rich("triggers.toolSelectHint", { b: (c) => <b>{c}</b>, count: toolNames.length })}
+                {tr.rich("triggers.toolSelectHint", {
+                  b: (c) => <b>{c}</b>,
+                  count: toolNames.length,
+                })}
               </div>
               <div className="max-h-40 overflow-y-auto rounded-md border p-2">
                 {tools.length === 0 && (
-                  <span className="text-muted-foreground text-xs">{tr("triggers.toolListEmpty")}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {tr("triggers.toolListEmpty")}
+                  </span>
                 )}
                 <div className="grid gap-1">
                   {tools.map((tool) => (
-                    <label key={tool.key} className="flex items-start gap-2 text-xs">
+                    <label
+                      key={tool.key}
+                      className="flex items-start gap-2 text-xs"
+                    >
                       <Checkbox
                         className="mt-0.5"
                         checked={toolNames.includes(tool.key)}
@@ -1254,7 +1502,10 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
                       <span className="min-w-0">
                         <span className="font-medium">{tool.key}</span>
                         {tool.description && (
-                          <span className="line-clamp-1 text-muted-foreground"> {tool.description}</span>
+                          <span className="line-clamp-1 text-muted-foreground">
+                            {" "}
+                            {tool.description}
+                          </span>
                         )}
                       </span>
                     </label>
@@ -1272,10 +1523,13 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
           )}
         </div>
 
-        {/* 任务创建 */}
+        {}
         <div className="grid gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={onTaskCreate} onCheckedChange={(v) => setOnTaskCreate(!!v)} />{" "}
+            <Checkbox
+              checked={onTaskCreate}
+              onCheckedChange={(v) => setOnTaskCreate(!!v)}
+            />{" "}
             {tr("triggers.onTaskCreate")}
           </label>
           {onTaskCreate && (
@@ -1291,20 +1545,32 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
 
         <div className="flex items-center gap-2">
           <Button size="sm" onClick={submit} disabled={saving}>
-            <SaveIcon /> {editingId != null ? tr("triggers.saveEdit") : tr("triggers.add")}
+            <SaveIcon />{" "}
+            {editingId != null ? tr("triggers.saveEdit") : tr("triggers.add")}
           </Button>
           {editingId != null && (
-            <Button size="sm" variant="ghost" onClick={resetForm} disabled={saving}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={resetForm}
+              disabled={saving}
+            >
               <XIcon /> {tr("triggers.cancelEdit")}
             </Button>
           )}
         </div>
       </div>
 
-      {/* 已有触发器 */}
+      {}
       <div className="grid gap-2">
-        <Label className="text-muted-foreground text-xs">{tr("triggers.existing")}</Label>
-        {triggers.length === 0 && <span className="text-muted-foreground text-xs">{tr("triggers.existingNone")}</span>}
+        <Label className="text-muted-foreground text-xs">
+          {tr("triggers.existing")}
+        </Label>
+        {triggers.length === 0 && (
+          <span className="text-muted-foreground text-xs">
+            {tr("triggers.existingNone")}
+          </span>
+        )}
         {triggers.map((t) => (
           <div
             key={t.id}
@@ -1313,41 +1579,70 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
               editingId === t.id && "border-primary bg-primary/5",
             )}
           >
-            <Switch checked={t.enabled} onCheckedChange={() => toggleEnabled(t)} className="mt-0.5" />
+            <Switch
+              checked={t.enabled}
+              onCheckedChange={() => toggleEnabled(t)}
+              className="mt-0.5"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium">{condLabel(t)}</span>
                 {!t.enabled && (
-                  <Badge variant="outline" className="px-1 py-0 text-2xs text-destructive">
+                  <Badge
+                    variant="outline"
+                    className="px-1 py-0 text-2xs text-destructive"
+                  >
                     {tr("tools.disabledBadge")}
                   </Badge>
                 )}
               </div>
               <div className="grid gap-0.5 text-muted-foreground text-xs">
                 {t.interval_sec > 0 && t.interval_message && (
-                  <div className="line-clamp-1">{tr("triggers.detail.interval", { msg: t.interval_message })}</div>
+                  <div className="line-clamp-1">
+                    {tr("triggers.detail.interval", {
+                      msg: t.interval_message,
+                    })}
+                  </div>
                 )}
                 {t.on_finding && t.finding_message && (
-                  <div className="line-clamp-1">{tr("triggers.detail.finding", { msg: t.finding_message })}</div>
+                  <div className="line-clamp-1">
+                    {tr("triggers.detail.finding", { msg: t.finding_message })}
+                  </div>
                 )}
                 {t.on_goal_met && t.goal_message && (
-                  <div className="line-clamp-1">{tr("triggers.detail.goal", { msg: t.goal_message })}</div>
+                  <div className="line-clamp-1">
+                    {tr("triggers.detail.goal", { msg: t.goal_message })}
+                  </div>
                 )}
                 {t.on_task_timeout && t.task_timeout_message && (
-                  <div className="line-clamp-1">{tr("triggers.detail.timeout", { msg: t.task_timeout_message })}</div>
+                  <div className="line-clamp-1">
+                    {tr("triggers.detail.timeout", {
+                      msg: t.task_timeout_message,
+                    })}
+                  </div>
                 )}
                 {t.on_task_create && t.task_create_message && (
-                  <div className="line-clamp-1">{tr("triggers.detail.taskCreate", { msg: t.task_create_message })}</div>
+                  <div className="line-clamp-1">
+                    {tr("triggers.detail.taskCreate", {
+                      msg: t.task_create_message,
+                    })}
+                  </div>
                 )}
                 {t.on_tool_call && (
                   <>
                     <div className="line-clamp-1">
                       {tr("triggers.detail.tools", {
-                        tools: t.tool_names.join(", ") || tr("triggers.detail.toolsNone"),
+                        tools:
+                          t.tool_names.join(", ") ||
+                          tr("triggers.detail.toolsNone"),
                       })}
                     </div>
                     {t.tool_call_message && (
-                      <div className="line-clamp-1">{tr("triggers.detail.message", { msg: t.tool_call_message })}</div>
+                      <div className="line-clamp-1">
+                        {tr("triggers.detail.message", {
+                          msg: t.tool_call_message,
+                        })}
+                      </div>
                     )}
                   </>
                 )}
