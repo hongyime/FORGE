@@ -54,7 +54,7 @@ func assetInputLabel(item assetInputItem) string {
 	case strings.TrimSpace(item.ServiceIP) != "":
 		target = strings.TrimSpace(item.ServiceIP)
 	default:
-		target = "(未知)"
+		target = "(unknown)"
 	}
 	if typ != "" {
 		return fmt.Sprintf("[%s] %s", typ, target)
@@ -124,80 +124,80 @@ type assetInputItem struct {
 func (t *ToolSet) insertAssets() actool.CoreTool {
 	return writeTool(
 		"insert_assets",
-		"批量登记新发现的资产,一次可混合多种类型(type 见枚举).\n"+
-			"各类型必填字段:root_domain->domain;ip->ip(须为 IPv4/IPv6,非主机名);subdomain->domain;app->app_name;service(HTTP)->url;service(非HTTP)->service_name+port(ip/domain 至少填一个);endpoint->url+method.其余字段含义见各自说明.\n"+
-			"auth/technologies/params 为追加合并(append),不覆盖原值.\n"+
-			"返回:{results:[{index,id,type}], errors:[{index,error}]}",
+		"Register newly discovered assets in a batch; mixed types are allowed (see the type enum).\n"+
+			"Required fields by type: root_domain->domain; ip->ip (IPv4/IPv6 only, not hostname); subdomain->domain; app->app_name; service (HTTP)->url; service (non-HTTP)->service_name+port (at least one of ip/domain); endpoint->url+method. See each field for details.\n"+
+			"auth, technologies, and params are appended and merged; existing values are not overwritten.\n"+
+			"Returns: {results:[{index,id,type}], errors:[{index,error}]}",
 		obj(map[string]any{
 
 			"assets": map[string]any{
 				"type":        "array",
-				"description": "资产数组,每个元素对应一条资产记录",
+				"description": "asset array; each element is one asset record",
 				"items": obj(map[string]any{
 					"type": map[string]any{
 						"type":        "string",
 						"enum":        []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint", "credential"},
-						"description": "资产类型",
+						"description": "asset type",
 					},
 					// root_domain / subdomain
-					"domain":      str("根域名或子域名(root_domain/subdomain 必填)"),
-					"icp":         str("ICP 备案号(可选)"),
-					"record_type": str("DNS 解析类型:A/AAAA/CNAME/MX 等(subdomain 可选)"),
+					"domain":      str("root domain or subdomain (required for root_domain/subdomain)"),
+					"icp":         str("ICP registration number (optional)"),
+					"record_type": str("DNS record type: A/AAAA/CNAME/MX/etc. (optional for subdomain)"),
 					"record_value": map[string]any{
 						"type":        "array",
 						"items":       map[string]any{"type": "string"},
-						"description": "DNS 解析值列表(subdomain 可选,如 [\"1.2.3.4\",\"2.3.4.5\"])",
+						"description": "DNS record values (optional for subdomain), for example [\"1.2.3.4\",\"2.3.4.5\"]",
 					},
 					// ip
-					"ip": str("IP 地址,必须是 IPv4/IPv6 地址,不能填主机名(主机名请用 type=subdomain 的 domain 字段);ip 类型必填;service/endpoint 类型可填,用于关联 IP"),
+					"ip": str("IP address; must be IPv4/IPv6, not a hostname (use the domain field with type=subdomain for a hostname). Required for ip; optional for service/endpoint to associate an IP"),
 					"bound_domains": map[string]any{
 						"type":        "array",
 						"items":       map[string]any{"type": "string"},
-						"description": "该 IP 绑定的域名列表(ip 类型可选)",
+						"description": "domains bound to this IP (optional for ip)",
 					},
 					"open_ports": map[string]any{
 						"type":        "array",
-						"description": "开放端口列表(ip 类型可选)",
+						"description": "open ports (optional for ip)",
 						"items": obj(map[string]any{
-							"port":    intp("端口号"),
-							"service": str("服务名称,如 http/ssh/mysql 等(可选)"),
+							"port":    intp("port number"),
+							"service": str("service name, such as http/ssh/mysql (optional)"),
 						}, "port"),
 					},
 					// app
-					"app_name":    str("应用名称(app 类型必填)"),
-					"bundle_id":   str("Bundle ID(app 类型可选)"),
-					"category":    str("应用分类(可选)"),
-					"description": str("应用描述(可选)"),
-					"app_icp":     str("应用 ICP 备案(可选)"),
-					"role":        str("应用角色(可选):partner_portal/employee_app/supplier_system/mobile_backend/mobile_app"),
-					"company_id":  intp("归属企业 id(app 类型可选;app 无法靠 scope 自动归因,需显式指定.id 由 add_company_scope 返回)"),
+					"app_name":    str("application name (required for app)"),
+					"bundle_id":   str("bundle ID (optional for app)"),
+					"category":    str("application category (optional)"),
+					"description": str("application description (optional)"),
+					"app_icp":     str("application ICP registration (optional)"),
+					"role":        str("application role (optional): partner_portal/employee_app/supplier_system/mobile_backend/mobile_app"),
+					"company_id":  intp("owning company ID (optional for app; apps cannot be attributed from scope automatically, so specify it explicitly; returned by add_company_scope)"),
 					// service (http)
-					"url":         str("完整 URL,含协议和端口(HTTP 服务必填;service_type 自动设为 http)"),
-					"status_code": intp("HTTP 响应状态码,如 200/301/403/404(可选)"),
+					"url":         str("complete URL including scheme and port (required for HTTP service; service_type becomes http)"),
+					"status_code": intp("HTTP response status, such as 200/301/403/404 (optional)"),
 					"content_length": map[string]any{
 						"type":        "integer",
-						"description": "HTTP 响应体字节数(可选)",
+						"description": "HTTP response-body bytes (optional)",
 					},
-					"page_title":   str("页面 <title> 内容(可选)"),
-					"favicon_mmh3": str("favicon MMH3 哈希(可选)"),
+					"page_title":   str("page <title> content (optional)"),
+					"favicon_mmh3": str("favicon MMH3 hash (optional)"),
 					"technologies": map[string]any{
 						"type":        "array",
 						"items":       map[string]any{"type": "string"},
-						"description": "指纹/技术栈列表,如 [\"Nginx\",\"Vue\",\"Bootstrap\"](可选)",
+						"description": "fingerprints or technology stack, for example [\"Nginx\",\"Vue\",\"Bootstrap\"] (optional)",
 					},
 					"auth": map[string]any{
 						"type":        "array",
-						"description": "发现的认证信息列表,每条含 type/username/password 等字段(可选,追加不覆盖)",
+						"description": "discovered authentication entries with type/username/password/etc. (optional; append without overwriting)",
 						"items":       map[string]any{"type": "object"},
 					},
 
-					"service_name": str("服务名称,如 ssh/mysql/redis(service 非 HTTP 时必填)"),
-					"port":         intp("端口号(service 非 HTTP 时必填)"),
+					"service_name": str("service name, such as ssh/mysql/redis (required for non-HTTP service)"),
+					"port":         intp("port number (required for non-HTTP service)"),
 					// endpoint
-					"method": str("HTTP 方法:GET/POST/PUT/PATCH/DELETE 等(endpoint 必填)"),
+					"method": str("HTTP method: GET/POST/PUT/PATCH/DELETE/etc. (required for endpoint)"),
 					"params": map[string]any{
 						"type":        "array",
-						"description": "请求参数列表,每条含 location(query/body/header/path)/name/value/type(可选,追加不覆盖)",
+						"description": "request parameters with location (query/body/header/path), name, value, and type (optional; append without overwriting)",
 						"items":       map[string]any{"type": "object"},
 					},
 					"credential": str("Credential value (credential type required; stored as plaintext by policy)"),
@@ -206,7 +206,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 		}, "assets"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.as == nil {
-				return actool.Errorf("insert_assets 未启用: AssetStore 未初始化"), nil
+				return actool.Errorf("insert_assets is unavailable: AssetStore is not initialized"), nil
 			}
 			var a struct {
 				Assets []assetInputItem `json:"assets"`
@@ -358,9 +358,9 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						nodeID := t.ownerNode
 						sourceNodeID = &nodeID
 					}
-					summary := "Agent 通过 insert_assets 登记"
+					summary := "Agent registered assets through insert_assets"
 					if t.ownerNode > 0 {
-						summary = fmt.Sprintf("Worker 意图 #%d 通过 insert_assets 登记", t.ownerNode)
+						summary = fmt.Sprintf("Worker intent #%d registered assets through insert_assets", t.ownerNode)
 					}
 					_ = t.as.SetTaskAssetSource(taskID, id, "agent", summary, sourceNodeID)
 				}
@@ -482,20 +482,20 @@ func (t *ToolSet) enqueueDiscoveredTarget(taskID int64, typ string, item assetIn
 func (t *ToolSet) addCompanyScope() actool.CoreTool {
 	return writeTool(
 		"add_company_scope",
-		"把域名/IP/CIDR/ICP备案/企业关键词加入某公司的【资产范围】----域名,网络和ICP会自动认领命中的资产,关键词只提供给Agent作为范围提示.\n"+
-			"公司名唯一:company 不存在则新建,已存在则复用(只把范围并进去).\n"+
-			"scope 一行一条,系统自动识别:根域名 / URL / 单个 IP / CIDR 网段 / ICP备案 / 企业关键词.\n"+
-			"务必给 reason 说明归属依据(whois/证书/ASN 等).\n"+
-			"护栏:拒绝裸 TLD 与过宽网段(IPv4前缀需为/16-/32,IPv6前缀需为/32-/128),非法行会被跳过并在 errors 返回.",
+		"Add domains, IPs, CIDRs, ICP registrations, or company keywords to a company's asset scope. Domains, networks, and ICP registrations automatically claim matching assets; keywords are scope hints for the agent only.\n"+
+			"Company names are unique: create company when absent, otherwise reuse it and merge only the new scope.\n"+
+			"Use one scope entry per line. The system recognizes root domain, URL, individual IP, CIDR network, ICP registration, and company keyword.\n"+
+			"Always provide reason with attribution evidence such as WHOIS, certificate, or ASN.\n"+
+			"Guardrails reject a bare TLD and overly broad networks (IPv4 /16-/32, IPv6 /32-/128); invalid lines are skipped and returned in errors.",
 		obj(map[string]any{
-			"company": str("公司名(不存在则新建,存在则复用;名称唯一)"),
-			"scope":   str("资产范围,一行一条:域名 / URL / IP / CIDR / ICP备案 / 企业关键词"),
-			"reason":  str("归属依据(证据/来源),务必填写"),
-			"logo":    str("公司图标 URL(可选;仅新建公司时生效)"),
+			"company": str("company name (create when absent, otherwise reuse; names are unique)"),
+			"scope":   str("asset scope, one per line: domain / URL / IP / CIDR / ICP registration / company keyword"),
+			"reason":  str("attribution evidence or source; required"),
+			"logo":    str("company logo URL (optional; applied only when creating a company)"),
 		}, "company", "scope"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.cs == nil {
-				return actool.Errorf("add_company_scope 未启用: CompanyStore 未初始化"), nil
+				return actool.Errorf("add_company_scope is unavailable: CompanyStore is not initialized"), nil
 			}
 			var a struct {
 				Company string `json:"company"`
@@ -507,11 +507,11 @@ func (t *ToolSet) addCompanyScope() actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if strings.TrimSpace(a.Company) == "" {
-				return actool.Errorf("company 不能为空"), nil
+				return actool.Errorf("company is required"), nil
 			}
 			companyID, _, err := t.cs.UpsertCompany(a.Company, a.Logo)
 			if err != nil {
-				return actool.Errorf("创建/获取公司失败: " + err.Error()), nil
+				return actool.Errorf("create or get company: " + err.Error()), nil
 			}
 			lines := splitLines(a.Scope)
 			added, skipped, invalid, errMsgs := t.cs.AddScope(companyID, lines, a.Reason)
@@ -536,23 +536,23 @@ func (t *ToolSet) addCompanyScope() actool.CoreTool {
 func (t *ToolSet) addTaskScope() actool.CoreTool {
 	return writeTool(
 		"add_task_scope",
-		"把测试范围加入【本任务】----这是本任务的授权边界,也是资产测试覆盖度的分母.\n"+
-			"kind 支持:company(整个公司名下资产) / root_domain(整个根域,含所有子域) / subdomain(单个精确子域) / ip / cidr / icp / keyword.\n"+
-			"说明:worker 逐个碰到的主机会被系统【自动】加进范围(精确子域);本工具用于【主动扩大】----把整个根域/整个公司纳入,或补充指定某子域/IP.\n"+
-			"value:company 传公司名或 id(公司须已存在);root_domain/subdomain 传域名;ip/cidr 传 IP 或网段;icp/keyword 传备案号或企业关键词.\n"+
-			"务必给 reason 说明依据(可审计).多条用 entries 数组.",
+		"Add scope to this task. It is the task authorization boundary and the denominator for asset-test coverage.\n"+
+			"kind supports: company (all company assets), root_domain (a root domain and all subdomains), subdomain (one exact subdomain), ip, cidr, icp, and keyword.\n"+
+			"Hosts a worker encounters are automatically added as exact-subdomain scope. Use this tool to expand scope proactively with a root domain, company, or specified subdomain/IP.\n"+
+			"value: company takes company name or ID (company must exist); root_domain/subdomain takes domain; ip/cidr takes an IP or network; icp/keyword takes registration number or company keyword.\n"+
+			"Always provide an auditable reason. Use entries for multiple values.",
 		obj(map[string]any{
-			"entries": map[string]any{"type": "array", "description": "批量:[{kind, value}].kindincompany/root_domain/subdomain/ip/cidr/icp/keyword.", "items": map[string]any{"type": "object"}},
-			"kind":    str("[单条] company / root_domain / subdomain / ip / cidr / icp / keyword"),
-			"value":   str("[单条] 公司名或id / 域名 / IP / CIDR / ICP / 关键词"),
-			"reason":  str("加入依据(用于审计),务必填写"),
+			"entries": map[string]any{"type": "array", "description": "batch: [{kind, value}], where kind is company/root_domain/subdomain/ip/cidr/icp/keyword", "items": map[string]any{"type": "object"}},
+			"kind":    str("[single] company / root_domain / subdomain / ip / cidr / icp / keyword"),
+			"value":   str("[single] company name or ID / domain / IP / CIDR / ICP / keyword"),
+			"reason":  str("reason for inclusion (auditable); required"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.as == nil {
-				return actool.Errorf("add_task_scope 未启用: AssetStore 未初始化"), nil
+				return actool.Errorf("add_task_scope is unavailable: AssetStore is not initialized"), nil
 			}
 			if t.taskID <= 0 {
-				return actool.Errorf("add_task_scope 需要任务上下文(当前无 task)"), nil
+				return actool.Errorf("add_task_scope requires task context (no current task)"), nil
 			}
 			type scopeEntry struct {
 				Kind  string `json:"kind"`
@@ -560,7 +560,7 @@ func (t *ToolSet) addTaskScope() actool.CoreTool {
 			}
 			var a struct {
 				Entries    []scopeEntry `json:"entries"`
-				scopeEntry              // 单条模式
+				scopeEntry              // single-item mode
 				Reason     string       `json:"reason"`
 			}
 			_ = json.Unmarshal(in, &a)
@@ -592,20 +592,20 @@ func (t *ToolSet) addTaskScope() actool.CoreTool {
 func (t *ToolSet) listUntestedAssets() actool.CoreTool {
 	return readTool(
 		"list_untested_assets",
-		"查询【本任务及直接关联任务】范围内,还没被事实锚点覆盖的资产(关联范围只读,供你自己判断要不要补测,不代替你决策).\n"+
-			"可选按资产类型过滤:root_domain/subdomain/service/app/endpoint/ip.\n"+
-			"分页:page 从 1 起,page_size 默认 10.返回 {assets:[{id,type,label}], total, page, page_size}.仅任务上下文可用.",
+		"List assets in this task's scope and directly related task scopes that are not covered by a fact anchor. Related scope is read-only and informs your decision; it does not decide whether to test.\n"+
+			"Optionally filter by asset type: root_domain/subdomain/service/app/endpoint/ip.\n"+
+			"Pagination starts at page 1; page_size defaults to 10. Returns {assets:[{id,type,label}], total, page, page_size}. Available only in task context.",
 		obj(map[string]any{
-			"type":      str("资产类型过滤(可选):root_domain/subdomain/service/app/endpoint/ip"),
-			"page":      intp("页码,从 1 起(默认 1)"),
-			"page_size": intp("每页数量(默认 10)"),
+			"type":      str("optional asset type filter: root_domain/subdomain/service/app/endpoint/ip"),
+			"page":      intp("page number starting at 1 (default 1)"),
+			"page_size": intp("items per page (default 10)"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.as == nil {
-				return actool.Errorf("list_untested_assets 未启用: AssetStore 未初始化"), nil
+				return actool.Errorf("list_untested_assets is unavailable: AssetStore is not initialized"), nil
 			}
 			if t.taskID <= 0 || t.ts == nil {
-				return actool.Errorf("list_untested_assets 需要任务上下文"), nil
+				return actool.Errorf("list_untested_assets requires task context"), nil
 			}
 			var a struct {
 				Type     string `json:"type"`
