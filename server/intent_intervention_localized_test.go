@@ -8,13 +8,6 @@ import (
 	"testing"
 )
 
-// intent_intervention.go 의 Worker 개입 API 에러 응답을 영어 기본 출력으로 유지하는 회귀 방어
-// 테스트다. 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를 재사용한다.
-
-// TestIntentInterventionErrorConstantsLocalized 는 응답 상수 11종이 전부 영어 기본값임을 단언한다.
-// 수명주기.의도 상태 경로는 s.engine.Store 설정이 필요해 DB 없는 이 호스트에서 끝까지 못
-// 도므로, 그 문구들은 상수 자체를 단언한다(conversations.go 선례). 입력 검증 경로 4종은
-// 아래 HTTP 테스트가 응답 본문까지 확인한다.
 func TestIntentInterventionErrorConstantsLocalized(t *testing.T) {
 	cases := []struct {
 		name string
@@ -37,10 +30,6 @@ func TestIntentInterventionErrorConstantsLocalized(t *testing.T) {
 	}
 }
 
-// TestSendWorkerMessageInputValidationLocalized 는 입력 검증 경로 4종을 실제 HTTP 응답
-// 본문까지 검사한다. sendWorkerMessage 의 이 4경로는 s.m.Task(맵 조회)와 요청 본문만 보고
-// s.engine.Store.DB 를 거치지 않으므로, tasks 맵에 작업 하나만 넣으면 DB 없이 끝까지 돈다.
-// 상수가 응답에 실제로 실리는 연결까지 확인한다.
 func TestSendWorkerMessageInputValidationLocalized(t *testing.T) {
 	s := &Server{m: &Manager{tasks: map[string]*Task{"t1": {ID: "t1"}}}}
 
@@ -69,7 +58,7 @@ func TestSendWorkerMessageInputValidationLocalized(t *testing.T) {
 		code int
 		want string
 	}{
-		// 64KB 한도를 넘기는 유효 JSON 본문. MaxBytesReader 가 읽기 도중 한도 초과를 돌려준다.
+
 		{"request_too_large", `{"message":"` + strings.Repeat("a", maxWorkerMessageBytes+1024) + `"}`, http.StatusRequestEntityTooLarge, errIntentRequestTooLarge},
 		{"message_empty", `{"message":"  "}`, http.StatusBadRequest, errIntentMessageEmpty},
 		{"message_too_long", `{"message":"` + strings.Repeat("가", 4001) + `"}`, http.StatusBadRequest, errIntentMessageTooLong},

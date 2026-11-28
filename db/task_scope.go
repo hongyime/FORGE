@@ -103,7 +103,7 @@ func (s *AssetStore) upsertTaskScope(ts TaskScope) error {
 
 // AddAutoScope records the conservative task scope implied by ONE explicitly-inserted
 // asset item (source='auto'). MUST be called only from insertAssets' top-level loop --
-// never from a db-layer side effect (linkHostAssets), so派生资产不会盲目扩大范围.
+
 // Rule: scope granularity follows the asset's own type. taskID<=0 -> no-op.
 func (s *AssetStore) AddAutoScope(taskID int64, assetType, domain, rawURL, ip string) error {
 	if taskID <= 0 {

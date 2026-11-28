@@ -29,11 +29,9 @@ type LLMProfile struct {
 	// ContextWindowK is the model's context window in K tokens, used to size
 	// compaction thresholds. 0 = use a 200K default; capped at 1000 (1M).
 	ContextWindowK int `json:"context_window_k"`
-	// ThinkingType 独立控制思考「开关」(thinking.type):"" = 不发送(默认);
-	// "disabled" = 显式关闭; "enabled" = 开启. 与 ReasoningEffort 解耦.
+
 	ThinkingType string `json:"thinking_type"`
-	// ReasoningEffort 独立控制思考「强度」:"" = 不发送(默认);
-	// "low"/"medium"/"high"/"xhigh"/"max" = 对应强度. 见 agent.Config.NewProvider.
+
 	ReasoningEffort string `json:"reasoning_effort"`
 	IsDefault       bool   `json:"is_default"`
 	// Priority orders the failover chain: higher goes first. The ACTIVE profile
@@ -96,7 +94,7 @@ type LLMProfile struct {
 }
 
 // RetryOverride is one profile's optional override of the three retry layers
-// that are per-endpoint: 建连(connect) / 空响应(empty) / 同 provider 安全窗口
+
 // (stream). Each rule's zero value means "inherit the global policy"; see
 // RetryRule for the -1 / 0 / >0 semantics.
 type RetryOverride struct {
@@ -113,7 +111,7 @@ const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),
 
 // scanProfile reads one row in the profileCols / profileColsKey column order. The
 // 7th column lands in APIKeyHint or APIKey depending on which list the caller used.
-// The four CLI columns (kind/cli_adapter/cli_exe_path/cli_home, 工作包 C) sit at the
+
 // fixed END of both column lists -- AFTER the six retry integers, because scanProfile
 // reads the retry targets before the string targets. The kind column holds a string
 // ("cli"/"http"): if these ever drift before the retry block, the int scan targets
@@ -271,9 +269,7 @@ func normalizeBaseURL(raw string) string {
 
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
-	// CLI 提供方(工作包 C):kind 零值归一为 http(空串会撞 DB CHECK);http 档案的
-	// cli_adapter 只能是空.kind=cli 只认 codex(DB CHECK 兜底),BaseURL/APIKey 由
-	// 服务端校验为空(FORGE 不持有 CLI 凭证,审计 section 9).未知 kind 直接拒绝装载,不改写语义.
+
 	switch p.Kind {
 	case "":
 		p.Kind = "http"
@@ -291,9 +287,7 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		if !cliAdapterAllow[p.CLIAdapter] {
 			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, kiro-cli, opencode, pi)", p.CLIAdapter)
 		}
-		// kind=cli 行在 FORGE 存储内绝不携带 HTTP 凭证(审计 section 9):api_key 与 hint
-		// 一并清空 ---- HTTP->CLI 翻转也不得遗留旧凭证.format 仍须满足列 CHECK:空值
-		// 补合法占位,CLI 行的运行时语义全部由 kind 决定,format 仅作存储约束.
+
 		p.APIKey = ""
 		p.APIKeyHint = ""
 		p.CLIHome = ""
@@ -853,13 +847,10 @@ type Agent struct {
 	InteractiveShell bool   `json:"interactive_shell"` // 是否启用交互式 shell(持久 PTY 会话工具族)
 	WrapupPrompt     string `json:"wrapup_prompt"`     // 收尾提示词(超时/步数耗尽时的 settlement 提示);空=用代码内置默认
 	WrapupMaxTurns   int    `json:"wrapup_max_turns"`  // 收尾阶段自身的轮数预算;0=用代码内置默认(按 agent)
-	// 任务级超时收尾词(与 per-run 两套;仅 worker/planner 用);空/0=用代码内置默认.
+
 	TaskTimeoutWrapupPrompt   string `json:"task_timeout_wrapup_prompt"`
 	TaskTimeoutWrapupMaxTurns int    `json:"task_timeout_wrapup_max_turns"`
-	// P3 触发后处理策略(仅自定义 agent 有意义):
-	// TriggerRunMode  serial|parallel -- 串行排队 / 每次触发各自并发一个会话
-	// TriggerMergeMode by_task|all|none -- 仅 serial 用:同任务合并 / 全部合并 / 不合并
-	// TriggerMaxParallel -- 仅 parallel 用的每 agent 并发上限;0=不限
+
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
@@ -926,7 +917,7 @@ func (d *DB) GetAgentByKey(key string) (*Agent, error) {
 // AgentBindingCounts returns per-agent binding counts in a few grouped queries
 // (NO N+1): visible MCP servers and skills keyed by agent id, and bound tools
 // keyed by agent key (tools.agents is a JSONB array of agent keys). Missing keys
-// mean zero. Used to show "MCP N . Skill N . 工具 N" on the agent cards.
+
 func (d *DB) AgentBindingCounts() (mcp map[int64]int, skill map[int64]int, tools map[string]int, err error) {
 	mcp, skill, tools = map[int64]int{}, map[int64]int{}, map[string]int{}
 	byID := func(q string, into map[int64]int) error {
@@ -1061,7 +1052,7 @@ func (d *DB) SetAgentWebSearch(key string, on bool) error {
 }
 
 // SetAgentInteractiveShell toggles whether an agent gets the interactive shell
-// (持久 PTY 会话) tool family + Bash 提示词联动(见 docs/交互式shell设计.md section 14.2).
+
 func (d *DB) SetAgentInteractiveShell(key string, on bool) error {
 	_, err := d.Exec(`UPDATE agents SET interactive_shell=$1 WHERE key=$2`, on, key)
 	return err
@@ -1098,9 +1089,6 @@ func (d *DB) SetAgentRunSeconds(key string, runSecs int) error {
 	return err
 }
 
-// SetAgentTriggerBehavior stores an agent's P3 trigger post-processing策略:
-// runMode(serial|parallel) / mergeMode(by_task|all|none) / maxParallel(parallel 用,0=不限).
-// 枚举做白名单校验,非法值回落默认,避免脏数据把调度 pump 带偏.
 func (d *DB) SetAgentTriggerBehavior(key, runMode, mergeMode string, maxParallel int) error {
 	switch runMode {
 	case "serial", "parallel":
@@ -1171,7 +1159,7 @@ func (d *DB) SeedPromptIfEmpty(agentID int64, tmpl string) error {
 }
 
 // ResetPromptToDefault appends the code-default template as a new version and
-// points current at it -- the explicit "恢复为内置默认" action.
+
 func (d *DB) ResetPromptToDefault(agentID int64, tmpl string) (int, error) {
 	return d.SavePrompt(agentID, tmpl, "恢复为内置默认", "system")
 }

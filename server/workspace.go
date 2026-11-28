@@ -25,8 +25,6 @@ const (
 	workspaceFileMode  = 0o600
 )
 
-// 사용자에게 노출되는 오류 문구. 경로.페이로드.err.Error() 원문은 그대로 둔다.
-// workspace -> "작업 공간"(용어집 정본).
 const (
 	errWsIllegalPath      = "Invalid path"
 	errWsPathNotFound     = "The path does not exist"
@@ -107,7 +105,7 @@ func (s *Server) wsList(w http.ResponseWriter, r *http.Request) {
 			MTime: info.ModTime().UnixMilli(),
 		})
 	}
-	// 디렉터리를 먼저 두고, 각각 이름순으로 정렬한다.
+
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Dir != out[j].Dir {
 			return out[i].Dir

@@ -82,8 +82,7 @@ func coldDigestsRecent(store *db.ExplorationStore, cap int) (shown []map[string]
 
 // hiddenMembersFor returns a predicate telling whether a member is hidden (folded
 // into an active digest AND still cold) in the given store -- so a source task's
-// overview folds exactly the way that task folds itself (section 2 cross-task: "当前任务
-// 什么展示逻辑,关联任务就什么逻辑"). A revived (now hot) covered member is NOT
+
 // hidden (section 6 render-time revival check). Returns a never-hidden predicate when the
 // store has no digests.
 func hiddenMembersFor(store *db.ExplorationStore) func(int64) bool {

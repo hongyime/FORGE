@@ -14,8 +14,6 @@ import (
 
 const maxTaskTemplateRequestBytes = 512 << 10
 
-// 작업 템플릿 API 가 사용자에게 돌려주는 응답 문구. 식별자, JSON 필드명, 요청 본문
-// 키는 원문을 유지하고 사람이 읽는 메시지만 영어 기본값으로 둔다.
 const (
 	errTaskTemplateRequestTooLarge = "The request body is too large"
 	errTaskTemplateNameConflict    = "This template name already exists"

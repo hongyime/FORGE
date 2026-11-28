@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// telegramTextLimit 是 Telegram sendMessage 的 text 字段上限(字符数).
 const telegramTextLimit = 4096
 
 // telegramChannel implements the Telegram Bot API.

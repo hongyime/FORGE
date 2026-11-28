@@ -37,7 +37,7 @@ func TestDingTalkSignMatchesReference(t *testing.T) {
 	if q.Get("timestamp") != "1700000000000" {
 		t.Errorf("时间戳应为毫秒且原样带上,得到 %q", q.Get("timestamp"))
 	}
-	// 原有 query 参数(access_token)不能被签名覆盖掉.
+
 	if q.Get("access_token") != "tok" {
 		t.Errorf("原有 query 参数丢失,得到 %q", q.Get("access_token"))
 	}
@@ -50,9 +50,6 @@ func TestFeishuSignMatchesReference(t *testing.T) {
 	}
 }
 
-// TestSignAlgorithmsDiffer 锁住两家的算法差异.它们刚好互为对方的参数顺序
-// (钉钉 key=secret,飞书 key=待签串),照另一家抄必然校验失败,
-// 这条用例确保将来重构不会把两者合并成同一个函数.
 func TestSignAlgorithmsDiffer(t *testing.T) {
 	ts := "1700000000000"
 	dingURL, err := dingTalkSignedURL("https://example.com/hook", signTestSecret, time.UnixMilli(signTestTSMillis))
@@ -66,7 +63,7 @@ func TestSignAlgorithmsDiffer(t *testing.T) {
 }
 
 func TestDingTalkNoSecretLeavesURLUntouched(t *testing.T) {
-	// 未开启加签的机器人:不得凭空添加 timestamp/sign 参数.
+
 	const hook = "https://oapi.dingtalk.com/robot/send?access_token=tok"
 	got, err := dingTalkSignedURL(hook, "", time.UnixMilli(signTestTSMillis))
 	if err != nil {
@@ -84,7 +81,7 @@ func TestValidateHTTPURL(t *testing.T) {
 			t.Errorf("%q 应被接受: %v", s, err)
 		}
 	}
-	// file:// 之类不应放行----http.Client 对它们的处理超出预期范围.
+
 	bad := []string{"", "file:///etc/passwd", "ftp://example.com", "https://", "gopher://x"}
 	for _, s := range bad {
 		if err := validateHTTPURL(s); err == nil {

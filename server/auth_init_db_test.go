@@ -120,7 +120,6 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	code, body = rig.do(http.MethodPost, "/api/auth/init", "", map[string]any{"password": "second-pass-123"})
 	rig.expect(403, code, body, authErrPasswordAlreadySet)
 
-	// 로그인: 사용자 이름.비밀번호 모두 맞아야 한다.
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "wrong-pass-123"})
 	rig.expect(401, code, body, authErrBadCredential)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "admin", "password": "attacker-set-password-123!"})
@@ -131,7 +130,6 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	code, body = rig.do(http.MethodGet, "/api/ping", tok2, nil)
 	rig.expect(200, code, body, "")
 
-	// 비밀번호 변경: 이전 토큰은 모두 죽고, 응답의 새 토큰만 살아 있다.
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "nope-nope-123", "new_password": "changed-pass-123"})
 	rig.expect(401, code, body, authErrCurrentPasswordWrong)
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "attacker-set-password-123!", "new_password": "short"})
@@ -151,9 +149,6 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	code, body = rig.do(http.MethodPost, "/api/auth/change-password", tok1, map[string]any{"old_password": "changed-pass-123", "new_password": "another-pass-123"})
 	rig.expect(401, code, body, authErrUnauthorized)
 
-	// reset-password.sh 처럼 프로세스 밖에서 해시를 바꿔도 재시작 없이 기존 토큰이 죽고
-	// 새 비밀번호로 로그인된다. 캐시 만료 창(passHashCacheTTL) 안에서는 직전 토큰이
-	// 아직 통과하고, 창이 지나면(여기서는 0 으로 줄여 즉시) 거부되어야 한다.
 	resetHash, err := bcrypt.GenerateFromPassword([]byte("reset-pass-123"), bcrypt.DefaultCost)
 	if err != nil {
 		t.Fatal(err)
@@ -320,7 +315,6 @@ func TestAuthBootstrapAdminPasswordEnvDB(t *testing.T) {
 	code, body = rig.do(http.MethodGet, "/api/ping", tok, nil)
 	rig.expect(200, code, body, "")
 
-	// 너무 짧은 환경 변수 값은 무시되고 /setup 초기화 경로가 남는다.
 	_, _ = rig.s.m.pg.Exec(`DELETE FROM settings WHERE key = $1`, authPassKey)
 	t.Setenv(adminPasswordEnv, "short")
 	s2 := &Server{m: rig.s.m, jwtKey: rig.s.jwtKey}

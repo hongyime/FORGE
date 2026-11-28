@@ -6,9 +6,6 @@ import (
 	"forge/db"
 )
 
-// ---------- P3 agent triggers (사용자 지정 에이전트 전용) ----------
-
-// 트리거 설정을 검증할 때 사용자에게 돌려주는 오류 문구.
 const (
 	errTriggerNoCondition  = "Select at least one trigger condition (scheduled run / vulnerability found / goal achieved / task timeout / tool call / task created)"
 	errTriggerToolSetEmpty = "For a tool-call trigger, select at least one tool"

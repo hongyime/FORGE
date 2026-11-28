@@ -1,5 +1,3 @@
-// Package db is the PostgreSQL data source for FORGE (取代旧 graph 单文件 SQLite).
-// 它打开连接,应用 schema,并 seed 内置 agent 与变量目录.
 package db
 
 import (
@@ -24,10 +22,6 @@ var schemaSQL string
 
 const schemaMigrationLockKey int64 = 7337741001
 
-// maxOpenConns 는 연결 풀 상한이다(`Open` 참조). PostgreSQL 기본 max_connections(100)
-// 보다 충분히 낮고, 애플리케이션 자신의 중첩 커넥션 깊이(기동기의 스키마 advisory lock 이
-// 커넥션 하나를 쥔 채 seedBuiltins 가 다른 커넥션을 잡는다)보다는 충분히 높아 자기 잠금에
-// 빠지지 않는다.
 const maxOpenConns = 32
 
 var schemaDeadlockRetryDelays = [...]time.Duration{
@@ -147,12 +141,7 @@ func Open(dsn string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	// database/sql 은 기본적으로 커넥션 수를 제한하지 않아, 풀에 유휴 커넥션이 없으면 무조건
-	// 새로 열어 PostgreSQL 의 max_connections(기본 100)까지 밀어붙이고 나서야 거절당한다.
-	// 그러면 부하가 높을 때 쿼리는 "읽을 값이 없음"이 아니라 `FATAL: sorry, too many clients
-	// already` 라는 오류를 받고, 이 오류는 아래 인증 경로의 "읽기 실패"와 같은 모양이 된다.
-	// 상한을 두면 초과분은 유휴 커넥션을 기다려(오류 대신 느려짐), reset-password.sh.psql 을
-	// 위한 여유도 남는다. max_connections 를 낮춰 운영하면 이 값도 함께 낮춘다.
+
 	sqlDB.SetMaxOpenConns(maxOpenConns)
 	sqlDB.SetMaxIdleConns(maxOpenConns)
 	sqlDB.SetConnMaxLifetime(30 * time.Minute)
@@ -196,17 +185,11 @@ type builtinAgent struct {
 
 type promptVar struct{ name, desc, example, source string }
 
-// intp 返回 v 的指针,用于给 builtinAgent 可选字段(如 runSeconds)显式取值.
 func intp(v int) *int { return &v }
 
-// builtinAgents mirrors docs section 5(a). 内置工具不入库;这里只 seed agent + 变量目录.
-// 注:planner/worker/mainagent/auto 的交互式 shell 默认由下方 interactive_shell_default_v1
-// 块统一置 true(尊重后续 toggle);这里的 interactiveShell 只给需要「建行即默认开」的新 agent.
 var builtinAgents = []builtinAgent{
 	{"goals", "Goal Decomposer", "goals", "Decompose a pentest objective into independent, verifiable sub-goals.", []promptVar{
 		{"EngagementDescription", "Engagement description (target/context)", "Test the example.com site", "exploration"},
-		// Now 是全局 runtime 变量(见 server.globalPromptVars),不再在各 agent 目录里
-		// 重复定义,否则 withGlobalVars 追加时会与全局项撞名.
 	}, false, nil},
 	{"planner", "Planner", "planner", "Read the situation, judge objectives, and add exploration intents only when a genuinely uncovered direction exists (one planning loop per task).", []promptVar{
 		{"Goal", "Overall task goal", "Gain admin access to example.com", "exploration"},
@@ -221,9 +204,9 @@ var builtinAgents = []builtinAgent{
 		{"ProxyAddr", "Recorded proxy address (drives the if dual-wording)", "127.0.0.1:8080", "runtime"},
 		{"WorkerName", "Worker self-identifier (optional)", "worker-1", "runtime"},
 	}, false, nil},
-	// Auto:内置「平台操作」agent.不参与渗透编排循环,经对话页驱动,用工具操作平台.
+
 	{"auto", "Platform Assistant", "assistant", "Platform assistant: use tools to manage tasks (create/view/pause/hint) and assets, and to create/modify skills, custom tools, and MCP servers.", nil, false, nil},
-	// 渗透测试:内置「独立渗透」agent.经对话页驱动,一人从侦察到收尾走完整条渗透链,自己规划自己执行自己验证.默认开启交互式 shell.
+
 	{"pentest", "Solo Pentest", "assistant", "Solo pentest agent: one agent runs the whole chain from recon -> attack surface discovery -> exploitation -> verification -> wrap-up, planning, executing, and adversarially verifying on its own.", nil, true, intp(0)},
 }
 
@@ -252,8 +235,7 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 	}
 	// Drop catalog entries for variables that were renamed, so the white-list no
 	// longer advertises a name templates can't resolve (EngagementTitle->Description).
-	// 'Now' 从各 agent 目录提升为全局 runtime 变量后,旧库里 goals 仍残留一条 'Now'
-	// 会与全局项撞名(前端变量列表 key 重复);一并清掉.
+
 	if _, err := d.Exec(`DELETE FROM agent_prompt_vars WHERE var_name IN ('EngagementTitle', 'CoverageGaps', 'Now')`); err != nil {
 		return fmt.Errorf("cleanup renamed vars: %w", err)
 	}
@@ -266,8 +248,7 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 		}
 		_ = d.SetSetting("interactive_shell_default_v1", "true")
 	}
-	// Seed the built-in browser (Playwright) MCP once -- DISABLED by default (用户
-	// 需要时自行启用), no proxy by default. The traffic-capture toggle injects/strips
+
 	// the recording proxy + CA at runtime (server.Manager.syncBrowserMCPProxy).
 	// Insert only if absent so we never clobber user edits (args/env/enabled/
 	// visibility) on restart.
@@ -353,7 +334,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 		priority int
 	}
 	rules := []rule{
-		// -- 系统破坏性命令 (priority 100) ----------------------------------
+
 		{
 			name:     "[内置] 递归强制删除 rm -rf",
 			target:   "tool_input",
@@ -435,7 +416,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			message:  "禁止清空防火墙规则(iptables -F / nft flush)",
 			priority: 100,
 		},
-		// -- 数据库破坏性操作 (priority 90) ---------------------------------
+
 		{
 			name:     "[内置] SQL DROP DATABASE / TABLE / SCHEMA",
 			target:   "tool_input",
@@ -472,11 +453,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			message:  "禁止执行 Redis FLUSHALL / FLUSHDB,可能清空全部缓存数据",
 			priority: 90,
 		},
-		// -- HTTP 破坏性请求 (priority 80) ----------------------------------
-		// Agent 发送 DELETE 请求的三种常见方式:
-		//   1. curl -X DELETE / --request DELETE(Bash 工具直接执行或写入脚本)
-		//   2. Python HTTP 客户端 .delete() 方法
-		//   3. JS/通用脚本里的 method: 'DELETE' / method="DELETE"
+
 		{
 			name:     "[内置] curl / wget 发送 DELETE 请求",
 			target:   "tool_input",
@@ -530,7 +507,7 @@ ON CONFLICT DO NOTHING`,
 // seedDefaultInterceptRulesV2 migrates the two safety patterns that used to be
 // hard-coded in guard.go (destructive shell + data-exfil pipe) into ordinary
 // intercept rules. Gated by its own flag so it also lands on DBs that already ran
-// v1. Unlike the old guard.go floor, these are plain [内置] rules -- the user can
+
 // disable or delete them. The exfil rule ships DISABLED by default (its
 // curl/wget/nc pipe pattern mis-fires on legitimate CTF/pentest reverse-shell and
 // data-transfer pipes); enable it manually when exfil gating is actually wanted.

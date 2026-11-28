@@ -344,10 +344,6 @@ func TestHardVsSoftClassification(t *testing.T) {
 	}
 }
 
-// CLI 适配器契约(cli-adapter-codex section 4):kind=cli 档案收到带 Tools 的请求时以
-// "capability not supported" 立刻失败,由链路穿透到下一档案 ---- 无需专用绑定代码.
-// 该错误不含 HTTP status(statusOf -> 0),故必须读作可转移(transient):熔断器若
-// 因此打开,一个 CLI 档案在第一次工具请求后就会永久变暗.
 func TestCliCapabilityRejectionFailsThrough(t *testing.T) {
 	cliHead := &fakeProv{name: "cli", errs: []error{errors.New("cli: capability not supported (no function-calling surface)")}}
 	b := okProv("b", "toolcall")

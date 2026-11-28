@@ -10,13 +10,8 @@ import (
 	"forge/db"
 )
 
-// 이 테스트는 상류 FORGE(0.3.15 계열)에 있던
-// GET /api/intercept/judge/usage 를 이 포크로 되가져오면서 함께 추가한 것이다.
-// 폴백 판정(judge) 이 소비한 토큰 누계와 일자별 계열이 실제 DB 에서 정확히
-// 집계되는지, 그리고 DB 가 없을 때도 500 이 아니라 빈 계열로 응답하는지 본다.
 //
-// DB 설정이 없으면 다른 통합 테스트처럼 건너뛴다(server/testmain_test.go 참고).
-//
+
 // These tests cover the endpoint restored from upstream FORGE: judge token totals
 // and the per-day series, plus the no-database graceful path.
 const judgeFixtureModel = "judge-usage-test-fixture"
@@ -33,8 +28,7 @@ func judgeUsageRig(t *testing.T) (*Server, *db.DB) {
 		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	// llm_usage 는 schema.sql 이 아니라 Go 쪽 EnsureLLMUsageTable() 이 만든다.
-	// db 패키지의 기존 테스트(finding_traffic_archive_test.go 등)와 같은 방식으로 맞춘다.
+
 	if err := d.EnsureLLMUsageTable(); err != nil {
 		t.Fatalf("EnsureLLMUsageTable 실패: %v", err)
 	}
@@ -73,8 +67,6 @@ VALUES ($1,$2,'fixture',$3,$4,$5,$6,'ok', now() - ($7 * interval '1 day'))`,
 	}
 }
 
-// TestInterceptJudgeUsageAggregates: 누계는 worker='judge' 행만 세고, 일자 계열에
-// 오늘 버킷이 생기며, judge 가 아닌 행은 어떤 값에도 영향을 주지 않아야 한다.
 func TestInterceptJudgeUsageAggregates(t *testing.T) {
 	s, d := judgeUsageRig(t)
 
@@ -125,7 +117,6 @@ func TestInterceptJudgeUsageAggregates(t *testing.T) {
 	}
 }
 
-// TestInterceptJudgeUsageDaysWindow: days 는 일자 계열만 좁히고 누계는 전체 기간이다.
 func TestInterceptJudgeUsageDaysWindow(t *testing.T) {
 	s, d := judgeUsageRig(t)
 
@@ -149,8 +140,6 @@ func TestInterceptJudgeUsageDaysWindow(t *testing.T) {
 	}
 }
 
-// TestInterceptJudgeUsageWithoutDatabase: DB 미연결이어도 설정 화면이 깨지지 않도록
-// 200 + 빈 계열로 응답한다(판정 자체가 꺼져 있는 상태).
 func TestInterceptJudgeUsageWithoutDatabase(t *testing.T) {
 	s := &Server{m: &Manager{}}
 

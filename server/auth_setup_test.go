@@ -10,11 +10,6 @@ import (
 	"time"
 )
 
-// 첫 실행 관리자 계정 선점(/api/auth/init 무인증 호출) 제보에 대한 수정을 DB 없이
-// 지키는 단위 테스트다. 비밀번호 해시에 묶인 토큰 서명, CORS 허용 목록, 실패 시도 제한,
-// 루프백 바인딩 판정을 각각 확인한다. DB 를 거치는 전체 흐름은
-// auth_init_db_test.go 가 맡는다.
-
 func TestSetAuthCookieIsHTTPOnly(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "https://forge.example/api/auth/login", nil)

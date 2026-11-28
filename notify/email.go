@@ -23,7 +23,6 @@ const (
 	emailSessionTimeout = 45 * time.Second
 )
 
-// emailChannel 实现 SMTP 邮件投递.
 type emailChannel struct{}
 
 func (emailChannel) Kind() string { return KindEmail }

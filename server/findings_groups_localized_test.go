@@ -8,12 +8,6 @@ import (
 	"testing"
 )
 
-// findings_groups.go 의 사용자 노출 문구를 영어 기본 출력으로 유지하는 회귀 방어 테스트다.
-// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를 재사용한다.
-
-// TestDeepenFindingBodyTooLargeLocalized 는 본문 초과(413) 응답이 영어 기본값임을 실제 HTTP 로
-// 확인한다. 이 경로는 MaxBytesReader 디코드 단계에서 반환되어 s.m.pg(DB) 에 닿기 전에 끝나므로
-// 빈 Server 로도 끝까지 돈다.
 func TestDeepenFindingBodyTooLargeLocalized(t *testing.T) {
 	s := &Server{}
 	body := `{"description":"` + strings.Repeat("a", 33<<10) + `"}`
@@ -38,10 +32,6 @@ func TestDeepenFindingBodyTooLargeLocalized(t *testing.T) {
 	assertEnglishOutput(t, "body_too_large", resp.Error)
 }
 
-// TestFindingFollowUpAuditSummaryLocalized 는 후속 의도 활동 요약 상수가 영어 기본값임을 단언한다.
-// 이 요약을 저장하는 AddFindingFollowUpIntent 는 DB 트랜잭션이 필요해 DB 없는 이 호스트에서
-// 끝까지 못 도므로 상수 자체를 단언한다. 이 문구는 에이전트가 읽는 의도 payload(사용자가
-// 입력한 description)와 분리된, 활동 타임라인 표시 전용 요약이다.
 func TestFindingFollowUpAuditSummaryLocalized(t *testing.T) {
 	assertEnglishOutput(t, "follow_up_summary", auditFindingFollowUpSummary)
 }

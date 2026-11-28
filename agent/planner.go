@@ -408,24 +408,19 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if origin, _ := ts.OriginFactID(); origin > 0 {
 		tsx.SetOwnerNode(origin) // planner-side anchors default to the task root (origin fact)
 	}
-	// 领域工具 + 基础默认工具集(Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash)
-	// 资产覆盖度功能关闭时剔除 add_task_scope/list_untested_assets(不入 prompt).
+
 	base := append(tsx.DropCoverageTools(tsx.PlannerTools()), actool.DefaultTools()...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
 	tools, def, cleanup := AugmentTools(ctx, "planner", base)
 	defer cleanup()
-	// 关键态势(刚完成的意图 + 预取的完整图)改放【本轮 user 输入】(见下方 input),system
-	// 只留静态规划正文.move-out 让 system 每轮稳定,更利于缓存;代价是若单轮变长,态势可能
-	// 被 compaction 压缩(planner 单轮通常短,风险低).situational 会拼进下方 input.
+
 	situational := tsx.plannerSituational(triggers)
-	// 任务级 deadline / 终局模式(经 ctx 注入,见 taskclock.go).终局那一轮把任务超时
-	// planner 收尾词作为【本轮操作指令】拼进本轮 user 输入(随 situational),让它只做最后
-	// 目标判定,不产新意图.
+
 	tc := taskClockFrom(ctx)
 	if tc.Final {
 		situational += "\n\n【任务终局收尾(本轮特殊指令,覆盖上面的常规规划流程)】:" + resolveTaskTimeoutWrapup("planner")
 	}
-	// 本任务的工作目录 <workDir>/tasks/<taskID>,先建好.
+
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
@@ -433,8 +428,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		sysBody += constraintBlock(ts) // 操作约束(若有)注入系统提示,框定探索边界
 	}
 	system, boundary := deferredSystem(sysBody, def)
-	// planner 无自身墙钟预算;有 deadline 时把 MaxDuration 夹逼到剩余,让在跑的规划轮在
-	// 任务到点时进收尾(因超时->任务超时词,因步数->per-run 词).
+
 	maxDur, clamped := clampMaxDuration(tc.DeadlineUnix, 0)
 	settle := wrapupSettlement("planner", nil)
 	if tc.DeadlineUnix > 0 {
@@ -451,8 +445,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		EnableWebFetch:  true, // 走记录代理留痕;载入代理 CA 验证 MITM 重签的 HTTPS 证书
 		WebFetchProxy:   p.proxyAddr,
 		WebFetchCACert:  p.proxyCACert,
-		// 联网搜索(可选).ddgs 无需 key;brave-free 需 BraveKey;tavily 需 TavilyKey.
-		// WebSearchProxy 是独立出口代理(http/https/socks5),与记录流量的 MITM 代理无关;空则直连.
+
 		EnableWebSearch:       p.webSearch.Enabled,
 		WebSearchBackend:      p.webSearch.Backend,
 		BraveSearchAPIKey:     p.webSearch.BraveKey,
@@ -467,11 +460,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		MaxTurns:              p.maxTurns, // 0 = unlimited (configurable in agent management)
 		MaxDuration:           maxDur,     // 0=不限;有 deadline 时=距 deadline 剩余
 		Compaction:            compactionConfig(p.compactionWindow()),
-		// 跨唤醒共享的规划待办:让串行链在多轮之间保留(session 是新的,store 不是).
+
 		Todos: p.todoFor(ts.ID()),
-		// 命中【本轮】步数预算-> SDK 跑收尾:把本轮已想清楚的结论落地(该派的 add_intent,
-		// 能证的 prove_goal,串行链记 TodoWrite),而非停止规划----planner 之后仍会被反复唤醒.
-		// clamped(被任务 deadline 夹逼)时改用 PromptByReason(见 wrapupSettlementForTask).
+
 		Settlement:   settle,
 		NonStreaming: p.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
 		MaxTokens:    p.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
@@ -480,26 +471,21 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		opts.Transcript = p.tx
 		opts.SessionID = fmt.Sprintf("exp%d-planner", ts.ID())
 	}
-	// 实验功能:开启后由 noa 接管上下文压缩(归档集中在 <workDir>/noa/<SessionID> 下,持久).
+
 	noaSession := fmt.Sprintf("exp%d-planner", ts.ID())
 	enableNoa(&opts, p.noaEnabledFn, p.workDir, noaSession, noaWarn(noaSession))
-	// 态势(刚完成的意图 + 完整图)现在拼进本轮 user 输入(见下方 input).user 里还有
-	// 指令 + 跨唤醒待办(todo 是模型自己的规划便签,可再生,放 user 即可).
-	// 开场白按「本轮有无具体变动」分两种:有变动 -> 指向下方【实际变动】块;无变动
-	// (心跳定时巡检 / hint / 恢复等) -> 别谎称"图发生了变化",转而提示顺带复查在跑意图.
+
 	lead := "刚有具体变动(见下面的【本次触发本轮的实际变动】),据此规划下一步:"
 	if len(triggers) == 0 {
 		lead = "本轮是**定时巡检(心跳到点)/无具体变动信号**的唤醒----图不一定有新变动.顺带复查在跑意图:长时间无进展或跑偏的用 steer_work 纠偏,方向整个错的用 kill_work 止损;再判定目标,决定是否补方向:"
-		// 心跳/无变动唤醒时,若全图已无任何 open 或 running 意图 -> 探索已停摆(没 worker 在跑,
-		// 也没排队方向).明确告知 planner 并强制其本轮补出新方向,别只复查在跑意图后空转一轮.
+
 		if active, err := ts.HasActiveIntent(); err == nil && !active {
 			lead = "本轮是**定时巡检(心跳到点)**的唤醒,且当前**已没有任何 open 或 running 的意图**----没有 worker 在跑,也没有排队中的方向.先据态势判定目标:若目标已达成,用 prove_goal 标记;若目标已被充分测试证明无法达成,目标不可达或所有方向已穷尽,用 abandon_goal 附带证据标记放弃;若仍有未覆盖且未尝试的有效方向,则补产出新意图推进目标:"
 		}
 	}
 	input := lead + situational + "\n\n据上面的态势,判定目标:目标已【真正达成】时用 prove_goal 逐个标记;目标已被充分测试证明不可行,不可达或方向已穷尽时,用 abandon_goal 附带事实/发现证据标记放弃(严禁无证据放弃,也不得在方向已穷尽时盲目重复派发意图).若仍有 open 目标且存在有效的新方向,派发推进目标的新意图;若所有目标均已了结(met 或 abandoned),无需派发新意图,任务在意图跑干后自动收尾(切勿仅靠产出 0 意图挂起目标,耗尽的目标必须显式调用 abandon_goal 了结)." +
 		renderPlannerTodos(opts.Todos.List())
-	// MaxDuration 现在会在墙钟到点打断在跑工具并就地进收尾(在活 ctx 上),单轮卡死不再
-	// 绕过收尾,无需外部硬 ctx 兜底.ctx 只承载 pause / kill / shutdown.
+
 	_, _, err = captureRun(ctx, opts, input,
 		func(r db.Activity) {
 			if emit != nil {

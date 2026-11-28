@@ -144,7 +144,6 @@ func (a *Asset) interceptCandidates() (domains, ips, urls []string) {
 	return domains, ips, urls
 }
 
-// InterceptLabel 返回资产的简短标识,用于给 agent 的说明消息.
 func (a *Asset) InterceptLabel() string {
 	var target string
 	switch {
@@ -160,7 +159,6 @@ func (a *Asset) InterceptLabel() string {
 	return fmt.Sprintf("资产#%d[%s] %s", a.ID, a.Type, target)
 }
 
-// hasEnabledRule 判断规则集里是否存在任一启用规则.
 func hasEnabledRule(rules []AssetInterceptRule) bool {
 	for _, r := range rules {
 		if r.Enabled {
@@ -170,19 +168,13 @@ func hasEnabledRule(rules []AssetInterceptRule) bool {
 	return false
 }
 
-// AssetGateDecision 是「先拦截后允许」闸门对一组候选串的判定结果.
 type AssetGateDecision struct {
 	Allowed bool
 	Reason  string // 被拒原因(不含资产标识);Allowed=true 时为空
 }
 
-// EvaluateAssetGate 执行任务级闸门判定:
-//  1. 命中任一启用的 blockRules -> 拒绝(拦截原因).
-//  2. 否则若 allowRules 存在启用项且都不命中 -> 拒绝(不在允许范围).
-//  3. 否则放行.
 //
-// allowRules 为空/无启用项时,允许闸门不生效(即不启用白名单,全部放行),
-// 避免「未配置允许规则」把所有资产挡掉.
+
 func EvaluateAssetGate(blockRules, allowRules []AssetInterceptRule, domains, ips, urls []string) AssetGateDecision {
 	if rule, _, ok := MatchAssetInterceptRules(blockRules, domains, ips, urls); ok {
 		return AssetGateDecision{Allowed: false, Reason: rule.Reason()}
@@ -195,26 +187,19 @@ func EvaluateAssetGate(blockRules, allowRules []AssetInterceptRule, domains, ips
 	return AssetGateDecision{Allowed: true}
 }
 
-// AssetInterceptHit 描述一个被闸门拒绝的资产(拦截命中 或 不在允许范围).
 type AssetInterceptHit struct {
 	Asset  *Asset
 	Reason string // 可读原因
 }
 
-// Describe 返回一条可读的说明:资产信息 + 原因.
 func (h AssetInterceptHit) Describe() string {
 	return fmt.Sprintf("%s -> %s", h.Asset.InterceptLabel(), h.Reason)
 }
 
-// ListAssetInterceptRules 是 *DB 同名方法的透传,让只持有 AssetStore 的调用方
-// (如 agent 工具)也能读取规则.
 func (s *AssetStore) ListAssetInterceptRules() ([]AssetInterceptRule, error) {
 	return s.db.ListAssetInterceptRules()
 }
 
-// CheckAssetsIntercept 按 id 载入资产,逐个执行「先拦截后允许」闸门判定,返回所有
-// 被拒的资产.拦截规则 = 全局 U 任务级 block;允许规则 = 任务级 allow(仅本任务).
-// 无 id 时快速返回.用全局 GetByIDs(不受任务范围过滤)以保证拦截不被 scope 削弱.
 func (s *AssetStore) CheckAssetsIntercept(taskID int64, ids []int64) ([]AssetInterceptHit, error) {
 	if len(ids) == 0 {
 		return nil, nil

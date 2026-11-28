@@ -15,25 +15,14 @@ import (
 	actool "forge/internal/norma/tool"
 )
 
-// 本文件实现 Phase 5「云枚举器」外部工具包装(依据 docs/phase5-cloud-enum-design.md).
-// aws-enumerator 是一个只读 AWS 枚举
-// 二进制(600+ Get/List/Describe API,不含写入).FORGE 以 host 工具方式把它包成
-// `aws_enum`,遵循与 Phase 3 CLI 工作包相同的进程纪律:exec.LookPath 发现,参数数组
-// 禁 shell,有界 stdout/stderr,ctx 取消 kills 进程树,env 严格白名单(不转发任何
-// FORGE 机密).Credentials are supplied by the owner in system settings and are
 // injected into the child process env only when it is started; at rest they are
 // encrypted with AES-256-GCM (key in data/vault.key) and are never echoed to logs
-// or model records. 三态就绪:可执行存在(present)-> 适配器支持(supported)-> 凭证已配置(ready).
 
-// 设置键:云枚举 AWS 凭证(JSON,含 access_key_id / secret_access_key / region /
-// session_token)与可选的二进制路径覆盖.凭证只在子进程 env 白名单里注入,绝不
-// 进入 agent 工具面,日志或 llmrec.
 const (
 	settingAWSCreds   = "aws_enum_creds"
 	settingAWSEnumExe = "aws_enumerator_path"
 )
 
-// awsCreds 是 aws-enumerator 需要的凭证快照.字段名与 AWS SDK 环境变量一一对应.
 type awsCreds struct {
 	AccessKeyID     string `json:"access_key_id"`
 	SecretAccessKey string `json:"secret_access_key"`
@@ -41,7 +30,6 @@ type awsCreds struct {
 	SessionToken    string `json:"session_token"`
 }
 
-// masked 返回仅保留提示的凭证视图(用于错误/审计,绝不打印明文).
 func (c awsCreds) masked() string {
 	hint := func(s string, keep int) string {
 		if s == "" {
@@ -55,7 +43,6 @@ func (c awsCreds) masked() string {
 	return fmt.Sprintf("access_key_id=%s region=%s", hint(c.AccessKeyID, 4), c.Region)
 }
 
-// cloudEnumProbeResult 是三态就绪报告.Hint 只陈述 FORGE 自己的结论,不回声子进程输出.
 type cloudEnumProbeResult struct {
 	Adapter   string `json:"adapter"`
 	Present   bool   `json:"present"`
@@ -65,11 +52,8 @@ type cloudEnumProbeResult struct {
 	Hint      string `json:"hint,omitempty"`
 }
 
-// cloudEnumTimeout 是单次枚举的运行上限(全服务枚举可能较慢).
 const cloudEnumTimeout = 10 * time.Minute
 
-// cloudEnumEnv 构造子进程的严格白名单环境:仅 AWS 凭证 + 一个最小安全基集.FORGE 自身
-// 的机密(ANTHROPIC/OPENAI key,代理,JWT 等)一律不转发.
 func cloudEnumEnv(creds awsCreds) []string {
 	env := make([]string, 0, 12)
 	add := func(k, v string) {
@@ -81,11 +65,10 @@ func cloudEnumEnv(creds awsCreds) []string {
 	add("AWS_SECRET_ACCESS_KEY", creds.SecretAccessKey)
 	add("AWS_SESSION_TOKEN", creds.SessionToken)
 	add("AWS_REGION", creds.Region)
-	// 二进制运行所需的最小系统基集(不含任何 FORGE 业务机密).
+
 	return append(env, enumBaseEnv()...)
 }
 
-// limitedBuffer 是有界的字节缓冲:超出 limit 的写入被丢弃,避免子进程输出把内存/上下文冲爆.
 type limitedBuffer struct {
 	b     bytes.Buffer
 	limit int
@@ -104,8 +87,6 @@ func (l *limitedBuffer) Write(p []byte) (int, error) {
 
 func (l *limitedBuffer) String() string { return l.b.String() }
 
-// killCloudEnumTree 终止子进程(树).Windows 用 taskkill /T /F 保证连同孙进程一起回收;
-// 其余平台退回直接 Kill.与 agent/cli 的进程纪律一致.
 func killCloudEnumTree(c *exec.Cmd) {
 	if c.Process == nil {
 		return
@@ -122,13 +103,10 @@ func killCloudEnumTree(c *exec.Cmd) {
 	}
 }
 
-// runCloudEnumBinary 驱动一个 aws-enumerator 子进程:参数数组(禁 shell),有界输出,
-// 超时,ctx 取消 kills 进程树.返回合并的 stdout+stderr.
 func runCloudEnumBinary(ctx context.Context, exe string, argv []string, env []string, timeout time.Duration) (string, error) {
 	return runEnumBinary(ctx, "aws-enumerator", exe, argv, env, timeout)
 }
 
-// makeCloudEnumProbe 组装三态就绪报告(exeFound = 二进制可发现,credsReady = 凭证已配置).
 func makeCloudEnumProbe(exeFound, credsReady bool) cloudEnumProbeResult {
 	return makeEnumProbe("aws-enumerator",
 		"aws-enumerator not found in PATH; install it or set aws_enumerator_path in system settings",
@@ -136,7 +114,6 @@ func makeCloudEnumProbe(exeFound, credsReady bool) cloudEnumProbeResult {
 		exeFound, credsReady)
 }
 
-// awsCreds 读取操作者配置的 AWS 凭证.ok=false 表示未配置或不完整.A legacy
 // plaintext row is re-saved sealed in this same call; decryption or key failures
 // are returned (not folded into "unset") so the operator sees the real cause.
 func (s *Server) awsCreds() (awsCreds, bool, error) {
@@ -151,12 +128,10 @@ func (s *Server) awsCreds() (awsCreds, bool, error) {
 	return c, true, nil
 }
 
-// cloudEnumExe 解析 aws-enumerator 二进制:显式路径覆盖 > PATH 查找.
 func (s *Server) cloudEnumExe() (string, error) {
 	return s.enumExe(settingAWSEnumExe, "aws-enumerator")
 }
 
-// runCloudEnum 执行一次 AWS 枚举:发现二进制 -> 校验凭证 -> 参数数组调用 enum 子命令.
 func (s *Server) runCloudEnum(ctx context.Context, services, speed string) (string, error) {
 	exe, err := s.cloudEnumExe()
 	if err != nil {
@@ -186,7 +161,6 @@ func (s *Server) runCloudEnum(ctx context.Context, services, speed string) (stri
 	return out, nil
 }
 
-// cloudEnumProbe 报告 aws-enumerator 的三态就绪(present/supported/ready).
 func (s *Server) cloudEnumProbe() cloudEnumProbeResult {
 	_, err := s.cloudEnumExe()
 	_, credsReady, credsErr := s.awsCreds()
@@ -196,7 +170,6 @@ func (s *Server) cloudEnumProbe() cloudEnumProbeResult {
 	return makeCloudEnumProbe(err == nil, credsReady)
 }
 
-// cloudEnumTool 返回 `aws_enum` 内置工具(host 工具,经 tools 表按 agent 绑定).
 func (s *Server) cloudEnumTool() actool.CoreTool {
 	return wrTool("aws_enum",
 		"枚举目标 AWS 账号的云资源(只读 Get/List/Describe API,600+ 调用,不执行写入).Configure AWS credentials (access_key_id / secret_access_key / region, optional session_token) in system settings first -- they are encrypted at rest on the server (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs.结果以 JSON 落盘于工作区;把关键结论用 record_fact / report_finding 记入探索图并标注 provenance=aws-enumerator.services 传逗号分隔服务名(如 iam,s3,sts,ec2)或 all;speed 控制并发节奏(slow/normal/fast,默认 normal).",
@@ -218,13 +191,10 @@ func (s *Server) cloudEnumTool() actool.CoreTool {
 		})
 }
 
-// cloudEnumTools 返回云枚举 host 工具集(aws/azure/gcp).
 func (s *Server) cloudEnumTools() []actool.CoreTool {
 	return []actool.CoreTool{s.cloudEnumTool(), s.azureEnumTool(), s.gcpEnumTool()}
 }
 
-// seedCloudEnum 把云枚举工具播种进 tools 表(首插入 only),默认绑定给 worker.绑定可
-// 在工具管理页按 agent 调整.与 traffic 工具同构.
 func (s *Server) seedCloudEnum() error {
 	for _, t := range s.cloudEnumTools() {
 		schema, _ := json.Marshal(t.InputSchema())

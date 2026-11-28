@@ -23,9 +23,6 @@ import (
 	"forge/sidequestion"
 )
 
-// User-facing side-question (곁질문) messages surfaced through the HTTP API and
-// the exchange status, localized to Korean (BRIEF 현지화 방침). "Worker" and
-// "메인 에이전트"/"메인 대화" match the UI terms; "[btw]" log lines stay as-is.
 const (
 	sideErrCtxNotSaved        = "The side-question context has not been saved yet. Please try again."
 	sideErrModelConfigChanged = "The model configuration was deleted or changed. Run the main agent first to refresh the context."

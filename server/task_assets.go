@@ -10,8 +10,6 @@ import (
 
 const maxTaskAssetRequestBytes = 512 << 10
 
-// 작업 자산 API 가 사용자에게 돌려주는 오류 응답 문구. 필드명(scope.asset_ids)은
-// 요청 본문 키라 원문 그대로 두고, 사람이 읽는 메시지만 영어 기본값으로 둔다.
 const (
 	errTaskAssetRequestTooLarge = "The request body is too large"
 	errTaskAssetScopeConflict   = "scope and asset_ids cannot be submitted at the same time"

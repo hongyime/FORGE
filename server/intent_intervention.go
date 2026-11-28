@@ -12,9 +12,6 @@ import (
 
 const maxWorkerMessageBytes = 64 << 10
 
-// Worker 개입(사람이 작성한 메시지를 일시정지된 Worker 의도에 주입) API 의 사용자 노출
-// 에러 응답 문구다. 한국어 UI 에서 토스트로 그대로 노출되므로 영어 기본값으로 둔다. Worker 는
-// 엔진 역할 이름이라 로마자를 유지하고(용어집), request_id 는 요청 필드명이라 원문 보존.
 const (
 	errIntentRequestTooLarge   = "The request body is too large"
 	errIntentMessageEmpty      = "The message cannot be empty"

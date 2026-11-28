@@ -32,10 +32,6 @@ func (s *Server) chatGuard() *guard.Guard {
 	return g
 }
 
-// 사용자에게 노출되는 판정(judge) 모델 오류 메시지. 이 오류는
-// intercept.Judge 가 msgModelApprovalFailed 로 감싸 Decision.Message 로 노출하므로,
-// 래퍼(intercept 패키지)와 언어가 어긋나지 않게 한국어 소스 리터럴을 유지하고 영어 기본
-// 출력으로 렌더링한다.
 const (
 	errNoJudgeModel          = "No usable judge model is configured"
 	errJudgeModelUnavailable = "Judgment model profile #%d is not available"
@@ -392,8 +388,6 @@ func (s *Server) interceptDecide(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// --- tool-config (全局工具拦截范围) ---
-
 // interceptGetToolConfig returns the list of tool names that are currently
 // configured to enter the intercept rule system.
 func (s *Server) interceptGetToolConfig(w http.ResponseWriter, r *http.Request) {
@@ -424,8 +418,6 @@ func (s *Server) interceptSetToolConfig(w http.ResponseWriter, r *http.Request) 
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
-
-// --- LLM fallback judge config (全局模型兜底) ---
 
 // interceptGetJudgeConfig returns the resolved judge configuration. Prompt is the
 // effective prompt (built-in template when unset), so the UI can prefill it.

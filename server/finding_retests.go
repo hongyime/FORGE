@@ -18,13 +18,6 @@ import (
 	actool "forge/internal/norma/tool"
 )
 
-// 사용자 노출 HTTP 에러 응답 문구. 아래 네 문구는 startFindingRetest HTTP 핸들러에서만
-// 반환되고 에이전트 도구 경로(findingRetestTools 의 roTool/wrTool 설명.파라미터 설명.
-// actool.Errorf)에는 닿지 않으므로 사용자 언어로 번역한다. 반대로 도구 설명
-// (get_finding_retest_context.record_finding_retest_result).파라미터 설명.
-// actool.Errorf(153행 회차 미연결 안내)와 seedFindingRetester 의 DB 시드 에이전트
-// 이름(漏洞复测).프로필.note(内置默认)는 에이전트가 읽는 두뇌 입력이거나 시드라
-// 원문을 보존한다(각 지점 주석 참조, F16 두뇌 경계 계열).
 const (
 	errFindingRetestNotesTooLong    = "The re-validation note can be up to 4000 characters"
 	errFindingRetestAgentMissing    = "The vulnerability revalidation agent is missing or disabled. Configure retester in Agent Management"
