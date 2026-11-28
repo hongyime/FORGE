@@ -8,9 +8,7 @@ export function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const token = request.cookies.get("forge_token")?.value;
-  const isAuthPage = AUTH_PAGES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+  const isAuthPage = AUTH_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (!token && !isAuthPage) {
     return NextResponse.redirect(new URL("/login", request.url));

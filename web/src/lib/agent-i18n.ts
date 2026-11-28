@@ -15,47 +15,27 @@ export function useAgentLabels() {
   const t = useTranslations("builtinAgents");
 
   return useMemo(() => {
-    const name = (agent: {
-      key: string;
-      name: string;
-      builtin?: boolean;
-    }): string => {
-      if (isSystemSeeded(agent) && t.has(`${agent.key}.name`))
-        return t(`${agent.key}.name`);
+    const name = (agent: { key: string; name: string; builtin?: boolean }): string => {
+      if (isSystemSeeded(agent) && t.has(`${agent.key}.name`)) return t(`${agent.key}.name`);
       return agent.name;
     };
 
-    const description = (agent: {
-      key: string;
-      description?: string;
-      builtin?: boolean;
-    }): string => {
-      if (isSystemSeeded(agent) && t.has(`${agent.key}.description`))
-        return t(`${agent.key}.description`);
+    const description = (agent: { key: string; description?: string; builtin?: boolean }): string => {
+      if (isSystemSeeded(agent) && t.has(`${agent.key}.description`)) return t(`${agent.key}.description`);
       return agent.description ?? "";
     };
 
     const nameByKey = (
       key: string,
-      lookup: (
-        key: string,
-      ) => { key: string; name: string; builtin?: boolean } | undefined,
+      lookup: (key: string) => { key: string; name: string; builtin?: boolean } | undefined,
     ): string => {
       const agent = lookup(key);
 
       return (agent && name(agent)) || key;
     };
 
-    const varLabel = (
-      agentKey: string,
-      builtin: boolean,
-      varName: string,
-      fallback: string,
-    ): string => {
-      if (
-        (builtin || SYSTEM_SEEDED_AGENT_KEYS.has(agentKey)) &&
-        t.has(`${agentKey}.vars.${varName}`)
-      ) {
+    const varLabel = (agentKey: string, builtin: boolean, varName: string, fallback: string): string => {
+      if ((builtin || SYSTEM_SEEDED_AGENT_KEYS.has(agentKey)) && t.has(`${agentKey}.vars.${varName}`)) {
         return t(`${agentKey}.vars.${varName}`);
       }
       return fallback;
@@ -90,8 +70,5 @@ export function useAgentNameByKey(): (key: string) => string {
       alive = false;
     };
   }, []);
-  return useCallback(
-    (key: string) => labels.nameByKey(key, (k) => agents.get(k)),
-    [labels, agents],
-  );
+  return useCallback((key: string) => labels.nameByKey(key, (k) => agents.get(k)), [labels, agents]);
 }

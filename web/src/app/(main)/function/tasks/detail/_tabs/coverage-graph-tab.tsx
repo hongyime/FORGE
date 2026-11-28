@@ -3,41 +3,17 @@
 import * as React from "react";
 
 import type { Graph as G6Graph } from "@antv/g6";
-import {
-  AppWindow,
-  Building2,
-  Globe,
-  Link2,
-  type LucideIcon,
-  Radio,
-  RefreshCw,
-  Server,
-  Waypoints,
-} from "lucide-react";
+import { AppWindow, Building2, Globe, Link2, type LucideIcon, Radio, RefreshCw, Server, Waypoints } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
-import {
-  COVERAGE_CANVAS,
-  COVERAGE_NODE_COLORS,
-  GRAPH_ICON_STROKE,
-} from "@/lib/theme/graph-colors";
-import type {
-  CoverageAssetRef,
-  CoverageAssetRefs,
-  CoverageGraphEdge,
-  CoverageGraphNode,
-} from "@/lib/types";
+import { COVERAGE_CANVAS, COVERAGE_NODE_COLORS, GRAPH_ICON_STROKE } from "@/lib/theme/graph-colors";
+import type { CoverageAssetRef, CoverageAssetRefs, CoverageGraphEdge, CoverageGraphNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const FOLD_LIMIT = 20;
@@ -226,12 +202,9 @@ function computeVisible(
   }
 
   for (const n of nodes) {
-    if (visible.has(n.key))
-      renderNodes.push({ fold: false, key: n.key, kind: n.kind, node: n });
+    if (visible.has(n.key)) renderNodes.push({ fold: false, key: n.key, kind: n.kind, node: n });
   }
-  const renderEdges: CoverageGraphEdge[] = edges.filter(
-    (e) => visible.has(e.src) && visible.has(e.dst),
-  );
+  const renderEdges: CoverageGraphEdge[] = edges.filter((e) => visible.has(e.src) && visible.has(e.dst));
   for (const f of foldNodes) {
     renderNodes.push(f);
     renderEdges.push({ src: f.key, dst: f.parentKey });
@@ -319,32 +292,18 @@ function nodeStroke(d: G6NodeDatum): string {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-function DetailRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   // biome-ignore lint/suspicious/noUnnecessaryConditions: ReactNode may be null/undefined at runtime
   if (children == null || children === "") return null;
   return (
     <div className="flex items-start gap-3 py-1 text-sm">
       <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words text-foreground">
-        {children}
-      </span>
+      <span className="min-w-0 flex-1 break-words text-foreground">{children}</span>
     </div>
   );
 }
 
-function RefList({
-  title,
-  items,
-}: {
-  title: string;
-  items: CoverageAssetRef[];
-}) {
+function RefList({ title, items }: { title: string; items: CoverageAssetRef[] }) {
   const t = useTranslations("taskDetail.coverageGraph");
   if (items.length === 0) return null;
   return (
@@ -358,15 +317,9 @@ function RefList({
             key={`${r.kind}-${r.id}`}
             className="flex flex-wrap items-start gap-2 rounded-md bg-muted/50 px-2 py-1.5 text-xs"
           >
-            <span className="shrink-0 font-mono text-muted-foreground">
-              #{r.id}
-            </span>
-            {r.state && (
-              <span className="shrink-0 text-muted-foreground">{r.state}</span>
-            )}
-            <span className="min-w-32 flex-1 break-words text-foreground">
-              {r.summary || "--"}
-            </span>
+            <span className="shrink-0 font-mono text-muted-foreground">#{r.id}</span>
+            {r.state && <span className="shrink-0 text-muted-foreground">{r.state}</span>}
+            <span className="min-w-32 flex-1 break-words text-foreground">{r.summary || "--"}</span>
             {r.inherited && r.source_task_id && (
               <Badge variant="outline" className="shrink-0">
                 {t("sheet.refSource", { id: r.source_task_id })}
@@ -411,40 +364,25 @@ function AssetSheet({
   }, [node, taskId]);
   function testStateLabel(): React.ReactNode {
     if (!node) return null;
-    if (!node.in_scope)
-      return <span className="text-neutral-400">{t("sheet.outOfScope")}</span>;
-    if (node.tested)
-      return (
-        <span className="text-emerald-600 dark:text-emerald-400">
-          {t("sheet.tested")}
-        </span>
-      );
+    if (!node.in_scope) return <span className="text-neutral-400">{t("sheet.outOfScope")}</span>;
+    if (node.tested) return <span className="text-emerald-600 dark:text-emerald-400">{t("sheet.tested")}</span>;
     return <span className="text-neutral-500">{t("sheet.untested")}</span>;
   }
   return (
     <Sheet open={node !== null} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-md"
-      >
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-md">
         {node && meta && Icon && (
           <>
             <SheetHeader className="border-b p-4">
               <div className="flex items-center gap-2.5 pr-8">
                 <span
-                  className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-lg shadow-sm",
-                    meta.iconBg,
-                  )}
+                  className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg shadow-sm", meta.iconBg)}
                 >
                   <Icon className="size-4 text-white" />
                 </span>
                 <div className="min-w-0">
                   <SheetTitle className="leading-tight">{kindLabel}</SheetTitle>
-                  <span
-                    className="truncate font-mono text-muted-foreground text-xs"
-                    title={node.label}
-                  >
+                  <span className="truncate font-mono text-muted-foreground text-xs" title={node.label}>
                     {node.label}
                   </span>
                 </div>
@@ -453,68 +391,37 @@ function AssetSheet({
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <section>
-                  <h4 className="mb-1 font-medium text-muted-foreground text-xs">
-                    {t("sheet.attributes")}
-                  </h4>
+                  <h4 className="mb-1 font-medium text-muted-foreground text-xs">{t("sheet.attributes")}</h4>
                   <DetailRow label={t("sheet.attrType")}>{kindLabel}</DetailRow>
                   <DetailRow label={t("sheet.attrMembership")}>
                     {t(`sheet.membership.${node.membership ?? "context"}`)}
                   </DetailRow>
-                  <DetailRow label={t("sheet.attrTestState")}>
-                    {testStateLabel()}
-                  </DetailRow>
-                  <DetailRow label={t("sheet.attrDomain")}>
-                    {node.domain}
-                  </DetailRow>
-                  <DetailRow label={t("sheet.attrRootDomain")}>
-                    {node.root_domain}
-                  </DetailRow>
+                  <DetailRow label={t("sheet.attrTestState")}>{testStateLabel()}</DetailRow>
+                  <DetailRow label={t("sheet.attrDomain")}>{node.domain}</DetailRow>
+                  <DetailRow label={t("sheet.attrRootDomain")}>{node.root_domain}</DetailRow>
                   <DetailRow label="IP">{node.ip}</DetailRow>
-                  <DetailRow label={t("sheet.attrPort")}>
-                    {node.port ? node.port : undefined}
-                  </DetailRow>
+                  <DetailRow label={t("sheet.attrPort")}>{node.port ? node.port : undefined}</DetailRow>
                   <DetailRow label="URL">
-                    {node.url ? (
-                      <span className="break-all font-mono text-xs">
-                        {node.url}
-                      </span>
-                    ) : undefined}
+                    {node.url ? <span className="break-all font-mono text-xs">{node.url}</span> : undefined}
                   </DetailRow>
-                  <DetailRow label={t("sheet.attrTitle")}>
-                    {node.page_title}
-                  </DetailRow>
+                  <DetailRow label={t("sheet.attrTitle")}>{node.page_title}</DetailRow>
                   <DetailRow label={t("sheet.attrStatusCode")}>
                     {node.status_code ? node.status_code : undefined}
                   </DetailRow>
-                  <DetailRow label={t("sheet.attrApp")}>
-                    {node.app_name}
-                  </DetailRow>
+                  <DetailRow label={t("sheet.attrApp")}>{node.app_name}</DetailRow>
                   <DetailRow label={t("sheet.attrAssetId")}>
-                    {node.asset_id ? (
-                      <span className="font-mono text-xs">{node.asset_id}</span>
-                    ) : undefined}
+                    {node.asset_id ? <span className="font-mono text-xs">{node.asset_id}</span> : undefined}
                   </DetailRow>
                 </section>
-                {refs &&
-                  (refs.intents.length > 0 ||
-                    refs.facts.length > 0 ||
-                    refs.findings.length > 0) && (
-                    <section className="flex flex-col gap-3 border-t pt-3">
-                      <RefList
-                        title={t("sheet.refIntents")}
-                        items={refs.intents}
-                      />
-                      <RefList title={t("sheet.refFacts")} items={refs.facts} />
-                      <RefList
-                        title={t("sheet.refFindings")}
-                        items={refs.findings}
-                      />
-                    </section>
-                  )}
+                {refs && (refs.intents.length > 0 || refs.facts.length > 0 || refs.findings.length > 0) && (
+                  <section className="flex flex-col gap-3 border-t pt-3">
+                    <RefList title={t("sheet.refIntents")} items={refs.intents} />
+                    <RefList title={t("sheet.refFacts")} items={refs.facts} />
+                    <RefList title={t("sheet.refFindings")} items={refs.findings} />
+                  </section>
+                )}
                 <section className="border-t pt-3">
-                  <h4 className="mb-1.5 font-medium text-muted-foreground text-xs">
-                    {t("sheet.rawData")}
-                  </h4>
+                  <h4 className="mb-1.5 font-medium text-muted-foreground text-xs">{t("sheet.rawData")}</h4>
                   <pre className="max-w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border bg-muted/50 p-3 font-mono text-foreground text-xs leading-relaxed">
                     {raw}
                   </pre>
@@ -545,10 +452,7 @@ function FoldSheet({
   const kindLabel = fold ? t(`kind.${fold.kind}`) : "";
   return (
     <Sheet open={fold !== null} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-md"
-      >
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-md">
         {fold && meta && Icon && (
           <>
             <SheetHeader className="border-b p-4">
@@ -558,9 +462,7 @@ function FoldSheet({
                   count: fold.hidden.length,
                 })}
               </SheetTitle>
-              <p className="text-muted-foreground text-xs">
-                {t("sheet.foldHint")}
-              </p>
+              <p className="text-muted-foreground text-xs">{t("sheet.foldHint")}</p>
             </SheetHeader>
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-1 p-3">
@@ -574,32 +476,21 @@ function FoldSheet({
                     <span
                       className={cn(
                         "flex size-5 shrink-0 items-center justify-center rounded",
-                        n.tested
-                          ? meta.iconBg
-                          : "bg-neutral-400 dark:bg-neutral-600",
+                        n.tested ? meta.iconBg : "bg-neutral-400 dark:bg-neutral-600",
                       )}
                     >
                       <Icon className="size-3 text-white" />
                     </span>
-                    <span
-                      className="min-w-0 flex-1 truncate font-mono text-xs"
-                      title={n.label}
-                    >
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs" title={n.label}>
                       {n.label}
                     </span>
-                    {n.tested && (
-                      <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                    )}
+                    {n.tested && <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />}
                   </button>
                 ))}
               </div>
             </ScrollArea>
             <div className="border-t p-3">
-              <Button
-                className="w-full"
-                variant="outline"
-                onClick={() => onShowMore(fold.groupId)}
-              >
+              <Button className="w-full" variant="outline" onClick={() => onShowMore(fold.groupId)}>
                 {t("sheet.showMore", { step: FOLD_STEP })}
               </Button>
             </div>
@@ -611,13 +502,7 @@ function FoldSheet({
 }
 
 // ---------------------------------------------------------------------------
-function GraphInner({
-  taskId,
-  coverageEnabled = true,
-}: {
-  taskId: string;
-  coverageEnabled?: boolean;
-}) {
+function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; coverageEnabled?: boolean }) {
   const [data, setData] = React.useState<{
     nodes: CoverageGraphNode[];
     edges: CoverageGraphEdge[];
@@ -625,21 +510,15 @@ function GraphInner({
     nodeCount: number;
     edgeCount: number;
   } | null>(null);
-  const [expanded, setExpanded] = React.useState<Map<string, number>>(
-    new Map(),
-  );
-  const [selectedAsset, setSelectedAsset] =
-    React.useState<CoverageGraphNode | null>(null);
-  const [selectedFoldId, setSelectedFoldId] = React.useState<string | null>(
-    null,
-  );
+  const [expanded, setExpanded] = React.useState<Map<string, number>>(new Map());
+  const [selectedAsset, setSelectedAsset] = React.useState<CoverageGraphNode | null>(null);
+  const [selectedFoldId, setSelectedFoldId] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
 
   const t = useTranslations("taskDetail.coverageGraph");
   const kindLabel = React.useCallback((k: Kind) => t(`kind.${k}`), [t]);
   const moreLabel = React.useCallback(
-    (count: number, k: Kind) =>
-      t("graph.moreCount", { kind: t(`kind.${k}`), count }),
+    (count: number, k: Kind) => t("graph.moreCount", { kind: t(`kind.${k}`), count }),
     [t],
   );
 
@@ -660,9 +539,7 @@ function GraphInner({
     api
       .taskCoverageGraph(taskId)
       .then((g) => {
-        const nodes = coverageEnabled
-          ? (g.nodes ?? [])
-          : (g.nodes ?? []).map((n) => ({ ...n, tested: false }));
+        const nodes = coverageEnabled ? (g.nodes ?? []) : (g.nodes ?? []).map((n) => ({ ...n, tested: false }));
         setData({
           nodes,
           edges: g.edges ?? [],
@@ -739,10 +616,8 @@ function GraphInner({
             fill: (d: unknown) => nodeFill(nd(d)),
             stroke: (d: unknown) => nodeStroke(nd(d)),
             lineWidth: (d: unknown) => (nd(d).fold || !nd(d).inScope ? 1 : 1.5),
-            lineDash: (d: unknown) =>
-              nd(d).fold || !nd(d).inScope ? [3, 3] : [0],
-            iconSrc: (d: unknown) =>
-              nd(d).fold ? FOLD_ICON : KIND_ICON[nd(d).kind],
+            lineDash: (d: unknown) => (nd(d).fold || !nd(d).inScope ? [3, 3] : [0]),
+            iconSrc: (d: unknown) => (nd(d).fold ? FOLD_ICON : KIND_ICON[nd(d).kind]),
             iconWidth: (d: unknown) => Math.max(12, nd(d).size * 0.55),
             iconHeight: (d: unknown) => Math.max(12, nd(d).size * 0.55),
             labelText: (d: unknown) => nd(d).lbl,
@@ -759,12 +634,8 @@ function GraphInner({
           style: {
             stroke: COVERAGE_CANVAS.edgeStroke,
             lineWidth: 1,
-            lineDash: (e: unknown) =>
-              String((e as { relation?: string }).relation || "")
-                ? [4, 3]
-                : [0],
-            labelText: (e: unknown) =>
-              String((e as { relation?: string }).relation || ""),
+            lineDash: (e: unknown) => (String((e as { relation?: string }).relation || "") ? [4, 3] : [0]),
+            labelText: (e: unknown) => String((e as { relation?: string }).relation || ""),
             labelFontSize: 9,
             labelFill: COVERAGE_CANVAS.nodeLabel,
             labelBackground: true,
@@ -788,8 +659,7 @@ function GraphInner({
             },
           },
           manyBody: {
-            strength: (d: unknown) =>
-              nd(d).kind === "endpoint" || nd(d).fold ? -60 : -200,
+            strength: (d: unknown) => (nd(d).kind === "endpoint" || nd(d).fold ? -60 : -200),
           },
         },
         behaviors: ["drag-element-force", "drag-canvas", "zoom-canvas"],
@@ -830,8 +700,7 @@ function GraphInner({
 
   const selectedFold =
     selectedFoldId != null
-      ? ((renderNodes.find((n) => n.fold && n.key === selectedFoldId) as
-          FoldNode | undefined) ?? null)
+      ? ((renderNodes.find((n) => n.fold && n.key === selectedFoldId) as FoldNode | undefined) ?? null)
       : null;
   React.useEffect(() => {
     if (selectedFoldId != null && !selectedFold) setSelectedFoldId(null);
@@ -850,32 +719,19 @@ function GraphInner({
         <div className="flex items-center justify-between gap-3">
           {total > 0 ? (
             <span className="text-muted-foreground">
-              {t("graph.scopeIn")}{" "}
-              <span className="font-semibold text-foreground tabular-nums">
-                {inScope}
-              </span>
+              {t("graph.scopeIn")} <span className="font-semibold text-foreground tabular-nums">{inScope}</span>
               {coverageEnabled && (
                 <>
                   {" "}
                   . {t("graph.tested")}{" "}
-                  <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
-                    {tested}
-                  </span>
+                  <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{tested}</span>
                 </>
               )}
             </span>
           ) : (
-            <span className="text-muted-foreground">
-              {loading ? t("graph.loading") : t("graph.empty")}
-            </span>
+            <span className="text-muted-foreground">{loading ? t("graph.loading") : t("graph.empty")}</span>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            onClick={fetchGraph}
-            title={t("graph.refresh")}
-          >
+          <Button variant="ghost" size="icon" className="size-6" onClick={fetchGraph} title={t("graph.refresh")}>
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
           </Button>
         </div>
@@ -884,16 +740,8 @@ function GraphInner({
             const m = kindMeta[k];
             const Icon = m.icon;
             return (
-              <span
-                key={k}
-                className="inline-flex items-center gap-1.5 text-foreground"
-              >
-                <span
-                  className={cn(
-                    "flex size-4 items-center justify-center rounded",
-                    m.iconBg,
-                  )}
-                >
+              <span key={k} className="inline-flex items-center gap-1.5 text-foreground">
+                <span className={cn("flex size-4 items-center justify-center rounded", m.iconBg)}>
                   <Icon className="size-2.5 text-white" />
                 </span>
                 {t(`kind.${k}`)}
@@ -905,12 +753,10 @@ function GraphInner({
           {coverageEnabled && (
             <>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-emerald-500" />{" "}
-                {t("graph.legendTested")}
+                <span className="size-3 rounded-full bg-emerald-500" /> {t("graph.legendTested")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-neutral-400" />{" "}
-                {t("graph.legendUntested")}
+                <span className="size-3 rounded-full bg-neutral-400" /> {t("graph.legendUntested")}
               </span>
             </>
           )}
@@ -927,16 +773,10 @@ function GraphInner({
             })}
           </p>
         )}
-        <p className="border-border/60 border-t pt-2 text-muted-foreground/80 leading-relaxed">
-          {t("graph.hint")}
-        </p>
+        <p className="border-border/60 border-t pt-2 text-muted-foreground/80 leading-relaxed">{t("graph.hint")}</p>
       </div>
 
-      <AssetSheet
-        node={selectedAsset}
-        taskId={taskId}
-        onOpenChange={(o) => !o && setSelectedAsset(null)}
-      />
+      <AssetSheet node={selectedAsset} taskId={taskId} onOpenChange={(o) => !o && setSelectedAsset(null)} />
       <FoldSheet
         fold={selectedFold}
         onOpenChange={(o) => !o && setSelectedFoldId(null)}
@@ -950,13 +790,7 @@ function GraphInner({
   );
 }
 
-export function CoverageGraphTab({
-  taskId,
-  coverageEnabled = true,
-}: {
-  taskId: string;
-  coverageEnabled?: boolean;
-}) {
+export function CoverageGraphTab({ taskId, coverageEnabled = true }: { taskId: string; coverageEnabled?: boolean }) {
   return (
     <Card>
       <CardContent className="p-0">

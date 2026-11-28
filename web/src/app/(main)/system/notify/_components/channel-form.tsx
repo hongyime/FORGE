@@ -5,22 +5,12 @@ import { useTranslations } from "next-intl";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { NotificationFilter } from "@/lib/types";
 
-import {
-  type FieldDef,
-  type FieldKind,
-  SEVERITY_OPTIONS,
-} from "./channel-fields";
+import { type FieldDef, type FieldKind, SEVERITY_OPTIONS } from "./channel-fields";
 
 function asText(v: unknown): string {
   if (typeof v === "string") return v;
@@ -59,15 +49,9 @@ export function ConfigField({
   if (def.kind === "switch") {
     return (
       <div className="flex items-center gap-2 text-sm">
-        <Switch
-          checked={value === true}
-          onCheckedChange={onChange}
-          aria-label={t(def.label)}
-        />
+        <Switch checked={value === true} onCheckedChange={onChange} aria-label={t(def.label)} />
         {t(def.label)}
-        {def.help && (
-          <span className="text-muted-foreground">({t(def.help)})</span>
-        )}
+        {def.help && <span className="text-muted-foreground">({t(def.help)})</span>}
       </div>
     );
   }
@@ -129,9 +113,7 @@ export function ConfigField({
   const hint = masked ? (
     <p className="flex items-center gap-1 text-muted-foreground text-xs">
       <CheckIcon className="size-3" />
-      {maskedTail
-        ? t("masked.savedTail", { tail: maskedTail })
-        : t("masked.saved")}
+      {maskedTail ? t("masked.savedTail", { tail: maskedTail }) : t("masked.saved")}
     </p>
   ) : (
     def.help && <p className="text-muted-foreground text-xs">{t(def.help)}</p>
@@ -153,18 +135,10 @@ export function FilterSummary({ filter }: { filter: NotificationFilter }) {
     const opt = SEVERITY_OPTIONS.find((o) => o.value === filter.min_severity);
     parts.push(opt ? t(opt.label) : filter.min_severity);
   }
-  if (filter.vulnclass_include?.length)
-    parts.push(
-      t("summary.includeCount", { n: filter.vulnclass_include.length }),
-    );
-  if (filter.vulnclass_exclude?.length)
-    parts.push(
-      t("summary.excludeCount", { n: filter.vulnclass_exclude.length }),
-    );
-  if (filter.task_ids?.length)
-    parts.push(t("summary.taskCount", { n: filter.task_ids.length }));
-  if (filter.asset_ids?.length)
-    parts.push(t("summary.assetCount", { n: filter.asset_ids.length }));
+  if (filter.vulnclass_include?.length) parts.push(t("summary.includeCount", { n: filter.vulnclass_include.length }));
+  if (filter.vulnclass_exclude?.length) parts.push(t("summary.excludeCount", { n: filter.vulnclass_exclude.length }));
+  if (filter.task_ids?.length) parts.push(t("summary.taskCount", { n: filter.task_ids.length }));
+  if (filter.asset_ids?.length) parts.push(t("summary.assetCount", { n: filter.asset_ids.length }));
   if (filter.on_status_change) parts.push(t("summary.statusChange"));
   if (parts.length === 0) {
     return <p className="text-muted-foreground text-sm">{t("summary.all")}</p>;

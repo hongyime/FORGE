@@ -18,13 +18,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -52,21 +46,11 @@ function fmtTime(ts: string) {
 }
 
 // FieldRow is one label/value line in the right-hand status panel.
-function FieldRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2.5">
-      <span className="shrink-0 pt-0.5 text-muted-foreground text-xs">
-        {label}
-      </span>
-      <div className="flex min-w-0 flex-col items-end gap-1 text-right text-sm">
-        {children}
-      </div>
+      <span className="shrink-0 pt-0.5 text-muted-foreground text-xs">{label}</span>
+      <div className="flex min-w-0 flex-col items-end gap-1 text-right text-sm">{children}</div>
     </div>
   );
 }
@@ -104,9 +88,7 @@ function FindingDetailInner() {
       try {
         const updated = await api.setFindingSeverity(id, next);
         setFinding(updated);
-        toast.success(
-          t("detail.severityChanged", { label: tStatus(`severity.${next}`) }),
-        );
+        toast.success(t("detail.severityChanged", { label: tStatus(`severity.${next}`) }));
       } catch (e) {
         setFinding((cur) => (cur ? { ...cur, severity: prev } : cur));
         toast.error(t("toast.updateFailed", { error: (e as Error).message }));
@@ -123,9 +105,7 @@ function FindingDetailInner() {
       try {
         const updated = await api.setFindingStatus(id, next);
         setFinding(updated);
-        toast.success(
-          t("detail.statusChanged", { label: tStatus(`finding.${next}`) }),
-        );
+        toast.success(t("detail.statusChanged", { label: tStatus(`finding.${next}`) }));
       } catch (e) {
         setFinding((cur) => (cur ? { ...cur, status: prev } : cur));
         toast.error(t("toast.updateFailed", { error: (e as Error).message }));
@@ -137,9 +117,7 @@ function FindingDetailInner() {
   if (!finding) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
-        <p className="text-muted-foreground">
-          {loaded ? t("detail.notFound", { id }) : t("common.loading")}
-        </p>
+        <p className="text-muted-foreground">{loaded ? t("detail.notFound", { id }) : t("common.loading")}</p>
         {loaded && (
           <Button asChild variant="outline">
             <Link href="/function/findings">
@@ -154,11 +132,7 @@ function FindingDetailInner() {
   const title = finding.name || finding.vulnclass || t("table.unclassified");
 
   return (
-    <Tabs
-      value={tab}
-      onValueChange={setTab}
-      className="flex flex-1 flex-col gap-0"
-    >
+    <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
       {/* Sticky header */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
@@ -172,16 +146,12 @@ function FindingDetailInner() {
           <h1 className="max-w-md truncate font-semibold text-sm" title={title}>
             {title}
           </h1>
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
-            #{finding.id}
-          </code>
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{finding.id}</code>
           <Separator orientation="vertical" className="mx-1 h-4" />
           <StatusBadge domain="severity" value={finding.severity} dot />
           <StatusBadge domain="finding" value={finding.status} dot />
           {finding.inherited && finding.source_task_id && (
-            <Badge variant="outline">
-              {t("detail.sourceTask", { id: finding.source_task_id })}
-            </Badge>
+            <Badge variant="outline">{t("detail.sourceTask", { id: finding.source_task_id })}</Badge>
           )}
         </div>
         <TabsList>
@@ -199,9 +169,7 @@ function FindingDetailInner() {
             <div className="flex flex-col gap-4 lg:col-span-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">
-                    {t("detail.summary")}
-                  </CardTitle>
+                  <CardTitle className="text-sm">{t("detail.summary")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed">
@@ -209,17 +177,10 @@ function FindingDetailInner() {
                   </p>
                 </CardContent>
               </Card>
-              <FindingRetestPanel
-                key={id}
-                findingId={id}
-                readOnly={finding.inherited}
-                onCompleted={load}
-              />
+              <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">
-                    {t("detail.evidence")}
-                  </CardTitle>
+                  <CardTitle className="text-sm">{t("detail.evidence")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {finding.evidence ? (
@@ -227,9 +188,7 @@ function FindingDetailInner() {
                       {finding.evidence}
                     </pre>
                   ) : (
-                    <p className="text-muted-foreground text-sm">
-                      {t("detail.evidenceEmpty")}
-                    </p>
+                    <p className="text-muted-foreground text-sm">{t("detail.evidenceEmpty")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -243,30 +202,19 @@ function FindingDetailInner() {
               {}
               <Card>
                 <CardHeader className="flex-row items-center justify-between">
-                  <CardTitle className="text-sm">
-                    {t("table.detailReport")}
-                  </CardTitle>
-                  {finding.report && (
-                    <CopyButton
-                      text={finding.report}
-                      successMessage={t("table.reportCopied")}
-                    />
-                  )}
+                  <CardTitle className="text-sm">{t("table.detailReport")}</CardTitle>
+                  {finding.report && <CopyButton text={finding.report} successMessage={t("table.reportCopied")} />}
                 </CardHeader>
                 <CardContent>
                   {finding.report_stale ? (
                     <Alert>
-                      <AlertDescription>
-                        {t("detail.reportStale")}
-                      </AlertDescription>
+                      <AlertDescription>{t("detail.reportStale")}</AlertDescription>
                     </Alert>
                   ) : null}
                   {finding.report ? (
                     <Markdown text={finding.report} />
                   ) : (
-                    <p className="text-muted-foreground text-sm">
-                      {t("table.reportEmpty")}
-                    </p>
+                    <p className="text-muted-foreground text-sm">{t("table.reportEmpty")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -275,9 +223,7 @@ function FindingDetailInner() {
             {}
             <Card className="h-fit lg:sticky lg:top-24">
               <CardHeader>
-                <CardTitle className="text-sm">
-                  {t("detail.statusTitle")}
-                </CardTitle>
+                <CardTitle className="text-sm">{t("detail.statusTitle")}</CardTitle>
               </CardHeader>
               <CardContent className="divide-y">
                 {}
@@ -290,25 +236,11 @@ function FindingDetailInner() {
                 {}
                 <FieldRow label={t("detail.fieldSeverity")}>
                   {finding.inherited ? (
-                    <StatusBadge
-                      domain="severity"
-                      value={finding.severity}
-                      dot
-                    />
+                    <StatusBadge domain="severity" value={finding.severity} dot />
                   ) : (
-                    <Select
-                      value={finding.severity}
-                      onValueChange={(v) => changeSeverity(v as Severity)}
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="h-7 w-auto border-none px-1 shadow-none focus-visible:ring-0"
-                      >
-                        <StatusBadge
-                          domain="severity"
-                          value={finding.severity}
-                          dot
-                        />
+                    <Select value={finding.severity} onValueChange={(v) => changeSeverity(v as Severity)}>
+                      <SelectTrigger size="sm" className="h-7 w-auto border-none px-1 shadow-none focus-visible:ring-0">
+                        <StatusBadge domain="severity" value={finding.severity} dot />
                       </SelectTrigger>
                       <SelectContent position="popper" align="end">
                         <SelectGroup>
@@ -328,19 +260,9 @@ function FindingDetailInner() {
                   {finding.inherited ? (
                     <StatusBadge domain="finding" value={finding.status} dot />
                   ) : (
-                    <Select
-                      value={finding.status}
-                      onValueChange={(v) => changeStatus(v as FindingStatus)}
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="h-7 w-auto border-none px-1 shadow-none focus-visible:ring-0"
-                      >
-                        <StatusBadge
-                          domain="finding"
-                          value={finding.status}
-                          dot
-                        />
+                    <Select value={finding.status} onValueChange={(v) => changeStatus(v as FindingStatus)}>
+                      <SelectTrigger size="sm" className="h-7 w-auto border-none px-1 shadow-none focus-visible:ring-0">
+                        <StatusBadge domain="finding" value={finding.status} dot />
                       </SelectTrigger>
                       <SelectContent position="popper" align="end">
                         <SelectGroup>
@@ -358,9 +280,7 @@ function FindingDetailInner() {
                 {}
                 <FieldRow label={t("detail.fieldType")}>
                   {finding.vulnclass ? (
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                      {finding.vulnclass}
-                    </code>
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
                   ) : (
                     <span className="text-muted-foreground">--</span>
                   )}
@@ -393,15 +313,11 @@ function FindingDetailInner() {
                       className="inline-flex max-w-[16rem] items-center gap-1 text-primary hover:underline"
                       title={finding.task_description}
                     >
-                      <span className="truncate">
-                        {finding.task_description || `#${finding.task_id}`}
-                      </span>
+                      <span className="truncate">{finding.task_description || `#${finding.task_id}`}</span>
                       <ArrowUpRightIcon className="size-3 shrink-0" />
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground">
-                      {t("detail.taskDeleted")}
-                    </span>
+                    <span className="text-muted-foreground">{t("detail.taskDeleted")}</span>
                   )}
                 </FieldRow>
 

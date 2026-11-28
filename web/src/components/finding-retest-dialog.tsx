@@ -15,12 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -33,12 +28,7 @@ interface FindingRetestDialogProps {
   onStarted?: (retest: FindingRetest) => void;
 }
 
-export function FindingRetestDialog({
-  findingId,
-  findingName,
-  onClose,
-  onStarted,
-}: FindingRetestDialogProps) {
+export function FindingRetestDialog({ findingId, findingName, onClose, onStarted }: FindingRetestDialogProps) {
   const t = useTranslations("retest.dialog");
   const notesId = React.useId();
   const [notes, setNotes] = React.useState("");
@@ -63,17 +53,12 @@ export function FindingRetestDialog({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && !submitLock.current && onClose()}
-    >
+    <Dialog open onOpenChange={(open) => !open && !submitLock.current && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("title", { id: findingId })}</DialogTitle>
           <DialogDescription className="break-words">
-            {findingName ? (
-              <span className="mb-2 block">{findingName}</span>
-            ) : null}
+            {findingName ? <span className="mb-2 block">{findingName}</span> : null}
             {t("desc")}
           </DialogDescription>
         </DialogHeader>
@@ -97,11 +82,7 @@ export function FindingRetestDialog({
             {t("cancel")}
           </Button>
           <Button disabled={submitting} onClick={() => void start()}>
-            {submitting ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <RotateCcwIcon data-icon="inline-start" />
-            )}
+            {submitting ? <Spinner data-icon="inline-start" /> : <RotateCcwIcon data-icon="inline-start" />}
             {submitting ? t("submitting") : t("submit")}
           </Button>
         </DialogFooter>

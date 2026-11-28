@@ -25,20 +25,9 @@ import { useTranslations } from "next-intl";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@/components/ui/hover-card";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDateLocale } from "@/i18n/datetime";
 import { api } from "@/lib/api";
@@ -98,14 +87,7 @@ function kindKeyOf(kind: string): string {
   return kind in KIND_META ? kind : "fact";
 }
 
-const FILTER_KINDS: ExploreKind[] = [
-  "goal",
-  "intent",
-  "fact",
-  "finding",
-  "hint",
-  "digest",
-];
+const FILTER_KINDS: ExploreKind[] = ["goal", "intent", "fact", "finding", "hint", "digest"];
 
 const STATE_TONE: Record<string, Record<string, Tone>> = {
   fact: {
@@ -182,10 +164,8 @@ const clockFmt = new Intl.DateTimeFormat(getDateLocale(), {
 
 function NodeStateBadge({ node }: { node: TaskNode }) {
   const t = useTranslations("taskDetail.broadcastTab");
-  if (node.type === "goal")
-    return <StatusBadge domain="goal" value={node.state} dot />;
-  if (node.type === "intent")
-    return <StatusBadge domain="intent" value={node.state} dot />;
+  if (node.type === "goal") return <StatusBadge domain="goal" value={node.state} dot />;
+  if (node.type === "intent") return <StatusBadge domain="intent" value={node.state} dot />;
   const tone = STATE_TONE[node.type]?.[node.state];
   if (!tone) return null;
   return (
@@ -206,36 +186,21 @@ function KindChip({ kind }: { kind: string }) {
   const key = kindKeyOf(kind);
   const meta = KIND_META[key];
   return (
-    <span
-      className={cn(
-        "whitespace-nowrap rounded px-1.5 py-0.5 font-medium text-xs",
-        meta.chip,
-      )}
-    >
+    <span className={cn("whitespace-nowrap rounded px-1.5 py-0.5 font-medium text-xs", meta.chip)}>
       {t(`kind.${key}`)}
     </span>
   );
 }
 
-function AssetList({
-  assets,
-  dense = false,
-}: {
-  assets: FindingAsset[];
-  dense?: boolean;
-}) {
+function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: boolean }) {
   const t = useTranslations("taskDetail.broadcastTab");
   if (assets.length === 0) return null;
   return (
     <div>
-      <div className="mb-1.5 font-medium text-muted-foreground text-xs">
-        {t("assets", { count: assets.length })}
-      </div>
+      <div className="mb-1.5 font-medium text-muted-foreground text-xs">{t("assets", { count: assets.length })}</div>
       <ul className="flex flex-wrap gap-1.5">
         {assets.map((a) => {
-          const typeLabel = t.has(`assetType.${a.type}`)
-            ? t(`assetType.${a.type}`)
-            : a.type;
+          const typeLabel = t.has(`assetType.${a.type}`) ? t(`assetType.${a.type}`) : a.type;
           return (
             <li
               key={a.id}
@@ -245,9 +210,7 @@ function AssetList({
               )}
               title={`${typeLabel} . ${a.label}`}
             >
-              <span className="shrink-0 rounded bg-muted px-1 text-2xs text-muted-foreground">
-                {typeLabel}
-              </span>
+              <span className="shrink-0 rounded bg-muted px-1 text-2xs text-muted-foreground">{typeLabel}</span>
               <code className="truncate font-mono text-xs">{a.label}</code>
             </li>
           );
@@ -257,13 +220,7 @@ function AssetList({
   );
 }
 
-function RelatedNodeCard({
-  node,
-  assets,
-}: {
-  node: TaskNode;
-  assets: FindingAsset[];
-}) {
+function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsset[] }) {
   const t = useTranslations("taskDetail.broadcastTab");
   const kind = viewKind(node);
   const ts = Date.parse(node.ts);
@@ -272,28 +229,18 @@ function RelatedNodeCard({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <KindChip kind={kind} />
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
-          #{node.id}
-        </code>
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{node.id}</code>
         <NodeStateBadge node={node} />
         {node.priority > 0 && (kind === "goal" || kind === "intent") && (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
-            P{node.priority}
-          </span>
+          <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">P{node.priority}</span>
         )}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground text-xs">
         <span>{t("fieldType", { label: t(`kind.${kindKeyOf(kind)}`) })}</span>
         <span>{t("fieldSource", { origin: node.origin || "system" })}</span>
-        <span>
-          {Number.isNaN(ts)
-            ? node.ts
-            : new Date(ts).toLocaleString(getDateLocale())}
-        </span>
+        <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString(getDateLocale())}</span>
       </div>
-      <p className="line-clamp-4 break-words text-xs">
-        {summary || t("noSummary")}
-      </p>
+      <p className="line-clamp-4 break-words text-xs">{summary || t("noSummary")}</p>
       <AssetList assets={assets} dense />
       <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded border bg-muted/40 p-2 font-mono text-2xs">
         {prettyPayload(node.payload, t("noPayload"))}
@@ -317,17 +264,12 @@ function RelatedList({
   if (rows.length === 0) return null;
   return (
     <div className="min-w-0 flex-1">
-      <div className="mb-1.5 font-medium text-muted-foreground text-xs">
-        {title}
-      </div>
+      <div className="mb-1.5 font-medium text-muted-foreground text-xs">{title}</div>
       <ul className="flex flex-col gap-1.5">
         {rows.map((row) => {
           const node = refs[row.id];
           return (
-            <li
-              key={`${row.rel}-${row.id}`}
-              className="flex min-w-0 items-center gap-2 text-xs"
-            >
+            <li key={`${row.rel}-${row.id}`} className="flex min-w-0 items-center gap-2 text-xs">
               <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
                 {t.has(`rel.${row.rel}`) ? t(`rel.${row.rel}`) : row.rel}
               </span>
@@ -339,22 +281,15 @@ function RelatedList({
                       className="flex min-w-0 cursor-help items-center gap-2 text-left hover:underline"
                     >
                       <KindChip kind={viewKind(node)} />
-                      <span className="truncate">
-                        {summaryOf(node) || t("nodeRef", { id: node.id })}
-                      </span>
+                      <span className="truncate">{summaryOf(node) || t("nodeRef", { id: node.id })}</span>
                     </button>
                   </HoverCardTrigger>
                   <HoverCardContent align="start" className="w-96">
-                    <RelatedNodeCard
-                      node={node}
-                      assets={assets[node.id] ?? []}
-                    />
+                    <RelatedNodeCard node={node} assets={assets[node.id] ?? []} />
                   </HoverCardContent>
                 </HoverCard>
               ) : (
-                <span className="text-muted-foreground">
-                  {t("nodeRef", { id: row.id })}
-                </span>
+                <span className="text-muted-foreground">{t("nodeRef", { id: row.id })}</span>
               )}
             </li>
           );
@@ -386,31 +321,20 @@ function BroadcastRow({
   const Icon = meta.icon;
   const ts = Date.parse(node.ts);
   const summary = summaryOf(node);
-  const upstream = edges
-    .filter((e) => e.dst === node.id)
-    .map((e) => ({ rel: e.rel, id: e.src }));
-  const downstream = edges
-    .filter((e) => e.src === node.id)
-    .map((e) => ({ rel: e.rel, id: e.dst }));
+  const upstream = edges.filter((e) => e.dst === node.id).map((e) => ({ rel: e.rel, id: e.src }));
+  const downstream = edges.filter((e) => e.src === node.id).map((e) => ({ rel: e.rel, id: e.dst }));
 
   const relTime = (tsMs: number, nowMs: number): string => {
     if (!nowMs || !tsMs) return "";
     const sec = Math.max(0, (nowMs - tsMs) / 1000);
     if (sec < 60) return t("relTime.now");
-    if (sec < 3600)
-      return t("relTime.minutes", { count: Math.floor(sec / 60) });
-    if (sec < 86400)
-      return t("relTime.hours", { count: Math.floor(sec / 3600) });
+    if (sec < 3600) return t("relTime.minutes", { count: Math.floor(sec / 60) });
+    if (sec < 86400) return t("relTime.hours", { count: Math.floor(sec / 3600) });
     return t("relTime.days", { count: Math.floor(sec / 86400) });
   };
 
   return (
-    <div
-      className={cn(
-        "relative grid grid-cols-[4.5rem_1.75rem_1fr] gap-x-2",
-        fresh && "bg-primary/5",
-      )}
-    >
+    <div className={cn("relative grid grid-cols-[4.5rem_1.75rem_1fr] gap-x-2", fresh && "bg-primary/5")}>
       {}
       <div className="py-3 text-right text-muted-foreground text-xs tabular-nums">
         <div>{Number.isNaN(ts) ? "--:--:--" : clockFmt.format(ts)}</div>
@@ -438,35 +362,24 @@ function BroadcastRow({
           className="flex w-full min-w-0 items-start gap-2 text-left"
         >
           <ChevronRightIcon
-            className={cn(
-              "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-90",
-            )}
+            className={cn("mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
           />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <KindChip kind={kind} />
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">
-                #{node.id}
-              </code>
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground text-xs">#{node.id}</code>
               <NodeStateBadge node={node} />
               {node.priority > 0 && (kind === "goal" || kind === "intent") && (
-                <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
-                  P{node.priority}
-                </span>
+                <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">P{node.priority}</span>
               )}
               {fresh && (
                 <span className="rounded bg-primary px-1.5 py-0.5 font-semibold text-2xs text-primary-foreground">
                   {t("fresh")}
                 </span>
               )}
-              <span className="ml-auto shrink-0 text-muted-foreground text-xs">
-                {node.origin || "system"}
-              </span>
+              <span className="ml-auto shrink-0 text-muted-foreground text-xs">{node.origin || "system"}</span>
             </div>
-            <p className={cn("mt-1 text-sm", !open && "line-clamp-2")}>
-              {summary || t("nodeRef", { id: node.id })}
-            </p>
+            <p className={cn("mt-1 text-sm", !open && "line-clamp-2")}>{summary || t("nodeRef", { id: node.id })}</p>
           </div>
         </button>
 
@@ -476,49 +389,25 @@ function BroadcastRow({
               <span>
                 {t("node")} <code className="font-mono">#{node.id}</code>
               </span>
-              <span>
-                {t("fieldType", { label: t(`kind.${kindKeyOf(kind)}`) })}
-              </span>
-              <span>
-                {t("fieldSource", { origin: node.origin || "system" })}
-              </span>
-              <span>
-                {Number.isNaN(ts)
-                  ? node.ts
-                  : new Date(ts).toLocaleString(getDateLocale())}
-              </span>
+              <span>{t("fieldType", { label: t(`kind.${kindKeyOf(kind)}`) })}</span>
+              <span>{t("fieldSource", { origin: node.origin || "system" })}</span>
+              <span>{Number.isNaN(ts) ? node.ts : new Date(ts).toLocaleString(getDateLocale())}</span>
             </div>
             {node.state === "deleted" && node.delete_reason && (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs">
-                <span className="font-medium text-destructive">
-                  {t("deleteReason")}
-                </span>
-                <span className="ml-2 break-words text-muted-foreground">
-                  {node.delete_reason}
-                </span>
+                <span className="font-medium text-destructive">{t("deleteReason")}</span>
+                <span className="ml-2 break-words text-muted-foreground">{node.delete_reason}</span>
               </div>
             )}
             <AssetList assets={assets[node.id] ?? []} />
             {(upstream.length > 0 || downstream.length > 0) && (
               <div className="flex flex-col gap-3 sm:flex-row">
-                <RelatedList
-                  title={t("upstream")}
-                  rows={upstream}
-                  refs={refs}
-                  assets={assets}
-                />
-                <RelatedList
-                  title={t("downstream")}
-                  rows={downstream}
-                  refs={refs}
-                  assets={assets}
-                />
+                <RelatedList title={t("upstream")} rows={upstream} refs={refs} assets={assets} />
+                <RelatedList title={t("downstream")} rows={downstream} refs={refs} assets={assets} />
               </div>
             )}
             <div>
-              <div className="mb-1.5 font-medium text-muted-foreground text-xs">
-                payload
-              </div>
+              <div className="mb-1.5 font-medium text-muted-foreground text-xs">payload</div>
               <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-3 font-mono text-xs">
                 {prettyPayload(node.payload, t("noPayload"))}
               </pre>
@@ -544,9 +433,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const [items, setItems] = React.useState<TaskNode[]>([]);
   const [edges, setEdges] = React.useState<Edge[]>([]);
   const [refs, setRefs] = React.useState<Record<string, TaskNode>>({});
-  const [assets, setAssets] = React.useState<Record<string, FindingAsset[]>>(
-    {},
-  );
+  const [assets, setAssets] = React.useState<Record<string, FindingAsset[]>>({});
   const [total, setTotal] = React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
   const [freshIDs, setFreshIDs] = React.useState<Set<string>>(new Set());
@@ -600,13 +487,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           setTotal(r.total);
           if (atLive) {
             const seen = seenRef.current;
-            setFreshIDs(
-              seen.size === 0
-                ? new Set()
-                : new Set(
-                    r.items.filter((n) => !seen.has(n.id)).map((n) => n.id),
-                  ),
-            );
+            setFreshIDs(seen.size === 0 ? new Set() : new Set(r.items.filter((n) => !seen.has(n.id)).map((n) => n.id)));
             seenRef.current = new Set(r.items.map((n) => n.id));
             baselineRef.current = r.total;
             setPending(0);
@@ -631,9 +512,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   }, [taskId, page, size, kinds, query, order, live, atLive]);
 
   const toggleKind = (kind: ExploreKind) => {
-    setKinds((cur) =>
-      cur.includes(kind) ? cur.filter((k) => k !== kind) : [...cur, kind],
-    );
+    setKinds((cur) => (cur.includes(kind) ? cur.filter((k) => k !== kind) : [...cur, kind]));
     setPage(1);
   };
 
@@ -692,9 +571,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
                 aria-pressed={active}
                 className={cn(
                   "rounded-md border px-2 py-0.5 font-medium text-xs transition-colors",
-                  active
-                    ? meta.chip
-                    : "border-transparent text-muted-foreground hover:bg-accent",
+                  active ? meta.chip : "border-transparent text-muted-foreground hover:bg-accent",
                 )}
               >
                 {t(`kind.${kind}`)}
@@ -724,11 +601,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
               setOrder((o) => (o === "desc" ? "asc" : "desc"));
               setPage(1);
             }}
-            aria-label={
-              order === "desc"
-                ? t("toolbar.orderDescAria")
-                : t("toolbar.orderAscAria")
-            }
+            aria-label={order === "desc" ? t("toolbar.orderDescAria") : t("toolbar.orderAscAria")}
           >
             {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
             {order === "desc" ? t("toolbar.newest") : t("toolbar.oldest")}
@@ -775,9 +648,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           items.length > 0 &&
           groups.map((group) => (
             <div key={group.day}>
-              <div className="py-2 pl-[6.25rem] font-medium text-muted-foreground text-xs">
-                {group.day}
-              </div>
+              <div className="py-2 pl-[6.25rem] font-medium text-muted-foreground text-xs">{group.day}</div>
               {group.rows.map((node) => (
                 <BroadcastRow
                   key={node.id}
@@ -815,9 +686,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             </SelectGroup>
           </SelectContent>
         </Select>
-        <span className="tabular-nums">
-          {tp("range", { from: start, to: end, total })}
-        </span>
+        <span className="tabular-nums">{tp("range", { from: start, to: end, total })}</span>
         <div className="ml-auto flex items-center gap-2">
           <Button
             variant="outline"

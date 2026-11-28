@@ -6,15 +6,7 @@
 
 //
 
-export type FieldKind =
-  | "text"
-  | "password"
-  | "number"
-  | "select"
-  | "textarea"
-  | "switch"
-  | "kv"
-  | "list";
+export type FieldKind = "text" | "password" | "number" | "select" | "textarea" | "switch" | "kv" | "list";
 export interface FieldDef {
   key: string;
 

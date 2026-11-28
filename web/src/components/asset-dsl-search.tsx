@@ -83,9 +83,7 @@ function getDslSuggestions(text: string, cursor: number): DslSuggestion[] {
   if (/^[a-z_]+(==|!=|>=|<=|=|>|<)/.test(currentToken)) return [];
 
   // Complete known field name -> suggest operators for that field
-  const exactField = DSL_FIELDS.find(
-    (f) => f.name === currentToken.toLowerCase(),
-  );
+  const exactField = DSL_FIELDS.find((f) => f.name === currentToken.toLowerCase());
   if (exactField) {
     return exactField.ops.map(({ op, descKey }) => ({
       kind: "operator",
@@ -99,16 +97,11 @@ function getDslSuggestions(text: string, cursor: number): DslSuggestion[] {
 
   // Everything before the current token (trimmed)
   const beforeToken = before.slice(0, tokenStart).trimEnd();
-  const afterExpression =
-    beforeToken.length > 0 &&
-    !/\b(AND|OR)\s*$/i.test(beforeToken) &&
-    !beforeToken.endsWith("(");
+  const afterExpression = beforeToken.length > 0 && !/\b(AND|OR)\s*$/i.test(beforeToken) && !beforeToken.endsWith("(");
 
   // Current token is a prefix of AND/OR and follows a complete expression
   if (/^(a|an|and|o|or)$/i.test(currentToken) && afterExpression) {
-    return LOGIC_OPS.filter((l) =>
-      l.label.startsWith(currentToken.toUpperCase()),
-    ).map(({ label, descKey }) => ({
+    return LOGIC_OPS.filter((l) => l.label.startsWith(currentToken.toUpperCase())).map(({ label, descKey }) => ({
       kind: "logic",
       label,
       descKey,
@@ -142,12 +135,8 @@ function getDslSuggestions(text: string, cursor: number): DslSuggestion[] {
   }));
 }
 
-function applyDslSuggestion(
-  text: string,
-  s: DslSuggestion,
-): { text: string; cursor: number } {
-  const newText =
-    text.slice(0, s.replaceStart) + s.insertText + text.slice(s.replaceEnd);
+function applyDslSuggestion(text: string, s: DslSuggestion): { text: string; cursor: number } {
+  const newText = text.slice(0, s.replaceStart) + s.insertText + text.slice(s.replaceEnd);
   return { text: newText, cursor: s.replaceStart + s.insertText.length };
 }
 
@@ -200,10 +189,7 @@ export function AssetDslSearch({
         s.kind === "logic" && !query.slice(s.replaceStart, s.replaceEnd)
           ? { ...s, replaceStart: cursor, replaceEnd: cursor }
           : s;
-      const { text: newText, cursor: newCursor } = applyDslSuggestion(
-        query,
-        adjusted,
-      );
+      const { text: newText, cursor: newCursor } = applyDslSuggestion(query, adjusted);
       onChange(newText);
       requestAnimationFrame(() => {
         if (!inputRef.current) return;
@@ -267,17 +253,8 @@ export function AssetDslSearch({
                   apply(s);
                 }}
               >
-                <span
-                  className={cn(
-                    "shrink-0 font-mono font-semibold text-xs",
-                    KIND_STYLE[s.kind],
-                  )}
-                >
-                  {s.label}
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  {t(s.descKey)}
-                </span>
+                <span className={cn("shrink-0 font-mono font-semibold text-xs", KIND_STYLE[s.kind])}>{s.label}</span>
+                <span className="text-muted-foreground text-xs">{t(s.descKey)}</span>
               </button>
             ))}
           </div>
@@ -286,9 +263,7 @@ export function AssetDslSearch({
       {query.trim() && !open && (
         <p className="pl-1 text-2xs text-muted-foreground">
           {loading && t("loading")}
-          {!loading && error && (
-            <span className="text-destructive">{error}</span>
-          )}
+          {!loading && error && <span className="text-destructive">{error}</span>}
           {!loading && !error && t("found", { count: count ?? 0 })}
         </p>
       )}

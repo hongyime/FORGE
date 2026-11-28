@@ -2,13 +2,7 @@
 
 import * as React from "react";
 
-import {
-  LibraryIcon,
-  PlusIcon,
-  SaveIcon,
-  Settings2Icon,
-  Trash2Icon,
-} from "lucide-react";
+import { LibraryIcon, PlusIcon, SaveIcon, Settings2Icon, Trash2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -31,26 +25,11 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -149,10 +128,7 @@ function TaskTemplateManager({
     setDraft(emptyDraft());
   };
 
-  const updateDraft = (
-    field: "name" | "description" | "goal",
-    value: string,
-  ) => {
+  const updateDraft = (field: "name" | "description" | "goal", value: string) => {
     setDraft((current) => ({ ...current, [field]: value }));
   };
 
@@ -209,9 +185,7 @@ function TaskTemplateManager({
       setDeleteOpen(false);
       toast.success(t("manager.deleted"));
     } catch (error) {
-      toast.error(
-        t("manager.deleteError", { error: (error as Error).message }),
-      );
+      toast.error(t("manager.deleteError", { error: (error as Error).message }));
     } finally {
       setDeleting(false);
     }
@@ -230,21 +204,14 @@ function TaskTemplateManager({
           </SheetHeader>
           <div className="grid min-h-0 overflow-y-auto lg:grid-cols-[15rem_minmax(0,1fr)] lg:overflow-hidden">
             <div className="flex min-h-0 flex-col border-b p-3 lg:border-r lg:border-b-0">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={startNew}
-              >
+              <Button type="button" variant="outline" className="w-full" onClick={startNew}>
                 <PlusIcon data-icon="inline-start" />
                 {t("manager.new")}
               </Button>
               <ScrollArea className="mt-2 max-h-44 lg:max-h-none lg:flex-1">
                 <div className="flex flex-col gap-1 pr-2">
                   {templates.length === 0 && (
-                    <p className="px-2 py-6 text-center text-muted-foreground text-sm">
-                      {t("manager.noTemplates")}
-                    </p>
+                    <p className="px-2 py-6 text-center text-muted-foreground text-sm">{t("manager.noTemplates")}</p>
                   )}
                   {templates.map((template) => (
                     <button
@@ -252,18 +219,12 @@ function TaskTemplateManager({
                       type="button"
                       className={cn(
                         "min-w-0 rounded-md px-2.5 py-2 text-left transition-colors",
-                        selectedID === template.id
-                          ? "bg-accent text-accent-foreground"
-                          : "hover:bg-accent/50",
+                        selectedID === template.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
                       )}
                       onClick={() => selectTemplate(template)}
                     >
-                      <span className="block truncate font-medium text-sm">
-                        {template.name}
-                      </span>
-                      <span className="block truncate text-muted-foreground text-xs">
-                        {template.description}
-                      </span>
+                      <span className="block truncate font-medium text-sm">{template.name}</span>
+                      <span className="block truncate text-muted-foreground text-xs">{template.description}</span>
                     </button>
                   ))}
                 </div>
@@ -272,107 +233,71 @@ function TaskTemplateManager({
             <ScrollArea className="min-h-0">
               <FieldGroup className="p-6">
                 <Field>
-                  <FieldLabel htmlFor="task-template-name">
-                    {t("manager.nameLabel")}
-                  </FieldLabel>
+                  <FieldLabel htmlFor="task-template-name">{t("manager.nameLabel")}</FieldLabel>
                   <Input
                     id="task-template-name"
                     value={draft.name}
                     maxLength={120}
                     placeholder={t("manager.namePlaceholder")}
-                    onChange={(event) =>
-                      updateDraft("name", event.target.value)
-                    }
+                    onChange={(event) => updateDraft("name", event.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="task-template-description">
-                    {t("manager.descriptionLabel")}
-                  </FieldLabel>
+                  <FieldLabel htmlFor="task-template-description">{t("manager.descriptionLabel")}</FieldLabel>
                   <Textarea
                     id="task-template-description"
                     className="min-h-28"
                     value={draft.description}
                     placeholder={t("manager.descriptionPlaceholder")}
-                    onChange={(event) =>
-                      updateDraft("description", event.target.value)
-                    }
+                    onChange={(event) => updateDraft("description", event.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="task-template-goal">
-                    {t("manager.goalLabel")}
-                  </FieldLabel>
+                  <FieldLabel htmlFor="task-template-goal">{t("manager.goalLabel")}</FieldLabel>
                   <Textarea
                     id="task-template-goal"
                     className="min-h-28"
                     value={draft.goal}
                     placeholder={t("manager.goalPlaceholder")}
-                    onChange={(event) =>
-                      updateDraft("goal", event.target.value)
-                    }
+                    onChange={(event) => updateDraft("goal", event.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="task-template-category">
-                    {t("manager.categoryLabel")}
-                  </FieldLabel>
+                  <FieldLabel htmlFor="task-template-category">{t("manager.categoryLabel")}</FieldLabel>
                   <NativeSelect
                     id="task-template-category"
                     className="w-full"
-                    value={
-                      draft.categoryID == null ? "" : String(draft.categoryID)
-                    }
+                    value={draft.categoryID == null ? "" : String(draft.categoryID)}
                     onChange={(event) =>
                       patchDraft({
-                        categoryID:
-                          event.target.value === ""
-                            ? null
-                            : Number(event.target.value),
+                        categoryID: event.target.value === "" ? null : Number(event.target.value),
                       })
                     }
                   >
-                    <NativeSelectOption value="">
-                      {t("manager.categoryUnclassified")}
-                    </NativeSelectOption>
+                    <NativeSelectOption value="">{t("manager.categoryUnclassified")}</NativeSelectOption>
                     {categories.map((c) => (
                       <NativeSelectOption key={c.id} value={String(c.id)}>
                         {c.name}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
-                  <FieldDescription>
-                    {t("manager.categoryHint")}
-                  </FieldDescription>
+                  <FieldDescription>{t("manager.categoryHint")}</FieldDescription>
                 </Field>
               </FieldGroup>
             </ScrollArea>
           </div>
           <SheetFooter className="border-t px-6 py-4 sm:flex-row sm:items-center">
             {selectedID != null && (
-              <Button
-                type="button"
-                variant="destructive"
-                className="sm:mr-auto"
-                onClick={() => setDeleteOpen(true)}
-              >
+              <Button type="button" variant="destructive" className="sm:mr-auto" onClick={() => setDeleteOpen(true)}>
                 <Trash2Icon data-icon="inline-start" />
                 {t("manager.delete")}
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("manager.close")}
             </Button>
             <Button type="button" disabled={saving} onClick={() => void save()}>
-              {saving ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <SaveIcon data-icon="inline-start" />
-              )}
+              {saving ? <Spinner data-icon="inline-start" /> : <SaveIcon data-icon="inline-start" />}
               {saveLabel}
             </Button>
           </SheetFooter>
@@ -386,14 +311,10 @@ function TaskTemplateManager({
                 name: draft.name || t("deleteDialog.untitled"),
               })}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("deleteDialog.description")}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{t("deleteDialog.description")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>
-              {t("deleteDialog.cancel")}
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t("deleteDialog.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deleting}
@@ -435,12 +356,9 @@ export function TaskTemplateControls({
   const [templates, setTemplates] = React.useState<TaskTemplate[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [templateInputValue, setTemplateInputValue] = React.useState("");
-  const [pendingTemplate, setPendingTemplate] =
-    React.useState<TaskTemplate | null>(null);
+  const [pendingTemplate, setPendingTemplate] = React.useState<TaskTemplate | null>(null);
   const [managerOpen, setManagerOpen] = React.useState(false);
-  const [managerSeed, setManagerSeed] = React.useState<TemplateSeed | null>(
-    null,
-  );
+  const [managerSeed, setManagerSeed] = React.useState<TemplateSeed | null>(null);
 
   const loadTemplates = React.useCallback(async () => {
     setLoading(true);
@@ -459,8 +377,7 @@ export function TaskTemplateControls({
   }, [loadTemplates]);
 
   const selectedTemplate = React.useMemo(
-    () =>
-      templates.find((template) => template.id === selectedTemplateID) ?? null,
+    () => templates.find((template) => template.id === selectedTemplateID) ?? null,
     [selectedTemplateID, templates],
   );
 
@@ -482,8 +399,7 @@ export function TaskTemplateControls({
     }
     setTemplateInputValue(template.name);
     const hasContent = description.trim() !== "" || goal.trim() !== "";
-    const changesContent =
-      description !== template.description || goal !== template.goal;
+    const changesContent = description !== template.description || goal !== template.goal;
     if (hasContent && changesContent) {
       setPendingTemplate(template);
       return;
@@ -497,10 +413,7 @@ export function TaskTemplateControls({
   };
 
   const upsertTemplate = (template: TaskTemplate) => {
-    setTemplates((current) => [
-      template,
-      ...current.filter((item) => item.id !== template.id),
-    ]);
+    setTemplates((current) => [template, ...current.filter((item) => item.id !== template.id)]);
   };
 
   const deleteTemplate = (id: number) => {
@@ -515,16 +428,9 @@ export function TaskTemplateControls({
     <>
       <Field>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldLabel htmlFor="task-template-picker">
-            {t("picker.label")}
-          </FieldLabel>
+          <FieldLabel htmlFor="task-template-picker">{t("picker.label")}</FieldLabel>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => openManager(null)}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={() => openManager(null)}>
               <Settings2Icon data-icon="inline-start" />
               {t("picker.manage")}
             </Button>
@@ -569,13 +475,9 @@ export function TaskTemplateControls({
                 <ComboboxItem key={template.id} value={template}>
                   <LibraryIcon />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-sm">
-                      {template.name}
-                    </p>
+                    <p className="truncate font-medium text-sm">{template.name}</p>
                     {template.description && (
-                      <p className="truncate text-muted-foreground text-xs">
-                        {template.description}
-                      </p>
+                      <p className="truncate text-muted-foreground text-xs">{template.description}</p>
                     )}
                   </div>
                 </ComboboxItem>
@@ -596,18 +498,12 @@ export function TaskTemplateControls({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("apply.title", { name: pendingTemplate?.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("apply.description")}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("apply.title", { name: pendingTemplate?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("apply.description")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("apply.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => pendingTemplate && applyTemplate(pendingTemplate)}
-            >
+            <AlertDialogAction onClick={() => pendingTemplate && applyTemplate(pendingTemplate)}>
               {t("apply.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>

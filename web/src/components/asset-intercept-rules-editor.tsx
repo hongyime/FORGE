@@ -5,10 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { AssetInterceptKind, AssetInterceptRuleInput } from "@/lib/types";
 
 export const ASSET_INTERCEPT_KIND_OPTIONS: {
@@ -53,33 +50,23 @@ export function AssetInterceptRulesEditor({
   return (
     <div className="grid gap-2">
       {value.map((r, i) => {
-        const ph =
-          ASSET_INTERCEPT_KIND_OPTIONS.find((o) => o.value === r.kind)
-            ?.placeholder ?? "";
+        const ph = ASSET_INTERCEPT_KIND_OPTIONS.find((o) => o.value === r.kind)?.placeholder ?? "";
         return (
           <div key={i} className="flex items-center gap-2">
             <NativeSelect
               size="sm"
               className="w-[84px] shrink-0"
               value={r.action}
-              onChange={(e) =>
-                update(i, { action: e.target.value as "block" | "allow" })
-              }
+              onChange={(e) => update(i, { action: e.target.value as "block" | "allow" })}
             >
-              <NativeSelectOption value="block">
-                {t("action.block")}
-              </NativeSelectOption>
-              <NativeSelectOption value="allow">
-                {t("action.allow")}
-              </NativeSelectOption>
+              <NativeSelectOption value="block">{t("action.block")}</NativeSelectOption>
+              <NativeSelectOption value="allow">{t("action.allow")}</NativeSelectOption>
             </NativeSelect>
             <NativeSelect
               size="sm"
               className="w-[120px] shrink-0"
               value={r.kind}
-              onChange={(e) =>
-                update(i, { kind: e.target.value as AssetInterceptKind })
-              }
+              onChange={(e) => update(i, { kind: e.target.value as AssetInterceptKind })}
             >
               {ASSET_INTERCEPT_KIND_OPTIONS.map((o) => (
                 <NativeSelectOption key={o.value} value={o.value}>
@@ -111,13 +98,7 @@ export function AssetInterceptRulesEditor({
           </div>
         );
       })}
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="w-fit"
-        onClick={add}
-      >
+      <Button type="button" size="sm" variant="outline" className="w-fit" onClick={add}>
         <PlusIcon className="size-4" /> {t("add")}
       </Button>
     </div>

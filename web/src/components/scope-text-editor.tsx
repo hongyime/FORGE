@@ -5,26 +5,12 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  MAX_COMPANY_SCOPE_VALUE_LENGTH,
-  type ParsedCompanyScopeText,
-} from "@/lib/company-scope";
+import { MAX_COMPANY_SCOPE_VALUE_LENGTH, type ParsedCompanyScopeText } from "@/lib/company-scope";
 import type { CompanyScopeKind } from "@/lib/types";
 
-const SCOPE_KINDS: CompanyScopeKind[] = [
-  "domain",
-  "ip",
-  "cidr",
-  "icp",
-  "keyword",
-];
+const SCOPE_KINDS: CompanyScopeKind[] = ["domain", "ip", "cidr", "icp", "keyword"];
 
 export function ScopeTextEditor({
   id,
@@ -44,15 +30,13 @@ export function ScopeTextEditor({
   const t = useTranslations("scopeEditor");
   const counts = React.useMemo(() => {
     const result = new Map<CompanyScopeKind, number>();
-    for (const rule of parsed.rules)
-      result.set(rule.kind, (result.get(rule.kind) ?? 0) + 1);
+    for (const rule of parsed.rules) result.set(rule.kind, (result.get(rule.kind) ?? 0) + 1);
     return result;
   }, [parsed.rules]);
 
   const errorText = React.useCallback(
     (code: string) => {
-      if (code === "tooLong")
-        return t("error.tooLong", { max: MAX_COMPANY_SCOPE_VALUE_LENGTH });
+      if (code === "tooLong") return t("error.tooLong", { max: MAX_COMPANY_SCOPE_VALUE_LENGTH });
       const key = `error.${code}`;
       return t.has(key) ? t(key) : code;
     },
@@ -62,9 +46,7 @@ export function ScopeTextEditor({
   return (
     <Field data-invalid={parsed.errors.length > 0}>
       <FieldLabel htmlFor={id}>{label ?? t("defaultLabel")}</FieldLabel>
-      <FieldDescription>
-        {description ?? t("defaultDescription")}
-      </FieldDescription>
+      <FieldDescription>{description ?? t("defaultDescription")}</FieldDescription>
       <Textarea
         id={id}
         rows={8}
@@ -80,11 +62,7 @@ export function ScopeTextEditor({
           {SCOPE_KINDS.map((kind) => {
             const count = counts.get(kind) ?? 0;
             return count > 0 ? (
-              <Badge
-                key={kind}
-                variant="secondary"
-                className="font-mono tabular-nums"
-              >
+              <Badge key={kind} variant="secondary" className="font-mono tabular-nums">
                 {t(`kind.${kind}`)} {count}
               </Badge>
             ) : null;
@@ -102,9 +80,7 @@ export function ScopeTextEditor({
             </span>
           ))}
           {parsed.errors.length > 5 && (
-            <span className="block">
-              {t("moreErrors", { count: parsed.errors.length - 5 })}
-            </span>
+            <span className="block">{t("moreErrors", { count: parsed.errors.length - 5 })}</span>
           )}
         </FieldError>
       )}

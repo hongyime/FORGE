@@ -35,9 +35,7 @@ test("initPassword sends only the password to /auth/init and omits setup_token",
 });
 
 test("authStatus reads initialization state from /auth/status", async () => {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValue(jsonResponse({ initialized: false }));
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ initialized: false }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   try {
@@ -45,26 +43,18 @@ test("authStatus reads initialization state from /auth/status", async () => {
 
     expect(status.initialized).toBe(false);
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/auth/status");
-    expect(
-      (fetchMock.mock.calls[0]?.[1] as RequestInit).method,
-    ).toBeUndefined();
+    expect((fetchMock.mock.calls[0]?.[1] as RequestInit).method).toBeUndefined();
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
 test("initPassword surfaces the server error message verbatim", async () => {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValue(
-      jsonResponse({ error: "password is too short" }, { status: 400 }),
-    );
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: "password is too short" }, { status: 400 }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   try {
-    await expect(api.initPassword("short")).rejects.toThrow(
-      "password is too short",
-    );
+    await expect(api.initPassword("short")).rejects.toThrow("password is too short");
   } finally {
     globalThis.fetch = originalFetch;
   }

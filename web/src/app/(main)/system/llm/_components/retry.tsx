@@ -14,11 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
-import type {
-  LLMRetryOverride,
-  LLMRetryPolicy,
-  LLMRetryRule,
-} from "@/lib/types";
+import type { LLMRetryOverride, LLMRetryPolicy, LLMRetryRule } from "@/lib/types";
 
 export const ZERO_RULE: LLMRetryRule = { attempts: 0, interval_ms: 0 };
 export const ZERO_OVERRIDE: LLMRetryOverride = {
@@ -79,11 +75,7 @@ function NumField({
       onChange={(e) => {
         setText(e.target.value);
         const n = Number(e.target.value);
-        onChange(
-          e.target.value.trim() === "" || !Number.isFinite(n)
-            ? 0
-            : Math.trunc(n),
-        );
+        onChange(e.target.value.trim() === "" || !Number.isFinite(n) ? 0 : Math.trunc(n));
       }}
     />
   );
@@ -107,43 +99,28 @@ export function RetryRuleFields({
   const meta = RETRY_LAYERS[layer];
   const human = humanMs(value.interval_ms);
   return (
-    <div
-      className={compact ? "grid gap-2" : "grid gap-3 rounded-lg border p-3"}
-    >
+    <div className={compact ? "grid gap-2" : "grid gap-3 rounded-lg border p-3"}>
       <div className="grid gap-0.5">
         <div className="flex flex-wrap items-baseline gap-2">
           <Label className="text-sm">{t(`retryLayer.${layer}.title`)}</Label>
-          <span className="text-muted-foreground text-xs">
-            {t(`retryLayer.${layer}.where`)}
-          </span>
+          <span className="text-muted-foreground text-xs">{t(`retryLayer.${layer}.where`)}</span>
         </div>
         {}
         <p className="text-muted-foreground text-xs">
-          <span className="font-medium text-foreground">
-            {t("retry.triggerLabel")}
-          </span>
-          : {t(`retryLayer.${layer}.trigger`)}
+          <span className="font-medium text-foreground">{t("retry.triggerLabel")}</span>:{" "}
+          {t(`retryLayer.${layer}.trigger`)}
         </p>
         {!compact && (
           <p className="text-muted-foreground text-xs">
-            <span className="font-medium text-foreground">
-              {t("retry.skipsLabel")}
-            </span>
-            : {t(`retryLayer.${layer}.skips`)}
+            <span className="font-medium text-foreground">{t("retry.skipsLabel")}</span>:{" "}
+            {t(`retryLayer.${layer}.skips`)}
           </p>
         )}
-        {!compact && (
-          <p className="text-muted-foreground text-xs">
-            {t(`retryLayer.${layer}.desc`)}
-          </p>
-        )}
+        {!compact && <p className="text-muted-foreground text-xs">{t(`retryLayer.${layer}.desc`)}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2">
-          <Label
-            htmlFor={`${idPrefix}-${layer}-n`}
-            className="text-muted-foreground text-xs"
-          >
+          <Label htmlFor={`${idPrefix}-${layer}-n`} className="text-muted-foreground text-xs">
             {t(`retryLayer.${layer}.attemptsLabel`)}
           </Label>
           <NumField
@@ -155,10 +132,7 @@ export function RetryRuleFields({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Label
-            htmlFor={`${idPrefix}-${layer}-ms`}
-            className="text-muted-foreground text-xs"
-          >
+          <Label htmlFor={`${idPrefix}-${layer}-ms`} className="text-muted-foreground text-xs">
             {t("retry.intervalMs")}
           </Label>
           <NumField
@@ -169,9 +143,7 @@ export function RetryRuleFields({
             onChange={(n) => onChange({ ...value, interval_ms: n })}
           />
           <span className="text-muted-foreground text-xs">
-            {human
-              ? t("retry.fixed", { human })
-              : t(`retryLayer.${layer}.defInterval`)}
+            {human ? t("retry.fixed", { human }) : t(`retryLayer.${layer}.defInterval`)}
           </span>
         </div>
       </div>
@@ -196,9 +168,7 @@ export function ProfileRetryFields({
     <div className="grid gap-3 rounded-lg border p-3">
       <div className="grid gap-0.5">
         <Label className="text-sm">{t("retry.override.label")}</Label>
-        <p className="text-muted-foreground text-xs">
-          {t("retry.override.hint")}
-        </p>
+        <p className="text-muted-foreground text-xs">{t("retry.override.hint")}</p>
       </div>
       {(["connect", "empty", "stream"] as const).map((k) => (
         <div key={k} className="border-t pt-3 first:border-t-0 first:pt-0">
@@ -251,8 +221,7 @@ export function RetryPolicyPanel() {
     }
   }
 
-  const set = (k: LayerKey) => (r: LLMRetryRule) =>
-    setPolicy((p) => ({ ...p, [k]: r }));
+  const set = (k: LayerKey) => (r: LLMRetryRule) => setPolicy((p) => ({ ...p, [k]: r }));
 
   if (loading) {
     return (
@@ -273,13 +242,7 @@ export function RetryPolicyPanel() {
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(Object.keys(RETRY_LAYERS) as LayerKey[]).map((k) => (
-          <RetryRuleFields
-            key={k}
-            layer={k}
-            idPrefix="gl"
-            value={policy[k]}
-            onChange={set(k)}
-          />
+          <RetryRuleFields key={k} layer={k} idPrefix="gl" value={policy[k]} onChange={set(k)} />
         ))}
       </div>
 
@@ -288,11 +251,7 @@ export function RetryPolicyPanel() {
           {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
           {t("retry.save")}
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => setPolicy(ZERO_POLICY)}
-          disabled={saving}
-        >
+        <Button variant="outline" onClick={() => setPolicy(ZERO_POLICY)} disabled={saving}>
           {t("retry.resetAll")}
         </Button>
       </div>

@@ -77,7 +77,13 @@ type Group =
   | { type: "user"; key: number; step: Activity; intent?: boolean }
   | { type: "answer"; key: number; step: Activity }
   | { type: "round"; key: number; label: string }
-  | { type: "tool"; key: number; worker: string; use?: Activity; result?: Activity }
+  | {
+      type: "tool";
+      key: number;
+      worker: string;
+      use?: Activity;
+      result?: Activity;
+    }
   | { type: "msg"; key: number; worker: string; steps: Activity[] }
   | { type: "intercept"; key: number; step: Activity };
 
@@ -97,7 +103,12 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
     if (s.kind === "user" || s.kind === "intent") {
       // human turn OR the LLM-generated intent leading a worker session -- both are
       // right-aligned bubbles; `intent` swaps the avatar to a non-human icon.
-      out.push({ type: "user", key: s.seq, step: s, intent: s.kind === "intent" });
+      out.push({
+        type: "user",
+        key: s.seq,
+        step: s,
+        intent: s.kind === "intent",
+      });
       continue;
     }
     // In a chat (main agent) the assistant's text/result IS the answer -- render it
@@ -107,7 +118,12 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
       continue;
     }
     if (s.kind === "tool_use") {
-      const g: Extract<Group, { type: "tool" }> = { type: "tool", key: s.seq, worker: s.worker, use: s };
+      const g: Extract<Group, { type: "tool" }> = {
+        type: "tool",
+        key: s.seq,
+        worker: s.worker,
+        use: s,
+      };
       if (s.tool_use_id) byToolId.set(s.tool_use_id, g);
       out.push(g);
       continue;
@@ -190,7 +206,7 @@ function toolInputText(tool: string, raw: string): string {
 
 // InterceptCard renders an inline intercept_request approval card. The pending_id
 // is extracted from the summary ("Approval request for tool X (#N)"; older rows may
-// still carry the Korean "도구 X 승인 요청 (#N)") so buttons are available immediately
+// still carry a legacy localized form) so buttons are available immediately
 // without waiting for the detail load.
 function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: number) => Promise<string> }) {
   const t = useTranslations("transcript");
@@ -201,9 +217,10 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
   }, [step.summary]);
 
   const toolName = React.useMemo(() => {
-    // Match both the current English shape and the Korean shape persisted on older
+    // Match both the current English shape and a localized legacy shape persisted on older
     // activity rows, so the card renders correctly regardless of output language.
-    const m = /\btool\s+(\S+)\s+\(#\d+\)/.exec(step.summary) ?? /도구\s+(\S+)\s+승인/.exec(step.summary);
+    const m =
+      /\btool\s+(\S+)\s+\(#\d+\)/.exec(step.summary) ?? /\ub3c4\uad6c\s+(\S+)\s+\uc2b9\uc778/.exec(step.summary);
     return m ? m[1] : step.summary;
   }, [step.summary]);
 
@@ -273,7 +290,13 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
   const inputStr = detail?.input ? JSON.stringify(detail.input).slice(0, 200) : null;
 
   const row = pending
-    ? { ...pending, status: decided || pending.status, conv_title: "", conv_agent_key: "", rule_name: "" }
+    ? {
+        ...pending,
+        status: decided || pending.status,
+        conv_title: "",
+        conv_agent_key: "",
+        rule_name: "",
+      }
     : null;
   const showApproval = expanded && row;
   let decidedClass = "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400";
@@ -411,7 +434,11 @@ function ToolBlock({
     let live = true;
     const segs: { label: string; seq: number; cmd?: boolean }[] = [];
     if (use) segs.push({ label: t("tool.command"), seq: use.seq, cmd: true });
-    if (result) segs.push({ label: t("tool.output") + (result.is_error ? " [x]" : " [ok]"), seq: result.seq });
+    if (result)
+      segs.push({
+        label: t("tool.output") + (result.is_error ? " [x]" : " [ok]"),
+        seq: result.seq,
+      });
     void Promise.all(
       segs.map((x) =>
         getDetail(x.seq)
@@ -421,7 +448,7 @@ function ToolBlock({
     ).then((parts) => {
       if (!live) return;
       setDetail(
-        segs.map((x, i) => `【${x.label}】\n${x.cmd ? toolInputText(toolName, parts[i]) : parts[i]}`).join("\n\n"),
+        segs.map((x, i) => `[${x.label}]\n${x.cmd ? toolInputText(toolName, parts[i]) : parts[i]}`).join("\n\n"),
       );
       loadedKey.current = detailKey;
     });
@@ -453,7 +480,10 @@ function ToolBlock({
     observer.observe(viewport);
     const stop = () => observer.disconnect();
     viewport.addEventListener("wheel", stop, { passive: true, once: true });
-    viewport.addEventListener("touchstart", stop, { passive: true, once: true });
+    viewport.addEventListener("touchstart", stop, {
+      passive: true,
+      once: true,
+    });
     viewport.addEventListener("pointerdown", stop, { once: true });
     const frame = requestAnimationFrame(center);
     const timer = setTimeout(stop, 2000);
@@ -532,7 +562,7 @@ function MessageBlock({
       ),
     ).then((parts) => {
       if (!live) return;
-      setDetail(group.steps.map((s, i) => `【${t(`kind.${kindKey(s.kind)}`)}】\n${parts[i]}`).join("\n\n"));
+      setDetail(group.steps.map((s, i) => `[${t(`kind.${kindKey(s.kind)}`)}]\n${parts[i]}`).join("\n\n"));
       loadedKey.current = detailKey;
     });
     return () => {
@@ -583,12 +613,18 @@ type MsgAttachment = { name: string; path: string; size: number };
 // parseUserBody splits a user turn's body into text + attachments. The backend stores
 // Detail as JSON {text, attachments} when files were uploaded, else plain text -- so we
 // parse defensively and fall back to treating the whole body as text.
-function parseUserBody(body: string): { text: string; attachments: MsgAttachment[] } {
+function parseUserBody(body: string): {
+  text: string;
+  attachments: MsgAttachment[];
+} {
   if (body.startsWith("{")) {
     try {
       const p = JSON.parse(body);
       if (p && Array.isArray(p.attachments)) {
-        return { text: typeof p.text === "string" ? p.text : "", attachments: p.attachments };
+        return {
+          text: typeof p.text === "string" ? p.text : "",
+          attachments: p.attachments,
+        };
       }
     } catch {
       /* plain text that merely starts with "{" */

@@ -4,10 +4,7 @@ import * as React from "react";
 
 import { useTranslations } from "next-intl";
 
-import {
-  getLocalStorageValue,
-  setLocalStorageValue,
-} from "@/lib/local-storage.client";
+import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 
 export type ChatSendMode = "enter" | "ctrl-enter";
 
@@ -57,10 +54,7 @@ export function setChatSendMode(mode: ChatSendMode) {
   for (const listener of listeners) listener();
 }
 
-export function shouldSubmitOnKey(
-  e: React.KeyboardEvent,
-  mode: ChatSendMode,
-): boolean {
+export function shouldSubmitOnKey(e: React.KeyboardEvent, mode: ChatSendMode): boolean {
   if (e.key !== "Enter") return false;
   if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return false;
   if (mode === "ctrl-enter") return e.ctrlKey || e.metaKey;

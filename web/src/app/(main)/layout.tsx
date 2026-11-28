@@ -24,21 +24,13 @@ import { MainContent } from "./_components/main-content";
 // default during static-export prerender where document is unavailable). Kept
 // fully client-side so the app can be statically exported -- no Server Actions /
 // next/headers.
-function readPref<T extends string>(
-  key: string,
-  allowed: readonly T[],
-  fallback: T,
-): T {
+function readPref<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   if (typeof document === "undefined") return fallback;
   const value = getClientCookie(key);
-  return value && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : fallback;
+  return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
-export default function Layout({
-  children,
-}: Readonly<{ children: ReactNode }>) {
+export default function Layout({ children }: Readonly<{ children: ReactNode }>) {
   // Client-side auth gate -- replaces the Next proxy/middleware that static export
   // disables. No token -> bounce to /login; render nothing until confirmed so no
   // protected UI (or its API calls) flashes for a logged-out visitor.
@@ -69,10 +61,7 @@ export default function Layout({
       .catch(() => {});
   }, [authed]);
 
-  const defaultOpen =
-    typeof document === "undefined"
-      ? true
-      : getClientCookie("sidebar_state") !== "false";
+  const defaultOpen = typeof document === "undefined" ? true : getClientCookie("sidebar_state") !== "false";
   const variant = readPref<SidebarVariant>(
     "sidebar_variant",
     SIDEBAR_VARIANT_VALUES,

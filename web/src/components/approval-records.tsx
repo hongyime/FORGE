@@ -33,7 +33,7 @@ function fmtTime(value?: string) {
 function source(row: InterceptApprovalRow) {
   if (row.decision_source) return row.decision_source;
   if (row.rule_id) return "rule";
-  return row.reason?.startsWith("[模型]") || row.reason?.startsWith("[Model]") ? "model" : "unknown";
+  return row.reason?.startsWith("[model]") || row.reason?.startsWith("[\u6a21\u578b]") ? "model" : "unknown";
 }
 
 function originLabel(row: InterceptApprovalRow, t: Translator) {
@@ -91,7 +91,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; showReason?: boolean }) {
   const t = useTranslations("approval");
-  const reason = row.reason?.replace(/^\[模型\]\s*/, "");
+  const reason = row.reason?.replace(/^\[(?:model|\u6a21\u578b)\]\s*/, "");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {source(row) === "model" ? (
@@ -353,7 +353,7 @@ export function ApprovalDetail({
             <MatchCell row={current} showReason={false} />
           </div>
           <p className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]">
-            {current.reason?.replace(/^\[模型\]\s*/, "") || t("noApprovalReason")}
+            {current.reason?.replace(/^\[(?:model|\u6a21\u578b)\]\s*/, "") || t("noApprovalReason")}
           </p>
           {audit?.decision_reason ? <p className="text-sm">{audit.decision_reason}</p> : null}
           {audit?.effective_action ? (
@@ -445,7 +445,9 @@ export function ApprovalDetail({
                       <section className="flex min-w-0 flex-col gap-3">
                         <h3 className="font-medium text-muted-foreground text-xs">{t("visibleContext")}</h3>
                         <p className="text-muted-foreground text-xs">
-                          {t("savedContextNote", { time: fmtTime(audit.captured_at) })}
+                          {t("savedContextNote", {
+                            time: fmtTime(audit.captured_at),
+                          })}
                         </p>
                         {audit.context_truncated ? (
                           <p className="text-muted-foreground text-xs">{t("contextTruncated")}</p>
@@ -469,7 +471,7 @@ export function ApprovalDetail({
               ) : null}
               <CodeBlock
                 label={`${initialLabel}: ${t.has(`action.${audit.initial_action}`) ? t(`action.${audit.initial_action}`) : audit.initial_action}`}
-                text={audit.initial_reason.replace(/^\[模型\]\s*/, "")}
+                text={audit.initial_reason.replace(/^\[(?:model|\u6a21\u578b)\]\s*/, "")}
               />
               <CodeBlock
                 label={t("executionOutput")}

@@ -35,9 +35,7 @@ export function isCliProvider(p: GuideProvider): boolean {
   return cliAdapterOf(p) !== null;
 }
 
-export function resolveFormat(
-  p: GuideProvider,
-): "anthropic" | "openai" | "openai-responses" | "" {
+export function resolveFormat(p: GuideProvider): "anthropic" | "openai" | "openai-responses" | "" {
   if (isCliProvider(p)) return "";
   switch (p) {
     case "openai-responses":
@@ -73,8 +71,7 @@ export interface GuideForm {
   model: string;
 }
 
-export type GuideFormError =
-  "nameRequired" | "modelRequired" | "baseUrlRequired";
+export type GuideFormError = "nameRequired" | "modelRequired" | "baseUrlRequired";
 
 export function validateForm(f: GuideForm): GuideFormError | null {
   if (!f.model.trim()) return "modelRequired";

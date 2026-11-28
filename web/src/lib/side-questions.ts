@@ -19,12 +19,7 @@ export interface SideExchange {
   created_at: string;
   sequence: number;
   context?: {
-    phase?:
-      | "preparing"
-      | "summarizing_history"
-      | "compressing_snapshot"
-      | "retrying"
-      | "answering";
+    phase?: "preparing" | "summarizing_history" | "compressing_snapshot" | "retrying" | "answering";
     recent_exchanges: number;
     history_summarized: boolean;
     snapshot_summarized: boolean;
@@ -46,11 +41,7 @@ export interface SideHistory {
   } | null;
 }
 
-async function request<T>(
-  path: string,
-  method = "GET",
-  body?: unknown,
-): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   return http<T>(path.replace(/^\/api/, ""), {
     method,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -59,9 +50,7 @@ async function request<T>(
 
 export const sideAPI = {
   history: async (parent: string, before = 0) => {
-    const data = await request<Partial<SideHistory>>(
-      `${parent}/side-questions?before=${before}`,
-    );
+    const data = await request<Partial<SideHistory>>(`${parent}/side-questions?before=${before}`);
     return {
       items: Array.isArray(data?.items) ? data.items : [],
       current: data?.current ?? null,

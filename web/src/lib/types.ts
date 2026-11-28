@@ -1,7 +1,6 @@
 // FORGE domain model -- types used across the UI.
 
-export type TaskStatus =
-  "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
+export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
 export type EngineMode = "exploring" | "paused" | "stalled" | "idle";
 
 export interface Task {
@@ -219,8 +218,7 @@ export interface TaskAssetView {
 }
 
 // ---- New unified asset model (new backend) ----
-export type NewAssetType =
-  "root_domain" | "ip" | "subdomain" | "app" | "service" | "endpoint";
+export type NewAssetType = "root_domain" | "ip" | "subdomain" | "app" | "service" | "endpoint";
 
 export interface Asset {
   id: number;
@@ -289,14 +287,7 @@ export interface TaskAssetScopeMutation {
 // ---- Asset coverage graph (per task) ----
 export interface CoverageGraphNode {
   key: string;
-  kind:
-    | "company"
-    | "root_domain"
-    | "subdomain"
-    | "ip"
-    | "service"
-    | "app"
-    | "endpoint";
+  kind: "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint";
   label: string;
   tested: boolean;
   in_scope: boolean;
@@ -418,8 +409,7 @@ export interface WorkspaceFile {
 export interface TaskScopeRow {
   id: number;
   task_id: number;
-  kind:
-    "company" | "root_domain" | "subdomain" | "ip" | "cidr" | "icp" | "keyword";
+  kind: "company" | "root_domain" | "subdomain" | "ip" | "cidr" | "icp" | "keyword";
   company_id?: number;
   company_name?: string;
   domain?: string;
@@ -464,15 +454,12 @@ export interface Company {
 }
 
 // ---- Exploration graph (per task) ----
-export type ExploreKind =
-  "task" | "begin" | "goal" | "intent" | "fact" | "finding" | "hint" | "digest";
+export type ExploreKind = "task" | "begin" | "goal" | "intent" | "fact" | "finding" | "hint" | "digest";
 export type GoalState = "open" | "met" | "abandoned";
-export type IntentState =
-  "open" | "running" | "paused" | "done" | "blocked" | "exhausted" | "stopped";
+export type IntentState = "open" | "running" | "paused" | "done" | "blocked" | "exhausted" | "stopped";
 export type FindingState = "confirmed" | "dismissed";
 export type HintState = "active" | "consumed";
-export type ExploreRel =
-  "spawns" | "derived_from" | "yields" | "proves" | "covers";
+export type ExploreRel = "spawns" | "derived_from" | "yields" | "proves" | "covers";
 
 export interface TaskNode {
   id: string;
@@ -633,15 +620,7 @@ export interface FindingQuery {
   assetScope?: string;
 }
 
-export type FindingAssetKind =
-  | "company"
-  | "root_domain"
-  | "subdomain"
-  | "ip"
-  | "service"
-  | "app"
-  | "endpoint"
-  | "none";
+export type FindingAssetKind = "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint" | "none";
 
 export interface FindingAssetNode {
   key: string;
@@ -685,11 +664,9 @@ export type ActivityKind =
   | "phase" // deterministic ladder phase boundary (scope -> report)
   | "tool"; // deterministic ladder step within a phase
 
-export type ActivityPhase =
-  "scope" | "recon" | "enumerate" | "vuln" | "exploit" | "post" | "report";
+export type ActivityPhase = "scope" | "recon" | "enumerate" | "vuln" | "exploit" | "post" | "report";
 export type ActivityPhaseStatus = "entered" | "done" | "failed";
-export type ActivityStepStatus =
-  "started" | "ok" | "error" | "skipped" | "handoff";
+export type ActivityStepStatus = "started" | "ok" | "error" | "skipped" | "handoff";
 
 export interface ChatAttachment {
   name: string;
@@ -750,12 +727,7 @@ export interface TaskLLMResolution {
   name: string;
   format: string;
   model: string;
-  source:
-    | "task_chain"
-    | "agent_binding"
-    | "global_profile"
-    | "environment"
-    | "global";
+  source: "task_chain" | "agent_binding" | "global_profile" | "environment" | "global";
   available: boolean;
   reason?: string;
 }
@@ -832,15 +804,7 @@ export interface LogLine {
 }
 
 export type SessionRole = "mainagent" | "planner" | "worker" | "system";
-export type SessionStatus =
-  | "running"
-  | "paused"
-  | "done"
-  | "blocked"
-  | "exhausted"
-  | "pending"
-  | "stopped"
-  | "deleted";
+export type SessionStatus = "running" | "paused" | "done" | "blocked" | "exhausted" | "pending" | "stopped" | "deleted";
 
 // Daily token aggregate bucket (GET /api/tokens/daily).
 export interface DailyTokenBucket {
@@ -1565,13 +1529,7 @@ export interface InterceptAudit {
   rule_name?: string;
   config_digest?: string;
   profile_id?: number;
-  execution_status:
-    | "not_started"
-    | "not_executed"
-    | "awaiting_result"
-    | "succeeded"
-    | "failed"
-    | "unknown";
+  execution_status: "not_started" | "not_executed" | "awaiting_result" | "succeeded" | "failed" | "unknown";
   output?: string;
   output_truncated?: boolean;
   execution_ended_at?: string;
@@ -1580,8 +1538,7 @@ export interface InterceptDetail extends InterceptApprovalRow {
   audit: InterceptAudit | null;
 }
 
-export type TrafficEvidenceRole =
-  "baseline" | "proof" | "verification" | "supporting";
+export type TrafficEvidenceRole = "baseline" | "proof" | "verification" | "supporting";
 export interface TrafficEvidenceRef {
   traffic_id: string;
   role?: TrafficEvidenceRole;

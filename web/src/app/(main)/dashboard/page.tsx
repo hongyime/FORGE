@@ -21,12 +21,7 @@ import { ForgeMark } from "@/components/brand/forge-mark";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
+import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
 import { api } from "@/lib/api";
 import type {
@@ -53,9 +48,7 @@ import { cn } from "@/lib/utils";
 
 function fmtRel(ts?: string | number): string | null {
   if (!ts) return null;
-  const ms =
-    Date.now() -
-    (typeof ts === "number" ? ts * 1000 : Date.parse(ts as string));
+  const ms = Date.now() - (typeof ts === "number" ? ts * 1000 : Date.parse(ts as string));
   const s = Math.floor(ms / 1000);
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
@@ -109,14 +102,7 @@ const initialPoll: PollState = {
 // -- sub-components ------------------------------------------------------------
 
 function LiveDot({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-blue-400",
-        className,
-      )}
-    />
-  );
+  return <span className={cn("inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-blue-400", className)} />;
 }
 
 function SectionTitle({
@@ -167,9 +153,7 @@ export default function DashboardPage() {
   const [_tokens, setTokens] = React.useState<TokenTotal | null>(null);
   const [convTokens, setConvTokens] = React.useState<ConvTokenSummary[]>([]);
   const [usageStats, setUsageStats] = React.useState<UsageStats | null>(null);
-  const [assetCounts, setAssetCounts] = React.useState<Record<string, number>>(
-    {},
-  );
+  const [assetCounts, setAssetCounts] = React.useState<Record<string, number>>({});
   const [traffic, setTraffic] = React.useState<TrafficExchange[]>([]);
   const [_agents, setAgents] = React.useState<Agent[]>([]);
   const [_mcpServers, setMcpServers] = React.useState<MCPServer[]>([]);
@@ -177,10 +161,8 @@ export default function DashboardPage() {
   const [tools, setTools] = React.useState<Tool[]>([]);
   const [llmProfiles, setLLMProfiles] = React.useState<LLMProfile[]>([]);
   const [taskPoll, setTaskPoll] = React.useState<PollState>(initialPoll);
-  const [operationsPoll, setOperationsPoll] =
-    React.useState<PollState>(initialPoll);
-  const [inventoryPoll, setInventoryPoll] =
-    React.useState<PollState>(initialPoll);
+  const [operationsPoll, setOperationsPoll] = React.useState<PollState>(initialPoll);
+  const [inventoryPoll, setInventoryPoll] = React.useState<PollState>(initialPoll);
 
   // The task list is the most expensive dashboard source. Poll it independently
   // so a large history cannot hold back every other dashboard panel.
@@ -227,14 +209,7 @@ export default function DashboardPage() {
       if (loading) return;
       loading = true;
       try {
-        const [
-          findings,
-          stats,
-          settings,
-          activity,
-          tokens,
-          conversationTokens,
-        ] = await Promise.all([
+        const [findings, stats, settings, activity, tokens, conversationTokens] = await Promise.all([
           api.findings(),
           api.stats(),
           api.settings(),
@@ -278,16 +253,7 @@ export default function DashboardPage() {
     let alive = true;
     const load = async () => {
       try {
-        const [
-          traf,
-          counts,
-          agentList,
-          mcpList,
-          skillList,
-          toolList,
-          profileList,
-          usage,
-        ] = await Promise.all([
+        const [traf, counts, agentList, mcpList, skillList, toolList, profileList, usage] = await Promise.all([
           api.traffic(0, 50),
           api.assetCounts(),
           api.agents(),
@@ -347,20 +313,13 @@ export default function DashboardPage() {
   const sortedTasks = React.useMemo(
     () =>
       [...tasks]
-        .sort(
-          (a, b) =>
-            (b.last_activity_unix ?? b.created_unix ?? 0) -
-            (a.last_activity_unix ?? a.created_unix ?? 0),
-        )
+        .sort((a, b) => (b.last_activity_unix ?? b.created_unix ?? 0) - (a.last_activity_unix ?? a.created_unix ?? 0))
         .slice(0, 5),
     [tasks],
   );
 
   const recentFindings = React.useMemo(
-    () =>
-      [...findings]
-        .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
-        .slice(0, 8),
+    () => [...findings].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, 8),
     [findings],
   );
 
@@ -373,10 +332,7 @@ export default function DashboardPage() {
     [activity],
   );
 
-  const totalAssets = React.useMemo(
-    () => Object.values(assetCounts).reduce((a, b) => a + b, 0),
-    [assetCounts],
-  );
+  const totalAssets = React.useMemo(() => Object.values(assetCounts).reduce((a, b) => a + b, 0), [assetCounts]);
 
   // asset type breakdown
   const assetByType = React.useMemo(() => {
@@ -401,9 +357,7 @@ export default function DashboardPage() {
   }, [traffic]);
 
   const trafficMax = Math.max(...trafficByCodes.map((x) => x.n), 1);
-  const recentTraffic = [...traffic]
-    .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
-    .slice(0, 5);
+  const recentTraffic = [...traffic].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, 5);
 
   // system
   const activeProfile = llmProfiles.find((p) => p.is_default);
@@ -447,12 +401,9 @@ export default function DashboardPage() {
       };
     return { tone: "text-muted-foreground", label: t("off") };
   })();
-  const trafficCaptureLive = Boolean(
-    operationsPoll.lastSuccess && settings?.traffic_capture,
-  );
+  const trafficCaptureLive = Boolean(operationsPoll.lastSuccess && settings?.traffic_capture);
   const trafficCaptureDetail = (() => {
-    if (!operationsPoll.lastSuccess)
-      return t("dataUnavailable", { source: t("trafficCapture") });
+    if (!operationsPoll.lastSuccess) return t("dataUnavailable", { source: t("trafficCapture") });
     return settings?.traffic_capture ? t("recording") : t("captureOff");
   })();
 
@@ -486,14 +437,7 @@ export default function DashboardPage() {
 
   const tokenByProfileOld = React.useMemo<Map<number | null, Bucket>>(() => {
     const m = new Map<number | null, Bucket>();
-    const fold = (
-      key: number | null,
-      inp: number,
-      out: number,
-      cr: number,
-      cw: number,
-      addTask: boolean,
-    ) => {
+    const fold = (key: number | null, inp: number, out: number, cr: number, cw: number, addTask: boolean) => {
       const prev = m.get(key) ?? {
         input: 0,
         output: 0,
@@ -554,8 +498,7 @@ export default function DashboardPage() {
     return m;
   }, [usageStats, profileIdByName, defaultProfileId]);
 
-  const tokenByProfile =
-    tokenVersion === "new" ? tokenByProfileNew : tokenByProfileOld;
+  const tokenByProfile = tokenVersion === "new" ? tokenByProfileNew : tokenByProfileOld;
 
   const displayedTokens = React.useMemo(() => {
     if (tokenTab === "all") {
@@ -589,10 +532,7 @@ export default function DashboardPage() {
     const now = new Date();
     now.setDate(now.getDate() - tokenDays);
     const cutoff = now.toISOString().slice(0, 10);
-    const m = new Map<
-      string,
-      { input: number; output: number; cacheRead: number }
-    >();
+    const m = new Map<string, { input: number; output: number; cacheRead: number }>();
     const fold = (date: string, inp: number, out: number, cr: number) => {
       if (date < cutoff) return;
       const prev = m.get(date) ?? { input: 0, output: 0, cacheRead: 0 };
@@ -603,11 +543,7 @@ export default function DashboardPage() {
       });
     };
     for (const t of tasks) {
-      if (
-        tokenTab !== "all" &&
-        (t.llm_profile_id ?? defaultProfileId) !== tokenTab
-      )
-        continue;
+      if (tokenTab !== "all" && (t.llm_profile_id ?? defaultProfileId) !== tokenTab) continue;
       fold(
         t.created_at.slice(0, 10),
         t.tokens?.input_tokens ?? 0,
@@ -616,38 +552,20 @@ export default function DashboardPage() {
       );
     }
     for (const c of convTokens) {
-      if (
-        tokenTab !== "all" &&
-        (c.llm_profile_id ?? defaultProfileId) !== tokenTab
-      )
-        continue;
-      fold(
-        c.created_at.slice(0, 10),
-        c.input_tokens,
-        c.output_tokens,
-        c.cache_read_tokens,
-      );
+      if (tokenTab !== "all" && (c.llm_profile_id ?? defaultProfileId) !== tokenTab) continue;
+      fold(c.created_at.slice(0, 10), c.input_tokens, c.output_tokens, c.cache_read_tokens);
     }
-    return [...m.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, v]) => ({ date: date.slice(5), ...v }));
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({ date: date.slice(5), ...v }));
   }, [tasks, convTokens, tokenDays, tokenTab, defaultProfileId]);
 
   const dailyTokenDataNew = React.useMemo(() => {
     const now = new Date();
     now.setDate(now.getDate() - tokenDays);
     const cutoff = now.toISOString().slice(0, 10);
-    const m = new Map<
-      string,
-      { input: number; output: number; cacheRead: number }
-    >();
+    const m = new Map<string, { input: number; output: number; cacheRead: number }>();
     for (const d of usageStats?.daily ?? []) {
       if (d.date < cutoff) continue;
-      if (
-        tokenTab !== "all" &&
-        (profileIdByName.get(d.profile_name) ?? defaultProfileId) !== tokenTab
-      )
-        continue;
+      if (tokenTab !== "all" && (profileIdByName.get(d.profile_name) ?? defaultProfileId) !== tokenTab) continue;
       const prev = m.get(d.date) ?? { input: 0, output: 0, cacheRead: 0 };
       m.set(d.date, {
         input: prev.input + d.input_tokens,
@@ -655,13 +573,10 @@ export default function DashboardPage() {
         cacheRead: prev.cacheRead + d.cache_read_tokens,
       });
     }
-    return [...m.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, v]) => ({ date: date.slice(5), ...v }));
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({ date: date.slice(5), ...v }));
   }, [usageStats, tokenDays, tokenTab, profileIdByName, defaultProfileId]);
 
-  const dailyTokenData =
-    tokenVersion === "new" ? dailyTokenDataNew : dailyTokenDataOld;
+  const dailyTokenData = tokenVersion === "new" ? dailyTokenDataNew : dailyTokenDataOld;
 
   // activity kind label
   function kindLabel(a: Activity): string {
@@ -677,10 +592,8 @@ export default function DashboardPage() {
   }
 
   function workerBg(w: string): string {
-    if (w === "planner")
-      return "bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20";
-    if (w === "mainagent")
-      return "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/20";
+    if (w === "planner") return "bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20";
+    if (w === "mainagent") return "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/20";
     return "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20";
   }
 
@@ -693,9 +606,7 @@ export default function DashboardPage() {
         <div>
           <div className="flex items-center gap-2">
             <ForgeMark className="size-6" />
-            <h1 className="font-semibold text-lg tracking-tight">
-              {t("title")}
-            </h1>
+            <h1 className="font-semibold text-lg tracking-tight">{t("title")}</h1>
           </div>
           <p className="text-muted-foreground text-xs">{t("subtitle")}</p>
         </div>
@@ -732,9 +643,7 @@ export default function DashboardPage() {
               <span className="font-semibold text-2xl tabular-nums">
                 {taskPoll.lastSuccess ? (tasksByStatus.running ?? 0) : "--"}
               </span>
-              <span className="text-muted-foreground text-xs">
-                / {taskPoll.lastSuccess ? tasks.length : "--"}
-              </span>
+              <span className="text-muted-foreground text-xs">/ {taskPoll.lastSuccess ? tasks.length : "--"}</span>
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-2xs">
@@ -771,20 +680,16 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-2xs">
             <span className="text-rose-700 dark:text-rose-300">
-              {tStatus("severity.critical")}{" "}
-              {operationsPoll.lastSuccess ? findingsBySev.critical : "--"}
+              {tStatus("severity.critical")} {operationsPoll.lastSuccess ? findingsBySev.critical : "--"}
             </span>
             <span className="text-red-700 dark:text-red-300">
-              {tStatus("severity.high")}{" "}
-              {operationsPoll.lastSuccess ? findingsBySev.high : "--"}
+              {tStatus("severity.high")} {operationsPoll.lastSuccess ? findingsBySev.high : "--"}
             </span>
             <span className="text-amber-700 dark:text-amber-300">
-              {tStatus("severity.medium")}{" "}
-              {operationsPoll.lastSuccess ? findingsBySev.medium : "--"}
+              {tStatus("severity.medium")} {operationsPoll.lastSuccess ? findingsBySev.medium : "--"}
             </span>
             <span className="text-muted-foreground">
-              {tStatus("severity.low")}{" "}
-              {operationsPoll.lastSuccess ? findingsBySev.low : "--"}
+              {tStatus("severity.low")} {operationsPoll.lastSuccess ? findingsBySev.low : "--"}
             </span>
           </CardContent>
         </Card>
@@ -795,13 +700,9 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <NetworkIcon className="size-3" /> {t("assetNodes")}
             </div>
-            <div className="font-semibold text-2xl tabular-nums">
-              {inventoryPoll.lastSuccess ? totalAssets : "--"}
-            </div>
+            <div className="font-semibold text-2xl tabular-nums">{inventoryPoll.lastSuccess ? totalAssets : "--"}</div>
           </CardHeader>
-          <CardContent className="text-2xs text-muted-foreground">
-            {t("crossTaskShared")}
-          </CardContent>
+          <CardContent className="text-2xs text-muted-foreground">{t("crossTaskShared")}</CardContent>
         </Card>
 
         {}
@@ -832,9 +733,7 @@ export default function DashboardPage() {
               <ZapIcon className="size-3" /> {t("tokenUsage")}
             </div>
             <div className="font-semibold text-2xl tabular-nums">
-              {tokenDataReady
-                ? fmtTokens(displayedTokens.input + displayedTokens.output)
-                : "--"}
+              {tokenDataReady ? fmtTokens(displayedTokens.input + displayedTokens.output) : "--"}
             </div>
           </CardHeader>
           <CardContent className="text-2xs text-muted-foreground">
@@ -857,10 +756,7 @@ export default function DashboardPage() {
             <ZapIcon className="size-3.5 text-muted-foreground" />
             {t("tokenConsumption")}
             {}
-            <fieldset
-              aria-label={t("tokenSource")}
-              className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5"
-            >
+            <fieldset aria-label={t("tokenSource")} className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
               {(
                 [
                   { v: "old", label: t("verOld") },
@@ -889,10 +785,7 @@ export default function DashboardPage() {
             </span>
           </div>
           {/* Profile tabs */}
-          <fieldset
-            aria-label={t("tokenProfile")}
-            className="flex flex-wrap items-center gap-1"
-          >
+          <fieldset aria-label={t("tokenProfile")} className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => setTokenTab("all")}
@@ -908,13 +801,8 @@ export default function DashboardPage() {
             </button>
             {llmProfiles.map((p) => {
               const key = Number(p.id);
-              const hasData =
-                tokenByProfile.has(key) ||
-                (p.is_default && tokenByProfile.has(defaultProfileId));
-              const resolvedKey =
-                !tokenByProfile.has(key) && p.is_default
-                  ? defaultProfileId
-                  : key;
+              const hasData = tokenByProfile.has(key) || (p.is_default && tokenByProfile.has(defaultProfileId));
+              const resolvedKey = !tokenByProfile.has(key) && p.is_default ? defaultProfileId : key;
               return (
                 <button
                   type="button"
@@ -954,12 +842,9 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-4">
             {/* Total */}
             <div>
-              <div className="text-2xs text-muted-foreground">
-                {t("totalInOut")}
-              </div>
+              <div className="text-2xs text-muted-foreground">{t("totalInOut")}</div>
               <div className="mt-0.5 font-bold text-3xl tabular-nums tracking-tight">
-                {fmtTokens(displayedTokens.input + displayedTokens.output) ||
-                  "--"}
+                {fmtTokens(displayedTokens.input + displayedTokens.output) || "--"}
               </div>
               <div className="mt-0.5 text-2xs text-muted-foreground">
                 {t("taskCount", { count: displayedTokens.taskCount })}
@@ -995,14 +880,7 @@ export default function DashboardPage() {
                     <div key={label}>
                       <div className="mb-1 flex items-center justify-between text-2xs">
                         <span className="text-muted-foreground">{label}</span>
-                        <span
-                          className={cn(
-                            "font-mono font-semibold tabular-nums",
-                            text,
-                          )}
-                        >
-                          {fmtTokens(value)}
-                        </span>
+                        <span className={cn("font-mono font-semibold tabular-nums", text)}>{fmtTokens(value)}</span>
                       </div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                         <div
@@ -1019,21 +897,14 @@ export default function DashboardPage() {
             {/* Cache hit rate */}
             {(() => {
               const denominator = displayedTokens.input;
-              const hitPct =
-                denominator > 0
-                  ? Math.round((displayedTokens.cacheRead / denominator) * 100)
-                  : 0;
+              const hitPct = denominator > 0 ? Math.round((displayedTokens.cacheRead / denominator) * 100) : 0;
               return (
                 <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2 text-2xs">
-                  <span className="text-muted-foreground">
-                    {t("cacheHitRate")}
-                  </span>
+                  <span className="text-muted-foreground">{t("cacheHitRate")}</span>
                   <span
                     className={cn(
                       "font-semibold tabular-nums",
-                      hitPct > 50
-                        ? "text-emerald-700 dark:text-emerald-300"
-                        : "text-amber-700 dark:text-amber-300",
+                      hitPct > 50 ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300",
                     )}
                   >
                     {hitPct}%
@@ -1057,10 +928,7 @@ export default function DashboardPage() {
                   </span>
                 ))}
               </div>
-              <fieldset
-                aria-label={t("tokenDateRange")}
-                className="flex gap-0.5 rounded-md border bg-muted/30 p-0.5"
-              >
+              <fieldset aria-label={t("tokenDateRange")} className="flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
                 {(
                   [
                     { days: 7, label: t("range7") },
@@ -1093,20 +961,11 @@ export default function DashboardPage() {
                 className="flex flex-1 items-center justify-center rounded-lg border bg-muted/10 text-muted-foreground text-xs"
                 style={{ minHeight: 180 }}
               >
-                {!tokenDataReady
-                  ? t("dataUnavailable", { source: t("tokenConsumption") })
-                  : t("noData")}
+                {!tokenDataReady ? t("dataUnavailable", { source: t("tokenConsumption") }) : t("noData")}
               </div>
             ) : (
-              <ChartContainer
-                config={dailyTrendConfig}
-                className="h-[200px] w-full"
-              >
-                <BarChart
-                  data={dailyTokenData}
-                  margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
-                  maxBarSize={40}
-                >
+              <ChartContainer config={dailyTrendConfig} className="h-[200px] w-full">
+                <BarChart data={dailyTokenData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} maxBarSize={40}>
                   <CartesianGrid vertical={false} />
                   <XAxis
                     dataKey="date"
@@ -1131,39 +990,18 @@ export default function DashboardPage() {
                         formatter={(value, name) => (
                           <div className="flex w-full items-center justify-between gap-4">
                             <span>
-                              {(
-                                dailyTrendConfig as Record<
-                                  string,
-                                  { label: string }
-                                >
-                              )[String(name)]?.label ?? String(name)}
+                              {(dailyTrendConfig as Record<string, { label: string }>)[String(name)]?.label ??
+                                String(name)}
                             </span>
-                            <span className="font-mono font-semibold tabular-nums">
-                              {fmtTokens(Number(value))}
-                            </span>
+                            <span className="font-mono font-semibold tabular-nums">{fmtTokens(Number(value))}</span>
                           </div>
                         )}
                       />
                     }
                   />
-                  <Bar
-                    dataKey="input"
-                    stackId="1"
-                    fill="var(--color-input)"
-                    radius={[0, 0, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="output"
-                    stackId="1"
-                    fill="var(--color-output)"
-                    radius={[0, 0, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="cacheRead"
-                    stackId="1"
-                    fill="var(--color-cacheRead)"
-                    radius={[4, 4, 0, 0]}
-                  />
+                  <Bar dataKey="input" stackId="1" fill="var(--color-input)" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="output" stackId="1" fill="var(--color-output)" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="cacheRead" stackId="1" fill="var(--color-cacheRead)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ChartContainer>
             )}
@@ -1196,16 +1034,11 @@ export default function DashboardPage() {
           </div>
 
           <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {(
-              ["tool_use", "tool_result", "text", "thinking", "result"] as const
-            ).map((kind) => {
+            {(["tool_use", "tool_result", "text", "thinking", "result"] as const).map((kind) => {
               const count = activity.filter((a) => a.kind === kind).length;
               if (count === 0) return null;
               return (
-                <span
-                  key={kind}
-                  className="rounded border bg-muted/20 px-1.5 py-0.5 text-2xs text-muted-foreground"
-                >
+                <span key={kind} className="rounded border bg-muted/20 px-1.5 py-0.5 text-2xs text-muted-foreground">
                   {kind} <strong className="text-foreground/70">{count}</strong>
                 </span>
               );
@@ -1215,9 +1048,7 @@ export default function DashboardPage() {
           <div className="divide-y">
             {!operationsPoll.lastSuccess || recentActivity.length === 0 ? (
               <div className="py-4 text-center text-muted-foreground text-xs">
-                {!operationsPoll.lastSuccess
-                  ? t("dataUnavailable", { source: t("activityStream") })
-                  : t("noActivity")}
+                {!operationsPoll.lastSuccess ? t("dataUnavailable", { source: t("activityStream") }) : t("noActivity")}
               </div>
             ) : (
               recentActivity.map((a) => (
@@ -1232,20 +1063,13 @@ export default function DashboardPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium text-2xs">{kindLabel(a)}</div>
-                    <div className="mt-0.5 truncate text-2xs text-muted-foreground">
-                      {a.summary}
-                    </div>
+                    <div className="mt-0.5 truncate text-2xs text-muted-foreground">{a.summary}</div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <Badge
-                      variant="outline"
-                      className="px-1.5 py-0 text-2xs text-muted-foreground"
-                    >
+                    <Badge variant="outline" className="px-1.5 py-0 text-2xs text-muted-foreground">
                       {a.kind}
                     </Badge>
-                    <div className="mt-0.5 text-2xs text-muted-foreground tabular-nums">
-                      {rel(a.ts)}
-                    </div>
+                    <div className="mt-0.5 text-2xs text-muted-foreground tabular-nums">{rel(a.ts)}</div>
                   </div>
                 </div>
               ))
@@ -1271,36 +1095,22 @@ export default function DashboardPage() {
           <div className="divide-y">
             {!operationsPoll.lastSuccess || recentFindings.length === 0 ? (
               <div className="py-4 text-center text-muted-foreground text-xs">
-                {!operationsPoll.lastSuccess
-                  ? t("dataUnavailable", { source: t("findings") })
-                  : t("noFindings")}
+                {!operationsPoll.lastSuccess ? t("dataUnavailable", { source: t("findings") }) : t("noFindings")}
               </div>
             ) : (
               recentFindings.map((f) => (
                 <div key={f.id} className="flex items-start gap-2 py-2">
-                  <StatusBadge
-                    domain="severity"
-                    value={f.severity}
-                    className="mt-0.5 shrink-0 px-1.5 py-0 text-2xs"
-                  />
+                  <StatusBadge domain="severity" value={f.severity} className="mt-0.5 shrink-0 px-1.5 py-0 text-2xs" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-2xs">
-                        {f.vulnclass}
-                      </span>
+                      <span className="font-semibold text-2xs">{f.vulnclass}</span>
                       {f.task_description && (
-                        <span className="truncate text-2xs text-muted-foreground">
-                          {f.task_description}
-                        </span>
+                        <span className="truncate text-2xs text-muted-foreground">{f.task_description}</span>
                       )}
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground leading-snug">
-                      {f.summary}
-                    </div>
+                    <div className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground leading-snug">{f.summary}</div>
                   </div>
-                  <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-                    {rel(f.ts)}
-                  </span>
+                  <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">{rel(f.ts)}</span>
                 </div>
               ))
             )}
@@ -1352,52 +1162,26 @@ export default function DashboardPage() {
           <tbody>
             {!taskPoll.lastSuccess || sortedTasks.length === 0 ? (
               <tr>
-                <td
-                  colSpan={6}
-                  className="px-4 py-6 text-center text-muted-foreground text-xs"
-                >
-                  {!taskPoll.lastSuccess
-                    ? t("dataUnavailable", { source: t("tasks") })
-                    : t("noTasks")}
+                <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground text-xs">
+                  {!taskPoll.lastSuccess ? t("dataUnavailable", { source: t("tasks") }) : t("noTasks")}
                 </td>
               </tr>
             ) : (
               sortedTasks.map((t) => {
-                const goalsPct = t.goals_total
-                  ? Math.round(((t.goals_met ?? 0) / t.goals_total) * 100)
-                  : null;
+                const goalsPct = t.goals_total ? Math.round(((t.goals_met ?? 0) / t.goals_total) * 100) : null;
                 return (
-                  <tr
-                    key={t.id}
-                    className="border-b transition-colors last:border-0 hover:bg-muted/30"
-                  >
+                  <tr key={t.id} className="border-b transition-colors last:border-0 hover:bg-muted/30">
                     <td className="max-w-xs px-4 py-3">
-                      <Link
-                        href={`/function/tasks/detail?id=${t.id}`}
-                        className="group flex flex-col"
-                      >
-                        <span className="truncate font-medium group-hover:underline">
-                          {t.description}
-                        </span>
-                        <span className="mt-0.5 truncate font-mono text-2xs text-muted-foreground">
-                          {t.id}
-                        </span>
+                      <Link href={`/function/tasks/detail?id=${t.id}`} className="group flex flex-col">
+                        <span className="truncate font-medium group-hover:underline">{t.description}</span>
+                        <span className="mt-0.5 truncate font-mono text-2xs text-muted-foreground">{t.id}</span>
                       </Link>
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge
-                        domain="task"
-                        value={t.status}
-                        dot
-                        className="px-1.5 py-0 text-2xs"
-                      />
+                      <StatusBadge domain="task" value={t.status} dot className="px-1.5 py-0 text-2xs" />
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge
-                        domain="engine"
-                        value={t.engine_mode ?? "idle"}
-                        className="px-1.5 py-0 text-2xs"
-                      />
+                      <StatusBadge domain="engine" value={t.engine_mode ?? "idle"} className="px-1.5 py-0 text-2xs" />
                     </td>
                     <td className="px-4 py-3">
                       {goalsPct !== null ? (
@@ -1439,9 +1223,7 @@ export default function DashboardPage() {
 
           {!inventoryPoll.lastSuccess || assetByType.length === 0 ? (
             <div className="py-6 text-center text-muted-foreground text-xs">
-              {!inventoryPoll.lastSuccess
-                ? t("dataUnavailable", { source: t("assetNodes") })
-                : t("noAssetData")}
+              {!inventoryPoll.lastSuccess ? t("dataUnavailable", { source: t("assetNodes") }) : t("noAssetData")}
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -1452,10 +1234,7 @@ export default function DashboardPage() {
                   </span>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                     <div
-                      className={cn(
-                        "h-full rounded-full",
-                        ASSET_COLORS[type] ?? "bg-slate-400",
-                      )}
+                      className={cn("h-full rounded-full", ASSET_COLORS[type] ?? "bg-slate-400")}
                       style={{ width: `${(count / assetMax) * 100}%` }}
                     />
                   </div>
@@ -1496,40 +1275,22 @@ export default function DashboardPage() {
             <>
               <div className="mb-3 flex items-end gap-2" style={{ height: 52 }}>
                 {trafficByCodes.map(({ code, n }) => (
-                  <div
-                    key={code}
-                    className="flex flex-1 flex-col items-center gap-1"
-                  >
-                    <span className="text-2xs text-muted-foreground tabular-nums">
-                      {n}
-                    </span>
+                  <div key={code} className="flex flex-1 flex-col items-center gap-1">
+                    <span className="text-2xs text-muted-foreground tabular-nums">{n}</span>
                     <div
-                      className={cn(
-                        "min-h-1 w-full rounded-sm",
-                        statusBg(code),
-                        "opacity-80",
-                      )}
+                      className={cn("min-h-1 w-full rounded-sm", statusBg(code), "opacity-80")}
                       style={{ height: Math.max(4, (n / trafficMax) * 36) }}
                     />
-                    <span
-                      className={cn("font-mono text-2xs", statusColor(code))}
-                    >
-                      {code}
-                    </span>
+                    <span className={cn("font-mono text-2xs", statusColor(code))}>{code}</span>
                   </div>
                 ))}
               </div>
 
               <div className="border-t pt-2.5">
-                <div className="mb-1.5 text-2xs text-muted-foreground">
-                  {t("recentRequests")}
-                </div>
+                <div className="mb-1.5 text-2xs text-muted-foreground">{t("recentRequests")}</div>
                 <div className="flex flex-col gap-1.5">
                   {recentTraffic.map((e) => (
-                    <div
-                      key={e.id}
-                      className="flex items-center gap-1.5 text-2xs"
-                    >
+                    <div key={e.id} className="flex items-center gap-1.5 text-2xs">
                       <span
                         className={cn(
                           "shrink-0 rounded border px-1 py-0 font-mono text-2xs",
@@ -1542,18 +1303,9 @@ export default function DashboardPage() {
                       </span>
                       <span className="min-w-0 flex-1 truncate text-muted-foreground">
                         {e.host}
-                        {e.url
-                          .replace(/^https?:\/\/[^/]+/, "")
-                          .substring(0, 30)}
+                        {e.url.replace(/^https?:\/\/[^/]+/, "").substring(0, 30)}
                       </span>
-                      <span
-                        className={cn(
-                          "shrink-0 font-mono text-2xs",
-                          statusColor(e.status),
-                        )}
-                      >
-                        {e.status}
-                      </span>
+                      <span className={cn("shrink-0 font-mono text-2xs", statusColor(e.status))}>{e.status}</span>
                     </div>
                   ))}
                 </div>
@@ -1564,43 +1316,27 @@ export default function DashboardPage() {
 
         {}
         <Card className="p-4">
-          <SectionTitle icon={ShieldCheckIcon}>
-            {t("systemStatus")}
-          </SectionTitle>
+          <SectionTitle icon={ShieldCheckIcon}>{t("systemStatus")}</SectionTitle>
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
-              <div className="text-2xs text-muted-foreground">
-                {t("llmConfig")}
-              </div>
-              <Badge
-                variant="outline"
-                className={cn("text-2xs", llmStatus.tone)}
-              >
+              <div className="text-2xs text-muted-foreground">{t("llmConfig")}</div>
+              <Badge variant="outline" className={cn("text-2xs", llmStatus.tone)}>
                 {llmStatus.label}
               </Badge>
             </div>
 
             <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
-              <div className="text-2xs text-muted-foreground">
-                {t("trafficCapture")}
-              </div>
-              <Badge
-                variant="outline"
-                className={cn("text-2xs", trafficCaptureStatus.tone)}
-              >
+              <div className="text-2xs text-muted-foreground">{t("trafficCapture")}</div>
+              <Badge variant="outline" className={cn("text-2xs", trafficCaptureStatus.tone)}>
                 {trafficCaptureStatus.label}
               </Badge>
             </div>
 
             {activeProfile && (
               <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
-                <div className="text-2xs text-muted-foreground">
-                  {t("activeModel")}
-                </div>
-                <span className="font-mono text-2xs">
-                  {activeProfile.model}
-                </span>
+                <div className="text-2xs text-muted-foreground">{t("activeModel")}</div>
+                <span className="font-mono text-2xs">{activeProfile.model}</span>
               </div>
             )}
           </div>

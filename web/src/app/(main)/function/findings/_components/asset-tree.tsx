@@ -18,11 +18,7 @@ import {
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import type { FindingAssetKind, FindingAssetNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -116,10 +112,7 @@ export function buildAssetTree(nodes: FindingAssetNode[]): TreeNode[] {
   return roots;
 }
 
-export function assetPathOf(
-  nodes: FindingAssetNode[],
-  key: string | null,
-): (FindingAssetNode & { display: string })[] {
+export function assetPathOf(nodes: FindingAssetNode[], key: string | null): (FindingAssetNode & { display: string })[] {
   if (!key) return [];
   const byKey = new Map(nodes.map((n) => [n.key, n]));
   const path: FindingAssetNode[] = [];
@@ -142,19 +135,14 @@ function filterTree(nodes: TreeNode[], keyword: string): TreeNode[] {
   const walk = (node: TreeNode): TreeNode | null => {
     const hit = node.label.toLowerCase().includes(kw);
     if (hit) return node;
-    const children = node.children
-      .map(walk)
-      .filter((c): c is TreeNode => c !== null);
+    const children = node.children.map(walk).filter((c): c is TreeNode => c !== null);
     if (children.length === 0) return null;
     return { ...node, children };
   };
   return nodes.map(walk).filter((n): n is TreeNode => n !== null);
 }
 
-function collectKeys(
-  nodes: TreeNode[],
-  out: Set<string> = new Set(),
-): Set<string> {
+function collectKeys(nodes: TreeNode[], out: Set<string> = new Set()): Set<string> {
   for (const node of nodes) {
     out.add(node.key);
     collectKeys(node.children, out);
@@ -186,26 +174,17 @@ export function AssetTree({
   onRefresh,
 }: AssetTreeProps) {
   const t = useTranslations("findings");
-  const kindLabel = (kind: string) =>
-    t.has(`assetTree.kind.${kind}`) ? t(`assetTree.kind.${kind}`) : kind;
+  const kindLabel = (kind: string) => (t.has(`assetTree.kind.${kind}`) ? t(`assetTree.kind.${kind}`) : kind);
   const [keyword, setKeyword] = React.useState("");
   const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set());
 
-  const [collapsed, setCollapsed] = React.useState<Set<string>>(
-    () => new Set(),
-  );
+  const [collapsed, setCollapsed] = React.useState<Set<string>>(() => new Set());
 
   const roots = React.useMemo(() => buildAssetTree(nodes), [nodes]);
-  const visible = React.useMemo(
-    () => filterTree(roots, keyword),
-    [roots, keyword],
-  );
+  const visible = React.useMemo(() => filterTree(roots, keyword), [roots, keyword]);
 
   const searching = keyword.trim() !== "";
-  const searchKeys = React.useMemo(
-    () => (searching ? collectKeys(visible) : null),
-    [searching, visible],
-  );
+  const searchKeys = React.useMemo(() => (searching ? collectKeys(visible) : null), [searching, visible]);
 
   const isExpanded = React.useCallback(
     (node: TreeNode) => {
@@ -284,9 +263,7 @@ export function AssetTree({
             aria-label={t("assetTree.refresh")}
             title={t("assetTree.refresh")}
           >
-            <RefreshCwIcon
-              className={cn("size-4", loading && "animate-spin")}
-            />
+            <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} />
           </Button>
         )}
       </div>
@@ -300,19 +277,13 @@ export function AssetTree({
         )}
       >
         <span>{t("asset.all")}</span>
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {findingTotal}
-        </span>
+        <span className="text-muted-foreground text-xs tabular-nums">{findingTotal}</span>
       </button>
 
       <div className="max-h-[24rem] min-h-0 flex-1 overflow-y-auto pr-2 lg:max-h-[calc(100vh-16rem)]">
         <div className="flex flex-col">
           {rows}
-          {rows.length === 0 && (
-            <p className="px-2 py-8 text-center text-muted-foreground text-xs">
-              {emptyHint}
-            </p>
-          )}
+          {rows.length === 0 && <p className="px-2 py-8 text-center text-muted-foreground text-xs">{emptyHint}</p>}
         </div>
       </div>
 
@@ -341,9 +312,7 @@ function AssetTreeRow({
   onSelect: () => void;
 }) {
   const t = useTranslations("findings");
-  const kindLabel = t.has(`assetTree.kind.${node.kind}`)
-    ? t(`assetTree.kind.${node.kind}`)
-    : node.kind;
+  const kindLabel = t.has(`assetTree.kind.${node.kind}`) ? t(`assetTree.kind.${node.kind}`) : node.kind;
   const Icon = KIND_ICON[node.kind] ?? GlobeIcon;
   const hasChildren = node.children.length > 0;
   return (
@@ -362,9 +331,7 @@ function AssetTreeRow({
           aria-label={open ? t("assetTree.collapse") : t("assetTree.expand")}
           aria-expanded={open}
         >
-          <ChevronRightIcon
-            className={cn("size-3.5 transition-transform", open && "rotate-90")}
-          />
+          <ChevronRightIcon className={cn("size-3.5 transition-transform", open && "rotate-90")} />
         </button>
       ) : (
         <span className="size-5 shrink-0" />
@@ -375,35 +342,21 @@ function AssetTreeRow({
         className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
         title={`${kindLabel} . ${node.label}`}
       >
-        <Icon
-          className="size-3.5 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <span className={cn("min-w-0 truncate", selected && "font-medium")}>
-          {node.display}
-        </span>
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className={cn("min-w-0 truncate", selected && "font-medium")}>{node.display}</span>
       </button>
       <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums">
         {node.critical > 0 && (
-          <span
-            className="text-rose-600"
-            title={t("assetTree.criticalCount", { count: node.critical })}
-          >
+          <span className="text-rose-600" title={t("assetTree.criticalCount", { count: node.critical })}>
             {node.critical}
           </span>
         )}
         {node.high > 0 && (
-          <span
-            className="text-red-500"
-            title={t("assetTree.highCount", { count: node.high })}
-          >
+          <span className="text-red-500" title={t("assetTree.highCount", { count: node.high })}>
             {node.high}
           </span>
         )}
-        <span
-          className="text-muted-foreground"
-          title={t("assetTree.totalCount", { count: node.total })}
-        >
+        <span className="text-muted-foreground" title={t("assetTree.totalCount", { count: node.total })}>
           {node.total}
         </span>
       </span>

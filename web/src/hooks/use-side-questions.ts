@@ -6,25 +6,18 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { sseUrl } from "@/lib/api";
-import {
-  isBtwCommand,
-  type SideExchange,
-  type SideHistory,
-  sideAPI,
-} from "@/lib/side-questions";
+import { isBtwCommand, type SideExchange, type SideHistory, sideAPI } from "@/lib/side-questions";
 
 function newSideRequestID(): string {
   return (
-    globalThis.crypto?.randomUUID?.() ??
-    `btw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+    globalThis.crypto?.randomUUID?.() ?? `btw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
   );
 }
 
 function merge(old: SideExchange[], incoming: SideExchange[]) {
   const byID = new Map(old.map((item) => [item.id, item]));
   for (const item of incoming) {
-    if ((byID.get(item.id)?.sequence ?? -1) <= item.sequence)
-      byID.set(item.id, item);
+    if ((byID.get(item.id)?.sequence ?? -1) <= item.sequence) byID.set(item.id, item);
   }
   return [...byID.values()].sort((a, b) => a.ordinal - b.ordinal);
 }
@@ -48,9 +41,7 @@ export function useSideQuestions(parent: string | null) {
   const submitting = useRef(false);
   const retry = useRef<{ question: string; id: string } | null>(null);
   const accepted = useRef<{ id: string; question: string } | null>(null);
-  const running = current
-    ? items.find((item) => item.status === "running")
-    : undefined;
+  const running = current ? items.find((item) => item.status === "running") : undefined;
   const runningID = running?.id;
 
   const restoreFailedDraft = useCallback((incoming: SideExchange[]) => {
@@ -138,10 +129,7 @@ export function useSideQuestions(parent: string | null) {
   useEffect(() => {
     if (!runningID) return;
     const version = epoch.current;
-    const stream = new EventSource(
-      sseUrl(`/api/side-questions/${runningID}/events`),
-      { withCredentials: true },
-    );
+    const stream = new EventSource(sseUrl(`/api/side-questions/${runningID}/events`), { withCredentials: true });
     stream.addEventListener("snapshot", (event) => {
       if (version !== epoch.current) return;
       try {
@@ -170,8 +158,7 @@ export function useSideQuestions(parent: string | null) {
     setError("");
     setDraft(question);
     setOpen(true);
-    if (retry.current?.question !== question)
-      retry.current = { question, id: newSideRequestID() };
+    if (retry.current?.question !== question) retry.current = { question, id: newSideRequestID() };
     try {
       const item = await sideAPI.ask(parent, question, retry.current.id);
       if (version !== epoch.current) return;

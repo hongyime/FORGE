@@ -17,13 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -113,10 +107,7 @@ export function ProviderGuide({
     setForm((f) => ({
       ...f,
       provider: p,
-      name:
-        f.name && f.name !== defaultGuideName(f.provider)
-          ? f.name
-          : defaultGuideName(p),
+      name: f.name && f.name !== defaultGuideName(f.provider) ? f.name : defaultGuideName(p),
     }));
     setError(null);
     setStep(1);
@@ -139,9 +130,7 @@ export function ProviderGuide({
         setModels(r.models);
         toast.success(t("models.loaded", { n: r.models.length }));
       } else {
-        toast.error(
-          t("models.failed", { error: r.error ?? t("test.unknown") }),
-        );
+        toast.error(t("models.failed", { error: r.error ?? t("test.unknown") }));
       }
     } catch (e) {
       toast.error(t("models.failed", { error: (e as Error).message }));
@@ -155,17 +144,11 @@ export function ProviderGuide({
     setTesting(true);
     try {
       if (isCli) {
-        const r = await api.llmCliProbe(
-          cliAdapterOf(form.provider) ?? undefined,
-        );
+        const r = await api.llmCliProbe(cliAdapterOf(form.provider) ?? undefined);
         if (r.ready) {
-          toast.success(
-            t("cliProbe.ready", { version: r.version || r.adapter }),
-          );
+          toast.success(t("cliProbe.ready", { version: r.version || r.adapter }));
         } else {
-          toast.error(
-            t("cliProbe.notReady", { hint: r.hint || t("test.unknown") }),
-          );
+          toast.error(t("cliProbe.notReady", { hint: r.hint || t("test.unknown") }));
         }
         return;
       }
@@ -189,9 +172,7 @@ export function ProviderGuide({
             model: r.model ?? form.model.trim(),
           }),
           {
-            description: r.reply
-              ? t("test.reply", { reply: r.reply })
-              : undefined,
+            description: r.reply ? t("test.reply", { reply: r.reply }) : undefined,
           },
         );
       } else {
@@ -268,12 +249,8 @@ export function ProviderGuide({
                 className="h-auto w-full flex-col items-start gap-0.5 py-3 text-left"
                 onClick={() => chooseProvider(o.id)}
               >
-                <span className="font-medium text-sm">
-                  {t(`provider.${o.key}.name`)}
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  {t(`provider.${o.key}.desc`)}
-                </span>
+                <span className="font-medium text-sm">{t(`provider.${o.key}.name`)}</span>
+                <span className="text-muted-foreground text-xs">{t(`provider.${o.key}.desc`)}</span>
               </Button>
             ))}
           </div>
@@ -284,9 +261,7 @@ export function ProviderGuide({
               <Input
                 id="pg-name"
                 value={form.name}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, name: e.target.value }))
-                }
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder={t("name.placeholder")}
               />
             </div>
@@ -298,17 +273,13 @@ export function ProviderGuide({
                   id="pg-key"
                   type="password"
                   value={form.apiKey}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, apiKey: e.target.value }))
-                  }
+                  onChange={(e) => setForm((f) => ({ ...f, apiKey: e.target.value }))}
                   placeholder={t("apiKey.placeholder")}
                   autoComplete="off"
                 />
               </div>
             )}
-            {isCli && (
-              <p className="text-muted-foreground text-xs">{t("cli.hint")}</p>
-            )}
+            {isCli && <p className="text-muted-foreground text-xs">{t("cli.hint")}</p>}
 
             {isCustom && (
               <div className="grid gap-2">
@@ -317,14 +288,10 @@ export function ProviderGuide({
                   id="pg-baseurl"
                   className="font-mono"
                   value={form.baseUrl}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, baseUrl: e.target.value }))
-                  }
+                  onChange={(e) => setForm((f) => ({ ...f, baseUrl: e.target.value }))}
                   placeholder={t("baseUrl.placeholder")}
                 />
-                <p className="text-muted-foreground text-xs">
-                  {t("baseUrl.hint")}
-                </p>
+                <p className="text-muted-foreground text-xs">{t("baseUrl.hint")}</p>
               </div>
             )}
 
@@ -334,9 +301,7 @@ export function ProviderGuide({
                 <Input
                   id="pg-proxy"
                   value={form.proxy}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, proxy: e.target.value }))
-                  }
+                  onChange={(e) => setForm((f) => ({ ...f, proxy: e.target.value }))}
                   placeholder={t("proxy.placeholder")}
                 />
               </div>
@@ -349,28 +314,18 @@ export function ProviderGuide({
                   id="pg-model"
                   className="font-mono"
                   value={form.model}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, model: e.target.value }))
-                  }
+                  onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
                   placeholder={t("model.placeholder")}
                 />
                 {!isCli && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={loadingModels}
-                    onClick={() => void loadModels()}
-                  >
+                  <Button type="button" variant="outline" disabled={loadingModels} onClick={() => void loadModels()}>
                     {loadingModels && <Loader2Icon className="animate-spin" />}
                     {t("models.load")}
                   </Button>
                 )}
               </div>
               {!isCli && models.length > 0 && (
-                <Select
-                  value={form.model || undefined}
-                  onValueChange={(v) => setForm((f) => ({ ...f, model: v }))}
-                >
+                <Select value={form.model || undefined} onValueChange={(v) => setForm((f) => ({ ...f, model: v }))}>
                   <SelectTrigger aria-label={t("model.label")}>
                     <SelectValue placeholder={t("models.hint")} />
                   </SelectTrigger>
@@ -383,9 +338,7 @@ export function ProviderGuide({
                   </SelectContent>
                 </Select>
               )}
-              {error && (
-                <p className="text-destructive text-sm">{validationMsg}</p>
-              )}
+              {error && <p className="text-destructive text-sm">{validationMsg}</p>}
             </div>
           </div>
         )}
@@ -395,30 +348,14 @@ export function ProviderGuide({
             {t("skip")}
           </Button>
           <div className={cn("flex gap-2", step === 0 && "hidden")}>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setStep(0)}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={() => setStep(0)}>
               <ArrowLeftIcon />
               {t("back")}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={() => void testConnection()}
-            >
+            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void testConnection()}>
               {testing ? t("test.testing") : t("test.run")}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving}
-              onClick={() => void save()}
-            >
+            <Button type="button" size="sm" disabled={saving} onClick={() => void save()}>
               {saving ? t("act.saving") : t("act.save")}
             </Button>
           </div>

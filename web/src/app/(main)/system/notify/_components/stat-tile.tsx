@@ -4,33 +4,13 @@ import { Card, CardContent } from "@/components/ui/card";
 
 type Translator = ReturnType<typeof useTranslations>;
 
-export function StatTile({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: string;
-}) {
+export function StatTile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
     <Card size="sm" className="gap-1">
       <CardContent>
         <p className="text-muted-foreground text-xs">{label}</p>
-        <p
-          className={`font-semibold text-lg ${tone === "red" ? "text-rose-600" : ""}`}
-        >
-          {value}
-        </p>
-        {hint && (
-          <p
-            className={`text-xs ${tone === "red" ? "text-rose-600" : "text-muted-foreground"}`}
-          >
-            {hint}
-          </p>
-        )}
+        <p className={`font-semibold text-lg ${tone === "red" ? "text-rose-600" : ""}`}>{value}</p>
+        {hint && <p className={`text-xs ${tone === "red" ? "text-rose-600" : "text-muted-foreground"}`}>{hint}</p>}
       </CardContent>
     </Card>
   );

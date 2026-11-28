@@ -72,9 +72,7 @@ const searchItems: SearchItem[] = sidebarItems.flatMap((group) => {
 });
 
 function getAvailableItems(items: SearchItem[]) {
-  return items.filter(
-    (item) => !item.disabled && !item.url.includes("coming-soon"),
-  );
+  return items.filter((item) => !item.disabled && !item.url.includes("coming-soon"));
 }
 
 const recommendations = getAvailableItems(searchItems);
@@ -93,8 +91,7 @@ export function SearchDialog() {
   const router = useRouter();
   const t = useTranslations("search");
   const tNav = useTranslations("nav");
-  const labelOf = (item: SearchItem) =>
-    tNav.has(item.labelKey) ? tNav(item.labelKey) : item.fallbackLabel;
+  const labelOf = (item: SearchItem) => (tNav.has(item.labelKey) ? tNav(item.labelKey) : item.fallbackLabel);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -162,11 +159,7 @@ export function SearchDialog() {
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
-          <CommandInput
-            placeholder={t("placeholder")}
-            value={query}
-            onValueChange={setQuery}
-          />
+          <CommandInput placeholder={t("placeholder")} value={query} onValueChange={setQuery} />
           <CommandList>
             <CommandEmpty>{t("empty")}</CommandEmpty>
             {query ? renderGroups(searchItems) : renderGroups(recommendations)}
