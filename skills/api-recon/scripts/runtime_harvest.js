@@ -2,8 +2,8 @@
 /*
  * runtime_harvest.js <config.json>
  *
- * 参考模板 -- 非通用成品.执行前须按目标站点调整 config.json 及脚本内逻辑:
- *   cookies/localStorage,neutralize 字段,stubs 结构,loginUrlPattern,apiPattern
+ * \u53c2\u8003\u6a21\u677f -- \u975e\u901a\u7528\u6210\u54c1.\u6267\u884c\u524d\u987b\u6309\u76ee\u6807\u7ad9\u70b9\u8c03\u6574 config.json \u53ca\u811a\u672c\u5185\u903b\u8f91:
+ *   cookies/localStorage,neutralize \u5b57\u6bb5,stubs \u7ed3\u6784,loginUrlPattern,apiPattern
  *
  * Drives a headless browser through an authorized SPA to capture the live API
  * surface (method + url + body) by defeating three client-side gates:

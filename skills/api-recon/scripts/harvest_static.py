@@ -2,10 +2,10 @@
 """
 harvest_static.py <BASE_URL> <OUTDIR>
 
-参考模板 -- 非通用成品.执行前须按目标站点调整,常见改动:
-  - extract_endpoints 正则(endpoint 方言)
-  - webpack/Vite manifest 解析逻辑
-  - 微前端 publicPath,重试策略
+\u53c2\u8003\u6a21\u677f -- \u975e\u901a\u7528\u6210\u54c1.\u6267\u884c\u524d\u987b\u6309\u76ee\u6807\u7ad9\u70b9\u8c03\u6574,\u5e38\u89c1\u6539\u52a8:
+  - extract_endpoints \u6b63\u5219(endpoint \u65b9\u8a00)
+  - webpack/Vite manifest \u89e3\u6790\u903b\u8f91
+  - \u5fae\u524d\u7aef publicPath,\u91cd\u8bd5\u7b56\u7565
 
 Static SPA bundle harvester. Framework-agnostic; tuned for webpack + Vite.
   1. Fetch entry HTML, collect script/module references.

@@ -2,7 +2,7 @@
 """
 spider_mpa.py <BASE_URL> <OUTDIR> [--cookie "k=v; k2=v2"] [--max 200] [--depth 4]
 
-参考模板 -- 非通用成品.执行前须按目标调整 --exclude,cookie,depth/max 等同域策略.
+\u53c2\u8003\u6a21\u677f -- \u975e\u901a\u7528\u6210\u54c1.\u6267\u884c\u524d\u987b\u6309\u76ee\u6807\u8c03\u6574 --exclude,cookie,depth/max \u7b49\u540c\u57df\u7b56\u7565.
 
 Fallback for NON-SPA targets (traditional server-rendered MPAs: Django/Rails/PHP/
 JSP, classic admin panels). When there is no JS endpoint bundle, the API surface

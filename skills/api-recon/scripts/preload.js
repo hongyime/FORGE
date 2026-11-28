@@ -1,11 +1,11 @@
 /**
- * api-recon coverage 模式预加载脚本 -- 参考模板
+ * api-recon coverage \u6a21\u5f0f\u9884\u52a0\u8f7d\u811a\u672c -- \u53c2\u8003\u6a21\u677f
  *
- * warning 非通用成品:须按目标站点调整后再注入.
- * 常见改动:loginPathRe,stubs,neutralize.fields/success,apiPattern,mockTier,forward
+ * warning \u975e\u901a\u7528\u6210\u54c1:\u987b\u6309\u76ee\u6807\u7ad9\u70b9\u8c03\u6574\u540e\u518d\u6ce8\u5165.
+ * \u5e38\u89c1\u6539\u52a8:loginPathRe,stubs,neutralize.fields/success,apiPattern,mockTier,forward
  *
- * document-start 注入(CDP addScriptToEvaluateOnNewDocument 或 userscript)
- * CONFIG 字段应与 recon/config.json 保持一致
+ * document-start \u6ce8\u5165(CDP addScriptToEvaluateOnNewDocument \u6216 userscript)
+ * CONFIG \u5b57\u6bb5\u5e94\u4e0e recon/config.json \u4fdd\u6301\u4e00\u81f4
  */
 (function () {
   'use strict';
@@ -22,15 +22,15 @@
     stubs: [],
     apiPattern: /\/(api|apis|v\d+|dev|internal|graphql)\//i,
     apiFallbackRe: /^\/(api|apis|v\d+|dev|internal)\//i,
-    // API 发现增强:fetch/XHR Hook,请求头与响应录制
-    recordDetail: true,           // 详细录制 method/url/headers/body/响应
+    // API \u53d1\u73b0\u589e\u5f3a:fetch/XHR Hook,\u8bf7\u6c42\u5934\u4e0e\u54cd\u5e94\u5f55\u5236
+    recordDetail: true,           // \u8be6\u7ec6\u5f55\u5236 method/url/headers/body/\u54cd\u5e94
     respMax: 600,
-    extractUrlsFromResponse: true, // 从 JSON 响应里抠嵌套 URL
-    neutralizeVueRouter: true,    // Vue beforeEach/push 登录跳转中和
+    extractUrlsFromResponse: true, // \u4ece JSON \u54cd\u5e94\u91cc\u62a0\u5d4c\u5957 URL
+    neutralizeVueRouter: true,    // Vue beforeEach/push \u767b\u5f55\u8df3\u8f6c\u4e2d\u548c
     observe: {
-      storageReads: false,        // 观察 localStorage.getItem(辅助确认会话键名)
-      cookieReads: false,         // 观察 document.cookie 读取
-      xhrHeaders: true,           // 录制 XHR setRequestHeader
+      storageReads: false,        // \u89c2\u5bdf localStorage.getItem(\u8f85\u52a9\u786e\u8ba4\u4f1a\u8bdd\u952e\u540d)
+      cookieReads: false,         // \u89c2\u5bdf document.cookie \u8bfb\u53d6
+      xhrHeaders: true,           // \u5f55\u5236 XHR setRequestHeader
     },
   };
 
@@ -79,7 +79,7 @@
     return url && CONFIG.loginPathRe.test(String(url));
   }
 
-  // --- 跳转中和 ---
+  // --- \u8df3\u8f6c\u4e2d\u548c ---
   (function neutralizeNativeNavigation() {
     const rawAssign = Location.prototype.assign;
     const rawReplace = Location.prototype.replace;
@@ -119,7 +119,7 @@
     window.close = function () {};
   })();
 
-  // --- Vue Router 登录跳转中和 ---
+  // --- Vue Router \u767b\u5f55\u8df3\u8f6c\u4e2d\u548c ---
   function neutralizeVueRouter() {
     if (!CONFIG.neutralizeVueRouter) return;
     try {
@@ -149,7 +149,7 @@
 
   function runPostLoadHooks() {
     neutralizeVueRouter();
-    // 业务层跳转函数(goPage / navigateTo 等)
+    // \u4e1a\u52a1\u5c42\u8df3\u8f6c\u51fd\u6570(goPage / navigateTo \u7b49)
     ['goPage', 'navigateTo', 'jumpTo', 'redirectTo'].forEach(function (name) {
       if (typeof window[name] !== 'function' || window[name].__apiReconWrapped) return;
       const raw = window[name];
@@ -165,7 +165,7 @@
   document.addEventListener('DOMContentLoaded', runPostLoadHooks);
   window.addEventListener('load', runPostLoadHooks);
 
-  // --- 观察 Hook:辅助发现会话键名与请求头(可选,默认关 storage/cookie)---
+  // --- \u89c2\u5bdf Hook:\u8f85\u52a9\u53d1\u73b0\u4f1a\u8bdd\u952e\u540d\u4e0e\u8bf7\u6c42\u5934(\u53ef\u9009,\u9ed8\u8ba4\u5173 storage/cookie)---
   if (CONFIG.observe && CONFIG.observe.storageReads) {
     const rawGet = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key) {
@@ -188,8 +188,8 @@
     }
   }
 
-  // --- Mock 辅助 ---
-  const NEGATIVE_RE = /未登录|未授权|授权|not\s*login|unauthorized|forbidden/i;
+  // --- Mock \u8f85\u52a9 ---
+  const NEGATIVE_RE = /\u672a\u767b\u5f55|\u672a\u6388\u6743|\u6388\u6743|not\s*login|unauthorized|forbidden/i;
   const tier = CONFIG.mockTier || 'L1+L2';
 
   function patchJsonBody(text) {

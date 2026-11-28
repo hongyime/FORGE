@@ -1,78 +1,78 @@
 #!/usr/bin/env python3
-"""정적 내보내기한 웹 UI(`web/out`)의 HTML 에 중국어(한자)가 새어 나왔는지 검사한다.
+"""\uc815\uc801 \ub0b4\ubcf4\ub0b4\uae30\ud55c \uc6f9 UI(`web/out`)\uc758 HTML \uc5d0 \uc911\uad6d\uc5b4(\ud55c\uc790)\uac00 \uc0c8\uc5b4 \ub098\uc654\ub294\uc9c0 \uac80\uc0ac\ud55c\ub2e4.
 
-이 포크의 핵심 성과이자 차별점은 "사용자에게 보이는 화면에 중국어가 없다"는 것이다
-(백로그 B4 가 수립한 `out` HTML 한자 0 속성). 그 속성을 손검증에만 맡기면, 기여자가
-중국어 문자열을 하드코딩하거나 번역이 누락되는 회귀가 생겨도 다음 사람이 눈으로
-발견할 때까지 조용히 깨진 채 남는다. 이 스크립트는 그 회귀를 머지 게이트에서 막는다.
+\uc774 \ud3ec\ud06c\uc758 \ud575\uc2ec \uc131\uacfc\uc774\uc790 \ucc28\ubcc4\uc810\uc740 "\uc0ac\uc6a9\uc790\uc5d0\uac8c \ubcf4\uc774\ub294 \ud654\uba74\uc5d0 \uc911\uad6d\uc5b4\uac00 \uc5c6\ub2e4"\ub294 \uac83\uc774\ub2e4
+(\ubc31\ub85c\uadf8 B4 \uac00 \uc218\ub9bd\ud55c `out` HTML \ud55c\uc790 0 \uc18d\uc131). \uadf8 \uc18d\uc131\uc744 \uc190\uac80\uc99d\uc5d0\ub9cc \ub9e1\uae30\uba74, \uae30\uc5ec\uc790\uac00
+\uc911\uad6d\uc5b4 \ubb38\uc790\uc5f4\uc744 \ud558\ub4dc\ucf54\ub529\ud558\uac70\ub098 \ubc88\uc5ed\uc774 \ub204\ub77d\ub418\ub294 \ud68c\uadc0\uac00 \uc0dd\uaca8\ub3c4 \ub2e4\uc74c \uc0ac\ub78c\uc774 \ub208\uc73c\ub85c
+\ubc1c\uacac\ud560 \ub54c\uae4c\uc9c0 \uc870\uc6a9\ud788 \uae68\uc9c4 \ucc44 \ub0a8\ub294\ub2e4. \uc774 \uc2a4\ud06c\ub9bd\ud2b8\ub294 \uadf8 \ud68c\uadc0\ub97c \uba38\uc9c0 \uac8c\uc774\ud2b8\uc5d0\uc11c \ub9c9\ub294\ub2e4.
 
-검사 방식
+\uac80\uc0ac \ubc29\uc2dd
 ---------
-`web/out` 아래 모든 `.html` 파일의 **원시 내용**(렌더된 마크업뿐 아니라 인라인
-스크립트.React Server Components 플라이트 데이터까지)을 훑어 한자가 하나라도 있으면
-종료 코드 1 로 끝난다. 원시 내용을 그대로 보는 이유는, 사용자에게 보이는 텍스트가
-플라이트 데이터(JSON 꼴 문자열)에 실려 HTML 에 함께 내려오기 때문이다. 태그만
-벗겨 내면 그 경로의 누출을 놓친다.
+`web/out` \uc544\ub798 \ubaa8\ub4e0 `.html` \ud30c\uc77c\uc758 **\uc6d0\uc2dc \ub0b4\uc6a9**(\ub80c\ub354\ub41c \ub9c8\ud06c\uc5c5\ubfd0 \uc544\ub2c8\ub77c \uc778\ub77c\uc778
+\uc2a4\ud06c\ub9bd\ud2b8.React Server Components \ud50c\ub77c\uc774\ud2b8 \ub370\uc774\ud130\uae4c\uc9c0)\uc744 \ud6d1\uc5b4 \ud55c\uc790\uac00 \ud558\ub098\ub77c\ub3c4 \uc788\uc73c\uba74
+\uc885\ub8cc \ucf54\ub4dc 1 \ub85c \ub05d\ub09c\ub2e4. \uc6d0\uc2dc \ub0b4\uc6a9\uc744 \uadf8\ub300\ub85c \ubcf4\ub294 \uc774\uc720\ub294, \uc0ac\uc6a9\uc790\uc5d0\uac8c \ubcf4\uc774\ub294 \ud14d\uc2a4\ud2b8\uac00
+\ud50c\ub77c\uc774\ud2b8 \ub370\uc774\ud130(JSON \uaf34 \ubb38\uc790\uc5f4)\uc5d0 \uc2e4\ub824 HTML \uc5d0 \ud568\uaed8 \ub0b4\ub824\uc624\uae30 \ub54c\ubb38\uc774\ub2e4. \ud0dc\uadf8\ub9cc
+\ubc97\uaca8 \ub0b4\uba74 \uadf8 \uacbd\ub85c\uc758 \ub204\ucd9c\uc744 \ub193\uce5c\ub2e4.
 
-검사 범위 밖 (정직한 한계)
+\uac80\uc0ac \ubc94\uc704 \ubc16 (\uc815\uc9c1\ud55c \ud55c\uacc4)
 -----------------------
-이 게이트는 정적 내보내기 결과물만 본다. 그래서 **MOCK 모드(`NEXT_PUBLIC_MOCK=1`,
-공개 데모가 쓰는 모드)에서 브라우저가 실행 중에 그려 내는 내용**까지는 검사하지 못한다.
-`web/src/lib/mock/data.ts`.`handler.ts` 와 각 페이지의 하드코딩 샘플은 하이드레이션
-뒤 `useEffect` 가 `mockHandle()` 로 가져와 React 상태로 렌더하므로, `out` HTML 이
-아니라 런타임 JS 번들에만 실린다. 즉 이 경로로 들어온 중국어는 이 게이트를 통과한다
-(과거 공개 데모의 `/system/logs` 샘플 로그에 중국어가 그렇게 조용히 남아 있었고,
-백로그 G114 에서 한국어로 고쳤다).
+\uc774 \uac8c\uc774\ud2b8\ub294 \uc815\uc801 \ub0b4\ubcf4\ub0b4\uae30 \uacb0\uacfc\ubb3c\ub9cc \ubcf8\ub2e4. \uadf8\ub798\uc11c **MOCK \ubaa8\ub4dc(`NEXT_PUBLIC_MOCK=1`,
+\uacf5\uac1c \ub370\ubaa8\uac00 \uc4f0\ub294 \ubaa8\ub4dc)\uc5d0\uc11c \ube0c\ub77c\uc6b0\uc800\uac00 \uc2e4\ud589 \uc911\uc5d0 \uadf8\ub824 \ub0b4\ub294 \ub0b4\uc6a9**\uae4c\uc9c0\ub294 \uac80\uc0ac\ud558\uc9c0 \ubabb\ud55c\ub2e4.
+`web/src/lib/mock/data.ts`.`handler.ts` \uc640 \uac01 \ud398\uc774\uc9c0\uc758 \ud558\ub4dc\ucf54\ub529 \uc0d8\ud50c\uc740 \ud558\uc774\ub4dc\ub808\uc774\uc158
+\ub4a4 `useEffect` \uac00 `mockHandle()` \ub85c \uac00\uc838\uc640 React \uc0c1\ud0dc\ub85c \ub80c\ub354\ud558\ubbc0\ub85c, `out` HTML \uc774
+\uc544\ub2c8\ub77c \ub7f0\ud0c0\uc784 JS \ubc88\ub4e4\uc5d0\ub9cc \uc2e4\ub9b0\ub2e4. \uc989 \uc774 \uacbd\ub85c\ub85c \ub4e4\uc5b4\uc628 \uc911\uad6d\uc5b4\ub294 \uc774 \uac8c\uc774\ud2b8\ub97c \ud1b5\uacfc\ud55c\ub2e4
+(\uacfc\uac70 \uacf5\uac1c \ub370\ubaa8\uc758 `/system/logs` \uc0d8\ud50c \ub85c\uadf8\uc5d0 \uc911\uad6d\uc5b4\uac00 \uadf8\ub807\uac8c \uc870\uc6a9\ud788 \ub0a8\uc544 \uc788\uc5c8\uace0,
+\ubc31\ub85c\uadf8 G114 \uc5d0\uc11c \ud55c\uad6d\uc5b4\ub85c \uace0\ucce4\ub2e4).
 
-그 표면은 소스 검토로 지킨다. 렌더 대상 파일(`web/src` 의 `.tsx`.클라이언트 데이터)에
-남는 중국어는 반드시 다음 중 하나여야 한다: 코드 주석, `t.has(...)` 로 막혀 실제로는
-쓰이지 않는 i18n 폴백, 백엔드 와이어 포맷 토큰(챗 멘션 분류 라벨.`[模型]` 결정 출처
-센티넬), locale 가 `zh` 일 때만 보이는 분기 리터럴, 또는 성능 보존을 위해 번역하지
-않는 에이전트 두뇌(段 [A]) 프롬프트를 그대로 비추는 미러. 이 가운데 어디에도 속하지
-않고 "그냥 화면에 보이는 중국어"라면 한국어로 번역한다(백로그 G115 가 이 분류를
-전수 확인했다).
+\uadf8 \ud45c\uba74\uc740 \uc18c\uc2a4 \uac80\ud1a0\ub85c \uc9c0\ud0a8\ub2e4. \ub80c\ub354 \ub300\uc0c1 \ud30c\uc77c(`web/src` \uc758 `.tsx`.\ud074\ub77c\uc774\uc5b8\ud2b8 \ub370\uc774\ud130)\uc5d0
+\ub0a8\ub294 \uc911\uad6d\uc5b4\ub294 \ubc18\ub4dc\uc2dc \ub2e4\uc74c \uc911 \ud558\ub098\uc5ec\uc57c \ud55c\ub2e4: \ucf54\ub4dc \uc8fc\uc11d, `t.has(...)` \ub85c \ub9c9\ud600 \uc2e4\uc81c\ub85c\ub294
+\uc4f0\uc774\uc9c0 \uc54a\ub294 i18n \ud3f4\ubc31, \ubc31\uc5d4\ub4dc \uc640\uc774\uc5b4 \ud3ec\ub9f7 \ud1a0\ud070(\ucc57 \uba58\uc158 \ubd84\ub958 \ub77c\ubca8.`[\u6a21\u578b]` \uacb0\uc815 \ucd9c\ucc98
+\uc13c\ud2f0\ub12c), locale \uac00 `zh` \uc77c \ub54c\ub9cc \ubcf4\uc774\ub294 \ubd84\uae30 \ub9ac\ud130\ub7f4, \ub610\ub294 \uc131\ub2a5 \ubcf4\uc874\uc744 \uc704\ud574 \ubc88\uc5ed\ud558\uc9c0
+\uc54a\ub294 \uc5d0\uc774\uc804\ud2b8 \ub450\ub1cc(\u6bb5 [A]) \ud504\ub86c\ud504\ud2b8\ub97c \uadf8\ub300\ub85c \ube44\ucd94\ub294 \ubbf8\ub7ec. \uc774 \uac00\uc6b4\ub370 \uc5b4\ub514\uc5d0\ub3c4 \uc18d\ud558\uc9c0
+\uc54a\uace0 "\uadf8\ub0e5 \ud654\uba74\uc5d0 \ubcf4\uc774\ub294 \uc911\uad6d\uc5b4"\ub77c\uba74 \ud55c\uad6d\uc5b4\ub85c \ubc88\uc5ed\ud55c\ub2e4(\ubc31\ub85c\uadf8 G115 \uac00 \uc774 \ubd84\ub958\ub97c
+\uc804\uc218 \ud655\uc778\ud588\ub2e4).
 
-허용.탐지 범위
+\ud5c8\uc6a9.\ud0d0\uc9c0 \ubc94\uc704
 -------------
-- **한글(`가-힣` 등)은 허용**한다. 한자 블록과 한글 블록은 유니코드에서 겹치지 않으므로,
-  한자 블록만 탐지하면 한글은 자동으로 통과한다.
-- **한자(CJK 한자)만 탐지**한다: 통합 한자와 확장 A(`㐀`-`鿿`), 호환 한자
-  (`豈`-`﫿`), 그리고 보충 평면의 확장 B 이상(`𠀀`-). 가나.전각 문장부호는
-  "한자"가 아니므로 이 게이트의 대상이 아니다(원문 보존 코드 블록이나 증거 인용에
-  섞여 들어와 거짓 양성을 내는 것을 막기 위해 범위를 한자로 좁힌다).
+- **\ud55c\uae00(`\uac00-\ud7a3` \ub4f1)\uc740 \ud5c8\uc6a9**\ud55c\ub2e4. \ud55c\uc790 \ube14\ub85d\uacfc \ud55c\uae00 \ube14\ub85d\uc740 \uc720\ub2c8\ucf54\ub4dc\uc5d0\uc11c \uacb9\uce58\uc9c0 \uc54a\uc73c\ubbc0\ub85c,
+  \ud55c\uc790 \ube14\ub85d\ub9cc \ud0d0\uc9c0\ud558\uba74 \ud55c\uae00\uc740 \uc790\ub3d9\uc73c\ub85c \ud1b5\uacfc\ud55c\ub2e4.
+- **\ud55c\uc790(CJK \ud55c\uc790)\ub9cc \ud0d0\uc9c0**\ud55c\ub2e4: \ud1b5\ud569 \ud55c\uc790\uc640 \ud655\uc7a5 A(`\u3400`-`\u9fff`), \ud638\ud658 \ud55c\uc790
+  (`\u8c48`-`\ufaff`), \uadf8\ub9ac\uace0 \ubcf4\ucda9 \ud3c9\uba74\uc758 \ud655\uc7a5 B \uc774\uc0c1(`\U00020000`-). \uac00\ub098.\uc804\uac01 \ubb38\uc7a5\ubd80\ud638\ub294
+  "\ud55c\uc790"\uac00 \uc544\ub2c8\ubbc0\ub85c \uc774 \uac8c\uc774\ud2b8\uc758 \ub300\uc0c1\uc774 \uc544\ub2c8\ub2e4(\uc6d0\ubb38 \ubcf4\uc874 \ucf54\ub4dc \ube14\ub85d\uc774\ub098 \uc99d\uac70 \uc778\uc6a9\uc5d0
+  \uc11e\uc5ec \ub4e4\uc5b4\uc640 \uac70\uc9d3 \uc591\uc131\uc744 \ub0b4\ub294 \uac83\uc744 \ub9c9\uae30 \uc704\ud574 \ubc94\uc704\ub97c \ud55c\uc790\ub85c \uc881\ud78c\ub2e4).
 
-상류 보존이 필요한 의도적 한자
+\uc0c1\ub958 \ubcf4\uc874\uc774 \ud544\uc694\ud55c \uc758\ub3c4\uc801 \ud55c\uc790
 -----------------------------
-현재 `out` HTML 에는 한자가 한 글자도 없어 허용 목록이 비어 있다. 앞으로 성능 보존을
-위해 원문(중국어)을 일부러 화면에 남겨야 하는 경우(예: 언어 스위처의 `中文` 라벨)가
-생기면, 그 글자를 아래 `ALLOWED_HAN` 에 추가하고 왜 남기는지 주석으로 적는다. 그래야
-게이트는 엄격하게 유지되면서도 의도된 예외만 좁게 통과시킬 수 있다.
+\ud604\uc7ac `out` HTML \uc5d0\ub294 \ud55c\uc790\uac00 \ud55c \uae00\uc790\ub3c4 \uc5c6\uc5b4 \ud5c8\uc6a9 \ubaa9\ub85d\uc774 \ube44\uc5b4 \uc788\ub2e4. \uc55e\uc73c\ub85c \uc131\ub2a5 \ubcf4\uc874\uc744
+\uc704\ud574 \uc6d0\ubb38(\uc911\uad6d\uc5b4)\uc744 \uc77c\ubd80\ub7ec \ud654\uba74\uc5d0 \ub0a8\uaca8\uc57c \ud558\ub294 \uacbd\uc6b0(\uc608: \uc5b8\uc5b4 \uc2a4\uc704\ucc98\uc758 `\u4e2d\u6587` \ub77c\ubca8)\uac00
+\uc0dd\uae30\uba74, \uadf8 \uae00\uc790\ub97c \uc544\ub798 `ALLOWED_HAN` \uc5d0 \ucd94\uac00\ud558\uace0 \uc65c \ub0a8\uae30\ub294\uc9c0 \uc8fc\uc11d\uc73c\ub85c \uc801\ub294\ub2e4. \uadf8\ub798\uc57c
+\uac8c\uc774\ud2b8\ub294 \uc5c4\uaca9\ud558\uac8c \uc720\uc9c0\ub418\uba74\uc11c\ub3c4 \uc758\ub3c4\ub41c \uc608\uc678\ub9cc \uc881\uac8c \ud1b5\uacfc\uc2dc\ud0ac \uc218 \uc788\ub2e4.
 
-표준 라이브러리만 쓰고 네트워크에 접속하지 않는다.
-실행: `python3 -I scripts/check-web-cjk.py [out 디렉터리]`
-(기본값은 저장소 루트의 `web/out`. CI 는 `web` 작업 디렉터리에서
-`python3 -I ../scripts/check-web-cjk.py` 로 부른다.)
+\ud45c\uc900 \ub77c\uc774\ube0c\ub7ec\ub9ac\ub9cc \uc4f0\uace0 \ub124\ud2b8\uc6cc\ud06c\uc5d0 \uc811\uc18d\ud558\uc9c0 \uc54a\ub294\ub2e4.
+\uc2e4\ud589: `python3 -I scripts/check-web-cjk.py [out \ub514\ub809\ud130\ub9ac]`
+(\uae30\ubcf8\uac12\uc740 \uc800\uc7a5\uc18c \ub8e8\ud2b8\uc758 `web/out`. CI \ub294 `web` \uc791\uc5c5 \ub514\ub809\ud130\ub9ac\uc5d0\uc11c
+`python3 -I ../scripts/check-web-cjk.py` \ub85c \ubd80\ub978\ub2e4.)
 """
 import os
 import re
 import subprocess
 import sys
 
-# CJK 한자 블록만. 한글(AC00-D7A3).가나.전각 문장부호는 들어 있지 않다.
-# 범위: 확장 A + 통합 한자(U+3400-U+9FFF = 㐀-鿿), 호환 한자(U+F900-U+FAFF = 豈-﫿),
-#       보충 평면 확장 B 이상(U+20000-U+2FFFF).
-HAN = re.compile(r"[㐀-鿿豈-﫿\U00020000-\U0002ffff]")
+# CJK \ud55c\uc790 \ube14\ub85d\ub9cc. \ud55c\uae00(AC00-D7A3).\uac00\ub098.\uc804\uac01 \ubb38\uc7a5\ubd80\ud638\ub294 \ub4e4\uc5b4 \uc788\uc9c0 \uc54a\ub2e4.
+# \ubc94\uc704: \ud655\uc7a5 A + \ud1b5\ud569 \ud55c\uc790(U+3400-U+9FFF = \u3400-\u9fff), \ud638\ud658 \ud55c\uc790(U+F900-U+FAFF = \u8c48-\ufaff),
+#       \ubcf4\ucda9 \ud3c9\uba74 \ud655\uc7a5 B \uc774\uc0c1(U+20000-U+2FFFF).
+HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]")
 
-# 화면에 일부러 남기는 한자(예: 언어 스위처 `中文`). 지금은 비어 있다 --
-# 비우면 어떤 한자든 게이트에 걸린다. 예외를 더할 때는 글자와 사유를 함께 적는다.
-# 예) ALLOWED_HAN = {"中", "文"}  # 언어 스위처 '中文' 라벨(상류 대조용)
+# \ud654\uba74\uc5d0 \uc77c\ubd80\ub7ec \ub0a8\uae30\ub294 \ud55c\uc790(\uc608: \uc5b8\uc5b4 \uc2a4\uc704\ucc98 `\u4e2d\u6587`). \uc9c0\uae08\uc740 \ube44\uc5b4 \uc788\ub2e4 --
+# \ube44\uc6b0\uba74 \uc5b4\ub5a4 \ud55c\uc790\ub4e0 \uac8c\uc774\ud2b8\uc5d0 \uac78\ub9b0\ub2e4. \uc608\uc678\ub97c \ub354\ud560 \ub54c\ub294 \uae00\uc790\uc640 \uc0ac\uc720\ub97c \ud568\uaed8 \uc801\ub294\ub2e4.
+# \uc608) ALLOWED_HAN = {"\u4e2d", "\u6587"}  # \uc5b8\uc5b4 \uc2a4\uc704\ucc98 '\u4e2d\u6587' \ub77c\ubca8(\uc0c1\ub958 \ub300\uc870\uc6a9)
 ALLOWED_HAN: set = set()
 
 
 def find_out_dir() -> str:
-    """검사할 `out` 디렉터리를 정한다.
+    """\uac80\uc0ac\ud560 `out` \ub514\ub809\ud130\ub9ac\ub97c \uc815\ud55c\ub2e4.
 
-    인자로 경로를 주면 그것을, 없으면 git 저장소 루트의 `web/out` 를 쓴다.
+    \uc778\uc790\ub85c \uacbd\ub85c\ub97c \uc8fc\uba74 \uadf8\uac83\uc744, \uc5c6\uc73c\uba74 git \uc800\uc7a5\uc18c \ub8e8\ud2b8\uc758 `web/out` \ub97c \uc4f4\ub2e4.
     """
     if len(sys.argv) > 1:
         return os.path.abspath(sys.argv[1])
@@ -86,13 +86,13 @@ def main() -> int:
     out_dir = find_out_dir()
     if not os.path.isdir(out_dir):
         print(
-            f"오류: 검사할 디렉터리가 없습니다 -- {out_dir}\n"
-            "먼저 `npm run build:static` 로 정적 내보내기를 만든 뒤 실행하세요."
+            f"error: output directory does not exist -- {out_dir}\n"
+            "run `npm run build:static` first."
         )
         return 2
 
     checked = 0
-    offenders = []  # (상대경로, 한자 개수, 미리보기)
+    offenders = []  # (\uc0c1\ub300\uacbd\ub85c, \ud55c\uc790 \uac1c\uc218, \ubbf8\ub9ac\ubcf4\uae30)
     for dirpath, _dirnames, filenames in os.walk(out_dir):
         for name in filenames:
             if not name.endswith(".html"):
@@ -107,21 +107,20 @@ def main() -> int:
                 kinds = "".join(sorted(set(found)))
                 offenders.append((rel, len(found), kinds))
 
-    print(f"검사한 HTML {checked}개 (대상: {out_dir})")
+    print(f"checked {checked} HTML files (target: {out_dir})")
     if offenders:
-        print(f"중국어(한자) 누출 {len(offenders)}개 파일 -- 사용자 노출 HTML 에 한자가 있습니다:")
+        print(f"CJK Han leakage in {len(offenders)} user-visible HTML files:")
         for rel, count, kinds in offenders:
             preview = kinds if len(kinds) <= 30 else kinds[:30] + "..."
-            print(f"  out/{rel}: 한자 {count}개 . 종류 {preview}")
+            print(f"  out/{rel}: {count} Han characters; kinds: {preview}")
         print(
-            "\n한글로 번역하거나, 상류 보존이 꼭 필요한 의도적 한자라면 "
-            "scripts/check-web-cjk.py 의 ALLOWED_HAN 에 사유와 함께 추가하세요."
+            "\nTranslate the text or add a narrowly justified exception to ALLOWED_HAN."
         )
         return 1
     if checked == 0:
-        print("경고: 검사한 HTML 이 없습니다 -- 빌드가 제대로 되었는지 확인하세요.")
+        print("warning: no HTML files were checked; verify the static export.")
         return 2
-    print("중국어(한자) 누출 0 -- 사용자 노출 HTML 에 한자가 없습니다.")
+    print("CJK Han leakage: 0")
     return 0
 
 
