@@ -277,7 +277,7 @@
       "viewDetail": "View finding details",
       "detail": "Details",
       "evidencePoc": "Evidence / PoC",
-      "markedAs": "Marked as “{label}”",
+      "markedAs": "Marked as "{label}"",
       "updateFailed": "Update failed: {message}",
       "empty": "No confirmed findings in this task or directly related tasks."
     },
@@ -368,7 +368,7 @@
       "disabledInherited": "Unarchived task #{id} directly inherits this task; archive the dependent task first",
       "triggerAria": "Archive task",
       "dialogTitle": "Archive task #{id}?",
-      "dialogDesc": "The task graph, related records, dedicated assets and traffic, task files, and LLM logs will be compressed to cold storage. Once archiving completes, you can restore it from the “Archived” page in the task list.",
+      "dialogDesc": "The task graph, related records, dedicated assets and traffic, task files, and LLM logs will be compressed to cold storage. Once archiving completes, you can restore it from the "Archived" page in the task list.",
       "cancel": "Cancel",
       "confirm": "Archive"
     },
@@ -412,7 +412,7 @@
         "legendUntested": "Untested",
         "legendOutOfScope": "Out of scope",
         "incomplete": "Incomplete graph: showing a capped subset of {nodes} nodes and {edges} edges.",
-        "hint": "Force-directed layout. Drag nodes and scroll to zoom. Gray “...” marks collapsed nodes; click to expand further."
+        "hint": "Force-directed layout. Drag nodes and scroll to zoom. Gray "..." marks collapsed nodes; click to expand further."
       },
       "sheet": {
         "attributes": "Attributes",
@@ -440,7 +440,7 @@
         "rawData": "Raw data",
         "refSource": "Source #{id} . read-only",
         "foldTitle": "Hidden {kind} ({count})",
-        "foldHint": "Tested items are shown first. Click “Show more” to load the next batch into the graph.",
+        "foldHint": "Tested items are shown first. Click "Show more" to load the next batch into the graph.",
         "showMore": "Show more (+{step})"
       }
     },
@@ -500,7 +500,7 @@
         "aria": "Remove asset {label} from task",
         "title": "Remove from task",
         "confirmTitle": "Remove from the current task?",
-        "confirmBody": "Removes “{label}” from the current task's test assets.",
+        "confirmBody": "Removes "{label}" from the current task's test assets.",
         "keep": "Global assets, linked traffic, and past blackboard anchors are preserved.",
         "cancel": "Cancel",
         "removing": "Removing",
@@ -612,7 +612,7 @@
       "goals": {
         "title": "Goal management",
         "hint": "(Final verifiable goals, {count} total . adding or editing notifies the planner and resumes the task)",
-        "addPlaceholder": "Add a goal, e.g. “Gain privilege-bypass access to an admin account”",
+        "addPlaceholder": "Add a goal, e.g. "Gain privilege-bypass access to an admin account"",
         "vulnPlaceholder": "Finding type (optional)",
         "empty": "No goals. Once added, the planner uses them to assign exploration intents and judge whether they're met."
       },
@@ -621,7 +621,7 @@
         "hint": "(Sets the exploration boundaries for planner/worker. {count} total . changes apply from the next planning cycle)",
         "deny": "Deny",
         "allow": "Allow",
-        "addPlaceholder": "One action constraint, e.g. “Test only the current port and don't scan others”",
+        "addPlaceholder": "One action constraint, e.g. "Test only the current port and don't scan others"",
         "empty": "No action constraints. They're extracted automatically from the description and goals at task creation, and you can also add, edit, or delete them here to set which actions to allow or deny."
       },
       "coverage": {
@@ -697,7 +697,7 @@
         "hint": "({count} total . can be rerun)",
         "rerunAll": "Rerun all",
         "rerun": "Rerun",
-        "truncated": "Showing the first 20 only. Click “Rerun all” to process the remaining {rest}."
+        "truncated": "Showing the first 20 only. Click "Rerun all" to process the remaining {rest}."
       },
       "stat": {
         "pending": "Pending intents",
@@ -713,7 +713,7 @@
         "block": "Intercept",
         "allow": "Allow",
         "notePlaceholder": "Note (optional)",
-        "empty": "No task-level rules. A match on “Intercept” blocks testing; “Allow” is a whitelist. If set, the current task tests only assets matching an allow rule (if unset, no whitelist is applied).",
+        "empty": "No task-level rules. A match on "Intercept" blocks testing; "Allow" is a whitelist. If set, the current task tests only assets matching an allow rule (if unset, no whitelist is applied).",
         "kind": {
           "exact_domain": "Domain (exact match)",
           "exact_ip": "IP (exact match)",
@@ -752,11 +752,11 @@
       }
     },
     "dialog": {
-      "startedNew": "Retest started. Click “Retesting” to view the session",
+      "startedNew": "Retest started. Click "Retesting" to view the session",
       "alreadyRunning": "This finding is already being retested. Check the existing session",
       "startFailed": "Failed to start retest: {message}",
       "title": "Finding retest #{id}",
-      "desc": "The retest agent reads the original evidence and test constraints and performs targeted verification in an independent session. If the retest completes successfully and the fix is confirmed, the finding status automatically changes to “Fixed”; any other conclusion keeps the existing status.",
+      "desc": "The retest agent reads the original evidence and test constraints and performs targeted verification in an independent session. If the retest completes successfully and the fix is confirmed, the finding status automatically changes to "Fixed"; any other conclusion keeps the existing status.",
       "notesLabel": "Additional notes (optional)",
       "notesPlaceholder": "e.g. Verify the original endpoint with the original test account. The fixed version is v2.",
       "notesDesc": "You can add the fix version, test conditions, or constraints for this run.",
@@ -1732,8 +1732,8 @@
     "disabledToast": "Disabled: {name}",
     "deleteFailed": "Delete failed: {msg}",
     "actionFailed": "Action failed: {msg}",
-    "visibilityGranted": "Exposure allowed for “{name}”",
-    "visibilityRevoked": "Exposure revoked for “{name}”"
+    "visibilityGranted": "Exposure allowed for "{name}"",
+    "visibilityRevoked": "Exposure revoked for "{name}""
   },
   "toolsPage": {
     "title": "Tools",
@@ -1828,14 +1828,14 @@
     "uploadTitle": "Upload a .zip archive containing SKILL.md",
     "uploading": "Uploading...",
     "uploadZip": "Upload archive",
-    "emptySidebar": "No skills. Click “New skill” to get started.",
+    "emptySidebar": "No skills. Click "New skill" to get started.",
     "callCountTitle": "Called {count} times . Last {last}",
     "newFile": "New file",
     "newFolder": "New folder",
     "deleteFolder": "Delete folder",
     "deleteFile": "Delete file",
     "deleteSkillAction": "Delete skill",
-    "emptyOverview": "No skills. Click “New skill” or “Upload archive” on the left to get started.",
+    "emptyOverview": "No skills. Click "New skill" or "Upload archive" on the left to get started.",
     "statTotal": "Total skills",
     "statTotalHint": "{count} called",
     "statCalls": "Cumulative calls",
@@ -1867,11 +1867,11 @@
     "skillDeleted": "Deleted skill: {name}",
     "saved": "Saved",
     "saveFailed": "Save failed: {msg}",
-    "mcpLinked": "Linked “{name}”",
-    "mcpUnlinked": "Unlinked “{name}”",
+    "mcpLinked": "Linked "{name}"",
+    "mcpUnlinked": "Unlinked "{name}"",
     "opFailed": "Operation failed: {msg}",
-    "visGranted": "Granted visibility to “{name}”",
-    "visRevoked": "Revoked visibility for “{name}”",
+    "visGranted": "Granted visibility to "{name}"",
+    "visRevoked": "Revoked visibility for "{name}"",
     "needName": "Enter a name",
     "needDesc": "Description is required",
     "skillCreated": "Skill created",
@@ -1886,15 +1886,15 @@
     "noCallsYet": "No call history yet.",
     "linkedMcp": "Linked MCP",
     "linkedMcpHint": "(Those tools are exposed/unlocked only when the skill is loaded)",
-    "noMcp": "No MCP. You can add one on the “MCP” page.",
+    "noMcp": "No MCP. You can add one on the "MCP" page.",
     "visibility": "Visibility scope (per-agent permissions)",
     "noAgents": "(No agents)",
     "saving": "Saving...",
     "save": "Save",
     "loading": "Loading...",
-    "deleteSkillQ": "Delete the skill “{name}”?",
-    "deleteFolderQ": "Delete the folder “{path}”?",
-    "deleteFileQ": "Delete the file “{path}”?",
+    "deleteSkillQ": "Delete the skill "{name}"?",
+    "deleteFolderQ": "Delete the folder "{path}"?",
+    "deleteFileQ": "Delete the file "{path}"?",
     "deleteSkillDesc": "Deletes all of this skill's files, MCP links, and visibility settings. This action can't be undone.",
     "deleteFolderDesc": "Deletes all files under this folder. This action can't be undone.",
     "irreversible": "This action can't be undone.",
@@ -2695,7 +2695,7 @@
       "sourceTavily": "Tavily (Key required)",
       "sourceDeepseek": "DeepSeek (official)",
       "deepseekTitle": "DeepSeek official web search",
-      "deepseekDesc3": "You must verify yourself that the above conditions are met; the system does not block it. You can use the “Search Test” button below to actually run it once and check.",
+      "deepseekDesc3": "You must verify yourself that the above conditions are met; the system does not block it. You can use the "Search Test" button below to actually run it once and check.",
       "braveKeyLabel": "Brave Search API Key",
       "braveKeyPlaceholderSet": "Configured (leave empty to keep)",
       "braveKeyPlaceholderUnset": "Enter the Brave API Key",
@@ -2709,7 +2709,7 @@
       "proxyLabel": "Egress proxy (optional)",
       "proxyPlaceholder": "http://host:port or socks5://host:port (empty for direct connection)",
       "proxyHint": "An independent egress proxy used only to reach the search endpoint (VPN/SOCKS, etc.). It is unrelated to the MITM proxy that records traffic; when the network is blocked, connections go through this proxy.",
-      "testHint": "Runs an actual search for “test” with the current settings (source + proxy + Key) to check that it works.",
+      "testHint": "Runs an actual search for "test" with the current settings (source + proxy + Key) to check that it works.",
       "testRunning": "Testing...",
       "testButton": "Search Test"
     },
