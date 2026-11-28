@@ -217,7 +217,6 @@ func TestFindingEvidenceEnqueueBothHosts(t *testing.T) {
 		t.Fatalf("CreateTask failed: %v", err)
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
-
 	input := db.RecordFindingInput{
 		TaskID:        tid,
 		ExplorationID: task.ExpID,
@@ -420,6 +419,13 @@ func TestFindingEvidenceHookThroughEvidenceStore(t *testing.T) {
 		t.Fatalf("CreateTask failed: %v", err)
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
+	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "hook-traffic.example.com"})
+	if err != nil {
+		t.Fatalf("UpsertRootDomain failed: %v", err)
+	}
+	if _, err := m.Assets().AttachAssetsToTask(tid, []int64{assetID}, "finding hook test"); err != nil {
+		t.Fatalf("AttachAssetsToTask failed: %v", err)
+	}
 
 	tr := m.Traffic()
 	insertTestTraffic(t, tr, "hook-flow", "hook-traffic.example.com", "http://hook-traffic.example.com/api")
@@ -433,6 +439,7 @@ func TestFindingEvidenceHookThroughEvidenceStore(t *testing.T) {
 		Summary:       "Command injection in ping",
 		Evidence:      `{"matched_at": "https://hook-evidence.example.com/ping"}`,
 		Worker:        "worker",
+		AssetIDs:      []int64{assetID},
 	}
 
 	ctx := context.Background()
@@ -509,6 +516,13 @@ func TestFindingEvidenceHookPostCommitOrdering(t *testing.T) {
 		t.Fatalf("CreateTask failed: %v", err)
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
+	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "post-commit.example.com"})
+	if err != nil {
+		t.Fatalf("UpsertRootDomain failed: %v", err)
+	}
+	if _, err := m.Assets().AttachAssetsToTask(tid, []int64{assetID}, "finding hook test"); err != nil {
+		t.Fatalf("AttachAssetsToTask failed: %v", err)
+	}
 
 	var hookCalled bool
 	var committedFindingFound bool
@@ -534,6 +548,7 @@ func TestFindingEvidenceHookPostCommitOrdering(t *testing.T) {
 		Summary:       "Stored XSS in comment profile",
 		Evidence:      `{"matched_at": "https://post-commit.example.com/profile"}`,
 		Worker:        "worker",
+		AssetIDs:      []int64{assetID},
 	}
 
 	ctx := context.Background()
