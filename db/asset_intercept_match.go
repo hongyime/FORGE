@@ -156,7 +156,7 @@ func (a *Asset) InterceptLabel() string {
 	default:
 		target = fmt.Sprintf("#%d", a.ID)
 	}
-	return fmt.Sprintf("资产#%d[%s] %s", a.ID, a.Type, target)
+	return fmt.Sprintf("Asset #%d [%s] %s", a.ID, a.Type, target)
 }
 
 func hasEnabledRule(rules []AssetInterceptRule) bool {
@@ -170,7 +170,7 @@ func hasEnabledRule(rules []AssetInterceptRule) bool {
 
 type AssetGateDecision struct {
 	Allowed bool
-	Reason  string // 被拒原因(不含资产标识);Allowed=true 时为空
+	Reason  string // rejection reason without asset identity; empty when Allowed is true
 }
 
 //
@@ -181,7 +181,7 @@ func EvaluateAssetGate(blockRules, allowRules []AssetInterceptRule, domains, ips
 	}
 	if hasEnabledRule(allowRules) {
 		if _, _, ok := MatchAssetInterceptRules(allowRules, domains, ips, urls); !ok {
-			return AssetGateDecision{Allowed: false, Reason: "不在任务允许(白名单)范围内,不允许测试"}
+			return AssetGateDecision{Allowed: false, Reason: "outside the task allowlist; testing is not permitted"}
 		}
 	}
 	return AssetGateDecision{Allowed: true}
@@ -189,7 +189,7 @@ func EvaluateAssetGate(blockRules, allowRules []AssetInterceptRule, domains, ips
 
 type AssetInterceptHit struct {
 	Asset  *Asset
-	Reason string // 可读原因
+	Reason string // human-readable reason
 }
 
 func (h AssetInterceptHit) Describe() string {
