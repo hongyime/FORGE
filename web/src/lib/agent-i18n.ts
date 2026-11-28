@@ -31,7 +31,8 @@ export function useAgentLabels() {
     ): string => {
       const agent = lookup(key);
 
-      return (agent && name(agent)) || key;
+      const localized = agent && name(agent);
+      return localized ? localized : key;
     };
 
     const varLabel = (agentKey: string, builtin: boolean, varName: string, fallback: string): string => {
@@ -65,7 +66,7 @@ export function useAgentNameByKey(): (key: string) => string {
       .then((list) => {
         if (alive) setAgents(new Map(list.map((a) => [a.key, a])));
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       alive = false;
     };

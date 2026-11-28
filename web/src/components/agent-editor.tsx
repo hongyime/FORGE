@@ -88,19 +88,19 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     api
       .mcpServers()
       .then(setMcp)
-      .catch(() => {});
+      .catch(() => undefined);
     api
       .skills()
       .then(setSkills)
-      .catch(() => {});
+      .catch(() => undefined);
     api
       .tools()
       .then(setTools)
-      .catch(() => {});
+      .catch(() => undefined);
     api
       .settings()
       .then(setSettings)
-      .catch(() => {});
+      .catch(() => undefined);
   }, []);
 
   const captureOn = !!settings?.traffic_capture;
@@ -276,7 +276,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       api
         .tools()
         .then(setTools)
-        .catch(() => {});
+        .catch(() => undefined);
     }
   }
 

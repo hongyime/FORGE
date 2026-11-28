@@ -58,7 +58,7 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
       .then((ps) => {
         if (ps.length === 0) setGuideOpen(true);
       })
-      .catch(() => {});
+      .catch(() => undefined);
   }, [authed]);
 
   const defaultOpen = typeof document === "undefined" ? true : getClientCookie("sidebar_state") !== "false";
@@ -103,13 +103,17 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
           if (o) return;
           try {
             window.localStorage.setItem("forge_guide_dismissed", "1");
-          } catch {}
+          } catch {
+            /* Storage can be unavailable. */
+          }
           setGuideOpen(false);
         }}
         onFinish={() => {
           try {
             window.localStorage.setItem("forge_guide_dismissed", "1");
-          } catch {}
+          } catch {
+            /* Storage can be unavailable. */
+          }
           setGuideOpen(false);
         }}
       />

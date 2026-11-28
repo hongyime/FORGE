@@ -497,7 +497,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           }
           setLoaded(true);
         })
-        .catch(() => {});
+        .catch(() => undefined);
     void load();
     if (!live) {
       return () => {

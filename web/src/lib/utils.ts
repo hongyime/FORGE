@@ -42,7 +42,9 @@ export async function copyText(text: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(text);
       return true;
-    } catch {}
+    } catch {
+      /* Fall through to the legacy clipboard path. */
+    }
   }
   try {
     const textarea = document.createElement("textarea");

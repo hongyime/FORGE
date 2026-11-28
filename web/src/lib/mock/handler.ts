@@ -147,7 +147,9 @@ function mockBuildSnapshot(trafficId: string): TrafficEvidenceSnapshot {
   let pathAndQuery = "/";
   try {
     if (exchange) pathAndQuery = new URL(exchange.url).pathname + new URL(exchange.url).search;
-  } catch {}
+  } catch {
+    /* Keep the original path when the URL is malformed. */
+  }
   const body = mockEvidenceBodies[trafficId];
   return {
     id: `snap-${trafficId}`,
@@ -543,7 +545,9 @@ function mockAssetHost(asset: (typeof mockAssets)[number]): {
       const url = new URL(asset.url);
       host = url.hostname.replace(/^\[|\]$/g, "");
       if (!port) port = Number(url.port) || (url.protocol === "https:" ? 443 : 80);
-    } catch {}
+    } catch {
+      /* Invalid URLs retain the supplied host. */
+    }
   }
   if (!host) host = asset.ip ?? "";
   return { host, port };

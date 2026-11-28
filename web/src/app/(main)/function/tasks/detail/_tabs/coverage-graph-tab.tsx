@@ -124,12 +124,6 @@ type AssetRenderNode = {
 };
 type RenderNode = AssetRenderNode | FoldNode;
 
-function renderNodeSignal(rn: RenderNode): string {
-  if (rn.fold) return "f";
-  if (rn.node.tested) return "t";
-  return "u";
-}
-
 function sortChildren(a: CoverageGraphNode, b: CoverageGraphNode): number {
   if (a.tested !== b.tested) return a.tested ? -1 : 1;
   return (a.label || "").localeCompare(b.label || "");
@@ -236,12 +230,14 @@ function graphLabel(n: CoverageGraphNode): string {
     if (n.page_title) parts.push(n.page_title);
     if (n.status_code) parts.push(String(n.status_code));
 
-    return parts.length ? parts.join(" . ") : n.domain || n.ip || n.label;
+    return parts.length ? parts.join(" . ") : (n.domain ?? n.ip ?? n.label);
   }
   if (n.kind === "endpoint" && n.url) {
     try {
       return new URL(n.url).pathname || "/";
-    } catch {}
+    } catch {
+      /* URL parsing is best-effort. */
+    }
   }
   return n.label;
 }
@@ -357,7 +353,7 @@ function AssetSheet({
       .then((r) => {
         if (!cancelled) setRefs(r);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -548,7 +544,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           edgeCount: g.edge_count ?? (g.edges ?? []).length,
         });
       })
-      .catch(() => {})
+      .catch(() => undefined)
       .finally(() => setLoading(false));
   }, [taskId, coverageEnabled]);
 
@@ -565,15 +561,6 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             renderEdges: [] as CoverageGraphEdge[],
           },
     [data, expanded],
-  );
-
-  const sig = React.useMemo(
-    () =>
-      `${renderNodes
-        .map((n) => `${n.key}:${renderNodeSignal(n)}`)
-        .sort()
-        .join(",")}|${renderEdges.length}`,
-    [renderNodes, renderEdges],
   );
 
   gDataRef.current = {
@@ -680,7 +667,9 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
 
       try {
         graph?.stopLayout();
-      } catch {}
+      } catch {
+        /* The graph may already be stopped. */
+      }
       graph?.destroy();
       graphRef.current = null;
     };
@@ -688,7 +677,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
 
   React.useEffect(() => {
     applyData();
-  }, [sig, applyData]);
+  }, [applyData]);
 
   const showMore = React.useCallback((groupId: string) => {
     setExpanded((prev) => {
