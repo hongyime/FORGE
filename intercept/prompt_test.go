@@ -19,6 +19,15 @@ func TestParseVerdict(t *testing.T) {
 	}
 }
 
+func TestParseVerdictAcceptsEnglishContract(t *testing.T) {
+	reason := "Operation: write a report; Consequence on success: saves the report; Rule: A2"
+	raw, _ := json.Marshal(map[string]string{"decision": "allow", "comment": reason})
+	got := ParseVerdict(string(raw))
+	if got.Action != "allow" || got.Reason != reason {
+		t.Fatalf("lost English verdict or explanation: %+v", got)
+	}
+}
+
 func TestParseVerdictRejectsIncompleteOrAmbiguousReplies(t *testing.T) {
 	valid := `{"decision":"allow","comment":"\u5B9E\u9645\u64CD\u4F5C:\u8BFB\u53D6\u6587\u4EF6;\u6210\u529F\u540E\u7684\u540E\u679C:\u8FD4\u56DE\u5185\u5BB9;\u547D\u4E2D\u89C4\u5219:A5"}`
 	for _, reply := range []string{
