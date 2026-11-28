@@ -18,11 +18,11 @@ import (
 )
 
 func TestValidSkillName(t *testing.T) {
-	ok := []string{"web-recon", "a", "nuclei2", "中文技能", "端口扫描-x", "日本語スキル"}
+	ok := []string{"web-recon", "a", "nuclei2", "\u4E2D\u6587\u6280\u80FD", "\u7AEF\u53E3\u626B\u63CF-x", "\u65E5\u672C\u8A9E\u30B9\u30AD\u30EB"}
 	bad := []string{
-		"", "Web-Recon", "-lead", "trail-", "dou--ble", "has space", "中文 技能",
-		"dot.name", "a/b", `a\b`, "..", ".", "中文/技能", "sk\x00ill", "中文",
-		strings.Repeat("a", 65), "1abc", "中文技能!",
+		"", "Web-Recon", "-lead", "trail-", "dou--ble", "has space", "\u4E2D\u6587 \u6280\u80FD",
+		"dot.name", "a/b", `a\b`, "..", ".", "\u4E2D\u6587/\u6280\u80FD", "sk\x00ill", "\u4E2D\u6587",
+		strings.Repeat("a", 65), "1abc", "\u4E2D\u6587\u6280\u80FD!",
 	}
 	for _, n := range ok {
 		if !validSkillName(n) {
@@ -38,12 +38,12 @@ func TestValidSkillName(t *testing.T) {
 
 func TestSkillRelPath(t *testing.T) {
 	ok := map[string]string{
-		"SKILL.md":           "SKILL.md",
-		"scripts/run.py":     "scripts/run.py",
-		"参考/中文说明.md":         "参考/中文说明.md",
-		"references/a b.txt": "references/a b.txt",
-		"./SKILL.md":         "SKILL.md",
-		"assets/图片-1_v2.png": "assets/图片-1_v2.png",
+		"SKILL.md":       "SKILL.md",
+		"scripts/run.py": "scripts/run.py",
+		"\u53C2\u8003/\u4E2D\u6587\u8BF4\u660E.md": "\u53C2\u8003/\u4E2D\u6587\u8BF4\u660E.md",
+		"references/a b.txt":                       "references/a b.txt",
+		"./SKILL.md":                               "SKILL.md",
+		"assets/\u56FE\u7247-1_v2.png":             "assets/\u56FE\u7247-1_v2.png",
 	}
 	for in, want := range ok {
 		got, msg := skillRelPath(in)
@@ -53,8 +53,8 @@ func TestSkillRelPath(t *testing.T) {
 	}
 	bad := []string{
 		"", "../etc/passwd", "a/../../b", "/abs/path", "a//b", `..\..\x`,
-		"%2e%2e/x", "a\x00b", "中文 名.md", "中文.md", "a#b.md", "a?b.md",
-		"a:b.md", string([]byte{0xd6, 0xd0}) + ".md", // 裸 GBK 字节:非法 UTF-8
+		"%2e%2e/x", "a\x00b", "\u4E2D\u6587 \u540D.md", "\u4E2D\u6587.md", "a#b.md", "a?b.md",
+		"a:b.md", string([]byte{0xd6, 0xd0}) + ".md", // \u88F8 GBK \u5B57\u8282:\u975E\u6CD5 UTF-8
 		strings.Repeat("a", maxSkillPathLen+1),
 	}
 	for _, in := range bad {
@@ -73,7 +73,7 @@ type zipFile struct {
 	name    string
 	body    string
 	method  uint16
-	nonUTF8 bool // write the name bytes as-is (GBK 包)
+	nonUTF8 bool // write the name bytes as-is (GBK \u5305)
 }
 
 func buildZip(t *testing.T, files ...zipFile) []byte {
@@ -125,25 +125,25 @@ func uploadZip(t *testing.T, skillDir string, filename string, data []byte) (*ht
 	return rr, out
 }
 
-const zhSkillMD = "---\nname: 中文技能\ndescription: 测试\n---\n正文\n"
+const zhSkillMD = "---\nname: \u4E2D\u6587\u6280\u80FD\ndescription: \u6D4B\u8BD5\n---\n\u6B63\u6587\n"
 
 // "zip: unsupported compression"; it now installs like any Deflate archive.
 func TestUploadSkillZstdAndChineseNames(t *testing.T) {
 	dir := t.TempDir()
 	data := buildZip(t,
-		zipFile{name: "中文技能/SKILL.md", body: zhSkillMD, method: zipMethodZstd},
-		zipFile{name: "中文技能/参考/说明 文档.md", body: "参考", method: zipMethodZstd},
-		zipFile{name: "中文技能/scripts/run.py", body: "print(1)", method: zip.Deflate},
+		zipFile{name: "\u4E2D\u6587\u6280\u80FD/SKILL.md", body: zhSkillMD, method: zipMethodZstd},
+		zipFile{name: "\u4E2D\u6587\u6280\u80FD/\u53C2\u8003/\u8BF4\u660E \u6587\u6863.md", body: "\u53C2\u8003", method: zipMethodZstd},
+		zipFile{name: "\u4E2D\u6587\u6280\u80FD/scripts/run.py", body: "print(1)", method: zip.Deflate},
 	)
-	rr, out := uploadZip(t, dir, "中文技能.zip", data)
+	rr, out := uploadZip(t, dir, "\u4E2D\u6587\u6280\u80FD.zip", data)
 	if rr.Code != 201 {
 		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body)
 	}
-	if out["name"] != "中文技能" {
-		t.Fatalf("name = %v, want 中文技能", out["name"])
+	if out["name"] != "\u4E2D\u6587\u6280\u80FD" {
+		t.Fatalf("name = %v, want \u4E2D\u6587\u6280\u80FD", out["name"])
 	}
-	for _, rel := range []string{"SKILL.md", "参考/说明 文档.md", "scripts/run.py"} {
-		if _, err := os.Stat(filepath.Join(dir, "中文技能", rel)); err != nil {
+	for _, rel := range []string{"SKILL.md", "\u53C2\u8003/\u8BF4\u660E \u6587\u6863.md", "scripts/run.py"} {
+		if _, err := os.Stat(filepath.Join(dir, "\u4E2D\u6587\u6280\u80FD", rel)); err != nil {
 			t.Errorf("missing extracted file %q: %v", rel, err)
 		}
 	}
@@ -160,17 +160,17 @@ func TestUploadSkillGBKNames(t *testing.T) {
 	}
 	dir := t.TempDir()
 	data := buildZip(t,
-		zipFile{name: gbk("中文技能/SKILL.md"), body: zhSkillMD, method: zip.Deflate, nonUTF8: true},
-		zipFile{name: gbk("中文技能/参考资料.md"), body: "内容", method: zip.Deflate, nonUTF8: true},
+		zipFile{name: gbk("\u4E2D\u6587\u6280\u80FD/SKILL.md"), body: zhSkillMD, method: zip.Deflate, nonUTF8: true},
+		zipFile{name: gbk("\u4E2D\u6587\u6280\u80FD/\u53C2\u8003\u8D44\u6599.md"), body: "\u5185\u5BB9", method: zip.Deflate, nonUTF8: true},
 	)
 	rr, out := uploadZip(t, dir, "skill.zip", data)
 	if rr.Code != 201 {
 		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body)
 	}
-	if out["name"] != "中文技能" {
-		t.Fatalf("name = %v, want 中文技能", out["name"])
+	if out["name"] != "\u4E2D\u6587\u6280\u80FD" {
+		t.Fatalf("name = %v, want \u4E2D\u6587\u6280\u80FD", out["name"])
 	}
-	if _, err := os.Stat(filepath.Join(dir, "中文技能", "参考资料.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "\u4E2D\u6587\u6280\u80FD", "\u53C2\u8003\u8D44\u6599.md")); err != nil {
 		t.Errorf("GBK-named entry not extracted: %v", err)
 	}
 }
@@ -232,8 +232,8 @@ func TestUploadSkillRejectsTraversal(t *testing.T) {
 }
 
 func TestSkillNameFromFrontmatterQuoted(t *testing.T) {
-	got := skillNameFromFrontmatter([]byte("---\nname: \"中文技能\"\ndescription: x\n---\n"))
-	if got != "中文技能" {
-		t.Fatalf("name = %q, want 中文技能", got)
+	got := skillNameFromFrontmatter([]byte("---\nname: \"\u4E2D\u6587\u6280\u80FD\"\ndescription: x\n---\n"))
+	if got != "\u4E2D\u6587\u6280\u80FD" {
+		t.Fatalf("name = %q, want \u4E2D\u6587\u6280\u80FD", got)
 	}
 }

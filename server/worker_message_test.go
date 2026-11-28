@@ -40,7 +40,7 @@ func TestValidWorkerMessageRequestID(t *testing.T) {
 			t.Errorf("id %q should be valid", id)
 		}
 	}
-	bad := []string{"", "has space", "emoji😀", "slash/here", string(make([]byte, 129))}
+	bad := []string{"", "has space", "emoji\u1F600", "slash/here", string(make([]byte, 129))}
 	for _, id := range bad {
 		if validWorkerMessageRequestID(id) {
 			t.Errorf("id %q should be rejected", id)

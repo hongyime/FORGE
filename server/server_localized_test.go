@@ -116,7 +116,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			req: func() *http.Request {
 
 				r := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(
-					`{"goal":"목표","source_task_ids":["1","2","3","4","5","6","7","8","9"]}`))
+					`{"goal":"\uBAA9\uD45C","source_task_ids":["1","2","3","4","5","6","7","8","9"]}`))
 				return r
 			},
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
@@ -128,7 +128,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			name: "createTask/source-invalid",
 			req: func() *http.Request {
 				r := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(
-					`{"goal":"목표","source_task_ids":["abc"]}`))
+					`{"goal":"\uBAA9\uD45C","source_task_ids":["abc"]}`))
 				return r
 			},
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
@@ -141,7 +141,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			req: func() *http.Request {
 
 				r := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(
-					`{"goal":"목표","source_task_ids":["999"]}`))
+					`{"goal":"\uBAA9\uD45C","source_task_ids":["999"]}`))
 				return r
 			},
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
@@ -157,7 +157,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 				for i := range ids {
 					ids[i] = fmt.Sprintf("%d", i+1)
 				}
-				body := `{"goal":"목표","company_ids":[` + strings.Join(ids, ",") + `]}`
+				body := `{"goal":"\uBAA9\uD45C","company_ids":[` + strings.Join(ids, ",") + `]}`
 				return httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
 			},
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
@@ -170,7 +170,7 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			req: func() *http.Request {
 
 				r := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(
-					`{"goal":"목표","llm_profile_ids":[0]}`))
+					`{"goal":"\uBAA9\uD45C","llm_profile_ids":[0]}`))
 				return r
 			},
 			handler: func(s *Server) http.HandlerFunc { return s.createTask },
@@ -222,11 +222,11 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c.handler(s)(rec, c.req())
 			if rec.Code != c.code {
-				t.Fatalf("상태 코드 = %d, 기대 = %d (본문 %q)", rec.Code, c.code, rec.Body.String())
+				t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = %d (\uBCF8\uBB38 %q)", rec.Code, c.code, rec.Body.String())
 			}
 			got := decodeErrorField(t, rec.Body.Bytes())
 			if got != c.want {
-				t.Fatalf("응답 문구 = %q, 기대 = %q", got, c.want)
+				t.Fatalf("\uC751\uB2F5 \uBB38\uAD6C = %q, \uAE30\uB300 = %q", got, c.want)
 			}
 			assertEnglishOutput(t, c.name, got)
 		})
@@ -234,10 +234,10 @@ func TestServerHandlersResponsesLocalized(t *testing.T) {
 }
 
 func TestChatUnavailableReasonLocalized(t *testing.T) {
-	s := &Server{m: &Manager{}} // m.pg == nil -> 세 번째 return 경로
+	s := &Server{m: &Manager{}} // m.pg == nil -> \uC138 \uBC88\uC9F8 return \uACBD\uB85C
 	got := s.chatUnavailableReason()
 	if got != errChatLLMNotReady {
-		t.Fatalf("chatUnavailableReason() = %q, 기대 = %q", got, errChatLLMNotReady)
+		t.Fatalf("chatUnavailableReason() = %q, \uAE30\uB300 = %q", got, errChatLLMNotReady)
 	}
 	assertEnglishOutput(t, "chat_not_ready", got)
 }
@@ -246,20 +246,20 @@ func TestFallbackCommandParsing(t *testing.T) {
 	cases := []struct {
 		name, in, cmd, text string
 	}{
-		{"korean-intent", "의도 SQLi 주입점 먼저 확인", "intent", "SQLi 주입점 먼저 확인"},
-		{"korean-hint", "힌트 로그인 폼부터 보라", "hint", "로그인 폼부터 보라"},
-		{"chinese-intent", "意图 扫描端口", "intent", "扫描端口"}, // 하위 호환 보존
-		{"chinese-hint", "提示 看登录", "hint", "看登录"},       // 하위 호환 보존
+		{"korean-intent", "\uC758\uB3C4 SQLi \uC8FC\uC785\uC810 \uBA3C\uC800 \uD655\uC778", "intent", "SQLi \uC8FC\uC785\uC810 \uBA3C\uC800 \uD655\uC778"},
+		{"korean-hint", "\uD78C\uD2B8 \uB85C\uADF8\uC778 \uD3FC\uBD80\uD130 \uBCF4\uB77C", "hint", "\uB85C\uADF8\uC778 \uD3FC\uBD80\uD130 \uBCF4\uB77C"},
+		{"chinese-intent", "\u610F\u56FE \u626B\u63CF\u7AEF\u53E3", "intent", "\u626B\u63CF\u7AEF\u53E3"}, // \uD558\uC704 \uD638\uD658 \uBCF4\uC874
+		{"chinese-hint", "\u63D0\u793A \u770B\u767B\u5F55", "hint", "\u770B\u767B\u5F55"},                 // \uD558\uC704 \uD638\uD658 \uBCF4\uC874
 		{"english-intent", "intent scan ports", "intent", "scan ports"},
 		{"english-hint", "hint try admin:admin", "hint", "try admin:admin"},
-		{"status-korean", "지금 상황 알려줘", "", "지금 상황 알려줘"},
+		{"status-korean", "\uC9C0\uAE08 \uC0C1\uD669 \uC54C\uB824\uC918", "", "\uC9C0\uAE08 \uC0C1\uD669 \uC54C\uB824\uC918"},
 		{"status-empty", "   ", "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cmd, text := fallbackCommand(c.in)
 			if cmd != c.cmd || text != c.text {
-				t.Fatalf("fallbackCommand(%q) = (%q, %q), 기대 = (%q, %q)", c.in, cmd, text, c.cmd, c.text)
+				t.Fatalf("fallbackCommand(%q) = (%q, %q), \uAE30\uB300 = (%q, %q)", c.in, cmd, text, c.cmd, c.text)
 			}
 		})
 	}

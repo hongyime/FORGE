@@ -19,8 +19,8 @@ func TestRequireAuthMessagesLocalized(t *testing.T) {
 		bearer string
 		want   string
 	}{
-		{"토큰 없음", "", authErrUnauthorized},
-		{"토큰 무효", "Bearer not-a-valid-token", authErrTokenInvalid},
+		{"\uD1A0\uD070 \uC5C6\uC74C", "", authErrUnauthorized},
+		{"\uD1A0\uD070 \uBB34\uD6A8", "Bearer not-a-valid-token", authErrTokenInvalid},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -32,11 +32,11 @@ func TestRequireAuthMessagesLocalized(t *testing.T) {
 			h.ServeHTTP(rec, r)
 
 			if rec.Code != http.StatusUnauthorized {
-				t.Fatalf("상태 코드 = %d, 기대 401", rec.Code)
+				t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 401", rec.Code)
 			}
 			body := rec.Body.String()
 			if !strings.Contains(body, c.want) {
-				t.Errorf("응답 본문에 %q 가 없습니다: %s", c.want, body)
+				t.Errorf("\uC751\uB2F5 \uBCF8\uBB38\uC5D0 %q \uAC00 \uC5C6\uC2B5\uB2C8\uB2E4: %s", c.want, body)
 			}
 			assertEnglishOutput(t, c.name, body)
 		})

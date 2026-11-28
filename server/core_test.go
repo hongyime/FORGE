@@ -72,7 +72,7 @@ func TestCoreTaskLifecyclePG(t *testing.T) {
 	}
 
 	// create a task -> 201, returns PG task (string id + exploration_id)
-	code, out := doRetry("POST", "/api/tasks", map[string]string{"description": "smoke", "goal": "测试 SQLi/XSS"})
+	code, out := doRetry("POST", "/api/tasks", map[string]string{"description": "smoke", "goal": "\u6D4B\u8BD5 SQLi/XSS"})
 	if code != 201 {
 		t.Fatalf("create task: %d (%v)", code, out)
 	}
@@ -149,7 +149,7 @@ func TestCoreTaskLifecyclePG(t *testing.T) {
 	// A non-canonical path still resolves to the one canonical task key for the
 	// barrier, workspace, in-memory registry and DB delete.
 	code, out = doRetry("DELETE", "/api/tasks/000"+id, map[string]bool{
-		"archive_confirmed": true,
+		"archive_confirmed":  true,
 		"delete_files":       true,
 		"delete_findings":    true,
 		"delete_llm_records": true,

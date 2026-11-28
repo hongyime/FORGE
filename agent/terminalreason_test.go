@@ -101,12 +101,12 @@ func TestTerminalTextAbortedPreservesPartialOutput(t *testing.T) {
 	cancel(AbortPausedByUser)
 	summary, detail := terminalText(ctx, &harness.Terminal{
 		Reason: harness.ReasonAbortedStreaming,
-		Text:   "已经生成的半段回答",
+		Text:   "\u5DF2\u7ECF\u751F\u6210\u7684\u534A\u6BB5\u56DE\u7B54",
 	}, &runTrace{startedAt: time.Now()})
 	if !strings.Contains(summary, "User paused") {
 		t.Fatalf("abort summary lost cause: %q", summary)
 	}
-	if !strings.Contains(detail, "已经生成的半段回答") {
+	if !strings.Contains(detail, "\u5DF2\u7ECF\u751F\u6210\u7684\u534A\u6BB5\u56DE\u7B54") {
 		t.Fatalf("abort detail lost partial output: %s", detail)
 	}
 }
@@ -160,10 +160,10 @@ func TestAbortCausesAreWellFormed(t *testing.T) {
 }
 
 func TestFirstLineCapsByRuneNotByte(t *testing.T) {
-	if got := firstLine(strings.Repeat("恢复", 10), 5); got != "恢复恢复恢..." {
+	if got := firstLine(strings.Repeat("\u6062\u590D", 10), 5); got != "\u6062\u590D\u6062\u590D\u6062..." {
 		t.Fatalf("firstLine split a Unicode character: %q", got)
 	}
-	if got := firstLine("头\n尾", 100); got != "头" {
+	if got := firstLine("\u5934\n\u5C3E", 100); got != "\u5934" {
 		t.Fatalf("firstLine did not stop at newline: %q", got)
 	}
 }

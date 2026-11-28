@@ -47,7 +47,7 @@ func TestSendWorkerMessageInputValidationLocalized(t *testing.T) {
 			Error string `json:"error"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-			t.Fatalf("응답 JSON 파싱 실패: %v (본문 %q)", err, rec.Body.String())
+			t.Fatalf("\uC751\uB2F5 JSON \uD30C\uC2F1 \uC2E4\uD328: %v (\uBCF8\uBB38 %q)", err, rec.Body.String())
 		}
 		return resp.Error
 	}
@@ -61,17 +61,17 @@ func TestSendWorkerMessageInputValidationLocalized(t *testing.T) {
 
 		{"request_too_large", `{"message":"` + strings.Repeat("a", maxWorkerMessageBytes+1024) + `"}`, http.StatusRequestEntityTooLarge, errIntentRequestTooLarge},
 		{"message_empty", `{"message":"  "}`, http.StatusBadRequest, errIntentMessageEmpty},
-		{"message_too_long", `{"message":"` + strings.Repeat("가", 4001) + `"}`, http.StatusBadRequest, errIntentMessageTooLong},
-		{"bad_request_id", `{"message":"안녕","request_id":"공백 포함"}`, http.StatusBadRequest, errIntentBadRequestID},
+		{"message_too_long", `{"message":"` + strings.Repeat("\uAC00", 4001) + `"}`, http.StatusBadRequest, errIntentMessageTooLong},
+		{"bad_request_id", `{"message":"\uC548\uB155","request_id":"\uACF5\uBC31 \uD3EC\uD568"}`, http.StatusBadRequest, errIntentBadRequestID},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			rec := call(c.body)
 			if rec.Code != c.code {
-				t.Fatalf("상태 코드 = %d, 기대 = %d (본문 %q)", rec.Code, c.code, rec.Body.String())
+				t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = %d (\uBCF8\uBB38 %q)", rec.Code, c.code, rec.Body.String())
 			}
 			if got := errBody(t, rec); got != c.want {
-				t.Fatalf("응답 문구 = %q, 기대 = %q", got, c.want)
+				t.Fatalf("\uC751\uB2F5 \uBB38\uAD6C = %q, \uAE30\uB300 = %q", got, c.want)
 			}
 			assertEnglishOutput(t, c.name, errBody(t, rec))
 		})

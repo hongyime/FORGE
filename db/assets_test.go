@@ -642,7 +642,7 @@ func TestDeleteByTaskID(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Contains(hosts, "solo-del.test") || !slices.Contains(hosts, "shared-del.test") {
-		t.Fatalf("HostsByTask 缺 host: %v", hosts)
+		t.Fatalf("HostsByTask \u7F3A host: %v", hosts)
 	}
 
 	n, err := av2.DeleteByTaskID(taskA)
@@ -650,19 +650,19 @@ func TestDeleteByTaskID(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n != 1 {
-		t.Fatalf("DeleteByTaskID: 应删 1 个独有资产,实删 %d", n)
+		t.Fatalf("DeleteByTaskID: \u5E94\u5220 1 \u4E2A\u72EC\u6709\u8D44\u4EA7,\u5B9E\u5220 %d", n)
 	}
 
 	if a, _ := av2.GetByIDs([]int64{solo}); len(a) != 0 {
-		t.Fatalf("solo 资产应被删除")
+		t.Fatalf("solo \u8D44\u4EA7\u5E94\u88AB\u5220\u9664")
 	}
 
 	sa, _ := av2.GetByIDs([]int64{shared})
 	if len(sa) != 1 {
-		t.Fatalf("shared 资产应保留")
+		t.Fatalf("shared \u8D44\u4EA7\u5E94\u4FDD\u7559")
 	}
 	if slices.Contains(sa[0].TaskIDs, taskA) || !slices.Contains(sa[0].TaskIDs, taskB) {
-		t.Fatalf("shared task_ids 应解除 A 保留 B,得 %v", sa[0].TaskIDs)
+		t.Fatalf("shared task_ids \u5E94\u89E3\u9664 A \u4FDD\u7559 B,\u5F97 %v", sa[0].TaskIDs)
 	}
 }
 

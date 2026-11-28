@@ -44,7 +44,7 @@ func newNotifyFixture(t *testing.T) *notifyFixture {
 	s, _, request := trafficEvidenceServer(t)
 	pg := s.m.pg
 
-	task, err := s.m.CreateTask("通知推送测试", "推送行为验证", nil, 0, 0)
+	task, err := s.m.CreateTask("\u901A\u77E5\u63A8\u9001\u6D4B\u8BD5", "\u63A8\u9001\u884C\u4E3A\u9A8C\u8BC1", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func newNotifyFixture(t *testing.T) *notifyFixture {
 	f := &notifyFixture{s: s, pg: pg, request: request, n: newNotifier(s), taskID: taskID, expID: task.ExpID, cleanupMark: mark}
 	t.Cleanup(func() {
 		if _, err := pg.Exec(`DELETE FROM notification_events WHERE id > $1`, f.cleanupMark); err != nil {
-			t.Logf("清理通知事件失败: %v", err)
+			t.Logf("\u6E05\u7406\u901A\u77E5\u4E8B\u4EF6\u5931\u8D25: %v", err)
 		}
 	})
 
@@ -87,11 +87,11 @@ func (f *notifyFixture) record(t *testing.T, vulnclass, severity string) int64 {
 		VulnClass:     vulnclass,
 		Name:          vulnclass,
 		Severity:      severity,
-		Summary:       vulnclass + " 的摘要",
+		Summary:       vulnclass + " \u7684\u6458\u8981",
 		Evidence:      "poc",
 	}, nil)
 	if err != nil {
-		t.Fatalf("记录漏洞失败: %v", err)
+		t.Fatalf("\u8BB0\u5F55\u6F0F\u6D1E\u5931\u8D25: %v", err)
 	}
 	return out.FindingID
 }
@@ -100,7 +100,7 @@ func (f *notifyFixture) channel(t *testing.T, id int64) *db.NotificationChannel 
 	t.Helper()
 	ch, err := f.pg.NotificationChannelByID(context.Background(), id)
 	if err != nil {
-		t.Fatalf("读渠道失败: %v", err)
+		t.Fatalf("\u8BFB\u6E20\u9053\u5931\u8D25: %v", err)
 	}
 	return ch
 }
@@ -109,7 +109,7 @@ func (f *notifyFixture) deliver(t *testing.T, chID int64, baseURL string) {
 	t.Helper()
 	ctx := context.Background()
 	if _, _, err := f.pg.FanOutPendingEvents(ctx, 500); err != nil {
-		t.Fatalf("分派失败: %v", err)
+		t.Fatalf("\u5206\u6D3E\u5931\u8D25: %v", err)
 	}
 	f.n.stepRealtime(ctx, f.channel(t, chID), 50, baseURL)
 }
@@ -119,13 +119,13 @@ func (f *notifyFixture) createChannel(t *testing.T, payload map[string]any) int6
 	raw, _ := json.Marshal(payload)
 	r := f.request("POST", "/api/notify/channels", string(raw))
 	if r.Code != 200 {
-		t.Fatalf("建渠道失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u5EFA\u6E20\u9053\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	var res struct {
 		ID int64 `json:"id"`
 	}
 	if err := json.Unmarshal(r.Body.Bytes(), &res); err != nil || res.ID == 0 {
-		t.Fatalf("建渠道返回异常: %s (%v)", r.Body, err)
+		t.Fatalf("\u5EFA\u6E20\u9053\u8FD4\u56DE\u5F02\u5E38: %s (%v)", r.Body, err)
 	}
 	t.Cleanup(func() { f.pg.Exec(`DELETE FROM notification_channels WHERE id=$1`, res.ID) })
 	return res.ID
@@ -165,7 +165,7 @@ func (f *fakeWebhook) body(t *testing.T, i int) map[string]any {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if i >= len(f.bodies) {
-		t.Fatalf("假接收端只收到 %d 条请求,取不到第 %d 条", len(f.bodies), i)
+		t.Fatalf("\u5047\u63A5\u6536\u7AEF\u53EA\u6536\u5230 %d \u6761\u8BF7\u6C42,\u53D6\u4E0D\u5230\u7B2C %d \u6761", len(f.bodies), i)
 	}
 	return f.bodies[i]
 }
@@ -173,7 +173,7 @@ func (f *fakeWebhook) body(t *testing.T, i int) map[string]any {
 func (f *fakeWebhook) last(t *testing.T) map[string]any {
 	t.Helper()
 	if f.count() == 0 {
-		t.Fatal("假接收端没有收到任何请求")
+		t.Fatal("\u5047\u63A5\u6536\u7AEF\u6CA1\u6709\u6536\u5230\u4EFB\u4F55\u8BF7\u6C42")
 	}
 	return f.body(t, f.count()-1)
 }
@@ -191,7 +191,7 @@ func markdownText(t *testing.T, body map[string]any) string {
 			}
 		}
 	}
-	t.Fatalf("请求体里没有可识别的正文: %v", body)
+	t.Fatalf("\u8BF7\u6C42\u4F53\u91CC\u6CA1\u6709\u53EF\u8BC6\u522B\u7684\u6B63\u6587: %v", body)
 	return ""
 }
 
@@ -207,21 +207,21 @@ func TestNotifyEndToEndRealtimeDelivery(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "实时推送",
+		"name":   "\u5B9E\u65F6\u63A8\u9001",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 	})
-	f.record(t, "SQL注入", "high")
+	f.record(t, "SQL\u6CE8\u5165", "high")
 	f.deliver(t, chID, "")
 
 	if hook.count() != 1 {
-		t.Fatalf("应发出 1 条消息,实际 %d", hook.count())
+		t.Fatalf("\u5E94\u53D1\u51FA 1 \u6761\u6D88\u606F,\u5B9E\u9645 %d", hook.count())
 	}
 	text := markdownText(t, hook.last(t))
 
-	for _, want := range []string{"SQL注入", "High", "Summary"} {
+	for _, want := range []string{"SQL\u6CE8\u5165", "High", "Summary"} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("消息正文缺少 %q:\n%s", want, text)
+			t.Fatalf("\u6D88\u606F\u6B63\u6587\u7F3A\u5C11 %q:\n%s", want, text)
 		}
 	}
 
@@ -231,24 +231,24 @@ func TestNotifyEndToEndRealtimeDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	if pending != 0 {
-		t.Fatalf("投递后仍有 %d 条未标记 sent", pending)
+		t.Fatalf("\u6295\u9012\u540E\u4ECD\u6709 %d \u6761\u672A\u6807\u8BB0 sent", pending)
 	}
 }
 
 func TestNotifyChannelAPIMasksSecretsAndPreservesOnUpdate(t *testing.T) {
 	f := newNotifyFixture(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "掩码用例",
+		"name":   "\u63A9\u7801\u7528\u4F8B",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": "https://oapi.dingtalk.com/robot/send?access_token=abc123456", "secret": "SECabcdef123456"},
 	})
 
 	r := f.request("GET", "/api/notify/channels", "")
 	if r.Code != 200 {
-		t.Fatalf("列渠道失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u5217\u6E20\u9053\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	if strings.Contains(r.Body.String(), "abc123456") || strings.Contains(r.Body.String(), "SECabcdef123456") {
-		t.Fatalf("接口回显泄露了凭据: %s", r.Body)
+		t.Fatalf("\u63A5\u53E3\u56DE\u663E\u6CC4\u9732\u4E86\u51ED\u636E: %s", r.Body)
 	}
 	var listed struct {
 		Channels []struct {
@@ -271,39 +271,39 @@ func TestNotifyChannelAPIMasksSecretsAndPreservesOnUpdate(t *testing.T) {
 		}
 	}
 	if mine == nil {
-		t.Fatal("新建的渠道未出现在列表里")
+		t.Fatal("\u65B0\u5EFA\u7684\u6E20\u9053\u672A\u51FA\u73B0\u5728\u5217\u8868\u91CC")
 	}
 	if !notify.IsMasked(fmt.Sprint(mine.Config["webhook"])) || !notify.IsMasked(fmt.Sprint(mine.Config["secret"])) {
-		t.Fatalf("凭据字段应为掩码值: %v", mine.Config)
+		t.Fatalf("\u51ED\u636E\u5B57\u6BB5\u5E94\u4E3A\u63A9\u7801\u503C: %v", mine.Config)
 	}
 	if len(mine.SecretKeys) == 0 {
-		t.Fatal("接口应告知前端哪些字段是凭据")
+		t.Fatal("\u63A5\u53E3\u5E94\u544A\u77E5\u524D\u7AEF\u54EA\u4E9B\u5B57\u6BB5\u662F\u51ED\u636E")
 	}
 
 	body, _ := json.Marshal(map[string]any{
-		"name":   "改名后",
+		"name":   "\u6539\u540D\u540E",
 		"config": map[string]any{"webhook": fmt.Sprint(mine.Config["webhook"]), "secret": fmt.Sprint(mine.Config["secret"])},
 	})
 	if r := f.request("PATCH", fmt.Sprintf("/api/notify/channels/%d", chID), string(body)); r.Code != 200 {
-		t.Fatalf("更新失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u66F4\u65B0\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	cfg := f.channelConfig(t, chID)
 	if cfg["webhook"] != "https://oapi.dingtalk.com/robot/send?access_token=abc123456" {
-		t.Fatalf("掩码回传把真凭据覆盖了: %v", cfg["webhook"])
+		t.Fatalf("\u63A9\u7801\u56DE\u4F20\u628A\u771F\u51ED\u636E\u8986\u76D6\u4E86: %v", cfg["webhook"])
 	}
 	if cfg["secret"] != "SECabcdef123456" {
-		t.Fatalf("掩码回传把 secret 覆盖了: %v", cfg["secret"])
+		t.Fatalf("\u63A9\u7801\u56DE\u4F20\u628A secret \u8986\u76D6\u4E86: %v", cfg["secret"])
 	}
-	if f.channel(t, chID).Name != "改名后" {
-		t.Fatal("名字未更新")
+	if f.channel(t, chID).Name != "\u6539\u540D\u540E" {
+		t.Fatal("\u540D\u5B57\u672A\u66F4\u65B0")
 	}
 
 	body, _ = json.Marshal(map[string]any{"config": map[string]any{"secret": ""}})
 	if r := f.request("PATCH", fmt.Sprintf("/api/notify/channels/%d", chID), string(body)); r.Code != 200 {
-		t.Fatalf("清空 secret 失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u6E05\u7A7A secret \u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	if _, still := f.channelConfig(t, chID)["secret"]; still {
-		t.Fatal("空串应清空 secret")
+		t.Fatal("\u7A7A\u4E32\u5E94\u6E05\u7A7A secret")
 	}
 }
 
@@ -324,26 +324,26 @@ func TestNotifyChannelAPICreateValidation(t *testing.T) {
 		wantSub string
 	}{
 
-		{"类型非法", map[string]any{"name": "x", "kind": "nope", "config": map[string]any{}}, "Invalid channel kind"},
-		{"缺名称", map[string]any{"kind": notify.KindDingTalk, "config": map[string]any{"webhook": "https://e.com/h"}}, "Enter a channel name"},
-		{"缺 webhook", map[string]any{"name": "x", "kind": notify.KindDingTalk, "config": map[string]any{}}, "Webhook URL is missing"},
-		{"webhook 协议非法", map[string]any{"name": "x", "kind": notify.KindDingTalk, "config": map[string]any{"webhook": "file:///etc/passwd"}}, "Webhook URL is invalid"},
-		{"模式非法", map[string]any{"name": "x", "kind": notify.KindDingTalk, "mode": "sometimes", "config": map[string]any{"webhook": "https://e.com/h"}}, "Invalid delivery mode"},
+		{"\u7C7B\u578B\u975E\u6CD5", map[string]any{"name": "x", "kind": "nope", "config": map[string]any{}}, "Invalid channel kind"},
+		{"\u7F3A\u540D\u79F0", map[string]any{"kind": notify.KindDingTalk, "config": map[string]any{"webhook": "https://e.com/h"}}, "Enter a channel name"},
+		{"\u7F3A webhook", map[string]any{"name": "x", "kind": notify.KindDingTalk, "config": map[string]any{}}, "Webhook URL is missing"},
+		{"webhook \u534F\u8BAE\u975E\u6CD5", map[string]any{"name": "x", "kind": notify.KindDingTalk, "config": map[string]any{"webhook": "file:///etc/passwd"}}, "Webhook URL is invalid"},
+		{"\u6A21\u5F0F\u975E\u6CD5", map[string]any{"name": "x", "kind": notify.KindDingTalk, "mode": "sometimes", "config": map[string]any{"webhook": "https://e.com/h"}}, "Invalid delivery mode"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			raw, _ := json.Marshal(tc.payload)
 			r := f.request("POST", "/api/notify/channels", string(raw))
 			if r.Code != 400 {
-				t.Fatalf("应返回 400,得到 %d: %s", r.Code, r.Body)
+				t.Fatalf("\u5E94\u8FD4\u56DE 400,\u5F97\u5230 %d: %s", r.Code, r.Body)
 			}
 			if !strings.Contains(r.Body.String(), tc.wantSub) {
-				t.Fatalf("错误信息应提到 %q,得到 %s", tc.wantSub, r.Body)
+				t.Fatalf("\u9519\u8BEF\u4FE1\u606F\u5E94\u63D0\u5230 %q,\u5F97\u5230 %s", tc.wantSub, r.Body)
 			}
 		})
 	}
 	if r := f.request("DELETE", "/api/notify/channels/99999999", ""); r.Code != 404 {
-		t.Fatalf("删除不存在的渠道应 404,得到 %d", r.Code)
+		t.Fatalf("\u5220\u9664\u4E0D\u5B58\u5728\u7684\u6E20\u9053\u5E94 404,\u5F97\u5230 %d", r.Code)
 	}
 }
 
@@ -351,12 +351,12 @@ func TestNotifyFilterBlocksBelowThreshold(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "仅严重",
+		"name":   "\u4EC5\u4E25\u91CD",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 		"filter": map[string]any{"min_severity": "critical"},
 	})
-	f.record(t, "低危问题", "low")
+	f.record(t, "\u4F4E\u5371\u95EE\u9898", "low")
 	if _, _, err := f.pg.FanOutPendingEvents(context.Background(), 500); err != nil {
 		t.Fatal(err)
 	}
@@ -365,11 +365,11 @@ func TestNotifyFilterBlocksBelowThreshold(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("低于阈值的漏洞不该产生投递,得到 %d 条", n)
+		t.Fatalf("\u4F4E\u4E8E\u9608\u503C\u7684\u6F0F\u6D1E\u4E0D\u8BE5\u4EA7\u751F\u6295\u9012,\u5F97\u5230 %d \u6761", n)
 	}
 	f.n.stepRealtime(context.Background(), f.channel(t, chID), 50, "")
 	if hook.count() != 0 {
-		t.Fatal("被过滤的漏洞不应发出消息")
+		t.Fatal("\u88AB\u8FC7\u6EE4\u7684\u6F0F\u6D1E\u4E0D\u5E94\u53D1\u51FA\u6D88\u606F")
 	}
 }
 
@@ -377,13 +377,13 @@ func TestNotifyDigestBatchesMultipleFindingsIntoOneMessage(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "汇总推送",
+		"name":   "\u6C47\u603B\u63A8\u9001",
 		"kind":   notify.KindDingTalk,
 		"mode":   db.NotifyModeDigest,
 		"config": map[string]any{"webhook": hook.URL},
 	})
 	for i := 0; i < 3; i++ {
-		f.record(t, fmt.Sprintf("汇总漏洞%d", i+1), "high")
+		f.record(t, fmt.Sprintf("\u6C47\u603B\u6F0F\u6D1E%d", i+1), "high")
 	}
 	ctx := context.Background()
 	if _, _, err := f.pg.FanOutPendingEvents(ctx, 500); err != nil {
@@ -393,22 +393,22 @@ func TestNotifyDigestBatchesMultipleFindingsIntoOneMessage(t *testing.T) {
 
 	f.n.stepDigest(ctx, ch, 50, "")
 	if hook.count() != 0 {
-		t.Fatal("汇总批次未到期就发了")
+		t.Fatal("\u6C47\u603B\u6279\u6B21\u672A\u5230\u671F\u5C31\u53D1\u4E86")
 	}
 
 	f.agePendingBatch(t, chID)
 	f.n.stepDigest(ctx, ch, 50, "")
 	if got := hook.count(); got != 1 {
-		t.Fatalf("三条应汇总成一条消息,实际发了 %d 条", got)
+		t.Fatalf("\u4E09\u6761\u5E94\u6C47\u603B\u6210\u4E00\u6761\u6D88\u606F,\u5B9E\u9645\u53D1\u4E86 %d \u6761", got)
 	}
 	text := markdownText(t, hook.last(t))
 
 	if !strings.Contains(text, "new vulnerabilities in the last") || !strings.Contains(text, "3 new vulnerabilities") {
-		t.Fatalf("汇总消息缺少条数/时间窗文案:\n%s", text)
+		t.Fatalf("\u6C47\u603B\u6D88\u606F\u7F3A\u5C11\u6761\u6570/\u65F6\u95F4\u7A97\u6587\u6848:\n%s", text)
 	}
 	for i := 1; i <= 3; i++ {
-		if !strings.Contains(text, fmt.Sprintf("汇总漏洞%d", i)) {
-			t.Fatalf("汇总消息缺少第 %d 条:\n%s", i, text)
+		if !strings.Contains(text, fmt.Sprintf("\u6C47\u603B\u6F0F\u6D1E%d", i)) {
+			t.Fatalf("\u6C47\u603B\u6D88\u606F\u7F3A\u5C11\u7B2C %d \u6761:\n%s", i, text)
 		}
 	}
 
@@ -417,7 +417,7 @@ func TestNotifyDigestBatchesMultipleFindingsIntoOneMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if total != 3 || distinct != 1 {
-		t.Fatalf("三条投递应共享一个 batch_id,得到 distinct=%d total=%d", distinct, total)
+		t.Fatalf("\u4E09\u6761\u6295\u9012\u5E94\u5171\u4EAB\u4E00\u4E2A batch_id,\u5F97\u5230 distinct=%d total=%d", distinct, total)
 	}
 }
 
@@ -425,12 +425,12 @@ func TestNotifyDisabledChannelDoesNotSend(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":    "停用渠道",
+		"name":    "\u505C\u7528\u6E20\u9053",
 		"kind":    notify.KindDingTalk,
 		"enabled": false,
 		"config":  map[string]any{"webhook": hook.URL},
 	})
-	f.record(t, "停用期间的漏洞", "critical")
+	f.record(t, "\u505C\u7528\u671F\u95F4\u7684\u6F0F\u6D1E", "critical")
 	if _, _, err := f.pg.FanOutPendingEvents(context.Background(), 500); err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +439,7 @@ func TestNotifyDisabledChannelDoesNotSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("停用渠道不该产生投递,得到 %d 条", n)
+		t.Fatalf("\u505C\u7528\u6E20\u9053\u4E0D\u8BE5\u4EA7\u751F\u6295\u9012,\u5F97\u5230 %d \u6761", n)
 	}
 }
 
@@ -482,15 +482,15 @@ func TestNotifyStatusChangeDelivery(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "状态变更订阅",
+		"name":   "\u72B6\u6001\u53D8\u66F4\u8BA2\u9605",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 		"filter": map[string]any{"on_status_change": true},
 	})
-	finding := f.record(t, "状态变更用例", "high")
+	finding := f.record(t, "\u72B6\u6001\u53D8\u66F4\u7528\u4F8B", "high")
 	r := f.request("PATCH", fmt.Sprintf("/api/exploration/findings/%d", finding), `{"status":"fixed"}`)
 	if r.Code != 200 {
-		t.Fatalf("改状态失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u6539\u72B6\u6001\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	f.deliver(t, chID, "")
 
@@ -503,7 +503,7 @@ func TestNotifyStatusChangeDelivery(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("没有收到含「状态变更 -> 已修复」的消息(共 %d 条)", hook.count())
+		t.Fatalf("\u6CA1\u6709\u6536\u5230\u542B\u300C\u72B6\u6001\u53D8\u66F4 -> \u5DF2\u4FEE\u590D\u300D\u7684\u6D88\u606F(\u5171 %d \u6761)", hook.count())
 	}
 }
 
@@ -511,13 +511,13 @@ func TestNotifyStatusChangeSuppressedByDefault(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "不订阅状态变更",
+		"name":   "\u4E0D\u8BA2\u9605\u72B6\u6001\u53D8\u66F4",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 	})
-	finding := f.record(t, "不订阅变更", "high")
+	finding := f.record(t, "\u4E0D\u8BA2\u9605\u53D8\u66F4", "high")
 	if r := f.request("PATCH", fmt.Sprintf("/api/exploration/findings/%d", finding), `{"status":"false_positive"}`); r.Code != 200 {
-		t.Fatalf("改状态失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u6539\u72B6\u6001\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	if _, _, err := f.pg.FanOutPendingEvents(context.Background(), 500); err != nil {
 		t.Fatal(err)
@@ -529,7 +529,7 @@ WHERE d.channel_id=$1 AND e.kind=$2`, chID, notify.EventFindingStatusChanged).Sc
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("未订阅状态变更的渠道不该收到状态变更投递,得到 %d 条", n)
+		t.Fatalf("\u672A\u8BA2\u9605\u72B6\u6001\u53D8\u66F4\u7684\u6E20\u9053\u4E0D\u8BE5\u6536\u5230\u72B6\u6001\u53D8\u66F4\u6295\u9012,\u5F97\u5230 %d \u6761", n)
 	}
 }
 
@@ -537,28 +537,28 @@ func TestNotifyTestMessageEndpoint(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "测试发送",
+		"name":   "\u6D4B\u8BD5\u53D1\u9001",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 	})
 	if r := f.request("POST", fmt.Sprintf("/api/notify/channels/%d/test", chID), ""); r.Code != 200 {
-		t.Fatalf("测试发送失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u6D4B\u8BD5\u53D1\u9001\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	if hook.count() != 1 {
-		t.Fatalf("假接收端应收到 1 条测试消息,得到 %d", hook.count())
+		t.Fatalf("\u5047\u63A5\u6536\u7AEF\u5E94\u6536\u5230 1 \u6761\u6D4B\u8BD5\u6D88\u606F,\u5F97\u5230 %d", hook.count())
 	}
 
 	if text := markdownText(t, hook.last(t)); !strings.Contains(text, "Test message") {
-		t.Fatalf("测试消息应标明是测试: %s", text)
+		t.Fatalf("\u6D4B\u8BD5\u6D88\u606F\u5E94\u6807\u660E\u662F\u6D4B\u8BD5: %s", text)
 	}
 
 	badID := f.createChannel(t, map[string]any{
-		"name":   "坏地址",
+		"name":   "\u574F\u5730\u5740",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": "http://127.0.0.1:1/hook"},
 	})
 	if r := f.request("POST", fmt.Sprintf("/api/notify/channels/%d/test", badID), ""); r.Code != 502 {
-		t.Fatalf("投递失败应回 502,得到 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u6295\u9012\u5931\u8D25\u5E94\u56DE 502,\u5F97\u5230 %d: %s", r.Code, r.Body)
 	}
 }
 
@@ -566,11 +566,11 @@ func TestNotifyDeliveriesHistoryAndRetry(t *testing.T) {
 	f := newNotifyFixture(t)
 
 	chID := f.createChannel(t, map[string]any{
-		"name":   "失败重试",
+		"name":   "\u5931\u8D25\u91CD\u8BD5",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": "http://127.0.0.1:1/hook"},
 	})
-	f.record(t, "会失败的推送", "high")
+	f.record(t, "\u4F1A\u5931\u8D25\u7684\u63A8\u9001", "high")
 	ctx := context.Background()
 	if _, _, err := f.pg.FanOutPendingEvents(ctx, 500); err != nil {
 		t.Fatal(err)
@@ -588,12 +588,12 @@ func TestNotifyDeliveriesHistoryAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if state != db.NotifyStateFailed {
-		t.Fatalf("重试耗尽后应为 failed,得到 %s", state)
+		t.Fatalf("\u91CD\u8BD5\u8017\u5C3D\u540E\u5E94\u4E3A failed,\u5F97\u5230 %s", state)
 	}
 
 	r := f.request("GET", fmt.Sprintf("/api/notify/deliveries?channel_id=%d&state=failed", chID), "")
 	if r.Code != 200 {
-		t.Fatalf("查历史失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u67E5\u5386\u53F2\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	var hist struct {
 		Deliveries []struct {
@@ -609,27 +609,27 @@ func TestNotifyDeliveriesHistoryAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if hist.Total != 1 || len(hist.Deliveries) != 1 {
-		t.Fatalf("应查到 1 条失败投递,得到 total=%d len=%d", hist.Total, len(hist.Deliveries))
+		t.Fatalf("\u5E94\u67E5\u5230 1 \u6761\u5931\u8D25\u6295\u9012,\u5F97\u5230 total=%d len=%d", hist.Total, len(hist.Deliveries))
 	}
 	if hist.Deliveries[0].LastError == "" {
-		t.Fatal("历史里应带上失败原因,否则用户无法排查")
+		t.Fatal("\u5386\u53F2\u91CC\u5E94\u5E26\u4E0A\u5931\u8D25\u539F\u56E0,\u5426\u5219\u7528\u6237\u65E0\u6CD5\u6392\u67E5")
 	}
 	if hist.Deliveries[0].Attempts < db.MaxNotifyAttempts {
-		t.Fatalf("尝试次数应被记录,得到 %d", hist.Deliveries[0].Attempts)
+		t.Fatalf("\u5C1D\u8BD5\u6B21\u6570\u5E94\u88AB\u8BB0\u5F55,\u5F97\u5230 %d", hist.Deliveries[0].Attempts)
 	}
-	if hist.Deliveries[0].Title != "会失败的推送" {
-		t.Fatalf("历史应带出漏洞标题,得到 %q", hist.Deliveries[0].Title)
+	if hist.Deliveries[0].Title != "\u4F1A\u5931\u8D25\u7684\u63A8\u9001" {
+		t.Fatalf("\u5386\u53F2\u5E94\u5E26\u51FA\u6F0F\u6D1E\u6807\u9898,\u5F97\u5230 %q", hist.Deliveries[0].Title)
 	}
 
 	if r := f.request("POST", fmt.Sprintf("/api/notify/deliveries/%d/retry", hist.Deliveries[0].ID), ""); r.Code != 200 {
-		t.Fatalf("重发失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u91CD\u53D1\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	var attempts int
 	if err := f.pg.QueryRow(`SELECT state, attempts FROM notification_deliveries WHERE id=$1`, hist.Deliveries[0].ID).Scan(&state, &attempts); err != nil {
 		t.Fatal(err)
 	}
 	if state != db.NotifyStatePending || attempts != 0 {
-		t.Fatalf("重发后应为 pending 且 attempts=0,得到 %s/%d", state, attempts)
+		t.Fatalf("\u91CD\u53D1\u540E\u5E94\u4E3A pending \u4E14 attempts=0,\u5F97\u5230 %s/%d", state, attempts)
 	}
 }
 
@@ -637,7 +637,7 @@ func TestNotifyMetaAndSettingsRoundTrip(t *testing.T) {
 	f := newNotifyFixture(t)
 	r := f.request("GET", "/api/notify/meta", "")
 	if r.Code != 200 {
-		t.Fatalf("meta 失败: %s", r.Body)
+		t.Fatalf("meta \u5931\u8D25: %s", r.Body)
 	}
 	var meta struct {
 		Kinds []struct {
@@ -649,26 +649,26 @@ func TestNotifyMetaAndSettingsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(meta.Kinds) != len(notify.Kinds()) {
-		t.Fatalf("meta 应列出全部 %d 个渠道,得到 %d", len(notify.Kinds()), len(meta.Kinds))
+		t.Fatalf("meta \u5E94\u5217\u51FA\u5168\u90E8 %d \u4E2A\u6E20\u9053,\u5F97\u5230 %d", len(notify.Kinds()), len(meta.Kinds))
 	}
 	for _, k := range meta.Kinds {
 		if len(k.SecretKeys) == 0 {
-			t.Errorf("渠道 %s 未上报凭据字段", k.Kind)
+			t.Errorf("\u6E20\u9053 %s \u672A\u4E0A\u62A5\u51ED\u636E\u5B57\u6BB5", k.Kind)
 		}
 	}
 
 	if r := f.request("PUT", "/api/settings", `{"notify_public_base_url":"https://forge.example.com/","notify_digest_interval_min":15,"notify_enabled":true}`); r.Code != 200 {
-		t.Fatalf("写设置失败 %d: %s", r.Code, r.Body)
+		t.Fatalf("\u5199\u8BBE\u7F6E\u5931\u8D25 %d: %s", r.Code, r.Body)
 	}
 	t.Cleanup(func() {
 		f.pg.Exec(`DELETE FROM settings WHERE key IN ($1,$2)`, settingNotifyPublicBaseURL, settingNotifyDigestMinutes)
 	})
 	payload := f.s.settingsPayload()
 	if payload["notify_public_base_url"] != "https://forge.example.com" {
-		t.Fatalf("回链地址未规范化: %v", payload["notify_public_base_url"])
+		t.Fatalf("\u56DE\u94FE\u5730\u5740\u672A\u89C4\u8303\u5316: %v", payload["notify_public_base_url"])
 	}
 	if payload["notify_digest_interval_min"] != 15 {
-		t.Fatalf("汇总周期未生效: %v", payload["notify_digest_interval_min"])
+		t.Fatalf("\u6C47\u603B\u5468\u671F\u672A\u751F\u6548: %v", payload["notify_digest_interval_min"])
 	}
 
 	for _, body := range []string{
@@ -677,7 +677,7 @@ func TestNotifyMetaAndSettingsRoundTrip(t *testing.T) {
 		`{"notify_digest_interval_min":99999}`,
 	} {
 		if r := f.request("PUT", "/api/settings", body); r.Code != 400 {
-			t.Errorf("%s 应返回 400,得到 %d", body, r.Code)
+			t.Errorf("%s \u5E94\u8FD4\u56DE 400,\u5F97\u5230 %d", body, r.Code)
 		}
 	}
 }
@@ -686,21 +686,21 @@ func TestNotifyDeepLinkUsesPublicBaseURL(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "回链",
+		"name":   "\u56DE\u94FE",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 	})
-	finding := f.record(t, "带回链的漏洞", "high")
+	finding := f.record(t, "\u5E26\u56DE\u94FE\u7684\u6F0F\u6D1E", "high")
 	f.deliver(t, chID, "https://forge.example.com")
 
 	body := hook.last(t)
 	card, _ := body["actionCard"].(map[string]any)
 	if card == nil {
-		t.Fatalf("有回链时应用 ActionCard,得到 msgtype=%v", body["msgtype"])
+		t.Fatalf("\u6709\u56DE\u94FE\u65F6\u5E94\u7528 ActionCard,\u5F97\u5230 msgtype=%v", body["msgtype"])
 	}
 	want := fmt.Sprintf("https://forge.example.com/function/findings/detail?id=%d", finding)
 	if card["singleURL"] != want {
-		t.Fatalf("回链不对\n期望 %s\n得到 %v", want, card["singleURL"])
+		t.Fatalf("\u56DE\u94FE\u4E0D\u5BF9\n\u671F\u671B %s\n\u5F97\u5230 %v", want, card["singleURL"])
 	}
 }
 
@@ -708,20 +708,20 @@ func TestNotifyNoDeepLinkWithoutBaseURL(t *testing.T) {
 	f := newNotifyFixture(t)
 	hook := newFakeWebhook(t)
 	chID := f.createChannel(t, map[string]any{
-		"name":   "无回链",
+		"name":   "\u65E0\u56DE\u94FE",
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 	})
-	f.record(t, "无回链的漏洞", "high")
+	f.record(t, "\u65E0\u56DE\u94FE\u7684\u6F0F\u6D1E", "high")
 	f.deliver(t, chID, "")
 
 	body := hook.last(t)
 	if body["msgtype"] != "markdown" {
-		t.Fatalf("未配外部地址时应发 markdown,得到 %v", body["msgtype"])
+		t.Fatalf("\u672A\u914D\u5916\u90E8\u5730\u5740\u65F6\u5E94\u53D1 markdown,\u5F97\u5230 %v", body["msgtype"])
 	}
 
-	if text := markdownText(t, body); strings.Contains(text, "상세 보기") {
-		t.Fatalf("未配外部地址时不该出现详情链接:\n%s", text)
+	if text := markdownText(t, body); strings.Contains(text, "\uC0C1\uC138 \uBCF4\uAE30") {
+		t.Fatalf("\u672A\u914D\u5916\u90E8\u5730\u5740\u65F6\u4E0D\u8BE5\u51FA\u73B0\u8BE6\u60C5\u94FE\u63A5:\n%s", text)
 	}
 }
 
@@ -734,14 +734,14 @@ func TestNotifyDigestSegmentsAndDefersRemainder(t *testing.T) {
 	hook := newFakeWebhook(t)
 
 	chID := f.createChannel(t, map[string]any{
-		"name":   "分段汇总",
+		"name":   "\u5206\u6BB5\u6C47\u603B",
 		"kind":   notify.KindWeCom,
 		"mode":   db.NotifyModeDigest,
 		"config": map[string]any{"webhook": hook.URL},
 	})
 	const total = 60
 
-	longName := strings.Repeat("超长漏洞名称", 6)
+	longName := strings.Repeat("\u8D85\u957F\u6F0F\u6D1E\u540D\u79F0", 6)
 	for i := 0; i < total; i++ {
 		f.record(t, longName+strconv.Itoa(i+1), "high")
 	}
@@ -754,7 +754,7 @@ func TestNotifyDigestSegmentsAndDefersRemainder(t *testing.T) {
 
 	f.n.stepDigest(ctx, ch, 50, "")
 	if hook.count() != 1 {
-		t.Fatalf("应只发出一条消息,得到 %d", hook.count())
+		t.Fatalf("\u5E94\u53EA\u53D1\u51FA\u4E00\u6761\u6D88\u606F,\u5F97\u5230 %d", hook.count())
 	}
 
 	var sent, pending int
@@ -766,17 +766,17 @@ func TestNotifyDigestSegmentsAndDefersRemainder(t *testing.T) {
 		t.Fatal(err)
 	}
 	if sent == 0 {
-		t.Fatal("应有条目被标记为已送达")
+		t.Fatal("\u5E94\u6709\u6761\u76EE\u88AB\u6807\u8BB0\u4E3A\u5DF2\u9001\u8FBE")
 	}
 	if pending == 0 {
-		t.Fatalf("一批 %d 条不可能全装进 4096 字节,应有剩余待发;sent=%d", total, sent)
+		t.Fatalf("\u4E00\u6279 %d \u6761\u4E0D\u53EF\u80FD\u5168\u88C5\u8FDB 4096 \u5B57\u8282,\u5E94\u6709\u5269\u4F59\u5F85\u53D1;sent=%d", total, sent)
 	}
 	if sent+pending != total {
-		t.Fatalf("条目数对不上:sent=%d pending=%d total=%d(既没送达也没待发=丢失)", sent, pending, total)
+		t.Fatalf("\u6761\u76EE\u6570\u5BF9\u4E0D\u4E0A:sent=%d pending=%d total=%d(\u65E2\u6CA1\u9001\u8FBE\u4E5F\u6CA1\u5F85\u53D1=\u4E22\u5931)", sent, pending, total)
 	}
 
 	if text := markdownText(t, hook.last(t)); !strings.Contains(text, "continue in the next message") {
-		t.Fatalf("消息应说明还有条目未包含在本条:\n%.400s", text)
+		t.Fatalf("\u6D88\u606F\u5E94\u8BF4\u660E\u8FD8\u6709\u6761\u76EE\u672A\u5305\u542B\u5728\u672C\u6761:\n%.400s", text)
 	}
 
 	var maxAttempts int
@@ -785,7 +785,7 @@ WHERE channel_id=$1 AND state=$2`, chID, db.NotifyStatePending).Scan(&maxAttempt
 		t.Fatal(err)
 	}
 	if maxAttempts > 0 {
-		t.Fatalf("被推迟的条目不该消耗重试次数(否则几条之后就会被判失败),得到 attempts=%d", maxAttempts)
+		t.Fatalf("\u88AB\u63A8\u8FDF\u7684\u6761\u76EE\u4E0D\u8BE5\u6D88\u8017\u91CD\u8BD5\u6B21\u6570(\u5426\u5219\u51E0\u6761\u4E4B\u540E\u5C31\u4F1A\u88AB\u5224\u5931\u8D25),\u5F97\u5230 attempts=%d", maxAttempts)
 	}
 
 	rounds := 0
@@ -801,16 +801,16 @@ WHERE channel_id=$1 AND state <> $2 AND state <> $3`, chID, db.NotifyStateSent, 
 		}
 		rounds++
 		if rounds > total+5 {
-			t.Fatalf("分段投递不收敛:跑了 %d 轮仍有 %d 条悬而未决", rounds, undelivered)
+			t.Fatalf("\u5206\u6BB5\u6295\u9012\u4E0D\u6536\u655B:\u8DD1\u4E86 %d \u8F6E\u4ECD\u6709 %d \u6761\u60AC\u800C\u672A\u51B3", rounds, undelivered)
 		}
 		before := hook.count()
 		f.n.stepDigest(ctx, ch, 50, "")
 		if hook.count() == before {
-			t.Fatalf("第 %d 轮没有任何进展,剩余 %d 条会永久卡住", rounds, undelivered)
+			t.Fatalf("\u7B2C %d \u8F6E\u6CA1\u6709\u4EFB\u4F55\u8FDB\u5C55,\u5269\u4F59 %d \u6761\u4F1A\u6C38\u4E45\u5361\u4F4F", rounds, undelivered)
 		}
 	}
 	if rounds < 2 {
-		t.Fatalf("一条 4096 字节的消息装不下 %d 条长标题漏洞,应分多轮发出,实际只用了 %d 轮", total, rounds)
+		t.Fatalf("\u4E00\u6761 4096 \u5B57\u8282\u7684\u6D88\u606F\u88C5\u4E0D\u4E0B %d \u6761\u957F\u6807\u9898\u6F0F\u6D1E,\u5E94\u5206\u591A\u8F6E\u53D1\u51FA,\u5B9E\u9645\u53EA\u7528\u4E86 %d \u8F6E", total, rounds)
 	}
 
 	var failed int
@@ -819,7 +819,7 @@ WHERE channel_id=$1 AND state <> $2 AND state <> $3`, chID, db.NotifyStateSent, 
 		t.Fatal(err)
 	}
 	if failed != 0 {
-		t.Fatalf("假接收端始终返回成功,不该有失败条目,得到 %d", failed)
+		t.Fatalf("\u5047\u63A5\u6536\u7AEF\u59CB\u7EC8\u8FD4\u56DE\u6210\u529F,\u4E0D\u8BE5\u6709\u5931\u8D25\u6761\u76EE,\u5F97\u5230 %d", failed)
 	}
 }
 
@@ -827,13 +827,13 @@ WHERE channel_id=$1 AND state <> $2 AND state <> $3`, chID, db.NotifyStateSent, 
 
 func TestNotifyBackoffTableMatchesAttemptBudget(t *testing.T) {
 	if len(notifyBackoff) != db.MaxNotifyAttempts {
-		t.Fatalf("退避档位数(%d)与最大尝试次数(%d)不一致----改一个必须同时改另一个",
+		t.Fatalf("\u9000\u907F\u6863\u4F4D\u6570(%d)\u4E0E\u6700\u5927\u5C1D\u8BD5\u6B21\u6570(%d)\u4E0D\u4E00\u81F4----\u6539\u4E00\u4E2A\u5FC5\u987B\u540C\u65F6\u6539\u53E6\u4E00\u4E2A",
 			len(notifyBackoff), db.MaxNotifyAttempts)
 	}
 
 	for i := 1; i < len(notifyBackoff); i++ {
 		if notifyBackoff[i] < notifyBackoff[i-1] {
-			t.Fatalf("退避间隔必须单调不减:第 %d 档 %v < 第 %d 档 %v",
+			t.Fatalf("\u9000\u907F\u95F4\u9694\u5FC5\u987B\u5355\u8C03\u4E0D\u51CF:\u7B2C %d \u6863 %v < \u7B2C %d \u6863 %v",
 				i, notifyBackoff[i], i-1, notifyBackoff[i-1])
 		}
 	}
@@ -845,24 +845,24 @@ func TestNotifyRateLimitDoesNotConsumeRetryBudget(t *testing.T) {
 	now := time.Now()
 
 	if got := n.takeTokens(1, 1, notifyMaxSendsPerChannelPerTick, now); got != 1 {
-		t.Fatalf("满桶时每分钟 1 条应取 1 个令牌,得到 %d", got)
+		t.Fatalf("\u6EE1\u6876\u65F6\u6BCF\u5206\u949F 1 \u6761\u5E94\u53D6 1 \u4E2A\u4EE4\u724C,\u5F97\u5230 %d", got)
 	}
 	if got := n.takeTokens(1, 1, notifyMaxSendsPerChannelPerTick, now.Add(time.Millisecond)); got != 0 {
-		t.Fatalf("令牌耗尽后应立即返回 0,得到 %d", got)
+		t.Fatalf("\u4EE4\u724C\u8017\u5C3D\u540E\u5E94\u7ACB\u5373\u8FD4\u56DE 0,\u5F97\u5230 %d", got)
 	}
 	if got := n.takeTokens(1, 1, notifyMaxSendsPerChannelPerTick, now.Add(30*time.Second)); got != 0 {
-		t.Fatalf("半程不应补满一个令牌,得到 %d", got)
+		t.Fatalf("\u534A\u7A0B\u4E0D\u5E94\u8865\u6EE1\u4E00\u4E2A\u4EE4\u724C,\u5F97\u5230 %d", got)
 	}
 	if got := n.takeTokens(1, 1, notifyMaxSendsPerChannelPerTick, now.Add(time.Minute)); got != 1 {
-		t.Fatalf("满一个周期应补回 1 个令牌,得到 %d", got)
+		t.Fatalf("\u6EE1\u4E00\u4E2A\u5468\u671F\u5E94\u8865\u56DE 1 \u4E2A\u4EE4\u724C,\u5F97\u5230 %d", got)
 	}
 
 	if got := n.takeTokens(2, 0, notifyUnlimitedBurstPerTick+10, now); got != notifyUnlimitedBurstPerTick {
-		t.Fatalf("不限流应返回每轮上限 %d,得到 %d", notifyUnlimitedBurstPerTick, got)
+		t.Fatalf("\u4E0D\u9650\u6D41\u5E94\u8FD4\u56DE\u6BCF\u8F6E\u4E0A\u9650 %d,\u5F97\u5230 %d", notifyUnlimitedBurstPerTick, got)
 	}
 
 	if got := n.takeTokens(1, 1, notifyMaxSendsPerChannelPerTick, now.Add(time.Millisecond)); got != 0 {
-		t.Fatalf("渠道 1 的桶应仍然为空,得到 %d", got)
+		t.Fatalf("\u6E20\u9053 1 \u7684\u6876\u5E94\u4ECD\u7136\u4E3A\u7A7A,\u5F97\u5230 %d", got)
 	}
 }
 
@@ -873,22 +873,22 @@ func TestNotifyTakeTokensKeepsUnusedTokens(t *testing.T) {
 	now := time.Now()
 
 	if got := n.takeTokens(1, 100, 5, now); got != 5 {
-		t.Fatalf("want=5 时应恰好取 5 个令牌,得到 %d", got)
+		t.Fatalf("want=5 \u65F6\u5E94\u6070\u597D\u53D6 5 \u4E2A\u4EE4\u724C,\u5F97\u5230 %d", got)
 	}
 
 	if got := n.takeTokens(1, 100, 95, now); got != 95 {
-		t.Fatalf("剩余令牌应仍可取用(期望 95),得到 %d----桶被整轮抽空了", got)
+		t.Fatalf("\u5269\u4F59\u4EE4\u724C\u5E94\u4ECD\u53EF\u53D6\u7528(\u671F\u671B 95),\u5F97\u5230 %d----\u6876\u88AB\u6574\u8F6E\u62BD\u7A7A\u4E86", got)
 	}
 	if got := n.takeTokens(1, 100, 1, now); got != 0 {
-		t.Fatalf("桶已取尽,应返回 0,得到 %d", got)
+		t.Fatalf("\u6876\u5DF2\u53D6\u5C3D,\u5E94\u8FD4\u56DE 0,\u5F97\u5230 %d", got)
 	}
 
 	n2 := &Notifier{buckets: map[int64]*notifyBucket{}}
 	if got := n2.takeTokens(1, 20, 0, now); got != 0 {
-		t.Fatalf("want=0 应返回 0,得到 %d", got)
+		t.Fatalf("want=0 \u5E94\u8FD4\u56DE 0,\u5F97\u5230 %d", got)
 	}
 	if got := n2.takeTokens(1, 20, 20, now); got != 20 {
-		t.Fatalf("want=0 的那次不该消耗令牌,应仍可取满 20,得到 %d", got)
+		t.Fatalf("want=0 \u7684\u90A3\u6B21\u4E0D\u8BE5\u6D88\u8017\u4EE4\u724C,\u5E94\u4ECD\u53EF\u53D6\u6EE1 20,\u5F97\u5230 %d", got)
 	}
 }
 
@@ -898,16 +898,16 @@ func TestDigestTickPlanDecouplesBatchSizeFromSendBudget(t *testing.T) {
 	tokens, claimLimit := digestTickPlan()
 
 	if tokens != 1 {
-		t.Fatalf("汇总一批只发一条消息,应恰好消耗 1 个令牌,得到 %d", tokens)
+		t.Fatalf("\u6C47\u603B\u4E00\u6279\u53EA\u53D1\u4E00\u6761\u6D88\u606F,\u5E94\u6070\u597D\u6D88\u8017 1 \u4E2A\u4EE4\u724C,\u5F97\u5230 %d", tokens)
 	}
 	if claimLimit != db.MaxDigestBatchSize {
-		t.Fatalf("汇总批次大小应为内存上界 db.MaxDigestBatchSize=%d,得到 %d",
+		t.Fatalf("\u6C47\u603B\u6279\u6B21\u5927\u5C0F\u5E94\u4E3A\u5185\u5B58\u4E0A\u754C db.MaxDigestBatchSize=%d,\u5F97\u5230 %d",
 			db.MaxDigestBatchSize, claimLimit)
 	}
 
 	if claimLimit <= notifyMaxSendsPerChannelPerTick {
-		t.Fatalf("汇总批次大小 %d 不应受每轮请求预算 %d 约束----"+
-			"请求预算是由租约倒推的「发几次请求」,与「一批装几条漏洞」是两个量纲",
+		t.Fatalf("\u6C47\u603B\u6279\u6B21\u5927\u5C0F %d \u4E0D\u5E94\u53D7\u6BCF\u8F6E\u8BF7\u6C42\u9884\u7B97 %d \u7EA6\u675F----"+
+			"\u8BF7\u6C42\u9884\u7B97\u662F\u7531\u79DF\u7EA6\u5012\u63A8\u7684\u300C\u53D1\u51E0\u6B21\u8BF7\u6C42\u300D,\u4E0E\u300C\u4E00\u6279\u88C5\u51E0\u6761\u6F0F\u6D1E\u300D\u662F\u4E24\u4E2A\u91CF\u7EB2",
 			claimLimit, notifyMaxSendsPerChannelPerTick)
 	}
 }
@@ -917,9 +917,9 @@ func TestDigestTickPlanDecouplesBatchSizeFromSendBudget(t *testing.T) {
 func TestNotifyTickBudgetFitsWithinLease(t *testing.T) {
 	worst := time.Duration(notifyMaxSendsPerChannelPerTick) * notifySendTimeout
 	if worst >= notifyLease {
-		t.Fatalf("单渠道一轮的最坏耗时 %v 不应达到或超过租约 %v"+
+		t.Fatalf("\u5355\u6E20\u9053\u4E00\u8F6E\u7684\u6700\u574F\u8017\u65F6 %v \u4E0D\u5E94\u8FBE\u5230\u6216\u8D85\u8FC7\u79DF\u7EA6 %v"+
 			"(notifyMaxSendsPerChannelPerTick=%d x notifySendTimeout=%v)----"+
-			"改这三个常量中的任意一个都要同步检查另外两个",
+			"\u6539\u8FD9\u4E09\u4E2A\u5E38\u91CF\u4E2D\u7684\u4EFB\u610F\u4E00\u4E2A\u90FD\u8981\u540C\u6B65\u68C0\u67E5\u53E6\u5916\u4E24\u4E2A",
 			worst, notifyLease, notifyMaxSendsPerChannelPerTick, notifySendTimeout)
 	}
 }

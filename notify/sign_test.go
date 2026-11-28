@@ -24,29 +24,29 @@ const (
 func TestDingTalkSignMatchesReference(t *testing.T) {
 	got, err := dingTalkSignedURL("https://oapi.dingtalk.com/robot/send?access_token=tok", signTestSecret, time.UnixMilli(signTestTSMillis))
 	if err != nil {
-		t.Fatalf("签名失败: %v", err)
+		t.Fatalf("\u7B7E\u540D\u5931\u8D25: %v", err)
 	}
 	u, err := url.Parse(got)
 	if err != nil {
-		t.Fatalf("产出地址不可解析: %v", err)
+		t.Fatalf("\u4EA7\u51FA\u5730\u5740\u4E0D\u53EF\u89E3\u6790: %v", err)
 	}
 	q := u.Query()
 	if q.Get("sign") != dingTalkExpected {
-		t.Errorf("签名不符\n期望 %s\n得到 %s", dingTalkExpected, q.Get("sign"))
+		t.Errorf("\u7B7E\u540D\u4E0D\u7B26\n\u671F\u671B %s\n\u5F97\u5230 %s", dingTalkExpected, q.Get("sign"))
 	}
 	if q.Get("timestamp") != "1700000000000" {
-		t.Errorf("时间戳应为毫秒且原样带上,得到 %q", q.Get("timestamp"))
+		t.Errorf("\u65F6\u95F4\u6233\u5E94\u4E3A\u6BEB\u79D2\u4E14\u539F\u6837\u5E26\u4E0A,\u5F97\u5230 %q", q.Get("timestamp"))
 	}
 
 	if q.Get("access_token") != "tok" {
-		t.Errorf("原有 query 参数丢失,得到 %q", q.Get("access_token"))
+		t.Errorf("\u539F\u6709 query \u53C2\u6570\u4E22\u5931,\u5F97\u5230 %q", q.Get("access_token"))
 	}
 }
 
 func TestFeishuSignMatchesReference(t *testing.T) {
 	got := feishuSign("1700000000000", signTestSecret)
 	if got != feishuExpected {
-		t.Errorf("签名不符\n期望 %s\n得到 %s", feishuExpected, got)
+		t.Errorf("\u7B7E\u540D\u4E0D\u7B26\n\u671F\u671B %s\n\u5F97\u5230 %s", feishuExpected, got)
 	}
 }
 
@@ -58,7 +58,7 @@ func TestSignAlgorithmsDiffer(t *testing.T) {
 	}
 	dq, _ := url.Parse(dingURL)
 	if dq.Query().Get("sign") == feishuSign(ts, signTestSecret) {
-		t.Fatal("钉钉与飞书签名相同,说明其中一家的算法实现错了")
+		t.Fatal("\u9489\u9489\u4E0E\u98DE\u4E66\u7B7E\u540D\u76F8\u540C,\u8BF4\u660E\u5176\u4E2D\u4E00\u5BB6\u7684\u7B97\u6CD5\u5B9E\u73B0\u9519\u4E86")
 	}
 }
 
@@ -70,7 +70,7 @@ func TestDingTalkNoSecretLeavesURLUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got != hook {
-		t.Fatalf("未配置 secret 时地址不应改动,得到 %q", got)
+		t.Fatalf("\u672A\u914D\u7F6E secret \u65F6\u5730\u5740\u4E0D\u5E94\u6539\u52A8,\u5F97\u5230 %q", got)
 	}
 }
 
@@ -78,14 +78,14 @@ func TestValidateHTTPURL(t *testing.T) {
 	ok := []string{"https://example.com/hook", "http://10.0.0.1:8080/x?y=1"}
 	for _, s := range ok {
 		if err := validateHTTPURL(s); err != nil {
-			t.Errorf("%q 应被接受: %v", s, err)
+			t.Errorf("%q \u5E94\u88AB\u63A5\u53D7: %v", s, err)
 		}
 	}
 
 	bad := []string{"", "file:///etc/passwd", "ftp://example.com", "https://", "gopher://x"}
 	for _, s := range bad {
 		if err := validateHTTPURL(s); err == nil {
-			t.Errorf("%q 应被拒绝", s)
+			t.Errorf("%q \u5E94\u88AB\u62D2\u7EDD", s)
 		}
 	}
 }

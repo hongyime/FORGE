@@ -25,31 +25,31 @@ var credentialCases = []struct {
 	secret string
 }{
 	{
-		name:   "钉钉 access_token 在 query",
+		name:   "\u9489\u9489 access_token \u5728 query",
 		ch:     dingTalkChannel{},
 		cfg:    map[string]any{"webhook": "http://127.0.0.1:1/robot/send?access_token=" + leakProbeToken},
 		secret: leakProbeToken,
 	},
 	{
-		name:   "企业微信 key 在 query",
+		name:   "\u4F01\u4E1A\u5FAE\u4FE1 key \u5728 query",
 		ch:     weComChannel{},
 		cfg:    map[string]any{"webhook": "http://127.0.0.1:1/cgi-bin/webhook/send?key=" + leakProbeToken},
 		secret: leakProbeToken,
 	},
 	{
-		name:   "飞书 hook id 在路径末段",
+		name:   "\u98DE\u4E66 hook id \u5728\u8DEF\u5F84\u672B\u6BB5",
 		ch:     feishuChannel{},
 		cfg:    map[string]any{"webhook": "http://127.0.0.1:1/open-apis/bot/v2/hook/" + leakProbeToken},
 		secret: leakProbeToken,
 	},
 	{
-		name:   "Telegram bot token 在路径中段",
+		name:   "Telegram bot token \u5728\u8DEF\u5F84\u4E2D\u6BB5",
 		ch:     telegramChannel{},
 		cfg:    map[string]any{"bot_token": leakProbeToken, "chat_id": "1", "base_url": "http://127.0.0.1:1"},
 		secret: leakProbeToken,
 	},
 	{
-		name:   "钉钉加签密钥",
+		name:   "\u9489\u9489\u52A0\u7B7E\u5BC6\u94A5",
 		ch:     dingTalkChannel{},
 		cfg:    map[string]any{"webhook": "http://127.0.0.1:1/robot/send", "secret": leakProbeToken},
 		secret: leakProbeToken,
@@ -63,10 +63,10 @@ func TestChannelErrorsNeverLeakCredentials(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 
 			_, err := tc.ch.Send(context.Background(), tc.cfg, Message{
-				Items: []Item{{FindingID: 1, Severity: "high", Name: "泄露探针"}},
+				Items: []Item{{FindingID: 1, Severity: "high", Name: "\u6CC4\u9732\u63A2\u9488"}},
 			})
 			if err == nil {
-				t.Fatal("对不可达地址应报错")
+				t.Fatal("\u5BF9\u4E0D\u53EF\u8FBE\u5730\u5740\u5E94\u62A5\u9519")
 			}
 			assertNoSecret(t, err.Error(), tc.secret)
 		})
@@ -80,17 +80,17 @@ func TestChannelErrorsNeverLeakCredentialsInPermanentPath(t *testing.T) {
 		cfg  map[string]any
 	}{
 
-		{"钉钉地址非法", dingTalkChannel{}, map[string]any{"webhook": "file:///" + leakProbeToken}},
-		{"企微地址非法", weComChannel{}, map[string]any{"webhook": "gopher://" + leakProbeToken}},
-		{"飞书地址非法", feishuChannel{}, map[string]any{"webhook": "ftp://" + leakProbeToken + "/hook"}},
-		{"Telegram API 地址非法", telegramChannel{}, map[string]any{"bot_token": "tok", "chat_id": "1", "base_url": "file://" + leakProbeToken}},
-		{"通用 Webhook 地址非法", webhookChannel{}, map[string]any{"url": "javascript:" + leakProbeToken}},
+		{"\u9489\u9489\u5730\u5740\u975E\u6CD5", dingTalkChannel{}, map[string]any{"webhook": "file:///" + leakProbeToken}},
+		{"\u4F01\u5FAE\u5730\u5740\u975E\u6CD5", weComChannel{}, map[string]any{"webhook": "gopher://" + leakProbeToken}},
+		{"\u98DE\u4E66\u5730\u5740\u975E\u6CD5", feishuChannel{}, map[string]any{"webhook": "ftp://" + leakProbeToken + "/hook"}},
+		{"Telegram API \u5730\u5740\u975E\u6CD5", telegramChannel{}, map[string]any{"bot_token": "tok", "chat_id": "1", "base_url": "file://" + leakProbeToken}},
+		{"\u901A\u7528 Webhook \u5730\u5740\u975E\u6CD5", webhookChannel{}, map[string]any{"url": "javascript:" + leakProbeToken}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := tc.ch.Send(context.Background(), tc.cfg, Message{Items: []Item{{Severity: "high"}}})
 			if err == nil {
-				t.Fatal("非法配置应报错")
+				t.Fatal("\u975E\u6CD5\u914D\u7F6E\u5E94\u62A5\u9519")
 			}
 			assertNoSecret(t, err.Error(), leakProbeToken)
 		})
@@ -100,7 +100,7 @@ func TestChannelErrorsNeverLeakCredentialsInPermanentPath(t *testing.T) {
 func assertNoSecret(t *testing.T, text, secret string) {
 	t.Helper()
 	if strings.Contains(text, secret) {
-		t.Fatalf("错误文本泄露了凭据 %q:\n    %s", secret, text)
+		t.Fatalf("\u9519\u8BEF\u6587\u672C\u6CC4\u9732\u4E86\u51ED\u636E %q:\n    %s", secret, text)
 	}
 }
 
@@ -115,13 +115,13 @@ func TestRedactRequestTargetKeepsOnlySchemeAndHost(t *testing.T) {
 	for in, want := range cases {
 		got := redactRequestTarget(in)
 		if got != want {
-			t.Errorf("redactRequestTarget(%q) = %q,期望 %q", in, got, want)
+			t.Errorf("redactRequestTarget(%q) = %q,\u671F\u671B %q", in, got, want)
 		}
 
 		if parts := strings.SplitN(in, "://", 2); len(parts) == 2 {
 			if hostAndRest := strings.SplitN(parts[1], "/", 2); len(hostAndRest) == 2 && hostAndRest[1] != "" {
 				if strings.Contains(got, hostAndRest[1]) {
-					t.Errorf("脱敏后仍含路径/查询片段 %q: %q", hostAndRest[1], got)
+					t.Errorf("\u8131\u654F\u540E\u4ECD\u542B\u8DEF\u5F84/\u67E5\u8BE2\u7247\u6BB5 %q: %q", hostAndRest[1], got)
 				}
 			}
 		}
@@ -129,7 +129,7 @@ func TestRedactRequestTargetKeepsOnlySchemeAndHost(t *testing.T) {
 
 	for _, bad := range []string{"", "://", "not a url", "http://"} {
 		if got := redactRequestTarget(bad); strings.Contains(got, bad) && bad != "" {
-			t.Errorf("不可解析输入 %q 被回显为 %q", bad, got)
+			t.Errorf("\u4E0D\u53EF\u89E3\u6790\u8F93\u5165 %q \u88AB\u56DE\u663E\u4E3A %q", bad, got)
 		}
 	}
 }
@@ -144,27 +144,27 @@ func TestRedactTransportErrorStripsURL(t *testing.T) {
 	got := redactTransportError(uerr)
 	assertNoSecret(t, got, leakProbeToken)
 	if !strings.Contains(got, "api.telegram.org") {
-		t.Errorf("应保留 host 以便排查,得到 %q", got)
+		t.Errorf("\u5E94\u4FDD\u7559 host \u4EE5\u4FBF\u6392\u67E5,\u5F97\u5230 %q", got)
 	}
 	if !strings.Contains(got, "connection refused") {
-		t.Errorf("应保留底层原因以便排查,得到 %q", got)
+		t.Errorf("\u5E94\u4FDD\u7559\u5E95\u5C42\u539F\u56E0\u4EE5\u4FBF\u6392\u67E5,\u5F97\u5230 %q", got)
 	}
 
 	if !strings.Contains(got, "Post") {
-		t.Errorf("应保留操作名,得到 %q", got)
+		t.Errorf("\u5E94\u4FDD\u7559\u64CD\u4F5C\u540D,\u5F97\u5230 %q", got)
 	}
 }
 
 func TestRedactURLsInTextHandlesFallback(t *testing.T) {
-	in := fmt.Sprintf("拒绝跨主机重定向(a.example -> http://b.example/bot%s/send)", leakProbeToken)
+	in := fmt.Sprintf("\u62D2\u7EDD\u8DE8\u4E3B\u673A\u91CD\u5B9A\u5411(a.example -> http://b.example/bot%s/send)", leakProbeToken)
 	got := redactURLsInText(in)
 	assertNoSecret(t, got, leakProbeToken)
 	if !strings.Contains(got, "http://b.example/...") {
-		t.Errorf("应把地址替换为脱敏形态,得到 %q", got)
+		t.Errorf("\u5E94\u628A\u5730\u5740\u66FF\u6362\u4E3A\u8131\u654F\u5F62\u6001,\u5F97\u5230 %q", got)
 	}
 
 	if plain := "dial tcp: connection refused"; redactURLsInText(plain) != plain {
-		t.Error("不含地址的文本不应被改动")
+		t.Error("\u4E0D\u542B\u5730\u5740\u7684\u6587\u672C\u4E0D\u5E94\u88AB\u6539\u52A8")
 	}
 }
 
@@ -185,10 +185,10 @@ func TestCrossHostRedirectRefused(t *testing.T) {
 		map[string]any{"webhook": redirector.URL + "/robot/send?access_token=" + leakProbeToken},
 		Message{Items: []Item{{Severity: "high"}}})
 	if err == nil {
-		t.Fatal("跨主机重定向应被拒绝")
+		t.Fatal("\u8DE8\u4E3B\u673A\u91CD\u5B9A\u5411\u5E94\u88AB\u62D2\u7EDD")
 	}
 	if hit {
-		t.Fatal("跳转目标被访问了----凭据已随重定向外泄")
+		t.Fatal("\u8DF3\u8F6C\u76EE\u6807\u88AB\u8BBF\u95EE\u4E86----\u51ED\u636E\u5DF2\u968F\u91CD\u5B9A\u5411\u5916\u6CC4")
 	}
 	assertNoSecret(t, err.Error(), leakProbeToken)
 }
@@ -207,6 +207,6 @@ func TestSameHostRedirectAllowed(t *testing.T) {
 	if _, err := (dingTalkChannel{}).Send(context.Background(),
 		map[string]any{"webhook": srv.URL + "/robot/send"},
 		Message{Items: []Item{{Severity: "high"}}}); err != nil {
-		t.Fatalf("同主机重定向不应被拒绝: %v", err)
+		t.Fatalf("\u540C\u4E3B\u673A\u91CD\u5B9A\u5411\u4E0D\u5E94\u88AB\u62D2\u7EDD: %v", err)
 	}
 }

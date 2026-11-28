@@ -122,10 +122,10 @@ func TestCorpusSearchTokenizesLikeIndex(t *testing.T) {
 		in   string
 		want []string
 	}{
-		{"sql注入", []string{"sql", "注入"}},
+		{"sql\u6CE8\u5165", []string{"sql", "\u6CE8\u5165"}},
 		{"waf bypass", []string{"waf", "bypass"}},
-		{"免杀技术", []string{"免杀", "杀技", "技术"}},
-		{"免", []string{"免"}},
+		{"\u514D\u6740\u6280\u672F", []string{"\u514D\u6740", "\u6740\u6280", "\u6280\u672F"}},
+		{"\u514D", []string{"\u514D"}},
 		{"SQL WAF nMap", []string{"sql", "waf", "nmap"}},
 		{"a b nmap", []string{"nmap"}},
 	}
@@ -139,12 +139,12 @@ func TestCorpusSearchTokenizesLikeIndex(t *testing.T) {
 
 func TestCorpusSearchReturnsRankedSnippets(t *testing.T) {
 	useCorpusFixture(t, []corpusFixtureDoc{
-		{file: "02/sql.md", text: "## SQL 注入\n这里讲 sql注入 的检测与利用,waf bypass 也是相关话题.\n更多内容."},
-		{file: "03/evasion.md", text: "## 免杀\n免杀技术概览与加载器设计."},
-		{file: "04/recon.md", text: "# 侦察\nnmap 扫描与端口发现."},
+		{file: "02/sql.md", text: "## SQL \u6CE8\u5165\n\u8FD9\u91CC\u8BB2 sql\u6CE8\u5165 \u7684\u68C0\u6D4B\u4E0E\u5229\u7528,waf bypass \u4E5F\u662F\u76F8\u5173\u8BDD\u9898.\n\u66F4\u591A\u5185\u5BB9."},
+		{file: "03/evasion.md", text: "## \u514D\u6740\n\u514D\u6740\u6280\u672F\u6982\u89C8\u4E0E\u52A0\u8F7D\u5668\u8BBE\u8BA1."},
+		{file: "04/recon.md", text: "# \u4FA6\u5BDF\nnmap \u626B\u63CF\u4E0E\u7AEF\u53E3\u53D1\u73B0."},
 	})
 
-	resp, err := corpusSearch("sql注入", 3)
+	resp, err := corpusSearch("sql\u6CE8\u5165", 3)
 	if err != nil {
 		t.Fatalf("corpusSearch: %v", err)
 	}
@@ -158,8 +158,8 @@ func TestCorpusSearchReturnsRankedSnippets(t *testing.T) {
 	if !strings.HasPrefix(top.Source, "references/") {
 		t.Errorf("source lacks references/ prefix: %q", top.Source)
 	}
-	if top.Section != "SQL 注入" {
-		t.Errorf("section = %q, want %q", top.Section, "SQL 注入")
+	if top.Section != "SQL \u6CE8\u5165" {
+		t.Errorf("section = %q, want %q", top.Section, "SQL \u6CE8\u5165")
 	}
 	if !strings.Contains(strings.ToLower(top.Snippet), "sql") {
 		t.Errorf("snippet does not contain a query term: %q", top.Snippet)
@@ -177,7 +177,7 @@ func TestCorpusSearchReturnsRankedSnippets(t *testing.T) {
 
 func TestCorpusSearchSectionFallsBackToDocument(t *testing.T) {
 	useCorpusFixture(t, []corpusFixtureDoc{
-		{file: "05/plain.md", text: "前言段落提到 nmap 用法.\n## 后置标题\n正文."},
+		{file: "05/plain.md", text: "\u524D\u8A00\u6BB5\u843D\u63D0\u5230 nmap \u7528\u6CD5.\n## \u540E\u7F6E\u6807\u9898\n\u6B63\u6587."},
 	})
 	resp, err := corpusSearch("nmap", 1)
 	if err != nil {
@@ -196,7 +196,7 @@ func TestCorpusSearchClampsK(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		docs = append(docs, corpusFixtureDoc{
 			file: "02/shared" + string(rune('a'+i)) + ".md",
-			text: "## 共享\ncommon token 用于排序的公共词.",
+			text: "## \u5171\u4EAB\ncommon token \u7528\u4E8E\u6392\u5E8F\u7684\u516C\u5171\u8BCD.",
 		})
 	}
 	useCorpusFixture(t, docs)
@@ -235,7 +235,7 @@ func TestCorpusSearchClampsK(t *testing.T) {
 }
 
 func TestCorpusSearchRejectsEmptyQuery(t *testing.T) {
-	useCorpusFixture(t, []corpusFixtureDoc{{file: "02/x.md", text: "## X\nhello world 内容."}})
+	useCorpusFixture(t, []corpusFixtureDoc{{file: "02/x.md", text: "## X\nhello world \u5185\u5BB9."}})
 	for _, q := range []string{"", "   ", "\t\n "} {
 		_, err := corpusSearch(q, 5)
 		if !errors.Is(err, errCorpusQueryRequired) {
@@ -299,7 +299,7 @@ func TestCorpusSearchResponseStaysBounded(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		docs = append(docs, corpusFixtureDoc{
 			file: "02/long" + string(rune('a'+i%26)) + "-" + string(rune('0'+i%10)) + ".md",
-			text: "## 章节\n" + strings.Repeat("payload 载荷 alpha beta gamma delta epsilon ", 40),
+			text: "## \u7AE0\u8282\n" + strings.Repeat("payload \u8F7D\u8377 alpha beta gamma delta epsilon ", 40),
 		})
 	}
 	useCorpusFixture(t, docs)
@@ -328,7 +328,7 @@ func TestCorpusSearchResponseStaysBounded(t *testing.T) {
 
 func TestCorpusSearchEnvIndexDir(t *testing.T) {
 	indexDir, textRoot := writeCorpusFixture(t, []corpusFixtureDoc{
-		{file: "02/env.md", text: "## 环境\nnmap 与 masscan 的差异."},
+		{file: "02/env.md", text: "## \u73AF\u5883\nnmap \u4E0E masscan \u7684\u5DEE\u5F02."},
 	})
 	corpusIndexDirOverride = ""
 	corpusTextRootOverride = ""
@@ -347,8 +347,8 @@ func TestCorpusSearchEnvIndexDir(t *testing.T) {
 	if len(resp.Results) != 1 || resp.Results[0].Source != "references/02/env.md" {
 		t.Fatalf("env-resolved index returned %+v, want references/02/env.md", resp.Results)
 	}
-	if resp.Results[0].Section != "环境" {
-		t.Errorf("section = %q, want 环境 (text root %s)", resp.Results[0].Section, textRoot)
+	if resp.Results[0].Section != "\u73AF\u5883" {
+		t.Errorf("section = %q, want \u73AF\u5883 (text root %s)", resp.Results[0].Section, textRoot)
 	}
 }
 

@@ -12,7 +12,7 @@ func TestActivityPageSessions(t *testing.T) {
 	}
 	defer d.Close()
 
-	expID, err := d.CreateExploration("test", "分页历史")
+	expID, err := d.CreateExploration("test", "\u5206\u9875\u5386\u53F2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestListByKindPage(t *testing.T) {
 	}
 	defer d.Close()
 
-	expID, err := d.CreateExploration("test", "意图分页")
+	expID, err := d.CreateExploration("test", "\u610F\u56FE\u5206\u9875")
 	if err != nil {
 		t.Fatal(err)
 	}

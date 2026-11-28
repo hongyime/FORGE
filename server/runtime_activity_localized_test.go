@@ -25,12 +25,12 @@ func TestRuntimeActivitySummariesLocalized(t *testing.T) {
 	}
 	for label, f := range fmtCases {
 		if !strings.Contains(f, "%d") {
-			t.Fatalf("%s: 포맷 인자 %%d 가 사라졌습니다: %q", label, f)
+			t.Fatalf("%s: \uD3EC\uB9F7 \uC778\uC790 %%d \uAC00 \uC0AC\uB77C\uC84C\uC2B5\uB2C8\uB2E4: %q", label, f)
 		}
 		got := fmt.Sprintf(f, 7)
 		assertEnglishOutput(t, label, got)
 		if !strings.Contains(got, "7") {
-			t.Fatalf("%s: 포맷 인자가 결과에 반영되지 않았습니다: %q", label, got)
+			t.Fatalf("%s: \uD3EC\uB9F7 \uC778\uC790\uAC00 \uACB0\uACFC\uC5D0 \uBC18\uC601\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4: %q", label, got)
 		}
 	}
 }

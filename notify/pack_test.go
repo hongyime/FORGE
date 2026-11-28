@@ -14,37 +14,37 @@ func TestMarkdownBodyPacksWholeItemsWithinByteLimit(t *testing.T) {
 	body, kept := markdownBody(m, weComMarkdownLimit)
 
 	if len(body) > weComMarkdownLimit {
-		t.Fatalf("正文 %d 字节超上限 %d", len(body), weComMarkdownLimit)
+		t.Fatalf("\u6B63\u6587 %d \u5B57\u8282\u8D85\u4E0A\u9650 %d", len(body), weComMarkdownLimit)
 	}
 	if !utf8.ValidString(body) {
-		t.Fatal("正文不是合法 UTF-8")
+		t.Fatal("\u6B63\u6587\u4E0D\u662F\u5408\u6CD5 UTF-8")
 	}
 	if kept <= 0 || kept >= len(m.Items) {
-		t.Fatalf("应只装下一部分(0 < kept < %d),得到 %d", len(m.Items), kept)
+		t.Fatalf("\u5E94\u53EA\u88C5\u4E0B\u4E00\u90E8\u5206(0 < kept < %d),\u5F97\u5230 %d", len(m.Items), kept)
 	}
 
 	if !strings.Contains(body, "remaining") || !strings.Contains(body, "next message") {
-		t.Fatalf("头部应说明还有多少条未包含在本条里:\n%s", body[:minInt(400, len(body))])
+		t.Fatalf("\u5934\u90E8\u5E94\u8BF4\u660E\u8FD8\u6709\u591A\u5C11\u6761\u672A\u5305\u542B\u5728\u672C\u6761\u91CC:\n%s", body[:minInt(400, len(body))])
 	}
 
 	for i := 0; i < kept; i++ {
 		if !strings.Contains(body, "finding"+itoa(i+1)) {
-			t.Fatalf("第 %d 条应在本条消息里:\n%s", i+1, body)
+			t.Fatalf("\u7B2C %d \u6761\u5E94\u5728\u672C\u6761\u6D88\u606F\u91CC:\n%s", i+1, body)
 		}
 	}
 	if strings.Contains(body, "finding"+itoa(kept+1)) {
-		t.Fatalf("第 %d 条不该出现(它属于下一批)", kept+1)
+		t.Fatalf("\u7B2C %d \u6761\u4E0D\u8BE5\u51FA\u73B0(\u5B83\u5C5E\u4E8E\u4E0B\u4E00\u6279)", kept+1)
 	}
 }
 
 func TestMarkdownBodyKeepsEverythingWhenUnderLimit(t *testing.T) {
 	m := batchMsg(3)
-	body, kept := markdownBody(m, 0) // 0 = 不限制
+	body, kept := markdownBody(m, 0) // 0 = \u4E0D\u9650\u5236
 	if kept != len(m.Items) {
-		t.Fatalf("不限制长度时应全部保留,得到 kept=%d", kept)
+		t.Fatalf("\u4E0D\u9650\u5236\u957F\u5EA6\u65F6\u5E94\u5168\u90E8\u4FDD\u7559,\u5F97\u5230 kept=%d", kept)
 	}
 	if strings.Contains(body, "remaining") {
-		t.Fatalf("没有截断时不该出现截断提示:\n%s", body)
+		t.Fatalf("\u6CA1\u6709\u622A\u65AD\u65F6\u4E0D\u8BE5\u51FA\u73B0\u622A\u65AD\u63D0\u793A:\n%s", body)
 	}
 }
 
@@ -53,18 +53,18 @@ func TestMarkdownBodyAlwaysKeepsAtLeastOneItem(t *testing.T) {
 	m := batchMsg(5)
 	_, kept := markdownBody(m, 50)
 	if kept != 1 {
-		t.Fatalf("至少应保留 1 条,得到 %d", kept)
+		t.Fatalf("\u81F3\u5C11\u5E94\u4FDD\u7559 1 \u6761,\u5F97\u5230 %d", kept)
 	}
 }
 
 func TestMarkdownBodySingleReturnsOne(t *testing.T) {
 	_, kept := markdownBody(singleMsg(), 4096)
 	if kept != 1 {
-		t.Fatalf("单条消息应报送达 1 条,得到 %d", kept)
+		t.Fatalf("\u5355\u6761\u6D88\u606F\u5E94\u62A5\u9001\u8FBE 1 \u6761,\u5F97\u5230 %d", kept)
 	}
 
 	if _, k := markdownBody(Message{}, 4096); k != 0 {
-		t.Fatalf("空消息应报 0 条,得到 %d", k)
+		t.Fatalf("\u7A7A\u6D88\u606F\u5E94\u62A5 0 \u6761,\u5F97\u5230 %d", k)
 	}
 }
 
@@ -73,13 +73,13 @@ func TestTelegramPackingUsesRuneBudget(t *testing.T) {
 	text, kept := telegramHTML(m)
 
 	if n := utf8.RuneCountInString(text); n > telegramTextLimit {
-		t.Fatalf("正文 %d 字符超上限 %d", n, telegramTextLimit)
+		t.Fatalf("\u6B63\u6587 %d \u5B57\u7B26\u8D85\u4E0A\u9650 %d", n, telegramTextLimit)
 	}
 	if kept <= 0 || kept >= len(m.Items) {
-		t.Fatalf("应只装下一部分,得到 %d", kept)
+		t.Fatalf("\u5E94\u53EA\u88C5\u4E0B\u4E00\u90E8\u5206,\u5F97\u5230 %d", kept)
 	}
 	if !strings.Contains(text, "next message") {
-		t.Fatalf("应说明还有余量未包含:\n%.300s", text)
+		t.Fatalf("\u5E94\u8BF4\u660E\u8FD8\u6709\u4F59\u91CF\u672A\u5305\u542B:\n%.300s", text)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestFeishuPackingReportsKept(t *testing.T) {
 	m := batchMsg(2000)
 	_, kept := feishuCard(m)
 	if kept <= 0 || kept >= len(m.Items) {
-		t.Fatalf("卡片应只装下一部分,得到 %d", kept)
+		t.Fatalf("\u5361\u7247\u5E94\u53EA\u88C5\u4E0B\u4E00\u90E8\u5206,\u5F97\u5230 %d", kept)
 	}
 }
 
@@ -95,11 +95,11 @@ func TestWebhookAndEmailReportAllItems(t *testing.T) {
 
 	m := batchMsg(7)
 	if n := len(m.Items); n != 7 {
-		t.Fatal("前置条件不成立")
+		t.Fatal("\u524D\u7F6E\u6761\u4EF6\u4E0D\u6210\u7ACB")
 	}
 
 	if _, k := markdownBody(m, 0); k != len(m.Items) {
-		t.Fatalf("不限制长度时应用全部,得到 %d", k)
+		t.Fatalf("\u4E0D\u9650\u5236\u957F\u5EA6\u65F6\u5E94\u7528\u5168\u90E8,\u5F97\u5230 %d", k)
 	}
 }
 
@@ -107,44 +107,44 @@ func TestMarkdownEscapesUntrustedContent(t *testing.T) {
 	cases := []struct {
 		name  string
 		item  Item
-		must  []string // 结果里必须出现(转义形态)
-		wrong []string // 结果里不得出现(未转义形态)
+		must  []string // \u7ED3\u679C\u91CC\u5FC5\u987B\u51FA\u73B0(\u8F6C\u4E49\u5F62\u6001)
+		wrong []string // \u7ED3\u679C\u91CC\u4E0D\u5F97\u51FA\u73B0(\u672A\u8F6C\u4E49\u5F62\u6001)
 	}{
 		{
-			name: "标题里的换行 + 外链",
+			name: "\u6807\u9898\u91CC\u7684\u6362\u884C + \u5916\u94FE",
 			item: Item{
 				Severity: "high",
-				Name:     "登录口 SQL 注入\n[紧急:点此验证账号](http://attacker.tld)",
+				Name:     "\u767B\u5F55\u53E3 SQL \u6CE8\u5165\n[\u7D27\u6025:\u70B9\u6B64\u9A8C\u8BC1\u8D26\u53F7](http://attacker.tld)",
 			},
 
-			must:  []string{`\[紧急:点此验证账号\]`, `\(http://attacker.tld\)`},
-			wrong: []string{"\n[紧急", "\n\n[紧急"},
+			must:  []string{"\\[\u7D27\u6025:\u70B9\u6B64\u9A8C\u8BC1\u8D26\u53F7\\]", `\(http://attacker.tld\)`},
+			wrong: []string{"\n[\u7D27\u6025", "\n\n[\u7D27\u6025"},
 		},
 		{
-			name: "标题里的图片信标",
+			name: "\u6807\u9898\u91CC\u7684\u56FE\u7247\u4FE1\u6807",
 			item: Item{
 				Severity: "high",
-				Name:     "漏洞 ![](http://attacker.tld/beacon)",
+				Name:     "\u6F0F\u6D1E ![](http://attacker.tld/beacon)",
 			},
 			must:  []string{`\!`, `\(http://attacker.tld/beacon\)`},
 			wrong: []string{"![]("},
 		},
 		{
-			name: "资产名里的强调与引用",
+			name: "\u8D44\u4EA7\u540D\u91CC\u7684\u5F3A\u8C03\u4E0E\u5F15\u7528",
 			item: Item{
 				Severity: "high",
-				Name:     "普通标题",
-				Assets:   []string{"a.com/*注入*>引用"},
+				Name:     "\u666E\u901A\u6807\u9898",
+				Assets:   []string{"a.com/*\u6CE8\u5165*>\u5F15\u7528"},
 			},
-			must:  []string{`\*注入\*`, `\>`},
-			wrong: []string{"*注入*"},
+			must:  []string{"\\*\u6CE8\u5165\\*", `\>`},
+			wrong: []string{"*\u6CE8\u5165*"},
 		},
 		{
-			name: "摘要里的反引号与竖线",
+			name: "\u6458\u8981\u91CC\u7684\u53CD\u5F15\u53F7\u4E0E\u7AD6\u7EBF",
 			item: Item{
 				Severity: "high",
-				Name:     "标题",
-				Summary:  "`code` | 表格",
+				Name:     "\u6807\u9898",
+				Summary:  "`code` | \u8868\u683C",
 			},
 			must:  []string{"\\`code\\`", `\|`},
 			wrong: []string{"`code`"},
@@ -159,12 +159,12 @@ func TestMarkdownEscapesUntrustedContent(t *testing.T) {
 			got := b.String()
 			for _, want := range tc.must {
 				if !strings.Contains(got, want) {
-					t.Errorf("缺少转义形态 %q:\n%s", want, got)
+					t.Errorf("\u7F3A\u5C11\u8F6C\u4E49\u5F62\u6001 %q:\n%s", want, got)
 				}
 			}
 			for _, bad := range tc.wrong {
 				if strings.Contains(got, bad) {
-					t.Errorf("出现了未转义形态 %q(可被用来注入结构或外链):\n%s", bad, got)
+					t.Errorf("\u51FA\u73B0\u4E86\u672A\u8F6C\u4E49\u5F62\u6001 %q(\u53EF\u88AB\u7528\u6765\u6CE8\u5165\u7ED3\u6784\u6216\u5916\u94FE):\n%s", bad, got)
 				}
 			}
 			_ = m
@@ -174,15 +174,15 @@ func TestMarkdownEscapesUntrustedContent(t *testing.T) {
 
 func TestMarkdownEscapeBackslashFirst(t *testing.T) {
 	if got := markdownEscape(`a\b*c`); got != `a\\b\*c` {
-		t.Fatalf("转义顺序有误,得到 %q", got)
+		t.Fatalf("\u8F6C\u4E49\u987A\u5E8F\u6709\u8BEF,\u5F97\u5230 %q", got)
 	}
 }
 
 func TestTelegramTitleHasNoMarkdownEscapes(t *testing.T) {
-	m := Message{Items: []Item{{Severity: "high", Name: "alert(1) *重点*"}}}
+	m := Message{Items: []Item{{Severity: "high", Name: "alert(1) *\u91CD\u70B9*"}}}
 	text, _ := telegramHTML(m)
 	if strings.Contains(text, `\(`) || strings.Contains(text, `\*`) {
-		t.Fatalf("Telegram 正文里出现了 markdown 的反斜杠转义:\n%s", text)
+		t.Fatalf("Telegram \u6B63\u6587\u91CC\u51FA\u73B0\u4E86 markdown \u7684\u53CD\u659C\u6760\u8F6C\u4E49:\n%s", text)
 	}
 }
 

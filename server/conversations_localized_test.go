@@ -41,19 +41,19 @@ func TestDecodeConversationRequestTooLargeLocalized(t *testing.T) {
 		Title string `json:"title"`
 	}
 	if decodeConversationRequest(rec, req, &dst) {
-		t.Fatal("본문이 한도를 넘었는데 decodeConversationRequest 가 true 를 돌려줬다")
+		t.Fatal("\uBCF8\uBB38\uC774 \uD55C\uB3C4\uB97C \uB118\uC5C8\uB294\uB370 decodeConversationRequest \uAC00 true \uB97C \uB3CC\uB824\uC92C\uB2E4")
 	}
 	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("상태 코드 = %d, 기대 = %d", rec.Code, http.StatusRequestEntityTooLarge)
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = %d", rec.Code, http.StatusRequestEntityTooLarge)
 	}
 	var resp struct {
 		Error string `json:"error"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("응답 JSON 파싱 실패: %v (본문=%q)", err, rec.Body.String())
+		t.Fatalf("\uC751\uB2F5 JSON \uD30C\uC2F1 \uC2E4\uD328: %v (\uBCF8\uBB38=%q)", err, rec.Body.String())
 	}
 	if resp.Error != convErrRequestTooLarge {
-		t.Fatalf("응답 error = %q, 기대 = %q", resp.Error, convErrRequestTooLarge)
+		t.Fatalf("\uC751\uB2F5 error = %q, \uAE30\uB300 = %q", resp.Error, convErrRequestTooLarge)
 	}
 	assertEnglishOutput(t, "decode.too_large.response", resp.Error)
 }
@@ -62,19 +62,19 @@ func TestConversationDefaultTitlesLocalized(t *testing.T) {
 	assertEnglishOutput(t, "default_title", convDefaultTitle)
 	assertEnglishOutput(t, "attachment_title", convAttachmentTitle)
 	if convDefaultTitle == convAttachmentTitle {
-		t.Fatal("기본 제목과 첨부 기본 제목이 같으면 안 된다")
+		t.Fatal("\uAE30\uBCF8 \uC81C\uBAA9\uACFC \uCCA8\uBD80 \uAE30\uBCF8 \uC81C\uBAA9\uC774 \uAC19\uC73C\uBA74 \uC548 \uB41C\uB2E4")
 	}
 }
 
 func TestIsDefaultConversationTitle(t *testing.T) {
 	if !isDefaultConversationTitle("") {
-		t.Fatal("빈 제목은 자동 제목 대상이어야 한다")
+		t.Fatal("\uBE48 \uC81C\uBAA9\uC740 \uC790\uB3D9 \uC81C\uBAA9 \uB300\uC0C1\uC774\uC5B4\uC57C \uD55C\uB2E4")
 	}
 	if !isDefaultConversationTitle(convDefaultTitle) {
-		t.Fatalf("생성 기본값 %q 는 자동 제목 대상이어야 한다", convDefaultTitle)
+		t.Fatalf("\uC0DD\uC131 \uAE30\uBCF8\uAC12 %q \uB294 \uC790\uB3D9 \uC81C\uBAA9 \uB300\uC0C1\uC774\uC5B4\uC57C \uD55C\uB2E4", convDefaultTitle)
 	}
-	if isDefaultConversationTitle("사용자가 지은 제목") {
-		t.Fatal("사용자가 지은 제목은 자동 제목 대상이 아니어야 한다")
+	if isDefaultConversationTitle("\uC0AC\uC6A9\uC790\uAC00 \uC9C0\uC740 \uC81C\uBAA9") {
+		t.Fatal("\uC0AC\uC6A9\uC790\uAC00 \uC9C0\uC740 \uC81C\uBAA9\uC740 \uC790\uB3D9 \uC81C\uBAA9 \uB300\uC0C1\uC774 \uC544\uB2C8\uC5B4\uC57C \uD55C\uB2E4")
 	}
 }
 
@@ -97,14 +97,14 @@ func TestTranscriptErrorSummaryLocalized(t *testing.T) {
 	for _, c := range cases {
 		got := transcriptErrorSummary(c.label, c.errm)
 		if got != c.want {
-			t.Fatalf("%s: transcriptErrorSummary = %q, 기대 = %q", c.name, got, c.want)
+			t.Fatalf("%s: transcriptErrorSummary = %q, \uAE30\uB300 = %q", c.name, got, c.want)
 		}
 		if !strings.Contains(got, c.errm) {
-			t.Fatalf("%s: err 원문이 보존되지 않았습니다: %q", c.name, got)
+			t.Fatalf("%s: err \uC6D0\uBB38\uC774 \uBCF4\uC874\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4: %q", c.name, got)
 		}
 
 		if strings.ContainsAny(got, "():") {
-			t.Fatalf("%s: 전각 부호가 남아 있습니다: %q", c.name, got)
+			t.Fatalf("%s: \uC804\uAC01 \uBD80\uD638\uAC00 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4: %q", c.name, got)
 		}
 
 		wrapper := strings.ReplaceAll(got, c.errm, "")

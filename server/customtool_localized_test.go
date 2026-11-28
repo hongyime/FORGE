@@ -43,11 +43,11 @@ func TestCustomToolCreateValidationLocalized(t *testing.T) {
 			rec := httptest.NewRecorder()
 			s.pgCreateCustomTool(rec, req)
 			if rec.Code != 400 && rec.Code != 409 {
-				t.Fatalf("검증 오류 상태 코드를 기대했으나 %d (본문 %q)", rec.Code, rec.Body.String())
+				t.Fatalf("\uAC80\uC99D \uC624\uB958 \uC0C1\uD0DC \uCF54\uB4DC\uB97C \uAE30\uB300\uD588\uC73C\uB098 %d (\uBCF8\uBB38 %q)", rec.Code, rec.Body.String())
 			}
 			got := decodeErrorField(t, rec.Body.Bytes())
 			if got != c.want {
-				t.Fatalf("응답 본문 불일치: got %q want %q", got, c.want)
+				t.Fatalf("\uC751\uB2F5 \uBCF8\uBB38 \uBD88\uC77C\uCE58: got %q want %q", got, c.want)
 			}
 			assertEnglishOutput(t, "customtool.create."+c.name, got)
 		})
@@ -69,11 +69,11 @@ func TestCustomToolTestRunValidationLocalized(t *testing.T) {
 			rec := httptest.NewRecorder()
 			s.pgTestCustomTool(rec, req)
 			if rec.Code != 400 {
-				t.Fatalf("상태 코드 400 을 기대했으나 %d (본문 %q)", rec.Code, rec.Body.String())
+				t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC 400 \uC744 \uAE30\uB300\uD588\uC73C\uB098 %d (\uBCF8\uBB38 %q)", rec.Code, rec.Body.String())
 			}
 			got := decodeErrorField(t, rec.Body.Bytes())
 			if got != c.want {
-				t.Fatalf("응답 본문 불일치: got %q want %q", got, c.want)
+				t.Fatalf("\uC751\uB2F5 \uBCF8\uBB38 \uBD88\uC77C\uCE58: got %q want %q", got, c.want)
 			}
 
 			assertEnglishOutput(t, "customtool.test."+c.name, errCustomToolUnknownKindPrefix)

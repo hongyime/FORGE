@@ -29,20 +29,20 @@ func TestSetAuthCookieIsHTTPOnly(t *testing.T) {
 func TestSigningKeyBoundToPasswordHash(t *testing.T) {
 	s := &Server{jwtKey: []byte(strings.Repeat("k", 32))}
 	if !bytes.Equal(s.signingKey(""), s.jwtKey) {
-		t.Fatal("비밀번호가 없을 때는 파일 키를 그대로 써야 합니다(DB 없는 테스트 호환)")
+		t.Fatal("\uBE44\uBC00\uBC88\uD638\uAC00 \uC5C6\uC744 \uB54C\uB294 \uD30C\uC77C \uD0A4\uB97C \uADF8\uB300\uB85C \uC368\uC57C \uD569\uB2C8\uB2E4(DB \uC5C6\uB294 \uD14C\uC2A4\uD2B8 \uD638\uD658)")
 	}
 	tok, err := signJWT(s.signingKey("hash-A"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !verifyJWT(tok, s.signingKey("hash-A")) {
-		t.Fatal("같은 해시로 파생한 키로는 검증이 되어야 합니다")
+		t.Fatal("\uAC19\uC740 \uD574\uC2DC\uB85C \uD30C\uC0DD\uD55C \uD0A4\uB85C\uB294 \uAC80\uC99D\uC774 \uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	if verifyJWT(tok, s.signingKey("hash-B")) {
-		t.Fatal("비밀번호(해시)가 바뀌면 이전 토큰은 무효가 되어야 합니다")
+		t.Fatal("\uBE44\uBC00\uBC88\uD638(\uD574\uC2DC)\uAC00 \uBC14\uB00C\uBA74 \uC774\uC804 \uD1A0\uD070\uC740 \uBB34\uD6A8\uAC00 \uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	if verifyJWT(tok, s.signingKey("")) {
-		t.Fatal("해시 파생 키로 서명한 토큰이 원본 키로 검증되면 안 됩니다")
+		t.Fatal("\uD574\uC2DC \uD30C\uC0DD \uD0A4\uB85C \uC11C\uBA85\uD55C \uD1A0\uD070\uC774 \uC6D0\uBCF8 \uD0A4\uB85C \uAC80\uC99D\uB418\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 }
 
@@ -54,14 +54,14 @@ func TestVerifyTokenInvalidatedByPasswordChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !s.verifyToken(tok) {
-		t.Fatal("현재 해시로 서명한 토큰은 통과해야 합니다")
+		t.Fatal("\uD604\uC7AC \uD574\uC2DC\uB85C \uC11C\uBA85\uD55C \uD1A0\uD070\uC740 \uD1B5\uACFC\uD574\uC57C \uD569\uB2C8\uB2E4")
 	}
 	s.setPassHash("hash-B")
 	if s.verifyToken(tok) {
-		t.Fatal("비밀번호 변경 뒤에도 이전 토큰이 통과하면 안 됩니다")
+		t.Fatal("\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD \uB4A4\uC5D0\uB3C4 \uC774\uC804 \uD1A0\uD070\uC774 \uD1B5\uACFC\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 	if s.verifyToken("") {
-		t.Fatal("빈 토큰은 통과하면 안 됩니다")
+		t.Fatal("\uBE48 \uD1A0\uD070\uC740 \uD1B5\uACFC\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 }
 
@@ -73,43 +73,43 @@ func TestAuthLimiterCooldown(t *testing.T) {
 
 	for i := 0; i < authFreeFailures; i++ {
 		if !l.allow(key) {
-			t.Fatalf("%d번째 실패 전에는 허용되어야 합니다", i+1)
+			t.Fatalf("%d\uBC88\uC9F8 \uC2E4\uD328 \uC804\uC5D0\uB294 \uD5C8\uC6A9\uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4", i+1)
 		}
 		l.fail(key)
 	}
 	if l.allow(key) {
-		t.Fatalf("%d회 실패 뒤에는 냉각 시간 동안 차단되어야 합니다", authFreeFailures)
+		t.Fatalf("%d\uD68C \uC2E4\uD328 \uB4A4\uC5D0\uB294 \uB0C9\uAC01 \uC2DC\uAC04 \uB3D9\uC548 \uCC28\uB2E8\uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4", authFreeFailures)
 	}
 	now = now.Add(authCooldownBase + time.Second)
 	if !l.allow(key) {
-		t.Fatal("첫 냉각 시간이 지나면 다시 허용되어야 합니다")
+		t.Fatal("\uCCAB \uB0C9\uAC01 \uC2DC\uAC04\uC774 \uC9C0\uB098\uBA74 \uB2E4\uC2DC \uD5C8\uC6A9\uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	l.fail(key)
 	now = now.Add(authCooldownBase + time.Second)
 	if l.allow(key) {
-		t.Fatal("추가 실패마다 냉각 시간이 배로 늘어야 합니다")
+		t.Fatal("\uCD94\uAC00 \uC2E4\uD328\uB9C8\uB2E4 \uB0C9\uAC01 \uC2DC\uAC04\uC774 \uBC30\uB85C \uB298\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	now = now.Add(authCooldownBase)
 	if !l.allow(key) {
-		t.Fatal("두 배 냉각 시간이 지나면 허용되어야 합니다")
+		t.Fatal("\uB450 \uBC30 \uB0C9\uAC01 \uC2DC\uAC04\uC774 \uC9C0\uB098\uBA74 \uD5C8\uC6A9\uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	l.reset(key)
 	l.fail(key)
 	if !l.allow(key) {
-		t.Fatal("성공으로 초기화한 뒤 한 번 실패는 자유 허용 범위입니다")
+		t.Fatal("\uC131\uACF5\uC73C\uB85C \uCD08\uAE30\uD654\uD55C \uB4A4 \uD55C \uBC88 \uC2E4\uD328\uB294 \uC790\uC720 \uD5C8\uC6A9 \uBC94\uC704\uC785\uB2C8\uB2E4")
 	}
 	for i := 0; i < 20; i++ {
 		l.fail(key)
 	}
 	if got := l.clients[key].until.Sub(now); got > authCooldownMax {
-		t.Fatalf("냉각 시간 상한 초과: %v > %v", got, authCooldownMax)
+		t.Fatalf("\uB0C9\uAC01 \uC2DC\uAC04 \uC0C1\uD55C \uCD08\uACFC: %v > %v", got, authCooldownMax)
 	}
 	now = now.Add(authFailureWindow + time.Second)
 	if !l.allow(key) {
-		t.Fatal("실패 기록 창이 지나면 기록이 지워져 허용되어야 합니다")
+		t.Fatal("\uC2E4\uD328 \uAE30\uB85D \uCC3D\uC774 \uC9C0\uB098\uBA74 \uAE30\uB85D\uC774 \uC9C0\uC6CC\uC838 \uD5C8\uC6A9\uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	if l.allow("198.51.100.1") != true {
-		t.Fatal("다른 클라이언트는 영향을 받지 않아야 합니다")
+		t.Fatal("\uB2E4\uB978 \uD074\uB77C\uC774\uC5B8\uD2B8\uB294 \uC601\uD5A5\uC744 \uBC1B\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4")
 	}
 }
 
@@ -128,24 +128,24 @@ func TestCORSAllowlist(t *testing.T) {
 	}
 
 	if rec := call(http.MethodPost, ""); rec.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Fatal("Origin 헤더가 없는(동일 출처) 요청에는 CORS 헤더를 붙이지 않아야 합니다")
+		t.Fatal("Origin \uD5E4\uB354\uAC00 \uC5C6\uB294(\uB3D9\uC77C \uCD9C\uCC98) \uC694\uCCAD\uC5D0\uB294 CORS \uD5E4\uB354\uB97C \uBD99\uC774\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4")
 	}
 	rec := call(http.MethodPost, "https://evil.example")
 	if rec.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Fatal("허용 목록에 없는 출처에 Access-Control-Allow-Origin 을 주면 안 됩니다")
+		t.Fatal("\uD5C8\uC6A9 \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uCD9C\uCC98\uC5D0 Access-Control-Allow-Origin \uC744 \uC8FC\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 	if rec.Header().Get("Vary") != "Origin" {
-		t.Fatal("출처별로 응답이 달라지므로 Vary: Origin 이 있어야 합니다")
+		t.Fatal("\uCD9C\uCC98\uBCC4\uB85C \uC751\uB2F5\uC774 \uB2EC\uB77C\uC9C0\uBBC0\uB85C Vary: Origin \uC774 \uC788\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	if rec := call(http.MethodOptions, "https://evil.example"); rec.Code != 204 || rec.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Fatalf("허용되지 않은 출처의 사전 요청: code=%d ACAO=%q", rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
+		t.Fatalf("\uD5C8\uC6A9\uB418\uC9C0 \uC54A\uC740 \uCD9C\uCC98\uC758 \uC0AC\uC804 \uC694\uCCAD: code=%d ACAO=%q", rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
 	}
 	rec = call(http.MethodPost, "http://LOCALHOST:5173")
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://LOCALHOST:5173" {
-		t.Fatalf("허용된 출처는 대소문자 무시로 그대로 되돌려야 합니다: %q", got)
+		t.Fatalf("\uD5C8\uC6A9\uB41C \uCD9C\uCC98\uB294 \uB300\uC18C\uBB38\uC790 \uBB34\uC2DC\uB85C \uADF8\uB300\uB85C \uB418\uB3CC\uB824\uC57C \uD569\uB2C8\uB2E4: %q", got)
 	}
 	if !strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), "Authorization") {
-		t.Fatal("허용된 출처에는 Authorization 헤더 사용을 허용해야 합니다")
+		t.Fatal("\uD5C8\uC6A9\uB41C \uCD9C\uCC98\uC5D0\uB294 Authorization \uD5E4\uB354 \uC0AC\uC6A9\uC744 \uD5C8\uC6A9\uD574\uC57C \uD569\uB2C8\uB2E4")
 	}
 
 	wild := corsWith(map[string]bool{"*": true}, ok)
@@ -163,16 +163,16 @@ func TestCORSAllowedOriginsEnv(t *testing.T) {
 	got := corsAllowedOrigins()
 	for _, o := range defaultCORSOrigins {
 		if !got[o] {
-			t.Fatalf("기본 허용 목록에 %s 가 없습니다", o)
+			t.Fatalf("\uAE30\uBCF8 \uD5C8\uC6A9 \uBAA9\uB85D\uC5D0 %s \uAC00 \uC5C6\uC2B5\uB2C8\uB2E4", o)
 		}
 	}
 	t.Setenv(corsOriginsEnv, " https://UI.example.com , http://10.0.0.2:5173,, ")
 	got = corsAllowedOrigins()
 	if !got["https://ui.example.com"] || !got["http://10.0.0.2:5173"] || len(got) != 2 {
-		t.Fatalf("환경 변수 목록 파싱 결과가 다릅니다: %v", got)
+		t.Fatalf("\uD658\uACBD \uBCC0\uC218 \uBAA9\uB85D \uD30C\uC2F1 \uACB0\uACFC\uAC00 \uB2E4\uB985\uB2C8\uB2E4: %v", got)
 	}
 	if got["http://localhost:5173"] {
-		t.Fatal("환경 변수를 주면 기본값은 더 이상 포함되지 않아야 합니다")
+		t.Fatal("\uD658\uACBD \uBCC0\uC218\uB97C \uC8FC\uBA74 \uAE30\uBCF8\uAC12\uC740 \uB354 \uC774\uC0C1 \uD3EC\uD568\uB418\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4")
 	}
 	t.Setenv(corsOriginsEnv, "*")
 	if got := corsAllowedOrigins(); len(got) != 0 {
@@ -194,7 +194,7 @@ func TestIsLoopbackAddr(t *testing.T) {
 	}
 	for addr, want := range cases {
 		if got := isLoopbackAddr(addr); got != want {
-			t.Errorf("isLoopbackAddr(%q) = %v, 기대 %v", addr, got, want)
+			t.Errorf("isLoopbackAddr(%q) = %v, \uAE30\uB300 %v", addr, got, want)
 		}
 	}
 }
@@ -231,7 +231,7 @@ func TestClientKeyUsesForwardedForOnlyFromTrustedProxy(t *testing.T) {
 	}
 	r.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.9")
 	if id := clientLogID(r); !strings.Contains(id, "198.51.100.7:40000") || !strings.Contains(id, "1.2.3.4") {
-		t.Fatalf("로그 식별자에는 두 값이 모두 있어야 합니다: %q", id)
+		t.Fatalf("\uB85C\uADF8 \uC2DD\uBCC4\uC790\uC5D0\uB294 \uB450 \uAC12\uC774 \uBAA8\uB450 \uC788\uC5B4\uC57C \uD569\uB2C8\uB2E4: %q", id)
 	}
 }
 

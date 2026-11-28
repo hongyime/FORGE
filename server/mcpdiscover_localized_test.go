@@ -29,7 +29,7 @@ func TestConnectMCPErrorsLocalized(t *testing.T) {
 	} {
 		_, err := connectMCP(context.Background(), c.srv)
 		if err == nil {
-			t.Fatalf("%s: 오류가 없습니다(검증을 통과함)", c.label)
+			t.Fatalf("%s: \uC624\uB958\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4(\uAC80\uC99D\uC744 \uD1B5\uACFC\uD568)", c.label)
 		}
 		assertEnglishOutput(t, c.label, err.Error())
 	}

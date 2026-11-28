@@ -51,7 +51,7 @@ func newRetestServer(t *testing.T) (*Server, int64) {
 	if err := s.seedFindingRetester(); err != nil {
 		t.Fatal(err)
 	}
-	fid, err := pg.AddFinding(0, 0, "retest-server", "复测测试", "high", "summary", "original proof", "worker", nil)
+	fid, err := pg.AddFinding(0, 0, "retest-server", "\u590D\u6D4B\u6D4B\u8BD5", "high", "summary", "original proof", "worker", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,14 +177,14 @@ func TestRetestHTTPThroughConversationAndTools(t *testing.T) {
 			if !bytes.Contains(serialized, []byte("original proof")) {
 				t.Error("agent did not receive source evidence")
 			}
-			name, input = "record_finding_retest_result", `{"verdict":"inconclusive","summary":"缺少测试登录态","evidence":"已检查原证据;当前缺少有效登录态,无法确认修复状态."}`
+			name, input = "record_finding_retest_result", `{"verdict":"inconclusive","summary":"\u7F3A\u5C11\u6D4B\u8BD5\u767B\u5F55\u6001","evidence":"\u5DF2\u68C0\u67E5\u539F\u8BC1\u636E;\u5F53\u524D\u7F3A\u5C11\u6709\u6548\u767B\u5F55\u6001,\u65E0\u6CD5\u786E\u8BA4\u4FEE\u590D\u72B6\u6001."}`
 		}
 		if n > 2 {
-			return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("复测结论已保存")}}, "end_turn", llm.Usage{}, nil
+			return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("\u590D\u6D4B\u7ED3\u8BBA\u5DF2\u4FDD\u5B58")}}, "end_turn", llm.Usage{}, nil
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, ID: strconv.Itoa(int(n)), Name: name, Input: json.RawMessage(input)}}}, "tool_use", llm.Usage{}, nil
 	}})
-	w := retestRequest(s.startFindingRetest, "POST", fid, `{"notes":"仅验证原接口"}`)
+	w := retestRequest(s.startFindingRetest, "POST", fid, `{"notes":"\u4EC5\u9A8C\u8BC1\u539F\u63A5\u53E3"}`)
 	if w.Code != 202 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
@@ -232,7 +232,7 @@ func TestRetestStopsFailuresAndNoVerdict(t *testing.T) {
 				if mode == "failure" {
 					return llm.Message{}, "", llm.Usage{}, errors.New("test model failed")
 				}
-				return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("未保存结论")}}, "end_turn", llm.Usage{}, nil
+				return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("\u672A\u4FDD\u5B58\u7ED3\u8BBA")}}, "end_turn", llm.Usage{}, nil
 			}})
 			w := retestRequest(s.startFindingRetest, "POST", fid, `{}`)
 			if w.Code != 202 {
@@ -266,9 +266,9 @@ func TestRetestFixedUpdatesFindingThroughConversation(t *testing.T) {
 	var calls atomic.Int32
 	setRetestProvider(s, retestProvider{complete: func(context.Context, llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
 		if calls.Add(1) == 1 {
-			return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, ID: "fixed-result", Name: "record_finding_retest_result", Input: json.RawMessage(`{"verdict":"fixed","summary":"修复生效","evidence":"原触发条件失效,正常对照仍可用."}`)}}}, "tool_use", llm.Usage{}, nil
+			return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, ID: "fixed-result", Name: "record_finding_retest_result", Input: json.RawMessage(`{"verdict":"fixed","summary":"\u4FEE\u590D\u751F\u6548","evidence":"\u539F\u89E6\u53D1\u6761\u4EF6\u5931\u6548,\u6B63\u5E38\u5BF9\u7167\u4ECD\u53EF\u7528."}`)}}}, "tool_use", llm.Usage{}, nil
 		}
-		return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("结论已保存")}}, "end_turn", llm.Usage{}, nil
+		return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("\u7ED3\u8BBA\u5DF2\u4FDD\u5B58")}}, "end_turn", llm.Usage{}, nil
 	}})
 	w := retestRequest(s.startFindingRetest, "POST", fid, `{}`)
 	if w.Code != http.StatusAccepted {
@@ -311,7 +311,7 @@ func TestRetestValidationSeedingAndScope(t *testing.T) {
 		id   int64
 		body string
 		code int
-	}{{0, `{}`, 400}, {fid, `{`, 400}, {fid, `{"notes":"` + strings.Repeat("文", 4001) + `"}`, 400}, {999999999, `{}`, 404}, {fid, `{}`, 503}} {
+	}{{0, `{}`, 400}, {fid, `{`, 400}, {fid, `{"notes":"` + strings.Repeat("\u6587", 4001) + `"}`, 400}, {999999999, `{}`, 404}, {fid, `{}`, 503}} {
 		w := retestRequest(s.startFindingRetest, "POST", tc.id, tc.body)
 		if w.Code != tc.code {
 			t.Fatalf("code=%d want=%d %s", w.Code, tc.code, w.Body)
@@ -338,7 +338,7 @@ func TestRetestValidationSeedingAndScope(t *testing.T) {
 	if _, err := s.m.pg.SavePrompt(a.ID, "customized retest prompt", "test", "test"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.m.pg.Exec(`UPDATE agents SET name='漏洞复测', description='从漏洞详情手动启动' WHERE key=$1`, a.Key); err != nil {
+	if _, err := s.m.pg.Exec(`UPDATE agents SET name='\u6F0F\u6D1E\u590D\u6D4B', description='\u4ECE\u6F0F\u6D1E\u8BE6\u60C5\u624B\u52A8\u542F\u52A8' WHERE key=$1`, a.Key); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.seedFindingRetester(); err != nil {

@@ -71,7 +71,7 @@ func TestServerMgmtAPIReturnedFormat(t *testing.T) {
 	msg := fmt.Sprintf(errMgmtAPIReturned, 404, "boom-body")
 	assertEnglishOutput(t, "errMgmtAPIReturned", msg)
 	if !strings.Contains(msg, "404") || !strings.Contains(msg, "boom-body") {
-		t.Fatalf("형식 문자열이 상태 코드와 본문을 보존해야 합니다: %q", msg)
+		t.Fatalf("\uD615\uC2DD \uBB38\uC790\uC5F4\uC774 \uC0C1\uD0DC \uCF54\uB4DC\uC640 \uBCF8\uBB38\uC744 \uBCF4\uC874\uD574\uC57C \uD569\uB2C8\uB2E4: %q", msg)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestServerMgmtSkillExistsSentinel(t *testing.T) {
 	msg := errMgmtSkillExistsPre + "my-skill" + errMgmtSkillExistsPost
 	assertEnglishOutput(t, "skillExists", msg)
 	if !strings.Contains(msg, "my-skill") {
-		t.Fatalf("스킬 이름이 메시지에 포함돼야 합니다: %q", msg)
+		t.Fatalf("\uC2A4\uD0AC \uC774\uB984\uC774 \uBA54\uC2DC\uC9C0\uC5D0 \uD3EC\uD568\uB3FC\uC57C \uD569\uB2C8\uB2E4: %q", msg)
 	}
 }
 
@@ -95,10 +95,10 @@ func TestServerMgmtPGGate503Localized(t *testing.T) {
 	s := &Server{m: &Manager{}} // pg == nil
 	rec := httptest.NewRecorder()
 	if got := s.pg(rec); got != nil {
-		t.Fatal("pg() 는 DB 핸들이 없으면 nil 을 반환해야 합니다")
+		t.Fatal("pg() \uB294 DB \uD578\uB4E4\uC774 \uC5C6\uC73C\uBA74 nil \uC744 \uBC18\uD658\uD574\uC57C \uD569\uB2C8\uB2E4")
 	}
 	if rec.Code != 503 {
-		t.Fatalf("상태 코드 503 을 기대했으나 %d", rec.Code)
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC 503 \uC744 \uAE30\uB300\uD588\uC73C\uB098 %d", rec.Code)
 	}
 	assertEnglishOutput(t, "pg.503", decodeErrorField(t, rec.Body.Bytes()))
 }
@@ -112,12 +112,12 @@ func TestServerMgmtDeleteTaskBadIDLocalized(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.pgDeleteTask(rec, req)
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("상태 코드 400 을 기대했으나 %d (본문 %s)", rec.Code, rec.Body.Bytes())
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC 400 \uC744 \uAE30\uB300\uD588\uC73C\uB098 %d (\uBCF8\uBB38 %s)", rec.Code, rec.Body.Bytes())
 	}
 	got := decodeErrorField(t, rec.Body.Bytes())
 	assertEnglishOutput(t, "deleteTask.badID", got)
 	if got != errMgmtTaskIDInvalid {
-		t.Fatalf("errMgmtTaskIDInvalid 와 일치해야 합니다: %q", got)
+		t.Fatalf("errMgmtTaskIDInvalid \uC640 \uC77C\uCE58\uD574\uC57C \uD569\uB2C8\uB2E4: %q", got)
 	}
 }
 
@@ -129,12 +129,12 @@ func TestServerMgmtListModelsNoKeyLocalized(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.pgListModels(rec, req)
 	if rec.Code != 200 {
-		t.Fatalf("상태 코드 200 을 기대했으나 %d", rec.Code)
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC 200 \uC744 \uAE30\uB300\uD588\uC73C\uB098 %d", rec.Code)
 	}
 	got := decodeErrorField(t, rec.Body.Bytes())
 	assertEnglishOutput(t, "listModels.noKey", got)
 	if got != errMgmtNoAPIKey {
-		t.Fatalf("errMgmtNoAPIKey 와 일치해야 합니다: %q", got)
+		t.Fatalf("errMgmtNoAPIKey \uC640 \uC77C\uCE58\uD574\uC57C \uD569\uB2C8\uB2E4: %q", got)
 	}
 }
 
@@ -143,17 +143,17 @@ func TestServerMgmtListModelsNoKeyLocalized(t *testing.T) {
 // disallowed-variable branches must return Korean.
 func TestServerMgmtValidateTemplateLocalized(t *testing.T) {
 	if msg := validateTemplate("{{", nil); msg == "" {
-		t.Fatal("깨진 템플릿은 오류 문구를 반환해야 합니다")
+		t.Fatal("\uAE68\uC9C4 \uD15C\uD50C\uB9BF\uC740 \uC624\uB958 \uBB38\uAD6C\uB97C \uBC18\uD658\uD574\uC57C \uD569\uB2C8\uB2E4")
 	} else {
 		assertEnglishOutput(t, "validateTemplate.syntax", msg)
 	}
 	msg := validateTemplate("{{.Bogus}}", nil)
 	if msg == "" {
-		t.Fatal("허용 목록에 없는 변수는 오류 문구를 반환해야 합니다")
+		t.Fatal("\uD5C8\uC6A9 \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uBCC0\uC218\uB294 \uC624\uB958 \uBB38\uAD6C\uB97C \uBC18\uD658\uD574\uC57C \uD569\uB2C8\uB2E4")
 	}
 	assertEnglishOutput(t, "validateTemplate.var", msg)
 	if !strings.Contains(msg, "Bogus") {
-		t.Fatalf("변수 이름이 메시지에 포함돼야 합니다: %q", msg)
+		t.Fatalf("\uBCC0\uC218 \uC774\uB984\uC774 \uBA54\uC2DC\uC9C0\uC5D0 \uD3EC\uD568\uB3FC\uC57C \uD569\uB2C8\uB2E4: %q", msg)
 	}
 }
 
@@ -161,7 +161,7 @@ func TestServerMgmtValidateTemplateLocalized(t *testing.T) {
 // text (rendered in the prompt editor's variable palette) as Korean.
 func TestServerMgmtGlobalPromptVarsLocalized(t *testing.T) {
 	if len(globalPromptVars) == 0 {
-		t.Fatal("globalPromptVars 가 비어 있습니다")
+		t.Fatal("globalPromptVars \uAC00 \uBE44\uC5B4 \uC788\uC2B5\uB2C8\uB2E4")
 	}
 	for _, v := range globalPromptVars {
 		assertEnglishOutput(t, "globalPromptVar."+v.Name, v.Description)

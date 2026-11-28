@@ -24,7 +24,7 @@ func TestIsQuotaExhaustedMessage(t *testing.T) {
 		`You exceeded your current quota, please check your plan and billing details.`,
 		`billing_not_active`,
 		`credit balance is too low`,
-		`账户余额不足,请充值`,
+		`\u8D26\u6237\u4F59\u989D\u4E0D\u8DB3,\u8BF7\u5145\u503C`,
 	}
 	for _, message := range positive {
 		if !IsQuotaExhaustedMessage(message) {

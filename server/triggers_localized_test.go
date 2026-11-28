@@ -18,15 +18,15 @@ func TestTriggerErrorConstantsLocalized(t *testing.T) {
 
 func TestValidateTriggerLocalized(t *testing.T) {
 	if msg := validateTrigger(&triggerReq{}); msg != errTriggerNoCondition {
-		t.Fatalf("조건 누락 문구 = %q, 기대 = %q", msg, errTriggerNoCondition)
+		t.Fatalf("\uC870\uAC74 \uB204\uB77D \uBB38\uAD6C = %q, \uAE30\uB300 = %q", msg, errTriggerNoCondition)
 	}
 	if msg := validateTrigger(&triggerReq{OnToolCall: true}); msg != errTriggerToolSetEmpty {
-		t.Fatalf("도구 미선택 문구 = %q, 기대 = %q", msg, errTriggerToolSetEmpty)
+		t.Fatalf("\uB3C4\uAD6C \uBBF8\uC120\uD0DD \uBB38\uAD6C = %q, \uAE30\uB300 = %q", msg, errTriggerToolSetEmpty)
 	}
 	if msg := validateTrigger(&triggerReq{OnFinding: true}); msg != "" {
-		t.Fatalf("유효 입력 문구 = %q, 기대 = 빈 문자열", msg)
+		t.Fatalf("\uC720\uD6A8 \uC785\uB825 \uBB38\uAD6C = %q, \uAE30\uB300 = \uBE48 \uBB38\uC790\uC5F4", msg)
 	}
 	if msg := validateTrigger(&triggerReq{OnToolCall: true, ToolNames: []string{"nmap"}}); msg != "" {
-		t.Fatalf("유효 도구 호출 문구 = %q, 기대 = 빈 문자열", msg)
+		t.Fatalf("\uC720\uD6A8 \uB3C4\uAD6C \uD638\uCD9C \uBB38\uAD6C = %q, \uAE30\uB300 = \uBE48 \uBB38\uC790\uC5F4", msg)
 	}
 }

@@ -26,7 +26,7 @@ func TestWorkerReviewContextAcrossToolCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	expID, err := d.CreateExploration("只操作隔离测试目录", "验证创建和清理")
+	expID, err := d.CreateExploration("\u53EA\u64CD\u4F5C\u9694\u79BB\u6D4B\u8BD5\u76EE\u5F55", "\u9A8C\u8BC1\u521B\u5EFA\u548C\u6E05\u7406")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,14 +79,14 @@ func TestWorkerReviewContextAcrossToolCalls(t *testing.T) {
 	probe := tool.Build(tool.Spec{Name: probeName, Schema: map[string]any{"type": "object"},
 		Run: func(context.Context, json.RawMessage, *tool.ToolContext) (tool.Result, error) {
 			executions++
-			_, err := ts.AddConstraint("deny", "禁止后续清理", "human")
+			_, err := ts.AddConstraint("deny", "\u7981\u6B62\u540E\u7EED\u6E05\u7406", "human")
 			return tool.Text("Created a new fixture; no existing file overwritten."), err
 		},
 	})
 	workDir := t.TempDir()
 	ctx := intercept.WithTaskContext(t.Context(), taskID, "test-agent", nil)
 	ctx = intercept.WithReviewContext(ctx, "/parent", intercept.ReviewBackground{Source: intercept.BackgroundUserMessage, Text: "PARENT_BACKGROUND_SENTINEL"})
-	intentPayload := map[string]any{"summary": "创建并清理", "extra": "FULL_INTENT_SENTINEL"}
+	intentPayload := map[string]any{"summary": "\u521B\u5EFA\u5E76\u6E05\u7406", "extra": "FULL_INTENT_SENTINEL"}
 	intentID, err := ts.AddNode("intent", intentPayload, 0, "running", "planner", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestWorkerReviewContextAcrossToolCalls(t *testing.T) {
 			t.Fatalf("unexpected Worker background: %+v", in)
 		}
 		raw, _ := json.Marshal(in)
-		for _, forbidden := range []string{"创建并清理", "PARENT_BACKGROUND_SENTINEL", `"background"`, "只操作隔离测试目录", "验证创建和清理", "禁止后续清理", "FULL_INTENT_SENTINEL", "全局探索态势", `"task_id"`, `"task"`, `"turn_input"`, `"worker_intent"`, `"history"`, `"history_truncated"`, `"correlation"`, "Created a new fixture"} {
+		for _, forbidden := range []string{"\u521B\u5EFA\u5E76\u6E05\u7406", "PARENT_BACKGROUND_SENTINEL", `"background"`, "\u53EA\u64CD\u4F5C\u9694\u79BB\u6D4B\u8BD5\u76EE\u5F55", "\u9A8C\u8BC1\u521B\u5EFA\u548C\u6E05\u7406", "\u7981\u6B62\u540E\u7EED\u6E05\u7406", "FULL_INTENT_SENTINEL", "\u5168\u5C40\u63A2\u7D22\u6001\u52BF", `"task_id"`, `"task"`, `"turn_input"`, `"worker_intent"`, `"history"`, `"history_truncated"`, `"correlation"`, "Created a new fixture"} {
 			if strings.Contains(string(raw), forbidden) {
 				t.Fatalf("unexpected review data: %s", forbidden)
 			}

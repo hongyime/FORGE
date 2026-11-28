@@ -22,13 +22,13 @@ func TestAuthStatusFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	s.authStatus(w, httptest.NewRequest("GET", "/api/auth/status", nil))
 
 	if w.Code != 503 {
-		t.Fatalf("status=%d, 503 을 기대했습니다 (읽기 실패를 미초기화로 보면 사용자가 /setup 으로 가서 비밀번호를 덮어씁니다); body=%s", w.Code, w.Body.String())
+		t.Fatalf("status=%d, 503 \uC744 \uAE30\uB300\uD588\uC2B5\uB2C8\uB2E4 (\uC77D\uAE30 \uC2E4\uD328\uB97C \uBBF8\uCD08\uAE30\uD654\uB85C \uBCF4\uBA74 \uC0AC\uC6A9\uC790\uAC00 /setup \uC73C\uB85C \uAC00\uC11C \uBE44\uBC00\uBC88\uD638\uB97C \uB36E\uC5B4\uC501\uB2C8\uB2E4); body=%s", w.Code, w.Body.String())
 	}
 	var payload struct {
 		Initialized *bool `json:"initialized"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err == nil && payload.Initialized != nil {
-		t.Fatalf("읽기 실패 시 initialized 를 답하면 안 됩니다: %v", *payload.Initialized)
+		t.Fatalf("\uC77D\uAE30 \uC2E4\uD328 \uC2DC initialized \uB97C \uB2F5\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4: %v", *payload.Initialized)
 	}
 }
 
@@ -77,10 +77,10 @@ func TestAuthInitFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	s.authInit(w, r)
 
 	if w.Code != 503 {
-		t.Fatalf("status=%d, 503 을 기대했습니다 (읽기 실패 시 통과시키면 인증되지 않은 요청이 기존 비밀번호를 덮어씁니다); body=%s", w.Code, w.Body.String())
+		t.Fatalf("status=%d, 503 \uC744 \uAE30\uB300\uD588\uC2B5\uB2C8\uB2E4 (\uC77D\uAE30 \uC2E4\uD328 \uC2DC \uD1B5\uACFC\uC2DC\uD0A4\uBA74 \uC778\uC99D\uB418\uC9C0 \uC54A\uC740 \uC694\uCCAD\uC774 \uAE30\uC874 \uBE44\uBC00\uBC88\uD638\uB97C \uB36E\uC5B4\uC501\uB2C8\uB2E4); body=%s", w.Code, w.Body.String())
 	}
 	if strings.Contains(w.Body.String(), "token") {
-		t.Fatalf("읽기 실패 시 token 을 발급하면 안 됩니다: %s", w.Body.String())
+		t.Fatalf("\uC77D\uAE30 \uC2E4\uD328 \uC2DC token \uC744 \uBC1C\uAE09\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4: %s", w.Body.String())
 	}
 }
 
@@ -108,7 +108,7 @@ func TestVerifyTokenFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.verifyToken(tok) {
-		t.Fatal("비밀번호 상태를 읽을 수 없는 동안에는 어떤 토큰도 통과하면 안 됩니다")
+		t.Fatal("\uBE44\uBC00\uBC88\uD638 \uC0C1\uD0DC\uB97C \uC77D\uC744 \uC218 \uC5C6\uB294 \uB3D9\uC548\uC5D0\uB294 \uC5B4\uB5A4 \uD1A0\uD070\uB3C4 \uD1B5\uACFC\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 }
 
@@ -129,7 +129,7 @@ func TestBootstrapAuthSkipsFirstRunWhenDataSourceUnavailable(t *testing.T) {
 	loaded := s.passHashLoaded
 	s.authMu.Unlock()
 	if loaded {
-		t.Fatal("읽기 실패를 \"비밀번호 없음\"으로 캐시하면 안 됩니다")
+		t.Fatal("\uC77D\uAE30 \uC2E4\uD328\uB97C \"\uBE44\uBC00\uBC88\uD638 \uC5C6\uC74C\"\uC73C\uB85C \uCE90\uC2DC\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 }
 
@@ -139,7 +139,7 @@ func TestBootstrapAdminPasswordEnvDoesNotOverwriteDB(t *testing.T) {
 	rig.s.bootstrapAuth()
 	first, err := rig.s.reloadPassHash()
 	if err != nil || first == "" {
-		t.Fatalf("첫 인스턴스가 비밀번호를 초기화해야 합니다 (err=%v)", err)
+		t.Fatalf("\uCCAB \uC778\uC2A4\uD134\uC2A4\uAC00 \uBE44\uBC00\uBC88\uD638\uB97C \uCD08\uAE30\uD654\uD574\uC57C \uD569\uB2C8\uB2E4 (err=%v)", err)
 	}
 
 	inserted, err := rig.s.m.pg.InsertSettingIfAbsent(authPassKey, "second-hash")
@@ -147,13 +147,13 @@ func TestBootstrapAdminPasswordEnvDoesNotOverwriteDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	if inserted {
-		t.Fatal("이미 있는 비밀번호 위에 insert 가 성공하면 안 됩니다")
+		t.Fatal("\uC774\uBBF8 \uC788\uB294 \uBE44\uBC00\uBC88\uD638 \uC704\uC5D0 insert \uAC00 \uC131\uACF5\uD558\uBA74 \uC548 \uB429\uB2C8\uB2E4")
 	}
 	t.Setenv(adminPasswordEnv, "second-admin-pass-456")
 	s2 := &Server{m: rig.s.m, jwtKey: rig.s.jwtKey}
 	s2.bootstrapAuth()
 	if got, _ := s2.reloadPassHash(); got != first {
-		t.Fatal("두 번째 인스턴스가 기존 비밀번호를 덮어썼습니다")
+		t.Fatal("\uB450 \uBC88\uC9F8 \uC778\uC2A4\uD134\uC2A4\uAC00 \uAE30\uC874 \uBE44\uBC00\uBC88\uD638\uB97C \uB36E\uC5B4\uC37C\uC2B5\uB2C8\uB2E4")
 	}
 }
 
@@ -162,10 +162,10 @@ func TestBootstrapAdminPasswordEnvRejectsOverBcryptLimitDB(t *testing.T) {
 	t.Setenv(adminPasswordEnv, strings.Repeat("a", 73))
 	rig.s.bootstrapAuth()
 	if h, _ := rig.s.reloadPassHash(); h != "" {
-		t.Fatal("72바이트를 넘는 환경 변수 비밀번호는 무시되어야 합니다")
+		t.Fatal("72\uBC14\uC774\uD2B8\uB97C \uB118\uB294 \uD658\uACBD \uBCC0\uC218 \uBE44\uBC00\uBC88\uD638\uB294 \uBB34\uC2DC\uB418\uC5B4\uC57C \uD569\uB2C8\uB2E4")
 	}
 	code, body := rig.do("POST", "/api/auth/init", "", map[string]any{"password": "manual-admin-pass-123"})
 	if code != 200 {
-		t.Fatalf("잘못된 환경 변수 값을 무시한 뒤 로컬 설정이 가능해야 합니다: status=%d body=%v", code, body)
+		t.Fatalf("\uC798\uBABB\uB41C \uD658\uACBD \uBCC0\uC218 \uAC12\uC744 \uBB34\uC2DC\uD55C \uB4A4 \uB85C\uCEEC \uC124\uC815\uC774 \uAC00\uB2A5\uD574\uC57C \uD569\uB2C8\uB2E4: status=%d body=%v", code, body)
 	}
 }

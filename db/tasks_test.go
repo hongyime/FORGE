@@ -15,7 +15,7 @@ func TestTaskLifecycleAndDeleteCascade(t *testing.T) {
 	}
 	t.Cleanup(func() { d.Close() })
 
-	tk, err := d.CreateTask("迁移测试", "目标X", nil, 0, 0)
+	tk, err := d.CreateTask("\u8FC1\u79FB\u6D4B\u8BD5", "\u76EE\u6807X", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,11 +121,11 @@ func TestTaskDeleteCascadeAssets(t *testing.T) {
 	}
 	t.Cleanup(func() { d.Close() })
 
-	first, err := d.CreateTask("级联删除测试", "目标A", nil, 0, 0)
+	first, err := d.CreateTask("\u7EA7\u8054\u5220\u9664\u6D4B\u8BD5", "\u76EE\u6807A", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := d.CreateTask("共享资产保留测试", "目标B", nil, 0, 0)
+	second, err := d.CreateTask("\u5171\u4EAB\u8D44\u4EA7\u4FDD\u7559\u6D4B\u8BD5", "\u76EE\u6807B", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +336,7 @@ func TestTaskRelationsAndLLMFailoverChain(t *testing.T) {
 	if _, err := d.MarkTaskLLMProfileQuotaExhausted(child.ID, profileIDs[1], "quota_exceeded"); err != nil {
 		t.Fatal(err)
 	}
-	last, err := d.MarkTaskLLMProfileQuotaExhausted(child.ID, profileIDs[2], "余额不足")
+	last, err := d.MarkTaskLLMProfileQuotaExhausted(child.ID, profileIDs[2], "\u4F59\u989D\u4E0D\u8DB3")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -637,7 +637,7 @@ RETURNING id`, domainB, companyB).Scan(&companyAssetB); err != nil {
 			t.Errorf("company asset %d missing from task", assetID)
 			continue
 		}
-		if asset.TaskSource != taskCompanyAssetSource || asset.TaskSourceSummary != "작업 생성 시 연결된 회사: "+companyName {
+		if asset.TaskSource != taskCompanyAssetSource || asset.TaskSourceSummary != "\uC791\uC5C5 \uC0DD\uC131 \uC2DC \uC5F0\uACB0\uB41C \uD68C\uC0AC: "+companyName {
 			t.Errorf("asset %d provenance=%q/%q", assetID, asset.TaskSource, asset.TaskSourceSummary)
 		}
 	}

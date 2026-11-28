@@ -15,13 +15,13 @@ func TestChatNowVarRenders(t *testing.T) {
 
 	PromptOverride = func(key string) (string, bool) {
 		if key == "tec_benchmark" {
-			return "当前时间:{{.Now}}", true
+			return "\u5F53\u524D\u65F6\u95F4:{{.Now}}", true
 		}
 		return "", false
 	}
 
 	out := chatSystem("tec_benchmark", "/app/data", "/tmp/x")
-	if !strings.Contains(out, "当前时间:") {
+	if !strings.Contains(out, "\u5F53\u524D\u65F6\u95F4:") {
 		t.Fatalf("custom prompt body missing, likely fell back to default: %q", out)
 	}
 	year := time.Now().Format("2006")
@@ -38,11 +38,11 @@ func TestChatDataDirVarRenders(t *testing.T) {
 	defer func() { PromptOverride = prev }()
 
 	PromptOverride = func(key string) (string, bool) {
-		return "数据根目录:{{.DataDir}}", true
+		return "\u6570\u636E\u6839\u76EE\u5F55:{{.DataDir}}", true
 	}
 
 	out := chatSystem("tec_benchmark", "/app/data", "/tmp/x")
-	if !strings.Contains(out, "数据根目录:/app/data") {
+	if !strings.Contains(out, "\u6570\u636E\u6839\u76EE\u5F55:/app/data") {
 		t.Fatalf("{{.DataDir}} did not render the data root: %q", out)
 	}
 }
@@ -54,11 +54,11 @@ func TestChatUnknownVarFallsBack(t *testing.T) {
 	defer func() { PromptOverride = prev }()
 
 	PromptOverride = func(key string) (string, bool) {
-		return "引用了不存在的变量:{{.Bogus}}", true
+		return "\u5F15\u7528\u4E86\u4E0D\u5B58\u5728\u7684\u53D8\u91CF:{{.Bogus}}", true
 	}
 
 	out := chatSystem("whatever", "/app/data", "/tmp/x")
-	if strings.Contains(out, "引用了不存在的变量") {
+	if strings.Contains(out, "\u5F15\u7528\u4E86\u4E0D\u5B58\u5728\u7684\u53D8\u91CF") {
 		t.Fatalf("broken template should have fallen back, got custom body: %q", out)
 	}
 	if !strings.Contains(out, DefaultAssistantPrompt) {

@@ -23,14 +23,14 @@ func bulkRecord(tr *Traffic, host string, n, size int) {
 func TestNewIndexEnablesIncrementalVacuum(t *testing.T) {
 	tr, _ := openTraffic(t)
 	if !tr.incrementalVacuum {
-		t.Fatal("新建索引库未启用增量回收")
+		t.Fatal("\u65B0\u5EFA\u7D22\u5F15\u5E93\u672A\u542F\u7528\u589E\u91CF\u56DE\u6536")
 	}
 	var mode int
 	if err := tr.DB().QueryRow(`PRAGMA auto_vacuum`).Scan(&mode); err != nil {
 		t.Fatal(err)
 	}
 	if mode != autoVacuumIncremental {
-		t.Fatalf("auto_vacuum=%d,应为 %d", mode, autoVacuumIncremental)
+		t.Fatalf("auto_vacuum=%d,\u5E94\u4E3A %d", mode, autoVacuumIncremental)
 	}
 }
 
@@ -45,17 +45,17 @@ func TestDeleteReclaimsIndexSpace(t *testing.T) {
 	bulkRecord(tr, host, 30, 200*1024)
 	grown := tr.indexBytes()
 	if grown < 5<<20 {
-		t.Fatalf("索引只有 %d 字节,样本不足以验证回收", grown)
+		t.Fatalf("\u7D22\u5F15\u53EA\u6709 %d \u5B57\u8282,\u6837\u672C\u4E0D\u8DB3\u4EE5\u9A8C\u8BC1\u56DE\u6536", grown)
 	}
 
 	if n, err := tr.DeleteHostsExact([]string{host}); err != nil || n != 30 {
-		t.Fatalf("DeleteHostsExact=(%d,%v),应为 (30,nil)", n, err)
+		t.Fatalf("DeleteHostsExact=(%d,%v),\u5E94\u4E3A (30,nil)", n, err)
 	}
-	tr.reaping.Wait() // 回收在后台分块进行
+	tr.reaping.Wait() // \u56DE\u6536\u5728\u540E\u53F0\u5206\u5757\u8FDB\u884C
 
 	after := tr.indexBytes()
 	if after > grown/4 {
-		t.Fatalf("删除后索引仍占 %d 字节(删除前 %d),空间没有还给文件系统", after, grown)
+		t.Fatalf("\u5220\u9664\u540E\u7D22\u5F15\u4ECD\u5360 %d \u5B57\u8282(\u5220\u9664\u524D %d),\u7A7A\u95F4\u6CA1\u6709\u8FD8\u7ED9\u6587\u4EF6\u7CFB\u7EDF", after, grown)
 	}
 	// A handful of pages incremental_vacuum could not move to the end of the file
 	// is a normal residual; the ~1500 that the deletion freed must be gone.
@@ -64,7 +64,7 @@ func TestDeleteReclaimsIndexSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if free > 64 {
-		t.Fatalf("仍有 %d 个空闲页未回收", free)
+		t.Fatalf("\u4ECD\u6709 %d \u4E2A\u7A7A\u95F2\u9875\u672A\u56DE\u6536", free)
 	}
 }
 
@@ -74,7 +74,7 @@ func TestDeleteReclaimsIndexSpace(t *testing.T) {
 func TestReclaimMergesFTSTombstones(t *testing.T) {
 	tr, _ := openTraffic(t)
 	if !tr.fts {
-		t.Skip("驱动未启用 FTS5")
+		t.Skip("\u9A71\u52A8\u672A\u542F\u7528 FTS5")
 	}
 	// Deleted in batches, which is what leaves tombstones spread over many
 	// segments rather than emptying the index in one shot.
@@ -82,7 +82,7 @@ func TestReclaimMergesFTSTombstones(t *testing.T) {
 		host := fmt.Sprintf("fts%d.example.com", round)
 		for i := 0; i < 20; i++ {
 			tr.record(newFlow(host, "GET", fmt.Sprintf("/p/%d", i), nil,
-				[]byte(strings.Repeat("secret token 中文正文 padding ", 200))))
+				[]byte(strings.Repeat("secret token \u4E2D\u6587\u6B63\u6587 padding ", 200))))
 		}
 		if _, err := tr.DeleteHostsExact([]string{host}); err != nil {
 			t.Fatal(err)
@@ -98,11 +98,11 @@ func TestReclaimMergesFTSTombstones(t *testing.T) {
 		t.Fatal(err)
 	}
 	if exchanges != 0 {
-		t.Fatalf("还剩 %d 条流量", exchanges)
+		t.Fatalf("\u8FD8\u5269 %d \u6761\u6D41\u91CF", exchanges)
 	}
 	// A fully merged, empty contentless index keeps only its structure rows.
 	if segments > 8 {
-		t.Fatalf("全文索引残留 %d 行段数据,tombstone 未被合并回收", segments)
+		t.Fatalf("\u5168\u6587\u7D22\u5F15\u6B8B\u7559 %d \u884C\u6BB5\u6570\u636E,tombstone \u672A\u88AB\u5408\u5E76\u56DE\u6536", segments)
 	}
 }
 
@@ -134,15 +134,15 @@ func TestReclaimOnLegacyIndexIsHarmless(t *testing.T) {
 	}
 	t.Cleanup(func() { tr.Close() })
 	if tr.incrementalVacuum {
-		t.Fatal("旧库不应报告已启用增量回收")
+		t.Fatal("\u65E7\u5E93\u4E0D\u5E94\u62A5\u544A\u5DF2\u542F\u7528\u589E\u91CF\u56DE\u6536")
 	}
 
 	const host = "legacy.example.com"
 	bulkRecord(tr, host, 8, 200*1024)
 	if n, err := tr.DeleteHostsExact([]string{host}); err != nil || n != 8 {
-		t.Fatalf("DeleteHostsExact=(%d,%v),应为 (8,nil)", n, err)
+		t.Fatalf("DeleteHostsExact=(%d,%v),\u5E94\u4E3A (8,nil)", n, err)
 	}
-	tr.reaping.Wait() // 必须收敛,不能卡在预算里
+	tr.reaping.Wait() // \u5FC5\u987B\u6536\u655B,\u4E0D\u80FD\u5361\u5728\u9884\u7B97\u91CC
 
 	// The freelist stays populated: that is the whole reason a compaction entry
 	// point is needed for pre-existing databases.
@@ -151,7 +151,7 @@ func TestReclaimOnLegacyIndexIsHarmless(t *testing.T) {
 		t.Fatal(err)
 	}
 	if free == 0 {
-		t.Fatal("旧库居然回收了空闲页,说明测试没有真的构造出旧库")
+		t.Fatal("\u65E7\u5E93\u5C45\u7136\u56DE\u6536\u4E86\u7A7A\u95F2\u9875,\u8BF4\u660E\u6D4B\u8BD5\u6CA1\u6709\u771F\u7684\u6784\u9020\u51FA\u65E7\u5E93")
 	}
 }
 
@@ -176,7 +176,7 @@ func TestDeleteAllPurgesAndCompacts(t *testing.T) {
 	}
 	grown := tr.indexBytes()
 	if grown < 5<<20 {
-		t.Fatalf("索引只有 %d 字节,样本不足", grown)
+		t.Fatalf("\u7D22\u5F15\u53EA\u6709 %d \u5B57\u8282,\u6837\u672C\u4E0D\u8DB3", grown)
 	}
 
 	deleted, reclaimed, err := tr.DeleteAll()
@@ -184,15 +184,15 @@ func TestDeleteAllPurgesAndCompacts(t *testing.T) {
 		t.Fatalf("DeleteAll: %v", err)
 	}
 	if deleted != 22 {
-		t.Fatalf("deleted=%d,应为 22", deleted)
+		t.Fatalf("deleted=%d,\u5E94\u4E3A 22", deleted)
 	}
 	tr.reaping.Wait()
 
 	if reclaimed < grown/2 {
-		t.Fatalf("只回收了 %d 字节(删除前索引 %d)", reclaimed, grown)
+		t.Fatalf("\u53EA\u56DE\u6536\u4E86 %d \u5B57\u8282(\u5220\u9664\u524D\u7D22\u5F15 %d)", reclaimed, grown)
 	}
 	if after := tr.indexBytes(); after > grown/8 {
-		t.Fatalf("清空后索引仍占 %d 字节(删除前 %d)", after, grown)
+		t.Fatalf("\u6E05\u7A7A\u540E\u7D22\u5F15\u4ECD\u5360 %d \u5B57\u8282(\u5220\u9664\u524D %d)", after, grown)
 	}
 	for _, q := range []string{
 		`SELECT COUNT(*) FROM exchanges`,
@@ -204,16 +204,16 @@ func TestDeleteAllPurgesAndCompacts(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c != 0 {
-			t.Fatalf("%s = %d,应为 0", q, c)
+			t.Fatalf("%s = %d,\u5E94\u4E3A 0", q, c)
 		}
 	}
 	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
-		t.Fatalf("孤立的历史 host 目录未被清理:%v", err)
+		t.Fatalf("\u5B64\u7ACB\u7684\u5386\u53F2 host \u76EE\u5F55\u672A\u88AB\u6E05\u7406:%v", err)
 	}
 	// Recording must keep working against the freshly rewritten file.
-	tr.record(newFlow("d.example.com", "GET", "/after", nil, []byte("清空后仍可录制")))
+	tr.record(newFlow("d.example.com", "GET", "/after", nil, []byte("\u6E05\u7A7A\u540E\u4ECD\u53EF\u5F55\u5236")))
 	if n, err := tr.Count(); err != nil || n != 1 {
-		t.Fatalf("清空后 Count=(%d,%v),应为 (1,nil)", n, err)
+		t.Fatalf("\u6E05\u7A7A\u540E Count=(%d,%v),\u5E94\u4E3A (1,nil)", n, err)
 	}
 }
 
@@ -233,7 +233,7 @@ func TestDeleteAllConvertsLegacyIndex(t *testing.T) {
 	}
 	t.Cleanup(func() { tr.Close() })
 	if tr.incrementalVacuum {
-		t.Fatal("旧库不应报告已启用增量回收")
+		t.Fatal("\u65E7\u5E93\u4E0D\u5E94\u62A5\u544A\u5DF2\u542F\u7528\u589E\u91CF\u56DE\u6536")
 	}
 
 	bulkRecord(tr, "legacy.example.com", 10, 200*1024)
@@ -241,7 +241,7 @@ func TestDeleteAllConvertsLegacyIndex(t *testing.T) {
 		t.Fatalf("DeleteAll: %v", err)
 	}
 	if !tr.incrementalVacuum {
-		t.Fatal("清空后旧库未被转换为增量回收模式")
+		t.Fatal("\u6E05\u7A7A\u540E\u65E7\u5E93\u672A\u88AB\u8F6C\u6362\u4E3A\u589E\u91CF\u56DE\u6536\u6A21\u5F0F")
 	}
 
 	// The converted database now reclaims on an ordinary host deletion.
@@ -252,6 +252,6 @@ func TestDeleteAllConvertsLegacyIndex(t *testing.T) {
 	}
 	tr.reaping.Wait()
 	if after := tr.indexBytes(); after > grown/4 {
-		t.Fatalf("转换后普通删除仍未回收:%d 字节(删除前 %d)", after, grown)
+		t.Fatalf("\u8F6C\u6362\u540E\u666E\u901A\u5220\u9664\u4ECD\u672A\u56DE\u6536:%d \u5B57\u8282(\u5220\u9664\u524D %d)", after, grown)
 	}
 }

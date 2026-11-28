@@ -56,7 +56,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			name:    "add/task-deleting",
 			handler: func(s *Server) http.HandlerFunc { return s.addGoal },
 			server:  deletingServer,
-			body:    `{"text":"SQL 인젝션 입증"}`,
+			body:    `{"text":"SQL \uC778\uC81D\uC158 \uC785\uC99D"}`,
 			code:    http.StatusConflict,
 			want:    errGoalTaskDeletingAdd,
 		},
@@ -72,7 +72,7 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			name:    "edit/task-deleting",
 			handler: func(s *Server) http.HandlerFunc { return s.editGoal },
 			server:  deletingServer,
-			body:    `{"text":"수정된 목표"}`,
+			body:    `{"text":"\uC218\uC815\uB41C \uBAA9\uD45C"}`,
 			gid:     "5",
 			code:    http.StatusConflict,
 			want:    errGoalTaskDeletingEdit,
@@ -102,11 +102,11 @@ func TestGoalHandlersResponsesLocalized(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c.handler(s)(rec, newReq(c.body, c.gid))
 			if rec.Code != c.code {
-				t.Fatalf("상태 코드 = %d, 기대 = %d (본문 %q)", rec.Code, c.code, rec.Body.String())
+				t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = %d (\uBCF8\uBB38 %q)", rec.Code, c.code, rec.Body.String())
 			}
 			got := decodeErrorField(t, rec.Body.Bytes())
 			if got != c.want {
-				t.Fatalf("응답 문구 = %q, 기대 = %q", got, c.want)
+				t.Fatalf("\uC751\uB2F5 \uBB38\uAD6C = %q, \uAE30\uB300 = %q", got, c.want)
 			}
 			assertEnglishOutput(t, c.name, got)
 		})

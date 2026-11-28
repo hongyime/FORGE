@@ -120,14 +120,14 @@ func TestSeedRefreshesEnglishLabelsOnlyForBuiltins(t *testing.T) {
 	}
 	defer d.Close()
 
-	if _, err := d.Exec(`UPDATE agents SET name='规划', description='旧中文描述' WHERE key='planner'`); err != nil {
+	if _, err := d.Exec(`UPDATE agents SET name='\u89C4\u5212', description='\u65E7\u4E2D\u6587\u63CF\u8FF0' WHERE key='planner'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Exec(`UPDATE agent_prompt_vars SET description='任务总目标' WHERE var_name='Goal' AND agent_id=(SELECT id FROM agents WHERE key='planner')`); err != nil {
+	if _, err := d.Exec(`UPDATE agent_prompt_vars SET description='\u4EFB\u52A1\u603B\u76EE\u6807' WHERE var_name='Goal' AND agent_id=(SELECT id FROM agents WHERE key='planner')`); err != nil {
 		t.Fatal(err)
 	}
 	_ = d.DeleteAgent("test_seed_user_agent")
-	user, err := d.CreateAgent("test_seed_user_agent", "사용자 에이전트", "사용자 설명")
+	user, err := d.CreateAgent("test_seed_user_agent", "\uC0AC\uC6A9\uC790 \uC5D0\uC774\uC804\uD2B8", "\uC0AC\uC6A9\uC790 \uC124\uBA85")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestSeedRefreshesEnglishLabelsOnlyForBuiltins(t *testing.T) {
 	if err := d2.QueryRow(`SELECT name, COALESCE(description,'') FROM agents WHERE key=$1`, user.Key).Scan(&userName, &userDesc); err != nil {
 		t.Fatal(err)
 	}
-	if userName != "사용자 에이전트" || userDesc != "사용자 설명" {
+	if userName != "\uC0AC\uC6A9\uC790 \uC5D0\uC774\uC804\uD2B8" || userDesc != "\uC0AC\uC6A9\uC790 \uC124\uBA85" {
 		t.Fatalf("user agent labels changed: %q / %q", userName, userDesc)
 	}
 }

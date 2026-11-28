@@ -15,7 +15,7 @@ func retestDB(t *testing.T) (*DB, int64) {
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
-	fid, err := d.AddFinding(0, 0, "retest-test", "测试漏洞", "high", "original summary", "original evidence", "worker", nil)
+	fid, err := d.AddFinding(0, 0, "retest-test", "\u6D4B\u8BD5\u6F0F\u6D1E", "high", "original summary", "original evidence", "worker", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestRetestAtomicDeduplicationAndHistory(t *testing.T) {
 	ids := make([]int64, 0, 8)
 	for range 8 {
 		wg.Go(func() {
-			r, c, created, err := d.CreateFindingRetest(t.Context(), fid, "  修复版本 v2  ")
+			r, c, created, err := d.CreateFindingRetest(t.Context(), fid, "  \u4FEE\u590D\u7248\u672C v2  ")
 			if err != nil {
 				t.Error(err)
 				return
@@ -92,7 +92,7 @@ func TestRetestAtomicDeduplicationAndHistory(t *testing.T) {
 		t.Fatal("unscoped write accepted", err)
 	}
 	for range 2 {
-		if err := d.RecordFindingRetestResult(ctx, *r.ConversationID, "fixed", "修复验证通过", "正常对照可用,原触发条件失效"); err != nil {
+		if err := d.RecordFindingRetestResult(ctx, *r.ConversationID, "fixed", "\u4FEE\u590D\u9A8C\u8BC1\u901A\u8FC7", "\u6B63\u5E38\u5BF9\u7167\u53EF\u7528,\u539F\u89E6\u53D1\u6761\u4EF6\u5931\u6548"); err != nil {
 			t.Fatal(err)
 		}
 	}

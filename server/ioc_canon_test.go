@@ -8,7 +8,7 @@ func TestCanonDomain(t *testing.T) {
 		"  api.example.com  ":   "api.example.com",
 		"example.com":           "example.com",
 		"example.com:8443":      "example.com",
-		"BÜCHER.example":        "xn--bcher-kva.example",
+		"B\u00DCCHER.example":   "xn--bcher-kva.example",
 		"www.example.com":       "www.example.com",
 		"":                      "",
 		"trailing.dot.example.": "trailing.dot.example",

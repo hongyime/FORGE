@@ -33,11 +33,11 @@ func TestNotifyChannelLookupErrLocalized(t *testing.T) {
 	rec := httptest.NewRecorder()
 	notifyChannelLookupErr(rec, db.ErrNotificationChannelNotFound)
 	if rec.Code != 404 {
-		t.Fatalf("상태 코드 = %d, 기대 = 404 (본문 %q)", rec.Code, rec.Body.String())
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = 404 (\uBCF8\uBB38 %q)", rec.Code, rec.Body.String())
 	}
 	got := decodeErrorField(t, rec.Body.Bytes())
 	if got != notifyErrChannelNotFound {
-		t.Fatalf("응답 문구 = %q, 기대 = %q", got, notifyErrChannelNotFound)
+		t.Fatalf("\uC751\uB2F5 \uBB38\uAD6C = %q, \uAE30\uB300 = %q", got, notifyErrChannelNotFound)
 	}
 	assertEnglishOutput(t, "channel_not_found", got)
 }
@@ -46,13 +46,13 @@ func TestNotifyTestMessageLocalized(t *testing.T) {
 	const base = "https://forge.example.test"
 	msg := notifyTestMessage(base)
 	if len(msg.Items) != 1 {
-		t.Fatalf("테스트 메시지 항목 수 = %d, 기대 = 1", len(msg.Items))
+		t.Fatalf("\uD14C\uC2A4\uD2B8 \uBA54\uC2DC\uC9C0 \uD56D\uBAA9 \uC218 = %d, \uAE30\uB300 = 1", len(msg.Items))
 	}
 	item := msg.Items[0]
 	assertEnglishOutput(t, "test.name", item.Name)
 	assertEnglishOutput(t, "test.class", item.VulnClass)
 	assertEnglishOutput(t, "test.summary", item.Summary)
 	if msg.HomeURL != base || item.DetailURL != base {
-		t.Fatalf("링크 보존 실패: HomeURL=%q DetailURL=%q (기대 %q)", msg.HomeURL, item.DetailURL, base)
+		t.Fatalf("\uB9C1\uD06C \uBCF4\uC874 \uC2E4\uD328: HomeURL=%q DetailURL=%q (\uAE30\uB300 %q)", msg.HomeURL, item.DetailURL, base)
 	}
 }

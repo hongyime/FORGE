@@ -22,7 +22,7 @@ func TestSkillZipErrorsLocalized(t *testing.T) {
 
 	// A non-zip upload must reach the user as a Korean hint, not a raw stdlib error.
 	if _, err := newSkillZipReader([]byte("this is not a zip archive")); err == nil {
-		t.Fatal("비-zip 입력은 오류를 반환해야 합니다")
+		t.Fatal("\uBE44-zip \uC785\uB825\uC740 \uC624\uB958\uB97C \uBC18\uD658\uD574\uC57C \uD569\uB2C8\uB2E4")
 	} else {
 		assertEnglishOutput(t, "newSkillZipReader", err.Error())
 		if !strings.Contains(err.Error(), "zip") {
@@ -35,7 +35,7 @@ func TestSkillZipErrorsLocalized(t *testing.T) {
 	for m, name := range zipMethodNames {
 		for _, r := range name {
 			if unicode.Is(unicode.Han, r) {
-				t.Fatalf("zipMethodNames[%d] = %q 에 중국어 한자가 남아 있습니다", m, name)
+				t.Fatalf("zipMethodNames[%d] = %q \uC5D0 \uC911\uAD6D\uC5B4 \uD55C\uC790\uAC00 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4", m, name)
 			}
 		}
 	}

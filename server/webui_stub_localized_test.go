@@ -20,14 +20,14 @@ func TestWebUIStubErrorLocalized(t *testing.T) {
 	(&Server{}).webuiHandler().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNotFound {
-		t.Fatalf("상태 코드가 404 가 아닙니다: %d", rec.Code)
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC\uAC00 404 \uAC00 \uC544\uB2D9\uB2C8\uB2E4: %d", rec.Code)
 	}
 	body := strings.TrimSpace(rec.Body.String())
 	assertEnglishOutput(t, "webui.stub", body)
 
 	for _, want := range []string{"next dev", "-tags embedui"} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("명령 참조 %q 가 응답에 없습니다: %q", want, body)
+			t.Fatalf("\uBA85\uB839 \uCC38\uC870 %q \uAC00 \uC751\uB2F5\uC5D0 \uC5C6\uC2B5\uB2C8\uB2E4: %q", want, body)
 		}
 	}
 }

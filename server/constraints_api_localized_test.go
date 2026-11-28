@@ -54,7 +54,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			name:    "add/task-deleting",
 			handler: func(s *Server) http.HandlerFunc { return s.addConstraint },
 			server:  deletingServer,
-			body:    `{"text":"현재 포트만 테스트","kind":"allow"}`,
+			body:    `{"text":"\uD604\uC7AC \uD3EC\uD2B8\uB9CC \uD14C\uC2A4\uD2B8","kind":"allow"}`,
 			code:    http.StatusConflict,
 			want:    errConstraintTaskDeletingAdd,
 		},
@@ -70,7 +70,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			name:    "add/kind-invalid",
 			handler: func(s *Server) http.HandlerFunc { return s.addConstraint },
 			server:  liveServer,
-			body:    `{"text":"다른 포트 스캔 금지","kind":"maybe"}`,
+			body:    `{"text":"\uB2E4\uB978 \uD3EC\uD2B8 \uC2A4\uCE94 \uAE08\uC9C0","kind":"maybe"}`,
 			code:    http.StatusBadRequest,
 			want:    errConstraintKindInvalid,
 		},
@@ -78,7 +78,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			name:    "edit/task-deleting",
 			handler: func(s *Server) http.HandlerFunc { return s.editConstraint },
 			server:  deletingServer,
-			body:    `{"text":"수정된 제약","kind":"deny"}`,
+			body:    `{"text":"\uC218\uC815\uB41C \uC81C\uC57D","kind":"deny"}`,
 			cid:     "5",
 			code:    http.StatusConflict,
 			want:    errConstraintTaskDeletingEdit,
@@ -96,7 +96,7 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			name:    "edit/kind-invalid",
 			handler: func(s *Server) http.HandlerFunc { return s.editConstraint },
 			server:  liveServer,
-			body:    `{"text":"수정된 제약","kind":"nope"}`,
+			body:    `{"text":"\uC218\uC815\uB41C \uC81C\uC57D","kind":"nope"}`,
 			cid:     "5",
 			code:    http.StatusBadRequest,
 			want:    errConstraintKindInvalid,
@@ -117,11 +117,11 @@ func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c.handler(s)(rec, newReq(c.body, c.cid))
 			if rec.Code != c.code {
-				t.Fatalf("상태 코드 = %d, 기대 = %d (본문 %q)", rec.Code, c.code, rec.Body.String())
+				t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = %d (\uBCF8\uBB38 %q)", rec.Code, c.code, rec.Body.String())
 			}
 			got := decodeErrorField(t, rec.Body.Bytes())
 			if got != c.want {
-				t.Fatalf("응답 문구 = %q, 기대 = %q", got, c.want)
+				t.Fatalf("\uC751\uB2F5 \uBB38\uAD6C = %q, \uAE30\uB300 = %q", got, c.want)
 			}
 			assertEnglishOutput(t, c.name, got)
 		})

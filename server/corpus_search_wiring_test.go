@@ -33,8 +33,8 @@ func TestCorpusSearchWiring(t *testing.T) {
 	// Hermetic corpus: reuse the T16 fixture helpers so the real extract/index is
 	// never read and the text tree lives under t.TempDir().
 	useCorpusFixture(t, []corpusFixtureDoc{
-		{file: "02/sql.md", text: "## SQL 注入\n这里讲 sql注入 的检测与利用,waf bypass 也是相关话题."},
-		{file: "04/recon.md", text: "# 侦察\nnmap 扫描与端口发现."},
+		{file: "02/sql.md", text: "## SQL \u6CE8\u5165\n\u8FD9\u91CC\u8BB2 sql\u6CE8\u5165 \u7684\u68C0\u6D4B\u4E0E\u5229\u7528,waf bypass \u4E5F\u662F\u76F8\u5173\u8BDD\u9898."},
+		{file: "04/recon.md", text: "# \u4FA6\u5BDF\nnmap \u626B\u63CF\u4E0E\u7AEF\u53E3\u53D1\u73B0."},
 	})
 
 	// The real host-tools provider needs only the DB: traffic capture is off with a
@@ -170,7 +170,7 @@ func TestCorpusSearchWiring(t *testing.T) {
 	t.Logf("unbound agent t_corpus_b: raw_augment_has_tool=true resolved_has_tool=false tools=%d", len(toolsB))
 
 	// A calls it: bounded JSON payload with at least one hit and provenance.
-	res, err := toolA.Call(ctx, json.RawMessage(`{"query":"sql注入","k":3}`), nil)
+	res, err := toolA.Call(ctx, json.RawMessage(`{"query":"sql\u6CE8\u5165","k":3}`), nil)
 	if err != nil {
 		t.Fatalf("bound agent call: %v", err)
 	}

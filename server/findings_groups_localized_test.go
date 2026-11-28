@@ -17,17 +17,17 @@ func TestDeepenFindingBodyTooLargeLocalized(t *testing.T) {
 	s.deepenFinding(rec, req)
 
 	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("상태 코드 = %d, 기대 = %d (본문 %q)", rec.Code, http.StatusRequestEntityTooLarge, rec.Body.String())
+		t.Fatalf("\uC0C1\uD0DC \uCF54\uB4DC = %d, \uAE30\uB300 = %d (\uBCF8\uBB38 %q)", rec.Code, http.StatusRequestEntityTooLarge, rec.Body.String())
 	}
 	var resp struct {
 		Error string `json:"error"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("응답 JSON 파싱 실패: %v (본문 %q)", err, rec.Body.String())
+		t.Fatalf("\uC751\uB2F5 JSON \uD30C\uC2F1 \uC2E4\uD328: %v (\uBCF8\uBB38 %q)", err, rec.Body.String())
 	}
 	want := "The request body is too large"
 	if resp.Error != want {
-		t.Fatalf("응답 문구 = %q, 기대 = %q", resp.Error, want)
+		t.Fatalf("\uC751\uB2F5 \uBB38\uAD6C = %q, \uAE30\uB300 = %q", resp.Error, want)
 	}
 	assertEnglishOutput(t, "body_too_large", resp.Error)
 }

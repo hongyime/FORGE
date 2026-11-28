@@ -14,12 +14,12 @@ import (
 // symbol, so pinning the constant here protects the user-facing text too.
 func TestManualTaskScopeSummaryLocalized(t *testing.T) {
 	if manualTaskScopeSummary == "" {
-		t.Fatal("manualTaskScopeSummary: 빈 문자열")
+		t.Fatal("manualTaskScopeSummary: \uBE48 \uBB38\uC790\uC5F4")
 	}
 	hasLatin := false
 	for _, r := range manualTaskScopeSummary {
 		if unicode.Is(unicode.Han, r) {
-			t.Fatalf("manualTaskScopeSummary: 중국어 한자가 남아 있습니다: %q", manualTaskScopeSummary)
+			t.Fatalf("manualTaskScopeSummary: \uC911\uAD6D\uC5B4 \uD55C\uC790\uAC00 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4: %q", manualTaskScopeSummary)
 		}
 		if unicode.Is(unicode.Hangul, r) {
 			t.Fatalf("manualTaskScopeSummary: Korean remains at the English default: %q", manualTaskScopeSummary)
@@ -29,6 +29,6 @@ func TestManualTaskScopeSummaryLocalized(t *testing.T) {
 		}
 	}
 	if !hasLatin {
-		t.Fatalf("manualTaskScopeSummary: 라틴 문자가 없습니다: %q", manualTaskScopeSummary)
+		t.Fatalf("manualTaskScopeSummary: \uB77C\uD2F4 \uBB38\uC790\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4: %q", manualTaskScopeSummary)
 	}
 }

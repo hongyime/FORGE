@@ -51,7 +51,7 @@ func TestBuildFindingAssetTree(t *testing.T) {
 	}
 	defer d.Close()
 
-	tk, err := d.CreateTask("资产树测试", "目标", nil, 0, 0)
+	tk, err := d.CreateTask("\u8D44\u4EA7\u6811\u6D4B\u8BD5", "\u76EE\u6807", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,15 +73,15 @@ func TestBuildFindingAssetTree(t *testing.T) {
 		"domain": sub, "root_domain": root, "url": "http://" + sub + ":8080", "port": 8080, "service_type": "http",
 	})
 
-	if _, err := d.AddFinding(tk.ID, 0, "XSS", "反射型 XSS", "high", "s", "e", "w", []int64{epID}); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "XSS", "\u53CD\u5C04\u578B XSS", "high", "s", "e", "w", []int64{epID}); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := d.AddFinding(tk.ID, 0, "Info", "信息泄露", "low", "s", "e", "w", []int64{svcID}); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "Info", "\u4FE1\u606F\u6CC4\u9732", "low", "s", "e", "w", []int64{svcID}); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := d.AddFinding(tk.ID, 0, "Misc", "孤儿", "medium", "s", "e", "w", []int64{999000111}); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "Misc", "\u5B64\u513F", "medium", "s", "e", "w", []int64{999000111}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -122,7 +122,7 @@ func TestBuildFindingAssetTree(t *testing.T) {
 		t.Errorf("root totals: want 2/high1/low1, got %d/high%d/low%d", rootNode.Total, rootNode.High, rootNode.Low)
 	}
 	if rootNode.Self != 0 {
-		t.Errorf("root self: want 0 (只是祖先), got %d", rootNode.Self)
+		t.Errorf("root self: want 0 (\u53EA\u662F\u7956\u5148), got %d", rootNode.Self)
 	}
 	if svcNode.Total != 2 || svcNode.Self != 1 {
 		t.Errorf("service total/self: want 2/1, got %d/%d", svcNode.Total, svcNode.Self)
@@ -151,7 +151,7 @@ func TestFindingAssetScopeFilter(t *testing.T) {
 	}
 	defer d.Close()
 
-	tk, err := d.CreateTask("资产筛选测试", "目标", nil, 0, 0)
+	tk, err := d.CreateTask("\u8D44\u4EA7\u7B5B\u9009\u6D4B\u8BD5", "\u76EE\u6807", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,17 +165,17 @@ func TestFindingAssetScopeFilter(t *testing.T) {
 	subID := seedTreeAsset(t, d, "subdomain", map[string]any{"domain": sub, "root_domain": root})
 	otherID := seedTreeAsset(t, d, "root_domain", map[string]any{"domain": other, "root_domain": other})
 
-	if _, err := d.AddFinding(tk.ID, 0, "A", "子域名上的", "high", "s", "e", "w", []int64{subID}); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "A", "\u5B50\u57DF\u540D\u4E0A\u7684", "high", "s", "e", "w", []int64{subID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.AddFinding(tk.ID, 0, "B", "别的根域名上的", "high", "s", "e", "w", []int64{otherID}); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "B", "\u522B\u7684\u6839\u57DF\u540D\u4E0A\u7684", "high", "s", "e", "w", []int64{otherID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.AddFinding(tk.ID, 0, "C", "没有资产的", "high", "s", "e", "w", nil); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "C", "\u6CA1\u6709\u8D44\u4EA7\u7684", "high", "s", "e", "w", nil); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := d.AddFinding(tk.ID, 0, "D", "资产已删除", "high", "s", "e", "w", []int64{999000333}); err != nil {
+	if _, err := d.AddFinding(tk.ID, 0, "D", "\u8D44\u4EA7\u5DF2\u5220\u9664", "high", "s", "e", "w", []int64{999000333}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,11 +185,11 @@ func TestFindingAssetScopeFilter(t *testing.T) {
 		scope string
 		want  int
 	}{
-		{"整棵子树", assetKey(rootID), 1},      // 根域名下只有子域名那条
-		{"叶子节点", assetKey(subID), 1},       // 子域名自身
-		{"另一棵树", assetKey(otherID), 1},     // 互不串味
-		{"未关联", FindingUnassignedAsset, 2}, // asset_ids 为空的 + 指向已删资产的
-		{"不存在的节点", "a:999000222", 0},       // 当前筛选下没有该节点 -> 空结果,不是不过滤
+		{"\u6574\u68F5\u5B50\u6811", assetKey(rootID), 1},          // \u6839\u57DF\u540D\u4E0B\u53EA\u6709\u5B50\u57DF\u540D\u90A3\u6761
+		{"\u53F6\u5B50\u8282\u70B9", assetKey(subID), 1},           // \u5B50\u57DF\u540D\u81EA\u8EAB
+		{"\u53E6\u4E00\u68F5\u6811", assetKey(otherID), 1},         // \u4E92\u4E0D\u4E32\u5473
+		{"\u672A\u5173\u8054", FindingUnassignedAsset, 2},          // asset_ids \u4E3A\u7A7A\u7684 + \u6307\u5411\u5DF2\u5220\u8D44\u4EA7\u7684
+		{"\u4E0D\u5B58\u5728\u7684\u8282\u70B9", "a:999000222", 0}, // \u5F53\u524D\u7B5B\u9009\u4E0B\u6CA1\u6709\u8BE5\u8282\u70B9 -> \u7A7A\u7ED3\u679C,\u4E0D\u662F\u4E0D\u8FC7\u6EE4
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

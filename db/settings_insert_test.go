@@ -21,7 +21,7 @@ func TestInsertSettingIfAbsentDoesNotOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !inserted {
-		t.Fatal("최초 쓰기는 inserted=true 여야 합니다")
+		t.Fatal("\uCD5C\uCD08 \uC4F0\uAE30\uB294 inserted=true \uC5EC\uC57C \uD569\uB2C8\uB2E4")
 	}
 
 	inserted, err = d.InsertSettingIfAbsent(key, "second")
@@ -29,7 +29,7 @@ func TestInsertSettingIfAbsentDoesNotOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	if inserted {
-		t.Fatal("키가 이미 있으면 inserted=false 여야 합니다")
+		t.Fatal("\uD0A4\uAC00 \uC774\uBBF8 \uC788\uC73C\uBA74 inserted=false \uC5EC\uC57C \uD569\uB2C8\uB2E4")
 	}
 
 	got, ok, err := d.GetSetting(key)
@@ -37,6 +37,6 @@ func TestInsertSettingIfAbsentDoesNotOverwrite(t *testing.T) {
 		t.Fatalf("GetSetting: ok=%v err=%v", ok, err)
 	}
 	if got != "first" {
-		t.Fatalf("값이 %q 로 덮였습니다. %q 를 유지해야 합니다", got, "first")
+		t.Fatalf("\uAC12\uC774 %q \uB85C \uB36E\uC600\uC2B5\uB2C8\uB2E4. %q \uB97C \uC720\uC9C0\uD574\uC57C \uD569\uB2C8\uB2E4", got, "first")
 	}
 }

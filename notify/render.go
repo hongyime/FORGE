@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 )
 
-const ellipsis = "..."
+const ellipsis = "\u2026"
 
 // TruncateBytes truncates s to at most max bytes, ensuring the result is valid UTF-8 and
 // does not cut a multi-byte character.

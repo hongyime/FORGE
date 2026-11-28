@@ -680,7 +680,7 @@ func TestEffortFor(t *testing.T) {
 // boundaries (valid UTF-8 each), reassemble exactly, and degenerate input
 // stays degenerate.
 func TestChunkTextReassembly(t *testing.T) {
-	text := strings.Repeat("αβγ", 900) + "ascii tail 末"
+	text := strings.Repeat("\u03B1\u03B2\u03B3", 900) + "ascii tail \u672B"
 	var re strings.Builder
 	for _, c := range chunkText(text, 7) {
 		if !utf8.ValidString(c) {

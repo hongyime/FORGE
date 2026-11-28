@@ -175,7 +175,7 @@ func TestIsQuotaExhaustedError(t *testing.T) {
 		`billing_hard_limit_reached`,
 		`billing_not_active`,
 		`HTTP status 402 Payment Required`,
-		`账户余额不足,请充值`,
+		`\u8D26\u6237\u4F59\u989D\u4E0D\u8DB3,\u8BF7\u5145\u503C`,
 		`credit balance is too low`,
 	}
 	for _, message := range positive {

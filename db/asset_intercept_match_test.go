@@ -16,40 +16,40 @@ func TestMatchAssetInterceptRules(t *testing.T) {
 		want    bool
 		wantVal string
 	}{
-		{"内置模糊政府域名命中", []AssetInterceptRule{rule("fuzzy_domain", ".gov.cn", true)},
+		{"\u5185\u7F6E\u6A21\u7CCA\u653F\u5E9C\u57DF\u540D\u547D\u4E2D", []AssetInterceptRule{rule("fuzzy_domain", ".gov.cn", true)},
 			[]string{"www.beijing.gov.cn"}, nil, nil, true, "www.beijing.gov.cn"},
-		{"模糊教育域名命中", []AssetInterceptRule{rule("fuzzy_domain", ".edu", true)},
+		{"\u6A21\u7CCA\u6559\u80B2\u57DF\u540D\u547D\u4E2D", []AssetInterceptRule{rule("fuzzy_domain", ".edu", true)},
 			[]string{"mit.edu"}, nil, nil, true, "mit.edu"},
-		{"全等域名命中大小写不敏感", []AssetInterceptRule{rule("exact_domain", "Example.com", true)},
+		{"\u5168\u7B49\u57DF\u540D\u547D\u4E2D\u5927\u5C0F\u5199\u4E0D\u654F\u611F", []AssetInterceptRule{rule("exact_domain", "Example.com", true)},
 			[]string{"example.com"}, nil, nil, true, "example.com"},
-		{"全等域名不命中子域", []AssetInterceptRule{rule("exact_domain", "example.com", true)},
+		{"\u5168\u7B49\u57DF\u540D\u4E0D\u547D\u4E2D\u5B50\u57DF", []AssetInterceptRule{rule("exact_domain", "example.com", true)},
 			[]string{"a.example.com"}, nil, nil, false, ""},
-		{"全等IP命中", []AssetInterceptRule{rule("exact_ip", "203.0.113.5", true)},
+		{"\u5168\u7B49IP\u547D\u4E2D", []AssetInterceptRule{rule("exact_ip", "203.0.113.5", true)},
 			nil, []string{"203.0.113.5"}, nil, true, "203.0.113.5"},
-		{"模糊IP前缀命中", []AssetInterceptRule{rule("fuzzy_ip", "203.0.113.", true)},
+		{"\u6A21\u7CCAIP\u524D\u7F00\u547D\u4E2D", []AssetInterceptRule{rule("fuzzy_ip", "203.0.113.", true)},
 			nil, []string{"203.0.113.99"}, nil, true, "203.0.113.99"},
-		{"CIDR 命中", []AssetInterceptRule{rule("cidr", "192.168.0.0/16", true)},
+		{"CIDR \u547D\u4E2D", []AssetInterceptRule{rule("cidr", "192.168.0.0/16", true)},
 			nil, []string{"192.168.5.20"}, nil, true, "192.168.5.20"},
-		{"CIDR 不命中", []AssetInterceptRule{rule("cidr", "192.168.0.0/16", true)},
+		{"CIDR \u4E0D\u547D\u4E2D", []AssetInterceptRule{rule("cidr", "192.168.0.0/16", true)},
 			nil, []string{"10.0.0.1"}, nil, false, ""},
-		{"全等URL命中", []AssetInterceptRule{rule("exact_url", "https://a.gov.cn/login", true)},
+		{"\u5168\u7B49URL\u547D\u4E2D", []AssetInterceptRule{rule("exact_url", "https://a.gov.cn/login", true)},
 			nil, nil, []string{"https://a.gov.cn/login"}, true, "https://a.gov.cn/login"},
-		{"模糊URL命中路径", []AssetInterceptRule{rule("fuzzy_url", "/admin", true)},
+		{"\u6A21\u7CCAURL\u547D\u4E2D\u8DEF\u5F84", []AssetInterceptRule{rule("fuzzy_url", "/admin", true)},
 			nil, nil, []string{"https://x.com/admin/panel"}, true, "https://x.com/admin/panel"},
-		{"禁用规则不命中", []AssetInterceptRule{rule("fuzzy_domain", ".gov.cn", false)},
+		{"\u7981\u7528\u89C4\u5219\u4E0D\u547D\u4E2D", []AssetInterceptRule{rule("fuzzy_domain", ".gov.cn", false)},
 			[]string{"www.gov.cn"}, nil, nil, false, ""},
-		{"无规则不命中", nil, []string{"www.gov.cn"}, nil, nil, false, ""},
-		{"空pattern不命中", []AssetInterceptRule{rule("fuzzy_domain", "  ", true)},
+		{"\u65E0\u89C4\u5219\u4E0D\u547D\u4E2D", nil, []string{"www.gov.cn"}, nil, nil, false, ""},
+		{"\u7A7Apattern\u4E0D\u547D\u4E2D", []AssetInterceptRule{rule("fuzzy_domain", "  ", true)},
 			[]string{"www.gov.cn"}, nil, nil, false, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			r, val, ok := MatchAssetInterceptRules(c.rules, c.domains, c.ips, c.urls)
 			if ok != c.want {
-				t.Fatalf("命中 = %v, 期望 %v (rule=%+v)", ok, c.want, r)
+				t.Fatalf("\u547D\u4E2D = %v, \u671F\u671B %v (rule=%+v)", ok, c.want, r)
 			}
 			if ok && val != c.wantVal {
-				t.Fatalf("命中值 = %q, 期望 %q", val, c.wantVal)
+				t.Fatalf("\u547D\u4E2D\u503C = %q, \u671F\u671B %q", val, c.wantVal)
 			}
 		})
 	}
@@ -60,28 +60,28 @@ func TestEvaluateAssetGate(t *testing.T) {
 	allow := []AssetInterceptRule{rule("fuzzy_domain", "example.com", true)}
 
 	if d := EvaluateAssetGate(block, allow, []string{"www.gov.cn"}, nil, nil); d.Allowed {
-		t.Fatal("命中拦截规则应被拒绝")
+		t.Fatal("\u547D\u4E2D\u62E6\u622A\u89C4\u5219\u5E94\u88AB\u62D2\u7EDD")
 	}
 
 	d := EvaluateAssetGate(block, allow, []string{"foo.other.com"}, nil, nil)
 	if d.Allowed {
-		t.Fatal("有白名单且不命中应被拒绝")
+		t.Fatal("\u6709\u767D\u540D\u5355\u4E14\u4E0D\u547D\u4E2D\u5E94\u88AB\u62D2\u7EDD")
 	}
 	if d.Reason == "" {
-		t.Fatal("拒绝应带原因")
+		t.Fatal("\u62D2\u7EDD\u5E94\u5E26\u539F\u56E0")
 	}
 
 	if d := EvaluateAssetGate(block, allow, []string{"api.example.com"}, nil, nil); !d.Allowed {
-		t.Fatal("命中白名单应放行")
+		t.Fatal("\u547D\u4E2D\u767D\u540D\u5355\u5E94\u653E\u884C")
 	}
 
 	if d := EvaluateAssetGate(block, nil, []string{"foo.other.com"}, nil, nil); !d.Allowed {
-		t.Fatal("无白名单时未命中拦截应放行")
+		t.Fatal("\u65E0\u767D\u540D\u5355\u65F6\u672A\u547D\u4E2D\u62E6\u622A\u5E94\u653E\u884C")
 	}
 
 	disabledAllow := []AssetInterceptRule{rule("fuzzy_domain", "example.com", false)}
 	if d := EvaluateAssetGate(nil, disabledAllow, []string{"foo.other.com"}, nil, nil); !d.Allowed {
-		t.Fatal("白名单全禁用时应放行")
+		t.Fatal("\u767D\u540D\u5355\u5168\u7981\u7528\u65F6\u5E94\u653E\u884C")
 	}
 
 	if d := EvaluateAssetGate(
@@ -89,7 +89,7 @@ func TestEvaluateAssetGate(t *testing.T) {
 		[]AssetInterceptRule{rule("fuzzy_domain", ".gov.cn", true)},
 		[]string{"www.gov.cn"}, nil, nil,
 	); d.Allowed {
-		t.Fatal("拦截应优先于允许")
+		t.Fatal("\u62E6\u622A\u5E94\u4F18\u5148\u4E8E\u5141\u8BB8")
 	}
 }
 
@@ -107,16 +107,16 @@ func TestAssetInterceptCandidates(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("URL host 未拆入域名候选: %v", domains)
+		t.Fatalf("URL host \u672A\u62C6\u5165\u57DF\u540D\u5019\u9009: %v", domains)
 	}
 	r, _, ok := MatchAssetInterceptRules([]AssetInterceptRule{rule("fuzzy_domain", ".gov.cn", true)}, domains, nil, urls)
 	if !ok {
-		t.Fatalf("仅带 URL 的政府服务资产应被 fuzzy_domain 命中, rule=%+v", r)
+		t.Fatalf("\u4EC5\u5E26 URL \u7684\u653F\u5E9C\u670D\u52A1\u8D44\u4EA7\u5E94\u88AB fuzzy_domain \u547D\u4E2D, rule=%+v", r)
 	}
 
 	b := &Asset{Type: "service", URL: "http://10.1.2.3/x"}
 	_, ips, _ := b.interceptCandidates()
 	if r, _, ok := MatchAssetInterceptRules([]AssetInterceptRule{rule("cidr", "10.0.0.0/8", true)}, nil, ips, nil); !ok {
-		t.Fatalf("URL 中的 IP 应被 CIDR 命中, ips=%v rule=%+v", ips, r)
+		t.Fatalf("URL \u4E2D\u7684 IP \u5E94\u88AB CIDR \u547D\u4E2D, ips=%v rule=%+v", ips, r)
 	}
 }
