@@ -103,7 +103,7 @@ func TestTranscriptErrorSummaryLocalized(t *testing.T) {
 			t.Fatalf("%s: err \uC6D0\uBB38\uC774 \uBCF4\uC874\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4: %q", c.name, got)
 		}
 
-		if strings.ContainsAny(got, "():") {
+		if strings.ContainsAny(got, "\uff08\uff09\uff1a") {
 			t.Fatalf("%s: \uC804\uAC01 \uBD80\uD638\uAC00 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4: %q", c.name, got)
 		}
 
