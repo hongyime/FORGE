@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FORGE 설치 스크립트: 1. 전부 Docker  2. 로컬 컴파일 실행
+# FORGE \uc124\uce58 \uc2a4\ud06c\ub9bd\ud2b8: 1. \uc804\ubd80 Docker  2. \ub85c\uceec \ucef4\ud30c\uc77c \uc2e4\ud589
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 
@@ -10,76 +10,76 @@ die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
-# -- docker 환경 감지 / 자동 설치 ------------------
+# -- docker \ud658\uacbd \uac10\uc9c0 / \uc790\ub3d9 \uc124\uce58 ------------------
 ensure_docker(){
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-    ok "docker 와 docker compose 를 확인했습니다"; return
+    ok "docker and docker compose found"; return
   fi
-  warn "docker / docker compose 를 찾을 수 없습니다"
+  warn "docker / docker compose not found"
   case "$(uname -s)" in
     Linux)
-      if [ "$(ask 'Docker 를 자동으로 설치할까요? (y/n)' y)" = y ]; then
+      if [ "$(ask 'Install Docker automatically? (y/n)' y)" = y ]; then
         curl -fsSL https://get.docker.com | sh
         sudo usermod -aG docker "$USER" || true
-        ok "Docker 설치를 완료했습니다 (사용자 그룹 변경은 다시 로그인해야 sudo 없이 적용됩니다)"
+        ok "Docker installed (sign in again for docker group changes to take effect)"
       else
-        die "docker 를 직접 설치한 뒤 다시 실행해 주세요"
+        die "install Docker manually, then run this script again"
       fi ;;
-    Darwin) die "macOS 에서는 Docker Desktop 을 설치해 주세요: https://www.docker.com/products/docker-desktop/" ;;
-    *)      die "docker 를 직접 설치한 뒤 다시 실행해 주세요" ;;
+    Darwin) die "install Docker Desktop on macOS: https://www.docker.com/products/docker-desktop/" ;;
+    *)      die "install Docker manually, then run this script again" ;;
   esac
 }
 
-# -- 1. 전부 Docker ------------------------------
+# -- 1. \uc804\ubd80 Docker ------------------------------
 install_docker(){
   ensure_docker
   if [ ! -f .env ]; then
     cp .env.example .env 2>/dev/null || true
     local pw key
-    pw="$(ask 'Postgres 비밀번호 (엔터를 누르면 무작위 생성)' "$(rand)")"
-    key="$(ask 'ANTHROPIC_API_KEY (비워 둬도 되며 나중에 UI 에서 설정)' '')"
+    pw="$(ask 'Postgres password (Enter generates one)' "$(rand)")"
+    key="$(ask 'ANTHROPIC_API_KEY (optional; configure later in the UI)' '')"
     sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${pw}|" .env
     sed -i.bak "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=${key}|" .env
     rm -f .env.bak
-    ok ".env 파일을 생성했습니다 (POSTGRES_PASSWORD 설정 완료)"
+    ok ".env created (POSTGRES_PASSWORD configured)"
   else
-    info "이미 있는 .env 파일을 그대로 사용합니다"
+    info "using existing .env"
   fi
-  info "이미지를 빌드해 기동합니다..."
+  info "building and starting images..."
   if ! docker compose up -d --build; then
-    warn "이미지를 빌드하지 못했습니다(Dockerfile 의 dist/<arch>/forge 바이너리가 준비되었는지, 네트워크가 되는지 확인하세요)"
-    warn "이 스크립트를 다시 실행해 \"2) 로컬 실행 (go 컴파일)\" 을 고르거나, README \"소스에서 단일 바이너리 컴파일\" 경로로 빌드할 수도 있습니다"
-    die "Docker Compose(전부 Docker) 기동에 실패했습니다"
+    warn "image build failed; verify dist/<arch>/forge and network access"
+    warn "choose local Go compilation or follow the README single-binary build path"
+    die "Docker Compose startup failed"
   fi
-  ok "기동을 완료했습니다 -> http://localhost:8787"
-  info "첫 접속 시 /setup 화면에서 관리자 비밀번호를 설정하십시오(8자 이상, 설정 토큰은 없습니다)"
-  info "무인 초기화가 필요하면 .env 의 FORGE_ADMIN_PASSWORD (8자 이상) 을 쓰십시오   (기본 게시 주소는 127.0.0.1 이며 .env 의 FORGE_BIND 로 바꿉니다)"
-  info "로그 확인: docker compose logs -f forge"
+  ok "started -> http://localhost:8787"
+  info "on first visit, set an administrator password at /setup (8+ characters; no setup token)"
+  info "for unattended setup use FORGE_ADMIN_PASSWORD in .env; FORGE_BIND changes the default 127.0.0.1 bind"
+  info "logs: docker compose logs -f forge"
 }
 
-# -- 2. 로컬 컴파일 실행 ----------------------------
+# -- 2. \ub85c\uceec \ucef4\ud30c\uc77c \uc2e4\ud589 ----------------------------
 install_local(){
-  echo "데이터베이스 설치 방식:"
-  echo "  1) 기존 PostgreSQL 에 연결"
-  echo "  2) Docker 로 PostgreSQL 하나 기동 (docker 필요)"
-  case "$(ask '선택' 1)" in
+  echo "Database setup:"
+  echo "  1) Connect to an existing PostgreSQL"
+  echo "  2) Start PostgreSQL with Docker"
+  case "$(ask 'Choice' 1)" in
     2)
       ensure_docker
-      local pw; pw="$(ask 'Postgres 비밀번호 (엔터를 누르면 무작위)' "$(rand)")"
+      local pw; pw="$(ask 'Postgres password (Enter generates one)' "$(rand)")"
       docker run -d --name forge-pg -p 5432:5432 \
         -e POSTGRES_USER=forge -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=forge \
         -v forge-pg:/var/lib/postgresql/data postgres:16-alpine
       DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=forge DB_PASS="$pw" DB_NAME=forge DB_SSL=disable ;;
     *)
-      DB_HOST="$(ask '데이터베이스 주소' 127.0.0.1)"
-      DB_PORT="$(ask '포트' 5432)"
-      DB_USER="$(ask '계정' forge)"
-      DB_PASS="$(ask '비밀번호' '')"
-      DB_NAME="$(ask '데이터베이스 이름' forge)"
+      DB_HOST="$(ask 'Database host' 127.0.0.1)"
+      DB_PORT="$(ask 'Port' 5432)"
+      DB_USER="$(ask 'User' forge)"
+      DB_PASS="$(ask 'Password' '')"
+      DB_NAME="$(ask 'Database name' forge)"
       DB_SSL="$(ask 'sslmode (disable/require)' disable)" ;;
   esac
 
-  # config.json 생성
+  # config.json \uc0dd\uc131
   cat > config.json <<JSON
 {
   "database": {
@@ -92,36 +92,36 @@ install_local(){
   }
 }
 JSON
-  ok "config.json 파일을 생성했습니다"
+  ok "config.json created"
 
-  # go 환경 확인
-  command -v go >/dev/null 2>&1 || die "Go 를 찾을 수 없습니다. 먼저 Go (>=1.26) 를 설치해 주세요: https://go.dev/dl/"
+  # go \ud658\uacbd \ud655\uc778
+  command -v go >/dev/null 2>&1 || die "Go not found. Install Go >=1.26: https://go.dev/dl/"
   ok "Go: $(go version)"
 
-  # 프런트엔드를 내장하려면 node 로 정적 산출물을 만들어야 합니다
+  # \ud504\ub7f0\ud2b8\uc5d4\ub4dc\ub97c \ub0b4\uc7a5\ud558\ub824\uba74 node \ub85c \uc815\uc801 \uc0b0\ucd9c\ubb3c\uc744 \ub9cc\ub4e4\uc5b4\uc57c \ud569\ub2c8\ub2e4
   if command -v npm >/dev/null 2>&1; then
-    info "프런트엔드 정적 산출물을 빌드합니다..."
+    info "building the frontend static export..."
     ( cd web && npm ci && npm run build:static )
     rm -rf server/webui/dist && mkdir -p server/webui && cp -r web/out server/webui/dist
-    info "프런트엔드를 내장한 단일 바이너리를 컴파일합니다..."
+    info "compiling a single binary with embedded frontend..."
     CGO_ENABLED=0 go build -tags embedui -trimpath -o forge ./cmd/forge
   else
-    warn "npm 을 찾을 수 없습니다: 프런트엔드를 내장하지 않은 백엔드만 컴파일합니다 (프런트엔드는 npm run dev 로 따로 실행)"
+    warn "npm not found: compiling backend only (run the frontend separately with npm run dev)"
     CGO_ENABLED=0 go build -o forge ./cmd/forge
   fi
-  ok "컴파일을 완료했습니다 -> ./forge"
+  ok "compiled -> ./forge"
 
-  info "기동합니다... (Ctrl-C 로 종료). 기본 바인딩은 127.0.0.1:8787 이며, 첫 접속 시 /setup 화면에서 관리자 비밀번호를 설정하십시오(8자 이상)"
+  info "starting... (Ctrl-C stops it). Default bind is 127.0.0.1:8787; set an 8+ character administrator password at /setup."
   ./forge
 }
 
 echo "=============================="
-echo "  FORGE 설치"
-echo "  1) 전부 Docker 설치"
-echo "  2) 로컬 실행 (go 컴파일)"
+echo "  FORGE installation"
+echo "  1) Docker installation"
+echo "  2) Local run (Go compilation)"
 echo "=============================="
-case "$(ask '선택' 1)" in
+case "$(ask 'Choice' 1)" in
   1) install_docker ;;
   2) install_local ;;
-  *) die "잘못된 선택입니다" ;;
+  *) die "invalid choice" ;;
 esac

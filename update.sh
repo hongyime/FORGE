@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# FORGE 업데이트 스크립트: 1. Docker 업데이트(새 이미지를 받아 재구성)  2. 로컬 컴파일 업데이트(바이너리 재빌드)
-# install.sh 와 짝을 이룹니다. install 은 최초 설치를, update 는 새 버전으로의 업그레이드를 담당합니다.
-# DB 마이그레이션은 직접 실행할 필요가 없습니다. forge 는 기동할 때마다 schema.sql 을 멱등하게 다시 돌리므로(ADD COLUMN/CREATE
-# INDEX IF NOT EXISTS 포함) "재시작이 곧 마이그레이션"입니다. 데이터(pgdata 볼륨, ./data, ./skills)는 영향을 받지 않습니다.
+# FORGE \uc5c5\ub370\uc774\ud2b8 \uc2a4\ud06c\ub9bd\ud2b8: 1. Docker \uc5c5\ub370\uc774\ud2b8(\uc0c8 \uc774\ubbf8\uc9c0\ub97c \ubc1b\uc544 \uc7ac\uad6c\uc131)  2. \ub85c\uceec \ucef4\ud30c\uc77c \uc5c5\ub370\uc774\ud2b8(\ubc14\uc774\ub108\ub9ac \uc7ac\ube4c\ub4dc)
+# install.sh \uc640 \uc9dd\uc744 \uc774\ub8f9\ub2c8\ub2e4. install \uc740 \ucd5c\ucd08 \uc124\uce58\ub97c, update \ub294 \uc0c8 \ubc84\uc804\uc73c\ub85c\uc758 \uc5c5\uadf8\ub808\uc774\ub4dc\ub97c \ub2f4\ub2f9\ud569\ub2c8\ub2e4.
+# DB \ub9c8\uc774\uadf8\ub808\uc774\uc158\uc740 \uc9c1\uc811 \uc2e4\ud589\ud560 \ud544\uc694\uac00 \uc5c6\uc2b5\ub2c8\ub2e4. forge \ub294 \uae30\ub3d9\ud560 \ub54c\ub9c8\ub2e4 schema.sql \uc744 \uba71\ub4f1\ud558\uac8c \ub2e4\uc2dc \ub3cc\ub9ac\ubbc0\ub85c(ADD COLUMN/CREATE
+# INDEX IF NOT EXISTS \ud3ec\ud568) "\uc7ac\uc2dc\uc791\uc774 \uace7 \ub9c8\uc774\uadf8\ub808\uc774\uc158"\uc785\ub2c8\ub2e4. \ub370\uc774\ud130(pgdata \ubcfc\ub968, ./data, ./skills)\ub294 \uc601\ud5a5\uc744 \ubc1b\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 
@@ -12,74 +12,74 @@ warn(){ printf '\033[33m[!]\033[0m %s\n' "$*"; }
 die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 
-# -- 선택: 저장소를 최신 코드로 동기화합니다(compose.스크립트.로컬 컴파일 소스가 모두 이걸로 갱신됩니다) -------
+# -- \uc120\ud0dd: \uc800\uc7a5\uc18c\ub97c \ucd5c\uc2e0 \ucf54\ub4dc\ub85c \ub3d9\uae30\ud654\ud569\ub2c8\ub2e4(compose.\uc2a4\ud06c\ub9bd\ud2b8.\ub85c\uceec \ucef4\ud30c\uc77c \uc18c\uc2a4\uac00 \ubaa8\ub450 \uc774\uac78\ub85c \uac31\uc2e0\ub429\ub2c8\ub2e4) -------
 sync_repo(){
-  [ -d .git ] && command -v git >/dev/null 2>&1 || { warn "git 작업 사본이 아니라 git pull 을 건너뜁니다"; return; }
-  [ "$(ask '최신 코드를 받을까요 (git pull --ff-only)? (y/n)' y)" = y ] || return
+  [ -d .git ] && command -v git >/dev/null 2>&1 || { warn "not a Git working tree; skipping git pull"; return; }
+  [ "$(ask 'Fetch latest code (git pull --ff-only)? (y/n)' y)" = y ] || return
   if ! git pull --ff-only; then
-    warn "git pull 을 빨리 감기로 진행하지 못했습니다(로컬 변경이 있거나 브랜치가 갈라졌습니다). 직접 처리한 뒤 다시 시도하세요. 이번에는 현재 코드를 그대로 사용합니다"
+    warn "git pull --ff-only failed (local changes or diverged branch); resolve it and retry. Continuing with current code."
   fi
 }
 
-# -- 1. Docker 업데이트 -------------------------------
+# -- 1. Docker \uc5c5\ub370\uc774\ud2b8 -------------------------------
 update_docker(){
   command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 \
-    || die "docker / docker compose 를 찾을 수 없습니다. 먼저 ./install.sh 로 설치.배포하세요"
-  [ -f .env ] || die ".env 를 찾을 수 없습니다. 먼저 ./install.sh 로 최초 배포를 완료하세요"
+    || die "docker / docker compose not found; run ./install.sh first"
+  [ -f .env ] || die ".env not found; complete the initial ./install.sh deployment first"
 
-  # 선택: 지정한 버전 tag 로 업그레이드합니다(비워 두면 .env 의 FORGE_TAG 를 따르고, 기본값은 latest 입니다)
-  local tag; tag="$(ask '대상 이미지 tag(엔터를 누르면 .env / latest 사용)' '')"
+  # \uc120\ud0dd: \uc9c0\uc815\ud55c \ubc84\uc804 tag \ub85c \uc5c5\uadf8\ub808\uc774\ub4dc\ud569\ub2c8\ub2e4(\ube44\uc6cc \ub450\uba74 .env \uc758 FORGE_TAG \ub97c \ub530\ub974\uace0, \uae30\ubcf8\uac12\uc740 latest \uc785\ub2c8\ub2e4)
+  local tag; tag="$(ask 'Target image tag (Enter uses .env / latest)' '')"
   if [ -n "$tag" ]; then
     if grep -q '^FORGE_TAG=' .env; then
       sed -i.bak "s|^FORGE_TAG=.*|FORGE_TAG=${tag}|" .env && rm -f .env.bak
     else
       printf '\nFORGE_TAG=%s\n' "$tag" >> .env
     fi
-    ok "FORGE_TAG 를 ${tag} 로 설정했습니다"
+    ok "FORGE_TAG set to ${tag}"
   fi
 
-  # forge 만 건드립니다. postgres 는 16-alpine 로 고정이라 따라 올릴 필요가 없습니다(받아 봐야 대역폭 낭비이고,
-  # 메이저 버전이 바뀌면 호환성 위험도 있습니다). forge 는 depends_on postgres 를 선언하므로 서비스명을 붙여
-  # up 하면 pg 가 안 떠 있을 때 자동으로 띄우고, 이미 떠 있으면 그대로 두고 재구성하지 않습니다.
-  info "새 이미지를 빌드합니다(forge 만)..."
+  # forge \ub9cc \uac74\ub4dc\ub9bd\ub2c8\ub2e4. postgres \ub294 16-alpine \ub85c \uace0\uc815\uc774\ub77c \ub530\ub77c \uc62c\ub9b4 \ud544\uc694\uac00 \uc5c6\uc2b5\ub2c8\ub2e4(\ubc1b\uc544 \ubd10\uc57c \ub300\uc5ed\ud3ed \ub0ad\ube44\uc774\uace0,
+  # \uba54\uc774\uc800 \ubc84\uc804\uc774 \ubc14\ub00c\uba74 \ud638\ud658\uc131 \uc704\ud5d8\ub3c4 \uc788\uc2b5\ub2c8\ub2e4). forge \ub294 depends_on postgres \ub97c \uc120\uc5b8\ud558\ubbc0\ub85c \uc11c\ube44\uc2a4\uba85\uc744 \ubd99\uc5ec
+  # up \ud558\uba74 pg \uac00 \uc548 \ub5a0 \uc788\uc744 \ub54c \uc790\ub3d9\uc73c\ub85c \ub744\uc6b0\uace0, \uc774\ubbf8 \ub5a0 \uc788\uc73c\uba74 \uadf8\ub300\ub85c \ub450\uace0 \uc7ac\uad6c\uc131\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.
+  info "building the new image (forge only)..."
   if ! docker compose build forge; then
-    warn "이미지를 빌드하지 못했습니다(dist/<arch>/forge 바이너리가 준비되었는지, 네트워크가 되는지 확인하세요)"
-    die "이미지 업데이트에 실패했습니다. \"2) 로컬 업데이트(go 로 다시 컴파일)\" 로도 업데이트할 수 있습니다"
+    warn "image build failed; verify dist/<arch>/forge and network access"
+    die "image update failed; choose local Go recompilation instead"
   fi
-  info "재구성 후 시작합니다(forge 는 재시작 시 schema 를 자동으로 마이그레이션합니다)..."
+  info "starting after recreation (forge migrates schema on startup)..."
   docker compose up -d forge
-  ok "업데이트 완료 -> http://localhost:8787"
-  info "로그 보기: docker compose logs -f forge"
-  info "오래된 이미지 정리(선택): docker image prune -f"
+  ok "updated -> http://localhost:8787"
+  info "logs: docker compose logs -f forge"
+  info "optional old-image cleanup: docker image prune -f"
 }
 
-# -- 2. 로컬 컴파일 업데이트 ------------------------------
+# -- 2. \ub85c\uceec \ucef4\ud30c\uc77c \uc5c5\ub370\uc774\ud2b8 ------------------------------
 update_local(){
-  command -v go >/dev/null 2>&1 || die "Go 를 찾을 수 없습니다(>=1.26): https://go.dev/dl/"
-  [ -f config.json ] || warn "config.json 을 찾을 수 없습니다. 최초 배포라면 ./install.sh 를 사용하세요"
+  command -v go >/dev/null 2>&1 || die "Go >=1.26 not found: https://go.dev/dl/"
+  [ -f config.json ] || warn "config.json not found; use ./install.sh for an initial deployment"
   ok "Go: $(go version)"
 
   if command -v npm >/dev/null 2>&1; then
-    info "프런트엔드 정적 산출물을 다시 빌드합니다..."
+    info "rebuilding the frontend static export..."
     ( cd web && npm ci && npm run build:static )
     rm -rf server/webui/dist && cp -r web/out server/webui/dist
-    info "프런트엔드를 내장한 단일 바이너리를 다시 컴파일합니다..."
+    info "recompiling a single binary with embedded frontend..."
     CGO_ENABLED=0 go build -tags embedui -trimpath -o forge ./cmd/forge
   else
-    warn "npm 을 찾을 수 없습니다. 프런트엔드를 내장하지 않은 백엔드만 컴파일합니다(프런트엔드는 npm run dev 로 따로 실행해야 합니다)"
+    warn "npm not found: compiling backend only (run frontend separately with npm run dev)"
     CGO_ENABLED=0 go build -o forge ./cmd/forge
   fi
-  ok "컴파일 완료 -> ./forge"
-  warn "변경을 적용하려면 실행 중인 forge 프로세스를 재시작하세요(재시작 시 schema 를 자동으로 마이그레이션합니다)"
+  ok "compiled -> ./forge"
+  warn "restart any running forge process to apply changes (schema migrates on restart)"
 }
 
 echo "=============================="
-echo "  FORGE 업데이트"
-echo "  1) Docker 업데이트(새 이미지를 받아 재구성)"
-echo "  2) 로컬 업데이트(go 로 다시 컴파일)"
+echo "  FORGE update"
+echo "  1) Docker update (build and recreate image)"
+echo "  2) Local update (Go recompilation)"
 echo "=============================="
-case "$(ask '선택' 1)" in
+case "$(ask 'Choice' 1)" in
   1) sync_repo; update_docker ;;
   2) sync_repo; update_local ;;
-  *) die "잘못된 선택입니다" ;;
+  *) die "invalid choice" ;;
 esac
