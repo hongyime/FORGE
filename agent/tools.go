@@ -38,10 +38,10 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 			m["asset_ids"] = []any{tg}
 		}
 		if ps := parentsOf[n.ID]; len(ps) > 0 {
-			m["parents"] = ps // 上游:本意图派生自哪些节点(多个事实可共同产生一个意图)
+			m["parents"] = ps
 		}
 		if ys := yieldsOf[n.ID]; len(ys) > 0 {
-			m["yields"] = ys // 下游:本意图产生了哪些事实/发现
+			m["yields"] = ys
 		}
 		out = append(out, m)
 	}
@@ -431,7 +431,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			if hidden(n.ID) {
 				continue // in a cold_digest and still cold -- shown via cold_digests (section 6.2)
 			}
-			recentDone = append(recentDone, n) // 最新在前(all 按 id 降序);折叠的已剔除,输出时截最新 N
+			recentDone = append(recentDone, n)
 		}
 	}
 	out["running_intents"] = compactIntents(running, parentsOf, yieldsOf)
@@ -451,8 +451,8 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// via node_detail(id).
 	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, 1000)
 	factNodes, _ := t.ts.ListByKind(db.KindFact, 1000) // newest first
-	out["findings_total"] = len(vulnNodes)             // 确认漏洞总数(目标判定看它);明细见 finding_list(最新一窗)
-	out["facts"] = len(factNodes)                      // 探索事实/结论数(含否定结论)
+	out["findings_total"] = len(vulnNodes)
+	out["facts"] = len(factNodes)
 
 	const findingListCap = 10
 	findingList := make([]map[string]any, 0, findingListCap)
@@ -464,7 +464,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		_ = json.Unmarshal(n.Payload, &fp)
 		m := map[string]any{"id": n.ID, "summary": fp["summary"]}
 		if from := factFrom[n.ID]; from > 0 {
-			m["from_intent"] = from // 本漏洞由哪个意图产生
+			m["from_intent"] = from
 		}
 		findingList = append(findingList, m)
 	}
@@ -477,11 +477,11 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			break
 		}
 		if hidden(n.ID) {
-			continue // 已折进 digest 且仍冷 ---- 见 cold_digests
+			continue
 		}
 		m := compactNode(n)
 		if from := factFrom[n.ID]; from > 0 {
-			m["from_intent"] = from // 本事实由哪个意图产生
+			m["from_intent"] = from
 		}
 
 		var fp map[string]any
@@ -502,9 +502,9 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 
 	const coldDigestsCap = 15
 	if cds, more := coldDigestsRecent(t.ts, coldDigestsCap); len(cds) > 0 {
-		out["cold_digests"] = cds // [{id, body, member_count}] ---- 直接读 body (section 6.1)
+		out["cold_digests"] = cds
 		if len(more) > 0 {
-			out["cold_digests_more"] = more // 被截断的更旧 digest 的 id;用 expand_digest(id) 展开
+			out["cold_digests_more"] = more
 		}
 	}
 	// the original task (root) so the planner always has it, not just the
@@ -809,7 +809,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 			}
 			item["cold_digests"] = cds
 			if len(more) > 0 {
-				item["cold_digests_more"] = more // 被截断的更旧 digest 的 id;expand_digest(id) 展开
+				item["cold_digests_more"] = more
 			}
 		}
 		if statsErr == nil {
@@ -904,7 +904,7 @@ func (t *ToolSet) listFindings() actool.CoreTool {
 			if err := t.ts.PopulateFindingTrafficIDs(f); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			intentOf, _ := t.ts.FindingIntentsWithSources() // finding id -> 产生它的 intent id
+			intentOf, _ := t.ts.FindingIntentsWithSources()
 			taskID := t.taskID
 			if taskID <= 0 {
 				taskID, _ = t.ts.TaskID()
@@ -965,7 +965,7 @@ func (t *ToolSet) listFacts() actool.CoreTool {
 			}
 			res := map[string]any{"facts": out, "total": total, "has_more": hasMore}
 			if hasMore && len(f) > 0 {
-				res["next_before"] = f[len(f)-1].ID // 传回它取下一页(更旧的)
+				res["next_before"] = f[len(f)-1].ID
 			}
 			return jsonResult(res)
 		})
@@ -1154,8 +1154,8 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				Intents    []intentItem `json:"intents"`
-				intentItem              // 单条模式:顶层 summary/asset_ids/parent_ids/priority
+				Intents []intentItem `json:"intents"`
+				intentItem
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Intents) > 0
@@ -1184,7 +1184,7 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 				t.notify()
 			}
 
-			if !batch { // 单条:保持原返回
+			if !batch {
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -1375,7 +1375,7 @@ func (t *ToolSet) abandonGoal() actool.CoreTool {
 }
 
 func (t *ToolSet) goalMet() actool.CoreTool {
-	return writeTool("goal_met", "[End the entire task now] -- call only when you are certain that [all goals are truly achieved and the task is wrapping up] (the task [as a whole] is done; achieving just one goal/flag/finding [does not count] -- use prove_goal to mark that goal). warning️ Do not use it to \"end this planning round\": if there is no new intent to dispatch or you are waiting for workers, [just end the round; do not call this tool] (0 intents is completely normal). Prefer prove_goal to prove goals one by one; goal_met is only for skipping that and wrapping up globally.",
+	return writeTool("goal_met", "[End the entire task now] -- call only when you are certain that [all goals are truly achieved and the task is wrapping up] (the task [as a whole] is done; achieving just one goal/flag/finding [does not count] -- use prove_goal to mark that goal). WARNING: Do not use it to \"end this planning round\": if there is no new intent to dispatch or you are waiting for workers, [just end the round; do not call this tool] (0 intents is completely normal). Prefer prove_goal to prove goals one by one; goal_met is only for skipping that and wrapping up globally.",
 		obj(map[string]any{"reason": str("Reason (must be evidence that the goals are truly achieved, not a reason for ending this round such as \"no new direction this round\")")}, "reason"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct{ Reason string }
@@ -1486,8 +1486,8 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 type factItem struct {
 	Summary    string            `json:"summary"`
 	Detail     string            `json:"detail"`
-	Evidence   string            `json:"evidence"`   // 一行关键证据(命令+关键输出行),支撑结论,便于事后核对
-	Confidence string            `json:"confidence"` // observed(直接看到)| inferred(据现象推断)
+	Evidence   string            `json:"evidence"`
+	Confidence string            `json:"confidence"`
 	IntentID   json.RawMessage   `json:"intent_id"`
 	AssetIDs   []json.RawMessage `json:"asset_ids"`
 	// Kind labels the fact (for example credential or session). Credential and
@@ -1573,9 +1573,9 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 
 func (t *ToolSet) recordFact() actool.CoreTool {
 	return t.writeExpTool("record_fact", "Write an exploration [fact/conclusion] into the graph, linked to the intent that produced it (intent_id). Records exploration results -- both [positive conclusions] such as fingerprinting/enumeration and [negative conclusions] such as 'port closed'/'parameter not injectable'/'no login entry found'.\n"+
-		"warning️ [Aggregate multiple observations from one exploration into a single fact]; do not split them. Whenever observations can be merged into one fact, use one fact: summary = one summarizing sentence for the conclusion, detail = relevant details (may include several concrete items). Example: fingerprint intent -> one fact {summary:'identified the tech stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'} instead of one fact each for status code, fingerprint, and title. One intent usually yields one fact; splitting too finely makes the graph grow without bound.\n"+
+		"WARNING: [Aggregate multiple observations from one exploration into a single fact]; do not split them. Whenever observations can be merged into one fact, use one fact: summary = one summarizing sentence for the conclusion, detail = relevant details (may include several concrete items). Example: fingerprint intent -> one fact {summary:'identified the tech stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'} instead of one fact each for status code, fingerprint, and title. One intent usually yields one fact; splitting too finely makes the graph grow without bound.\n"+
 		"*Use the facts array to write several [distinct] conclusions at once (each may omit intent_id and use the top-level intent_id). Returns an ids array of the same length/order as facts.\n"+
-		"warning️Write only conclusions you [actually saw] in tool output; do not speculate. evidence and confidence prevent inaccurate conclusions from polluting the graph:\n"+
+		"WARNING: Write only conclusions you [actually saw] in tool output; do not speculate. evidence and confidence prevent inaccurate conclusions from polluting the graph:\n"+
 		"  . evidence = the [one-line] key evidence supporting this conclusion (command + the one or two output lines that prove it); **keep it concise** -- details are already in detail, so do not paste large output here.\n"+
 		"  . confidence = observed (seen directly in output) | inferred (deduced from observations).\n"+
 		"  . **[Negative conclusions]** (not injectable/port closed/no entry found, etc.) should be written as \"observation + tentative reading\" -- state what you actually saw; the planner decides globally whether to abandon the direction. Always provide evidence; mark inferred when techniques were not exhausted or evidence is weak (including probing only once or \"looks like\"), and observed only when truly exhausted and directly seen.",
@@ -1593,8 +1593,8 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				Facts    []factItem `json:"facts"`
-				factItem            // 单条模式 + 批量默认 intent_id
+				Facts []factItem `json:"facts"`
+				factItem
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Facts) > 0
@@ -1602,7 +1602,7 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 			if !batch {
 				items = []factItem{a.factItem}
 			}
-			defaultIntent := pid(a.factItem.IntentID) // 顶层 intent_id = 批量默认
+			defaultIntent := pid(a.factItem.IntentID)
 
 			ids := make([]int64, len(items))
 			errs := map[string]string{}
@@ -1615,7 +1615,7 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 				ids[i] = id
 			}
 
-			if !batch { // 单条:保持原返回
+			if !batch {
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -1782,8 +1782,8 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 				return actool.Errorf("set_goals is unavailable: ExplorationStore is not initialized"), nil
 			}
 			var a struct {
-				Goals    []goalItem `json:"goals"`
-				goalItem            // 单条模式:顶层 text/vulnclass
+				Goals []goalItem `json:"goals"`
+				goalItem
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Goals) > 0
@@ -1818,7 +1818,7 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 				}
 			}
 
-			if !batch { // 单条:保持原返回
+			if !batch {
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -1844,7 +1844,7 @@ func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 	}
 	kind := strings.TrimSpace(strings.ToLower(it.Type))
 	if kind == "" {
-		kind = "deny" // 默认按禁止处理:未标注类型时更保守
+		kind = "deny"
 	}
 	if kind != "allow" && kind != "deny" {
 		return 0, fmt.Errorf("type must be allow or deny")
@@ -1868,8 +1868,8 @@ func (t *ToolSet) setConstraints() actool.CoreTool {
 				return actool.Errorf("set_constraints is unavailable: ExplorationStore is not initialized"), nil
 			}
 			var a struct {
-				Constraints    []constraintItem `json:"constraints"`
-				constraintItem                  // 单条模式:顶层 text/type
+				Constraints []constraintItem `json:"constraints"`
+				constraintItem
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Constraints) > 0
@@ -1887,7 +1887,7 @@ func (t *ToolSet) setConstraints() actool.CoreTool {
 				}
 				ids[i] = id
 			}
-			if !batch { // 单条:保持简单返回
+			if !batch {
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -1912,8 +1912,8 @@ func (t *ToolSet) addHint() actool.CoreTool {
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				Hints    []hintItem `json:"hints"`
-				hintItem            // 单条模式:顶层 text/asset_ids
+				Hints []hintItem `json:"hints"`
+				hintItem
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Hints) > 0
@@ -1944,7 +1944,7 @@ func (t *ToolSet) addHint() actool.CoreTool {
 				}
 			}
 
-			if !batch { // 单条:保持原返回
+			if !batch {
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
