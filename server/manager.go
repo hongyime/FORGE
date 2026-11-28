@@ -291,6 +291,10 @@ type Manager struct {
 	// capture is on it becomes the MITM's upstream; when capture is off it is
 	// injected into agent bash env / WebFetch directly. See ProxyAddr.
 	globalProxy string
+
+	dockerReaper *dockerReaper
+	reaperStop   context.CancelFunc
+	reaperWG     sync.WaitGroup
 }
 
 // Settings keys the UI toggles at runtime.
@@ -534,6 +538,8 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// Reconcile the seeded browser MCP with the persisted capture state, so a
 	// restart with capture already on keeps Playwright routed through the proxy.
 	m.syncBrowserMCPProxy()
+	m.dockerReaper = newManagerDockerReaper(m)
+	m.startDockerReaper()
 	return m, nil
 }
 
@@ -955,6 +961,10 @@ func (m *Manager) SetGlobalProxy(raw string) error {
 }
 
 func (m *Manager) Close() error {
+	if m.reaperStop != nil {
+		m.reaperStop()
+		m.reaperWG.Wait()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.traffic != nil {
