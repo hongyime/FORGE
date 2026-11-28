@@ -20,7 +20,7 @@ const (
 	zipMethodDeflate64 = 9
 	zipMethodBzip2     = 12
 	zipMethodLZMA      = 14
-	zipMethodZstdPKW   = 20 // PKWARE 가 초기에 zstd 에 할당한 번호
+	zipMethodZstdPKW   = 20
 	zipMethodZstd      = 93
 	zipMethodXZ        = 95
 	zipMethodJPEG      = 96
@@ -93,7 +93,7 @@ func skillZipEntries(zr *zip.Reader) []skillZipEntry {
 		name := zipEntryName(f)
 		if strings.HasPrefix(name, "__MACOSX/") || strings.Contains(name, "/__MACOSX/") ||
 			path.Base(name) == ".DS_Store" {
-			continue // macOS 가 압축할 때 남긴 잔여 항목
+			continue
 		}
 		out = append(out, skillZipEntry{f: f, name: name})
 	}

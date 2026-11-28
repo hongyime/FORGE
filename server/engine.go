@@ -67,7 +67,7 @@ func preview(s string, n int) string {
 }
 
 const (
-	modelErrorRetries      = 2 // model_error 收场后额外重试的次数
+	modelErrorRetries      = 2
 	workControlWaitTimeout = 30 * time.Second
 )
 
@@ -164,11 +164,11 @@ type Engine struct {
 
 	plannerRound sync.Map // taskID -> int, planner round counter (for UI round separators)
 
-	settling     sync.Map // taskID -> bool, 任务已进入收尾时序(停止派/领新意图)
-	deadline     sync.Map // taskID -> int64 unix, 绝对截止时刻(首次运行时盖章;0/缺省=不限)
-	stamped      sync.Map // taskID -> bool, first_run_at 是否已盖章(本进程内只盖一次)
-	inflight     sync.Map // taskID -> *int64, 在跑的 planner.Plan + worker.Execute 计数(用于 drain)
-	coordStarted sync.Map // taskID -> bool, deadline 协调器是否已启动(Run/reload 去重)
+	settling     sync.Map
+	deadline     sync.Map
+	stamped      sync.Map
+	inflight     sync.Map
+	coordStarted sync.Map
 
 	// resolve returns a task's dedicated planner/worker (wired by the server as the
 	// authoritative task-router). nil,nil means this task is deliberately unavailable
@@ -813,7 +813,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		name := fmt.Sprintf("work#%d", i+1)
 		runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
 	}
-	e.startDeadlineCoordinator(ctx, t) // 任务级超时定时器(仅 timeout>0;去重)
+	e.startDeadlineCoordinator(ctx, t)
 
 	if has, _ := t.Store.HasActiveIntent(); !has {
 		t.Notify() // kick the first planning round (acted on once LLM is ready)
@@ -822,7 +822,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 
 func plannerHeartbeatInterval(t *Task) time.Duration {
 	sec := t.PlanHeartbeatSeconds
-	if sec < db.MinPlanHeartbeatSeconds { // 下限=默认=600(10min)
+	if sec < db.MinPlanHeartbeatSeconds {
 		sec = db.MinPlanHeartbeatSeconds
 	}
 	return time.Duration(sec) * time.Second
@@ -893,7 +893,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		}
 
 		if open, err := t.Store.HasOpenGoal(); err == nil && !open {
-			t.drainTriggers() // 丢弃累积的 done/finding 触发,避免 goalless 长会话里无界增长
+			t.drainTriggers()
 			if active, err := t.Store.HasActiveIntent(); err == nil && !active {
 
 				if won, err := e.m.SetTaskStatusGuarded(t.ID, "done"); err != nil {
@@ -903,7 +903,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 						Summary: goallessTaskDoneSummary})
 				}
 			}
-			return // goalless 分支永不进入 planner.Plan
+			return
 		}
 		e.runPlannerRound(ctx, t, planner, src)
 	}
@@ -912,7 +912,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		case <-ctx.Done():
 			return
 		case <-t.notify:
-			runRound("edge") // worker 结束 / finding / kill / resume / seed 首轮
+			runRound("edge")
 		case <-heartbeat.C:
 
 			runRound("heartbeat")
@@ -1057,13 +1057,13 @@ func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
 			if sleepCtx(ctx, 1000*time.Millisecond) {
 				return
 			}
-			continue // 任务超时收尾中:不再领新意图(在跑的自行收尾,协调器等其 drain)
+			continue
 		}
 		if isTerminalStatus(e.m.TaskStatus(t.ID)) {
 			if sleepCtx(ctx, 1000*time.Millisecond) {
 				return
 			}
-			continue // 任务已终态(done/failed/timeout):停止领取遗留意图,别在完成后空跑 frontier
+			continue
 		}
 		// register before claiming so an admission signalled mid-claim is not lost.
 		wake := t.WorkerWake()
@@ -1108,10 +1108,10 @@ func (e *Engine) runWorkerStep(ctx context.Context, t *Task, name string, worker
 // cannot observe quiescence between the LLM return and the final DB writes.
 func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *agent.Worker, intent *db.Node, requestID, message string) bool {
 	hasChatMessage := message != ""
-	e.stampFirstRun(t) // 首次真正执行 -> 盖 first_run_at + 算 deadline(仅带 timeout 的任务)
+	e.stampFirstRun(t)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
-	ectx := e.clockCtx(e.execContextFor(ctx, t.ID), t, false) // cancellable by Pause; 带任务 deadline
+	ectx := e.clockCtx(e.execContextFor(ctx, t.ID), t, false)
 	if ectx.Err() != nil || e.IsDeleting(t.ID) {
 		if err := transitionIntentState(t.Store, intent.ID, "running", "open"); err != nil {
 			log.Printf("[worker %s] task %s intent #%d failed to roll back after claim: %v", name, t.ID, intent.ID, err)
@@ -1159,7 +1159,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		log.Printf("[worker %s] task %s intent #%d settled with model_error, retrying after %v (%d/%d)",
 			name, t.ID, intent.ID, delay, attempt, maxRetries)
 		if sleepCtx(workCtx, delay) {
-			break // 退避期间被取消(终止/暂停)-> 交给下方分支处理
+			break
 		}
 		e.BeginLLMCall(t.ID)
 		if hasChatMessage {

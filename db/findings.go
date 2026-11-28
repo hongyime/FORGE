@@ -38,22 +38,22 @@ type DBFinding struct {
 	VerdictRationale string
 	VerifierState    string
 	Fingerprint      string
-	Report           string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
+	Report           string
 	CreatedAt        time.Time
 	TaskDescription  string // populated via LEFT JOIN on tasks
 }
 
 // Finding triage states (findings.status).
 const (
-	FindingPending       = "pending"        // 待处理
-	FindingInProgress    = "in_progress"    // 处理中
-	FindingConfirmed     = "confirmed"      // 已确认(真实漏洞,未修复)
-	FindingResolved      = "resolved"       // 已处理
-	FindingFixed         = "fixed"          // 已修复
-	FindingFalsePositive = "false_positive" // 误报
-	FindingIgnored       = "ignored"        // 忽略
-	FindingDuplicate     = "duplicate"      // 重复
-	FindingRiskAccepted  = "risk_accepted"  // 风险接受
+	FindingPending       = "pending"
+	FindingInProgress    = "in_progress"
+	FindingConfirmed     = "confirmed"
+	FindingResolved      = "resolved"
+	FindingFixed         = "fixed"
+	FindingFalsePositive = "false_positive"
+	FindingIgnored       = "ignored"
+	FindingDuplicate     = "duplicate"
+	FindingRiskAccepted  = "risk_accepted"
 )
 
 // Finding verification verdicts (findings.verdict). This axis is deliberately
@@ -87,10 +87,10 @@ func ValidFindingStatus(s string) bool {
 
 // Finding severity levels (findings.severity).
 const (
-	SeverityCritical = "critical" // 严重
-	SeverityHigh     = "high"     // 高
-	SeverityMedium   = "medium"   // 中
-	SeverityLow      = "low"      // 低
+	SeverityCritical = "critical"
+	SeverityHigh     = "high"
+	SeverityMedium   = "medium"
+	SeverityLow      = "low"
 )
 
 // ValidSeverity reports whether s is a known severity level.
@@ -256,15 +256,15 @@ type FindingFilter struct {
 	Severity  string // high | medium | low
 	Status    string // pending | false_positive | ignored | resolved
 	VulnClass string
-	TaskID    string // 任务 id(字符串形式;空/非法 = 不按任务筛选)
-	Query     string // 名称/类型/摘要/证据/报告正文的模糊检索关键词
+	TaskID    string
+	Query     string
 	Sort      string // "severity" | "time"
 
 	AssetScope string
 
-	assetIDs  []int64 // 子树里所有资产 id
-	assetNone bool    // 只要「未关联资产」的发现
-	assetMiss bool    // 选中的节点在当前筛选下不存在 -> 结果恒空
+	assetIDs  []int64
+	assetNone bool
+	assetMiss bool
 }
 
 // FindingUnassignedTask is the task filter sentinel for findings whose task is
@@ -381,7 +381,7 @@ func (d *DB) ListFindingsPage(f FindingFilter, page, pageSize int) ([]*DBFinding
 // deletion; those records intentionally share one "unassigned/deleted" bucket.
 type FindingGroup struct {
 	TaskID          *int64    `json:"task_id"`
-	TaskName        string    `json:"task_name"` // 可选任务名称;空=未命名
+	TaskName        string    `json:"task_name"`
 	TaskDescription string    `json:"task_description"`
 	TaskStatus      string    `json:"task_status"`
 	Count           int       `json:"count"`
@@ -629,7 +629,7 @@ type FindingStats struct {
 	EvidenceOnly int                 `json:"evidence_only"`
 	ReportOnly   int                 `json:"report_only"`
 	VulnClasses  []string            `json:"vulnclasses"`
-	Tasks        []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
+	Tasks        []FindingTaskOption `json:"tasks"`
 }
 
 // least one finding, with its description and finding count. Description is empty when
@@ -637,7 +637,7 @@ type FindingStats struct {
 // the id.
 type FindingTaskOption struct {
 	ID          int64  `json:"id"`
-	Name        string `json:"name"` // 可选任务名称;空=未命名
+	Name        string `json:"name"`
 	Description string `json:"description"`
 	Count       int    `json:"count"`
 }

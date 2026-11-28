@@ -20,7 +20,7 @@ type LLMProfile struct {
 	Name          string  `json:"name"`
 	Format        string  `json:"format"`
 	BaseURL       string  `json:"base_url,omitempty"`
-	Proxy         string  `json:"proxy,omitempty"` // LLM 出站代理(http/https/socks5);空=用环境变量
+	Proxy         string  `json:"proxy,omitempty"`
 	Model         string  `json:"model"`
 	APIKey        string  `json:"-"` // never serialized to UI
 	APIKeyHint    string  `json:"api_key_hint,omitempty"`
@@ -282,7 +282,7 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		p.AllowUnverifiedDispatch = false
 	case "cli":
 		if p.CLIAdapter == "" {
-			p.CLIAdapter = "codex" // 缺省适配器,旧客户端行为不变
+			p.CLIAdapter = "codex"
 		}
 		if !cliAdapterAllow[p.CLIAdapter] {
 			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, kiro-cli, opencode, pi)", p.CLIAdapter)
@@ -840,13 +840,13 @@ type Agent struct {
 	Class            string `json:"class"` // production | platform | test
 	Builtin          bool   `json:"builtin"`
 	Enabled          bool   `json:"enabled"`
-	LLMProfileID     *int64 `json:"llm_profile_id"`    // 绑定的 LLM 配置;nil=跟随任务/会话 pin,再回退全局激活
-	MaxTurns         int    `json:"max_turns"`         // 单次运行最大轮次;0=不限制
-	RunSecs          int    `json:"run_seconds"`       // worker 单次运行墙钟上限(秒);0=不限制
-	WebSearch        bool   `json:"web_search"`        // 是否启用网络搜索(受系统全局开关门控)
-	InteractiveShell bool   `json:"interactive_shell"` // 是否启用交互式 shell(持久 PTY 会话工具族)
-	WrapupPrompt     string `json:"wrapup_prompt"`     // 收尾提示词(超时/步数耗尽时的 settlement 提示);空=用代码内置默认
-	WrapupMaxTurns   int    `json:"wrapup_max_turns"`  // 收尾阶段自身的轮数预算;0=用代码内置默认(按 agent)
+	LLMProfileID     *int64 `json:"llm_profile_id"`
+	MaxTurns         int    `json:"max_turns"`
+	RunSecs          int    `json:"run_seconds"`
+	WebSearch        bool   `json:"web_search"`
+	InteractiveShell bool   `json:"interactive_shell"`
+	WrapupPrompt     string `json:"wrapup_prompt"`
+	WrapupMaxTurns   int    `json:"wrapup_max_turns"`
 
 	TaskTimeoutWrapupPrompt   string `json:"task_timeout_wrapup_prompt"`
 	TaskTimeoutWrapupMaxTurns int    `json:"task_timeout_wrapup_max_turns"`
@@ -860,7 +860,7 @@ const agentCols = `id,key,name,COALESCE(description,''),role,builtin,enabled,COA
 
 func scanAgent(sc interface{ Scan(...any) error }) (*Agent, error) {
 	var a Agent
-	var prof sql.NullInt64 // llm_profile_id 可空:未绑定时为 NULL
+	var prof sql.NullInt64
 	err := sc.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.Role, &a.Builtin, &a.Enabled, &a.MaxTurns, &a.RunSecs, &a.WebSearch, &a.InteractiveShell, &a.WrapupPrompt, &a.WrapupMaxTurns, &a.TaskTimeoutWrapupPrompt, &a.TaskTimeoutWrapupMaxTurns, &a.TriggerRunMode, &a.TriggerMergeMode, &a.TriggerMaxParallel, &prof)
 	if err == nil && prof.Valid {
 		v := prof.Int64

@@ -21,7 +21,7 @@ import (
 
 const (
 	scopeSentryMCPName = "ScopeSentry"
-	syncMaxPerType     = 5000 // 단일 대상.단일 유형당 저장 보호 상한
+	syncMaxPerType     = 5000
 	syncDefaultPage    = 100
 )
 

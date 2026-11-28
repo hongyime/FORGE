@@ -71,8 +71,8 @@ func MaskConfig(kind string, cfg map[string]any) map[string]any {
 // caller did not declare an intent for the credential fields". Returned rather than silently
 // allowing or dropping credentials -- see PrepareConfigUpdate for the rationale.
 type ErrDestinationChangedWithoutCredentials struct {
-	Changed []string // 发生变化的目的地键
-	Missing []string // 未显式表态的凭据键
+	Changed []string
+	Missing []string
 }
 
 func (e *ErrDestinationChangedWithoutCredentials) Error() string {

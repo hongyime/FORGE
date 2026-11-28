@@ -32,7 +32,7 @@ func rawString(raw json.RawMessage) string {
 type TaskDTO struct {
 	ID                 string             `json:"id"`
 	ExplorationID      int64              `json:"exploration_id"`
-	Name               string             `json:"name"` // 可选任务名称;空=未命名
+	Name               string             `json:"name"`
 	CategoryID         *int64             `json:"category_id,omitempty"`
 	CategoryName       string             `json:"category_name,omitempty"`
 	Pinned             bool               `json:"pinned"`
@@ -50,8 +50,8 @@ type TaskDTO struct {
 	Tokens             TokenTotalDTO      `json:"tokens"` // whole-task token consumption
 	GoalsTotal         int                `json:"goals_total"`
 	GoalsMet           int                `json:"goals_met"`
-	InFlight           int                `json:"in_flight"`                // 运行中 Worker 数(state=running 的意图)
-	Findings           FindingSeverityDTO `json:"findings"`                 // 该任务已登记的漏洞数(findings 表,按严重度分档)
+	InFlight           int                `json:"in_flight"`
+	Findings           FindingSeverityDTO `json:"findings"`
 	ReconCompleted     bool               `json:"recon_completed"`          // recon completion, independent of confirmed findings
 	LLMProfileID       *int64             `json:"llm_profile_id,omitempty"` // LLM profile used for this task; nil = default
 	LLMProfileIDs      []int64            `json:"llm_profile_ids"`
@@ -61,7 +61,7 @@ type TaskDTO struct {
 	SourceTaskIDs      []string           `json:"source_task_ids"`
 	ArchiveBlockedBy   string             `json:"archive_blocked_by_task_id,omitempty"`
 	CompanyIDs         []int64            `json:"company_ids"`
-	CoverageEnabled    bool               `json:"coverage_enabled"` // 资产覆盖度功能开关(创建时定)
+	CoverageEnabled    bool               `json:"coverage_enabled"`
 }
 
 type FindingSeverityDTO struct {
@@ -186,7 +186,7 @@ type TaskNodeDTO struct {
 	TS           string `json:"ts"`
 	SourceTaskID string `json:"source_task_id,omitempty"`
 	Inherited    bool   `json:"inherited,omitempty"`
-	DeleteReason string `json:"delete_reason,omitempty"` // 意图假删除(state='deleted')时的删除原因
+	DeleteReason string `json:"delete_reason,omitempty"`
 }
 
 func taskNodeDTO(n *db.Node) TaskNodeDTO {
@@ -320,15 +320,15 @@ type FindingDTO struct {
 	ID               string `json:"id"`
 	FindingID        string `json:"finding_id,omitempty"` // standalone findings-table id -- the handle for status updates
 	VulnClass        string `json:"vulnclass"`
-	Name             string `json:"name,omitempty"` // 漏洞名称;为空时前端回退展示 vulnclass
-	Severity         string `json:"severity"`       // critical | high | medium | low
-	Status           string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
+	Name             string `json:"name,omitempty"`
+	Severity         string `json:"severity"` // critical | high | medium | low
+	Status           string `json:"status"`   // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
 	Verdict          string `json:"verdict,omitempty"`
 	VerdictRationale string `json:"verdict_rationale,omitempty"`
 	VerifierState    string `json:"verifier_state,omitempty"`
 	Summary          string `json:"summary"`
 	Evidence         string `json:"evidence"`
-	Report           string `json:"report,omitempty"` // 详细报告(Markdown);仅详情接口返回,列表为空
+	Report           string `json:"report,omitempty"`
 
 	IntentID        string            `json:"intent_id,omitempty"`
 	ParamID         string            `json:"param_id,omitempty"`
@@ -561,7 +561,7 @@ type AgentDTO struct {
 	RunSecs          int    `json:"run_seconds"`
 	WebSearch        bool   `json:"web_search"`
 	InteractiveShell bool   `json:"interactive_shell"`
-	LLMProfileID     *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
+	LLMProfileID     *int64 `json:"llm_profile_id"`
 
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`

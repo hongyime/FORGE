@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	settleDrainGrace     = 90 * time.Second // 等在跑 worker 优雅收尾的上限;超过则硬 cancel
-	deadlinePollInterval = 2 * time.Second  // deadline 未盖章/LLM 未就绪时的轮询间隔
-	deadlineMaxSleep     = 30 * time.Second // 单次最长睡眠(便于周期复查终态)
+	settleDrainGrace     = 90 * time.Second
+	deadlinePollInterval = 2 * time.Second
+	deadlineMaxSleep     = 30 * time.Second
 )
 
 func (e *Engine) isSettling(taskID string) bool {
@@ -94,7 +94,7 @@ func (e *Engine) stampFirstRun(t *Task) {
 	dl, err := e.m.StampTaskFirstRun(t.ID)
 	if err != nil {
 		log.Printf("[deadline] task %s failed to stamp first_run: %v", t.ID, err)
-		e.stamped.Delete(t.ID) // 允许下次重试
+		e.stamped.Delete(t.ID)
 		return
 	}
 	if dl > 0 {
@@ -181,11 +181,11 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 		if time.Now().After(hardStop) {
 			log.Printf("[deadline] task %s drain timed out (%s), hard-cancelling running run", t.ID, settleDrainGrace)
 			e.cancelExec(t.ID, agent.AbortSettleDrainTimeout)
-			_ = sleepCtx(ctx, 3*time.Second) // 给 worker 分支一点时间落库/归类
+			_ = sleepCtx(ctx, 3*time.Second)
 			break
 		}
 		if sleepCtx(ctx, 500*time.Millisecond) {
-			return // 引擎整体关停
+			return
 		}
 	}
 

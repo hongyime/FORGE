@@ -1427,7 +1427,7 @@ func skillNameFromFrontmatter(md []byte) string {
 		}
 		if inFM && strings.HasPrefix(t, "name:") {
 			v := strings.TrimSpace(strings.TrimPrefix(t, "name:"))
-			return strings.Trim(v, `"'`) // also accept non-ASCII skill names (e.g. name: "中文技能")
+			return strings.Trim(v, `"'`)
 		}
 	}
 	return ""

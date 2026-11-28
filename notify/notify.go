@@ -5,12 +5,12 @@
 package notify
 
 const (
-	KindDingTalk = "dingtalk" // 钉钉自定义机器人
-	KindFeishu   = "feishu"   // 飞书(含 Lark)自定义机器人
-	KindWeCom    = "wecom"    // 企业微信群机器人
-	KindWebhook  = "webhook"  // 通用 Webhook:自定义方法/头/JSON 模板
+	KindDingTalk = "dingtalk"
+	KindFeishu   = "feishu"
+	KindWeCom    = "wecom"
+	KindWebhook  = "webhook"
 	KindTelegram = "telegram" // Telegram Bot API
-	KindEmail    = "email"    // SMTP 邮件
+	KindEmail    = "email"
 )
 
 const (

@@ -316,11 +316,11 @@ type provEntry struct {
 type triggeredRun struct {
 	agentKey  string
 	title     string
-	message   string // 事件正文(触发语 + 工具/入参/返回等);不含任务描述/目标头
-	taskID    int64  // source task for finding/goal triggers; 0 for interval/none
-	taskDesc  string // 任务描述(任务级,同任务相同);合并时只渲染一次
-	taskGoal  string // 任务目标(任务级,同任务相同);合并时只渲染一次
-	mergeable bool   // true for finding/goal event triggers (merge by taskID)
+	message   string
+	taskID    int64 // source task for finding/goal triggers; 0 for interval/none
+	taskDesc  string
+	taskGoal  string
+	mergeable bool // true for finding/goal event triggers (merge by taskID)
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, role string) *Server {
@@ -447,31 +447,31 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		config.CurrentLanguage = resolveLang
 		wireAgentAugment(m.pg, s.skillDir, s.hostTools) // Assemble visible skills/MCP and traffic/orchestration host tools.
 		domainReg := buildDomainReg(m.Assets())
-		wireTools(m.pg, domainReg) // 内置工具表:按 agent 过滤 + 覆盖描述/schema + 注入默认值
-		seedPrompts(m.pg)          // 内置 agent 默认提示词正文播种进 agent_prompts(仅空时)
-		s.seedOrchestrationTools() // P2 跨任务编排工具 seed 进 tools 表(可按 agent 绑定)
+		wireTools(m.pg, domainReg)
+		seedPrompts(m.pg)
+		s.seedOrchestrationTools()
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
 		}
-		if err := s.seedCloudEnum(); err != nil { // Phase 5 云枚举器(默认绑定 worker)
+		if err := s.seedCloudEnum(); err != nil {
 			log.Printf("[cloud-enum] seed: %v", err)
 		}
 		if err := s.seedCloudCapabilityTools(); err != nil { // cloud capability maps (tickets 15/17+; worker-bound)
 			log.Printf("[cloud-capabilities] seed: %v", err)
 		}
-		if err := s.seedCorpusSearchTool(); err != nil { // Wave6/T17 本地参考语料检索(默认绑定 worker)
+		if err := s.seedCorpusSearchTool(); err != nil {
 			log.Printf("[corpus-search] seed: %v", err)
 		}
-		if err := s.seedBannerCVETools(); err != nil { // P3.2 banner->corpus->nuclei + confirmed-only persistence (默认绑定 worker)
+		if err := s.seedBannerCVETools(); err != nil {
 			log.Printf("[banner-cve] seed: %v", err)
 		}
-		if err := s.seedSSHBruteTool(); err != nil { // P3.4 credentialed SSH spray (默认绑定 worker)
+		if err := s.seedSSHBruteTool(); err != nil {
 			log.Printf("[ssh-brute] seed: %v", err)
 		}
-		if err := s.seedPayloadTools(); err != nil { // todo 36 载荷模板生成(默认绑定 worker)
+		if err := s.seedPayloadTools(); err != nil {
 			log.Printf("[payload] seed: %v", err)
 		}
-		if err := s.seedTunnelTool(); err != nil { // todo 30 tunnel relay (默认绑定 worker)
+		if err := s.seedTunnelTool(); err != nil {
 			log.Printf("[tunnel] seed: %v", err)
 		}
 		if err := s.seedEgressProbeTool(); err != nil { // ticket 26 egress reachability probe (worker-bound)
@@ -483,10 +483,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedHTTPPostureTool(); err != nil { // HTTP security-posture matrix (worker-bound)
 			log.Printf("[http-posture] seed: %v", err)
 		}
-		if err := s.seedSiteInspectTools(); err != nil { // todo 37 站点巡检(默认绑定 worker)
+		if err := s.seedSiteInspectTools(); err != nil {
 			log.Printf("[site-inspect] seed: %v", err)
 		}
-		if err := s.seedPTRCorrelate(); err != nil { // PTR/A/AAAA 关联(默认绑定 worker)
+		if err := s.seedPTRCorrelate(); err != nil {
 			log.Printf("[ptr-correlate] seed: %v", err)
 		}
 		db.FindingRecordHook = func(ctx context.Context, in db.RecordFindingInput, prepared []db.PreparedTrafficEvidence, out *db.RecordedFinding) {
@@ -495,8 +495,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		go s.runFindingVerifier(s.ctx)
 		go s.evidenceStore().RunGC(s.ctx)
-		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
-		go newScheduler(s).Run(s.ctx) // P3 触发器调度(定时/finding/目标事件),仅自定义 agent
+		s.seedPythonInterpreter()
+		go newScheduler(s).Run(s.ctx)
 
 		if os.Getenv(notifyBackgroundDisabledEnv) == "" {
 			go newNotifier(s).Run(s.ctx)
@@ -553,7 +553,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
 	go s.operationalAlertLoop()
-	s.wireInterceptReviewer() // LLM 兜底审批:未命中拦截规则的命令交给模型判定
+	s.wireInterceptReviewer()
 	return s
 }
 
@@ -768,7 +768,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 
 	var priority int
 	var poolExclude bool
-	streaming := true // 旧库/新建默认流式
+	streaming := true
 	var maxTokens int
 	var maxTokensField string
 	var sessionHeaderKey string
@@ -887,7 +887,7 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	s.chatAgent.SetGuard(s.chatGuard())
 	s.chatAgent.SetNonStreaming(nonStreamingResolver(cfg))
 	s.chatAgent.SetMaxTokens(maxTokensResolver(cfg))
-	s.chatAgent.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(每 run 读)
+	s.chatAgent.SetNoaEnabled(s.m.NoaCompactionEnabled)
 	s.llmProv = prov
 	s.llmCfg = cfg
 	s.llmOn = true
@@ -1046,7 +1046,7 @@ func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 	ca.SetGuard(s.chatGuard())
 	ca.SetNonStreaming(nonStreamingResolver(cfg))
 	ca.SetMaxTokens(maxTokensResolver(cfg))
-	ca.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(每 run 读)
+	ca.SetNoaEnabled(s.m.NoaCompactionEnabled)
 	s.profMu.Lock()
 	if ex := s.profChatAgents[id]; ex != nil { // lost the race -> keep the winner
 		ca = ex
@@ -1173,22 +1173,22 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/tasks/{id}/scope/{sid}", s.taskScopeDelete)
 	mux.HandleFunc("GET /api/tasks/{id}/approvals", s.taskApprovalsList)
 	mux.HandleFunc("POST /api/tasks/{id}/approvals", s.taskApprovalsGrant)
-	mux.HandleFunc("GET /api/tasks/{id}/goals", s.listGoals)                       // 目标管理:列出本任务全部目标
-	mux.HandleFunc("POST /api/tasks/{id}/goals", s.addGoal)                        // 目标管理:人工新增目标(复活任务)
-	mux.HandleFunc("PATCH /api/tasks/{id}/goals/{gid}", s.editGoal)                // 目标管理:修改目标(复活任务)
-	mux.HandleFunc("DELETE /api/tasks/{id}/goals/{gid}", s.deleteGoal)             // 目标管理:硬删除目标(不复活)
-	mux.HandleFunc("GET /api/tasks/{id}/constraints", s.listConstraints)           // 约束管理:列出本任务操作约束
-	mux.HandleFunc("POST /api/tasks/{id}/constraints", s.addConstraint)            // 约束管理:新增约束(不通知 planner)
-	mux.HandleFunc("PATCH /api/tasks/{id}/constraints/{cid}", s.editConstraint)    // 约束管理:修改约束
-	mux.HandleFunc("DELETE /api/tasks/{id}/constraints/{cid}", s.deleteConstraint) // 约束管理:删除约束
+	mux.HandleFunc("GET /api/tasks/{id}/goals", s.listGoals)
+	mux.HandleFunc("POST /api/tasks/{id}/goals", s.addGoal)
+	mux.HandleFunc("PATCH /api/tasks/{id}/goals/{gid}", s.editGoal)
+	mux.HandleFunc("DELETE /api/tasks/{id}/goals/{gid}", s.deleteGoal)
+	mux.HandleFunc("GET /api/tasks/{id}/constraints", s.listConstraints)
+	mux.HandleFunc("POST /api/tasks/{id}/constraints", s.addConstraint)
+	mux.HandleFunc("PATCH /api/tasks/{id}/constraints/{cid}", s.editConstraint)
+	mux.HandleFunc("DELETE /api/tasks/{id}/constraints/{cid}", s.deleteConstraint)
 	mux.HandleFunc("POST /api/tasks/{id}/control", s.control)
 	mux.HandleFunc("POST /api/system/campaign/emergency-stop", s.campaignEmergencyStop)
 	mux.HandleFunc("PUT /api/tasks/{id}/llm", s.updateTaskLLMProfiles)
 	mux.HandleFunc("GET /api/tasks/{id}/llm/resolution", s.taskLLMResolutionHandler)
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/control", s.controlIntent)
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/messages", s.sendWorkerMessage)
-	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/rerun", s.rerunIntent)    // 重跑单条 blocked/exhausted/stopped 意图
-	mux.HandleFunc("POST /api/tasks/{id}/intents/rerun-blocked", s.rerunBlocked) // 批量重跑本任务全部 blocked 意图
+	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/rerun", s.rerunIntent)
+	mux.HandleFunc("POST /api/tasks/{id}/intents/rerun-blocked", s.rerunBlocked)
 	mux.HandleFunc("POST /api/active", s.setActive)
 
 	mux.HandleFunc("GET /api/llm", s.getLLM)
@@ -1251,7 +1251,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/tokens", s.tokenStats)
 	mux.HandleFunc("GET /api/tokens/daily", s.tokenDailyStats)
 	mux.HandleFunc("GET /api/tokens/conversations", s.conversationTokens)
-	mux.HandleFunc("GET /api/tokens/usage", s.pgUsageStats) // 全局 llm_usage 聚合(仪表盘新版视图)
+	mux.HandleFunc("GET /api/tokens/usage", s.pgUsageStats)
 
 	mux.HandleFunc("GET /api/audit", s.getAudit)
 	mux.HandleFunc("POST /api/gc", s.gc)
@@ -1265,7 +1265,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/llm/records", s.pgListLLMRecords)
 	mux.HandleFunc("DELETE /api/llm/records", s.pgDeleteLLMRecords)
 	mux.HandleFunc("GET /api/llm/records/tasks", s.pgLLMTasks)
-	mux.HandleFunc("GET /api/llm/records/by-model", s.pgTokenByModel) // 按模型聚合本任务 token 用量
+	mux.HandleFunc("GET /api/llm/records/by-model", s.pgTokenByModel)
 	mux.HandleFunc("GET /api/llm/records/{id}", s.pgGetLLMRecord)
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
@@ -1282,7 +1282,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
-	mux.HandleFunc("POST /api/chat/upload", s.chatUpload) // 方式1 文件上传:落到会话/任务工作目录 uploads/
+	mux.HandleFunc("POST /api/chat/upload", s.chatUpload)
 	mux.HandleFunc("GET /api/tasks/{id}/chat/status", s.taskChatStatus)
 	mux.HandleFunc("POST /api/tasks/{id}/chat/stop", s.stopChat)
 
@@ -1347,8 +1347,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/skills", s.fsCreateSkill)
 	mux.HandleFunc("POST /api/skills/upload", s.fsUploadSkill)
 	mux.HandleFunc("DELETE /api/skills/{name}", s.fsDeleteSkill)
-	mux.HandleFunc("GET /api/skills/missing", s.fsMissingSkills)   // 未命中(想调但不存在)的 skill 名
-	mux.HandleFunc("GET /api/skills/{name}/usage", s.fsSkillUsage) // 单个 skill 的最近调用
+	mux.HandleFunc("GET /api/skills/missing", s.fsMissingSkills)
+	mux.HandleFunc("GET /api/skills/{name}/usage", s.fsSkillUsage)
 	mux.HandleFunc("PUT /api/skills/{name}/meta", s.fsUpdateSkillMeta)
 	mux.HandleFunc("POST /api/skills/{name}/dirs", s.fsCreateDir)
 	mux.HandleFunc("GET /api/skills/{name}/files", s.fsListFiles)
@@ -1397,7 +1397,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/intercept/tool-config", s.interceptSetToolConfig)
 	mux.HandleFunc("GET /api/intercept/judge", s.interceptGetJudgeConfig)
 	mux.HandleFunc("PUT /api/intercept/judge", s.interceptSetJudgeConfig)
-	mux.HandleFunc("GET /api/intercept/judge/usage", s.interceptJudgeUsage) // 모델 판정(대체 승인) 누적 token 사용량
+	mux.HandleFunc("GET /api/intercept/judge/usage", s.interceptJudgeUsage)
 
 	// /api/* goes through CORS + JWT; everything else is served by the embedded
 	// frontend (public -- auth is enforced client-side and on the API). With the
@@ -1643,8 +1643,8 @@ func (s *Server) controlIntent(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Action string `json:"action"`
-		Reason string `json:"reason"` // cancel(删除)时必填:删除原因
-		Mode   string `json:"mode"`   // cancel 专用:soft(默认,假删除)| hard(真删除,级联移除独占子孙)
+		Reason string `json:"reason"`
+		Mode   string `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
@@ -1852,9 +1852,9 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		APIKey           string `json:"api_key"`
 		ThinkingType     string `json:"thinking_type"`
 		ReasoningEffort  string `json:"reasoning_effort"`
-		ProfileID        *int64 `json:"profile_id"`         // 测已存 profile 时传入:api_key 为空则用它存的 key
-		Streaming        *bool  `json:"streaming"`          // 省略=流式,与保存 profile 时同一套默认
-		SessionHeaderKey string `json:"session_header_key"` // 非空=测试时也带该自定义会话头,值为一次性随机 session id
+		ProfileID        *int64 `json:"profile_id"`
+		Streaming        *bool  `json:"streaming"`
+		SessionHeaderKey string `json:"session_header_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -1916,18 +1916,18 @@ func truncateReply(s string) string {
 }
 
 type createTaskReq struct {
-	Name                 string   `json:"name,omitempty"` // 可选任务名称;省略/空=未命名
+	Name                 string   `json:"name,omitempty"`
 	CategoryID           *int64   `json:"category_id,omitempty"`
 	Description          string   `json:"description"`
 	Goal                 string   `json:"goal"`
-	LLMProfileID         *int64   `json:"llm_profile_id,omitempty"`    // 指定运行本任务的 LLM 配置;省略/null=用激活配置
-	LLMProfileIDs        []int64  `json:"llm_profile_ids,omitempty"`   // 有序任务级配置链;第一项初始生效
-	SourceTaskIDs        []string `json:"source_task_ids,omitempty"`   // 仅直接,只读继承的来源任务
-	CompanyIDs           []int64  `json:"company_ids,omitempty"`       // 关联企业范围并快照关联当前企业资产;不复制资产或强制生成意图
-	TimeoutSeconds       int      `json:"timeout_seconds"`             // 任务级超时(秒);0/省略=不限时
-	PlanHeartbeatSeconds int      `json:"plan_heartbeat_seconds"`      // planner 心跳触发间隔(秒);0/省略=默认600(10min);下限=默认=600,低于自动抬到600
-	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // 创建时直接下发一条种子意图(内容=描述+目标),让 worker 免等首轮 planner 直接开跑;省略/null=默认关闭,走标准先规划再执行.显式传 true 才开(CTF 常一 work 解决时可省掉开跑前的 planner 轮).
-	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // 资产覆盖度功能;省略/null=默认开(true).false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets.company 关联不受影响.
+	LLMProfileID         *int64   `json:"llm_profile_id,omitempty"`
+	LLMProfileIDs        []int64  `json:"llm_profile_ids,omitempty"`
+	SourceTaskIDs        []string `json:"source_task_ids,omitempty"`
+	CompanyIDs           []int64  `json:"company_ids,omitempty"`
+	TimeoutSeconds       int      `json:"timeout_seconds"`
+	PlanHeartbeatSeconds int      `json:"plan_heartbeat_seconds"`
+	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"`
+	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`
 
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 }
@@ -3810,12 +3810,12 @@ func (s *Server) settingsPayload() map[string]any {
 	_, gcpCredsSet, _ := s.gcpCreds()
 	concOn, concLimit := s.m.ConcurrencyLimit()
 	if concLimit == 0 {
-		concLimit = defaultConcurrencyLimit // 关闭时也回显一个合理默认值给 UI
+		concLimit = defaultConcurrencyLimit
 	}
 
 	outputLang := s.outputLanguage()
 	return map[string]any{
-		"output_language":          outputLang, // 사용자 대면 출력 언어(en/ko/zh/es/ja)
+		"output_language":          outputLang,
 		"traffic_capture":          s.m.TrafficEnabled(),
 		"feed_enabled":             s.feedEnabled(),
 		"campaign_enabled":         s.campaignEnabled(),
@@ -3826,15 +3826,15 @@ func (s *Server) settingsPayload() map[string]any {
 		"web_search_backend":       backend,
 		"brave_key_set":            strings.TrimSpace(braveKey) != "",
 		"tavily_key_set":           strings.TrimSpace(tavilyKey) != "",
-		"web_search_proxy":         proxy,                       // 独立出口代理(http/https/socks5),空=直连
-		"global_proxy":             s.m.GlobalProxy(),           // 全局出口代理(http/https/socks5),所有目标流量走它,空=直连
-		"python_interpreter":       strings.TrimSpace(pyStored), // 用户/自动设的值(空=用运行时检测)
-		"aws_enum_creds_set":       awsCredsSet,                 // stored encrypted at rest; never echoed
-		"azure_enum_creds_set":     azureCredsSet,               // stored encrypted at rest; never echoed
-		"gcp_enum_creds_set":       gcpCredsSet,                 // stored encrypted at rest; never echoed
-		"workers":                  s.m.Workers(),               // 并发工作 agent 数(默认3);对之后启动的任务生效
-		"task_concurrency_enabled": concOn,                      // 任务并发上限开关(默认关)
-		"task_concurrency_limit":   concLimit,                   // 同时运行任务上限(开启后默认5)
+		"web_search_proxy":         proxy,
+		"global_proxy":             s.m.GlobalProxy(),
+		"python_interpreter":       strings.TrimSpace(pyStored),
+		"aws_enum_creds_set":       awsCredsSet,   // stored encrypted at rest; never echoed
+		"azure_enum_creds_set":     azureCredsSet, // stored encrypted at rest; never echoed
+		"gcp_enum_creds_set":       gcpCredsSet,   // stored encrypted at rest; never echoed
+		"workers":                  s.m.Workers(),
+		"task_concurrency_enabled": concOn,
+		"task_concurrency_limit":   concLimit,
 
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
 		"llm_pool_bind_fallback": s.m.LLMPoolBindFallback(),
@@ -3911,23 +3911,23 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		CampaignEnabled      *bool `json:"campaign_enabled"` // automatic campaign admission switch (default on)
 		AgentTrafficBinding  *bool `json:"agent_traffic_binding"`
 		TrafficTargetEnqueue *bool `json:"traffic_target_enqueue"`
-		LLMRecord            *bool `json:"llm_record"` // LLM 录制开关(默认关);即时生效,无需重建 agent
+		LLMRecord            *bool `json:"llm_record"`
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
 		// are optional -- omit (null) to leave a stored key untouched, send "" to clear.
 		WebSearchEnabled *bool   `json:"web_search_enabled"`
 		WebSearchBackend *string `json:"web_search_backend"`
 		BraveKey         *string `json:"brave_search_api_key"`
 		TavilyKey        *string `json:"tavily_search_api_key"`
-		WebSearchProxy   *string `json:"web_search_proxy"`   // 独立出口代理(http/https/socks5);null=不改,""=清空
-		GlobalProxy      *string `json:"global_proxy"`       // 全局出口代理(http/https/socks5);null=不改,""=清空(直连)
-		PythonInterp     *string `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
+		WebSearchProxy   *string `json:"web_search_proxy"`
+		GlobalProxy      *string `json:"global_proxy"`
+		PythonInterp     *string `json:"python_interpreter"`
 		// AWS credentials for the cloud enumerator, as a JSON object. Stored
 		// encrypted at rest; an already-sealed value is stored verbatim. null =
 		// unchanged, "" = clear.
 		AWSCreds   *string `json:"aws_enum_creds"`
 		AzureCreds *string `json:"azure_enum_creds"`
 		GCPCreds   *string `json:"gcp_enum_creds"`
-		Workers    *int    `json:"workers"` // 并发工作 agent 数(>0);对之后启动的任务生效
+		Workers    *int    `json:"workers"`
 
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
@@ -4322,8 +4322,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		Message     string           `json:"message"`
-		Attachments []chatAttachment `json:"attachments,omitempty"` // 方式1 上传的文件(路径相对任务工作目录)
-		Seg         *int             `json:"seg,omitempty"`         // 目标主会话分段;缺省=最新段
+		Attachments []chatAttachment `json:"attachments,omitempty"`
+		Seg         *int             `json:"seg,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -4394,7 +4394,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 				s.engine.emitActivity(t, rec)
 			}
 			maTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
-			resume := func() { s.reviveTask(t) } // set_goals 新增目标 -> 把任务拉回 running
+			resume := func() { s.reviveTask(t) }
 
 			taskDir := filepath.Join(s.m.dir, "tasks", t.ID)
 			agentMsg := composeAgentMessage(agentMessage, req.Attachments, taskDir)
@@ -4549,7 +4549,7 @@ func (s *Server) storedReportArtifact(t *Task, name string) ([]byte, bool) {
 // legacyTaskReport renders the pre-phase report for tasks without a stored
 // artifact.
 func (s *Server) legacyTaskReport(t *Task) string {
-	findings, _ := t.Store.ListByKind(db.KindFinding, 1000) // 纯漏洞(事实是独立的 KindFact,不进报告)
+	findings, _ := t.Store.ListByKind(db.KindFinding, 1000)
 	counts := map[string]int{}
 	for _, ty := range []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint", "tenant", "repo", "runner", "mobile_app", "vendor_org"} {
 		ns, _ := s.m.Assets().QueryByType(ty, 100000, 0)

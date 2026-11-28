@@ -76,7 +76,7 @@ type limitedBuffer struct {
 
 func (l *limitedBuffer) Write(p []byte) (int, error) {
 	if l.limit > 0 && l.b.Len() >= l.limit {
-		return len(p), nil // 丢弃,但返回写入长度以保持 io.Writer 契约
+		return len(p), nil
 	}
 	if l.limit > 0 && len(p) > l.limit-l.b.Len() {
 		_, _ = l.b.Write(p[:l.limit-l.b.Len()])
