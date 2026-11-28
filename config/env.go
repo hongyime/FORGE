@@ -98,6 +98,10 @@ type Env struct {
 	ShellHardOutputBytes int
 	// ShellStaleReadThreshold is the identical passive-read warning threshold.
 	ShellStaleReadThreshold int
+	// EventMirrorBatchSize is the pending-event threshold for JSONL mirroring.
+	EventMirrorBatchSize int
+	// EventMirrorMaxAgeSeconds bounds how long an event can wait before mirroring.
+	EventMirrorMaxAgeSeconds int
 	// SecurityHeadersStrict requires strict security headers.
 	SecurityHeadersStrict bool
 	// SecurityHeadersHSTSMaxAge is the HSTS max-age in seconds.
@@ -146,6 +150,8 @@ func LoadEnv() Env {
 	e.ShellScratchPreviewBytes = envInt("FORGE_SHELL_SCRATCH_PREVIEW_BYTES", 100<<10, 1024, 5<<20, &w)
 	e.ShellHardOutputBytes = envInt("FORGE_SHELL_HARD_OUTPUT_BYTES", 5<<20, 1024, 50<<20, &w)
 	e.ShellStaleReadThreshold = envInt("FORGE_SHELL_STALE_READ_THRESHOLD", 3, 1, 20, &w)
+	e.EventMirrorBatchSize = envInt("FORGE_EVENT_MIRROR_BATCH_SIZE", 16, 1, 1024, &w)
+	e.EventMirrorMaxAgeSeconds = envInt("FORGE_EVENT_MIRROR_MAX_AGE_SECONDS", 45, 1, 3600, &w)
 	e.SecurityHeadersStrict = envBool("FORGE_SECURITY_HEADERS_STRICT", false, &w)
 	e.SecurityHeadersHSTSMaxAge = envInt("FORGE_SECURITY_HEADERS_HSTS_MAX_AGE", 0, 0, int(^uint(0)>>1), &w)
 	e.ConnectorPluginDirs = envList("FORGE_CONNECTOR_PLUGIN_DIRS")
@@ -189,6 +195,8 @@ func (e Env) Redacted() map[string]string {
 		"FORGE_SHELL_SCRATCH_PREVIEW_BYTES":   strconv.Itoa(e.ShellScratchPreviewBytes),
 		"FORGE_SHELL_HARD_OUTPUT_BYTES":       strconv.Itoa(e.ShellHardOutputBytes),
 		"FORGE_SHELL_STALE_READ_THRESHOLD":    strconv.Itoa(e.ShellStaleReadThreshold),
+		"FORGE_EVENT_MIRROR_BATCH_SIZE":       strconv.Itoa(e.EventMirrorBatchSize),
+		"FORGE_EVENT_MIRROR_MAX_AGE_SECONDS":  strconv.Itoa(e.EventMirrorMaxAgeSeconds),
 		"FORGE_SECURITY_HEADERS_STRICT":       strconv.FormatBool(e.SecurityHeadersStrict),
 		"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE": strconv.Itoa(e.SecurityHeadersHSTSMaxAge),
 		"FORGE_CONNECTOR_PLUGIN_DIRS":         strings.Join(e.ConnectorPluginDirs, ","),

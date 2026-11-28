@@ -80,7 +80,12 @@ func (d *DB) Upsert(rec *phase.Record) error {
 	if !rec.EnteredAt.IsZero() {
 		enteredAt = rec.EnteredAt
 	}
-	_, err = d.Exec(`
+	tx, err := d.Begin()
+	if err != nil {
+		return fmt.Errorf("phase store upsert: task %d phase %s begin: %w", rec.TaskID, rec.Phase, err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+	_, err = tx.Exec(`
 INSERT INTO task_phases(task_id, phase, status, attempts, blocked_reason, evidence, created_at)
 VALUES ($1, $2, $3, $4, $5, $6::jsonb, COALESCE($7, now()))
 ON CONFLICT (task_id, phase) DO UPDATE SET
@@ -94,5 +99,11 @@ ON CONFLICT (task_id, phase) DO UPDATE SET
 	if err != nil {
 		return fmt.Errorf("phase store upsert: task %d phase %s: %w", rec.TaskID, rec.Phase, err)
 	}
-	return nil
+	if err := appendTaskEventOutbox(tx, rec.TaskID, "phase", map[string]any{
+		"phase": int(rec.Phase), "status": status, "attempts": rec.Attempts,
+		"blocked_reason": rec.BlockedReason, "evidence": evidence,
+	}); err != nil {
+		return fmt.Errorf("phase store outbox: task %d phase %s: %w", rec.TaskID, rec.Phase, err)
+	}
+	return tx.Commit()
 }

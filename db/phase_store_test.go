@@ -3,6 +3,7 @@ package db
 import (
 	"hash/fnv"
 	"reflect"
+	"strings"
 	"testing"
 
 	"forge/server/phase"
@@ -23,6 +24,12 @@ func wipeTaskPhases(t *testing.T, d *DB, taskID int64) {
 	t.Helper()
 	if _, err := d.Exec(`DELETE FROM task_phases WHERE task_id = $1`, taskID); err != nil {
 		t.Logf("cleanup task_phases: %v", err)
+	}
+	if _, err := d.Exec(`DELETE FROM task_event_outbox WHERE task_id = $1`, taskID); err != nil {
+		t.Logf("cleanup task event outbox: %v", err)
+	}
+	if _, err := d.Exec(`DELETE FROM task_event_mirror_checkpoints WHERE task_id = $1`, taskID); err != nil {
+		t.Logf("cleanup task event checkpoint: %v", err)
 	}
 }
 
@@ -114,3 +121,20 @@ func TestPhaseStoreRoundTripsBlocked(t *testing.T) {
 		t.Fatalf("evidence = %#v", got.Evidence)
 	}
 }
+
+func TestPhaseStoreUpsertCreatesRedactedTransactionalOutboxEvent(t *testing.T) {
+	d, _, _ := testSetup(t)
+	taskID := phaseStoreTestTask(t, d)
+	if err := d.Upsert(&phase.Record{TaskID: taskID, Phase: phase.PhaseRecon, Status: phase.Done, Evidence: []string{"Authorization: Bearer secret-token-value"}}); err != nil {
+		t.Fatal(err)
+	}
+	events, err := d.ListTaskEventOutbox(taskID, 0)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("outbox = %#v, %v", events, err)
+	}
+	if events[0].Kind != "phase" || string(events[0].Payload) == "" || string(events[0].Payload) == "Authorization: Bearer secret-token-value" || containsSecret(string(events[0].Payload)) {
+		t.Fatalf("unsafe phase outbox event: %#v", events[0])
+	}
+}
+
+func containsSecret(s string) bool { return strings.Contains(s, "secret-token-value") }

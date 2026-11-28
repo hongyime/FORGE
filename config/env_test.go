@@ -36,6 +36,8 @@ var allEnvVars = []string{
 	"FORGE_SHELL_SCRATCH_PREVIEW_BYTES",
 	"FORGE_SHELL_HARD_OUTPUT_BYTES",
 	"FORGE_SHELL_STALE_READ_THRESHOLD",
+	"FORGE_EVENT_MIRROR_BATCH_SIZE",
+	"FORGE_EVENT_MIRROR_MAX_AGE_SECONDS",
 	"FORGE_SECURITY_HEADERS_STRICT",
 	"FORGE_SECURITY_HEADERS_HSTS_MAX_AGE",
 	"FORGE_CONNECTOR_PLUGIN_DIRS",
@@ -108,6 +110,9 @@ func TestLoadEnvDefaults(t *testing.T) {
 		e.ShellStaleReadThreshold != 3 {
 		t.Fatalf("shell limit defaults = %+v", e)
 	}
+	if e.EventMirrorBatchSize != 16 || e.EventMirrorMaxAgeSeconds != 45 {
+		t.Fatalf("event mirror defaults = %+v", e)
+	}
 	if e.SecurityHeadersStrict {
 		t.Fatal("SecurityHeadersStrict must default to false")
 	}
@@ -119,6 +124,20 @@ func TestLoadEnvDefaults(t *testing.T) {
 	}
 	if len(e.Warnings()) != 0 {
 		t.Fatalf("unexpected warnings: %v", e.Warnings())
+	}
+}
+
+func TestLoadEnvEventMirrorKnobsAreClampedAndRedacted(t *testing.T) {
+	unsetEnv(t, "FORGE_EVENT_MIRROR_BATCH_SIZE", "FORGE_EVENT_MIRROR_MAX_AGE_SECONDS")
+	t.Setenv("FORGE_EVENT_MIRROR_BATCH_SIZE", "0")
+	t.Setenv("FORGE_EVENT_MIRROR_MAX_AGE_SECONDS", "99999")
+	e := LoadEnv()
+	if e.EventMirrorBatchSize != 1 || e.EventMirrorMaxAgeSeconds != 3600 {
+		t.Fatalf("event mirror clamps = %d/%d", e.EventMirrorBatchSize, e.EventMirrorMaxAgeSeconds)
+	}
+	redacted := e.Redacted()
+	if redacted["FORGE_EVENT_MIRROR_BATCH_SIZE"] != "1" || redacted["FORGE_EVENT_MIRROR_MAX_AGE_SECONDS"] != "3600" {
+		t.Fatalf("event mirror redaction = %#v", redacted)
 	}
 }
 

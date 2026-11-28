@@ -3,6 +3,7 @@ package db
 import (
 	"hash/fnv"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,10 +22,31 @@ func autopilotEventsTestTask(t *testing.T, d *DB) int64 {
 	return taskID
 }
 
+func TestAutopilotAppendCreatesRedactedTransactionalOutboxEvent(t *testing.T) {
+	d, _, _ := testSetup(t)
+	taskID := autopilotEventsTestTask(t, d)
+	if err := d.Append(autopilot.Event{TaskID: taskID, Cycle: 1, Phase: phase.PhaseRecon, Action: "advance", Detail: "api_key=super-secret-value", OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	events, err := d.ListTaskEventOutbox(taskID, 0)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("outbox = %#v, %v", events, err)
+	}
+	if events[0].Kind != "autopilot" || strings.Contains(string(events[0].Payload), "super-secret-value") {
+		t.Fatalf("unsafe autopilot outbox event: %#v", events[0])
+	}
+}
+
 func wipeAutopilotEvents(t *testing.T, d *DB, taskID int64) {
 	t.Helper()
 	if _, err := d.Exec(`DELETE FROM autopilot_events WHERE task_id = $1`, taskID); err != nil {
 		t.Logf("cleanup autopilot_events: %v", err)
+	}
+	if _, err := d.Exec(`DELETE FROM task_event_outbox WHERE task_id = $1`, taskID); err != nil {
+		t.Logf("cleanup task event outbox: %v", err)
+	}
+	if _, err := d.Exec(`DELETE FROM task_event_mirror_checkpoints WHERE task_id = $1`, taskID); err != nil {
+		t.Logf("cleanup task event checkpoint: %v", err)
 	}
 }
 

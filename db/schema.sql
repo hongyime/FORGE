@@ -1784,6 +1784,22 @@ CREATE TABLE IF NOT EXISTS autopilot_events (
 CREATE INDEX IF NOT EXISTS idx_autopilot_events_task ON autopilot_events(task_id, id);
 ALTER TABLE autopilot_events ADD COLUMN IF NOT EXISTS details_json JSONB;
 
+-- JSONL event mirroring is derived asynchronously from this durable outbox.
+-- Payloads are redacted before insertion; PostgreSQL remains authoritative.
+CREATE TABLE IF NOT EXISTS task_event_outbox (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL,
+    kind       TEXT NOT NULL,
+    payload    JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_task_event_outbox_task ON task_event_outbox(task_id, id);
+CREATE TABLE IF NOT EXISTS task_event_mirror_checkpoints (
+    task_id       BIGINT PRIMARY KEY,
+    last_event_id BIGINT NOT NULL DEFAULT 0,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- =====================================================================
 -- O. Explicit task approvals: operator-recorded authorization gate
 -- =====================================================================

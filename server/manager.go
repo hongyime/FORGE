@@ -18,6 +18,7 @@ import (
 
 	"forge/agent"
 	"forge/agent/cli"
+	"forge/config"
 	pgdb "forge/db"
 	"forge/enrich"
 	"forge/guard"
@@ -295,6 +296,7 @@ type Manager struct {
 	dockerReaper *dockerReaper
 	reaperStop   context.CancelFunc
 	reaperWG     sync.WaitGroup
+	eventMirror  *eventMirror
 }
 
 // Settings keys the UI toggles at runtime.
@@ -540,6 +542,10 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.syncBrowserMCPProxy()
 	m.dockerReaper = newManagerDockerReaper(m)
 	m.startDockerReaper()
+	env := config.LoadEnv()
+	m.eventMirror = newEventMirror(pg, dir, env.EventMirrorBatchSize, time.Duration(env.EventMirrorMaxAgeSeconds)*time.Second)
+	m.eventMirror.Start()
+	m.AddTerminalHook(func(taskID int64, _ string) { go func() { _ = m.eventMirror.Drain(taskID) }() })
 	return m, nil
 }
 
@@ -961,6 +967,9 @@ func (m *Manager) SetGlobalProxy(raw string) error {
 }
 
 func (m *Manager) Close() error {
+	if m.eventMirror != nil {
+		m.eventMirror.Stop()
+	}
 	if m.reaperStop != nil {
 		m.reaperStop()
 		m.reaperWG.Wait()
@@ -971,6 +980,14 @@ func (m *Manager) Close() error {
 		m.traffic.Close()
 	}
 	return m.pg.Close()
+}
+
+// EventMirrorSnapshot returns the projector's deterministic monitoring counters.
+func (m *Manager) EventMirrorSnapshot() EventMirrorSnapshot {
+	if m == nil || m.eventMirror == nil {
+		return EventMirrorSnapshot{}
+	}
+	return m.eventMirror.Snapshot()
 }
 
 // isTerminalStatus reports whether a task status is terminal (done/failed/timeout).
