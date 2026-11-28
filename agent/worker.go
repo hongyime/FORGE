@@ -149,10 +149,9 @@ func (w *Worker) SetRunTimeout(run time.Duration) {
 	w.runTimeout = run
 }
 
-// settleWrapUpPrompt is injected by the SDK settlement phase when a worker hits its
-// turn/time budget: stop probing, write back what was found, then end with a
-// plain-text one-liner (which becomes this run's displayed result).
-const settleWrapUpPrompt = "이번 실행이 예산 소진으로 곧 종료됩니다. 더 이상 어떤 명령이나 탐지도 실행하지 마십시오. 다음 순서대로 처리하십시오. (1) 위에서 이미 식별했지만 아직 기록하지 않은 내용을 하나씩 기록합니다. 새 자산은 insert_assets, 탐색 결론과 사실은 record_fact, 확인된 취약점은 report_finding 으로 기록합니다. (2) **맨 마지막에 한 문장짜리 순수 텍스트로만** 무엇을 했고 어떤 핵심 결론을 얻었는지 요약합니다(출력 언어는 시스템 프롬프트의 출력 언어 규약을 따릅니다). 이 한 문장이 이번 실행의 결과로 사용자에게 표시되므로 반드시 출력해야 합니다."
+// settleWrapUpPrompt is injected when a worker reaches its run budget. The task
+// can continue later, so this is a transcript-only conclusion for the current run.
+const settleWrapUpPrompt = "This run has reached its budget, but the task may continue later. Do not start commands, probing, or other actions. Based only on the confirmed transcript, return one sentence of plain text that states what was completed and the key conclusion. Do not use insert_assets, record_fact, or report_finding."
 
 func NewWorker(prov llm.Provider, model, workDir string, tx *transcript.Store, window, maxTurns int, extra ...actool.CoreTool) *Worker {
 	return &Worker{prov: prov, model: model, workDir: workDir, tx: tx, window: window, maxTurns: maxTurns, extraTools: extra}

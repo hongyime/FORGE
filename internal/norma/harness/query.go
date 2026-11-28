@@ -106,9 +106,11 @@ type QueryInput struct {
 
 // Settlement configures the wrap-up phase that runs when a budget is hit.
 type Settlement struct {
-	Prompt        string   // wrap-up instruction injected as a user turn (empty = settlement off)
-	MaxTurns      int      // turn budget for the wrap-up phase itself (0 = default 2)
-	DisabledTools []string // tool names hidden from the model during wrap-up (e.g. ["Bash"])
+	Prompt                string   // wrap-up instruction injected as a user turn (empty = settlement off)
+	MaxTurns              int      // turn budget for the wrap-up phase itself (0 = default 2)
+	DisabledTools         []string // tool names hidden from the model during wrap-up (e.g. ["Bash"])
+	DisableAllTools       bool     // hide every tool schema from the conclusion turn
+	ConcludeOnEmptyOutput bool     // run the conclusion turn when a normal response has no text
 	// PromptByReason optionally overrides Prompt based on WHY the run settled
 	// (keyed by the terminal reason, e.g. ReasonTimeout / ReasonMaxTurns). When the
 	// settling reason has a non-empty entry here it is used; otherwise Prompt is used.
@@ -417,6 +419,10 @@ func (l *loop) run() {
 				l.finish(ReasonAbortedStreaming, l.ctx.Err(), "")
 				return
 			}
+			if l.settling {
+				l.finish(l.settleReason, streamErr, "")
+				return
+			}
 			// Reactive recovery from prompt-too-long: one forced AutoCompact, then retry.
 			if l.in.Compactor != nil && l.in.Compactor.IsOverflow(streamErr) && !l.hasAttemptedReactiveCompact {
 				l.hasAttemptedReactiveCompact = true
@@ -467,6 +473,12 @@ func (l *loop) run() {
 			if l.settling {
 				l.finish(l.settleReason, nil, asst.Text())
 				return
+			}
+			if strings.TrimSpace(asst.Text()) == "" && l.in.Settlement != nil && l.in.Settlement.ConcludeOnEmptyOutput {
+				if l.beginSettlement(ReasonCompleted, &schemas) {
+					l.lastContinue = ContinueNextTurn
+					continue
+				}
 			}
 			// Stop hooks: hard terminate, or force continue with injected errors.
 			// stopHookActive prevents an always-blocking hook from looping forever
@@ -606,7 +618,9 @@ func (l *loop) beginSettlement(reason TerminalReason, schemas *[]llm.ToolSchema)
 	l.settling = true
 	l.settleReason = reason
 	l.settleTurn = 0
-	if len(s.DisabledTools) > 0 {
+	if s.DisableAllTools {
+		*schemas = nil
+	} else if len(s.DisabledTools) > 0 {
 		*schemas = filterToolSchemas(*schemas, s.DisabledTools)
 	}
 	return true
