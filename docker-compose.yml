@@ -24,8 +24,6 @@ services:
         max-file: "3"
 
   forge:
-    # 외부 레지스트리 이미지에 의존하지 않고 로컬 Dockerfile 로 직접 빌드한다(CVE 완화).
-    # 빌드 전에 dist/<TARGETARCH>/forge 바이너리를 준비해야 한다(Dockerfile 주석의 수동 빌드 순서 참조).
     build:
       context: .
       args:
@@ -66,8 +64,6 @@ services:
       FORGE_TRUSTED_PROXY_CIDRS: ${FORGE_TRUSTED_PROXY_CIDRS:-}
       # Browser CORS origins (comma-separated). Wildcards are rejected.
       FORGE_CORS_ORIGINS: ${FORGE_CORS_ORIGINS:-}
-      # 서버 쪽 기본 출력 언어(ko.en.zh.es). 비우면 한국어입니다. 에이전트 출력.오류 메시지는 설정 화면의
-      # "표시 언어"가 우선하고, 서버 콘솔 로그는 이 값만 따릅니다.
       FORGE_LANG: ${FORGE_LANG:-}
       FORGE_SKIP_VPN_CHECK: ${FORGE_SKIP_VPN_CHECK:-0}
     # The container listener must use :8787 for Docker forwarding. Grant its
@@ -93,11 +89,7 @@ services:
       - "127.0.0.1:8788:8788"
     volumes:
       - ./jwt.key:/app/jwt.key
-      # 데이터 디렉터리(jwt.key, SQLite 등 포함)를 프로젝트 루트의 data/ 에 바인드합니다.
-      # 호스트에서 바로 확인.백업할 수 있고, 컨테이너를 다시 만들어도 사라지지 않습니다.
       - ./data:/app/data
-      # 프로젝트 루트의 skills 를 컨테이너에 마운트합니다(이미지에 내장된 /app/skills 를 덮어씁니다).
-      # skill 을 고치면 이미지를 다시 빌드할 필요 없이, 컨테이너가 호스트의 이 파일을 그대로 읽습니다.
       - ./skills:/app/skills
       # The target feed is both the campaign input and the durable record of discovered targets.
       - ./feed:/app/feed
