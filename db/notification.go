@@ -19,17 +19,17 @@ import (
 
 //
 
-var ErrNotificationChannelNotFound = errors.New("通知渠道不存在")
+var ErrNotificationChannelNotFound = errors.New("notification channel not found")
 var ErrNotificationChannelDisabled = errors.New("channel disabled -- enable it first")
 
 const notificationWorkLock int64 = 5642807869677211441
 
 const (
-	NotifyStatePending = "pending" // 待发
-	NotifyStateSending = "sending" // 已被某个 dispatcher 领取,租约未到期
-	NotifyStateSent    = "sent"    // 已送达
-	NotifyStateFailed  = "failed"  // 重试耗尽或永久失败,可手动重发
-	NotifyStateSkipped = "skipped" // 渠道已停用,不再发送
+	NotifyStatePending = "pending" // awaiting delivery
+	NotifyStateSending = "sending" // claimed by a dispatcher; lease has not expired
+	NotifyStateSent    = "sent"    // delivered
+	NotifyStateFailed  = "failed"  // retries exhausted or permanent failure; can be retried manually
+	NotifyStateSkipped = "skipped" // channel disabled; no delivery
 )
 
 const (
@@ -116,7 +116,7 @@ func (d *DB) SaveNotificationChannel(ctx context.Context, c *NotificationChannel
 	//
 
 	if c.RatePerMin < 0 {
-		return 0, errors.New("限流值不能为负")
+		return 0, errors.New("rate limit must not be negative")
 	}
 	if c.Config == nil {
 		c.Config = json.RawMessage(`{}`)
@@ -160,7 +160,7 @@ func (d *DB) SetNotificationChannelEnabled(ctx context.Context, id int64, enable
 		if !enabled {
 			if _, err := tx.ExecContext(ctx, `UPDATE notification_deliveries SET state=$2, last_error=$3
 WHERE channel_id=$1 AND state IN ($4,$5)`,
-				id, NotifyStateSkipped, "渠道已停用", NotifyStatePending, NotifyStateSending); err != nil {
+				id, NotifyStateSkipped, "channel disabled", NotifyStatePending, NotifyStateSending); err != nil {
 				return err
 			}
 		}
@@ -259,7 +259,7 @@ func RecordNotificationEventTx(ctx context.Context, tx *sql.Tx, kind string, fin
 func (d *DB) AddNotificationEvent(ctx context.Context, kind string, findingID int64, snap notify.Snapshot) (int64, error) {
 	raw, err := json.Marshal(snap)
 	if err != nil {
-		return 0, fmt.Errorf("序列化通知事件快照失败: %w", err)
+		return 0, fmt.Errorf("marshal notification event snapshot: %w", err)
 	}
 	var id int64
 	err = d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
@@ -286,7 +286,7 @@ func (d *DB) FanOutPendingEvents(ctx context.Context, limit int) (eventCount, de
 	if err != nil {
 		return 0, 0, err
 	}
-	defer tx.Rollback() //nolint:errcheck // 提交成功后是 no-op
+	defer tx.Rollback() //nolint:errcheck // no-op after a successful commit
 
 	channels, err := listEnabledNotificationChannelsTx(ctx, tx)
 	if err != nil {
@@ -508,7 +508,7 @@ type NotificationStats struct {
 	Pending      int   `json:"pending"`
 	Failed       int   `json:"failed"`
 	SentToday    int   `json:"sent_today"`
-	BacklogAgeMS int64 `json:"backlog_age_ms"` // 最老的待发投递距今毫秒数
+	BacklogAgeMS int64 `json:"backlog_age_ms"` // age in milliseconds of the oldest pending delivery
 }
 
 func (d *DB) NotificationStatsSnapshot(ctx context.Context) (*NotificationStats, error) {
