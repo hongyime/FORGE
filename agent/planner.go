@@ -267,7 +267,7 @@ func workerOutput(ts *db.ExplorationStore, id int64) string {
 		}
 	}
 	if pick == nil {
-		return "(该 work 尚无输出记录)"
+		return "(this work has no recorded output)"
 	}
 	out, _ := ts.ActivityDetail(pick.ID)
 	if out == "" {
@@ -283,7 +283,7 @@ func truncOutput(s string, n int) string {
 	if len(r) <= n {
 		return s
 	}
-	return string(r[:n]) + " ...(已截断,完整见 get_worker_output)"
+	return string(r[:n]) + " ...(truncated; use get_worker_output for the full result)"
 }
 
 // renderGraphOverview folds the pre-computed graph_overview snapshot into the
@@ -296,7 +296,7 @@ func renderGraphOverview(data map[string]any) string {
 	if err != nil {
 		return "" // fall back to the model calling graph_overview itself
 	}
-	return "\n\n【本轮态势(graph_overview 预取,等同你调用该工具的返回;需要细节再按需调 node_detail/list_facts 等)】:\n" + string(b)
+	return "\n\n[Current situation (prefetched graph_overview; equivalent to calling the tool. Use node_detail, list_facts, and similar tools only when you need details)]:\n" + string(b)
 }
 
 // plannerSituational builds the situational block Plan injects into each round's
@@ -348,7 +348,7 @@ Task goal: {{.Goal}}
    - **Goals achieved**: Call prove_goal(goal_id, evidence_id, reason) when genuine evidence (confirmed fact or finding) proves the goal was met.
    - **Goals exhausted / unreachable**: Call abandon_goal(goal_id, reason, evidence_ids) when the goal is unreachable (e.g. host down, out of scope, target absent) or fully tested with confirmed negative observations (facts/findings proving the attack surface is closed or vectors exhausted). Requires an audited explanation and supporting fact/finding IDs -- never an unaudited give-up.
    - **Automatic completion**: When every goal is resolved (either met or abandoned) and all active intents drain, the system automatically transitions the entire task to done.
-   - warning️ **Quantitative acceptance verification (never certify early)**: When goal contains quantifiable conditions (coverage reaches X%, capture N flags, obtain certain privilege), before prove_goal [MUST] verify against graph_overview's measured values above: coverage.pct (asset coverage percentage, asset-% semantics, preserve original meaning) and coverage.ledger (boundary x attack-class coverage ledger: cells/counts/missing/required, both are different measures, not interchangeable), findings_total count, etc. Not meeting targets [PROHIBITS] prove_goal, instead dispatch intents to fill gaps; cannot certify met on grounds like "substantially achieved/core compromised". Example: requires 100% coverage but measured coverage.pct=40%, or coverage.ledger.missing non-empty -> not achieved, continue dispatching supplemental testing intents.
+   - WARNING: **Quantitative acceptance verification (never certify early)**: When goal contains quantifiable conditions (coverage reaches X%, capture N flags, obtain certain privilege), before prove_goal [MUST] verify against graph_overview's measured values above: coverage.pct (asset coverage percentage, asset-% semantics, preserve original meaning) and coverage.ledger (boundary x attack-class coverage ledger: cells/counts/missing/required, both are different measures, not interchangeable), findings_total count, etc. Not meeting targets [PROHIBITS] prove_goal, instead dispatch intents to fill gaps; cannot certify met on grounds like "substantially achieved/core compromised". Example: requires 100% coverage but measured coverage.pct=40%, or coverage.ledger.missing non-empty -> not achieved, continue dispatching supplemental testing intents.
 
 3. **(Optional, only opening, very lightweight) reconnaissance understanding**: Only when graph has almost no facts (recent_facts basically empty, task just started), and initial intents can't be made specific based on situation alone, use Bash etc. for very minimal, read-only reconnaissance on targets (like 1-2 curls to see homepage/fingerprint). **Only legitimate output is one more precise intent description** -- never vulnerability discovery/verification/exploitation, never endpoint/directory/parameter enumeration results (those are worker work, write as intents to dispatch). Three hard boundaries:
    - Graph already has worker-produced facts (facts>0 / recent_facts non-empty) -> [PROHIBITED] from doing your own reconnaissance, all judgments based on existing facts, this round's output can only be "dispatch new intents" or "end"; want to dig deeper into some lead -> dispatch intent for worker to investigate, not curl it yourself.
@@ -418,14 +418,14 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 
 	tc := taskClockFrom(ctx)
 	if tc.Final {
-		situational += "\n\n【任务终局收尾(本轮特殊指令,覆盖上面的常规规划流程)】:" + resolveTaskTimeoutWrapup("planner")
+		situational += "\n\n[Terminal task wrap-up (special instructions for this round override the normal planning flow above)]:" + resolveTaskTimeoutWrapup("planner")
 	}
 
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
 	if p.wantConstraints() {
-		sysBody += constraintBlock(ts) // 操作约束(若有)注入系统提示,框定探索边界
+		sysBody += constraintBlock(ts) // inject optional operational constraints to define the exploration boundary
 	}
 	system, boundary := deferredSystem(sysBody, def)
 
@@ -442,7 +442,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,
 		PermissionMode:  permission.ModeBypass,
-		EnableWebFetch:  true, // 走记录代理留痕;载入代理 CA 验证 MITM 重签的 HTTPS 证书
+		EnableWebFetch:  true, // use the recorded proxy and trust its CA for re-signed HTTPS
 		WebFetchProxy:   p.proxyAddr,
 		WebFetchCACert:  p.proxyCACert,
 
@@ -454,18 +454,18 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		DeepSeekSearchAPIKey:  p.webSearch.DeepSeekAPIKey,
 		DeepSeekSearchModel:   p.webSearch.DeepSeekModel,
 		WebSearchProxy:        p.webSearch.Proxy,
-		BashEnv:               proxyEnv(p.proxyAddr, p.proxyCACert), // Bash 子命令默认走代理+信任 CA
-		WorkingDir:            taskDir,                              // 本任务工作目录 <workDir>/tasks/<taskID>
+		BashEnv:               proxyEnv(p.proxyAddr, p.proxyCACert), // Bash child processes use the proxy and trust its CA
+		WorkingDir:            taskDir,                              // task directory: <workDir>/tasks/<taskID>
 		ToolOutputDir:         cmdOutDir(taskDir),
 		MaxTurns:              p.maxTurns, // 0 = unlimited (configurable in agent management)
-		MaxDuration:           maxDur,     // 0=不限;有 deadline 时=距 deadline 剩余
+		MaxDuration:           maxDur,     // 0 = unlimited; otherwise the remaining deadline duration
 		Compaction:            compactionConfig(p.compactionWindow()),
 
 		Todos: p.todoFor(ts.ID()),
 
 		Settlement:   settle,
-		NonStreaming: p.nonStreaming(), // 该 profile 选非流式时走 Provider.Complete
-		MaxTokens:    p.maxTokens(),    // 0 = 不发上限,由服务端默认值决定
+		NonStreaming: p.nonStreaming(), // use Provider.Complete when this profile selects non-streaming mode
+		MaxTokens:    p.maxTokens(),    // 0 sends no limit and leaves the server default in effect
 	}
 	if p.tx != nil { // persist raw LLM conversation; one accumulating file per task's planner
 		opts.Transcript = p.tx
@@ -475,15 +475,15 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	noaSession := fmt.Sprintf("exp%d-planner", ts.ID())
 	enableNoa(&opts, p.noaEnabledFn, p.workDir, noaSession, noaWarn(noaSession))
 
-	lead := "刚有具体变动(见下面的【本次触发本轮的实际变动】),据此规划下一步:"
+	lead := "A concrete change just occurred (see the actual changes that triggered this round below). Plan the next step from it:"
 	if len(triggers) == 0 {
-		lead = "本轮是**定时巡检(心跳到点)/无具体变动信号**的唤醒----图不一定有新变动.顺带复查在跑意图:长时间无进展或跑偏的用 steer_work 纠偏,方向整个错的用 kill_work 止损;再判定目标,决定是否补方向:"
+		lead = "This round is a **scheduled heartbeat with no concrete change signal**; the graph may not have changed. Review running intents: use steer_work to correct work that has stalled or drifted, and kill_work when the direction is wholly wrong. Then judge goals and decide whether to add directions:"
 
 		if active, err := ts.HasActiveIntent(); err == nil && !active {
-			lead = "本轮是**定时巡检(心跳到点)**的唤醒,且当前**已没有任何 open 或 running 的意图**----没有 worker 在跑,也没有排队中的方向.先据态势判定目标:若目标已达成,用 prove_goal 标记;若目标已被充分测试证明无法达成,目标不可达或所有方向已穷尽,用 abandon_goal 附带证据标记放弃;若仍有未覆盖且未尝试的有效方向,则补产出新意图推进目标:"
+			lead = "This round is a **scheduled heartbeat**, and there are **no open or running intents**. No worker is active and no direction is queued. Judge goals from the situation first: use prove_goal when a goal is achieved; use abandon_goal with evidence when thorough testing proves it unattainable, unreachable, or exhausted; if valid uncovered directions remain, add new intents to advance the goal:"
 		}
 	}
-	input := lead + situational + "\n\n据上面的态势,判定目标:目标已【真正达成】时用 prove_goal 逐个标记;目标已被充分测试证明不可行,不可达或方向已穷尽时,用 abandon_goal 附带事实/发现证据标记放弃(严禁无证据放弃,也不得在方向已穷尽时盲目重复派发意图).若仍有 open 目标且存在有效的新方向,派发推进目标的新意图;若所有目标均已了结(met 或 abandoned),无需派发新意图,任务在意图跑干后自动收尾(切勿仅靠产出 0 意图挂起目标,耗尽的目标必须显式调用 abandon_goal 了结)." +
+	input := lead + situational + "\n\nJudge the goals from the situation above: mark each genuinely achieved goal with prove_goal. When thorough testing proves a goal infeasible, unreachable, or exhausted, use abandon_goal with fact or finding evidence (never abandon without evidence, and do not repeatedly dispatch intents after a direction is exhausted). If open goals and valid new directions remain, dispatch intents that advance them. If all goals are resolved (met or abandoned), do not add dummy intents; the task wraps up after active intents drain. Do not leave an exhausted goal open merely by returning zero intents; explicitly resolve it with abandon_goal." +
 		renderPlannerTodos(opts.Todos.List())
 
 	_, _, err = captureRun(ctx, opts, input,
