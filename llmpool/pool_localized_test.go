@@ -47,7 +47,7 @@ func assertSurfacedExhaustion(t *testing.T, label string, err error) {
 	if hasHanzi(msg) || hasHangul(msg) {
 		t.Errorf("%s: surfaced error carries non-English text: %q", label, msg)
 	}
-	if strings.ContainsRune(msg, ':') {
+	if strings.ContainsRune(msg, '\uff1a') {
 		t.Errorf("%s: surfaced error still uses a full-width colon: %q", label, msg)
 	}
 	if !strings.HasPrefix(msg, ErrExhausted.Error()) {
