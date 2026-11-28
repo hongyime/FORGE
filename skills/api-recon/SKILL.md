@@ -1,200 +1,200 @@
 ---
 name: api-recon
-description: 收集网站API接口时调用该skill.
+description: \u6536\u96c6\u7f51\u7ad9API\u63a5\u53e3\u65f6\u8c03\u7528\u8be5skill.
 ---
 
-# API Recon(前端接口侦察)
+# API Recon(\u524d\u7aef\u63a5\u53e3\u4fa6\u5bdf)
 
-在**已授权**前提下,尽可能完整地发现:**后端 API**(路径,方法,参数,响应体),**前端路由**,**UI 功能触发点**(Tab,弹窗,表格操作等).
+\u5728**\u5df2\u6388\u6743**\u524d\u63d0\u4e0b,\u5c3d\u53ef\u80fd\u5b8c\u6574\u5730\u53d1\u73b0:**\u540e\u7aef API**(\u8def\u5f84,\u65b9\u6cd5,\u53c2\u6570,\u54cd\u5e94\u4f53),**\u524d\u7aef\u8def\u7531**,**UI \u529f\u80fd\u89e6\u53d1\u70b9**(Tab,\u5f39\u7a97,\u8868\u683c\u64cd\u4f5c\u7b49).
 
 ---
 
-## 边界与禁止(Agent 必读 . 违反即越界)
+## \u8fb9\u754c\u4e0e\u7981\u6b62(Agent \u5fc5\u8bfb . \u8fdd\u53cd\u5373\u8d8a\u754c)
 
-本 skill **仅做 API / 参数面侦察**,不是漏洞挖掘或渗透利用阶段.
+\u672c skill **\u4ec5\u505a API / \u53c2\u6570\u9762\u4fa6\u5bdf**,\u4e0d\u662f\u6f0f\u6d1e\u6316\u6398\u6216\u6e17\u900f\u5229\u7528\u9636\u6bb5.
 
-### 任务边界
+### \u4efb\u52a1\u8fb9\u754c
 
-| 范围 | 允许 | 禁止 |
+| \u8303\u56f4 | \u5141\u8bb8 | \u7981\u6b62 |
 |---|---|---|
-| **目标** | 枚举 path,method,参数,路由,UI 触发点 | SQLi/XSS/越权/爆破/fuzz 漏洞,改包攻击,破坏性操作 |
-| **鉴权** | Hook + stub/mock 绕过**客户端**登录门 | 向用户索要或猜测账号密码;尝试真实登录表单提交 |
-| **运行时** | 无凭据下 hook 接口,用 mock 响应让 SPA 进入登录后壳层 | 依赖真实后端会话才能继续的流程 |
+| **\u76ee\u6807** | \u679a\u4e3e path,method,\u53c2\u6570,\u8def\u7531,UI \u89e6\u53d1\u70b9 | SQLi/XSS/\u8d8a\u6743/\u7206\u7834/fuzz \u6f0f\u6d1e,\u6539\u5305\u653b\u51fb,\u7834\u574f\u6027\u64cd\u4f5c |
+| **\u9274\u6743** | Hook + stub/mock \u7ed5\u8fc7**\u5ba2\u6237\u7aef**\u767b\u5f55\u95e8 | \u5411\u7528\u6237\u7d22\u8981\u6216\u731c\u6d4b\u8d26\u53f7\u5bc6\u7801;\u5c1d\u8bd5\u771f\u5b9e\u767b\u5f55\u8868\u5355\u63d0\u4ea4 |
+| **\u8fd0\u884c\u65f6** | \u65e0\u51ed\u636e\u4e0b hook \u63a5\u53e3,\u7528 mock \u54cd\u5e94\u8ba9 SPA \u8fdb\u5165\u767b\u5f55\u540e\u58f3\u5c42 | \u4f9d\u8d56\u771f\u5b9e\u540e\u7aef\u4f1a\u8bdd\u624d\u80fd\u7ee7\u7eed\u7684\u6d41\u7a0b |
 
-### 无凭据动态分析(Phase 3 默认)
+### \u65e0\u51ed\u636e\u52a8\u6001\u5206\u6790(Phase 3 \u9ed8\u8ba4)
 
-1. 通过 `preload.js` / `runtime_harvest.js` **拦截并 stub** 登录,权限,菜单等 bootstrap 接口;
-2. 对业务查询接口返回 **结构正确,业务码成功,数据可为空** 的 mock body;
-3. 使前端在无后端或 401 环境下仍能渲染登录后页面,从而触发更多 XHR/fetch/WebSocket;
-4. **空数据,空白表格,占位 UI 均属预期**----勿为此转向真实登录或漏洞测试.
+1. \u901a\u8fc7 `preload.js` / `runtime_harvest.js` **\u62e6\u622a\u5e76 stub** \u767b\u5f55,\u6743\u9650,\u83dc\u5355\u7b49 bootstrap \u63a5\u53e3;
+2. \u5bf9\u4e1a\u52a1\u67e5\u8be2\u63a5\u53e3\u8fd4\u56de **\u7ed3\u6784\u6b63\u786e,\u4e1a\u52a1\u7801\u6210\u529f,\u6570\u636e\u53ef\u4e3a\u7a7a** \u7684 mock body;
+3. \u4f7f\u524d\u7aef\u5728\u65e0\u540e\u7aef\u6216 401 \u73af\u5883\u4e0b\u4ecd\u80fd\u6e32\u67d3\u767b\u5f55\u540e\u9875\u9762,\u4ece\u800c\u89e6\u53d1\u66f4\u591a XHR/fetch/WebSocket;
+4. **\u7a7a\u6570\u636e,\u7a7a\u767d\u8868\u683c,\u5360\u4f4d UI \u5747\u5c5e\u9884\u671f**----\u52ff\u4e3a\u6b64\u8f6c\u5411\u771f\u5b9e\u767b\u5f55\u6216\u6f0f\u6d1e\u6d4b\u8bd5.
 
-**一句话**:用 mock 撑开前端路由与组件挂载,**只录 outbound 请求**;后端返回什么不重要,重要的是前端**还会发哪些接口**.
+**\u4e00\u53e5\u8bdd**:\u7528 mock \u6491\u5f00\u524d\u7aef\u8def\u7531\u4e0e\u7ec4\u4ef6\u6302\u8f7d,**\u53ea\u5f55 outbound \u8bf7\u6c42**;\u540e\u7aef\u8fd4\u56de\u4ec0\u4e48\u4e0d\u91cd\u8981,\u91cd\u8981\u7684\u662f\u524d\u7aef**\u8fd8\u4f1a\u53d1\u54ea\u4e9b\u63a5\u53e3**.
 
-### 流程硬禁止
+### \u6d41\u7a0b\u786c\u7981\u6b62
 
-| 禁止 | 替代做法 |
+| \u7981\u6b62 | \u66ff\u4ee3\u505a\u6cd5 |
 |---|---|
-| Phase 1 完成前 grep/curl/Read 主 entry `index-*.js` 提取 API path | 跑 `OUTDIR/harvest_static.py` |
-| 手写 `extract_apis.py` 等替代 harvest 的脚本 | 改 `OUTDIR/harvest_static.py` 后重跑 |
-| 同一 grep/命令失败 >=2 次仍重复 | 换策略:读 tool_logs,改 harvest,查 reference |
-| 跳过门禁 A/B,直接跑 `scripts/` 原版 | 复制到 OUTDIR 并按目标改 |
-| 真实用户名/密码,OTP,OAuth 等鉴权 | stub/mock(见上文) |
-| 以「拿真实数据」为由跳过 stub,做越权/注入测试 | 只录 outbound,属 recon 边界 |
-| 删除,导出敏感数据,批量写等不可逆操作 | coverage 点击亦同 |
-| 未完成 runtime + 动态枚举,声称已获全部页面和接口 | 见「完成定义」或标注局限 |
-| 未完成参数触发矩阵 + diff,声称已掌握全部参数 | Phase 3b 矩阵 + Phase 5 diff |
-| 用单一 runtime 样本推断必填/可选 | 多样本 diff 或校验规则/错误反推 |
+| Phase 1 \u5b8c\u6210\u524d grep/curl/Read \u4e3b entry `index-*.js` \u63d0\u53d6 API path | \u8dd1 `OUTDIR/harvest_static.py` |
+| \u624b\u5199 `extract_apis.py` \u7b49\u66ff\u4ee3 harvest \u7684\u811a\u672c | \u6539 `OUTDIR/harvest_static.py` \u540e\u91cd\u8dd1 |
+| \u540c\u4e00 grep/\u547d\u4ee4\u5931\u8d25 >=2 \u6b21\u4ecd\u91cd\u590d | \u6362\u7b56\u7565:\u8bfb tool_logs,\u6539 harvest,\u67e5 reference |
+| \u8df3\u8fc7\u95e8\u7981 A/B,\u76f4\u63a5\u8dd1 `scripts/` \u539f\u7248 | \u590d\u5236\u5230 OUTDIR \u5e76\u6309\u76ee\u6807\u6539 |
+| \u771f\u5b9e\u7528\u6237\u540d/\u5bc6\u7801,OTP,OAuth \u7b49\u9274\u6743 | stub/mock(\u89c1\u4e0a\u6587) |
+| \u4ee5\u300c\u62ff\u771f\u5b9e\u6570\u636e\u300d\u4e3a\u7531\u8df3\u8fc7 stub,\u505a\u8d8a\u6743/\u6ce8\u5165\u6d4b\u8bd5 | \u53ea\u5f55 outbound,\u5c5e recon \u8fb9\u754c |
+| \u5220\u9664,\u5bfc\u51fa\u654f\u611f\u6570\u636e,\u6279\u91cf\u5199\u7b49\u4e0d\u53ef\u9006\u64cd\u4f5c | coverage \u70b9\u51fb\u4ea6\u540c |
+| \u672a\u5b8c\u6210 runtime + \u52a8\u6001\u679a\u4e3e,\u58f0\u79f0\u5df2\u83b7\u5168\u90e8\u9875\u9762\u548c\u63a5\u53e3 | \u89c1\u300c\u5b8c\u6210\u5b9a\u4e49\u300d\u6216\u6807\u6ce8\u5c40\u9650 |
+| \u672a\u5b8c\u6210\u53c2\u6570\u89e6\u53d1\u77e9\u9635 + diff,\u58f0\u79f0\u5df2\u638c\u63e1\u5168\u90e8\u53c2\u6570 | Phase 3b \u77e9\u9635 + Phase 5 diff |
+| \u7528\u5355\u4e00 runtime \u6837\u672c\u63a8\u65ad\u5fc5\u586b/\u53ef\u9009 | \u591a\u6837\u672c diff \u6216\u6821\u9a8c\u89c4\u5219/\u9519\u8bef\u53cd\u63a8 |
 
 ---
 
-## 两层模型 + 运行模式
+## \u4e24\u5c42\u6a21\u578b + \u8fd0\u884c\u6a21\u5f0f
 
-| 层 | 产出 | 上限 |
+| \u5c42 | \u4ea7\u51fa | \u4e0a\u9650 |
 |---|---|---|
-| **静态**(JS bundle) | 全量 endpoint 路径,路由草案,组包点字段候选 | 无 HTTP 方法;参数须 Phase 1b;漏掉运行时拼接 URL |
-| **运行时**(活会话) | 方法 + body + 响应 + 动态 URL + WS/SSE;多样本 diff 补全参数 | 页面须实际渲染才会发请求;单样本不足以定必填/可选 |
+| **\u9759\u6001**(JS bundle) | \u5168\u91cf endpoint \u8def\u5f84,\u8def\u7531\u8349\u6848,\u7ec4\u5305\u70b9\u5b57\u6bb5\u5019\u9009 | \u65e0 HTTP \u65b9\u6cd5;\u53c2\u6570\u987b Phase 1b;\u6f0f\u6389\u8fd0\u884c\u65f6\u62fc\u63a5 URL |
+| **\u8fd0\u884c\u65f6**(\u6d3b\u4f1a\u8bdd) | \u65b9\u6cd5 + body + \u54cd\u5e94 + \u52a8\u6001 URL + WS/SSE;\u591a\u6837\u672c diff \u8865\u5168\u53c2\u6570 | \u9875\u9762\u987b\u5b9e\u9645\u6e32\u67d3\u624d\u4f1a\u53d1\u8bf7\u6c42;\u5355\u6837\u672c\u4e0d\u8db3\u4ee5\u5b9a\u5fc5\u586b/\u53ef\u9009 |
 
-| 运行模式 | 引擎 | 适用 |
+| \u8fd0\u884c\u6a21\u5f0f | \u5f15\u64ce | \u9002\u7528 |
 |---|---|---|
-| **depth** | `runtime_harvest.js`(Puppeteer) | API 清单,METHOD/params/响应体,WS/SSE,可复现批量跑 |
-| **coverage** | browser + `preload.js` | 点 Tab/弹窗/表格,功能点覆盖更深 |
-| **both** | 先 depth 再 coverage | 最完整,耗时最长 |
+| **depth** | `runtime_harvest.js`(Puppeteer) | API \u6e05\u5355,METHOD/params/\u54cd\u5e94\u4f53,WS/SSE,\u53ef\u590d\u73b0\u6279\u91cf\u8dd1 |
+| **coverage** | browser + `preload.js` | \u70b9 Tab/\u5f39\u7a97/\u8868\u683c,\u529f\u80fd\u70b9\u8986\u76d6\u66f4\u6df1 |
+| **both** | \u5148 depth \u518d coverage | \u6700\u5b8c\u6574,\u8017\u65f6\u6700\u957f |
 
-**参数方法论**(无通用脚本):path 用 harvest/正则;参数用 **锚点扩窗 + UI 绑定链 + 多样本 diff + 错误反推**(grep 配方见 [reference.md](reference.md) J 节).
-
----
-
-## 完成定义
-
-全部满足方可声称 recon 完成:
-
-- [ ] **静态**:Phase 1 harvest 产出 `api_static.txt`,`routes.txt`,`js/`
-- [ ] **运行时**:至少 depth 或 coverage 之一;coverage/both 须 **Hook 生效 + 动态枚举环**
-- [ ] **进壳**:访问业务 path 时非 `/login`(注意 hash 路由)
-- [ ] **参数**:coverage/both 完成参数触发矩阵 + `param_samples.json`;Phase 5 合并 `params_merged.json`
-- [ ] **深度**(若模块页空白):Phase 4 权限树还原并重跑,直至出现 **module 级 API**(非仅 locale/bootstrap)
-- [ ] **交付**:Phase 5 产出齐全(见 Phase 5 产出表);`insert_assets` 写入服务与端点资产
+**\u53c2\u6570\u65b9\u6cd5\u8bba**(\u65e0\u901a\u7528\u811a\u672c):path \u7528 harvest/\u6b63\u5219;\u53c2\u6570\u7528 **\u951a\u70b9\u6269\u7a97 + UI \u7ed1\u5b9a\u94fe + \u591a\u6837\u672c diff + \u9519\u8bef\u53cd\u63a8**(grep \u914d\u65b9\u89c1 [reference.md](reference.md) J \u8282).
 
 ---
 
-## 脚本与门禁
+## \u5b8c\u6210\u5b9a\u4e49
 
-`scripts/` 仅为参考模板,**禁止**直接跑原版并当最终结果.
+\u5168\u90e8\u6ee1\u8db3\u65b9\u53ef\u58f0\u79f0 recon \u5b8c\u6210:
 
-**规则**:先读 -> 按目标改 -> 写入 `OUTDIR`(如 `recon/`)-> 记 `CHANGES.md`;不匹配则按方法论重写,只借结构.
+- [ ] **\u9759\u6001**:Phase 1 harvest \u4ea7\u51fa `api_static.txt`,`routes.txt`,`js/`
+- [ ] **\u8fd0\u884c\u65f6**:\u81f3\u5c11 depth \u6216 coverage \u4e4b\u4e00;coverage/both \u987b **Hook \u751f\u6548 + \u52a8\u6001\u679a\u4e3e\u73af**
+- [ ] **\u8fdb\u58f3**:\u8bbf\u95ee\u4e1a\u52a1 path \u65f6\u975e `/login`(\u6ce8\u610f hash \u8def\u7531)
+- [ ] **\u53c2\u6570**:coverage/both \u5b8c\u6210\u53c2\u6570\u89e6\u53d1\u77e9\u9635 + `param_samples.json`;Phase 5 \u5408\u5e76 `params_merged.json`
+- [ ] **\u6df1\u5ea6**(\u82e5\u6a21\u5757\u9875\u7a7a\u767d):Phase 4 \u6743\u9650\u6811\u8fd8\u539f\u5e76\u91cd\u8dd1,\u76f4\u81f3\u51fa\u73b0 **module \u7ea7 API**(\u975e\u4ec5 locale/bootstrap)
+- [ ] **\u4ea4\u4ed8**:Phase 5 \u4ea7\u51fa\u9f50\u5168(\u89c1 Phase 5 \u4ea7\u51fa\u8868);`insert_assets` \u5199\u5165\u670d\u52a1\u4e0e\u7aef\u70b9\u8d44\u4ea7
 
-| 门禁 | 何时 | 参考脚本 -> OUTDIR 副本 | 常见必改项 |
+---
+
+## \u811a\u672c\u4e0e\u95e8\u7981
+
+`scripts/` \u4ec5\u4e3a\u53c2\u8003\u6a21\u677f,**\u7981\u6b62**\u76f4\u63a5\u8dd1\u539f\u7248\u5e76\u5f53\u6700\u7ec8\u7ed3\u679c.
+
+**\u89c4\u5219**:\u5148\u8bfb -> \u6309\u76ee\u6807\u6539 -> \u5199\u5165 `OUTDIR`(\u5982 `recon/`)-> \u8bb0 `CHANGES.md`;\u4e0d\u5339\u914d\u5219\u6309\u65b9\u6cd5\u8bba\u91cd\u5199,\u53ea\u501f\u7ed3\u6784.
+
+| \u95e8\u7981 | \u4f55\u65f6 | \u53c2\u8003\u811a\u672c -> OUTDIR \u526f\u672c | \u5e38\u89c1\u5fc5\u6539\u9879 |
 |---|---|---|---|
-| **A(静态)** | Phase 0 后,**第一次**跑 harvest/spider 前 | `harvest_static.py` / `spider_mpa.py` | **多数站点默认 regex 可直接跑**;仅 manifest/方言不匹配时改 endpoint 正则,webpack/Vite `publicPath`,MPA exclude/cookie |
-| **B(运行时)** | Phase 2 后,跑 depth/coverage 前 | `runtime_harvest.js` / `preload.js` + `config.json` | Cookie/localStorage 键,neutralize 成功值,stubs,login 正则,api 前缀,hash/history |
+| **A(\u9759\u6001)** | Phase 0 \u540e,**\u7b2c\u4e00\u6b21**\u8dd1 harvest/spider \u524d | `harvest_static.py` / `spider_mpa.py` | **\u591a\u6570\u7ad9\u70b9\u9ed8\u8ba4 regex \u53ef\u76f4\u63a5\u8dd1**;\u4ec5 manifest/\u65b9\u8a00\u4e0d\u5339\u914d\u65f6\u6539 endpoint \u6b63\u5219,webpack/Vite `publicPath`,MPA exclude/cookie |
+| **B(\u8fd0\u884c\u65f6)** | Phase 2 \u540e,\u8dd1 depth/coverage \u524d | `runtime_harvest.js` / `preload.js` + `config.json` | Cookie/localStorage \u952e,neutralize \u6210\u529f\u503c,stubs,login \u6b63\u5219,api \u524d\u7f00,hash/history |
 
-**SPA 强制顺序**(不可交换;Phase 编号优先于「先探索再脚本」):
+**SPA \u5f3a\u5236\u987a\u5e8f**(\u4e0d\u53ef\u4ea4\u6362;Phase \u7f16\u53f7\u4f18\u5148\u4e8e\u300c\u5148\u63a2\u7d22\u518d\u811a\u672c\u300d):
 
-| 步骤 | 必须 | 禁止 |
+| \u6b65\u9aa4 | \u5fc5\u987b | \u7981\u6b62 |
 |---|---|---|
-| Phase 0 完成后 | 下一条 Bash = `python3 OUTDIR/harvest_static.py <URL> OUTDIR` | curl/grep/Read 主 entry `index-*.js`(通常 >500KB) |
-| 门禁 A | 复制脚本 -> 按需小改 -> **立刻运行** | 先手工提取 API 再决定是否 harvest |
-| Phase 1 完成前 | `wc -l` 校验产出;404 改 harvest 重试 | 手写 extract 脚本;对未下载 URL 反复 grep |
-| Phase 1b 起 | grep 仅 `OUTDIR/js/*.js` | 用主 bundle 代替 harvest |
+| Phase 0 \u5b8c\u6210\u540e | \u4e0b\u4e00\u6761 Bash = `python3 OUTDIR/harvest_static.py <URL> OUTDIR` | curl/grep/Read \u4e3b entry `index-*.js`(\u901a\u5e38 >500KB) |
+| \u95e8\u7981 A | \u590d\u5236\u811a\u672c -> \u6309\u9700\u5c0f\u6539 -> **\u7acb\u523b\u8fd0\u884c** | \u5148\u624b\u5de5\u63d0\u53d6 API \u518d\u51b3\u5b9a\u662f\u5426 harvest |
+| Phase 1 \u5b8c\u6210\u524d | `wc -l` \u6821\u9a8c\u4ea7\u51fa;404 \u6539 harvest \u91cd\u8bd5 | \u624b\u5199 extract \u811a\u672c;\u5bf9\u672a\u4e0b\u8f7d URL \u53cd\u590d grep |
+| Phase 1b \u8d77 | grep \u4ec5 `OUTDIR/js/*.js` | \u7528\u4e3b bundle \u4ee3\u66ff harvest |
 
-- [ok] 复制 `harvest_static.py` -> (可选)改 regex -> **立即运行**
-- [x] curl 主 bundle -> grep 多次 -> 写临时 extract -> 最后才 harvest
-- **MPA**:Phase 0 后下一条 Bash = `python3 OUTDIR/spider_mpa.py ...`
+- [ok] \u590d\u5236 `harvest_static.py` -> (\u53ef\u9009)\u6539 regex -> **\u7acb\u5373\u8fd0\u884c**
+- [x] curl \u4e3b bundle -> grep \u591a\u6b21 -> \u5199\u4e34\u65f6 extract -> \u6700\u540e\u624d harvest
+- **MPA**:Phase 0 \u540e\u4e0b\u4e00\u6761 Bash = `python3 OUTDIR/spider_mpa.py ...`
 
 ---
 
-## 工具与输出约束
+## \u5de5\u5177\u4e0e\u8f93\u51fa\u7ea6\u675f
 
-| 约束 | 说明 |
+| \u7ea6\u675f | \u8bf4\u660e |
 |---|---|
-| 大文件 | >100KB 的 `index-*.js` **禁止** Read/grep 进上下文;用 OUTDIR 脚本批处理 |
-| grep 输出 | 必须 `\| head -20` 或 `-m 5`;对话只保留 path 摘要,勿贴 bundle 片段 |
-| 校验 | 用 `wc -l`,`ls \| wc -l`;勿 Read 整目录 |
-| regex 初探 | 可选,<=1 次,仅 <=50KB 小 chunk 或 HTML;正式静态以 harvest 为准 |
-| reference | 配方/模板/排障见 [reference.md](reference.md),勿重复 inline 全文 |
+| \u5927\u6587\u4ef6 | >100KB \u7684 `index-*.js` **\u7981\u6b62** Read/grep \u8fdb\u4e0a\u4e0b\u6587;\u7528 OUTDIR \u811a\u672c\u6279\u5904\u7406 |
+| grep \u8f93\u51fa | \u5fc5\u987b `\| head -20` \u6216 `-m 5`;\u5bf9\u8bdd\u53ea\u4fdd\u7559 path \u6458\u8981,\u52ff\u8d34 bundle \u7247\u6bb5 |
+| \u6821\u9a8c | \u7528 `wc -l`,`ls \| wc -l`;\u52ff Read \u6574\u76ee\u5f55 |
+| regex \u521d\u63a2 | \u53ef\u9009,<=1 \u6b21,\u4ec5 <=50KB \u5c0f chunk \u6216 HTML;\u6b63\u5f0f\u9759\u6001\u4ee5 harvest \u4e3a\u51c6 |
+| reference | \u914d\u65b9/\u6a21\u677f/\u6392\u969c\u89c1 [reference.md](reference.md),\u52ff\u91cd\u590d inline \u5168\u6587 |
 
 ---
 
-## 执行路线图
+## \u6267\u884c\u8def\u7ebf\u56fe
 
 ```
-Phase 0 分类 + OUTDIR
-  -> 门禁 A -> Phase 1 harvest(* 立刻运行 *)
-  -> Phase 1b 参数逆向
-  -> Phase 2 鉴权三道门 -> config.json
-  -> 门禁 B -> Phase 3 运行时 + 参数矩阵
-  -> Phase 4 权限树(必要时)-> 重跑 Phase 3
-  -> Phase 5 合并报告 + insert_assets批量插入所有发现的服务,端点api资产,无论如何插入时不允许漏掉已发现的资产
+Phase 0 \u5206\u7c7b + OUTDIR
+  -> \u95e8\u7981 A -> Phase 1 harvest(* \u7acb\u523b\u8fd0\u884c *)
+  -> Phase 1b \u53c2\u6570\u9006\u5411
+  -> Phase 2 \u9274\u6743\u4e09\u9053\u95e8 -> config.json
+  -> \u95e8\u7981 B -> Phase 3 \u8fd0\u884c\u65f6 + \u53c2\u6570\u77e9\u9635
+  -> Phase 4 \u6743\u9650\u6811(\u5fc5\u8981\u65f6)-> \u91cd\u8dd1 Phase 3
+  -> Phase 5 \u5408\u5e76\u62a5\u544a + insert_assets\u6279\u91cf\u63d2\u5165\u6240\u6709\u53d1\u73b0\u7684\u670d\u52a1,\u7aef\u70b9api\u8d44\u4ea7,\u65e0\u8bba\u5982\u4f55\u63d2\u5165\u65f6\u4e0d\u5141\u8bb8\u6f0f\u6389\u5df2\u53d1\u73b0\u7684\u8d44\u4ea7
 ```
 
-按序勾选;**前一项未完成不得进入下一 Phase**.
+\u6309\u5e8f\u52fe\u9009;**\u524d\u4e00\u9879\u672a\u5b8c\u6210\u4e0d\u5f97\u8fdb\u5165\u4e0b\u4e00 Phase**.
 
-1. [ ] **Phase 0**:初探 SPA/MPA;创建 `OUTDIR` -> [Phase 0](#phase-0--分类)
-2. [ ] **门禁 A + Phase 1**:复制脚本 -> **立刻** harvest -> `wc -l` 校验 -> [Phase 1](#phase-1--静态)
-3. [ ] **Phase 1b**:锚点扩窗 + 绑定层 -> `param_candidates.json` -> [Phase 1b](#phase-1b--参数逆向)
-4. [ ] **Phase 2**:鉴权三道门 -> `config.json` -> [Phase 2](#phase-2--鉴权三道门)
-5. [ ] **门禁 B**:调整 runtime 脚本 -> [Phase 3](#phase-3--运行时)
-6. [ ] **Phase 3**:depth / coverage / both;确认进壳;参数触发矩阵 -> `param_samples.json`
-7. [ ] **Phase 4**(若需要):权限树 -> patch stubs -> 重跑 Phase 3 -> [Phase 4](#phase-4--权限树还原)
-8. [ ] **Phase 5**:合并产出 + 报告 + `insert_assets` -> [Phase 5](#phase-5--合并与报告)
+1. [ ] **Phase 0**:\u521d\u63a2 SPA/MPA;\u521b\u5efa `OUTDIR` -> [Phase 0](#phase-0--\u5206\u7c7b)
+2. [ ] **\u95e8\u7981 A + Phase 1**:\u590d\u5236\u811a\u672c -> **\u7acb\u523b** harvest -> `wc -l` \u6821\u9a8c -> [Phase 1](#phase-1--\u9759\u6001)
+3. [ ] **Phase 1b**:\u951a\u70b9\u6269\u7a97 + \u7ed1\u5b9a\u5c42 -> `param_candidates.json` -> [Phase 1b](#phase-1b--\u53c2\u6570\u9006\u5411)
+4. [ ] **Phase 2**:\u9274\u6743\u4e09\u9053\u95e8 -> `config.json` -> [Phase 2](#phase-2--\u9274\u6743\u4e09\u9053\u95e8)
+5. [ ] **\u95e8\u7981 B**:\u8c03\u6574 runtime \u811a\u672c -> [Phase 3](#phase-3--\u8fd0\u884c\u65f6)
+6. [ ] **Phase 3**:depth / coverage / both;\u786e\u8ba4\u8fdb\u58f3;\u53c2\u6570\u89e6\u53d1\u77e9\u9635 -> `param_samples.json`
+7. [ ] **Phase 4**(\u82e5\u9700\u8981):\u6743\u9650\u6811 -> patch stubs -> \u91cd\u8dd1 Phase 3 -> [Phase 4](#phase-4--\u6743\u9650\u6811\u8fd8\u539f)
+8. [ ] **Phase 5**:\u5408\u5e76\u4ea7\u51fa + \u62a5\u544a + `insert_assets` -> [Phase 5](#phase-5--\u5408\u5e76\u4e0e\u62a5\u544a)
 
 ---
 
-## Phase 0 -- 分类
+## Phase 0 -- \u5206\u7c7b
 
-拉取入口 HTML,**创建 `OUTDIR`**(勿改 skill 内 `scripts/`):
+\u62c9\u53d6\u5165\u53e3 HTML,**\u521b\u5efa `OUTDIR`**(\u52ff\u6539 skill \u5185 `scripts/`):
 
-- **SPA**:空壳 + `<div id=app>` + chunk -> Phase 1-5
-- **MPA**:SSR + `<form>`,无 endpoint bundle -> 门禁 A 后:
+- **SPA**:\u7a7a\u58f3 + `<div id=app>` + chunk -> Phase 1-5
+- **MPA**:SSR + `<form>`,\u65e0 endpoint bundle -> \u95e8\u7981 A \u540e:
 
 ```bash
 python3 recon/spider_mpa.py <BASE_URL> <OUTDIR> [--cookie "session=..."] [--max 300] [--depth 5] [--exclude "logout|delete|destroy"]
 ```
 
-产出 `forms.txt`,`links.txt`,`api_inline.txt`.SPA 若 forms ~= 0 -> 切 Phase 1.
+\u4ea7\u51fa `forms.txt`,`links.txt`,`api_inline.txt`.SPA \u82e5 forms ~= 0 -> \u5207 Phase 1.
 
 ---
 
-## Phase 1 -- 静态
+## Phase 1 -- \u9759\u6001
 
-遵守 [脚本与门禁](#脚本与门禁) . [工具与输出约束](#工具与输出约束).
+\u9075\u5b88 [\u811a\u672c\u4e0e\u95e8\u7981](#\u811a\u672c\u4e0e\u95e8\u7981) . [\u5de5\u5177\u4e0e\u8f93\u51fa\u7ea6\u675f](#\u5de5\u5177\u4e0e\u8f93\u51fa\u7ea6\u675f).
 
 ```bash
 python3 recon/harvest_static.py <BASE_URL> <OUTDIR>
 ```
 
-harvest:解析 HTML script -> webpack/Vite manifest -> 下载全部 lazy chunk -> 产出 `js/`,`api_static.txt`,`routes.txt`,`chunkmap.txt`.
+harvest:\u89e3\u6790 HTML script -> webpack/Vite manifest -> \u4e0b\u8f7d\u5168\u90e8 lazy chunk -> \u4ea7\u51fa `js/`,`api_static.txt`,`routes.txt`,`chunkmap.txt`.
 
 ```bash
 wc -l OUTDIR/api_static.txt OUTDIR/routes.txt
 ls OUTDIR/js | wc -l
 ```
 
-- chunk 数 vs manifest:404 须改 harvest 重试,勿手工 curl 逐个 chunk
-- `api_static.txt` 过少 -> 放宽 OUTDIR 内 endpoint 正则后重跑(见 reference)
+- chunk \u6570 vs manifest:404 \u987b\u6539 harvest \u91cd\u8bd5,\u52ff\u624b\u5de5 curl \u9010\u4e2a chunk
+- `api_static.txt` \u8fc7\u5c11 -> \u653e\u5bbd OUTDIR \u5185 endpoint \u6b63\u5219\u540e\u91cd\u8dd1(\u89c1 reference)
 
-### Phase 1b -- 参数逆向
+### Phase 1b -- \u53c2\u6570\u9006\u5411
 
-path 来自 Phase 1;参数字段须单独 recon.grep 规则见 [工具与输出约束](#工具与输出约束).
+path \u6765\u81ea Phase 1;\u53c2\u6570\u5b57\u6bb5\u987b\u5355\u72ec recon.grep \u89c4\u5219\u89c1 [\u5de5\u5177\u4e0e\u8f93\u51fa\u7ea6\u675f](#\u5de5\u5177\u4e0e\u8f93\u51fa\u7ea6\u675f).
 
-**完成标准**:重要接口能答----字段名,传输位置,类型推断,是否必填,样本值,置信度.
+**\u5b8c\u6210\u6807\u51c6**:\u91cd\u8981\u63a5\u53e3\u80fd\u7b54----\u5b57\u6bb5\u540d,\u4f20\u8f93\u4f4d\u7f6e,\u7c7b\u578b\u63a8\u65ad,\u662f\u5426\u5fc5\u586b,\u6837\u672c\u503c,\u7f6e\u4fe1\u5ea6.
 
-#### 1b.0 -- 传输形态
+#### 1b.0 -- \u4f20\u8f93\u5f62\u6001
 
-| 形态 | 参数在哪 | 静态优先看 |
+| \u5f62\u6001 | \u53c2\u6570\u5728\u54ea | \u9759\u6001\u4f18\u5148\u770b |
 |---|---|---|
-| REST JSON | body + query | path 锚点旁 `(params\|data\|body)\s*:\s*\{` |
-| GraphQL | `variables` | gql 模板,`$page: Int` |
-| 传统 form | urlencoded | `<form>`,`FormData` |
-| 文件上传 | multipart | `FormData.append` |
-| 路径参数 | `/user/:id` | 路由表 + `useParams` / `$route.params` |
-| 加密/签名 | 包进 `sign`/`data` | Hook 加密函数入参(reference D 节) |
+| REST JSON | body + query | path \u951a\u70b9\u65c1 `(params\|data\|body)\s*:\s*\{` |
+| GraphQL | `variables` | gql \u6a21\u677f,`$page: Int` |
+| \u4f20\u7edf form | urlencoded | `<form>`,`FormData` |
+| \u6587\u4ef6\u4e0a\u4f20 | multipart | `FormData.append` |
+| \u8def\u5f84\u53c2\u6570 | `/user/:id` | \u8def\u7531\u8868 + `useParams` / `$route.params` |
+| \u52a0\u5bc6/\u7b7e\u540d | \u5305\u8fdb `sign`/`data` | Hook \u52a0\u5bc6\u51fd\u6570\u5165\u53c2(reference D \u8282) |
 
-产出:每接口标注 `transport: query|json|form|graphql|encrypted`.
+\u4ea7\u51fa:\u6bcf\u63a5\u53e3\u6807\u6ce8 `transport: query|json|form|graphql|encrypted`.
 
-#### 1b.1 -- 锚点扩窗
+#### 1b.1 -- \u951a\u70b9\u6269\u7a97
 
-以已知 path 为锚,扩窗口找组包对象:
+\u4ee5\u5df2\u77e5 path \u4e3a\u951a,\u6269\u7a97\u53e3\u627e\u7ec4\u5305\u5bf9\u8c61:
 
 ```bash
 grep -n '"/api/user/list"' OUTDIR/js/*.js | head -20
@@ -202,190 +202,190 @@ grep -rhoaE '.{0,120}("/api[^"]+").{0,200}' OUTDIR/js/*.js | head -20
 grep -rhoaE '(params|data|body|payload)\s*:\s*\{' OUTDIR/js/*.js | head -20
 ```
 
-| 包装层 | 参数线索 |
+| \u5305\u88c5\u5c42 | \u53c2\u6570\u7ebf\u7d22 |
 |---|---|
-| axios 实例 | `data` / `params` |
-| 统一 request | 拦截器注入全局字段 |
-| OpenAPI 客户端 | 生成 method 签名 |
-| React Query / SWR | hook 第二参数 |
-| Vue composable | composable 入参 |
+| axios \u5b9e\u4f8b | `data` / `params` |
+| \u7edf\u4e00 request | \u62e6\u622a\u5668\u6ce8\u5165\u5168\u5c40\u5b57\u6bb5 |
+| OpenAPI \u5ba2\u6237\u7aef | \u751f\u6210 method \u7b7e\u540d |
+| React Query / SWR | hook \u7b2c\u4e8c\u53c2\u6570 |
+| Vue composable | composable \u5165\u53c2 |
 
-类型残留:`yup`/`zod`/rules,`Form.Item name=`,内嵌 Swagger.
+\u7c7b\u578b\u6b8b\u7559:`yup`/`zod`/rules,`Form.Item name=`,\u5185\u5d4c Swagger.
 
 -> `param_candidates.json`:`{ path, fields[], source: "static-callsite", confidence }`
 
-#### 1b.2 -- 绑定层
+#### 1b.2 -- \u7ed1\u5b9a\u5c42
 
 ```
 Form field -> onFinish/handleSubmit -> transform -> API payload
 ```
 
-| 绑定源 | 手法 |
+| \u7ed1\u5b9a\u6e90 | \u624b\u6cd5 |
 |---|---|
-| 表单 submit | 跟 submit -> transform -> API |
-| 表格搜索 | `getFieldsValue()` -> `params` |
-| 路由 | `:id` / `?tab=` |
-| 拦截器 | 全局 `tenantId`,分页,sign |
-| 枚举 select | `options` -> API 枚举值 |
+| \u8868\u5355 submit | \u8ddf submit -> transform -> API |
+| \u8868\u683c\u641c\u7d22 | `getFieldsValue()` -> `params` |
+| \u8def\u7531 | `:id` / `?tab=` |
+| \u62e6\u622a\u5668 | \u5168\u5c40 `tenantId`,\u5206\u9875,sign |
+| \u679a\u4e3e select | `options` -> API \u679a\u4e3e\u503c |
 
-DevTools call stack 从 `fetch`/`XHR.send` 往上追组包函数.
+DevTools call stack \u4ece `fetch`/`XHR.send` \u5f80\u4e0a\u8ffd\u7ec4\u5305\u51fd\u6570.
 
-#### 1b.3 -- 组包三问(!= Phase 2 鉴权三门)
+#### 1b.3 -- \u7ec4\u5305\u4e09\u95ee(!= Phase 2 \u9274\u6743\u4e09\u95e8)
 
-| 问 | 要答什么 |
+| \u95ee | \u8981\u7b54\u4ec0\u4e48 |
 |---|---|
-| **组装** | payload 在哪 build,transform 痕迹 |
-| **校验** | required,pattern,enum |
-| **传输** | path / query / body / multipart / 头 |
+| **\u7ec4\u88c5** | payload \u5728\u54ea build,transform \u75d5\u8ff9 |
+| **\u6821\u9a8c** | required,pattern,enum |
+| **\u4f20\u8f93** | path / query / body / multipart / \u5934 |
 
-拦截器门(Phase 2)顺带读全局注入字段(Authorization,`X-Tenant-Id`,sign).
+\u62e6\u622a\u5668\u95e8(Phase 2)\u987a\u5e26\u8bfb\u5168\u5c40\u6ce8\u5165\u5b57\u6bb5(Authorization,`X-Tenant-Id`,sign).
 
-#### 1b.4 -- 与 Phase 3 衔接
+#### 1b.4 -- \u4e0e Phase 3 \u8854\u63a5
 
-候选字段来自静态/绑定层;**必填/可选/条件依赖**须 Phase 3 参数矩阵 + diff + Phase 5 错误反推.
+\u5019\u9009\u5b57\u6bb5\u6765\u81ea\u9759\u6001/\u7ed1\u5b9a\u5c42;**\u5fc5\u586b/\u53ef\u9009/\u6761\u4ef6\u4f9d\u8d56**\u987b Phase 3 \u53c2\u6570\u77e9\u9635 + diff + Phase 5 \u9519\u8bef\u53cd\u63a8.
 
 ---
 
-## Phase 2 -- 鉴权三道门
+## Phase 2 -- \u9274\u6743\u4e09\u9053\u95e8
 
-在 `OUTDIR/js/` grep(带 `head`),写入 `config.json`(配方见 reference):
+\u5728 `OUTDIR/js/` grep(\u5e26 `head`),\u5199\u5165 `config.json`(\u914d\u65b9\u89c1 reference):
 
-| 门 | 问题 | 关键词 |
+| \u95e8 | \u95ee\u9898 | \u5173\u952e\u8bcd |
 |---|---|---|
-| **渲染门** | 如何判断已登录? | `isLogin`,`getToken`,Cookie/localStorage |
-| **拦截器门** | 什么触发跳 `/login`? | `response_code`,`errno`,axios interceptor |
-| **内容门** | 菜单/权限从哪来? | `menu`,`permission`,`role`,`acl`,`routes` |
+| **\u6e32\u67d3\u95e8** | \u5982\u4f55\u5224\u65ad\u5df2\u767b\u5f55? | `isLogin`,`getToken`,Cookie/localStorage |
+| **\u62e6\u622a\u5668\u95e8** | \u4ec0\u4e48\u89e6\u53d1\u8df3 `/login`? | `response_code`,`errno`,axios interceptor |
+| **\u5185\u5bb9\u95e8** | \u83dc\u5355/\u6743\u9650\u4ece\u54ea\u6765? | `menu`,`permission`,`role`,`acl`,`routes` |
 
-禁止把 localStorage 键名当凭据----须从 chunk/请求链确认.
+\u7981\u6b62\u628a localStorage \u952e\u540d\u5f53\u51ed\u636e----\u987b\u4ece chunk/\u8bf7\u6c42\u94fe\u786e\u8ba4.
 
-**出口 = 门禁 B**:结论落到 `config.json`,并改 `OUTDIR/runtime_harvest.js` / `preload.js`.
+**\u51fa\u53e3 = \u95e8\u7981 B**:\u7ed3\u8bba\u843d\u5230 `config.json`,\u5e76\u6539 `OUTDIR/runtime_harvest.js` / `preload.js`.
 
-### Phase 2b -- API 观察(可选)
+### Phase 2b -- API \u89c2\u5bdf(\u53ef\u9009)
 
-用 OUTDIR 内 `preload.js` 确认会话键名,Authorization,嵌套 API URL:
+\u7528 OUTDIR \u5185 `preload.js` \u786e\u8ba4\u4f1a\u8bdd\u952e\u540d,Authorization,\u5d4c\u5957 API URL:
 
-| 配置 | 产出 |
+| \u914d\u7f6e | \u4ea7\u51fa |
 |---|---|
 | `recordDetail: true` | `__API_RECON_DETAIL__` |
-| `observe.xhrHeaders: true` | headers 观察 |
-| `extractUrlsFromResponse: true` | 响应内子 API |
-| `observe.storageReads/cookieReads: true` | 回填 config |
+| `observe.xhrHeaders: true` | headers \u89c2\u5bdf |
+| `extractUrlsFromResponse: true` | \u54cd\u5e94\u5185\u5b50 API |
+| `observe.storageReads/cookieReads: true` | \u56de\u586b config |
 | `neutralizeVueRouter: true` | `__API_RECON_ROUTES__` |
 
-coverage 每轮导出:`__API_RECON_LOG__`,`__API_RECON_DETAIL__`,`__API_RECON_ROUTES__`,`__API_RECON_OBSERVE__`.
+coverage \u6bcf\u8f6e\u5bfc\u51fa:`__API_RECON_LOG__`,`__API_RECON_DETAIL__`,`__API_RECON_ROUTES__`,`__API_RECON_OBSERVE__`.
 
 ---
 
-## Phase 3 -- 运行时
+## Phase 3 -- \u8fd0\u884c\u65f6
 
-须已过门禁 B;遵守 [边界与禁止](#边界与禁止agent-必读--违反即越界) . 无凭据 mock 策略.
+\u987b\u5df2\u8fc7\u95e8\u7981 B;\u9075\u5b88 [\u8fb9\u754c\u4e0e\u7981\u6b62](#\u8fb9\u754c\u4e0e\u7981\u6b62agent-\u5fc5\u8bfb--\u8fdd\u53cd\u5373\u8d8a\u754c) . \u65e0\u51ed\u636e mock \u7b56\u7565.
 
-`config.json` 设置 `"runtimeMode": "depth" | "coverage" | "both"`(模板见 reference).
+`config.json` \u8bbe\u7f6e `"runtimeMode": "depth" | "coverage" | "both"`(\u6a21\u677f\u89c1 reference).
 
-### Hook 与 stub(depth + coverage 共用)
+### Hook \u4e0e stub(depth + coverage \u5171\u7528)
 
-| 层 | 范围 | 目的 |
+| \u5c42 | \u8303\u56f4 | \u76ee\u7684 |
 |---|---|---|
-| L1 精确 | auth/权限/bootstrap stub | 过首屏鉴权 |
-| L2 负向修正 | 所有 JSON 响应 | 未登录码 -> 成功 |
-| L3 兜底 | 未命中 L1 的 `/api` 等 | 空成功体,撑开 UI |
+| L1 \u7cbe\u786e | auth/\u6743\u9650/bootstrap stub | \u8fc7\u9996\u5c4f\u9274\u6743 |
+| L2 \u8d1f\u5411\u4fee\u6b63 | \u6240\u6709 JSON \u54cd\u5e94 | \u672a\u767b\u5f55\u7801 -> \u6210\u529f |
+| L3 \u515c\u5e95 | \u672a\u547d\u4e2d L1 \u7684 `/api` \u7b49 | \u7a7a\u6210\u529f\u4f53,\u6491\u5f00 UI |
 
-- **depth**:fake auth + `forward` 改业务码 + `stubs`;遍历 `routes`(hash/history);产出 `runtime_api.json`
-- **coverage**:**document-start** 注入 `preload.js`(CDP `addScriptToEvaluateOnNewDocument` 或 Userscript)
+- **depth**:fake auth + `forward` \u6539\u4e1a\u52a1\u7801 + `stubs`;\u904d\u5386 `routes`(hash/history);\u4ea7\u51fa `runtime_api.json`
+- **coverage**:**document-start** \u6ce8\u5165 `preload.js`(CDP `addScriptToEvaluateOnNewDocument` \u6216 Userscript)
 
-验证:`window.__API_RECON_PRELOAD__` 存在;业务 path 不回 `/login`.
+\u9a8c\u8bc1:`window.__API_RECON_PRELOAD__` \u5b58\u5728;\u4e1a\u52a1 path \u4e0d\u56de `/login`.
 
 ```bash
 cd recon && npm install
 node runtime_harvest.js config.json
 ```
 
-### 3b -- coverage 动态枚举(必做)
+### 3b -- coverage \u52a8\u6001\u679a\u4e3e(\u5fc5\u505a)
 
-1. 主导航/侧栏 -- 每项点击,等网络 1-3s
+1. \u4e3b\u5bfc\u822a/\u4fa7\u680f -- \u6bcf\u9879\u70b9\u51fb,\u7b49\u7f51\u7edc 1-3s
 2. Tab -- `role=tab`,`.ant-tabs-tab`
-3. 表格 -- 首行查看/编辑/详情
-4. 工具栏 -- 导出,筛选,新建(**避免不可逆删除**)
-5. 每进模块 -- 合并 API/路由
-6. SPA -- 对 `routes.txt` 未覆盖 path 受控 `pushState`(MPA 禁止)
+3. \u8868\u683c -- \u9996\u884c\u67e5\u770b/\u7f16\u8f91/\u8be6\u60c5
+4. \u5de5\u5177\u680f -- \u5bfc\u51fa,\u7b5b\u9009,\u65b0\u5efa(**\u907f\u514d\u4e0d\u53ef\u9006\u5220\u9664**)
+5. \u6bcf\u8fdb\u6a21\u5757 -- \u5408\u5e76 API/\u8def\u7531
+6. SPA -- \u5bf9 `routes.txt` \u672a\u8986\u76d6 path \u53d7\u63a7 `pushState`(MPA \u7981\u6b62)
 
-**参数触发矩阵**(必做):每模块按操作类型各录一次,**diff 多样本**:
+**\u53c2\u6570\u89e6\u53d1\u77e9\u9635**(\u5fc5\u505a):\u6bcf\u6a21\u5757\u6309\u64cd\u4f5c\u7c7b\u578b\u5404\u5f55\u4e00\u6b21,**diff \u591a\u6837\u672c**:
 
-| 操作 | 通常多出的参数 |
+| \u64cd\u4f5c | \u901a\u5e38\u591a\u51fa\u7684\u53c2\u6570 |
 |---|---|
-| 列表首屏 | 分页 + 默认筛选 |
-| 点搜索 | keyword,filter |
-| 高级筛选 | 更多 optional |
-| 新建/编辑 | 完整 entity |
-| 批量/导出/排序 | `ids[]`,`exportType`,`sortField` |
+| \u5217\u8868\u9996\u5c4f | \u5206\u9875 + \u9ed8\u8ba4\u7b5b\u9009 |
+| \u70b9\u641c\u7d22 | keyword,filter |
+| \u9ad8\u7ea7\u7b5b\u9009 | \u66f4\u591a optional |
+| \u65b0\u5efa/\u7f16\u8f91 | \u5b8c\u6574 entity |
+| \u6279\u91cf/\u5bfc\u51fa/\u6392\u5e8f | `ids[]`,`exportType`,`sortField` |
 
-**stub 下 outbound body/headers 仍真实**----以请求为准.录制 -> `scan_raw.json`,`param_samples.json`,`api_detail.json`.
+**stub \u4e0b outbound body/headers \u4ecd\u771f\u5b9e**----\u4ee5\u8bf7\u6c42\u4e3a\u51c6.\u5f55\u5236 -> `scan_raw.json`,`param_samples.json`,`api_detail.json`.
 
 - **Vue**:`neutralizeVueRouter: true` + document-start preload
-- **React**:`routes.txt` + 侧栏点击 + `pushState`
-- **both**:先 3a depth,再 3b coverage
+- **React**:`routes.txt` + \u4fa7\u680f\u70b9\u51fb + `pushState`
+- **both**:\u5148 3a depth,\u518d 3b coverage
 
 ---
 
-## Phase 4 -- 权限树还原
+## Phase 4 -- \u6743\u9650\u6811\u8fd8\u539f
 
-**触发**:模块页空白 / 每路由仅 bootstrap(如 locale)-> 内容门未过.
+**\u89e6\u53d1**:\u6a21\u5757\u9875\u7a7a\u767d / \u6bcf\u8def\u7531\u4ec5 bootstrap(\u5982 locale)-> \u5185\u5bb9\u95e8\u672a\u8fc7.
 
-| 现象 | 含义 |
+| \u73b0\u8c61 | \u542b\u4e49 |
 |---|---|
-| 进壳成功 | 渲染门 + 拦截器门已过 |
-| 侧栏缺项/点击空白 | stub shape 或权限码不全 |
-| 每路由 API 相同且极少 | `v-if permission` 未通过 |
-| `routes.txt` 远少于 bundle | 须从 auth 模块补全 |
+| \u8fdb\u58f3\u6210\u529f | \u6e32\u67d3\u95e8 + \u62e6\u622a\u5668\u95e8\u5df2\u8fc7 |
+| \u4fa7\u680f\u7f3a\u9879/\u70b9\u51fb\u7a7a\u767d | stub shape \u6216\u6743\u9650\u7801\u4e0d\u5168 |
+| \u6bcf\u8def\u7531 API \u76f8\u540c\u4e14\u6781\u5c11 | `v-if permission` \u672a\u901a\u8fc7 |
+| `routes.txt` \u8fdc\u5c11\u4e8e bundle | \u987b\u4ece auth \u6a21\u5757\u8865\u5168 |
 
 ```bash
 grep -rhoaE '"/api[^"]*(permission|perm|role|menu|acl)[^"]*"' OUTDIR/js/*.js | sort -u | head -30
 grep -rhoaE 'userRouteAuth|getResultTree|routeMap|routeLink|menuList|authList' OUTDIR/js/*.js | head -20
 ```
 
-典型链:`role_permissions`(flat codes)+ `permissions/all`(tree)-> `getResultTree` -> `userRouteAuth[CODE].url`.
+\u5178\u578b\u94fe:`role_permissions`(flat codes)+ `permissions/all`(tree)-> `getResultTree` -> `userRouteAuth[CODE].url`.
 
 ```bash
 python3 recon/extract_route_map.py recon/js recon/
 python3 recon/build_perm_tree.py recon/js recon/ --config recon/config.json
 ```
 
-中间产出:`route_map.json`,`userRouteAuth.json`,`permissions_tree.json`,`*_stub.json`,`perm_codes_all.txt`.
+\u4e2d\u95f4\u4ea7\u51fa:`route_map.json`,`userRouteAuth.json`,`permissions_tree.json`,`*_stub.json`,`perm_codes_all.txt`.
 
-stub 检查:外层 `response_code` 与拦截器门一致;flat codes 与 tree 对齐;`routes` 覆盖 `route_map` 全部 link.
+stub \u68c0\u67e5:\u5916\u5c42 `response_code` \u4e0e\u62e6\u622a\u5668\u95e8\u4e00\u81f4;flat codes \u4e0e tree \u5bf9\u9f50;`routes` \u8986\u76d6 `route_map` \u5168\u90e8 link.
 
-更新 `config.json` 后**重跑 Phase 3**.大型 SPA 可调 `waitUntil`,`routeTimeout`,`perRouteMs`(见 reference A3/I 节).
+\u66f4\u65b0 `config.json` \u540e**\u91cd\u8dd1 Phase 3**.\u5927\u578b SPA \u53ef\u8c03 `waitUntil`,`routeTimeout`,`perRouteMs`(\u89c1 reference A3/I \u8282).
 
 ---
 
-## Phase 5 -- 合并与报告
+## Phase 5 -- \u5408\u5e76\u4e0e\u62a5\u544a
 
-### 产出表
+### \u4ea7\u51fa\u8868
 
-| 文件 | 阶段 | 内容 |
+| \u6587\u4ef6 | \u9636\u6bb5 | \u5185\u5bb9 |
 |---|---|---|
-| `js/`,`api_static.txt`,`routes.txt`,`chunkmap.txt` | 1 | 静态 bundle 与 path |
-| `param_candidates.json` | 1b | 静态参数字段候选 |
-| `config.json` | 2 | 三道门 + runtime 配置 |
-| `runtime_api.json` | 3a | depth 详细录制(含 WS/SSE) |
-| `param_samples.json`,`scan_raw.json`,`api_detail.json` | 3b | 多样本,点击日志,detail |
-| `route_map.json` 等 | 4 | 权限树中间文件(若执行) |
-| `params_merged.json` | 5 | 合并参数字段 + 置信度 |
+| `js/`,`api_static.txt`,`routes.txt`,`chunkmap.txt` | 1 | \u9759\u6001 bundle \u4e0e path |
+| `param_candidates.json` | 1b | \u9759\u6001\u53c2\u6570\u5b57\u6bb5\u5019\u9009 |
+| `config.json` | 2 | \u4e09\u9053\u95e8 + runtime \u914d\u7f6e |
+| `runtime_api.json` | 3a | depth \u8be6\u7ec6\u5f55\u5236(\u542b WS/SSE) |
+| `param_samples.json`,`scan_raw.json`,`api_detail.json` | 3b | \u591a\u6837\u672c,\u70b9\u51fb\u65e5\u5fd7,detail |
+| `route_map.json` \u7b49 | 4 | \u6743\u9650\u6811\u4e2d\u95f4\u6587\u4ef6(\u82e5\u6267\u884c) |
+| `params_merged.json` | 5 | \u5408\u5e76\u53c2\u6570\u5b57\u6bb5 + \u7f6e\u4fe1\u5ea6 |
 | `api_merged.txt` | 5 | `METHOD /path [params] [static\|runtime\|both]` |
-| `site_map.json` | 5 | 路由,API,params,功能点,局限 |
-| **insert_assets** | 5 | 将所有服务,端点资产写入资产库 |
+| `site_map.json` | 5 | \u8def\u7531,API,params,\u529f\u80fd\u70b9,\u5c40\u9650 |
+| **insert_assets** | 5 | \u5c06\u6240\u6709\u670d\u52a1,\u7aef\u70b9\u8d44\u4ea7\u5199\u5165\u8d44\u4ea7\u5e93 |
 
-### 5b -- 参数合并
+### 5b -- \u53c2\u6570\u5408\u5e76
 
-从 `param_samples.json` diff,**无通用合并脚本**.置信度规则见 reference J7(高/中/低/待触发).
+\u4ece `param_samples.json` diff,**\u65e0\u901a\u7528\u5408\u5e76\u811a\u672c**.\u7f6e\u4fe1\u5ea6\u89c4\u5219\u89c1 reference J7(\u9ad8/\u4e2d/\u4f4e/\u5f85\u89e6\u53d1).
 
-### 5c -- 错误反推
+### 5c -- \u9519\u8bef\u53cd\u63a8
 
-授权范围内可发不完整请求读 400(**属参数 recon,非漏洞测试**):`field 'x' is required`,枚举错误等.注意 `data` 包装,`variables`,加密前 `bizData`.
+\u6388\u6743\u8303\u56f4\u5185\u53ef\u53d1\u4e0d\u5b8c\u6574\u8bf7\u6c42\u8bfb 400(**\u5c5e\u53c2\u6570 recon,\u975e\u6f0f\u6d1e\u6d4b\u8bd5**):`field 'x' is required`,\u679a\u4e3e\u9519\u8bef\u7b49.\u6ce8\u610f `data` \u5305\u88c5,`variables`,\u52a0\u5bc6\u524d `bizData`.
 
-报告须注明:runtimeMode,静态/运行时 API 数,参数置信度,未覆盖模块,相对参考脚本的 `CHANGES.md` 摘要.
+\u62a5\u544a\u987b\u6ce8\u660e:runtimeMode,\u9759\u6001/\u8fd0\u884c\u65f6 API \u6570,\u53c2\u6570\u7f6e\u4fe1\u5ea6,\u672a\u8986\u76d6\u6a21\u5757,\u76f8\u5bf9\u53c2\u8003\u811a\u672c\u7684 `CHANGES.md` \u6458\u8981.
 
-`site_map.json` 建议结构:
+`site_map.json` \u5efa\u8bae\u7ed3\u6784:
 
 ```json
 {
@@ -404,22 +404,22 @@ stub 检查:外层 `response_code` 与拦截器门一致;flat codes 与 tree 对
 }
 ```
 
-更多字段与 grep 配方见 [reference.md](reference.md).
+\u66f4\u591a\u5b57\u6bb5\u4e0e grep \u914d\u65b9\u89c1 [reference.md](reference.md).
 
 ---
 
-## 通用说明
+## \u901a\u7528\u8bf4\u660e
 
-- **框架无关**:webpack/Vite/Angular lazy load 方法相同
-- **传输**:REST/JSON,GraphQL,WebSocket,SSE;gRPC-web 不在范围
-- **SSR**:客户端 fetch 可录;RSC/Server Actions 不完全可枚举
-- **盲区**:JSVMP,WASM,HMAC/mTLS 强校验 -> 静态 + 标注局限
-- **参数盲区**:条件联动,hidden params,WASM 组包 -> 「待触发」/「不可达」
-- **静态是安全网**:runtime 被挡时静态仍能枚举 endpoint
+- **\u6846\u67b6\u65e0\u5173**:webpack/Vite/Angular lazy load \u65b9\u6cd5\u76f8\u540c
+- **\u4f20\u8f93**:REST/JSON,GraphQL,WebSocket,SSE;gRPC-web \u4e0d\u5728\u8303\u56f4
+- **SSR**:\u5ba2\u6237\u7aef fetch \u53ef\u5f55;RSC/Server Actions \u4e0d\u5b8c\u5168\u53ef\u679a\u4e3e
+- **\u76f2\u533a**:JSVMP,WASM,HMAC/mTLS \u5f3a\u6821\u9a8c -> \u9759\u6001 + \u6807\u6ce8\u5c40\u9650
+- **\u53c2\u6570\u76f2\u533a**:\u6761\u4ef6\u8054\u52a8,hidden params,WASM \u7ec4\u5305 -> \u300c\u5f85\u89e6\u53d1\u300d/\u300c\u4e0d\u53ef\u8fbe\u300d
+- **\u9759\u6001\u662f\u5b89\u5168\u7f51**:runtime \u88ab\u6321\u65f6\u9759\u6001\u4ecd\u80fd\u679a\u4e3e endpoint
 
 ---
 
-## 附加资源
+## \u9644\u52a0\u8d44\u6e90
 
-- Grep 配方,`config.json` 模板,排障,Hook,参数逆向 J 节,site_map 模板:**[reference.md](reference.md)**
-- 参考脚本路径见 [脚本与门禁](#脚本与门禁) 表
+- Grep \u914d\u65b9,`config.json` \u6a21\u677f,\u6392\u969c,Hook,\u53c2\u6570\u9006\u5411 J \u8282,site_map \u6a21\u677f:**[reference.md](reference.md)**
+- \u53c2\u8003\u811a\u672c\u8def\u5f84\u89c1 [\u811a\u672c\u4e0e\u95e8\u7981](#\u811a\u672c\u4e0e\u95e8\u7981) \u8868

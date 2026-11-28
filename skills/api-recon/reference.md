@@ -1,28 +1,28 @@
-# api-recon -- 参考手册
+# api-recon -- \u53c2\u8003\u624b\u518c
 
-Grep 配方,`config.json` 模板与排障.所有 grep 针对 `js/` 目录执行.bundle 单行时可先 `js-beautify` 或 `sed 's/}/}\n/g'`,通常带上下文窗口的 raw grep 即可.
+Grep \u914d\u65b9,`config.json` \u6a21\u677f\u4e0e\u6392\u969c.\u6240\u6709 grep \u9488\u5bf9 `js/` \u76ee\u5f55\u6267\u884c.bundle \u5355\u884c\u65f6\u53ef\u5148 `js-beautify` \u6216 `sed 's/}/}\n/g'`,\u901a\u5e38\u5e26\u4e0a\u4e0b\u6587\u7a97\u53e3\u7684 raw grep \u5373\u53ef.
 
-## 脚本说明
+## \u811a\u672c\u8bf4\u660e
 
-`scripts/` 内所有文件均为**参考模板**,执行前必须按目标站点调整.典型改动点:
+`scripts/` \u5185\u6240\u6709\u6587\u4ef6\u5747\u4e3a**\u53c2\u8003\u6a21\u677f**,\u6267\u884c\u524d\u5fc5\u987b\u6309\u76ee\u6807\u7ad9\u70b9\u8c03\u6574.\u5178\u578b\u6539\u52a8\u70b9:
 
-| 脚本 | 常见需调整项 |
+| \u811a\u672c | \u5e38\u89c1\u9700\u8c03\u6574\u9879 |
 |---|---|
-| `harvest_static.py` | endpoint 正则,webpack/Vite manifest 解析,微前端 publicPath,重试/并发 |
-| `runtime_harvest.js` | neutralize 字段名与成功值,stub 匹配规则与 body 结构,routes 来源,WS 录制,`waitUntil`/`routeTimeout`/`proxy` |
-| `preload.js` | `loginPathRe`,L1 stubs,`neutralize.fields`,`apiPattern`,是否启用 L3,`recordDetail`,`observe.*`,`neutralizeVueRouter` |
-| `spider_mpa.py` | `--exclude` 破坏性链接,cookie,depth/max,同域过滤 |
-| `extract_route_map.py` | `routeMap` / `routeLink` 正则,KEY 命名模式 |
-| `build_perm_tree.py` | `userRouteAuth` 解析,`ROOTS`/`PREFIX_PARENT` 层级启发式,stub 外层字段名 |
-| `config.json` | 以上全部站点专属参数的统一入口 |
+| `harvest_static.py` | endpoint \u6b63\u5219,webpack/Vite manifest \u89e3\u6790,\u5fae\u524d\u7aef publicPath,\u91cd\u8bd5/\u5e76\u53d1 |
+| `runtime_harvest.js` | neutralize \u5b57\u6bb5\u540d\u4e0e\u6210\u529f\u503c,stub \u5339\u914d\u89c4\u5219\u4e0e body \u7ed3\u6784,routes \u6765\u6e90,WS \u5f55\u5236,`waitUntil`/`routeTimeout`/`proxy` |
+| `preload.js` | `loginPathRe`,L1 stubs,`neutralize.fields`,`apiPattern`,\u662f\u5426\u542f\u7528 L3,`recordDetail`,`observe.*`,`neutralizeVueRouter` |
+| `spider_mpa.py` | `--exclude` \u7834\u574f\u6027\u94fe\u63a5,cookie,depth/max,\u540c\u57df\u8fc7\u6ee4 |
+| `extract_route_map.py` | `routeMap` / `routeLink` \u6b63\u5219,KEY \u547d\u540d\u6a21\u5f0f |
+| `build_perm_tree.py` | `userRouteAuth` \u89e3\u6790,`ROOTS`/`PREFIX_PARENT` \u5c42\u7ea7\u542f\u53d1\u5f0f,stub \u5916\u5c42\u5b57\u6bb5\u540d |
+| `config.json` | \u4ee5\u4e0a\u5168\u90e8\u7ad9\u70b9\u4e13\u5c5e\u53c2\u6570\u7684\u7edf\u4e00\u5165\u53e3 |
 
-调整后的文件建议放在任务工作目录(如 `recon/`),报告中注明相对参考脚本的具体改动.
+\u8c03\u6574\u540e\u7684\u6587\u4ef6\u5efa\u8bae\u653e\u5728\u4efb\u52a1\u5de5\u4f5c\u76ee\u5f55(\u5982 `recon/`),\u62a5\u544a\u4e2d\u6ce8\u660e\u76f8\u5bf9\u53c2\u8003\u811a\u672c\u7684\u5177\u4f53\u6539\u52a8.
 
 ---
 
-## A. 逆向三道门
+## A. \u9006\u5411\u4e09\u9053\u95e8
 
-### A1. 渲染门 -- 「如何判断已登录?」
+### A1. \u6e32\u67d3\u95e8 -- \u300c\u5982\u4f55\u5224\u65ad\u5df2\u767b\u5f55?\u300d
 
 ```bash
 grep -rhoaE '.{0,40}(isLogin|isAuthenticated|loggedIn|hasLogin|requireAuth)\b.{0,80}' js | head
@@ -32,36 +32,36 @@ grep -rhoaE '(Cookies?|cookie)\.(get|load)\("[^"]+"\)' js | sort -u
 grep -rhoaE '\batob\(|JSON\.parse\(|jwt|decode' js | head
 ```
 
-找链路 `isLogin = f(getUser())` -> `getUser = decode(storage.read(KEY))`,确定 **存储键**,**容器**(Cookie vs localStorage),**编码**:
+\u627e\u94fe\u8def `isLogin = f(getUser())` -> `getUser = decode(storage.read(KEY))`,\u786e\u5b9a **\u5b58\u50a8\u952e**,**\u5bb9\u5668**(Cookie vs localStorage),**\u7f16\u7801**:
 
-| 编码 | config 伪造方式 |
+| \u7f16\u7801 | config \u4f2a\u9020\u65b9\u5f0f |
 |---|---|
-| 明文字符串 / `"1"` / token | `"value": "anything-truthy"` |
+| \u660e\u6587\u5b57\u7b26\u4e32 / `"1"` / token | `"value": "anything-truthy"` |
 | `JSON.parse(x)` | `"value": "json:{\"id\":1,\"username\":\"admin\"}"` |
 | `JSON.parse(atob(x))` | `"value": "b64json:{\"id\":1,\"username\":\"admin\"}"` |
-| JWT | 无签名/`alg:none` JWT,或 bundle 内密钥签名 |
-| 加密(SM2/AES/RSA) | 找硬编码密钥;渲染门仅需可解码 blob 时可 forge;否则静态兜底 |
+| JWT | \u65e0\u7b7e\u540d/`alg:none` JWT,\u6216 bundle \u5185\u5bc6\u94a5\u7b7e\u540d |
+| \u52a0\u5bc6(SM2/AES/RSA) | \u627e\u786c\u7f16\u7801\u5bc6\u94a5;\u6e32\u67d3\u95e8\u4ec5\u9700\u53ef\u89e3\u7801 blob \u65f6\u53ef forge;\u5426\u5219\u9759\u6001\u515c\u5e95 |
 
--> 写入 `cookies` / `localStorage`.
+-> \u5199\u5165 `cookies` / `localStorage`.
 
-### A2. 拦截器门 -- 「什么触发跳 /login?」
+### A2. \u62e6\u622a\u5668\u95e8 -- \u300c\u4ec0\u4e48\u89e6\u53d1\u8df3 /login?\u300d
 
 ```bash
 grep -rhoaE '.{0,60}(interceptors\.response|axios|request\.use).{0,120}' js | head
 grep -rhoaE '.{0,40}(response_code|errcode|errno|\bcode\b|\bret\b|\bstatus\b)\s*[=!]==?\s*[\-0-9]{1,4}.{0,60}' js | head -20
-grep -rhoaE '.{0,40}(未登录|请重新登录|登录已过期|unauthorized|登录失效|授权|token.{0,10}invalid).{0,40}' js | head
+grep -rhoaE '.{0,40}(\u672a\u767b\u5f55|\u8bf7\u91cd\u65b0\u767b\u5f55|\u767b\u5f55\u5df2\u8fc7\u671f|unauthorized|\u767b\u5f55\u5931\u6548|\u6388\u6743|token.{0,10}invalid).{0,40}' js | head
 grep -rhoaE '.{0,30}(location\.href|router\.(push|replace)|navigate)\([^)]*login[^)]*\)' js | head
 ```
 
-确定:**字段名**,**成功值**(通常 `0` 或 `200`),**触发跳转的失败值**.用 junk session 验证:
+\u786e\u5b9a:**\u5b57\u6bb5\u540d**,**\u6210\u529f\u503c**(\u901a\u5e38 `0` \u6216 `200`),**\u89e6\u53d1\u8df3\u8f6c\u7684\u5931\u8d25\u503c**.\u7528 junk session \u9a8c\u8bc1:
 
 ```bash
 curl -sk -X POST -H 'Cookie: <fakekey>=junk' https://target/api/<protected> -d '{}' -H 'Content-Type: application/json'
 ```
 
--> 写入 `neutralize.fields` + `neutralize.success`.
+-> \u5199\u5165 `neutralize.fields` + `neutralize.success`.
 
-### A3. 内容门 -- 「菜单/权限从哪来?」
+### A3. \u5185\u5bb9\u95e8 -- \u300c\u83dc\u5355/\u6743\u9650\u4ece\u54ea\u6765?\u300d
 
 ```bash
 grep -rhoaE '"/api[^"]*(permission|perm|role|menu|acl|resource|nav)[^"]*"' js | sort -u
@@ -70,24 +70,24 @@ grep -rhoaE 'userRouteAuth|getResultTree|routeMap|routeLink|hasPermission|checkA
 grep -rhoaE '([A-Z_][A-Z0-9_]*):\{name:"[^"]*",link:"/[^"]+"\}' js | head
 ```
 
-**两层数据**(常见企业后台):
+**\u4e24\u5c42\u6570\u636e**(\u5e38\u89c1\u4f01\u4e1a\u540e\u53f0):
 
-| API | 典型 payload | 消费方 |
+| API | \u5178\u578b payload | \u6d88\u8d39\u65b9 |
 |---|---|---|
-| `.../role_permissions` | `{ permissions: string[], role_type }` | 路由守卫,按钮级 ACL |
-| `.../permissions/all` | `tree[{ code, position, children }]` | 侧栏菜单渲染 |
-| bundle 内 `userRouteAuth` | `{ CODE: { url, name? } }` | code -> 前端 path |
-| bundle 内 `routeMap` | `{ KEY: { name, link } }` | 别名解析(webpack `o.DASHBOARD`) |
+| `.../role_permissions` | `{ permissions: string[], role_type }` | \u8def\u7531\u5b88\u536b,\u6309\u94ae\u7ea7 ACL |
+| `.../permissions/all` | `tree[{ code, position, children }]` | \u4fa7\u680f\u83dc\u5355\u6e32\u67d3 |
+| bundle \u5185 `userRouteAuth` | `{ CODE: { url, name? } }` | code -> \u524d\u7aef path |
+| bundle \u5185 `routeMap` | `{ KEY: { name, link } }` | \u522b\u540d\u89e3\u6790(webpack `o.DASHBOARD`) |
 
-读消费方代码确认:`getResultTree(tree, permissions)` 如何过滤,`v-if` / `hasAuth(code)` 检查哪个字段.
+\u8bfb\u6d88\u8d39\u65b9\u4ee3\u7801\u786e\u8ba4:`getResultTree(tree, permissions)` \u5982\u4f55\u8fc7\u6ee4,`v-if` / `hasAuth(code)` \u68c0\u67e5\u54ea\u4e2a\u5b57\u6bb5.
 
-**手工 forge**(小站点):构建 permissive payload -> `stubs`.
+**\u624b\u5de5 forge**(\u5c0f\u7ad9\u70b9):\u6784\u5efa permissive payload -> `stubs`.
 
-**完整权限树还原**(大站点,侧栏/子模块仍空白):见 **I 节**.
+**\u5b8c\u6574\u6743\u9650\u6811\u8fd8\u539f**(\u5927\u7ad9\u70b9,\u4fa7\u680f/\u5b50\u6a21\u5757\u4ecd\u7a7a\u767d):\u89c1 **I \u8282**.
 
 ---
 
-## B. config.json 模板
+## B. config.json \u6a21\u677f
 
 ```json
 {
@@ -150,18 +150,18 @@ grep -rhoaE '([A-Z_][A-Z0-9_]*):\{name:"[^"]*",link:"/[^"]+"\}' js | head
 }
 ```
 
-字段说明:
+\u5b57\u6bb5\u8bf4\u660e:
 - `runtimeMode`:`depth`(Puppeteer),`coverage`(browser MCP),`both`
-- `cookies[].value` 前缀:`b64json:` -> base64(JSON);`json:` -> 原始 JSON;无前缀 -> 字面量
-- `forward: true` 转发真实请求并改写码字段;`false` 完全离线 stub
-- `mockTier`:coverage 模式 preload 启用层级,如 `L1+L2`,`L1+L2+L3`
-- `routes` 来自 `routes.txt`;forge 菜单后 harness 自动追加 `<a href>`
-- `captureResponses` / `recordWs` 仅 depth 模式有效
-- `waitUntil`:大型 SPA 用 `domcontentloaded`,避免 `networkidle2` 挂起
-- `routeTimeout`:单路由 `page.goto` 超时(毫秒)
-- `proxy`:Puppeteer `--proxy-server`;也可设 `HTTP_PROXY` / `HTTPS_PROXY`
+- `cookies[].value` \u524d\u7f00:`b64json:` -> base64(JSON);`json:` -> \u539f\u59cb JSON;\u65e0\u524d\u7f00 -> \u5b57\u9762\u91cf
+- `forward: true` \u8f6c\u53d1\u771f\u5b9e\u8bf7\u6c42\u5e76\u6539\u5199\u7801\u5b57\u6bb5;`false` \u5b8c\u5168\u79bb\u7ebf stub
+- `mockTier`:coverage \u6a21\u5f0f preload \u542f\u7528\u5c42\u7ea7,\u5982 `L1+L2`,`L1+L2+L3`
+- `routes` \u6765\u81ea `routes.txt`;forge \u83dc\u5355\u540e harness \u81ea\u52a8\u8ffd\u52a0 `<a href>`
+- `captureResponses` / `recordWs` \u4ec5 depth \u6a21\u5f0f\u6709\u6548
+- `waitUntil`:\u5927\u578b SPA \u7528 `domcontentloaded`,\u907f\u514d `networkidle2` \u6302\u8d77
+- `routeTimeout`:\u5355\u8def\u7531 `page.goto` \u8d85\u65f6(\u6beb\u79d2)
+- `proxy`:Puppeteer `--proxy-server`;\u4e5f\u53ef\u8bbe `HTTP_PROXY` / `HTTPS_PROXY`
 
-### B1. 双 stub 模板(role_permissions + permissions/all)
+### B1. \u53cc stub \u6a21\u677f(role_permissions + permissions/all)
 
 ```json
 "stubs": [
@@ -193,13 +193,13 @@ grep -rhoaE '([A-Z_][A-Z0-9_]*):\{name:"[^"]*",link:"/[^"]+"\}' js | head
 ]
 ```
 
-外层字段名(`response_code` / `code` / `data`)须与 A2 拦截器门一致;`permissions` 须覆盖 tree 中所有 leaf code.
+\u5916\u5c42\u5b57\u6bb5\u540d(`response_code` / `code` / `data`)\u987b\u4e0e A2 \u62e6\u622a\u5668\u95e8\u4e00\u81f4;`permissions` \u987b\u8986\u76d6 tree \u4e2d\u6240\u6709 leaf code.
 
 ---
 
-## C. coverage 模式:preload 配置
+## C. coverage \u6a21\u5f0f:preload \u914d\u7f6e
 
-编辑 `scripts/preload.js` 顶部 `CONFIG` 对象,或通过 CDP 注入前替换:
+\u7f16\u8f91 `scripts/preload.js` \u9876\u90e8 `CONFIG` \u5bf9\u8c61,\u6216\u901a\u8fc7 CDP \u6ce8\u5165\u524d\u66ff\u6362:
 
 ```javascript
 const CONFIG = {
@@ -211,14 +211,14 @@ const CONFIG = {
   neutralizeVueRouter: true,
   observe: { storageReads: false, cookieReads: false, xhrHeaders: true },
   neutralize: { fields: ['response_code', 'code'], success: 0 },
-  stubs: [ /* 同 config.json stubs */ ],
+  stubs: [ /* \u540c config.json stubs */ ],
   apiPattern: /\/(api|apis|v\d+|dev|internal|graphql)\//i,
 };
 ```
 
-验证:`window.__API_RECON_PRELOAD__ === true` 且 pathname 稳定.
+\u9a8c\u8bc1:`window.__API_RECON_PRELOAD__ === true` \u4e14 pathname \u7a33\u5b9a.
 
-导出录制结果:
+\u5bfc\u51fa\u5f55\u5236\u7ed3\u679c:
 
 ```javascript
 JSON.stringify({
@@ -231,27 +231,27 @@ JSON.stringify({
 
 ---
 
-## D. preload / runtime Hook 能力
+## D. preload / runtime Hook \u80fd\u529b
 
-preload(coverage)与 runtime_harvest(depth)内置的浏览器 Hook 能力及覆盖范围:
+preload(coverage)\u4e0e runtime_harvest(depth)\u5185\u7f6e\u7684\u6d4f\u89c8\u5668 Hook \u80fd\u529b\u53ca\u8986\u76d6\u8303\u56f4:
 
-| Hook 能力 | 对 API 发现的价值 | 覆盖 |
+| Hook \u80fd\u529b | \u5bf9 API \u53d1\u73b0\u7684\u4ef7\u503c | \u8986\u76d6 |
 |---|---|---|
-| Hook fetch / XHR.open | 录请求 URL/方法 | [ok] `recordDetail` + `__API_RECON_LOG__` |
-| Hook XHR.setRequestHeader | 发现 Authorization 等头 | [ok] `observe.xhrHeaders` |
-| Hook localStorage/cookie 读 | 确认会话键名 | warning️ 可选 `observe.storageReads/cookieReads` |
-| Vue 获取路由 | 补全 frontendRoutes | [ok] `__API_RECON_ROUTES__`(已加载路由) |
-| Vue 路由守卫中和 / 登录跳转阻断 | 撑开模块触发 API | [ok] `neutralizeVueRouter` + 原生跳转中和 |
-| React 获取路由 | 补路由 | warning️ 静态 + 点击;无专用 Hook |
-| 页面跳转阻断(登录 path) | 留页分析 | warning️ 仅阻断登录 path,避免挡业务导航 |
-| Hook 加密库(CryptoJS/SM 等) | 加密参数 -> 明文 API body | [x] 须手工 Hook 加密函数入参;结论写 config |
-| 反调试 bypass | 否则 runtime 录不到 API | [x] 须手工处理;静态仍可用 |
+| Hook fetch / XHR.open | \u5f55\u8bf7\u6c42 URL/\u65b9\u6cd5 | [ok] `recordDetail` + `__API_RECON_LOG__` |
+| Hook XHR.setRequestHeader | \u53d1\u73b0 Authorization \u7b49\u5934 | [ok] `observe.xhrHeaders` |
+| Hook localStorage/cookie \u8bfb | \u786e\u8ba4\u4f1a\u8bdd\u952e\u540d | warning\ufe0f \u53ef\u9009 `observe.storageReads/cookieReads` |
+| Vue \u83b7\u53d6\u8def\u7531 | \u8865\u5168 frontendRoutes | [ok] `__API_RECON_ROUTES__`(\u5df2\u52a0\u8f7d\u8def\u7531) |
+| Vue \u8def\u7531\u5b88\u536b\u4e2d\u548c / \u767b\u5f55\u8df3\u8f6c\u963b\u65ad | \u6491\u5f00\u6a21\u5757\u89e6\u53d1 API | [ok] `neutralizeVueRouter` + \u539f\u751f\u8df3\u8f6c\u4e2d\u548c |
+| React \u83b7\u53d6\u8def\u7531 | \u8865\u8def\u7531 | warning\ufe0f \u9759\u6001 + \u70b9\u51fb;\u65e0\u4e13\u7528 Hook |
+| \u9875\u9762\u8df3\u8f6c\u963b\u65ad(\u767b\u5f55 path) | \u7559\u9875\u5206\u6790 | warning\ufe0f \u4ec5\u963b\u65ad\u767b\u5f55 path,\u907f\u514d\u6321\u4e1a\u52a1\u5bfc\u822a |
+| Hook \u52a0\u5bc6\u5e93(CryptoJS/SM \u7b49) | \u52a0\u5bc6\u53c2\u6570 -> \u660e\u6587 API body | [x] \u987b\u624b\u5de5 Hook \u52a0\u5bc6\u51fd\u6570\u5165\u53c2;\u7ed3\u8bba\u5199 config |
+| \u53cd\u8c03\u8bd5 bypass | \u5426\u5219 runtime \u5f55\u4e0d\u5230 API | [x] \u987b\u624b\u5de5\u5904\u7406;\u9759\u6001\u4ecd\u53ef\u7528 |
 
 ---
 
-## E. Endpoint 提取正则(静态过少时)
+## E. Endpoint \u63d0\u53d6\u6b63\u5219(\u9759\u6001\u8fc7\u5c11\u65f6)
 
-在 `harvest_static.py` 的 `extract_endpoints` 放宽,或手动:
+\u5728 `harvest_static.py` \u7684 `extract_endpoints` \u653e\u5bbd,\u6216\u624b\u52a8:
 
 ```bash
 grep -rhoaE '"/[a-z][A-Za-z0-9_/\-]{3,}"' js | sort -u
@@ -260,60 +260,60 @@ grep -rhoaE '/api/[a-zA-Z0-9_./-]+' js | sort -u
 
 ---
 
-## F. 排障
+## F. \u6392\u969c
 
-| 现象 | 原因 -> 处理 |
+| \u73b0\u8c61 | \u539f\u56e0 -> \u5904\u7406 |
 |---|---|
-| 静态 API 很少 | endpoint 方言不匹配 -> 放宽正则(D 节) |
-| chunk 数 << manifest | CSS-only 或未部署 chunk;404 已重试 |
-| runtime 仍显示登录页 | 渲染门错误 -> 复查 A1:键名,容器,编码,domain |
-| 进壳但模块空白 | 内容门 -> forge 菜单(A3);`routes` path 可能不对 |
-| 每路由只有 bootstrap/locale | 权限码不全 -> I 节权限树还原;检查 `role_permissions` + `permissions/all` 双 stub |
-| 侧栏有项但子页空白 | tree 缺 intermediate 节点或 code 与 `userRouteAuth` 不一致 |
-| 每个 API 都跳登录 | 拦截器门 -> 确认 `neutralize`;嵌套字段需扩展 walk 逻辑 |
-| WS 帧为 0 | 需用户交互后才 subscribe;加长 `perRouteMs` |
-| 响应体空 | 仅 `forward: true` 时有真实响应 |
-| Chromium 缺失 | 安装 chromium 或设置 `config.chromium` / `CHROMIUM` |
-| Mock 很多仍回登录 | Hook 太晚或缺 `location.href` setter -> document-start + preload |
-| 列表全空 | L3 空数组正常;继续点 Tab/设置/详情 |
-| 误把 Redux action 当路由 | 过滤含 get/set/change/clear/toggle/upload 的内部 path |
-| Vue 仍跳登录 | preload 非 document-start -> 改注入时机;或 `neutralizeVueRouter: false` 时手动清守卫 |
-| 响应里有 URL 但未进 log | 开 `extractUrlsFromResponse`;或从 `__API_RECON_DETAIL__` 人工提取 |
-| 不知 Authorization 头名 | 开 `observe.xhrHeaders` 或 DevTools 查看请求头 |
-| runtime 极慢 / 超时 | 改 `waitUntil: domcontentloaded`;降 `routeTimeout`;勿用 `networkidle2` |
-| 代理连接失败 | 检查 `proxy` / 环境变量;Puppeteer 与 curl 代理端口一致 |
+| \u9759\u6001 API \u5f88\u5c11 | endpoint \u65b9\u8a00\u4e0d\u5339\u914d -> \u653e\u5bbd\u6b63\u5219(D \u8282) |
+| chunk \u6570 << manifest | CSS-only \u6216\u672a\u90e8\u7f72 chunk;404 \u5df2\u91cd\u8bd5 |
+| runtime \u4ecd\u663e\u793a\u767b\u5f55\u9875 | \u6e32\u67d3\u95e8\u9519\u8bef -> \u590d\u67e5 A1:\u952e\u540d,\u5bb9\u5668,\u7f16\u7801,domain |
+| \u8fdb\u58f3\u4f46\u6a21\u5757\u7a7a\u767d | \u5185\u5bb9\u95e8 -> forge \u83dc\u5355(A3);`routes` path \u53ef\u80fd\u4e0d\u5bf9 |
+| \u6bcf\u8def\u7531\u53ea\u6709 bootstrap/locale | \u6743\u9650\u7801\u4e0d\u5168 -> I \u8282\u6743\u9650\u6811\u8fd8\u539f;\u68c0\u67e5 `role_permissions` + `permissions/all` \u53cc stub |
+| \u4fa7\u680f\u6709\u9879\u4f46\u5b50\u9875\u7a7a\u767d | tree \u7f3a intermediate \u8282\u70b9\u6216 code \u4e0e `userRouteAuth` \u4e0d\u4e00\u81f4 |
+| \u6bcf\u4e2a API \u90fd\u8df3\u767b\u5f55 | \u62e6\u622a\u5668\u95e8 -> \u786e\u8ba4 `neutralize`;\u5d4c\u5957\u5b57\u6bb5\u9700\u6269\u5c55 walk \u903b\u8f91 |
+| WS \u5e27\u4e3a 0 | \u9700\u7528\u6237\u4ea4\u4e92\u540e\u624d subscribe;\u52a0\u957f `perRouteMs` |
+| \u54cd\u5e94\u4f53\u7a7a | \u4ec5 `forward: true` \u65f6\u6709\u771f\u5b9e\u54cd\u5e94 |
+| Chromium \u7f3a\u5931 | \u5b89\u88c5 chromium \u6216\u8bbe\u7f6e `config.chromium` / `CHROMIUM` |
+| Mock \u5f88\u591a\u4ecd\u56de\u767b\u5f55 | Hook \u592a\u665a\u6216\u7f3a `location.href` setter -> document-start + preload |
+| \u5217\u8868\u5168\u7a7a | L3 \u7a7a\u6570\u7ec4\u6b63\u5e38;\u7ee7\u7eed\u70b9 Tab/\u8bbe\u7f6e/\u8be6\u60c5 |
+| \u8bef\u628a Redux action \u5f53\u8def\u7531 | \u8fc7\u6ee4\u542b get/set/change/clear/toggle/upload \u7684\u5185\u90e8 path |
+| Vue \u4ecd\u8df3\u767b\u5f55 | preload \u975e document-start -> \u6539\u6ce8\u5165\u65f6\u673a;\u6216 `neutralizeVueRouter: false` \u65f6\u624b\u52a8\u6e05\u5b88\u536b |
+| \u54cd\u5e94\u91cc\u6709 URL \u4f46\u672a\u8fdb log | \u5f00 `extractUrlsFromResponse`;\u6216\u4ece `__API_RECON_DETAIL__` \u4eba\u5de5\u63d0\u53d6 |
+| \u4e0d\u77e5 Authorization \u5934\u540d | \u5f00 `observe.xhrHeaders` \u6216 DevTools \u67e5\u770b\u8bf7\u6c42\u5934 |
+| runtime \u6781\u6162 / \u8d85\u65f6 | \u6539 `waitUntil: domcontentloaded`;\u964d `routeTimeout`;\u52ff\u7528 `networkidle2` |
+| \u4ee3\u7406\u8fde\u63a5\u5931\u8d25 | \u68c0\u67e5 `proxy` / \u73af\u5883\u53d8\u91cf;Puppeteer \u4e0e curl \u4ee3\u7406\u7aef\u53e3\u4e00\u81f4 |
 
 ---
 
-## G. hardened 目标
+## G. hardened \u76ee\u6807
 
-服务端逐步校验会话(不可 forge 的签名 cookie,服务端渲染且不可 stub 的菜单)时,runtime 会在 shell 处卡住.预期行为:
+\u670d\u52a1\u7aef\u9010\u6b65\u6821\u9a8c\u4f1a\u8bdd(\u4e0d\u53ef forge \u7684\u7b7e\u540d cookie,\u670d\u52a1\u7aef\u6e32\u67d3\u4e14\u4e0d\u53ef stub \u7684\u83dc\u5355)\u65f6,runtime \u4f1a\u5728 shell \u5904\u5361\u4f4f.\u9884\u671f\u884c\u4e3a:
 
-- **静态足够做 endpoint 枚举** -- 模块 path 在代码里
-- 若授权允许,用**真实会话**跑同一 harness:`forward: true`,无需 neutralize,捕获真实 methods/params/responses
-
----
-
-## H. 单次任务清单
-
-1. 确认授权范围
-2. **阅读** `scripts/harvest_static.py` -> 按目标调整 -> 运行 -> 审 `api_static.txt`,`routes.txt`
-3. **Phase 1b**:path 锚点扩窗 + 绑定层 -> `param_candidates.json`(J 节)
-4. 逆向 A1/A2/A3 -> 写站点专属 `config.json`
-5. **阅读并调整** `runtime_harvest.js` / `preload.js` 后再执行
-6. `runtimeMode=depth`:`npm install` -> 运行调整后的 harvest 脚本
-7. `runtimeMode=coverage/both`:document-start 注入调整后的 preload -> browser MCP 动态枚举 + **参数触发矩阵**
-8. 模块不渲染 -> **I 节权限树还原** -> patch stubs -> 重跑
-9. 参数多样本 diff + 错误反推 -> `params_merged.json`
-10. 合并 -> `site_map.json` + `api_merged.txt`,诚实标注覆盖,缺口及脚本改动点
+- **\u9759\u6001\u8db3\u591f\u505a endpoint \u679a\u4e3e** -- \u6a21\u5757 path \u5728\u4ee3\u7801\u91cc
+- \u82e5\u6388\u6743\u5141\u8bb8,\u7528**\u771f\u5b9e\u4f1a\u8bdd**\u8dd1\u540c\u4e00 harness:`forward: true`,\u65e0\u9700 neutralize,\u6355\u83b7\u771f\u5b9e methods/params/responses
 
 ---
 
-## I. 权限树还原(Phase 4 深化)
+## H. \u5355\u6b21\u4efb\u52a1\u6e05\u5355
 
-当 forge 简单 `menus: [{ path, show: true }]` 无效,子模块仍不 mount 时使用.
+1. \u786e\u8ba4\u6388\u6743\u8303\u56f4
+2. **\u9605\u8bfb** `scripts/harvest_static.py` -> \u6309\u76ee\u6807\u8c03\u6574 -> \u8fd0\u884c -> \u5ba1 `api_static.txt`,`routes.txt`
+3. **Phase 1b**:path \u951a\u70b9\u6269\u7a97 + \u7ed1\u5b9a\u5c42 -> `param_candidates.json`(J \u8282)
+4. \u9006\u5411 A1/A2/A3 -> \u5199\u7ad9\u70b9\u4e13\u5c5e `config.json`
+5. **\u9605\u8bfb\u5e76\u8c03\u6574** `runtime_harvest.js` / `preload.js` \u540e\u518d\u6267\u884c
+6. `runtimeMode=depth`:`npm install` -> \u8fd0\u884c\u8c03\u6574\u540e\u7684 harvest \u811a\u672c
+7. `runtimeMode=coverage/both`:document-start \u6ce8\u5165\u8c03\u6574\u540e\u7684 preload -> browser MCP \u52a8\u6001\u679a\u4e3e + **\u53c2\u6570\u89e6\u53d1\u77e9\u9635**
+8. \u6a21\u5757\u4e0d\u6e32\u67d3 -> **I \u8282\u6743\u9650\u6811\u8fd8\u539f** -> patch stubs -> \u91cd\u8dd1
+9. \u53c2\u6570\u591a\u6837\u672c diff + \u9519\u8bef\u53cd\u63a8 -> `params_merged.json`
+10. \u5408\u5e76 -> `site_map.json` + `api_merged.txt`,\u8bda\u5b9e\u6807\u6ce8\u8986\u76d6,\u7f3a\u53e3\u53ca\u811a\u672c\u6539\u52a8\u70b9
 
-### I1. 定位 auth 模块
+---
+
+## I. \u6743\u9650\u6811\u8fd8\u539f(Phase 4 \u6df1\u5316)
+
+\u5f53 forge \u7b80\u5355 `menus: [{ path, show: true }]` \u65e0\u6548,\u5b50\u6a21\u5757\u4ecd\u4e0d mount \u65f6\u4f7f\u7528.
+
+### I1. \u5b9a\u4f4d auth \u6a21\u5757
 
 ```bash
 grep -l 'userRouteAuth' js/*.js
@@ -321,88 +321,88 @@ grep -l 'routeMap\|routeLink' js/*.js
 grep -rhoaE 'getResultTree|role_permissions|permissions/all' js | head
 ```
 
-记录:**权限 API path**,**响应字段名**,**消费 chunk 文件名**.
+\u8bb0\u5f55:**\u6743\u9650 API path**,**\u54cd\u5e94\u5b57\u6bb5\u540d**,**\u6d88\u8d39 chunk \u6587\u4ef6\u540d**.
 
-### I2. 提取 routeMap
+### I2. \u63d0\u53d6 routeMap
 
 ```bash
 python3 scripts/extract_route_map.py recon/js recon/
-# 产出 recon/route_map.json
+# \u4ea7\u51fa recon/route_map.json
 ```
 
-若 `[!] no routeMap pattern found`:放宽 `extract_route_map.py` 中正则,或手工 grep:
+\u82e5 `[!] no routeMap pattern found`:\u653e\u5bbd `extract_route_map.py` \u4e2d\u6b63\u5219,\u6216\u624b\u5de5 grep:
 
 ```bash
 grep -rhoaE '([A-Z_][A-Z0-9_]*):\{name:"[^"]*",link:"/[^"]+"\}' js | head -20
 ```
 
-### I3. 构建权限树 + stub
+### I3. \u6784\u5efa\u6743\u9650\u6811 + stub
 
 ```bash
 python3 scripts/build_perm_tree.py recon/js recon/ --config recon/config.json
 ```
 
-脚本逻辑:
-1. 解析 `userRouteAuth={MONITOR:{url:...},...}`(含 webpack 别名 `He=o.DASHBOARD`)
-2. 用 `route_map.json` 解析 alias -> 真实 path
-3. 按 code 前缀推断 parent(`MONITOR_ALERT` -> `MONITOR`)
-4. 输出 `permissions_tree.json`,`permissions_all_stub.json`,`role_permissions_stub.json`
-5. `--config` 时自动写入 `config.json` 的 `stubs` 与扩展 `routes`
+\u811a\u672c\u903b\u8f91:
+1. \u89e3\u6790 `userRouteAuth={MONITOR:{url:...},...}`(\u542b webpack \u522b\u540d `He=o.DASHBOARD`)
+2. \u7528 `route_map.json` \u89e3\u6790 alias -> \u771f\u5b9e path
+3. \u6309 code \u524d\u7f00\u63a8\u65ad parent(`MONITOR_ALERT` -> `MONITOR`)
+4. \u8f93\u51fa `permissions_tree.json`,`permissions_all_stub.json`,`role_permissions_stub.json`
+5. `--config` \u65f6\u81ea\u52a8\u5199\u5165 `config.json` \u7684 `stubs` \u4e0e\u6269\u5c55 `routes`
 
-**按目标调整**(在脚本顶部):
-- `DEFAULT_ROOTS`:顶级模块 code 列表
-- `DEFAULT_PREFIX_PARENT`:`PREFIX_` -> parent 映射
-- `DEFAULT_EXTRA_PARENT`:非前缀关系的 orphan 节点
+**\u6309\u76ee\u6807\u8c03\u6574**(\u5728\u811a\u672c\u9876\u90e8):
+- `DEFAULT_ROOTS`:\u9876\u7ea7\u6a21\u5757 code \u5217\u8868
+- `DEFAULT_PREFIX_PARENT`:`PREFIX_` -> parent \u6620\u5c04
+- `DEFAULT_EXTRA_PARENT`:\u975e\u524d\u7f00\u5173\u7cfb\u7684 orphan \u8282\u70b9
 
-### I4. 校验 stub 一致性
+### I4. \u6821\u9a8c stub \u4e00\u81f4\u6027
 
 ```bash
-# permissions 数量应 ~= userRouteAuth 条目数
+# permissions \u6570\u91cf\u5e94 ~= userRouteAuth \u6761\u76ee\u6570
 wc -l recon/perm_codes_all.txt
-# routes 应覆盖 route_map 全部 link
+# routes \u5e94\u8986\u76d6 route_map \u5168\u90e8 link
 python3 -c "import json; m=json.load(open('recon/route_map.json')); r=set(json.load(open('recon/config.json'))['routes']); print('missing', [v['link'] for v in m.values() if v['link'] not in r])"
 ```
 
-### I5. 重跑 runtime 并对比
+### I5. \u91cd\u8dd1 runtime \u5e76\u5bf9\u6bd4
 
 ```bash
 node recon/runtime_harvest.js recon/config.json
-# 对比 forge 前后 runtime_api.json 条数;检查 /attack,/asset 等是否出现模块 API
+# \u5bf9\u6bd4 forge \u524d\u540e runtime_api.json \u6761\u6570;\u68c0\u67e5 /attack,/asset \u7b49\u662f\u5426\u51fa\u73b0\u6a21\u5757 API
 ```
 
-| forge 前 | forge 后(成功) |
+| forge \u524d | forge \u540e(\u6210\u529f) |
 |---|---|
-| 每路由相同 3-5 条 bootstrap | 不同路由触发不同 module API |
-| 仅 `/api/locale/language` | 出现 `/api/web/...` 模块 endpoint |
-| `routes.txt` 个位路由 | `routes` 80-110+ 来自 route_map |
+| \u6bcf\u8def\u7531\u76f8\u540c 3-5 \u6761 bootstrap | \u4e0d\u540c\u8def\u7531\u89e6\u53d1\u4e0d\u540c module API |
+| \u4ec5 `/api/locale/language` | \u51fa\u73b0 `/api/web/...` \u6a21\u5757 endpoint |
+| `routes.txt` \u4e2a\u4f4d\u8def\u7531 | `routes` 80-110+ \u6765\u81ea route_map |
 
-### I6. 仍失败时
+### I6. \u4ecd\u5931\u8d25\u65f6
 
-- **coverage 模式**:点击侧栏 + Tab,权限 gating 可能在交互后才请求
-- **stub 字段**:对比真实 API(curl + 真实 session)与 stub 的 nesting
-- **额外守卫**:grep `hasPermission|checkRole|func.` 等按钮级检查,扩展 `role_permissions.permissions`
-- **静态兜底**:模块 API path 仍在 `api_static.txt`,runtime 仅补 METHOD/body;参数保留 `param_candidates.json` + 已录样本
+- **coverage \u6a21\u5f0f**:\u70b9\u51fb\u4fa7\u680f + Tab,\u6743\u9650 gating \u53ef\u80fd\u5728\u4ea4\u4e92\u540e\u624d\u8bf7\u6c42
+- **stub \u5b57\u6bb5**:\u5bf9\u6bd4\u771f\u5b9e API(curl + \u771f\u5b9e session)\u4e0e stub \u7684 nesting
+- **\u989d\u5916\u5b88\u536b**:grep `hasPermission|checkRole|func.` \u7b49\u6309\u94ae\u7ea7\u68c0\u67e5,\u6269\u5c55 `role_permissions.permissions`
+- **\u9759\u6001\u515c\u5e95**:\u6a21\u5757 API path \u4ecd\u5728 `api_static.txt`,runtime \u4ec5\u8865 METHOD/body;\u53c2\u6570\u4fdd\u7559 `param_candidates.json` + \u5df2\u5f55\u6837\u672c
 
 ---
 
-## J. 参数逆向(Phase 1b / 5b / 5c)
+## J. \u53c2\u6570\u9006\u5411(Phase 1b / 5b / 5c)
 
-**方法论,非通用脚本.** 找 path 用正则;找参数用锚点扩窗 + UI 绑定链 + 多样本 diff + 错误反推.
+**\u65b9\u6cd5\u8bba,\u975e\u901a\u7528\u811a\u672c.** \u627e path \u7528\u6b63\u5219;\u627e\u53c2\u6570\u7528\u951a\u70b9\u6269\u7a97 + UI \u7ed1\u5b9a\u94fe + \u591a\u6837\u672c diff + \u9519\u8bef\u53cd\u63a8.
 
-### J1. 锚点扩窗 -- 从 path 找组包对象
+### J1. \u951a\u70b9\u6269\u7a97 -- \u4ece path \u627e\u7ec4\u5305\u5bf9\u8c61
 
 ```bash
-# 以 Phase 1 已知 path 为锚
+# \u4ee5 Phase 1 \u5df2\u77e5 path \u4e3a\u951a
 grep -n '"/api/user/list"' js/*.js
 grep -rhoaE '.{0,120}("/api[^"]+").{0,200}' js | head
 grep -rhoaE '(params|data|body|payload)\s*:\s*\{' js | head
 grep -rhoaE '(get|post|put|delete|patch)\([^,]+,\s*\{' js | head
 ```
 
-### J2. 包装层与传输形态
+### J2. \u5305\u88c5\u5c42\u4e0e\u4f20\u8f93\u5f62\u6001
 
 ```bash
-# axios / 统一 request
+# axios / \u7edf\u4e00 request
 grep -rhoaE '(axios|request)\.(get|post|put|delete|patch)\(' js | head
 grep -rhoaE 'interceptors\.(request|response)' js | head
 
@@ -413,12 +413,12 @@ grep -rhoaE '\$[a-zA-Z_]+\s*:\s*(Int|String|Boolean|\[)' js | head
 # FormData / multipart
 grep -rhoaE 'FormData|\.append\(' js | head
 
-# 路径参数
+# \u8def\u5f84\u53c2\u6570
 grep -rhoaE 'path:\s*"/[^"]*:[^"]+"' js | head
 grep -rhoaE 'useParams|route\.params|\$route\.params' js | head
 ```
 
-### J3. 校验门 -- 必填 / 格式 / 枚举
+### J3. \u6821\u9a8c\u95e8 -- \u5fc5\u586b / \u683c\u5f0f / \u679a\u4e3e
 
 ```bash
 grep -rhoaE '(required|message|pattern|enum|validator)\s*:' js | head
@@ -427,74 +427,74 @@ grep -rhoaE 'rules\s*:\s*\[|name:\s*["\'][a-zA-Z_]+["\']' js | head
 grep -rhoaE 'label.*value|options\s*:\s*\[' js | head
 ```
 
-### J4. 绑定层 -- 表单 -> API
+### J4. \u7ed1\u5b9a\u5c42 -- \u8868\u5355 -> API
 
 ```bash
 grep -rhoaE 'onFinish|handleSubmit|getFieldsValue|validateFields' js | head
 grep -rhoaE '(pick|omit|transform|dayjs|moment)\(' js | head
 ```
 
-runtime 补位:DevTools -> Network -> 请求 -> **发起程序**(call stack)从 `fetch`/`send` 往上追组包函数.
+runtime \u8865\u4f4d:DevTools -> Network -> \u8bf7\u6c42 -> **\u53d1\u8d77\u7a0b\u5e8f**(call stack)\u4ece `fetch`/`send` \u5f80\u4e0a\u8ffd\u7ec4\u5305\u51fd\u6570.
 
-### J5. 加密参数
+### J5. \u52a0\u5bc6\u53c2\u6570
 
 ```bash
 grep -rhoaE 'encrypt|decrypt|sign|CryptoJS|sm2|sm3|sm4|RSA|AES' js | head
 ```
 
-**勿在密文上猜字段** -- Hook 加密函数**入参**,在加密前录 plaintext payload;结论写 `config.json` / `param_candidates.json`.
+**\u52ff\u5728\u5bc6\u6587\u4e0a\u731c\u5b57\u6bb5** -- Hook \u52a0\u5bc6\u51fd\u6570**\u5165\u53c2**,\u5728\u52a0\u5bc6\u524d\u5f55 plaintext payload;\u7ed3\u8bba\u5199 `config.json` / `param_candidates.json`.
 
-### J6. 参数触发矩阵(Phase 3 必做)
+### J6. \u53c2\u6570\u89e6\u53d1\u77e9\u9635(Phase 3 \u5fc5\u505a)
 
-对每模块按操作各录一次,diff 请求 body/query:
+\u5bf9\u6bcf\u6a21\u5757\u6309\u64cd\u4f5c\u5404\u5f55\u4e00\u6b21,diff \u8bf7\u6c42 body/query:
 
-| 操作 | 关注 |
+| \u64cd\u4f5c | \u5173\u6ce8 |
 |---|---|
-| 列表首屏 | 分页默认值 |
-| 搜索 | keyword,filters |
-| 高级筛选 | optional 字段 |
-| 新建/编辑 | 完整 entity |
-| 批量/导出 | `ids[]`,`exportType` |
-| 排序/翻页 | `sortField`,`order` |
+| \u5217\u8868\u9996\u5c4f | \u5206\u9875\u9ed8\u8ba4\u503c |
+| \u641c\u7d22 | keyword,filters |
+| \u9ad8\u7ea7\u7b5b\u9009 | optional \u5b57\u6bb5 |
+| \u65b0\u5efa/\u7f16\u8f91 | \u5b8c\u6574 entity |
+| \u6279\u91cf/\u5bfc\u51fa | `ids[]`,`exportType` |
+| \u6392\u5e8f/\u7ffb\u9875 | `sortField`,`order` |
 
-产出 `param_samples.json`:`[{ "path", "method", "action": "search", "body", "query", "headers" }]`
+\u4ea7\u51fa `param_samples.json`:`[{ "path", "method", "action": "search", "body", "query", "headers" }]`
 
-### J7. 置信度规则
+### J7. \u7f6e\u4fe1\u5ea6\u89c4\u5219
 
-| 置信度 | 条件 |
+| \u7f6e\u4fe1\u5ea6 | \u6761\u4ef6 |
 |---|---|
-| **高** | 静态 callsite + runtime >=2 样本一致 |
-| **中** | 仅静态,或仅 1 次 runtime |
-| **低** | 响应/错误反推,未二次验证 |
-| **待触发** | 静态已知字段,UI/权限未跑到 |
+| **\u9ad8** | \u9759\u6001 callsite + runtime >=2 \u6837\u672c\u4e00\u81f4 |
+| **\u4e2d** | \u4ec5\u9759\u6001,\u6216\u4ec5 1 \u6b21 runtime |
+| **\u4f4e** | \u54cd\u5e94/\u9519\u8bef\u53cd\u63a8,\u672a\u4e8c\u6b21\u9a8c\u8bc1 |
+| **\u5f85\u89e6\u53d1** | \u9759\u6001\u5df2\u77e5\u5b57\u6bb5,UI/\u6743\u9650\u672a\u8dd1\u5230 |
 
-### J8. 场景快配
+### J8. \u573a\u666f\u5feb\u914d
 
-| 场景 | 顺序 |
+| \u573a\u666f | \u987a\u5e8f |
 |---|---|
-| REST 列表页 | J1 组包对象 -> J6 四次 diff -> J3 rules |
-| 新建/编辑表单 | J3 Form name -> J4 submit 链 -> runtime 提交 + 故意留空看 400 |
-| GraphQL | J2 variables 声明 -> runtime 各 operation 录 variables |
-| 加密 body | J5 Hook 入参 -> 加密前字段即真实 params |
+| REST \u5217\u8868\u9875 | J1 \u7ec4\u5305\u5bf9\u8c61 -> J6 \u56db\u6b21 diff -> J3 rules |
+| \u65b0\u5efa/\u7f16\u8f91\u8868\u5355 | J3 Form name -> J4 submit \u94fe -> runtime \u63d0\u4ea4 + \u6545\u610f\u7559\u7a7a\u770b 400 |
+| GraphQL | J2 variables \u58f0\u660e -> runtime \u5404 operation \u5f55 variables |
+| \u52a0\u5bc6 body | J5 Hook \u5165\u53c2 -> \u52a0\u5bc6\u524d\u5b57\u6bb5\u5373\u771f\u5b9e params |
 
-### J9. 与 api-recon 阶段映射
+### J9. \u4e0e api-recon \u9636\u6bb5\u6620\u5c04
 
-| api-recon | 参数 recon |
+| api-recon | \u53c2\u6570 recon |
 |---|---|
-| Phase 1 静态 | J1 锚点扩窗 |
-| Phase 2 A2 拦截器 | 全局注入字段(tenantId,sign) |
-| Phase 3 runtime | J6 触发矩阵 + `param_samples.json` |
-| Phase 4 权限树 | 不同模块表单不同 -> 权限够才触发全字段 |
-| Phase 5 合并 | `params_merged.json` + 置信度;勿单样本定必填 |
+| Phase 1 \u9759\u6001 | J1 \u951a\u70b9\u6269\u7a97 |
+| Phase 2 A2 \u62e6\u622a\u5668 | \u5168\u5c40\u6ce8\u5165\u5b57\u6bb5(tenantId,sign) |
+| Phase 3 runtime | J6 \u89e6\u53d1\u77e9\u9635 + `param_samples.json` |
+| Phase 4 \u6743\u9650\u6811 | \u4e0d\u540c\u6a21\u5757\u8868\u5355\u4e0d\u540c -> \u6743\u9650\u591f\u624d\u89e6\u53d1\u5168\u5b57\u6bb5 |
+| Phase 5 \u5408\u5e76 | `params_merged.json` + \u7f6e\u4fe1\u5ea6;\u52ff\u5355\u6837\u672c\u5b9a\u5fc5\u586b |
 
-### J10. 排障
+### J10. \u6392\u969c
 
-| 现象 | 处理 |
+| \u73b0\u8c61 | \u5904\u7406 |
 |---|---|
-| 静态有字段名 runtime 从未出现 | 标注「待触发」;补权限树 / 点高级筛选 / 联动 select 各 option |
-| 同 path 不同 body 形状 | 正常 -- 按 `action` 分条记录,勿强行合并 schema |
-| stub 响应假但想看 params | **看 outbound 请求** body/headers,勿从 stub 响应反推 |
-| 400 报 nested field | 注意外层包装 `data`/`bizData`/`variables` |
-| GraphQL 只见 operation 名 | 展开 `variables` JSON;静态找 `$var: Type` |
+| \u9759\u6001\u6709\u5b57\u6bb5\u540d runtime \u4ece\u672a\u51fa\u73b0 | \u6807\u6ce8\u300c\u5f85\u89e6\u53d1\u300d;\u8865\u6743\u9650\u6811 / \u70b9\u9ad8\u7ea7\u7b5b\u9009 / \u8054\u52a8 select \u5404 option |
+| \u540c path \u4e0d\u540c body \u5f62\u72b6 | \u6b63\u5e38 -- \u6309 `action` \u5206\u6761\u8bb0\u5f55,\u52ff\u5f3a\u884c\u5408\u5e76 schema |
+| stub \u54cd\u5e94\u5047\u4f46\u60f3\u770b params | **\u770b outbound \u8bf7\u6c42** body/headers,\u52ff\u4ece stub \u54cd\u5e94\u53cd\u63a8 |
+| 400 \u62a5 nested field | \u6ce8\u610f\u5916\u5c42\u5305\u88c5 `data`/`bizData`/`variables` |
+| GraphQL \u53ea\u89c1 operation \u540d | \u5c55\u5f00 `variables` JSON;\u9759\u6001\u627e `$var: Type` |
 
 ---
