@@ -113,7 +113,7 @@ actually full.
 Pick the ranges below that the current step no longer needs and compress them now,
 in one batched call. If none qualify, continue working -- this is advisory.`
 
-	defaultEmergencyHeader = `warning️ Context limit reached -- compress now. Prioritize consumed tool outputs.`
+	defaultEmergencyHeader = `WARNING: Context limit reached -- compress now. Prioritize consumed tool outputs.`
 
 	defaultT2Guidance = `Your tier-1 compression summaries have accumulated. Distill them into a single
 denser tier-2 summary. Use block IDs as boundaries (startId and endId as bN).`
@@ -267,7 +267,7 @@ func renderGentleNudge(d NudgeDecision, s NudgeSections, breakdown, blockMap str
 		parts = append(parts, "", blockMap)
 	}
 	parts = append(parts, "",
-		"💡 Compress all ranges in one call (pass multiple content entries: `content: [{...}, {...}]`).")
+		"TIP: Compress all ranges in one call (pass multiple content entries: `content: [{...}, {...}]`).")
 	return strings.Join(compact(parts), "\n")
 }
 
@@ -379,7 +379,7 @@ func FormatRanges(compressible []RangeInfo, protected []ProtectedRange) string {
 func formatRangeLine(e mergedRange) string {
 	suffix := ""
 	if e.dangerous && e.compressibleTokens > 0 {
-		suffix = "  warning️ NOT recommended unless you are certain."
+		suffix = "  WARNING: Not recommended unless you are certain."
 	}
 	userNote := ""
 	if e.userMsgs > 0 {
