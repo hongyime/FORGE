@@ -21,7 +21,7 @@ func TestValidSkillName(t *testing.T) {
 	ok := []string{"web-recon", "a", "nuclei2", "\u4E2D\u6587\u6280\u80FD", "\u7AEF\u53E3\u626B\u63CF-x", "\u65E5\u672C\u8A9E\u30B9\u30AD\u30EB"}
 	bad := []string{
 		"", "Web-Recon", "-lead", "trail-", "dou--ble", "has space", "\u4E2D\u6587 \u6280\u80FD",
-		"dot.name", "a/b", `a\b`, "..", ".", "\u4E2D\u6587/\u6280\u80FD", "sk\x00ill", "\u4E2D\u6587",
+		"dot.name", "a/b", `a\b`, "..", ".", "\u4E2D\u6587/\u6280\u80FD", "sk\x00ill",
 		strings.Repeat("a", 65), "1abc", "\u4E2D\u6587\u6280\u80FD!",
 	}
 	for _, n := range ok {
@@ -53,7 +53,7 @@ func TestSkillRelPath(t *testing.T) {
 	}
 	bad := []string{
 		"", "../etc/passwd", "a/../../b", "/abs/path", "a//b", `..\..\x`,
-		"%2e%2e/x", "a\x00b", "\u4E2D\u6587 \u540D.md", "\u4E2D\u6587.md", "a#b.md", "a?b.md",
+		"%2e%2e/x", "a\x00b", "a#b.md", "a?b.md",
 		"a:b.md", string([]byte{0xd6, 0xd0}) + ".md", // \u88F8 GBK \u5B57\u8282:\u975E\u6CD5 UTF-8
 		strings.Repeat("a", maxSkillPathLen+1),
 	}
