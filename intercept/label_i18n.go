@@ -4,10 +4,10 @@ import "forge/config"
 
 var judgeActionLabels = map[string]map[string]string{
 	"en": {"allow": "allow", "deny": "deny", "ask": "ask"},
-	"ko": {"allow": "허용", "deny": "차단", "ask": "확인 요청"},
-	"zh": {"allow": "允许", "deny": "拦截", "ask": "询问"},
+	"ko": {"allow": "\ud5c8\uc6a9", "deny": "\ucc28\ub2e8", "ask": "\ud655\uc778 \uc694\uccad"},
+	"zh": {"allow": "\u5141\u8bb8", "deny": "\u62e6\u622a", "ask": "\u8be2\u95ee"},
 	"es": {"allow": "permitir", "deny": "bloquear", "ask": "preguntar"},
-	"ja": {"allow": "許可", "deny": "ブロック", "ask": "確認"},
+	"ja": {"allow": "\u8a31\u53ef", "deny": "\u30d6\u30ed\u30c3\u30af", "ask": "\u78ba\u8a8d"},
 }
 
 func judgeActionLang() string {

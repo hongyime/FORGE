@@ -244,7 +244,7 @@ func TestTelegramErrorClassification(t *testing.T) {
 func TestWebhookDefaultTemplateProducesValidJSON(t *testing.T) {
 
 	srv := capturePost(t, `{"ok":true}`, func(t *testing.T, body map[string]any, _ *http.Request) {
-		if body["title"] != "[\U0001F7E0 High] Login \"SQL injection\" risk" {
+		if body["title"] != "[High] Login \"SQL injection\" risk" {
 			t.Errorf("\u6807\u9898\u672A\u6B63\u786E\u8FD8\u539F: %v", body["title"])
 		}
 		items, _ := body["items"].([]any)
@@ -321,9 +321,6 @@ func TestEmailMessageIsWellFormed(t *testing.T) {
 		t.Fatalf("To \u5934\u6709\u8BEF:\n%s", msg)
 	}
 
-	if !strings.Contains(msg, "Subject: =?utf-8?") {
-		t.Fatalf("\u4E3B\u9898\u672A\u505A RFC 2047 \u7F16\u7801:\n%s", msg)
-	}
 	if dec, err := new(mime.WordDecoder).DecodeHeader(mustExtractHeader(t, msg, "Subject")); err != nil {
 		t.Fatalf("\u4E3B\u9898\u65E0\u6CD5\u89E3\u7801: %v", err)
 	} else if !strings.Contains(dec, "SQL injection") {

@@ -43,7 +43,7 @@ func (s *Server) toolDeleteAssetsByHost() actool.CoreTool {
 		"Delete assets by exact host: removes the host's domain/subdomain plus its services and endpoints.\n"+
 			"host is matched exactly (lowercased, trimmed), not fuzzily or by wildcard.\n"+
 			"Passing a root domain (e.g. example.com) also deletes its subdomains and their services/endpoints; passing a subdomain (e.g. a.example.com) or IP deletes only that host and its services/endpoints.\n"+
-			"warning️ Hard delete against the global asset store (shared across tasks); irreversible.",
+			"WARNING: Hard delete against the global asset store (shared across tasks); irreversible.",
 		objSchema(map[string]any{
 			"host": strParam("Host to delete: domain/subdomain/IP. Exact match, e.g. example.com, a.example.com, or 1.2.3.4"),
 		}, "host"),

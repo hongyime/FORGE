@@ -106,7 +106,7 @@ var (
 )
 
 func cliPreview(s string) string {
-	s = strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), "�")
+	s = strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), "\uFFFD")
 	s = cliSecret.ReplaceAllString(s, "$1=[redacted]")
 	s = cliPath.ReplaceAllString(s, "[credential-path]")
 	if len(s) > 512 {

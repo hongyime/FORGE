@@ -459,7 +459,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 			err = tr.RecoverHostDeleteStages(func(_ int64, taskID int64) (bool, error) {
 				if taskID <= 0 {
 
-					return false, errors.New("归档流量暂存日志缺少任务 ID")
+					return false, errors.New("archived traffic staging log lacks a task ID")
 				}
 				task, taskErr := pg.GetTask(taskID)
 				if taskErr != nil {

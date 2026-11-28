@@ -33,7 +33,7 @@ func SeverityRank(severity string) int { return severityRank[severity] }
 // severityLabels / statusLabels hold the English display strings used in push
 // and email messages. The console is English-only, so these are not localized.
 var severityLabels = map[string]string{
-	"critical": "🔴 Critical", "high": "🟠 High", "medium": "🟡 Medium", "low": "🔵 Low",
+	"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low",
 }
 
 var statusLabels = map[string]string{

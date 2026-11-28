@@ -172,10 +172,10 @@ func (s *Server) cloudEnumProbe() cloudEnumProbeResult {
 
 func (s *Server) cloudEnumTool() actool.CoreTool {
 	return wrTool("aws_enum",
-		"枚举目标 AWS 账号的云资源(只读 Get/List/Describe API,600+ 调用,不执行写入).Configure AWS credentials (access_key_id / secret_access_key / region, optional session_token) in system settings first -- they are encrypted at rest on the server (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs.结果以 JSON 落盘于工作区;把关键结论用 record_fact / report_finding 记入探索图并标注 provenance=aws-enumerator.services 传逗号分隔服务名(如 iam,s3,sts,ec2)或 all;speed 控制并发节奏(slow/normal/fast,默认 normal).",
+		"Enumerate cloud resources in the target AWS account through read-only Get/List/Describe APIs (600+ calls; no writes). Configure AWS credentials (access_key_id, secret_access_key, region, and optional session_token) in system settings first. They are encrypted at rest on the server with AES-256-GCM; only hints are shown and they never enter tool parameters or logs. Results are stored as JSON in the workspace. Record key conclusions through record_fact or report_finding with provenance=aws-enumerator. services accepts comma-separated names such as iam,s3,sts,ec2 or all. speed controls concurrency (slow, normal, or fast; default normal).",
 		objSchema(map[string]any{
-			"services": strParam("逗号分隔的 AWS 服务名(如 iam,s3,sts,ec2)或 all"),
-			"speed":    map[string]any{"type": "string", "enum": []string{"slow", "normal", "fast"}, "description": "枚举速度(默认 normal)"},
+			"services": strParam("Comma-separated AWS service names, such as iam,s3,sts,ec2, or all"),
+			"speed":    map[string]any{"type": "string", "enum": []string{"slow", "normal", "fast"}, "description": "Enumeration speed (default normal)"},
 		}, "services"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
