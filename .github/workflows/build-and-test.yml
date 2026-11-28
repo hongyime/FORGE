@@ -38,6 +38,8 @@ jobs:
         with:
           go-version: "1.27.x"
           check-latest: true
+      - name: ASCII-only source check
+        run: bash scripts/check-ascii.sh
       - name: Vet
         run: go vet ./...
       - name: Test
