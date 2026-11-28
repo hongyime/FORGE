@@ -21,7 +21,7 @@ const (
 )
 
 // AdapterSpec is the verified argv contract of one extended CLI adapter
-// (工作包 C 扩展). Flags mirror what each installed CLI documents; an adapter
+// (work package C extension). Flags mirror what each installed CLI documents; an adapter
 // whose interface drifts fails as ErrAdapterIncompatible instead of being
 // guessed at.
 type AdapterSpec struct {
