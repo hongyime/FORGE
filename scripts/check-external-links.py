@@ -1,50 +1,50 @@
 #!/usr/bin/env python3
-"""추적되는 마크다운 문서가 가리키는 외부 링크(http.https)가 아직 살아 있는지 점검한다.
+"""\ucd94\uc801\ub418\ub294 \ub9c8\ud06c\ub2e4\uc6b4 \ubb38\uc11c\uac00 \uac00\ub9ac\ud0a4\ub294 \uc678\ubd80 \ub9c1\ud06c(http.https)\uac00 \uc544\uc9c1 \uc0b4\uc544 \uc788\ub294\uc9c0 \uc810\uac80\ud55c\ub2e4.
 
-자매 스크립트 `check-doc-links.py` 는 저장소 안 내부 링크.앵커만 보고 외부 URL 은
-설계상 건너뛴다(네트워크에 의존해 flaky 하므로 머지 게이트에서 다루지 않는다). 이
-스크립트가 그 "별도 점검"을 맡는다. README 최상단.방어 가이드.detections README 가
-방문자와 방어자에게 "여기로 가 보라"고 안내하는 외부 링크(사고 신고 창구 boho.or.kr.
+\uc790\ub9e4 \uc2a4\ud06c\ub9bd\ud2b8 `check-doc-links.py` \ub294 \uc800\uc7a5\uc18c \uc548 \ub0b4\ubd80 \ub9c1\ud06c.\uc575\ucee4\ub9cc \ubcf4\uace0 \uc678\ubd80 URL \uc740
+\uc124\uacc4\uc0c1 \uac74\ub108\ub6f4\ub2e4(\ub124\ud2b8\uc6cc\ud06c\uc5d0 \uc758\uc874\ud574 flaky \ud558\ubbc0\ub85c \uba38\uc9c0 \uac8c\uc774\ud2b8\uc5d0\uc11c \ub2e4\ub8e8\uc9c0 \uc54a\ub294\ub2e4). \uc774
+\uc2a4\ud06c\ub9bd\ud2b8\uac00 \uadf8 "\ubcc4\ub3c4 \uc810\uac80"\uc744 \ub9e1\ub294\ub2e4. README \ucd5c\uc0c1\ub2e8.\ubc29\uc5b4 \uac00\uc774\ub4dc.detections README \uac00
+\ubc29\ubb38\uc790\uc640 \ubc29\uc5b4\uc790\uc5d0\uac8c "\uc5ec\uae30\ub85c \uac00 \ubcf4\ub77c"\uace0 \uc548\ub0b4\ud558\ub294 \uc678\ubd80 \ub9c1\ud06c(\uc0ac\uace0 \uc2e0\uace0 \ucc3d\uad6c boho.or.kr.
 privacy.go.kr.pipc.go.kr.fsec.or.kr, CISA KEV, OWASP.SigmaHQ.Suricata.MITRE.MISP,
-원본 데모 forge-demo.vercel.app, GitHub 배지 등)가 변질.이동.폐쇄되면 조용히 깨진
-채로 남는데, 그것을 주기적으로.수동으로 잡아낸다.
+\uc6d0\ubcf8 \ub370\ubaa8 forge-demo.vercel.app, GitHub \ubc30\uc9c0 \ub4f1)\uac00 \ubcc0\uc9c8.\uc774\ub3d9.\ud3d0\uc1c4\ub418\uba74 \uc870\uc6a9\ud788 \uae68\uc9c4
+\ucc44\ub85c \ub0a8\ub294\ub370, \uadf8\uac83\uc744 \uc8fc\uae30\uc801\uc73c\ub85c.\uc218\ub3d9\uc73c\ub85c \uc7a1\uc544\ub0b8\ub2e4.
 
-점검 대상 URL 을 고르는 규칙
-- 추적되는 모든 `.md` 를 훑되, fenced code block(``` 또는 ~~~)과 인라인 코드 스팬
-  (`` `...` ``) 안의 URL 은 건너뛴다. 그 안의 URL 은 명령 예시.설정 값.인용된 외부
-  자산(예: 곁질문 검증 문서의 `id.redhaze.top`)이라 "독자가 따라갈 참조 링크"가 아니다.
-- 마크다운 링크.이미지(`[text](url)`.`![alt](url)`), 자동 링크(`<url>`), 그리고 남은
-  산문 안의 맨 URL 에서 http.https 주소를 모은다.
-- 예약.플레이스홀더 호스트는 제외한다: localhost.사설/루프백 IP(127..10..192.168..
-  169.254..172.16~31..0.0.0.0.::1), RFC 2606/6761 예약(example.com/org/net/edu.
-  `*.example.*`.`.test`.`.invalid`.`.local`.`.tld`), 점이 없어 FQDN 이 아닌 이름(예: `target`).
+\uc810\uac80 \ub300\uc0c1 URL \uc744 \uace0\ub974\ub294 \uaddc\uce59
+- \ucd94\uc801\ub418\ub294 \ubaa8\ub4e0 `.md` \ub97c \ud6d1\ub418, fenced code block(``` \ub610\ub294 ~~~)\uacfc \uc778\ub77c\uc778 \ucf54\ub4dc \uc2a4\ud32c
+  (`` `...` ``) \uc548\uc758 URL \uc740 \uac74\ub108\ub6f4\ub2e4. \uadf8 \uc548\uc758 URL \uc740 \uba85\ub839 \uc608\uc2dc.\uc124\uc815 \uac12.\uc778\uc6a9\ub41c \uc678\ubd80
+  \uc790\uc0b0(\uc608: \uacc1\uc9c8\ubb38 \uac80\uc99d \ubb38\uc11c\uc758 `id.redhaze.top`)\uc774\ub77c "\ub3c5\uc790\uac00 \ub530\ub77c\uac08 \ucc38\uc870 \ub9c1\ud06c"\uac00 \uc544\ub2c8\ub2e4.
+- \ub9c8\ud06c\ub2e4\uc6b4 \ub9c1\ud06c.\uc774\ubbf8\uc9c0(`[text](url)`.`![alt](url)`), \uc790\ub3d9 \ub9c1\ud06c(`<url>`), \uadf8\ub9ac\uace0 \ub0a8\uc740
+  \uc0b0\ubb38 \uc548\uc758 \ub9e8 URL \uc5d0\uc11c http.https \uc8fc\uc18c\ub97c \ubaa8\uc740\ub2e4.
+- \uc608\uc57d.\ud50c\ub808\uc774\uc2a4\ud640\ub354 \ud638\uc2a4\ud2b8\ub294 \uc81c\uc678\ud55c\ub2e4: localhost.\uc0ac\uc124/\ub8e8\ud504\ubc31 IP(127..10..192.168..
+  169.254..172.16~31..0.0.0.0.::1), RFC 2606/6761 \uc608\uc57d(example.com/org/net/edu.
+  `*.example.*`.`.test`.`.invalid`.`.local`.`.tld`), \uc810\uc774 \uc5c6\uc5b4 FQDN \uc774 \uc544\ub2cc \uc774\ub984(\uc608: `target`).
 
-살아 있는지 확인하는 방법 (MAINTAINING.md 8.2 의 교훈을 코드로 옮긴 것)
-국내 공공.보안 기관 사이트는 HEAD 요청.기본 User-Agent 를 거부하거나 여러 번
-리다이렉트하므로, 단순 확인은 멀쩡한 링크를 깨진 것으로 오인한다. 그래서 이 스크립트는
-**브라우저 User-Agent 로, GET 으로, 리다이렉트를 따라가며** 확인한다. 상태를 세 가지로
-나눈다.
-- OK: 최종 상태가 2xx.3xx. 링크가 유효하다.
-- RESTRICTED: 401.403.405.429. 호스트는 살아 있으나 확인 방법이 서버 접근 정책(봇 차단.
-  메서드 거부.속도 제한)에 막힌 것일 뿐 깨진 링크가 아니다. 보고하되 실패로 치지 않는다.
-- DOWN: 404.410.5xx(재시도 후에도).DNS/연결/타임아웃/SSL 오류(재시도 후에도). 실제로
-  깨졌을 가능성이 높다.
+\uc0b4\uc544 \uc788\ub294\uc9c0 \ud655\uc778\ud558\ub294 \ubc29\ubc95 (MAINTAINING.md 8.2 \uc758 \uad50\ud6c8\uc744 \ucf54\ub4dc\ub85c \uc62e\uae34 \uac83)
+\uad6d\ub0b4 \uacf5\uacf5.\ubcf4\uc548 \uae30\uad00 \uc0ac\uc774\ud2b8\ub294 HEAD \uc694\uccad.\uae30\ubcf8 User-Agent \ub97c \uac70\ubd80\ud558\uac70\ub098 \uc5ec\ub7ec \ubc88
+\ub9ac\ub2e4\uc774\ub809\ud2b8\ud558\ubbc0\ub85c, \ub2e8\uc21c \ud655\uc778\uc740 \uba40\uca61\ud55c \ub9c1\ud06c\ub97c \uae68\uc9c4 \uac83\uc73c\ub85c \uc624\uc778\ud55c\ub2e4. \uadf8\ub798\uc11c \uc774 \uc2a4\ud06c\ub9bd\ud2b8\ub294
+**\ube0c\ub77c\uc6b0\uc800 User-Agent \ub85c, GET \uc73c\ub85c, \ub9ac\ub2e4\uc774\ub809\ud2b8\ub97c \ub530\ub77c\uac00\uba70** \ud655\uc778\ud55c\ub2e4. \uc0c1\ud0dc\ub97c \uc138 \uac00\uc9c0\ub85c
+\ub098\ub208\ub2e4.
+- OK: \ucd5c\uc885 \uc0c1\ud0dc\uac00 2xx.3xx. \ub9c1\ud06c\uac00 \uc720\ud6a8\ud558\ub2e4.
+- RESTRICTED: 401.403.405.429. \ud638\uc2a4\ud2b8\ub294 \uc0b4\uc544 \uc788\uc73c\ub098 \ud655\uc778 \ubc29\ubc95\uc774 \uc11c\ubc84 \uc811\uadfc \uc815\ucc45(\ubd07 \ucc28\ub2e8.
+  \uba54\uc11c\ub4dc \uac70\ubd80.\uc18d\ub3c4 \uc81c\ud55c)\uc5d0 \ub9c9\ud78c \uac83\uc77c \ubfd0 \uae68\uc9c4 \ub9c1\ud06c\uac00 \uc544\ub2c8\ub2e4. \ubcf4\uace0\ud558\ub418 \uc2e4\ud328\ub85c \uce58\uc9c0 \uc54a\ub294\ub2e4.
+- DOWN: 404.410.5xx(\uc7ac\uc2dc\ub3c4 \ud6c4\uc5d0\ub3c4).DNS/\uc5f0\uacb0/\ud0c0\uc784\uc544\uc6c3/SSL \uc624\ub958(\uc7ac\uc2dc\ub3c4 \ud6c4\uc5d0\ub3c4). \uc2e4\uc81c\ub85c
+  \uae68\uc84c\uc744 \uac00\ub2a5\uc131\uc774 \ub192\ub2e4.
 
-네트워크 오류.5xx.429 는 소폭 지연을 두고 재시도해 일시적 깜빡임과 진짜 장애를 가른다.
-표준 라이브러리만 쓴다. 이 스크립트는 저장소의 **공개 문서가 이미 가리키는** 참조 URL 에만
-GET 을 보내 생존을 확인할 뿐, 어떤 대상도 스캔.탐침하지 않는다.
+\ub124\ud2b8\uc6cc\ud06c \uc624\ub958.5xx.429 \ub294 \uc18c\ud3ed \uc9c0\uc5f0\uc744 \ub450\uace0 \uc7ac\uc2dc\ub3c4\ud574 \uc77c\uc2dc\uc801 \uae5c\ube61\uc784\uacfc \uc9c4\uc9dc \uc7a5\uc560\ub97c \uac00\ub978\ub2e4.
+\ud45c\uc900 \ub77c\uc774\ube0c\ub7ec\ub9ac\ub9cc \uc4f4\ub2e4. \uc774 \uc2a4\ud06c\ub9bd\ud2b8\ub294 \uc800\uc7a5\uc18c\uc758 **\uacf5\uac1c \ubb38\uc11c\uac00 \uc774\ubbf8 \uac00\ub9ac\ud0a4\ub294** \ucc38\uc870 URL \uc5d0\ub9cc
+GET \uc744 \ubcf4\ub0b4 \uc0dd\uc874\uc744 \ud655\uc778\ud560 \ubfd0, \uc5b4\ub5a4 \ub300\uc0c1\ub3c4 \uc2a4\uce94.\ud0d0\uce68\ud558\uc9c0 \uc54a\ub294\ub2e4.
 
-알려진 예외(allowlist)
-`scripts/external-links-allowlist.txt` 에 적힌 URL 이 DOWN 으로 나오면 "ALLOWED" 로 따로
-분류하고 strict 종료 코드에 넣지 않는다. 우리가 소유하지 않아 고칠 수 없는, 상류 원문 보존
-파일(예: 상류 CHANGELOG.zh.md)이 물려받은 죽은 링크를 투명하게 기록해, 주기 strict 점검이
-그 하나 때문에 영구히 빨갛게 되지 않고 **새로 깨진 링크가 생길 때만** 빨갛게 되도록 한다.
+\uc54c\ub824\uc9c4 \uc608\uc678(allowlist)
+`scripts/external-links-allowlist.txt` \uc5d0 \uc801\ud78c URL \uc774 DOWN \uc73c\ub85c \ub098\uc624\uba74 "ALLOWED" \ub85c \ub530\ub85c
+\ubd84\ub958\ud558\uace0 strict \uc885\ub8cc \ucf54\ub4dc\uc5d0 \ub123\uc9c0 \uc54a\ub294\ub2e4. \uc6b0\ub9ac\uac00 \uc18c\uc720\ud558\uc9c0 \uc54a\uc544 \uace0\uce60 \uc218 \uc5c6\ub294, \uc0c1\ub958 \uc6d0\ubb38 \ubcf4\uc874
+\ud30c\uc77c(\uc608: \uc0c1\ub958 CHANGELOG.zh.md)\uc774 \ubb3c\ub824\ubc1b\uc740 \uc8fd\uc740 \ub9c1\ud06c\ub97c \ud22c\uba85\ud558\uac8c \uae30\ub85d\ud574, \uc8fc\uae30 strict \uc810\uac80\uc774
+\uadf8 \ud558\ub098 \ub54c\ubb38\uc5d0 \uc601\uad6c\ud788 \ube68\uac1b\uac8c \ub418\uc9c0 \uc54a\uace0 **\uc0c8\ub85c \uae68\uc9c4 \ub9c1\ud06c\uac00 \uc0dd\uae38 \ub54c\ub9cc** \ube68\uac1b\uac8c \ub418\ub3c4\ub85d \ud55c\ub2e4.
 
-실행
-- 기본(보고.종료 코드 0): `python3 -I scripts/check-external-links.py`
-- 머지 게이트가 아닌 주기/릴리스 점검(새로 깨진 링크가 있으면 빨갛게): `--strict` (allowlist 에
-  없는 DOWN 이 하나라도 있으면 종료 코드 1). RESTRICTED.ALLOWED 는 strict 에서도 실패로 치지 않는다.
-- 네트워크 없이 추출 집합만 미리 보기: `--list` (호출 없이 점검 대상 URL 과 출처를 출력).
+\uc2e4\ud589
+- \uae30\ubcf8(\ubcf4\uace0.\uc885\ub8cc \ucf54\ub4dc 0): `python3 -I scripts/check-external-links.py`
+- \uba38\uc9c0 \uac8c\uc774\ud2b8\uac00 \uc544\ub2cc \uc8fc\uae30/\ub9b4\ub9ac\uc2a4 \uc810\uac80(\uc0c8\ub85c \uae68\uc9c4 \ub9c1\ud06c\uac00 \uc788\uc73c\uba74 \ube68\uac1b\uac8c): `--strict` (allowlist \uc5d0
+  \uc5c6\ub294 DOWN \uc774 \ud558\ub098\ub77c\ub3c4 \uc788\uc73c\uba74 \uc885\ub8cc \ucf54\ub4dc 1). RESTRICTED.ALLOWED \ub294 strict \uc5d0\uc11c\ub3c4 \uc2e4\ud328\ub85c \uce58\uc9c0 \uc54a\ub294\ub2e4.
+- \ub124\ud2b8\uc6cc\ud06c \uc5c6\uc774 \ucd94\ucd9c \uc9d1\ud569\ub9cc \ubbf8\ub9ac \ubcf4\uae30: `--list` (\ud638\ucd9c \uc5c6\uc774 \uc810\uac80 \ub300\uc0c1 URL \uacfc \ucd9c\ucc98\ub97c \ucd9c\ub825).
 """
 import argparse
 import http.client
@@ -60,19 +60,19 @@ import urllib.request
 from collections import defaultdict
 from urllib.parse import urlsplit
 
-# [text](url) 본문 링크(이미지 아님)와 ![alt](url) 이미지. 경로는 공백.닫는 괄호 전까지.
+# [text](url) \ubcf8\ubb38 \ub9c1\ud06c(\uc774\ubbf8\uc9c0 \uc544\ub2d8)\uc640 ![alt](url) \uc774\ubbf8\uc9c0. \uacbd\ub85c\ub294 \uacf5\ubc31.\ub2eb\ub294 \uad04\ud638 \uc804\uae4c\uc9c0.
 MD_LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)")
 MD_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
-# <https://...> 자동 링크.
+# <https://...> \uc790\ub3d9 \ub9c1\ud06c.
 AUTOLINK = re.compile(r"<(https?://[^>\s]+)>")
-# 산문 안의 맨 URL. 뒤따르는 구두점은 뒤에서 벗겨낸다.
+# \uc0b0\ubb38 \uc548\uc758 \ub9e8 URL. \ub4a4\ub530\ub974\ub294 \uad6c\ub450\uc810\uc740 \ub4a4\uc5d0\uc11c \ubc97\uaca8\ub0b8\ub2e4.
 BARE_URL = re.compile(r"https?://[^\s)>\]\"'`]+")
-# 인라인 코드 스팬 `...` (단일 백틱). 추출 전에 공백으로 지운다.
+# \uc778\ub77c\uc778 \ucf54\ub4dc \uc2a4\ud32c `...` (\ub2e8\uc77c \ubc31\ud2f1). \ucd94\ucd9c \uc804\uc5d0 \uacf5\ubc31\uc73c\ub85c \uc9c0\uc6b4\ub2e4.
 INLINE_CODE = re.compile(r"`[^`]*`")
-# 산문 URL 끝에 흔히 붙는 구두점.
-TRAILING_PUNCT = ".,;:!?\"'»)]}>"
+# \uc0b0\ubb38 URL \ub05d\uc5d0 \ud754\ud788 \ubd99\ub294 \uad6c\ub450\uc810.
+TRAILING_PUNCT = ".,;:!?\"'\u00bb)]}>"
 
-# IPv4 사설/루프백/링크로컬 대역(172.16~31. 은 별도 패턴).
+# IPv4 \uc0ac\uc124/\ub8e8\ud504\ubc31/\ub9c1\ud06c\ub85c\uceec \ub300\uc5ed(172.16~31. \uc740 \ubcc4\ub3c4 \ud328\ud134).
 PRIVATE_IPV4 = re.compile(r"^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0$)")
 PRIVATE_IPV4_172 = re.compile(r"^172\.(1[6-9]|2\d|3[01])\.")
 
@@ -81,16 +81,16 @@ BROWSER_UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
 )
 
-# 호스트는 살아 있으나 확인 방법이 서버 정책에 막힌 상태 코드(깨짐 아님).
+# \ud638\uc2a4\ud2b8\ub294 \uc0b4\uc544 \uc788\uc73c\ub098 \ud655\uc778 \ubc29\ubc95\uc774 \uc11c\ubc84 \uc815\ucc45\uc5d0 \ub9c9\ud78c \uc0c1\ud0dc \ucf54\ub4dc(\uae68\uc9d0 \uc544\ub2d8).
 RESTRICTED_CODES = {401, 403, 405, 429}
 
 ALLOWLIST_PATH = os.path.join("scripts", "external-links-allowlist.txt")
 
 
 def load_allowlist(root: str) -> set:
-    """우리가 고칠 수 없는 알려진 DOWN URL 집합을 읽는다(없으면 빈 집합).
+    """\uc6b0\ub9ac\uac00 \uace0\uce60 \uc218 \uc5c6\ub294 \uc54c\ub824\uc9c4 DOWN URL \uc9d1\ud569\uc744 \uc77d\ub294\ub2e4(\uc5c6\uc73c\uba74 \ube48 \uc9d1\ud569).
 
-    한 줄에 URL 하나. `#` 뒤는 주석, 빈 줄.주석 전용 줄은 무시한다.
+    \ud55c \uc904\uc5d0 URL \ud558\ub098. `#` \ub4a4\ub294 \uc8fc\uc11d, \ube48 \uc904.\uc8fc\uc11d \uc804\uc6a9 \uc904\uc740 \ubb34\uc2dc\ud55c\ub2e4.
     """
     path = os.path.join(root, ALLOWLIST_PATH)
     allow = set()
@@ -105,12 +105,12 @@ def load_allowlist(root: str) -> set:
 
 
 def strip_code(line: str) -> str:
-    """fence 밖 한 줄에서 인라인 코드 스팬을 지운다(그 안의 URL 은 참조가 아니다)."""
+    """fence \ubc16 \ud55c \uc904\uc5d0\uc11c \uc778\ub77c\uc778 \ucf54\ub4dc \uc2a4\ud32c\uc744 \uc9c0\uc6b4\ub2e4(\uadf8 \uc548\uc758 URL \uc740 \ucc38\uc870\uac00 \uc544\ub2c8\ub2e4)."""
     return INLINE_CODE.sub(" ", line)
 
 
 def is_checkable(url: str) -> bool:
-    """예약.플레이스홀더 호스트를 걸러, 실제 점검할 가치가 있는 외부 URL 만 남긴다."""
+    """\uc608\uc57d.\ud50c\ub808\uc774\uc2a4\ud640\ub354 \ud638\uc2a4\ud2b8\ub97c \uac78\ub7ec, \uc2e4\uc81c \uc810\uac80\ud560 \uac00\uce58\uac00 \uc788\ub294 \uc678\ubd80 URL \ub9cc \ub0a8\uae34\ub2e4."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
         return False
@@ -130,13 +130,13 @@ def is_checkable(url: str) -> bool:
         return False
     if host.endswith((".test", ".invalid", ".local", ".localdomain", ".tld")):
         return False
-    if "." not in host:  # FQDN 이 아닌 맨 이름(예: target)
+    if "." not in host:  # FQDN \uc774 \uc544\ub2cc \ub9e8 \uc774\ub984(\uc608: target)
         return False
     return True
 
 
 def extract(root: str, md_files: list) -> dict:
-    """추적 .md 에서 점검할 외부 URL -> [(파일, 줄번호), ...] 사전을 만든다."""
+    """\ucd94\uc801 .md \uc5d0\uc11c \uc810\uac80\ud560 \uc678\ubd80 URL -> [(\ud30c\uc77c, \uc904\ubc88\ud638), ...] \uc0ac\uc804\uc744 \ub9cc\ub4e0\ub2e4."""
     found = defaultdict(list)
     for md in md_files:
         with open(os.path.join(root, md), encoding="utf-8", errors="ignore") as fh:
@@ -165,9 +165,9 @@ def extract(root: str, md_files: list) -> dict:
 
 
 def probe(url: str, timeout: float, retries: int, delay: float):
-    """URL 에 브라우저 UA 로 GET 을 보내 (분류, 상세) 를 돌려준다.
+    """URL \uc5d0 \ube0c\ub77c\uc6b0\uc800 UA \ub85c GET \uc744 \ubcf4\ub0b4 (\ubd84\ub958, \uc0c1\uc138) \ub97c \ub3cc\ub824\uc900\ub2e4.
 
-    분류는 "OK" . "RESTRICTED" . "DOWN". 네트워크 오류.5xx.429 는 재시도한다.
+    \ubd84\ub958\ub294 "OK" . "RESTRICTED" . "DOWN". \ub124\ud2b8\uc6cc\ud06c \uc624\ub958.5xx.429 \ub294 \uc7ac\uc2dc\ub3c4\ud55c\ub2e4.
     """
     req = urllib.request.Request(
         url,
@@ -191,9 +191,9 @@ def probe(url: str, timeout: float, retries: int, delay: float):
             if code in RESTRICTED_CODES:
                 return "RESTRICTED", f"HTTP {code}"
             if code >= 500 or code == 408:
-                last = f"HTTP {code}"  # 일시적일 수 있어 재시도
+                last = f"HTTP {code}"  # \uc77c\uc2dc\uc801\uc77c \uc218 \uc788\uc5b4 \uc7ac\uc2dc\ub3c4
             else:
-                return "DOWN", f"HTTP {code}"  # 404.410 등은 확정, 재시도 불요
+                return "DOWN", f"HTTP {code}"  # 404.410 \ub4f1\uc740 \ud655\uc815, \uc7ac\uc2dc\ub3c4 \ubd88\uc694
         except (
             urllib.error.URLError,
             http.client.HTTPException,
@@ -211,14 +211,14 @@ def probe(url: str, timeout: float, retries: int, delay: float):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="추적 마크다운의 외부 링크 생존 점검")
+    ap = argparse.ArgumentParser(description="\ucd94\uc801 \ub9c8\ud06c\ub2e4\uc6b4\uc758 \uc678\ubd80 \ub9c1\ud06c \uc0dd\uc874 \uc810\uac80")
     ap.add_argument("--strict", action="store_true",
-                    help="DOWN 이 하나라도 있으면 종료 코드 1 (주기/릴리스 점검용)")
+                    help="DOWN \uc774 \ud558\ub098\ub77c\ub3c4 \uc788\uc73c\uba74 \uc885\ub8cc \ucf54\ub4dc 1 (\uc8fc\uae30/\ub9b4\ub9ac\uc2a4 \uc810\uac80\uc6a9)")
     ap.add_argument("--list", action="store_true",
-                    help="네트워크 호출 없이 점검 대상 URL 과 출처만 출력")
-    ap.add_argument("--timeout", type=float, default=15.0, help="요청 타임아웃(초)")
-    ap.add_argument("--retries", type=int, default=2, help="네트워크 오류.5xx.429 재시도 횟수")
-    ap.add_argument("--delay", type=float, default=0.5, help="호출 간.재시도 간 기본 지연(초)")
+                    help="\ub124\ud2b8\uc6cc\ud06c \ud638\ucd9c \uc5c6\uc774 \uc810\uac80 \ub300\uc0c1 URL \uacfc \ucd9c\ucc98\ub9cc \ucd9c\ub825")
+    ap.add_argument("--timeout", type=float, default=15.0, help="\uc694\uccad \ud0c0\uc784\uc544\uc6c3(\ucd08)")
+    ap.add_argument("--retries", type=int, default=2, help="\ub124\ud2b8\uc6cc\ud06c \uc624\ub958.5xx.429 \uc7ac\uc2dc\ub3c4 \ud69f\uc218")
+    ap.add_argument("--delay", type=float, default=0.5, help="\ud638\ucd9c \uac04.\uc7ac\uc2dc\ub3c4 \uac04 \uae30\ubcf8 \uc9c0\uc5f0(\ucd08)")
     args = ap.parse_args()
 
     root = subprocess.check_output(
@@ -230,7 +230,7 @@ def main() -> int:
     allow = load_allowlist(root)
     found = extract(root, md_files)
     urls = sorted(found)
-    print(f"추적 마크다운 {len(md_files)}개에서 점검 대상 외부 URL {len(urls)}개 수집")
+    print(f"\ucd94\uc801 \ub9c8\ud06c\ub2e4\uc6b4 {len(md_files)}\uac1c\uc5d0\uc11c \uc810\uac80 \ub300\uc0c1 \uc678\ubd80 URL {len(urls)}\uac1c \uc218\uc9d1")
 
     if args.list:
         for url in urls:
@@ -242,31 +242,31 @@ def main() -> int:
     results = {"OK": [], "RESTRICTED": [], "ALLOWED": [], "DOWN": []}
     for i, url in enumerate(urls):
         if i:
-            time.sleep(args.delay)  # 호출 간 소폭 지연(샌드박스 조절 회피)
+            time.sleep(args.delay)  # \ud638\ucd9c \uac04 \uc18c\ud3ed \uc9c0\uc5f0(\uc0cc\ub4dc\ubc15\uc2a4 \uc870\uc808 \ud68c\ud53c)
         verdict, detail = probe(url, args.timeout, args.retries, args.delay)
         if verdict == "DOWN" and url in allow:
-            verdict = "ALLOWED"  # 고칠 수 없는 알려진 상류 상속 DOWN
+            verdict = "ALLOWED"  # \uace0\uce60 \uc218 \uc5c6\ub294 \uc54c\ub824\uc9c4 \uc0c1\ub958 \uc0c1\uc18d DOWN
         results[verdict].append((url, detail))
         print(f"  [{verdict:10}] {url} -- {detail}")
 
     print(
-        f"\n요약: OK {len(results['OK'])} . RESTRICTED {len(results['RESTRICTED'])} . "
+        f"\n\uc694\uc57d: OK {len(results['OK'])} . RESTRICTED {len(results['RESTRICTED'])} . "
         f"ALLOWED {len(results['ALLOWED'])} . DOWN {len(results['DOWN'])}"
     )
     if results["RESTRICTED"]:
-        print("RESTRICTED(호스트 생존.확인 방법이 막힘, 깨진 링크 아님):")
+        print("RESTRICTED(\ud638\uc2a4\ud2b8 \uc0dd\uc874.\ud655\uc778 \ubc29\ubc95\uc774 \ub9c9\ud798, \uae68\uc9c4 \ub9c1\ud06c \uc544\ub2d8):")
         for url, detail in results["RESTRICTED"]:
             print(f"  {url} -- {detail}")
     if results["ALLOWED"]:
-        print("ALLOWED(allowlist 에 적힌 알려진 DOWN -- 우리가 고칠 수 없어 strict 제외):")
+        print("ALLOWED(allowlist \uc5d0 \uc801\ud78c \uc54c\ub824\uc9c4 DOWN -- \uc6b0\ub9ac\uac00 \uace0\uce60 \uc218 \uc5c6\uc5b4 strict \uc81c\uc678):")
         for url, detail in results["ALLOWED"]:
             where = ", ".join(f"{f}:{ln}" for f, ln in found[url])
-            print(f"  {url} -- {detail}  (참조: {where})")
+            print(f"  {url} -- {detail}  (\ucc38\uc870: {where})")
     if results["DOWN"]:
-        print("DOWN(깨졌을 가능성 높음 -- 확인 필요):")
+        print("DOWN(\uae68\uc84c\uc744 \uac00\ub2a5\uc131 \ub192\uc74c -- \ud655\uc778 \ud544\uc694):")
         for url, detail in results["DOWN"]:
             where = ", ".join(f"{f}:{ln}" for f, ln in found[url])
-            print(f"  {url} -- {detail}  (참조: {where})")
+            print(f"  {url} -- {detail}  (\ucc38\uc870: {where})")
 
     if args.strict and results["DOWN"]:
         return 1

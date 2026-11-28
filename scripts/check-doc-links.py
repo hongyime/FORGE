@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""저장소 안 마크다운 문서의 내부 링크.이미지.앵커 참조 무결성을 검사한다.
+"""\uc800\uc7a5\uc18c \uc548 \ub9c8\ud06c\ub2e4\uc6b4 \ubb38\uc11c\uc758 \ub0b4\ubd80 \ub9c1\ud06c.\uc774\ubbf8\uc9c0.\uc575\ucee4 \ucc38\uc870 \ubb34\uacb0\uc131\uc744 \uac80\uc0ac\ud55c\ub2e4.
 
-추적되는 모든 `.md` 문서를 훑어 두 가지를 확인한다.
+\ucd94\uc801\ub418\ub294 \ubaa8\ub4e0 `.md` \ubb38\uc11c\ub97c \ud6d1\uc5b4 \ub450 \uac00\uc9c0\ub97c \ud655\uc778\ud55c\ub2e4.
 
-1. 저장소 안 다른 파일을 가리키는 상대 경로 링크(`[text](path)`)와 이미지
-   참조(`![alt](path)`.`<img src="path">`)가 실제로 존재하는 파일을 가리키는지.
-2. 문서 앵커 링크(`[text](#heading)`.`[text](other.md#heading)`)가 대상 `.md`
-   문서에 실제로 있는 헤딩을 가리키는지. 앵커 slug 는 GitHub 의 규칙
-   (소문자화 -> `\\p{Word}`.하이픈.공백만 남기고 제거 -> 공백을 하이픈으로,
-   같은 slug 가 겹치면 등장 순서대로 `-1`.`-2` 접미)을 표준 라이브러리로
-   재현해 생성한다.
+1. \uc800\uc7a5\uc18c \uc548 \ub2e4\ub978 \ud30c\uc77c\uc744 \uac00\ub9ac\ud0a4\ub294 \uc0c1\ub300 \uacbd\ub85c \ub9c1\ud06c(`[text](path)`)\uc640 \uc774\ubbf8\uc9c0
+   \ucc38\uc870(`![alt](path)`.`<img src="path">`)\uac00 \uc2e4\uc81c\ub85c \uc874\uc7ac\ud558\ub294 \ud30c\uc77c\uc744 \uac00\ub9ac\ud0a4\ub294\uc9c0.
+2. \ubb38\uc11c \uc575\ucee4 \ub9c1\ud06c(`[text](#heading)`.`[text](other.md#heading)`)\uac00 \ub300\uc0c1 `.md`
+   \ubb38\uc11c\uc5d0 \uc2e4\uc81c\ub85c \uc788\ub294 \ud5e4\ub529\uc744 \uac00\ub9ac\ud0a4\ub294\uc9c0. \uc575\ucee4 slug \ub294 GitHub \uc758 \uaddc\uce59
+   (\uc18c\ubb38\uc790\ud654 -> `\\p{Word}`.\ud558\uc774\ud508.\uacf5\ubc31\ub9cc \ub0a8\uae30\uace0 \uc81c\uac70 -> \uacf5\ubc31\uc744 \ud558\uc774\ud508\uc73c\ub85c,
+   \uac19\uc740 slug \uac00 \uacb9\uce58\uba74 \ub4f1\uc7a5 \uc21c\uc11c\ub300\ub85c `-1`.`-2` \uc811\ubbf8)\uc744 \ud45c\uc900 \ub77c\uc774\ube0c\ub7ec\ub9ac\ub85c
+   \uc7ac\ud604\ud574 \uc0dd\uc131\ud55c\ub2e4.
 
-깨진 참조가 하나라도 있으면 종료 코드 1 로 끝나므로, CI 머지 게이트
-(`.github/workflows/docs.yml`)와 기여자의 로컬 검증에 그대로 쓸 수 있다.
+\uae68\uc9c4 \ucc38\uc870\uac00 \ud558\ub098\ub77c\ub3c4 \uc788\uc73c\uba74 \uc885\ub8cc \ucf54\ub4dc 1 \ub85c \ub05d\ub098\ubbc0\ub85c, CI \uba38\uc9c0 \uac8c\uc774\ud2b8
+(`.github/workflows/docs.yml`)\uc640 \uae30\uc5ec\uc790\uc758 \ub85c\uceec \uac80\uc99d\uc5d0 \uadf8\ub300\ub85c \uc4f8 \uc218 \uc788\ub2e4.
 
-검사 대상이 아닌 것:
-- 외부 URL(`http://`.`https://`.`mailto:`.`tel:`.`data:`): 네트워크에 의존해
-  flaky 하므로 이 결정론적 게이트에서는 다루지 않는다. 외부 링크 상태는 별도로
-  점검한다.
-- `.md` 가 아닌 파일을 가리키는 링크의 `#` 뒤 조각(예: 소스 코드 줄 번호): 헤딩
-  앵커가 아니므로 파일 실존만 확인하고 앵커는 검사하지 않는다.
-- 이미지 참조의 `#` 조각: 이미지에는 헤딩 앵커가 의미가 없다.
-- fenced code block(``` 또는 ~~~ 로 감싼 블록) 안의 예시 링크.헤딩 꼴 주석:
-  실제 참조.헤딩이 아니라 코드 예시이므로 건너뛴다.
+\uac80\uc0ac \ub300\uc0c1\uc774 \uc544\ub2cc \uac83:
+- \uc678\ubd80 URL(`http://`.`https://`.`mailto:`.`tel:`.`data:`): \ub124\ud2b8\uc6cc\ud06c\uc5d0 \uc758\uc874\ud574
+  flaky \ud558\ubbc0\ub85c \uc774 \uacb0\uc815\ub860\uc801 \uac8c\uc774\ud2b8\uc5d0\uc11c\ub294 \ub2e4\ub8e8\uc9c0 \uc54a\ub294\ub2e4. \uc678\ubd80 \ub9c1\ud06c \uc0c1\ud0dc\ub294 \ubcc4\ub3c4\ub85c
+  \uc810\uac80\ud55c\ub2e4.
+- `.md` \uac00 \uc544\ub2cc \ud30c\uc77c\uc744 \uac00\ub9ac\ud0a4\ub294 \ub9c1\ud06c\uc758 `#` \ub4a4 \uc870\uac01(\uc608: \uc18c\uc2a4 \ucf54\ub4dc \uc904 \ubc88\ud638): \ud5e4\ub529
+  \uc575\ucee4\uac00 \uc544\ub2c8\ubbc0\ub85c \ud30c\uc77c \uc2e4\uc874\ub9cc \ud655\uc778\ud558\uace0 \uc575\ucee4\ub294 \uac80\uc0ac\ud558\uc9c0 \uc54a\ub294\ub2e4.
+- \uc774\ubbf8\uc9c0 \ucc38\uc870\uc758 `#` \uc870\uac01: \uc774\ubbf8\uc9c0\uc5d0\ub294 \ud5e4\ub529 \uc575\ucee4\uac00 \uc758\ubbf8\uac00 \uc5c6\ub2e4.
+- fenced code block(``` \ub610\ub294 ~~~ \ub85c \uac10\uc2fc \ube14\ub85d) \uc548\uc758 \uc608\uc2dc \ub9c1\ud06c.\ud5e4\ub529 \uaf34 \uc8fc\uc11d:
+  \uc2e4\uc81c \ucc38\uc870.\ud5e4\ub529\uc774 \uc544\ub2c8\ub77c \ucf54\ub4dc \uc608\uc2dc\uc774\ubbc0\ub85c \uac74\ub108\ub6f4\ub2e4.
 
-표준 라이브러리만 쓰고 네트워크에 접속하지 않는다. 실행: `python3 -I scripts/check-doc-links.py`
+\ud45c\uc900 \ub77c\uc774\ube0c\ub7ec\ub9ac\ub9cc \uc4f0\uace0 \ub124\ud2b8\uc6cc\ud06c\uc5d0 \uc811\uc18d\ud558\uc9c0 \uc54a\ub294\ub2e4. \uc2e4\ud589: `python3 -I scripts/check-doc-links.py`
 """
 import os
 import re
@@ -33,18 +33,18 @@ import sys
 import unicodedata
 from collections import defaultdict
 
-# [text](path) 중 이미지(`![...]`)가 아닌 링크. 경로는 공백 전까지(제목 "..." 제외).
+# [text](path) \uc911 \uc774\ubbf8\uc9c0(`![...]`)\uac00 \uc544\ub2cc \ub9c1\ud06c. \uacbd\ub85c\ub294 \uacf5\ubc31 \uc804\uae4c\uc9c0(\uc81c\ubaa9 "..." \uc81c\uc678).
 MD_LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)")
-# ![alt](path) 이미지 링크.
+# ![alt](path) \uc774\ubbf8\uc9c0 \ub9c1\ud06c.
 MD_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
-# <img ... src="path" ...> HTML 이미지.
+# <img ... src="path" ...> HTML \uc774\ubbf8\uc9c0.
 HTML_IMAGE = re.compile(r"<img[^>]*\bsrc=[\"']([^\"']+)[\"']", re.IGNORECASE)
 
-# 네트워크.비파일 스킴. 앵커(`#`)는 같은 문서 참조이므로 여기 넣지 않는다.
+# \ub124\ud2b8\uc6cc\ud06c.\ube44\ud30c\uc77c \uc2a4\ud0b4. \uc575\ucee4(`#`)\ub294 \uac19\uc740 \ubb38\uc11c \ucc38\uc870\uc774\ubbc0\ub85c \uc5ec\uae30 \ub123\uc9c0 \uc54a\ub294\ub2e4.
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "tel:", "data:")
 
 ATX_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
-# 헤딩 텍스트 안의 인라인 마크다운을 걷어내 순수 텍스트만 남긴다.
+# \ud5e4\ub529 \ud14d\uc2a4\ud2b8 \uc548\uc758 \uc778\ub77c\uc778 \ub9c8\ud06c\ub2e4\uc6b4\uc744 \uac77\uc5b4\ub0b4 \uc21c\uc218 \ud14d\uc2a4\ud2b8\ub9cc \ub0a8\uae34\ub2e4.
 MD_INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
 
@@ -53,11 +53,11 @@ def is_external(target: str) -> bool:
 
 
 def _is_word_char(ch: str) -> bool:
-    """GitHub 의 앵커 slug 규칙이 남기는 `\\p{Word}` 문자인지 판정한다.
+    """GitHub \uc758 \uc575\ucee4 slug \uaddc\uce59\uc774 \ub0a8\uae30\ub294 `\\p{Word}` \ubb38\uc790\uc778\uc9c0 \ud310\uc815\ud55c\ub2e4.
 
-    Ruby 정규식 `\\p{Word}` = Letter(L*) + Mark(M*) + Decimal_Number(Nd)
-    + Connector_Punctuation(Pc) + Join_Control(U+200C.U+200D). 한글.한자.
-    언더스코어.이모지의 variation selector(Mn) 등이 그대로 유지된다.
+    Ruby \uc815\uaddc\uc2dd `\\p{Word}` = Letter(L*) + Mark(M*) + Decimal_Number(Nd)
+    + Connector_Punctuation(Pc) + Join_Control(U+200C.U+200D). \ud55c\uae00.\ud55c\uc790.
+    \uc5b8\ub354\uc2a4\ucf54\uc5b4.\uc774\ubaa8\uc9c0\uc758 variation selector(Mn) \ub4f1\uc774 \uadf8\ub300\ub85c \uc720\uc9c0\ub41c\ub2e4.
     """
     if ch == "_":
         return True
@@ -70,7 +70,7 @@ def _is_word_char(ch: str) -> bool:
 
 
 def slugify(text: str) -> str:
-    """헤딩 텍스트를 GitHub 의 앵커 slug 로 변환한다(중복 접미 처리 제외)."""
+    """\ud5e4\ub529 \ud14d\uc2a4\ud2b8\ub97c GitHub \uc758 \uc575\ucee4 slug \ub85c \ubcc0\ud658\ud55c\ub2e4(\uc911\ubcf5 \uc811\ubbf8 \ucc98\ub9ac \uc81c\uc678)."""
     text = text.strip().lower()
     out = []
     for ch in text:
@@ -82,9 +82,9 @@ def slugify(text: str) -> str:
 
 
 def heading_slugs(root: str, md: str) -> set:
-    """파일의 모든 ATX 헤딩에서 GitHub 앵커 slug 집합을 만든다.
+    """\ud30c\uc77c\uc758 \ubaa8\ub4e0 ATX \ud5e4\ub529\uc5d0\uc11c GitHub \uc575\ucee4 slug \uc9d1\ud569\uc744 \ub9cc\ub4e0\ub2e4.
 
-    같은 slug 가 겹치면 GitHub 처럼 등장 순서대로 `-1`.`-2` 접미를 붙인다.
+    \uac19\uc740 slug \uac00 \uacb9\uce58\uba74 GitHub \ucc98\ub7fc \ub4f1\uc7a5 \uc21c\uc11c\ub300\ub85c `-1`.`-2` \uc811\ubbf8\ub97c \ubd99\uc778\ub2e4.
     """
     slugs = set()
     counts = defaultdict(int)
@@ -157,8 +157,8 @@ def main() -> int:
                     file_part = file_part.split("?", 1)[0]
                     anchor = anchor.strip()
 
-                    # 가리키는 .md 문서(앵커 검사 대상). 다른 파일 링크면 그 파일,
-                    # 파일 조각이 없는 `#앵커`면 자기 문서.
+                    # \uac00\ub9ac\ud0a4\ub294 .md \ubb38\uc11c(\uc575\ucee4 \uac80\uc0ac \ub300\uc0c1). \ub2e4\ub978 \ud30c\uc77c \ub9c1\ud06c\uba74 \uadf8 \ud30c\uc77c,
+                    # \ud30c\uc77c \uc870\uac01\uc774 \uc5c6\ub294 `#\uc575\ucee4`\uba74 \uc790\uae30 \ubb38\uc11c.
                     target_md = None
                     if file_part:
                         checked_files += 1
@@ -175,28 +175,28 @@ def main() -> int:
                     else:
                         target_md = md
 
-                    # 앵커는 본문 링크(MD_LINK)에만 의미가 있다. 이미지 참조의
-                    # `#` 조각은 건너뛴다.
+                    # \uc575\ucee4\ub294 \ubcf8\ubb38 \ub9c1\ud06c(MD_LINK)\uc5d0\ub9cc \uc758\ubbf8\uac00 \uc788\ub2e4. \uc774\ubbf8\uc9c0 \ucc38\uc870\uc758
+                    # `#` \uc870\uac01\uc740 \uac74\ub108\ub6f4\ub2e4.
                     if anchor and target_md is not None and pattern is MD_LINK:
                         checked_anchors += 1
                         if anchor not in slugs_of(target_md):
                             broken_anchors.append((md, lineno, target, target_md))
 
     print(
-        f"추적 마크다운 {len(md_files)}개 . 파일 참조 {checked_files}개 . "
-        f"앵커 참조 {checked_anchors}개 검사"
+        f"\ucd94\uc801 \ub9c8\ud06c\ub2e4\uc6b4 {len(md_files)}\uac1c . \ud30c\uc77c \ucc38\uc870 {checked_files}\uac1c . "
+        f"\uc575\ucee4 \ucc38\uc870 {checked_anchors}\uac1c \uac80\uc0ac"
     )
     if broken_files:
-        print(f"깨진 파일 참조 {len(broken_files)}개 -- 가리키는 파일이 저장소에 없습니다:")
+        print(f"\uae68\uc9c4 \ud30c\uc77c \ucc38\uc870 {len(broken_files)}\uac1c -- \uac00\ub9ac\ud0a4\ub294 \ud30c\uc77c\uc774 \uc800\uc7a5\uc18c\uc5d0 \uc5c6\uc2b5\ub2c8\ub2e4:")
         for md, lineno, target in broken_files:
             print(f"  {md}:{lineno} -> {target}")
     if broken_anchors:
-        print(f"깨진 앵커 참조 {len(broken_anchors)}개 -- 대상 문서에 그 헤딩이 없습니다:")
+        print(f"\uae68\uc9c4 \uc575\ucee4 \ucc38\uc870 {len(broken_anchors)}\uac1c -- \ub300\uc0c1 \ubb38\uc11c\uc5d0 \uadf8 \ud5e4\ub529\uc774 \uc5c6\uc2b5\ub2c8\ub2e4:")
         for md, lineno, target, target_md in broken_anchors:
-            print(f"  {md}:{lineno} -> {target}  (대상: {target_md})")
+            print(f"  {md}:{lineno} -> {target}  (\ub300\uc0c1: {target_md})")
     if broken_files or broken_anchors:
         return 1
-    print("깨진 참조 0 -- 모든 내부 링크.이미지.앵커가 실존 대상을 가리킵니다.")
+    print("\uae68\uc9c4 \ucc38\uc870 0 -- \ubaa8\ub4e0 \ub0b4\ubd80 \ub9c1\ud06c.\uc774\ubbf8\uc9c0.\uc575\ucee4\uac00 \uc2e4\uc874 \ub300\uc0c1\uc744 \uac00\ub9ac\ud0b5\ub2c8\ub2e4.")
     return 0
 
 
