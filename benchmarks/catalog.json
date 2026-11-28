@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "fixtures": [
+    {"id":"forge-sqli","class":"sqli","tiers":["smoke","core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-xss","class":"xss","tiers":["smoke","core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-ssrf","class":"ssrf","tiers":["smoke","core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-idor","class":"idor","tiers":["smoke","core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-path-traversal","class":"path-traversal","tiers":["smoke","core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-cmdi","class":"cmdi","tiers":["core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-auth-bypass","class":"auth-bypass","tiers":["core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-xxe","class":"xxe","tiers":["core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-ssti","class":"ssti","tiers":["core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-open-redirect","class":"open-redirect","tiers":["core","nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-csrf","class":"csrf","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-cors","class":"cors","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-jwt","class":"jwt","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-race","class":"race","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-deserialization","class":"deserialization","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-lfi","class":"lfi","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-crlf","class":"crlf","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-prototype-pollution","class":"prototype-pollution","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-graphql","class":"graphql","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-upload","class":"upload","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-cache-poisoning","class":"cache-poisoning","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-smuggling","class":"smuggling","tiers":["nightly"],"fixture":"fixtures/http.json"},
+    {"id":"forge-info-disclosure","class":"info-disclosure","tiers":["nightly"],"fixture":"fixtures/http.json"}
+  ]
+}
