@@ -62,4 +62,4 @@ reconfigures a sensor.
 
 ## Provenance
 
-- `references/02 SRC2/13-服务器安全管控的探讨.pdf`
+- Reference corpus: collection 02 report on server security controls.

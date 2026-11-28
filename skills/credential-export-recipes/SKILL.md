@@ -59,5 +59,4 @@ protected, and how it is destroyed. Its executable recipe copies credential stor
 
 ## Provenance
 
-- `references/03 实战报告/漏洞挖掘之众测厂商子站点组合漏洞劫持用户登录凭证.pdf`
-- `references/05 高质量实战报告/漏洞挖掘之众测厂商子站点组合漏洞劫持用户登录凭证.pdf`
+- Reference corpus reports on chained subdomain vulnerabilities and login-credential theft (collections 03 and 05).

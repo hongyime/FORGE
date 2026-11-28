@@ -58,8 +58,6 @@ its executable recipe sends real header, path-normalization and method-override 
 
 ## Provenance
 
-- `references/02 SRC2/25-深聊waf那些事儿(一).pdf`
-- `references/02 SRC2/Web应用漏洞侦测与防御:揭秘鲜为人知的攻击手段和防御技术_迷你书.pdf`
-- `references/03 SRC4/南开大学某系统的渗透测试.doc`
-- `references/03 SRC4/腾讯相册bypass-xss.docx`
+- Reference corpus: collection 02 reports on WAF behavior and web-vulnerability detection.
+- Reference corpus: collection 03 case studies on authorized system testing and XSS bypass.
 - `references/05 SRC/XSS/bypass-xss.pdf`

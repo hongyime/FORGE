@@ -54,5 +54,4 @@ reachability and egress constraints and produces a design brief. Its executable 
 
 ## Provenance
 
-- `references/02 SRC2/Python网络编程攻略.pdf`
-- `references/02 SRC2/23-浅谈内网渗透.pdf`
+- Reference corpus: collection 02 material on Python networking and internal-network assessment.

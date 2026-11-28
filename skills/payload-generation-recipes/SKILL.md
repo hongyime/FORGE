@@ -56,8 +56,4 @@ surface, delivery and cleanup plan. Its executable recipe builds a real stager w
 
 ## Provenance
 
-- `references/03 实战报告/应急.docx`
-- `references/03 SRC4/如何挖到一个RCE.pdf`
-- `references/03 实战报告/test2.pdf`
-- `references/05 SRC/0. 挖src必学/edusrc挖掘技巧(全).pdf`
-- `references/02 SRC2/22-谈谈上传漏洞.pdf`
+- Reference corpus: collections 02, 03, and 05 reports on incident response, RCE discovery, education-sector recon, and upload vulnerabilities.

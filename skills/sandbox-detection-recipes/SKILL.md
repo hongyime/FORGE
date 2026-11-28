@@ -56,5 +56,4 @@ conclusions. The pack only collects and interprets environment signals.
 
 ## Provenance
 
-- `references/02 SRC2/16-撞库攻击是场持久战.pdf`
-- `references/02 SRC2/34-聊聊金融反欺诈那些事儿.pdf`
+- Reference corpus: collection 02 reports on credential stuffing and financial anti-fraud controls.
