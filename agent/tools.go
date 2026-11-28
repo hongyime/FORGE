@@ -613,10 +613,10 @@ func (b *overviewTextBudget) take(value any, fieldLimit int) string {
 	}
 	if len(runes) > limit {
 		b.truncated = true
-		if limit == 1 {
-			text = "..."
+		if limit > len("...") {
+			text = string(runes[:limit-len("...")]) + "..."
 		} else {
-			text = string(runes[:limit-1]) + "..."
+			text = string(runes[:limit])
 		}
 		runes = []rune(text)
 	}

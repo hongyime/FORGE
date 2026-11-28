@@ -377,6 +377,7 @@ func IsQuotaExhaustedMessage(message string) bool {
 		"billing hard limit", "billing_not_active", "credit balance", "insufficient credit",
 		"insufficient balance", "balance is too low", "payment required", "status 402",
 		"insufficient balance", "quota exhausted", "quota used", "payment overdue",
+		"\u8d26\u6237\u4f59\u989d\u4e0d\u8db3", // account balance is insufficient
 	}
 	for _, marker := range markers {
 		if strings.Contains(message, marker) {
