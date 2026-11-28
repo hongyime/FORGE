@@ -27,7 +27,7 @@ func TestMergeAllRunsWritesTaskGoalOnce(t *testing.T) {
 	if got := strings.Count(out.message, longGoal); got != 1 {
 		t.Fatalf("same-task goal should appear exactly once in a merged-all run, got %d", got)
 	}
-	if strings.Count(out.message, "-- \u89E6\u53D1 ") < 1 || !strings.Contains(out.message, "\u89E6\u53D1 39") {
+	if strings.Count(out.message, "-- Trigger ") < 1 || !strings.Contains(out.message, "Trigger 39") {
 		t.Fatalf("all 39 event bodies should be present: %q", out.message)
 	}
 	// A merged run embeds its header inline, so finalTriggerMessage must not re-add it.
@@ -52,10 +52,10 @@ func TestMergeAllRunsGroupsInterleavedTasks(t *testing.T) {
 	if got := strings.Count(out.message, "GOAL_B"); got != 1 {
 		t.Fatalf("task #2 goal should appear once despite interleaving, got %d", got)
 	}
-	if !strings.Contains(out.message, "\u5171 2 \u4E2A\u4EFB\u52A1") {
+	if !strings.Contains(out.message, "across 2 tasks") {
 		t.Fatalf("header should report 2 tasks: %q", out.message)
 	}
-	if got := strings.Count(out.message, "-- \u89E6\u53D1 "); got != 4 {
+	if got := strings.Count(out.message, "-- Trigger "); got != 4 {
 		t.Fatalf("all 4 event bodies should be present, got %d", got)
 	}
 }
@@ -73,7 +73,7 @@ func TestFinalTriggerMessageSingleFirePrependsHeaderOnce(t *testing.T) {
 	if got := strings.Count(msg, longGoal); got != 1 {
 		t.Fatalf("single fire should carry the task goal exactly once, got %d", got)
 	}
-	if !strings.HasPrefix(msg, "\u3010\u4EFB\u52A1 #72") {
+	if !strings.HasPrefix(msg, "[Task #72") {
 		t.Fatalf("single fire should be prefixed with the task-context header: %q", msg)
 	}
 }
@@ -97,13 +97,13 @@ func TestTaskContextHeaderTruncatesLongGoal(t *testing.T) {
 	}
 }
 
-func TestTriggerSynthesisChineseFramingPreserved(t *testing.T) {
+func TestTriggerSynthesisEnglishFraming(t *testing.T) {
 
-	if h := taskContextHeader(7, "d", "g"); !strings.Contains(h, "(\u76EE\u6807:") {
-		t.Fatalf("\uC791\uC5C5 \uCEE8\uD14D\uC2A4\uD2B8 \uD5E4\uB354\uC758 \uBAA9\uD45C \uD504\uB808\uC774\uBC0D\uC774 \uBC14\uB00C\uC5C8\uC2B5\uB2C8\uB2E4(\uB450\uB1CC \uC785\uB825 \uBC88\uC5ED \uAE08\uC9C0): %q", h)
+	if h := taskContextHeader(7, "d", "g"); !strings.Contains(h, "(goal:") {
+		t.Fatalf("task-context header lost its goal framing: %q", h)
 	}
 
-	if out := mergeTriggeredRuns(sameTaskFires(3)); !strings.Contains(out.message, "\u3010\u672C\u4F1A\u8BDD\u5408\u5E76\u4E86") {
-		t.Fatalf("by-task \uBA38\uC9C0 \uC548\uB0B4 \uD504\uB808\uC774\uBC0D\uC774 \uBC14\uB00C\uC5C8\uC2B5\uB2C8\uB2E4(\uB450\uB1CC \uC785\uB825 \uBC88\uC5ED \uAE08\uC9C0): %q", out.message)
+	if out := mergeTriggeredRuns(sameTaskFires(3)); !strings.Contains(out.message, "This conversation merged") {
+		t.Fatalf("by-task merge lost its English framing: %q", out.message)
 	}
 }

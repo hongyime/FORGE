@@ -72,7 +72,7 @@ func TestRecordKeepsBodiesInIndex(t *testing.T) {
 
 	tr.record(newFlow("api.example.com", "POST", "/v1/login",
 		[]byte(`{"user":"admin","password":"P@ssw0rd"}`),
-		[]byte(`{"token":"abc123","note":"\u5185\u7F51\u6D4B\u8BD5\u8D26\u53F7"}`)))
+		[]byte("{\"token\":\"abc123\",\"note\":\"\u5185\u7F51\u6D4B\u8BD5\u8D26\u53F7\"}")))
 
 	// The URL-mirroring tree is gone: no host directory, no nested path segments.
 	if _, err := os.Stat(filepath.Join(dir, "api.example.com")); !os.IsNotExist(err) {
@@ -116,7 +116,7 @@ func TestFullTextSearchMatchesBodies(t *testing.T) {
 	const host = "api.example.com"
 	tr.record(newFlow(host, "POST", "/v1/login",
 		[]byte(`{"user":"admin","password":"P@ssw0rd"}`),
-		[]byte(`{"token":"abc123","note":"\u5185\u7F51\u6D4B\u8BD5\u8D26\u53F7"}`)))
+		[]byte("{\"token\":\"abc123\",\"note\":\"\u5185\u7F51\u6D4B\u8BD5\u8D26\u53F7\"}")))
 	tr.record(newFlow(host, "GET", "/v1/health", nil, []byte(`{"status":"ok"}`)))
 
 	hits := func(term string) int {
