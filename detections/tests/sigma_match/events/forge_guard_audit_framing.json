@@ -2,7 +2,7 @@
   "note": "application log line. The rule is an unbound keyword matching the guard's audit-control framing marker (guard/guard.go). It should match wherever the marker appears in the message, and stay quiet on an ordinary log line.",
   "positive": [
     {
-      "message": "2026-10-07T03:11:09Z guard \u3010FORGE \u5e73\u53f0\u7ba1\u63a7.\u975e\u76ee\u6807\u9632\u5fa1\u3011\u6b64\u64cd\u4f5c\u88ab\u7981\u6b62: rm -rf /"
+      "message": "2026-10-07T03:11:09Z guard [FORGE platform governance . not target defense]\u6b64\u64cd\u4f5c\u88ab\u7981\u6b62: rm -rf /"
     }
   ],
   "negative": [

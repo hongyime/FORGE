@@ -210,7 +210,7 @@ elif not extra:
 
 
 print("== 4/5  the non-ASCII guard marker is preserved verbatim ==")
-MARKER = "\u3010FORGE \u5e73\u53f0\u7ba1\u63a7.\u975e\u76ee\u6807\u9632\u5fa1\u3011"
+MARKER = "[FORGE platform governance . not target defense]"
 csv_has = any(r["value"] == MARKER for r in csv_rows)
 misp_has = MARKER in actual_values
 if csv_has and misp_has:

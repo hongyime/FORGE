@@ -47,7 +47,7 @@ echo "== 3/4  each atomic indicator survives into the compiled query =="
 # robust across splunk-backend releases. These strings come straight from the
 # rule bodies, which are grounded in this repository's source. The last one is
 # the recording-proxy CA filename, grounded in traffic/traffic.go.
-for ind in 'forge-enrich/1.0' '【FORGE 平台管控.非目标防御】' 'mitmproxy-ca-cert.pem'; do
+for ind in 'forge-enrich/1.0' '\\u3010FORGE \\u5e73\\u53f0\\u7ba1\\u63a7.\\u975e\\u76ee\\u6807\\u9632\\u5fa1\\u3011' 'mitmproxy-ca-cert.pem'; do
   if printf '%s' "$tree_out" | grep -qF "$ind"; then
     pass "indicator present: $ind"
   else

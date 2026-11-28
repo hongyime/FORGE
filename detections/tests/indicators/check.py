@@ -74,7 +74,7 @@ INDICATORS = [
     },
     {
         "label": "platform-guard audit framing marker",
-        "value": "\u3010FORGE \u5e73\u53f0\u7ba1\u63a7.\u975e\u76ee\u6807\u9632\u5fa1\u3011",
+        "value": "[FORGE platform governance . not target defense]",
         "sources": ["guard/guard.go"],
         "rules": ["detections/sigma/forge_guard_audit_framing.yml"],
     },

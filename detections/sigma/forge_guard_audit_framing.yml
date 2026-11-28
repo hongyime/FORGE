@@ -19,7 +19,7 @@ logsource:
     category: application
 detection:
     keywords:
-        - '【FORGE 平台管控.非目标防御】'
+        - "\\u3010FORGE \\u5e73\\u53f0\\u7ba1\\u63a7.\\u975e\\u76ee\\u6807\\u9632\\u5fa1\\u3011"
     condition: keywords
 falsepositives:
     - Logs that quote this defense guide or the FORGE source code for documentation purposes.

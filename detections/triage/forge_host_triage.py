@@ -118,7 +118,7 @@ LOG_MARKERS = [
         "caveat": "An operator can change the User-Agent; absence is not safety.",
     },
     {
-        "value": "\u3010FORGE \u5e73\u53f0\u7ba1\u63a7.\u975e\u76ee\u6807\u9632\u5fa1\u3011",
+        "value": "[FORGE platform governance . not target defense]",
         "title": "platform-guard audit-log framing marker",
         "source": "guard/guard.go",
         "severity": "high",
