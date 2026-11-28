@@ -5,7 +5,7 @@ import "testing"
 func TestLogCursorQueries(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	first, err := d.InsertLog("info", "cursor", "first")
 	if err != nil {

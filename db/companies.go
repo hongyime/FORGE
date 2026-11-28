@@ -53,7 +53,7 @@ var (
 
 const (
 	// 企业范围不限制规则条数:逐个 IP / 域名录入的范围动辄上千条,封顶只会逼用户
-	// 拆成多个企业。请求体大小(server 侧 maxCompanyMutationBodyBytes)仍然兜底。
+	// 拆成多个企业.请求体大小(server 侧 maxCompanyMutationBodyBytes)仍然兜底.
 	//
 	// Raw and normalized textual scope payloads are bounded by Unicode rune
 	// count so multi-byte input is treated consistently by the API and DB layer.
@@ -69,7 +69,7 @@ func (e *CompanyScopeValidationError) Error() string { return e.Message }
 
 // ValidateCompanyScopeInputBounds applies request-wide limits before parsing.
 // Store methods call it again so non-HTTP callers cannot bypass the limits.
-// 只约束单条规则的长度,不限制条数。
+// 只约束单条规则的长度,不限制条数.
 func ValidateCompanyScopeInputBounds(inputs []ScopeInput) error {
 	for i, input := range inputs {
 		if utf8.RuneCountInString(input.Value) > MaxCompanyScopeRawRunes {
@@ -593,7 +593,7 @@ type malformedIPAssetQueryer interface {
 
 // MalformedIPAssetWarning reports assets with an unparseable ip outside of any
 // mutation, letting the API attach the warning to a scope response without
-// widening the mutation signatures — an unrelated data problem is not one of
+// widening the mutation signatures -- an unrelated data problem is not one of
 // this request's validation errors.
 func (s *CompanyStore) MalformedIPAssetWarning() (string, error) {
 	return malformedIPAssetWarning(s.db)
@@ -601,7 +601,7 @@ func (s *CompanyStore) MalformedIPAssetWarning() (string, error) {
 
 // malformedIPAssetWarning describes assets whose ip column is not a valid
 // address. They are invisible to network attribution, so the operator has to be
-// told which rows to fix — silently skipping them would look like scope rules
+// told which rows to fix -- silently skipping them would look like scope rules
 // that simply do not work.
 func malformedIPAssetWarning(q malformedIPAssetQueryer) (string, error) {
 	rows, err := q.Query(`
@@ -632,8 +632,8 @@ LIMIT $1`, malformedIPAssetsSampled)
 		return "", nil
 	}
 	warning := fmt.Sprintf(
-		"%d 条资产的 ip 字段不是合法 IP，已跳过 IP/CIDR 范围匹配（这些资产不会被网段规则归属到企业）：%s",
-		total, strings.Join(samples, "、"),
+		"%d 条资产的 ip 字段不是合法 IP,已跳过 IP/CIDR 范围匹配(这些资产不会被网段规则归属到企业):%s",
+		total, strings.Join(samples, ","),
 	)
 	if total > len(samples) {
 		warning += fmt.Sprintf(" 等 %d 条", total)
@@ -670,7 +670,7 @@ func (s *CompanyStore) UpdateScopeInputsChecked(companyID int64, inputs []ScopeI
 	rules, invalid, errs := parseScopeInputs(inputs)
 	if invalid > 0 {
 		return 0, invalid, errs, &CompanyScopeValidationError{Message: fmt.Sprintf(
-			"企业范围包含 %d 条无效规则，未覆盖原有范围", invalid,
+			"企业范围包含 %d 条无效规则,未覆盖原有范围", invalid,
 		)}
 	}
 	if err := validateParsedScopeBounds(rules); err != nil {

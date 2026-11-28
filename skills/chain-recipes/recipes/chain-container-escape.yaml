@@ -6,13 +6,13 @@ match:
     - target-authorization-confirmed
     - container-root
     - docker-socket-mounted
-notes: "Full chain from container root to host root via Docker socket. Mount host filesystem → chroot escape."
+notes: "Full chain from container root to host root via Docker socket. Mount host filesystem -> chroot escape."
 steps:
   - tool: bash
     transport: proxy
     params:
       command: |
-        echo "Chain: docker-socket → mount → chroot"
+        echo "Chain: docker-socket -> mount -> chroot"
         echo "Step 1: Verify Docker socket access at /var/run/docker.sock"
     needs_llm: false
     timeout_seconds: 10

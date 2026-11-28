@@ -19,7 +19,7 @@ func TestMain(m *testing.M) {
 	// production scheduler continues to read runtime.NumCPU through this seam.
 	campaignCPUCount = func() int { return 64 }
 	// 假 aws-enumerator 再执行分派(与 cloudenum_test.go 集成测试配套):argv[1]=="enum"
-	// 时立即进入假入口并退出,不触碰下方的 PG/env 初始化。
+	// 时立即进入假入口并退出,不触碰下方的 PG/env 初始化.
 	if len(os.Args) > 1 && os.Args[1] == "enum" {
 		os.Exit(fakeEnumEntry(os.Args[1:]))
 	}
@@ -32,7 +32,7 @@ func TestMain(m *testing.M) {
 	// when it fires inside a later test's window it claims that test's
 	// deliveries out of band and corrupts the exact per-delivery attempt
 	// accounting. That is what made TestNotifyDeliveriesHistoryAndRetry flake
-	// intermittently ("重试耗尽后应为 failed，得到 pending"). No test asserts on the
+	// intermittently ("重试耗尽后应为 failed,得到 pending"). No test asserts on the
 	// background loop itself, so disable it suite-wide for determinism; the
 	// loop's dispatch is covered through direct stepRealtime/stepDigest calls.
 	os.Setenv(notifyBackgroundDisabledEnv, "1")

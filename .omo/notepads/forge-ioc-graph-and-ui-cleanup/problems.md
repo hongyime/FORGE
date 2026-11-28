@@ -1,4 +1,4 @@
-# Problems — forge-ioc-graph-and-ui-cleanup
+# Problems -- forge-ioc-graph-and-ui-cleanup
 
 Unresolved blockers and technical debt discovered during work on this plan.
 

@@ -126,7 +126,7 @@ func TestCloudDiscoveryIgnoresUnconfirmed(t *testing.T) {
 		return cloudProbeResult{Provider: provider, Confirmed: false}, fmt.Errorf("probe timeout")
 	}
 	if _, err := taskStoreFor(m, taskID).AddNode(db.KindFact, map[string]any{
-		"kind": "credential", "source": "aws_capabilities", "hint": "AKIA…ABCD",
+		"kind": "credential", "source": "aws_capabilities", "hint": "AKIA...ABCD",
 	}, 4, "confirmed", "aws_capabilities", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestCloudDiscoveryMaskedHintsOnly(t *testing.T) {
 	s, m, taskID, feedPath := cloudDiscoveryFixture(t)
 	const rawSecret = "AKIAIOSFODNN7EXAMPLE"
 	if _, err := taskStoreFor(m, taskID).AddNode(db.KindFact, map[string]any{
-		"kind": "credential", "source": "aws_capabilities", "hint": "AKIA…MPLE",
+		"kind": "credential", "source": "aws_capabilities", "hint": "AKIA...MPLE",
 	}, 4, "confirmed", "aws_capabilities", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestCloudDiscoveryMaskedHintsOnly(t *testing.T) {
 	}
 	for _, meta := range cloudActivities(t, m, taskID) {
 		raw, _ := json.Marshal(meta)
-		if strings.Contains(string(raw), rawSecret) || strings.Contains(string(raw), "AKIA…MPLE") {
+		if strings.Contains(string(raw), rawSecret) || strings.Contains(string(raw), "AKIA...MPLE") {
 			t.Fatalf("activity leaked credential material: %s", raw)
 		}
 	}

@@ -5,7 +5,7 @@ status: experimental
 description: |
     Correlates a burst of FORGE asset-enrichment probes from a single client within a short
     window. The base rule matches the "forge-enrich/1.0" User-Agent; this correlation adds the
-    behaviour the single-request rule misses — velocity. FORGE enriches assets with a default
+    behaviour the single-request rule misses -- velocity. FORGE enriches assets with a default
     concurrency of 4 and ships no built-in rate limit (enrich/enrich.go), so an active run emits
     many enrichment requests in quick succession rather than one. An operator can change the
     User-Agent, so a quiet result is inconclusive, not proof of safety; see the behaviour-based

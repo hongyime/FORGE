@@ -21,7 +21,7 @@ import {
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
-// 표시 문자열은 데이터에 담지 않고 nav 네임스페이스 키만 담아 둔다. 실제 라벨·헤딩은
+// 표시 문자열은 데이터에 담지 않고 nav 네임스페이스 키만 담아 둔다. 실제 라벨.헤딩은
 // 컴포넌트에서 useTranslations("nav") 로 렌더 시점에 번역한다(사이드바와 같은 메시지 원천).
 type SearchItem = {
   id: string;
@@ -34,7 +34,7 @@ type SearchItem = {
   newTab?: boolean;
 };
 
-// 그룹 번호 → nav.group.* 키. nav-main 과 같은 매핑을 쓴다.
+// 그룹 번호 -> nav.group.* 키. nav-main 과 같은 매핑을 쓴다.
 const GROUP_MESSAGE_KEY: Record<number, string> = { 1: "function", 2: "system" };
 function groupHeadingKey(groupId: number): string {
   const k = GROUP_MESSAGE_KEY[groupId];
@@ -154,7 +154,7 @@ export function SearchDialog() {
         <Search data-icon="inline-start" />
         {t("button")}
         <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-medium text-2xs">
-          <span className="text-xs">⌘</span>J
+          <span className="text-xs">Cmd</span>J
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>

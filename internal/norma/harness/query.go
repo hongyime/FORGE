@@ -21,7 +21,7 @@ type QueryInput struct {
 	DynamicBoundary int
 	Messages        []llm.Message // conversation including the latest user turn
 	// SystemReminder, when non-empty, is prepended as the first message on each
-	// model call. It is not stored in conversation history — the host builds it
+	// model call. It is not stored in conversation history -- the host builds it
 	// fresh per Prompt call so it never accumulates across turns.
 	SystemReminder string
 	Tools          *tool.Registry
@@ -32,7 +32,7 @@ type QueryInput struct {
 	MaxTokens     int
 	Temperature   *float64
 	// MaxTurns bounds tool-turns (0 = off). MaxDuration bounds wall-clock time,
-	// checked at the turn boundary so a turn is never aborted mid-stream — unlike
+	// checked at the turn boundary so a turn is never aborted mid-stream -- unlike
 	// cancelling ctx, which cuts an in-flight stream/tool (0 = off).
 	MaxTurns       int
 	MaxDuration    time.Duration
@@ -40,7 +40,7 @@ type QueryInput struct {
 	// NonStreaming makes each model call a single non-streaming request (via
 	// QueryDeps.CallModelSync / Provider.Complete) instead of a token stream. The
 	// loop still emits the same KindText/KindThinking/KindToolUse/KindUsage events
-	// to the host — they are surfaced once, when the full response arrives, rather
+	// to the host -- they are surfaced once, when the full response arrives, rather
 	// than incrementally. Zero value = streaming (unchanged default).
 	NonStreaming bool
 	WorkingDir   string
@@ -149,7 +149,7 @@ type Compactor interface {
 //
 // View MUST be pure: the returned slice is used for this request only and is
 // never written back to the loop's history. Implementations that depend on
-// stable message identity (content hashing, per-message refs) rely on this —
+// stable message identity (content hashing, per-message refs) rely on this --
 // writing back would change message bytes and invalidate that identity.
 type ContextView interface {
 	View(ctx context.Context, msgs []llm.Message) []llm.Message
@@ -159,7 +159,7 @@ type ContextView interface {
 // (implemented in package transcript). RecordMessage fires once per new message
 // in birth order; usage carries the token delta attributed to that turn
 // (assistant messages only; zero otherwise). RecordBoundary fires when
-// compaction inserts a boundary, for observability — boundaries are not part of
+// compaction inserts a boundary, for observability -- boundaries are not part of
 // the raw reconstructable history.
 type Recorder interface {
 	RecordMessage(m llm.Message, usage llm.Usage)
@@ -224,7 +224,7 @@ type loop struct {
 	ctx context.Context
 	// toolCtx bounds tool execution with the run's MaxDuration deadline, so a tool
 	// that overruns the wall-clock budget is interrupted mid-flight (the model call
-	// stays on ctx — streams are never cut mid-flight). Derived from ctx, so a parent
+	// stays on ctx -- streams are never cut mid-flight). Derived from ctx, so a parent
 	// cancellation (pause/kill/shutdown) still cancels it. Swapped to ctx once the
 	// wrap-up phase begins, so settlement tools run live, bounded only by settleMaxTurns.
 	toolCtx context.Context
@@ -300,7 +300,7 @@ func (l *loop) injectTaskNotifications() bool {
 
 // recordNewBoundary persists a boundary that compaction just inserted (detected
 // by a rise in the boundary-marker count). It writes the post-boundary working
-// set — the boundary marker, the summary, and the kept recent tail — as durable
+// set -- the boundary marker, the summary, and the kept recent tail -- as durable
 // messages, so a COLD-START Resume restores the compacted view via MessagesForAPI
 // instead of replaying raw history and re-summarizing. The tail is re-recorded
 // after the boundary (it also exists earlier as births); only the post-boundary
@@ -381,7 +381,7 @@ func (l *loop) run() {
 	// toolCtx carries the MaxDuration deadline so a tool that overruns the wall-clock
 	// budget is interrupted mid-flight (rather than the run only noticing at the next
 	// turn boundary, which a hung tool never reaches). On interrupt the loop enters the
-	// wrap-up phase on the live parent ctx instead of aborting — see the tools branch.
+	// wrap-up phase on the live parent ctx instead of aborting -- see the tools branch.
 	l.toolCtx = l.ctx
 	if l.in.MaxDuration > 0 {
 		var stopTool context.CancelFunc
@@ -403,7 +403,7 @@ func (l *loop) run() {
 			return
 		}
 
-		// Non-destructive proactive compaction (MicroCompact → AutoCompact).
+		// Non-destructive proactive compaction (MicroCompact -> AutoCompact).
 		if l.in.Compactor != nil {
 			l.messages = l.in.Compactor.Pre(l.ctx, l.messages, l.lastInputTokens)
 			l.recordNewBoundary()
@@ -454,7 +454,7 @@ func (l *loop) run() {
 		}
 		toolUses := asst.ToolUses()
 
-		// max_tokens truncation with no tool calls → escalate / resume-recovery.
+		// max_tokens truncation with no tool calls -> escalate / resume-recovery.
 		// These continuations are retries of the same turn (they do not advance
 		// turnCount).
 		if stopReason == "max_tokens" && len(toolUses) == 0 {
@@ -468,7 +468,7 @@ func (l *loop) run() {
 
 		if len(toolUses) == 0 {
 			// During the wrap-up phase, a natural stop ends the run with the ORIGINAL
-			// budget reason (not "completed") — the run was budget-terminated; the
+			// budget reason (not "completed") -- the run was budget-terminated; the
 			// settlement is just a checkpoint. Skip the keep-working nudges below.
 			if l.settling {
 				l.finish(l.settleReason, nil, asst.Text())
@@ -531,12 +531,12 @@ func (l *loop) run() {
 		// Surface any background-task completions that landed during this turn so
 		// the next model round sees them alongside the tool results.
 		l.injectTaskNotifications()
-		// Parent-ctx cancellation (pause / planner kill / shutdown) → real abort, no wrap-up.
+		// Parent-ctx cancellation (pause / planner kill / shutdown) -> real abort, no wrap-up.
 		if l.ctx.Err() != nil {
 			l.finish(ReasonAbortedTools, l.ctx.Err(), "")
 			return
 		}
-		// aborted with the parent still alive ⇒ the run's own MaxDuration deadline (on
+		// aborted with the parent still alive => the run's own MaxDuration deadline (on
 		// toolCtx) interrupted an in-flight tool. Enter the wrap-up phase on the live
 		// parent ctx instead of dying, so a run whose tool overran the wall-clock budget
 		// still checkpoints its findings. Mid-tool interrupts are always time-driven
@@ -568,7 +568,7 @@ func (l *loop) run() {
 			l.lastContinue = ContinueNextTurn
 			continue
 		}
-		// Primary budgets are checked HERE, at the turn boundary — never mid-stream —
+		// Primary budgets are checked HERE, at the turn boundary -- never mid-stream --
 		// so a turn is not aborted in flight (that would surface as an abort/error).
 		// On hit, optionally run the wrap-up phase before finishing.
 		nextTurn := l.turnCount + 1
@@ -641,7 +641,7 @@ func filterToolSchemas(schemas []llm.ToolSchema, disabled []string) []llm.ToolSc
 	return out
 }
 
-// handleMaxOutputTokens implements the escalate→recover(3×) flow. Returns true
+// handleMaxOutputTokens implements the escalate->recover(3x) flow. Returns true
 // if it injected a recovery and the loop should continue.
 func (l *loop) handleMaxOutputTokens() bool {
 	if l.in.EscalateMaxTokens && l.maxOutputTokensOverride == 0 {
@@ -651,7 +651,7 @@ func (l *loop) handleMaxOutputTokens() bool {
 	}
 	if l.maxOutputTokensRecoveryCount < maxOutputTokensRecoveryLimit {
 		nudge := llm.UserText(
-			"Output token limit hit. Resume directly — no apology, no recap of what you already wrote. Continue exactly where you left off.")
+			"Output token limit hit. Resume directly -- no apology, no recap of what you already wrote. Continue exactly where you left off.")
 		l.messages = append(l.messages, nudge)
 		l.record(nudge, llm.Usage{})
 		l.maxOutputTokensRecoveryCount++
@@ -776,7 +776,7 @@ func messageHasToolUse(m llm.Message, name string) bool {
 }
 
 // streamAndExecute runs one model completion, surfacing text/thinking, and feeds
-// tool_use blocks to the streaming executor as they finish — so tools begin
+// tool_use blocks to the streaming executor as they finish -- so tools begin
 // running while the rest of the message is still arriving. It returns the
 // assembled assistant message, the executor, the stop reason, and flags.
 // requestMessages builds the message array for one model request. A Compactor
@@ -879,7 +879,7 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 
 // completeAndExecute is the non-streaming counterpart of streamAndExecute's body.
 // It performs a single non-streaming model call, then replays the assembled
-// message as host events (thinking → text → each tool_use) and runs the same
+// message as host events (thinking -> text -> each tool_use) and runs the same
 // tool executor. The returned tuple matches streamAndExecute so the turn loop is
 // oblivious to which path produced it. Usage is folded into l.usage exactly as
 // the streaming accumulator does, so the loop's per-turn usage delta, KindUsage

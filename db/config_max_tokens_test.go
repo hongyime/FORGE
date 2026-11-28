@@ -13,10 +13,10 @@ import (
 func TestProfileMaxTokensRoundTrip(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	// Close via Cleanup, registered FIRST so it runs LAST: cleanups are LIFO, and a
-	// plain `defer d.Close()` would fire before them — the row-deleting cleanups
+	// plain `defer d.Close()` would fire before them -- the row-deleting cleanups
 	// would then run against a closed pool and silently leave test rows behind.
 	t.Cleanup(func() { d.Close() })
 
@@ -38,7 +38,7 @@ func TestProfileMaxTokensRoundTrip(t *testing.T) {
 		t.Fatalf("keyed load: max_tokens=%d field=%q", p.MaxTokens, p.MaxTokensField)
 	}
 
-	// List load (profileCols — the hint variant, a separate column list).
+	// List load (profileCols -- the hint variant, a separate column list).
 	ps, err := d.ListProfiles()
 	if err != nil {
 		t.Fatal(err)
@@ -77,14 +77,14 @@ func TestProfileMaxTokensRoundTrip(t *testing.T) {
 }
 
 // A profile saved without touching the new fields must read back as "no cap,
-// classic field name" — the pre-feature behaviour old rows also get.
+// classic field name" -- the pre-feature behaviour old rows also get.
 func TestProfileMaxTokensDefaults(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	// Close via Cleanup, registered FIRST so it runs LAST: cleanups are LIFO, and a
-	// plain `defer d.Close()` would fire before them — the row-deleting cleanups
+	// plain `defer d.Close()` would fire before them -- the row-deleting cleanups
 	// would then run against a closed pool and silently leave test rows behind.
 	t.Cleanup(func() { d.Close() })
 

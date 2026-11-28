@@ -1,4 +1,4 @@
-# Todo 35 research — source/supply-chain audit tooling
+# Todo 35 research -- source/supply-chain audit tooling
 
 Date: 2026-11-01. Scope: decide whether FORGE should ship a deterministic
 `source_audit` tool wrapping external repo/supply-chain scanners, or record a

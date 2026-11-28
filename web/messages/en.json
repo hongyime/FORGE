@@ -1,7 +1,7 @@
 {
   "auth": {
     "login": {
-      "checking": "Checking login status…",
+      "checking": "Checking login status...",
       "agree": "I have read and agree to the <terms>Usage Notice and Disclaimer</terms>.",
       "errorAgree": "Please read and agree to the Usage Notice first",
       "errorBackend": "Can't connect to the backend service",
@@ -9,7 +9,7 @@
       "password": "Password",
       "passwordPlaceholder": "Enter your password",
       "submit": "Log in",
-      "submitting": "Logging in…",
+      "submitting": "Logging in...",
       "title": "Log in",
       "username": "Username",
       "welcome": "Welcome back. Enter your password to continue using FORGE."
@@ -25,7 +25,7 @@
       "newPassword": "New password",
       "newPasswordPlaceholder": "At least 8 characters",
       "submit": "Set password and log in",
-      "submitting": "Saving…",
+      "submitting": "Saving...",
       "title": "Set up password",
       "unavailableTitle": "Unable to confirm setup status",
       "unavailableDesc": "The backend or database is temporarily unavailable. To avoid overwriting a password that may already be set, setup is closed for now. Restore the service and try again.",
@@ -33,39 +33,39 @@
     },
     "terms": {
       "a1Body": "This software (FORGE) is an open-source program distributed under the GNU Affero General Public License v3.0 (AGPL-3.0). Under this license you are free to use, copy, modify, and distribute the software. However, all derivative works (including online services provided to third parties over a network) must likewise be released under AGPL-3.0, and you must make the corresponding complete source code available to users. The full terms of AGPL-3.0 are governed by the LICENSE file distributed with the software.",
-      "a1Title": "Article 1 · Definitions and Open-Source License",
+      "a1Title": "Article 1 . Definitions and Open-Source License",
       "a2Body": "This software is provided solely for personal learning, code study, exploration of security-technology principles, and technical verification in a locally isolated environment that you have built yourself; it is suited to non-offensive, non-destructive purposes such as learning, academic research, and code review. Except as expressly permitted in this article, you must not use the software for any other purpose.",
-      "a2Title": "Article 2 · Permitted Scope of Use",
+      "a2Title": "Article 2 . Permitted Scope of Use",
       "a3Item1": "Strictly prohibited: performing scanning, probing, exploitation, or attacks against any website, online service, or network-connected system owned by others or third parties (regardless of authorization or whether the asset is your own).",
       "a3Item2": "Strictly prohibited: using this software in real penetration testing, offense-defense exercises, red/blue team exercises, or production environments.",
       "a3Item3": "Strictly prohibited: using this software for unlawful intrusion, data theft, extortion, denial of service (DoS/DDoS), or any other destructive or criminal activity.",
       "a3Item4": "Strictly prohibited: removing, altering, or circumventing the copyright, license, or security-notice information contained in this software and its outputs.",
       "a3Item5": "Strictly prohibited: any conduct that violates the laws, regulations, and rules of your country or region.",
-      "a3Title": "Article 3 · Prohibited Conduct",
+      "a3Title": "Article 3 . Prohibited Conduct",
       "a4Body": "Copyright and related intellectual property rights in this software belong to the project's authors and contributors, who grant you those rights within the scope set by the AGPL-3.0 license. Except for the rights expressly granted by that license, this notice grants you no other rights, whether express or implied.",
-      "a4Title": "Article 4 · Intellectual Property",
+      "a4Title": "Article 4 . Intellectual Property",
       "a5Body": "This software is an open-source program that you can deploy yourself; the authors operate no centralized service and do not collect or upload your usage data. All data you create, process, or access while using it is managed by you alone, and you are responsible for its legality and security. You bear all consequences arising from improper handling of data.",
-      "a5Title": "Article 5 · Data and Privacy",
+      "a5Title": "Article 5 . Data and Privacy",
       "a6Body": "You must comply on your own with all laws and regulations of your country or region regarding network security, data security and privacy protection, computer crime, and the like (in the Republic of Korea, including but not limited to the Act on Promotion of Information and Communications Network Utilization and Information Protection and the Personal Information Protection Act).",
       "a6Emphasis": "All legal liability and consequences arising from your violation of the above laws and regulations or of the terms of this notice are borne by you alone and have no connection to the authors or contributors of this software.",
-      "a6Title": "Article 6 · Compliance and Legal Responsibility",
+      "a6Title": "Article 6 . Compliance and Legal Responsibility",
       "a7Body": "This software is provided \"AS IS\" and \"AS AVAILABLE,\" without any warranty of any kind, whether express or implied, including warranties of merchantability, fitness for a particular purpose, accuracy, and non-infringement. To the maximum extent permitted by applicable law, the authors and contributors of this software shall not be liable for any direct, indirect, incidental, special, or consequential damages arising from the use or inability to use this software (regardless of whether it was used appropriately), including but not limited to data loss, system damage, business interruption, loss of profits, and legal disputes.",
-      "a7Title": "Article 7 · Disclaimer and Limitation of Liability",
+      "a7Title": "Article 7 . Disclaimer and Limitation of Liability",
       "a8Body": "The authors may update this notice from time to time in response to laws and regulations or the project's development needs; the updated version is distributed with the project and takes effect from its date of publication. Your continued use of this software is deemed acceptance of the revised terms. To the extent permitted by law, the project's authors hold the right of final interpretation of this notice. If any provision of this notice is held invalid, the validity of the remaining provisions is unaffected.",
-      "a8Title": "Article 8 · Changes to Terms and Final Interpretation",
+      "a8Title": "Article 8 . Changes to Terms and Final Interpretation",
       "agreeButton": "I have read and agree to all the terms",
       "footerNotRead": "Please scroll to the end of the terms before confirming",
       "footerRead": "You've reviewed all the terms",
       "intro": "This \"Usage Notice and Disclaimer\" (the \"Notice\") is an agreement between you and the authors and contributors of the FORGE project regarding your use of this software. Please read and fully understand each article carefully before use, paying particular attention to the disclaimer, limitation-of-liability, and prohibition clauses marked in bold or in colored blocks.",
       "introEmphasis": "The moment you download, install, access, or in any way use this software, you are deemed to have read and understood all of this Notice and to agree to and be bound by all of it.",
-      "meta": "Version v1.0 · Effective 2026-09-18 · Please read all the terms below to the end before logging in",
+      "meta": "Version v1.0 . Effective 2026-09-18 . Please read all the terms below to the end before logging in",
       "title": "FORGE Usage Notice and Disclaimer"
     }
   },
   "dashboard": {
     "activeModel": "Active model",
-    "dataLoading": "Loading {source}…",
-    "dataStale": "{source} is stale — showing data last updated at {time}.",
+    "dataLoading": "Loading {source}...",
+    "dataStale": "{source} is stale -- showing data last updated at {time}.",
     "dataUnavailable": "{source} is unavailable.",
     "activeTasks": "Active tasks",
     "activityStream": "Activity stream",
@@ -125,11 +125,11 @@
     "statDone": "Done",
     "statExplore": "Exploring",
     "statPaused": "Paused",
-    "statTokenDetail": "Input {input} ({cache} cached) · output {output}",
+    "statTokenDetail": "Input {input} ({cache} cached) . output {output}",
     "sourceInventory": "Asset, traffic, and system inventory",
     "sourceOperations": "Operational data",
     "sourceTasks": "Task data",
-    "subtitle": "System-wide status · live updates",
+    "subtitle": "System-wide status . live updates",
     "systemStatus": "System status",
     "taskCount": "{count} tasks",
     "tasks": "Tasks",
@@ -151,7 +151,7 @@
     "viewTasks": "View tasks"
   },
   "header": {
-    "version": "Version · {version}"
+    "version": "Version . {version}"
   },
   "nav": {
     "group": {
@@ -183,7 +183,7 @@
   "search": {
     "button": "Search",
     "empty": "No search results.",
-    "placeholder": "Search dashboards, users, and more…"
+    "placeholder": "Search dashboards, users, and more..."
   },
   "status": {
     "audit": {
@@ -258,7 +258,7 @@
     "report": {
       "title": "Penetration Test Report (Markdown)",
       "copy": "Copy",
-      "loading": "Loading…",
+      "loading": "Loading...",
       "loadError": "Could not load the report. Please try again.",
       "retry": "Retry",
       "empty": "No report available",
@@ -272,7 +272,7 @@
       "orderDesc": "Descending",
       "sortAria": "Discovery time is currently {order}; click to change sort direction",
       "unclassified": "Unclassified",
-      "sourceReadonly": "Source #{id} · read-only",
+      "sourceReadonly": "Source #{id} . read-only",
       "trafficEvidence": "{count} traffic evidence entries",
       "viewDetail": "View finding details",
       "detail": "Details",
@@ -310,11 +310,11 @@
     "progress": {
       "title": "Ladder progress",
       "subtitle": "Deterministic phases from scope to report",
-      "loading": "Loading ladder activity…",
+      "loading": "Loading ladder activity...",
       "live": "Live",
-      "reconnecting": "Live updates paused — reconnecting…",
+      "reconnecting": "Live updates paused -- reconnecting...",
       "emptyTitle": "No ladder activity yet",
-      "emptyDesc": "Typed goals run scope → recon → enumerate → vuln → exploit → post → report without an LLM call.",
+      "emptyDesc": "Typed goals run scope -> recon -> enumerate -> vuln -> exploit -> post -> report without an LLM call.",
       "goalHint": "Task goal: {goal}",
       "loadFailedTitle": "Could not load ladder activity",
       "loadFailedFallback": "The activity history request failed.",
@@ -348,7 +348,7 @@
     },
     "header": {
       "notFound": "Task {id} not found. It may have been deleted, archived, or never existed.",
-      "loading": "Loading…",
+      "loading": "Loading...",
       "backToList": "Back to task list"
     },
     "control": {
@@ -405,14 +405,14 @@
         "moreCount": "{count} more {kind}",
         "scopeIn": "In scope",
         "tested": "Tested",
-        "loading": "Loading…",
+        "loading": "Loading...",
         "empty": "No in-scope assets (define the task scope first)",
         "refresh": "Refresh",
         "legendTested": "Tested (highlighted)",
         "legendUntested": "Untested",
         "legendOutOfScope": "Out of scope",
         "incomplete": "Incomplete graph: showing a capped subset of {nodes} nodes and {edges} edges.",
-        "hint": "Force-directed layout. Drag nodes and scroll to zoom. Gray “⋯” marks collapsed nodes; click to expand further."
+        "hint": "Force-directed layout. Drag nodes and scroll to zoom. Gray “...” marks collapsed nodes; click to expand further."
       },
       "sheet": {
         "attributes": "Attributes",
@@ -438,7 +438,7 @@
         "refFacts": "Related facts",
         "refFindings": "Related findings",
         "rawData": "Raw data",
-        "refSource": "Source #{id} · read-only",
+        "refSource": "Source #{id} . read-only",
         "foldTitle": "Hidden {kind} ({count})",
         "foldHint": "Tested items are shown first. Click “Show more” to load the next batch into the graph.",
         "showMore": "Show more (+{step})"
@@ -577,15 +577,15 @@
       "fieldSource": "Source {origin}",
       "noSummary": "(no summary)",
       "noPayload": "(no payload)",
-      "assets": "Related assets · {count}",
+      "assets": "Related assets . {count}",
       "deleteReason": "Deletion reason",
-      "upstream": "Upstream · origin of this node",
-      "downstream": "Downstream · derived from this node",
+      "upstream": "Upstream . origin of this node",
+      "downstream": "Downstream . derived from this node",
       "fresh": "New",
       "unknownDay": "Unknown date",
       "emptyFiltered": "No broadcasts match the filter.",
       "emptyNoNodes": "This task hasn't generated any exploration nodes yet.",
-      "pending": "{count} new broadcasts · jump to latest",
+      "pending": "{count} new broadcasts . jump to latest",
       "toolbar": {
         "searchPlaceholder": "Search content / source / node id",
         "searchAria": "Search broadcasts",
@@ -611,14 +611,14 @@
       },
       "goals": {
         "title": "Goal management",
-        "hint": "(Final verifiable goals, {count} total · adding or editing notifies the planner and resumes the task)",
+        "hint": "(Final verifiable goals, {count} total . adding or editing notifies the planner and resumes the task)",
         "addPlaceholder": "Add a goal, e.g. “Gain privilege-bypass access to an admin account”",
         "vulnPlaceholder": "Finding type (optional)",
         "empty": "No goals. Once added, the planner uses them to assign exploration intents and judge whether they're met."
       },
       "constraints": {
         "title": "Action constraints",
-        "hint": "(Sets the exploration boundaries for planner/worker. {count} total · changes apply from the next planning cycle)",
+        "hint": "(Sets the exploration boundaries for planner/worker. {count} total . changes apply from the next planning cycle)",
         "deny": "Deny",
         "allow": "Allow",
         "addPlaceholder": "One action constraint, e.g. “Test only the current port and don't scan others”",
@@ -631,7 +631,7 @@
       },
       "tokens": {
         "title": "LLM token usage",
-        "hint": "(By model{calls, plural, =0 {} other { · # calls total}})",
+        "hint": "(By model{calls, plural, =0 {} other { . # calls total}})",
         "input": "Input",
         "output": "Output",
         "cacheRead": "Cache read",
@@ -694,7 +694,7 @@
       },
       "blocked": {
         "title": "Blocked / errored intents",
-        "hint": "({count} total · can be rerun)",
+        "hint": "({count} total . can be rerun)",
         "rerunAll": "Rerun all",
         "rerun": "Rerun",
         "truncated": "Showing the first 20 only. Click “Rerun all” to process the remaining {rest}."
@@ -709,7 +709,7 @@
       },
       "rule": {
         "title": "Task-level asset intercept / allow",
-        "hint": "(Applies only to the current task, not globally. Intercept is applied first, then allow · {count} total)",
+        "hint": "(Applies only to the current task, not globally. Intercept is applied first, then allow . {count} total)",
         "block": "Intercept",
         "allow": "Allow",
         "notePlaceholder": "Note (optional)",
@@ -762,7 +762,7 @@
       "notesDesc": "You can add the fix version, test conditions, or constraints for this run.",
       "cancel": "Cancel",
       "submit": "Start retest",
-      "submitting": "Creating…"
+      "submitting": "Creating..."
     }
   },
   "llmChain": {
@@ -799,8 +799,8 @@
     "snapshotSummarized": "Using a summary of the main context",
     "contextTime": "Context {time}",
     "questionAria": "Side question input",
-    "askPlaceholder": "Ask about the current context…",
-    "independentNote": "Independent Q&A · no tool execution",
+    "askPlaceholder": "Ask about the current context...",
+    "independentNote": "Independent Q&A . no tool execution",
     "stopAnswer": "Stop the side question answer",
     "sendQuestion": "Send side question",
     "clearConfirmTitle": "Clear side question history?",
@@ -817,11 +817,11 @@
       "interrupted": "Interrupted"
     },
     "phase": {
-      "preparing": "Preparing the context…",
-      "summarizing_history": "Summarizing earlier side-question Q&A…",
-      "compressing_snapshot": "Compressing the side-question context copy…",
-      "retrying": "Exceeded the model's context limit; retrying after trimming…",
-      "answering": "Answering…"
+      "preparing": "Preparing the context...",
+      "summarizing_history": "Summarizing earlier side-question Q&A...",
+      "compressing_snapshot": "Compressing the side-question context copy...",
+      "retrying": "Exceeded the model's context limit; retrying after trimming...",
+      "answering": "Answering..."
     }
   },
   "approval": {
@@ -870,12 +870,12 @@
     "configDigest": "Review config fingerprint SHA-256",
     "modelInputDigest": "Model review input SHA-256",
     "resultRecordedAt": "Result recorded at",
-    "toolRequest": "{agent} · Tool request",
+    "toolRequest": "{agent} . Tool request",
     "agentFallback": "Agent",
     "viewCommand": "View command content",
     "commandContent": "Command content",
     "executionResult": "Execution result",
-    "loading": "Loading…",
+    "loading": "Loading...",
     "reviewStatus": "Review status",
     "approvalVerdict": "Approval verdict",
     "noApprovalReason": "No approval reason was recorded",
@@ -914,8 +914,8 @@
       "snapshotNote": "Below is a snapshot of the input actually sent to the review model this time. The background is only for understanding the current action; the basis for the verdict is the review policy.",
       "legacyInput": "This record uses legacy input and preserves exactly what was sent at the time.",
       "currentCall": "Current call awaiting review",
-      "bgUser": "Background · User message",
-      "bgWorkerLegacy": "Background · Worker intent summary (legacy)",
+      "bgUser": "Background . User message",
+      "bgWorkerLegacy": "Background . Worker intent summary (legacy)",
       "bgUserNote": "Taken from the current user message.",
       "bgWorkerNote": "The Worker intent summary that older versions sent. The new version's Worker review no longer sends this.",
       "noBg": "There are no background messages for this review.",
@@ -947,7 +947,7 @@
     "llm": {
       "label": "Default model (LLM config)",
       "follow": "Follow task / global active config",
-      "defaultSuffix": " · default",
+      "defaultSuffix": " . default",
       "hint": "Binds a fixed LLM config to this agent (applies only after you click \"Save settings\"). Priority: agent binding > task/session setting > global active."
     },
     "config": {
@@ -990,7 +990,7 @@
       "loadToEditor": "Load into editor"
     },
     "diff": {
-      "title": "Version comparison: v{from} → v{to} (current)",
+      "title": "Version comparison: v{from} -> v{to} (current)",
       "removed": "- Removed",
       "added": "+ Added"
     },
@@ -1112,7 +1112,7 @@
   },
   "assetSearch": {
     "placeholder": "DSL search: domain=example AND status_code>=400",
-    "loading": "Searching…",
+    "loading": "Searching...",
     "found": "{count} results",
     "field": {
       "domain": "Domain (root / subdomain / service domain)",
@@ -1126,9 +1126,9 @@
       "bundle_id": "App Bundle ID",
       "category": "App category",
       "app_icp": "App ICP registration",
-      "method": "HTTP method GET/POST/PUT/…",
+      "method": "HTTP method GET/POST/PUT/...",
       "service_type": "Service type: http | other",
-      "record_type": "DNS record type A/CNAME/MX/…",
+      "record_type": "DNS record type A/CNAME/MX/...",
       "technology": "Technology fingerprint (array field)",
       "port": "Port number (integer)",
       "status_code": "HTTP status code (integer)",
@@ -1238,7 +1238,7 @@
       "copy": "Copy",
       "copied": "Copied",
       "sourceBadge": "Source #{id}",
-      "sourceTaskBadge": "Source task #{id} · read-only",
+      "sourceTaskBadge": "Source task #{id} . read-only",
       "inheritedTooltip": "Inherited from task #{id}, read-only",
       "inheritedReadOnly": "#{id} (inherited, read-only)"
     },
@@ -1246,12 +1246,12 @@
     "lineage": {
       "empty": "No path to show (there are no exploration nodes linked to this finding, or the task was deleted).",
       "emptyHint": "No path",
-      "loading": "Loading…"
+      "loading": "Loading..."
     }
   },
   "pagination": {
     "perPage": "per page",
-    "range": "{from}–{to} of {total}",
+    "range": "{from}-{to} of {total}",
     "empty": "0 total",
     "prev": "Previous page",
     "next": "Next page"
@@ -1332,15 +1332,15 @@
       "formatMdZip": "Markdown split files (1 .md per vulnerability, .zip)",
       "formatCsv": "CSV table (.csv)",
       "formatJson": "JSON (.json)",
-      "exporting": "Exporting…",
+      "exporting": "Exporting...",
       "submit": "Export"
     },
     "common": {
       "cancel": "Cancel",
       "save": "Save",
-      "saving": "Saving…",
+      "saving": "Saving...",
       "delete": "Delete",
-      "loading": "Loading…"
+      "loading": "Loading..."
     },
     "toast": {
       "retestStatusFailed": "Failed to load retest status: {error}",
@@ -1383,8 +1383,8 @@
       "editCategoryPlaceholder": "e.g. SQL Injection",
       "editSeverity": "Severity",
       "evidence": "Evidence",
-      "typeInline": "· Type: ",
-      "assetInline": "· Asset: ",
+      "typeInline": ". Type: ",
+      "assetInline": ". Asset: ",
       "detailReport": "Detailed report",
       "reportCopied": "Detailed report copied",
       "reportLoadFailed": "Failed to load report.",
@@ -1415,7 +1415,7 @@
     "detail": {
       "notFound": "Vulnerability {id} not found",
       "back": "Back to vulnerability list",
-      "sourceTask": "Source Task #{id} · read-only",
+      "sourceTask": "Source Task #{id} . read-only",
       "tab": {
         "overview": "Overview",
         "lineage": "Lineage"
@@ -1432,7 +1432,7 @@
       "fieldType": "Vulnerability type",
       "fieldAssets": "Related assets",
       "fieldTask": "Task",
-      "taskDeleted": "— (task deleted)",
+      "taskDeleted": "-- (task deleted)",
       "fieldTime": "Discovered at",
       "severityChanged": "Severity changed to \"{label}\"",
       "statusChanged": "Status changed to \"{label}\""
@@ -1440,7 +1440,7 @@
     "traffic": {
       "title": "Linked traffic",
       "bind": "Link traffic",
-      "inherited": "Inherited evidence · read-only",
+      "inherited": "Inherited evidence . read-only",
       "description": "Arrange the requests and responses in reproduction order. The linked evidence stays intact even if you clean up the original traffic.",
       "retry": "Retry",
       "empty": "No linked traffic",
@@ -1488,14 +1488,14 @@
       "selectOne": "Select traffic {id}",
       "bound": "Linked",
       "preview": "Preview",
-      "loading": "Loading…",
+      "loading": "Loading...",
       "noMatch": "No matching traffic",
-      "selectedSummary": "{selected} selected · {total} total",
+      "selectedSummary": "{selected} selected . {total} total",
       "prevPage": "Previous page",
       "pageNo": "Page {page}",
       "nextPage": "Next page",
       "cancel": "Cancel",
-      "saving": "Saving…",
+      "saving": "Saving...",
       "bindCount": "Link {count} traffic entries",
       "boundToast": "Linked {count} traffic entries"
     },
@@ -1505,7 +1505,7 @@
       "request": "Request",
       "response": "Response",
       "bodyBytes": "Body {bytes} bytes",
-      "previewSuffix": " · Preview",
+      "previewSuffix": " . Preview",
       "downloadRequest": "Download full request body",
       "downloadResponse": "Download full response body",
       "loadMore": "Load more of the body"
@@ -1527,13 +1527,13 @@
   },
   "transcript": {
     "newRound": "New round",
-    "streaming": "Streaming live…",
-    "loading": "Loading…",
+    "streaming": "Streaming live...",
+    "loading": "Loading...",
     "withThinking": "With reasoning",
     "tool": {
       "name": "Tool",
-      "running": "Running…",
-      "failed": "✕ Failed",
+      "running": "Running...",
+      "failed": "[x] Failed",
       "command": "Command",
       "output": "Output",
       "empty": "(empty)",
@@ -1542,7 +1542,7 @@
     },
     "approval": {
       "request": "Approval request",
-      "historyReadonly": "History · read-only",
+      "historyReadonly": "History . read-only",
       "allowed": "Allowed",
       "timeout": "Timed out",
       "denied": "Denied",
@@ -1551,7 +1551,7 @@
       "expand": "Expand approval details",
       "collapse": "Collapse approval details",
       "retry": "Retry details",
-      "loading": "Loading approval details…",
+      "loading": "Loading approval details...",
       "loadError": "Failed to load approval details",
       "allowedToast": "Execution allowed",
       "deniedToast": "Execution denied"
@@ -1563,18 +1563,18 @@
     "pickKind": "Select a citation type",
     "searchKind": "Search {kind}",
     "allRecords": "All records",
-    "hintKeys": "↑↓ to move · Enter to select · Esc to close",
+    "hintKeys": "^v to move . Enter to select . Esc to close",
     "candidatesAria": "Citation candidates",
-    "searching": "Searching…",
+    "searching": "Searching...",
     "searchError": "Search failed: {error}. Please type again and retry.",
     "noMatch": "No matching records. Try a different name, address, or ID.",
-    "loadingMore": "Loading more…",
+    "loadingMore": "Loading more...",
     "pageError": "Load failed. Tap to retry",
-    "showingMore": "{count} shown · scroll down to load more",
+    "showingMore": "{count} shown . scroll down to load more",
     "showingAll": "All {count} shown",
     "searchHint": "Type a name, address, or ID to search records",
     "removeAria": "Remove citation {label}",
-    "selectedHint": "Reads the latest details on send · up to 10",
+    "selectedHint": "Reads the latest details on send . up to 10",
     "kind": {
       "finding": "Finding",
       "asset": "Asset",
@@ -1627,7 +1627,7 @@
     "notFound": "That tool call could not be found in the conversation.",
     "locateFail": "Not found: {error}",
     "expanded": "Expanded the tool call for approval #{id}",
-    "loading": "Loading the conversation location of approval #{id}…",
+    "loading": "Loading the conversation location of approval #{id}...",
     "retry": "Search again",
     "cancel": "Cancel search"
   },
@@ -1636,7 +1636,7 @@
     "none": "No Todo in this conversation",
     "view": "View recent Todo",
     "recent": "Recent Todo",
-    "loadingSuffix": " · Loading…",
+    "loadingSuffix": " . Loading...",
     "empty": "(Empty)"
   },
   "agentsPage": {
@@ -1672,8 +1672,8 @@
   },
   "logsPage": {
     "title": "System Logs",
-    "subtitle": "Real-time backend log stream (planner / worker / database / traffic …)",
-    "filterPlaceholder": "Filter (text / tag)…",
+    "subtitle": "Real-time backend log stream (planner / worker / database / traffic ...)",
+    "filterPlaceholder": "Filter (text / tag)...",
     "all": "All",
     "paused": "Paused",
     "pause": "Pause",
@@ -1682,12 +1682,12 @@
     "warnCount": "{count} warnings",
     "errorCount": "{count} errors",
     "recoveryNotice": "Some older log entries are no longer available; the live stream recovered from retained logs.",
-    "loading": "Loading…",
+    "loading": "Loading...",
     "loadOlder": "Load older logs",
     "empty": "No logs."
   },
   "mcpPage": {
-    "subtitle": "External MCP tool servers · exposure allowed per agent",
+    "subtitle": "External MCP tool servers . exposure allowed per agent",
     "emptyTitle": "No MCP servers yet",
     "emptyDesc": "Add your first MCP server to expose its tools to agents.",
     "loadFailedTitle": "Could not load MCP servers",
@@ -1717,7 +1717,7 @@
     "headersLabel": "Request headers (KEY=VALUE per line, e.g. Authorization=Bearer xxx)",
     "envLabel": "Environment variables (KEY=VALUE per line)",
     "refresh": "Refresh",
-    "loading": "Loading…",
+    "loading": "Loading...",
     "toolsEmpty": "No tools discovered yet. Click Refresh to fetch again.",
     "errNoName": "Enter a name",
     "errNoCmd": "Enter a command",
@@ -1738,7 +1738,7 @@
   "toolsPage": {
     "title": "Tools",
     "subtitle": "System tool descriptions and bindings, plus custom tools (command/script/http)",
-    "searchPlaceholder": "Search tool name, description, agent…",
+    "searchPlaceholder": "Search tool name, description, agent...",
     "tabSystem": "System tools",
     "tabCustom": "Custom tools",
     "systemMatched": "{shown} / {total} matched; click a card to edit the description, parameter defaults, and agent bindings",
@@ -1811,14 +1811,14 @@
     "testSectionLabel": "Test run (uses the current form, not saved)",
     "testParamsPlaceholder": "Example parameter JSON, e.g., '{\"target\":\"example.com\"}'",
     "testRun": "Run test",
-    "testRunning": "Running…",
+    "testRunning": "Running...",
     "noOutput": "(no output)",
     "create": "Create",
     "delete": "Delete"
   },
   "skillsPage": {
     "title": "Skills",
-    "subtitle": "Skill library · agentskills.io spec · per-agent visibility permissions",
+    "subtitle": "Skill library . agentskills.io spec . per-agent visibility permissions",
     "loadFailedTitle": "Could not load the skills library",
     "loadFailedDesc": "Check that the backend is reachable, then retry.",
     "retryLoad": "Retry",
@@ -1826,10 +1826,10 @@
     "missingHint": "Skills that an agent named and called but that don't exist in the skill library. Sorted by how many times they were named.",
     "newSkill": "New skill",
     "uploadTitle": "Upload a .zip archive containing SKILL.md",
-    "uploading": "Uploading…",
+    "uploading": "Uploading...",
     "uploadZip": "Upload archive",
     "emptySidebar": "No skills. Click “New skill” to get started.",
-    "callCountTitle": "Called {count} times · Last {last}",
+    "callCountTitle": "Called {count} times . Last {last}",
     "newFile": "New file",
     "newFolder": "New folder",
     "deleteFolder": "Delete folder",
@@ -1879,7 +1879,7 @@
     "totalCalls": "Total calls",
     "coveredTasks": "Related tasks",
     "callers": "Callers:",
-    "loadingCalls": "Loading call details…",
+    "loadingCalls": "Loading call details...",
     "recentCallsCount": "{count} recent calls",
     "taskRef": "Task #{id}",
     "sessionRef": "Conversation session",
@@ -1889,9 +1889,9 @@
     "noMcp": "No MCP. You can add one on the “MCP” page.",
     "visibility": "Visibility scope (per-agent permissions)",
     "noAgents": "(No agents)",
-    "saving": "Saving…",
+    "saving": "Saving...",
     "save": "Save",
-    "loading": "Loading…",
+    "loading": "Loading...",
     "deleteSkillQ": "Delete the skill “{name}”?",
     "deleteFolderQ": "Delete the folder “{path}”?",
     "deleteFileQ": "Delete the file “{path}”?",
@@ -1899,12 +1899,12 @@
     "deleteFolderDesc": "Deletes all files under this folder. This action can't be undone.",
     "irreversible": "This action can't be undone.",
     "cancel": "Cancel",
-    "deleting": "Deleting…",
+    "deleting": "Deleting...",
     "delete": "Delete",
     "tabBasic": "Basic info",
     "tabVisibility": "Visibility",
     "nameLabel": "Name",
-    "nameHint": "Lowercase / digits / hyphens, 1–64 characters",
+    "nameHint": "Lowercase / digits / hyphens, 1-64 characters",
     "descLabel": "Description",
     "descPlaceholder": "What this skill does and when to use it.",
     "compatPlaceholder": "Requires sqlmap, python3",
@@ -1913,7 +1913,7 @@
     "bodyPlaceholder": "## How to run\n\n1. First detect errors\n2. Distinguish blind injection types\n\nPut scripts in the scripts/ directory.",
     "mcpSheetHint": "The selected MCP's tools are exposed/unlocked only when the skill is loaded.",
     "visSheetHint": "The selected agents can see this skill right after they're created.",
-    "creating": "Creating…",
+    "creating": "Creating...",
     "create": "Create"
   },
   "changePasswordDialog": {
@@ -1923,7 +1923,7 @@
     "confirmPassword": "Confirm new password",
     "cancel": "Cancel",
     "submit": "Change",
-    "submitting": "Changing…",
+    "submitting": "Changing...",
     "errorRequired": "Enter your current password and new password",
     "errorMismatch": "The new passwords you entered do not match",
     "success": "Password changed",
@@ -1977,21 +1977,21 @@
     "deleteAssetAria": "Delete asset {target}",
     "authFallback": "Auth",
     "emptyData": "No data",
-    "loading": "Loading…",
+    "loading": "Loading...",
     "deleteDialog": {
       "title": "Confirm deletion",
       "confirm": "Confirm deletion"
     },
     "deleteCompanyDialog": {
-      "title": "Delete company · {name}",
+      "title": "Delete company . {name}",
       "body": "This permanently deletes the company and its asset scope settings. It cannot be undone.",
       "alsoDeleteAssets": "Also delete all assets belonging to this company",
       "alsoDeleteHint": "If not selected, the assets are kept and only their attribution is released"
     },
     "cancel": "Cancel",
-    "saving": "Saving…",
+    "saving": "Saving...",
     "save": "Save",
-    "deleting": "Deleting…",
+    "deleting": "Deleting...",
     "fixInvalidScope": "Please fix the invalid asset scope",
     "saveFailed": "Save failed: {msg}",
     "reasonLabel": "Attribution rationale (optional)",
@@ -2015,7 +2015,7 @@
     },
     "editScope": {
       "button": "Edit",
-      "title": "Edit asset scope · {name}",
+      "title": "Edit asset scope . {name}",
       "description": "Editing replaces the entire existing scope. ICP matches assets precisely, while company keywords are used only as Agent hints.",
       "overwrite": "Overwrite and save",
       "savedWithInvalid": "Saved. {invalid} rows are invalid",
@@ -2023,7 +2023,7 @@
     },
     "appendScope": {
       "button": "Append",
-      "title": "Append asset scope · {name}",
+      "title": "Append asset scope . {name}",
       "description": "The new scope is added to the existing scope. ICP matches assets precisely, while company keywords are used only as Agent hints.",
       "scopeRequired": "Please enter the scope to append",
       "appended": "Added {added} scope entries"
@@ -2087,7 +2087,7 @@
       "pinnedBadge": "Pinned",
       "unnamed": "Unnamed",
       "viewDetail": "View task details",
-      "tokenTitle": "Input {input} · Cache {cache} · Output {output}",
+      "tokenTitle": "Input {input} . Cache {cache} . Output {output}",
       "tokenIn": "In",
       "tokenCache": "Ca",
       "tokenOut": "Out",
@@ -2243,7 +2243,7 @@
       "trigger": "Delete selected {count}",
       "title": "Delete {count} selected tasks?",
       "description": "The run history and exploration paths of these tasks will be permanently deleted, and the cleanup options below apply to all selected tasks.",
-      "more": "…and {count} more",
+      "more": "...and {count} more",
       "cancel": "Cancel",
       "progress": "Deleting {done}/{total}",
       "confirm": "Delete {count} tasks"
@@ -2333,7 +2333,7 @@
       "llmLabel": "LLM profile chain",
       "llmHint": "Fails over in list order. The first entry is the current profile, and it switches to the next only when the quota runs out.",
       "advanced": "Advanced settings",
-      "advancedSub": "Timeout · Heartbeat · First intent",
+      "advancedSub": "Timeout . Heartbeat . First intent",
       "timeoutLabel": "Task timeout (minutes, optional)",
       "timeoutPlaceholder": "Leave empty for no time limit",
       "timeoutHint": "When the time is up, it runs a graceful wind-down (each agent records its results + the planner makes a final decision), and the task enters the timeout-ended state.",
@@ -2361,11 +2361,11 @@
   },
   "traffic": {
     "title": "Traffic",
-    "subtitle": "Global recording proxy · all HTTP traffic",
+    "subtitle": "Global recording proxy . all HTTP traffic",
     "recording": "Recording",
     "stopped": "Stopped",
     "picker": {
-      "selectTarget": "Select target…",
+      "selectTarget": "Select target...",
       "selectTargetCount": "Select target ({count})",
       "batchByTarget": "Batch delete by target",
       "sortAriaDesc": "Packet count is currently descending. Click to switch to ascending",
@@ -2383,14 +2383,14 @@
       "purgeTitle": "Delete all traffic and compact storage",
       "purgeEmptyTitle": "No traffic records currently",
       "purgeAll": "Purge all",
-      "search": "Search all (URL / method / type / status code…)",
+      "search": "Search all (URL / method / type / status code...)",
       "method": "Method",
       "allMethods": "All methods"
     },
     "filters": {
       "advanced": "Advanced filters",
       "body": "Response content (body keyword, 3+ chars)",
-      "path": "Path (e.g. /api/user/…)",
+      "path": "Path (e.g. /api/user/...)",
       "status": "Status code",
       "allStatus": "All status codes",
       "respLen": "Response length",
@@ -2410,13 +2410,13 @@
       "status": "Status code",
       "respLen": "Response length",
       "selectRow": "Select traffic {id}",
-      "loading": "Loading…",
+      "loading": "Loading...",
       "empty": "No matching traffic."
     },
     "detail": {
       "request": "Request",
       "response": "Response",
-      "loadingMsg": "Loading message…",
+      "loadingMsg": "Loading message...",
       "loadFailed": "(Unable to load message)"
     },
     "toast": {
@@ -2436,15 +2436,15 @@
     "description": "Saves the {count} selected traffic items as evidence for an existing vulnerability.",
     "findLabel": "Find vulnerability",
     "searchPlaceholder": "Name / summary / vulnerability type",
-    "loading": "Loading…",
+    "loading": "Loading...",
     "empty": "No matching vulnerabilities. Register a vulnerability first",
     "prevPage": "Previous page",
     "nextPage": "Next page",
-    "pageInfo": "Page {page} · {total} total",
+    "pageInfo": "Page {page} . {total} total",
     "selected": "Selected vulnerability: #{id} {name}",
     "selectPrompt": "Select a vulnerability",
     "cancel": "Cancel",
-    "saving": "Saving…",
+    "saving": "Saving...",
     "confirm": "Confirm link",
     "boundToast": "Linked {count} traffic items to vulnerability #{id}"
   },
@@ -2512,9 +2512,9 @@
       "system": "System audit"
     },
     "title": {
-      "main": "Main agent · session #{n}",
-      "planner": "Planner · situation assessment",
-      "system": "System events · LLM failover"
+      "main": "Main agent . session #{n}",
+      "planner": "Planner . situation assessment",
+      "system": "System events . LLM failover"
     },
     "resolution": {
       "unnamed": "Unnamed profile",
@@ -2533,7 +2533,7 @@
     },
     "taskTotal": "Task total",
     "tokens": {
-      "full": "Input {input} · output {output} · cache read {cacheRead} · cache write {cacheWrite}"
+      "full": "Input {input} . output {output} . cache read {cacheRead} . cache write {cacheWrite}"
     },
     "newMain": {
       "title": "New main-agent session (clears context, keeps task state)",
@@ -2546,11 +2546,11 @@
       "execSession": "Worker execution session"
     },
     "header": {
-      "sourceTask": "Source task #{id} · read-only history",
+      "sourceTask": "Source task #{id} . read-only history",
       "interactive": "Interactive",
-      "runDurationTitle": "Run time (first step → last step)",
+      "runDurationTitle": "Run time (first step -> last step)",
       "olderHistoryTitle": "Scroll up to load earlier history",
-      "olderHistoryLabel": "↑ Earlier history"
+      "olderHistoryLabel": "^ Earlier history"
     },
     "deletedNotice": {
       "heading": "This intent was deleted by the user",
@@ -2558,8 +2558,8 @@
       "reason": "Deletion reason: "
     },
     "transcript": {
-      "loadingMore": "Loading earlier history…",
-      "loadingActivity": "Loading activity stream…",
+      "loadingMore": "Loading earlier history...",
+      "loadingActivity": "Loading activity stream...",
       "loadError": "Load failed: {error}",
       "retry": "Retry",
       "emptyMain": "No conversation yet. Send the main agent a message below to guide the exploration or step into the flow.",
@@ -2568,14 +2568,14 @@
     "composer": {
       "attachmentRemove": "Remove",
       "mainAria": "Send a message to the main agent",
-      "mainBusyPlaceholder": "The main agent is running. You can ask with /btw…",
-      "mainPlaceholder": "Message the main agent; use @ to cite findings, assets, and more…",
+      "mainBusyPlaceholder": "The main agent is running. You can ask with /btw...",
+      "mainPlaceholder": "Message the main agent; use @ to cite findings, assets, and more...",
       "uploadTitle": "Upload file",
       "sideQuestion": "Send side question",
       "stopTitle": "Stop the current run",
       "sendTitle": "Send message",
       "workerAria": "Send a message to Worker #{id}",
-      "workerPlaceholder": "Message Worker #{id}; use @ to cite records and steer its execution…",
+      "workerPlaceholder": "Message Worker #{id}; use @ to cite records and steer its execution...",
       "pauseTitle": "Pause the current Worker",
       "resumeTitle": "Continue running without a message",
       "resumeAria": "Continue immediately",
@@ -2588,7 +2588,7 @@
       "hardLabel": "Hard delete",
       "hardHint": "Cascading removal, unrecoverable",
       "reasonLabel": "Deletion reason (required)",
-      "reasonPlaceholder": "Explain why you're deleting this intent. e.g. wrong direction / goal no longer exists / duplicate of another intent…",
+      "reasonPlaceholder": "Explain why you're deleting this intent. e.g. wrong direction / goal no longer exists / duplicate of another intent...",
       "back": "Back",
       "confirmHard": "Hard delete",
       "confirmSoft": "Confirm delete"
@@ -2597,7 +2597,7 @@
       "title": "Start a new session?",
       "desc": "The current session is archived (you can switch back anytime), and the main agent continues with a clean context. The task's graph, assets, and goals are unaffected.",
       "cancel": "Cancel",
-      "starting": "Starting…",
+      "starting": "Starting...",
       "start": "Start new session"
     }
   },
@@ -2606,8 +2606,8 @@
     "subtitle": "Global runtime switches",
     "save": "Save",
     "configured": "Configured",
-    "onSuffix": " · On",
-    "offSuffix": " · Off",
+    "onSuffix": " . On",
+    "offSuffix": " . Off",
     "toast": {
       "saveFailed": "Save failed: {error}",
       "workersInvalid": "The parallel worker count must be an integer greater than 0",
@@ -2617,7 +2617,7 @@
       "bindingOff": "Turned off automatic agent traffic binding",
       "noaOn": "Turned on noa context compression (applies to runs started afterward)",
       "noaOff": "Turned off noa context compression (restored built-in compression)",
-      "llmBudgetOff": "LLM disabled – tasks will run deterministic rules only",
+      "llmBudgetOff": "LLM disabled - tasks will run deterministic rules only",
       "llmBudgetUnlimited": "LLM calls unlimited",
       "llmBudgetSet": "LLM budget set to {count} calls per task",
       "webSearchSaved": "Saved the web search settings",
@@ -2627,26 +2627,26 @@
       "proxyCleared": "Cleared the egress proxy (switched to direct connection)",
       "globalProxySaved": "Saved the global proxy",
       "globalProxyCleared": "Cleared the global proxy (switched to direct connection)",
-      "testSuccess": "Search test succeeded · {backend} returned {count} results",
+      "testSuccess": "Search test succeeded . {backend} returned {count} results",
       "testFailed": "Search test failed: {error}",
       "testUnknownError": "Unknown error"
     },
     "trafficCapture": {
       "title": "Traffic Capture",
-      "on": "On · Recording traffic and injecting the proxy",
-      "off": "Off · No recording or proxy injection"
+      "on": "On . Recording traffic and injecting the proxy",
+      "off": "Off . No recording or proxy injection"
     },
     "agentBinding": {
       "title": "Automatic Agent Traffic Binding",
-      "on": "On · Increases token usage",
-      "off": "Off · Manual linking still available"
+      "on": "On . Increases token usage",
+      "off": "Off . Manual linking still available"
     },
     "globalProxy": {
       "title": "Global Proxy",
       "addrLabel": "Proxy address",
       "placeholder": "socks5://user:pass@host:1080 or http://host:port (empty for direct connection)",
-      "configured": "Configured · All destination traffic goes out through this proxy",
-      "notConfigured": "Not configured · Destination traffic goes out via direct connection"
+      "configured": "Configured . All destination traffic goes out through this proxy",
+      "notConfigured": "Not configured . Destination traffic goes out via direct connection"
     },
     "feed": {
       "title": "Automatic Target Feed",
@@ -2659,10 +2659,10 @@
     "credentialDiscovery": {
       "title": "Credential Discovery",
       "desc": "Runtime status for local CLI, environment, and browser credential discovery. This dashboard can only stop discovery; use the authenticated API to activate a gate.",
-      "discoveryOn": "Local credential discovery · On",
-      "discoveryOff": "Local credential discovery · Off",
-      "browserOn": "Browser password-store access · On",
-      "browserOff": "Browser password-store access · Off",
+      "discoveryOn": "Local credential discovery . On",
+      "discoveryOff": "Local credential discovery . Off",
+      "browserOn": "Browser password-store access . On",
+      "browserOff": "Browser password-store access . Off",
       "stopDiscovery": "Emergency stop",
       "stopBrowser": "Block browser stores"
     },
@@ -2677,21 +2677,21 @@
     },
     "llmBudget": {
       "title": "LLM Calls",
-      "off": "Off · Deterministic rules/recipes only, no LLM",
-      "unlimited": "On · Unlimited LLM calls",
-      "limited": "On · Max {count} calls per task",
+      "off": "Off . Deterministic rules/recipes only, no LLM",
+      "unlimited": "On . Unlimited LLM calls",
+      "limited": "On . Max {count} calls per task",
       "limitLabel": "Per-task call limit",
       "limitPlaceholder": "e.g. 10",
       "unlimitedButton": "Unlimited"
     },
     "webSearch": {
       "title": "Web Search",
-      "on": "Master switch on · Can be enabled individually in each agent's settings",
-      "off": "Off · Web search can't be enabled for any agent",
+      "on": "Master switch on . Can be enabled individually in each agent's settings",
+      "off": "Off . Web search can't be enabled for any agent",
       "sourceLabel": "Search source",
       "sourcePlaceholder": "Select a source",
-      "sourceDdgs": "DuckDuckGo (ddgs · free, no Key needed)",
-      "sourceBrave": "Brave (free tier · Key required)",
+      "sourceDdgs": "DuckDuckGo (ddgs . free, no Key needed)",
+      "sourceBrave": "Brave (free tier . Key required)",
       "sourceTavily": "Tavily (Key required)",
       "sourceDeepseek": "DeepSeek (official)",
       "deepseekTitle": "DeepSeek official web search",
@@ -2703,30 +2703,30 @@
       "braveQuota": "The free tier allows about 2,000 queries per month. Get a Key at https://brave.com/search/api/.",
       "tavilyKeyLabel": "Tavily Search API Key",
       "tavilyKeyPlaceholderSet": "Configured (leave empty to keep)",
-      "tavilyKeyPlaceholderUnset": "Enter the Tavily API Key (tvly-…)",
+      "tavilyKeyPlaceholderUnset": "Enter the Tavily API Key (tvly-...)",
       "tavilyNeedsKey": "You selected Tavily but haven't set a Key yet. The search tool won't turn on until you save a Key.",
       "tavilyGetKey": "Sign up at https://tavily.com and get an API Key.",
       "proxyLabel": "Egress proxy (optional)",
       "proxyPlaceholder": "http://host:port or socks5://host:port (empty for direct connection)",
       "proxyHint": "An independent egress proxy used only to reach the search endpoint (VPN/SOCKS, etc.). It is unrelated to the MITM proxy that records traffic; when the network is blocked, connections go through this proxy.",
       "testHint": "Runs an actual search for “test” with the current settings (source + proxy + Key) to check that it works.",
-      "testRunning": "Testing…",
+      "testRunning": "Testing...",
       "testButton": "Search Test"
     },
     "python": {
-      "title": "Custom scripts · Python interpreter",
+      "title": "Custom scripts . Python interpreter",
       "placeholder": "/usr/bin/python3 (empty for auto-detection)",
       "detect": "Detect again"
     },
     "workers": {
-      "title": "Task parallelism · Worker agent count"
+      "title": "Task parallelism . Worker agent count"
     },
     "sendKey": {
       "title": "Session input box send key",
       "label": "Send method"
     },
     "persona": {
-      "title": "HTTP persona · Evasion status",
+      "title": "HTTP persona . Evasion status",
       "desc": "The browser identity FORGE last presented to a target: its User-Agent, language and TLS fingerprint. Read-only; rotated per task.",
       "indexLabel": "Persona",
       "langLabel": "Accept-Language",
@@ -2734,7 +2734,7 @@
       "uaFpLabel": "UA fingerprint",
       "ja3Label": "JA3 (TLS)",
       "ja3Pending": "pending",
-      "empty": "No persona recorded yet — run a task to populate this."
+      "empty": "No persona recorded yet -- run a task to populate this."
     }
   },
   "llmGuide": {
@@ -2772,14 +2772,14 @@
     },
     "test": {
       "run": "Test connection",
-      "testing": "Testing…",
+      "testing": "Testing...",
       "unknown": "Unknown error",
       "ok": "Connected to {model} ({latency}ms)",
       "failed": "Test failed: {error}",
       "reply": "Reply: {reply}"
     },
     "cli": {
-      "hint": "Runs your local CLI with its own login — FORGE stores no credentials."
+      "hint": "Runs your local CLI with its own login -- FORGE stores no credentials."
     },
     "cliProbe": {
       "ready": "Codex CLI ready ({version})",
@@ -2787,7 +2787,7 @@
     },
     "act": {
       "save": "Save and activate",
-      "saving": "Saving…"
+      "saving": "Saving..."
     },
     "toast": {
       "saved": "Saved and activated {name}",
@@ -2817,7 +2817,7 @@
       "title": "Providers",
       "desc": "Every way FORGE can reach a model: HTTP profiles in FORGE storage and agent CLIs discovered on this host.",
       "recheck": "Recheck",
-      "rechecking": "Rechecking…",
+      "rechecking": "Rechecking...",
       "httpTitle": "HTTP profiles",
       "cliTitle": "CLI adapters",
       "cliDesc": "Readiness is checked on this host. Grayed adapters cannot be used until they are installed, logged in, or adapted.",
@@ -2871,12 +2871,12 @@
         "hint": "API Key is empty, so calls can't be made"
       },
       "tripped": "Circuit tripped",
-      "trippedCooldown": "Circuit tripped · {cooldown}",
-      "degraded": "Degraded · {fails} failures",
+      "trippedCooldown": "Circuit tripped . {cooldown}",
+      "degraded": "Degraded . {fails} failures",
       "ok": "Healthy"
     },
     "pool": {
-      "title": "LLM rotation · failover",
+      "title": "LLM rotation . failover",
       "enable": {
         "label": "Enable rotation",
         "hint": "Off by default. When off, only the active profile is ever used, and a failure just fails.",
@@ -2914,7 +2914,7 @@
       },
       "priority": "Priority {priority}",
       "empty": "No profiles",
-      "note": "The active profile is always first; the rest follow in order of priority (set on each profile). When a profile fails it enters a cooldown (60s → 5min → 30min), is skipped during the cooldown, and is automatically brought back once it recovers. Profiles that can't fit the current request in their context window are skipped. Agents and tasks that pin a model don't take part in the rotation by default.",
+      "note": "The active profile is always first; the rest follow in order of priority (set on each profile). When a profile fails it enters a cooldown (60s -> 5min -> 30min), is skipped during the cooldown, and is automatically brought back once it recovers. Profiles that can't fit the current request in their context window are skipped. Agents and tasks that pin a model don't take part in the rotation by default.",
       "toast": {
         "enabled": "LLM rotation turned on",
         "disabled": "LLM rotation turned off",
@@ -2976,12 +2976,12 @@
         "aria": "Exclude from rotation"
       },
       "streaming": {
-        "label": "Streaming output · streaming",
+        "label": "Streaming output . streaming",
         "hint": "When on (default), it runs over streaming SSE so you can watch real-time progress and live token counts during a run. When off, it runs truly non-streaming (stream:false, returning the full response at once), which can work around broken SSE implementations on some gateways (empty frames / frames missing the thinking field) but loses real-time progress during a run.",
         "aria": "Streaming output"
       },
       "maxTokens": {
-        "label": "Output cap · max tokens",
+        "label": "Output cap . max tokens",
         "hint": "The maximum number of tokens to generate in a single response, sent with every request. 0 (default) = don't send this field and follow the server default. This differs from the \"Context window\" above, which is the model's total capacity and is used only to compute the compaction threshold locally. Set it too small and a reasoning model gets cut off during the thinking stage and can't answer a single character."
       },
       "maxTokensField": {
@@ -2996,7 +2996,7 @@
         "openai-responses": "Selectable only in the openai format. The Responses API's field name is fixed to max_output_tokens."
       },
       "thinkingType": {
-        "label": "Thinking switch · thinking.type",
+        "label": "Thinking switch . thinking.type",
         "hint": "Controls whether the thinking field is sent. Don't send = omit this field (compatible with models that don't support it, such as MiniMax); Off = send disabled; On = send enabled. Independent of the effort below.",
         "opt": {
           "none": "Don't send (default)",
@@ -3005,13 +3005,13 @@
         }
       },
       "effort": {
-        "label": "Reasoning effort · reasoning_effort",
+        "label": "Reasoning effort . reasoning_effort",
         "hint": "An independent effort level (OpenAI reasoning_effort / Anthropic output_config.effort). Some interfaces have no thinking field and turn on reasoning through effort alone, so you can set effort on its own without sending the thinking switch.",
         "opt": {
           "none": "Don't send (default)"
         }
       },
-      "testing": "Testing…",
+      "testing": "Testing...",
       "testConnection": "Test connection",
       "create": "Create",
       "save": "Save",
@@ -3020,7 +3020,7 @@
         "loadModelsFailed": "Failed to load models: {error}",
         "noModels": "No models returned",
         "loadModelsError": "Error loading models: {msg}",
-        "testOk": "Connected · {latency}ms · {model}",
+        "testOk": "Connected . {latency}ms . {model}",
         "testReply": "Reply: {reply}",
         "testFailed": "Connection failed: {error}",
         "unknown": "Unknown",
@@ -3035,47 +3035,47 @@
     "retryLayer": {
       "connect": {
         "title": "Connection retry",
-        "where": "SDK · before a 200 is received",
-        "trigger": "When no connection is made or a 200 hasn't been received yet: network-layer errors such as connection reset / read-write timeout / DNS failure, plus HTTP 408·429·500·502·503·504.",
+        "where": "SDK . before a 200 is received",
+        "trigger": "When no connection is made or a 200 hasn't been received yet: network-layer errors such as connection reset / read-write timeout / DNS failure, plus HTTP 408.429.500.502.503.504.",
         "skips": "Other status codes (400 / 401 / 403 / 404 / 413 / 422, etc.) are definitive rejections that would fail the same way on a resend, so they're passed straight up.",
         "desc": "Resends the same request as-is. Once a stream has started (a 200 was already received), this layer no longer handles a mid-stream drop.",
         "attemptsLabel": "Retry count",
-        "defInterval": "0.5s→1s→2s exponential (max 8s)",
+        "defInterval": "0.5s->1s->2s exponential (max 8s)",
         "offHint": "-1 = never retry; pass the failure straight up"
       },
       "empty": {
         "title": "Empty-response retry",
-        "where": "SDK · openai format only",
+        "where": "SDK . openai format only",
         "trigger": "HTTP 200 with a normal finish_reason of stop, but the entire response contains no content block. Gateway empty frames, frames missing the thinking field, and sampling hiccups all show up this way.",
         "skips": "Excludes cases where content is empty because it was cut off by max_tokens (that must be solved by raising the output cap; a resend just hits the same wall again).",
         "desc": "It resends the entire prompt, which is costly on long contexts, so it's best not to set the count high.",
         "attemptsLabel": "Retry count",
-        "defInterval": "0.5s→1s→2s exponential (max 8s)",
+        "defInterval": "0.5s->1s->2s exponential (max 8s)",
         "offHint": "-1 = emit the empty response as-is"
       },
       "stream": {
         "title": "Same-provider safe-window retry",
-        "where": "This project · before any output is delivered",
+        "where": "This project . before any output is delivered",
         "trigger": "A problem that arises after the stream is already established (a 200 was received): a mid-stream disconnect, provider overloaded, or a 429 / 5xx error event inside the stream, while not a single token has yet been delivered to the caller.",
         "skips": "Doesn't retry quota exhaustion (402 / insufficient_quota, handled by rotation switching profiles), context overflow (413 / context length, handled by compaction), or the definitive rejections 400 / 401 / 403 / 404 / 422.",
         "desc": "Replays the same request on the same profile. Since no output has been delivered yet, replaying doesn't duplicate model output or tool execution.",
         "attemptsLabel": "Retry count",
-        "defInterval": "0.5s→1s exponential (max 4s)",
+        "defInterval": "0.5s->1s exponential (max 4s)",
         "offHint": "-1 = on a stream drop, hand off immediately to the outer intent re-run layer"
       },
       "breaker": {
         "title": "Rotation circuit breaker",
-        "where": "This project · per process, one global instance",
-        "trigger": "Trips when transient failures (429 · 5xx · network errors) pile up consecutively to the threshold. Definitive failures such as insufficient balance (402), expired key (401 / 403), and missing model (404) trip immediately from the first one, ignoring the threshold.",
+        "where": "This project . per process, one global instance",
+        "trigger": "Trips when transient failures (429 . 5xx . network errors) pile up consecutively to the threshold. Definitive failures such as insufficient balance (402), expired key (401 / 403), and missing model (404) trip immediately from the first one, ignoring the threshold.",
         "skips": "A single success resets the count to 0, so a profile that only acts up occasionally won't gradually accumulate its way to tripping.",
         "desc": "When tripped, it enters a cooldown, and during the cooldown rotation skips this profile. The state is stored in the DB, so it survives a restart.",
         "attemptsLabel": "Consecutive failures before tripping",
-        "defInterval": "1min→5min→30min steps",
+        "defInterval": "1min->5min->30min steps",
         "offHint": "-1 = never trip on transient failures (definitive failures still trip)"
       },
       "intent": {
         "title": "Intent re-run",
-        "where": "This project · per process, one global instance",
+        "where": "This project . per process, one global instance",
         "trigger": "When the earlier layers couldn't stop it: a worker ends in model_error. Either the inner retries are all exhausted, or the stream dropped after it had already begun delivering output (replay isn't safe then, so the whole thing has to be run again).",
         "skips": "Quota exhaustion is already handled by rotation switching profiles, so it isn't re-run here. When a task enters pause / stop / wrap-up, it yields immediately and doesn't take up backoff time.",
         "desc": "Runs the entire intent again from the start. As the outermost layer, a single re-run multiplies the counts of all the inner layers once more.",
@@ -3096,7 +3096,7 @@
         "label": "Retry override",
         "hint": "Applies to this profile only, overriding the global defaults in \"Retry & backoff.\" Leave a field empty to follow the global value. Enter -1 for the count to turn off this layer's retries. Fill in an interval to use a fixed interval instead of exponential backoff. The circuit breaker and intent re-run are per process, so they can be adjusted only on the global page."
       },
-      "loading": "Loading retry policy…",
+      "loading": "Loading retry policy...",
       "save": "Save",
       "resetAll": "Reset all to defaults",
       "toast": {
@@ -3168,16 +3168,16 @@
     },
     "sheet": {
       "addTitle": "Add notification channel",
-      "rateLimited": " · Default limit {rate}/min",
-      "rateUnlimited": " · Unlimited",
+      "rateLimited": " . Default limit {rate}/min",
+      "rateUnlimited": " . Unlimited",
       "kindLabel": "Channel type",
       "kindLocked": "Channel type cannot be changed. Changing the type is equivalent to replacing all credentials, so please create a new channel.",
       "nameLabel": "Channel name",
       "namePlaceholder": "Incident response / daily alerts",
       "noFields": "The input form for this channel is not defined yet (no CHANNEL_FIELDS entry in the frontend). Add the entry and try again.",
       "modeLabel": "Delivery timing",
-      "modeRealtime": "Real-time · one message per vulnerability",
-      "modeDigest": "Digest · one bundled message per interval",
+      "modeRealtime": "Real-time . one message per vulnerability",
+      "modeDigest": "Digest . one bundled message per interval",
       "modeHint": "For something like \"high and above in real-time, the rest as a digest,\" create two channels. Set one to real-time + minimum severity High, and the other to digest + no severity limit.",
       "rateLabel": "Rate limit (per minute)",
       "ratePlaceholder": "0 = unlimited",
@@ -3209,8 +3209,8 @@
       "critical": "Critical only"
     },
     "masked": {
-      "savedTail": "Saved (ending {tail}) · enter a new value to overwrite, or leave blank to delete this field",
-      "saved": "Saved · enter a new value to overwrite, or leave blank to delete this field"
+      "savedTail": "Saved (ending {tail}) . enter a new value to overwrite, or leave blank to delete this field",
+      "saved": "Saved . enter a new value to overwrite, or leave blank to delete this field"
     },
     "summary": {
       "includeCount": "{n} types included",
@@ -3319,7 +3319,7 @@
       "colState": "State",
       "colAttempts": "Attempts",
       "colError": "Error",
-      "loading": "Loading…",
+      "loading": "Loading...",
       "empty": "No delivery records",
       "noTitle": "(no title)",
       "statusChanged": "Status changed",
@@ -3365,7 +3365,7 @@
     },
     "pentest": {
       "name": "Penetration Test",
-      "description": "Standalone pentest agent: single-handedly runs the full chain from recon → attack-surface discovery → deep exploitation → verification → wrap-up, planning, executing, and adversarially verifying on its own."
+      "description": "Standalone pentest agent: single-handedly runs the full chain from recon -> attack-surface discovery -> deep exploitation -> verification -> wrap-up, planning, executing, and adversarially verifying on its own."
     },
     "retester": {
       "name": "Vulnerability Retest",

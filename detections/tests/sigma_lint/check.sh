@@ -9,7 +9,7 @@
 #                           baseline reports 0 errors and 0 issues.
 #   2. the full set is live  running ALL SigmaHQ validators (no exclusions) still
 #                           reports issues, and every issue type is one of the
-#                           four documented, excluded categories — nothing else.
+#                           four documented, excluded categories -- nothing else.
 #
 # Property 2 is the anti-vacuity guard. If the validator plugin failed to load,
 # the "all" run would report zero issues and property 1 would pass vacuously;
@@ -54,14 +54,14 @@ all_out="$(sigma check --validation-config /tmp/all.yml /sigma 2>&1 || true)"
 types="$(printf '%s' "$all_out" | grep -oE 'issue=Sigmahq[A-Za-z]+Issue' | sed 's/^issue=//' | sort -u)"
 
 if [ -z "$types" ]; then
-  bad  "the full validator set reported no SigmaHQ issues at all — the plugin did not load (vacuous)"
+  bad  "the full validator set reported no SigmaHQ issues at all -- the plugin did not load (vacuous)"
 else
   # Anti-vacuity: the two load-bearing exclusions must actually appear.
   for must in SigmahqGithubLinkIssue SigmahqLogsourceUnknownIssue; do
     if printf '%s\n' "$types" | grep -qx "$must"; then
       pass "full set is live: $must present"
     else
-      bad  "expected $must from the full validator set but it was absent — plugin/version drift"
+      bad  "expected $must from the full validator set but it was absent -- plugin/version drift"
     fi
   done
   # No issue type outside the documented allow-list may appear.

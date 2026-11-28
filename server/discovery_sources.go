@@ -675,7 +675,7 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 		if len(ips) == 0 {
 			continue
 		}
-		// Extract CVE ID from key for logging (hash → unknown).
+		// Extract CVE ID from key for logging (hash -> unknown).
 		batches = append(batches, seedBatch{key: key, ips: ips})
 	}
 	if err := rows.Err(); err != nil {
@@ -687,7 +687,7 @@ func (s *Server) ingestNeighborhood(ctx context.Context, taskID int64) (int, err
 	}
 
 	// Collect all /24 subnets from seeds.
-	subnetSeeds := make(map[string][]string) // subnet → seed IPs
+	subnetSeeds := make(map[string][]string) // subnet -> seed IPs
 	for _, batch := range batches {
 		for _, ip := range batch.ips {
 			parsed := net.ParseIP(ip)

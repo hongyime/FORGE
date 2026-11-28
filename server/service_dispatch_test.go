@@ -32,7 +32,7 @@ type serviceDispatchTarget struct {
 }
 
 // serviceDispatchRows is the single source of truth for the Phase 3 service
-// matrix: the port → service-attack-recipes mapping the dispatch rules encode and
+// matrix: the port -> service-attack-recipes mapping the dispatch rules encode and
 // the per-service recipe tickets implement. Noise is the plan's N column.
 type serviceDispatchRow struct {
 	Service  string

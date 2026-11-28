@@ -12,7 +12,7 @@ const (
 	BlockedRef = "BLOCKED"
 
 	// SummaryHeader opens every rendered summary message. isRenderedSummaryMessage
-	// tests it together with the id prefix, role and content type — the prefix
+	// tests it together with the id prefix, role and content type -- the prefix
 	// alone would let a host-authored message be silently deleted by a rebuild.
 	SummaryHeader = "[Compressed conversation section]"
 	// SummaryIDPrefix + blockID is the synthetic id of a rendered summary.
@@ -54,7 +54,7 @@ const CompressToolName = "Compress"
 var AlwaysProtectedTools = []string{CompressToolName}
 
 // NeverPreserveRecentTools do not occupy a slot in the "most recent N messages"
-// protected zone — they are bulky and inherently re-obtainable. They remain
+// protected zone -- they are bulky and inherently re-obtainable. They remain
 // fully compressible; this is not the same thing as Config.ProtectedTools,
 // which is a hard exclusion.
 //

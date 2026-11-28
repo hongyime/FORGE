@@ -34,7 +34,7 @@ export default function TrafficPage() {
       )}
       {traffic && (
         <p className="text-muted-foreground text-sm">
-          {traffic.enabled ? t("recording") : t("stopped")} · {traffic.count ?? 0} recorded exchanges
+          {traffic.enabled ? t("recording") : t("stopped")} . {traffic.count ?? 0} recorded exchanges
         </p>
       )}
       <Card>

@@ -4,7 +4,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 // Tailwind-styled element overrides (no typography plugin in this project, so we
-// style each element). `node` is stripped — it's not a valid DOM attribute.
+// style each element). `node` is stripped -- it's not a valid DOM attribute.
 const components: Components = {
   h1: ({ node, ...p }) => <div className="mt-2.5 font-semibold text-base" {...p} />,
   h2: ({ node, ...p }) => <div className="mt-2 font-semibold text-sm" {...p} />,

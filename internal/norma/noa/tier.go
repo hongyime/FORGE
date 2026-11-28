@@ -8,7 +8,7 @@ type TierDecision struct {
 	// OutputTier is the new block's tier, one above the target and capped at
 	// MaxTier.
 	OutputTier Tier
-	// ConsumedBlockIDs are the blocks this compression absorbs — only those at
+	// ConsumedBlockIDs are the blocks this compression absorbs -- only those at
 	// TargetTier.
 	ConsumedBlockIDs []string
 	// SurvivingBlockIDs are blocks inside the range that are NOT absorbed
@@ -71,8 +71,8 @@ func DecideTier(r ResolvedRange, state CompressionState, cfg Config) TierDecisio
 // IsTerminalRewrite reports a compression that would absorb terminal-tier blocks
 // into another terminal-tier block without folding in any new message.
 //
-// That reclaims nothing — the same summaries go in and come out one pass lossier
-// — and a model that tries it once will try it again. Checking TargetTier alone
+// That reclaims nothing -- the same summaries go in and come out one pass lossier
+// -- and a model that tries it once will try it again. Checking TargetTier alone
 // is sufficient: by DecideTier, TargetTier == MaxTier implies OutputTier ==
 // MaxTier.
 func IsTerminalRewrite(d TierDecision, directCount int, cfg Config) bool {

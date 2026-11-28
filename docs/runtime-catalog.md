@@ -21,7 +21,7 @@ presented as worker capacity.
 The existing precedence is canonical:
 
 ```text
-task failover chain → agent binding → task/conversation pin → active profile
+task failover chain -> agent binding -> task/conversation pin -> active profile
 ```
 
 The profile view must show profile id, name, kind, model, readiness, priority,

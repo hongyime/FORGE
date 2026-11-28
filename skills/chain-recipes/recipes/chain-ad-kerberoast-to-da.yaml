@@ -6,13 +6,13 @@ match:
     - target-authorization-confirmed
     - domain-user-credentials
     - domain-joined
-notes: "Full AD attack chain from domain user to Domain Admin. Kerberoast → DCSync → DA compromise."
+notes: "Full AD attack chain from domain user to Domain Admin. Kerberoast -> DCSync -> DA compromise."
 steps:
   - tool: bash
     transport: proxy
     params:
       command: |
-        echo "Chain: kerberoast → dcsync → domain-admin"
+        echo "Chain: kerberoast -> dcsync -> domain-admin"
         echo "Step 1: Verify domain user context"
     needs_llm: false
     timeout_seconds: 10

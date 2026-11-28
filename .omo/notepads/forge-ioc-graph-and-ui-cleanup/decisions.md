@@ -1,4 +1,4 @@
-# Decisions — forge-ioc-graph-and-ui-cleanup
+# Decisions -- forge-ioc-graph-and-ui-cleanup
 
 Architectural choices and rationales discovered during work on this plan.
 

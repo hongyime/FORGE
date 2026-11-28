@@ -146,7 +146,7 @@ func NewGrep() CoreTool {
 				"pattern":     map[string]any{"type": "string", "description": "RE2 regular expression to search for."},
 				"path":        map[string]any{"type": "string", "description": "File or directory to search. Defaults to the working directory."},
 				"glob":        map[string]any{"type": "string", "description": "Only search files matching this glob, e.g. *.go or *.{ts,tsx}"},
-				"type":        map[string]any{"type": "string", "description": "Only search a file type, e.g. go, py, js, ts, rust, java. Unknown types are treated as an extension (type:foo → *.foo)."},
+				"type":        map[string]any{"type": "string", "description": "Only search a file type, e.g. go, py, js, ts, rust, java. Unknown types are treated as an extension (type:foo -> *.foo)."},
 				"output_mode": map[string]any{"type": "string", "description": "files_with_matches (default) | content | count"},
 				"-i":          map[string]any{"type": "boolean", "description": "Case-insensitive."},
 				"-n":          map[string]any{"type": "boolean", "description": "Show line numbers (content mode). Default true."},
@@ -301,7 +301,7 @@ func runGrep(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 		out += "\n"
 	}
 	if more > 0 {
-		out += fmt.Sprintf("... [%d more result(s) — page with offset=%d, or head_limit=0 for all] ...\n", more, in.Offset+len(kept))
+		out += fmt.Sprintf("... [%d more result(s) -- page with offset=%d, or head_limit=0 for all] ...\n", more, in.Offset+len(kept))
 	}
 	return Text(Capture(tc, out)), nil
 }
@@ -337,7 +337,7 @@ var rgFileTypes = map[string][]string{
 }
 
 // rgTypeGlobs resolves a type name to its globs; an unknown type falls back to
-// treating it as a bare extension (type:foo → *.foo). Empty type → nil.
+// treating it as a bare extension (type:foo -> *.foo). Empty type -> nil.
 func rgTypeGlobs(t string) []string {
 	if t == "" {
 		return nil

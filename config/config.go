@@ -112,7 +112,7 @@ var CurrentLanguage func() string
 // (Language(): FORGE_LANG > config file > DefaultLanguage = "en"). The fallback
 // applies when the hook is absent (unit tests / standalone) or reports an
 // unsupported code, so an unwired caller still resolves the same out-of-box
-// language the server itself uses — English — with no environment variable set.
+// language the server itself uses -- English -- with no environment variable set.
 func ActiveLanguage() string {
 	if CurrentLanguage != nil {
 		if v := NormalizeLanguage(CurrentLanguage()); v != "" {
@@ -127,7 +127,7 @@ func ActiveLanguage() string {
 //	env FORGE_LANG  >  config file (language)  >  DefaultLanguage
 //
 // This is the bootstrap default only. The runtime value a user picks in the UI is
-// stored in the settings table and takes precedence over this — the server layers
+// stored in the settings table and takes precedence over this -- the server layers
 // the two and wires the result into the agent and message catalogs.
 func Language() string {
 	if v := NormalizeLanguage(os.Getenv("FORGE_LANG")); v != "" {
@@ -336,11 +336,11 @@ func BehaviorThresholds() behavior.Thresholds {
 // BaseDir is the directory that anchors all runtime artifacts (config.json and
 // the data/ store). It is the directory the running binary lives in, so a
 // distributed executable keeps its files next to itself on any OS (Windows,
-// Linux, …) regardless of the working directory it is launched from.
+// Linux, ...) regardless of the working directory it is launched from.
 //
 // When launched via `go run`, the binary is throwaway: it sits either in a temp
-// build dir (cache miss → fresh link) OR straight inside the Go build cache
-// (cache hit → run from $GOCACHE/.../...-d). We detect both and fall back to the
+// build dir (cache miss -> fresh link) OR straight inside the Go build cache
+// (cache hit -> run from $GOCACHE/.../...-d). We detect both and fall back to the
 // current working directory so dev artifacts (data/, transcripts) and config
 // resolve against the project dir, not the throwaway binary's location.
 func BaseDir() string {
@@ -350,14 +350,14 @@ func BaseDir() string {
 	}
 	dir := filepath.Dir(exe)
 	if isGoRunDir(dir) {
-		return "." // throwaway `go run` binary → use CWD
+		return "." // throwaway `go run` binary -> use CWD
 	}
 	return dir
 }
 
 // isGoRunDir reports whether dir is where `go run` parked its executable: under
 // the system temp dir (cache miss), or anywhere inside a Go build cache
-// (…/go-build/…, the cache-hit case — NOT under os.TempDir(), which is why the
+// (.../go-build/..., the cache-hit case -- NOT under os.TempDir(), which is why the
 // old temp-only check failed intermittently). In both cases the binary is
 // throwaway, so config/data must resolve against the CWD.
 func isGoRunDir(dir string) bool {
@@ -377,7 +377,7 @@ func isGoRunDir(dir string) bool {
 // Path returns the config file path. Resolution order:
 //  1. env FORGE_CONFIG (explicit override)
 //  2. ./config.json in the current working directory (running from the project
-//     dir — robust no matter where `go run` placed the temp/cached binary)
+//     dir -- robust no matter where `go run` placed the temp/cached binary)
 //  3. config.json next to the executable (a distributed binary keeps it beside)
 //
 // The first existing file wins. If none exist, the CWD path is returned so the
@@ -448,8 +448,8 @@ func SkillDir() string {
 // anchors: baseDir (the executable's directory, or "." under `go run`) and cwd.
 // It walks baseDir first and then cwd through their ancestors, returning the
 // first skills/ directory that actually holds at least one skill pack. An empty
-// skills/ directory — such as dist/<arch>/skills left behind by an earlier
-// version — is skipped, so it can never shadow the real library. Returns "" when
+// skills/ directory -- such as dist/<arch>/skills left behind by an earlier
+// version -- is skipped, so it can never shadow the real library. Returns "" when
 // no pack directory exists.
 func ResolveShippedSkillDir(baseDir, cwd string) string {
 	for _, start := range []string{baseDir, cwd} {

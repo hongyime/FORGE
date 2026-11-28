@@ -59,7 +59,7 @@ func TestCaptureSingleAttemptKeepsBytesVerbatim(t *testing.T) {
 	if c.RawRequest() != `{"model":"x"}` {
 		t.Fatalf("RawRequest()=%q", c.RawRequest())
 	}
-	// A lone attempt must stay byte-identical — no headers, no framing added, so
+	// A lone attempt must stay byte-identical -- no headers, no framing added, so
 	// it can be replayed as-is.
 	if c.RawResponse() != sse {
 		t.Fatalf("RawResponse()=%q want verbatim SSE", c.RawResponse())
@@ -87,7 +87,7 @@ func TestCaptureRetriedAttemptsAreAllKept(t *testing.T) {
 	if !strings.Contains(raw, "data: ok") {
 		t.Fatalf("dropped the final attempt body: %q", raw)
 	}
-	if !strings.Contains(raw, "attempt 1/2 — HTTP 429") || !strings.Contains(raw, "attempt 2/2 — HTTP 200") {
+	if !strings.Contains(raw, "attempt 1/2 -- HTTP 429") || !strings.Contains(raw, "attempt 2/2 -- HTTP 200") {
 		t.Fatalf("attempts not delimited: %q", raw)
 	}
 	if strings.Index(raw, "rate_limit") > strings.Index(raw, "data: ok") {

@@ -15,7 +15,7 @@ import (
 // feishuChannel implements the Feishu (including Lark) custom robot using interactive cards.
 //
 // Platform characteristics:
-//   - Signing algorithm differs from DingTalk's and is easy to get wrong — see feishuSign.
+//   - Signing algorithm differs from DingTalk's and is easy to get wrong -- see feishuSign.
 //   - Like DingTalk, business errors are buried inside HTTP 200 responses (code != 0).
 //   - Card headers support colour templates; severity is mapped to a colour so recipients can
 //     judge urgency at a glance from the message list.
@@ -87,7 +87,7 @@ func (c feishuChannel) Send(ctx context.Context, cfg map[string]any, m Message) 
 //
 //	hmac.new(string_to_sign.encode(), digestmod=sha256)
 //
-// meaning key = timestamp + "\n" + secret, message is empty — the opposite of the intuitive
+// meaning key = timestamp + "\n" + secret, message is empty -- the opposite of the intuitive
 // "key=secret, message=stringToSign", which is exactly what DingTalk uses. The two algorithms
 // are mirror images of each other; copying either one from the other's implementation will
 // always fail signature verification (error 19021).
@@ -98,7 +98,7 @@ func feishuSign(timestamp, secret string) string {
 }
 
 // feishuSeverityTemplate maps a vulnerability severity to a card header colour template.
-// Unknown severities use grey — not blue, to avoid confusion with low.
+// Unknown severities use grey -- not blue, to avoid confusion with low.
 func feishuSeverityTemplate(severity string) string {
 	switch severity {
 	case "critical":
@@ -178,12 +178,12 @@ func feishuButton(label, url string) map[string]any {
 // feishuItemLines renders the lark_md body for a single vulnerability.
 //
 // lark_md is a text format in the same family as markdown; it parses links and emphasis,
-// so all fields from external sources go through markdownText (single-line + escape) —
+// so all fields from external sources go through markdownText (single-line + escape) --
 // otherwise a vulnerability title could render as a clickable external link in Feishu.
 func feishuItemLines(it Item) string {
-	out := fmt.Sprintf("**%s · %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	out := fmt.Sprintf("**%s . %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if it.IsStatusChange() {
-		out += fmt.Sprintf("\n**Status change**: %s → %s",
+		out += fmt.Sprintf("\n**Status change**: %s -> %s",
 			markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -202,9 +202,9 @@ func feishuItemLines(it Item) string {
 
 // feishuBatchLine renders one entry in a summary card.
 func feishuBatchLine(it Item, index int) string {
-	line := fmt.Sprintf("**%d. %s · %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
+	line := fmt.Sprintf("**%d. %s . %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		line += " — " + markdownText(a, 0)
+		line += " -- " + markdownText(a, 0)
 	}
 	return line
 }

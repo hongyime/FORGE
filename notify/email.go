@@ -16,14 +16,14 @@ import (
 
 // emailDialTimeout / emailSessionTimeout constrain connection setup and the full SMTP session
 // respectively. net/smtp has no built-in timeout mechanism; without these two guards a stalled
-// peer would hang the delivery goroutine indefinitely — and since the dispatcher processes
+// peer would hang the delivery goroutine indefinitely -- and since the dispatcher processes
 // deliveries serially on a single goroutine, that means the entire notification system stalls.
 const (
 	emailDialTimeout    = 10 * time.Second
 	emailSessionTimeout = 45 * time.Second
 )
 
-// emailChannel 实现 SMTP 邮件投递。
+// emailChannel 实现 SMTP 邮件投递.
 type emailChannel struct{}
 
 func (emailChannel) Kind() string { return KindEmail }
@@ -36,7 +36,7 @@ func (emailChannel) DefaultRatePerMin() int { return 60 }
 func (emailChannel) SecretKeys() []string { return []string{"password"} }
 
 // host/port determine which server the password is sent to; tls determines whether it is
-// encrypted in transit. Changing any of the three requires re-entering the password — this
+// encrypted in transit. Changing any of the three requires re-entering the password -- this
 // also means that disabling TLS must be done together with re-entering credentials, rather
 // than as a silent config tweak.
 func (emailChannel) DestinationKeys() []string { return []string{"host", "port", "tls"} }
@@ -95,7 +95,7 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 		if err := client.Auth(smtp.PlainAuth("", username, password, host)); err != nil {
 			// smtp.PlainAuth refuses to send credentials over an unencrypted connection
 			// (except to localhost). This is the correct security behaviour and cannot be
-			// bypassed, but the reason must be surfaced clearly — otherwise the user only
+			// bypassed, but the reason must be surfaced clearly -- otherwise the user only
 			// sees "unencrypted connection" with no hint about what to do.
 			if strings.Contains(err.Error(), "unencrypted connection") {
 				return 0, Permanent(fmt.Errorf("refused to send credentials: the connection is not encrypted. Enable TLS, use port 465 (implicit TLS), or check \"Use TLS\" (%w)", err))
@@ -141,7 +141,7 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 // Control is wired to blockInternalDial, shared with the HTTP channels. Without it SMTP would
 // be a hole in the SSRF defences: a host of 169.254.169.254 or 127.0.0.1 would connect
 // successfully, and when smtp.NewClient fails it includes the peer's banner line in the error
-// message, which the delivery history API echoes back — forming a semi-blind read primitive;
+// message, which the delivery history API echoes back -- forming a semi-blind read primitive;
 // the connect-refused-vs-timeout timing difference can also be used to probe ports. The dial
 // phase is the final enforcement point and covers DNS rebinding too.
 func emailDial(ctx context.Context, addr, host string, implicitTLS bool) (*smtp.Client, error) {
@@ -168,13 +168,13 @@ func emailDial(ctx context.Context, addr, host string, implicitTLS bool) (*smtp.
 // smtpStageError classifies an SMTP stage failure as retryable or permanent based on the
 // reply code.
 //
-// Why the distinction matters: SMTP 4xx and 5xx have completely different semantics —
+// Why the distinction matters: SMTP 4xx and 5xx have completely different semantics --
 //   - 4xx (450 greylisting, 451 local error, 452 storage full) are temporary rejections;
 //     the right response is to retry later. Greylisting hits nearly every first delivery.
 //   - 5xx (550 user unknown, 553 bad address) are permanent; retrying is pointless.
 //
 // Treating all failures as permanent would cause every push to a greylisting mail server to
-// fall into failed after the first attempt — exactly the case where automatic retry should
+// fall into failed after the first attempt -- exactly the case where automatic retry should
 // shine. The reply code is taken from the first three digits of the error text; if the code
 // cannot be parsed, the error is treated as retryable (better to retry once too many than to
 // kill a potentially transient failure because we couldn't parse it).

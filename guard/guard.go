@@ -182,7 +182,7 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 		// to the audit log (GET /api/audit -> entries[].reason) via g.record.
 		//
 		// If the worker context is already cancelled (task stopped / killed), block
-		// immediately without creating a pending record — avoids orphaned DB entries
+		// immediately without creating a pending record -- avoids orphaned DB entries
 		// and makes execOne complete fast, reducing the race against drainSynthetic.
 		if ctx.Err() != nil {
 			return g.block(ev.ToolName, systemBlockMessage("The work was cancelled; platform security controls blocked execution"), cmd)
@@ -200,16 +200,16 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event, cmd string) h
 // decision so the agent does not mistake it for a target-side defense.
 //
 // The bare reasons ("tool execution forbidden" / "user denied") read exactly like a WAF/403 on
-// the target, so a pentest agent's instinct is to bypass them — rewrite the
+// the target, so a pentest agent's instinct is to bypass them -- rewrite the
 // command, swap the payload, re-encode, retry. That is both futile (the platform
 // blocks the class of action, not one string) and wrong (it's a policy decision,
 // not an obstacle to defeat). This prefix states plainly that the block comes
 // from the platform, is not the target's protection, and that the operation is
-// forbidden — so the agent pivots to another approach instead of evading it.
+// forbidden -- so the agent pivots to another approach instead of evading it.
 // Audit/history rows keep the raw reason (see Interceptor.Log); only the
 // model-facing tool_result carries this framing.
 func systemBlockMessage(reason string) string {
-	return "[FORGE platform governance · not target defense] This call was blocked by the platform. " +
+	return "[FORGE platform governance . not target defense] This call was blocked by the platform. " +
 		"Reason: " + reason + ". This operation is forbidden."
 }
 

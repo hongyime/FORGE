@@ -39,7 +39,7 @@ type LLMProfile struct {
 	// Priority orders the failover chain: higher goes first. The ACTIVE profile
 	// (IsDefault) always heads the chain regardless of this value.
 	Priority int `json:"priority"`
-	// PoolExclude=true keeps this profile out of the failover chain — it stays
+	// PoolExclude=true keeps this profile out of the failover chain -- it stays
 	// usable when an agent/task binds it explicitly, it just never gets picked up
 	// as a fallback target.
 	PoolExclude bool `json:"pool_exclude"`
@@ -50,8 +50,8 @@ type LLMProfile struct {
 	Streaming bool `json:"streaming"`
 	// MaxTokens caps a single reply's output in tokens. 0 = send no cap and let
 	// the endpoint's own default apply (the historical behaviour). Unlike
-	// ContextWindowK — the model's total capacity, used locally to size compaction
-	// — this value travels with every request.
+	// ContextWindowK -- the model's total capacity, used locally to size compaction
+	// -- this value travels with every request.
 	MaxTokens int `json:"max_tokens"`
 	// MaxTokensField picks the request key carrying MaxTokens, for format
 	// "openai" only: "" = max_tokens (default); "max_completion_tokens" = the
@@ -75,7 +75,7 @@ type LLMProfile struct {
 	// DB CHECK llm_profiles_kind_check pins the (kind, cli_adapter) pairs.
 	CLIAdapter string `json:"cli_adapter"`
 	// CLIExePath optionally overrides the CLI executable the adapter spawns
-	// (design §8 editor field, cli-adapter-codex-design.md). Empty = LookPath("codex").
+	// (design section 8 editor field, cli-adapter-codex-design.md). Empty = LookPath("codex").
 	CLIExePath string `json:"cli_exe_path"`
 	// CLIHome is retained only to scrub historical rows; profiles no longer
 	// serialize or use a user-supplied credentials path.
@@ -114,7 +114,7 @@ const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),
 // scanProfile reads one row in the profileCols / profileColsKey column order. The
 // 7th column lands in APIKeyHint or APIKey depending on which list the caller used.
 // The four CLI columns (kind/cli_adapter/cli_exe_path/cli_home, 工作包 C) sit at the
-// fixed END of both column lists — AFTER the six retry integers, because scanProfile
+// fixed END of both column lists -- AFTER the six retry integers, because scanProfile
 // reads the retry targets before the string targets. The kind column holds a string
 // ("cli"/"http"): if these ever drift before the retry block, the int scan targets
 // receive "cli" and every non-empty table scan fails (profile list 500, seen live
@@ -174,7 +174,7 @@ WHERE id = COALESCE((SELECT merged_into FROM llm_profiles WHERE id=$1), $1)`, id
 // PoolProfiles returns the failover chain in run order, api keys included: the
 // active profile first, then every other keyed profile that isn't excluded, by
 // priority DESC (id ASC to stay stable). Profiles without an api key can't serve
-// a request, so they never enter the chain — except credential-owned CLI and
+// a request, so they never enter the chain -- except credential-owned CLI and
 // ready OAuth profiles. An unready OAuth profile aborts selection with a
 // re-login error rather than falling back to a paid or CLI profile.
 func (d *DB) PoolProfiles() ([]*LLMProfile, error) {
@@ -216,7 +216,7 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 
 // cliAdapterAllow is the DB-level allow-set for kind='cli' profiles. It must
 // stay in sync with the CLI adapter registry (agent/cli) and the CHECK in
-// schema.sql — a row is storable only when all three agree.
+// schema.sql -- a row is storable only when all three agree.
 var cliAdapterAllow = map[string]bool{
 	"codex": true, "claude": true, "gemini": true,
 	"opencode": true, "pi": true, "agy": true, "copilot": true,
@@ -272,8 +272,8 @@ func normalizeBaseURL(raw string) string {
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 	// CLI 提供方(工作包 C):kind 零值归一为 http(空串会撞 DB CHECK);http 档案的
-	// cli_adapter 只能是空。kind=cli 只认 codex(DB CHECK 兜底),BaseURL/APIKey 由
-	// 服务端校验为空(FORGE 不持有 CLI 凭证,审计 §9)。未知 kind 直接拒绝装载,不改写语义。
+	// cli_adapter 只能是空.kind=cli 只认 codex(DB CHECK 兜底),BaseURL/APIKey 由
+	// 服务端校验为空(FORGE 不持有 CLI 凭证,审计 section 9).未知 kind 直接拒绝装载,不改写语义.
 	switch p.Kind {
 	case "":
 		p.Kind = "http"
@@ -291,9 +291,9 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 		if !cliAdapterAllow[p.CLIAdapter] {
 			return 0, fmt.Errorf("unknown cli adapter %q (supported: agy, claude, codex, copilot, gemini, kiro-cli, opencode, pi)", p.CLIAdapter)
 		}
-		// kind=cli 行在 FORGE 存储内绝不携带 HTTP 凭证(审计 §9):api_key 与 hint
-		// 一并清空 —— HTTP→CLI 翻转也不得遗留旧凭证。format 仍须满足列 CHECK:空值
-		// 补合法占位,CLI 行的运行时语义全部由 kind 决定,format 仅作存储约束。
+		// kind=cli 行在 FORGE 存储内绝不携带 HTTP 凭证(审计 section 9):api_key 与 hint
+		// 一并清空 ---- HTTP->CLI 翻转也不得遗留旧凭证.format 仍须满足列 CHECK:空值
+		// 补合法占位,CLI 行的运行时语义全部由 kind 决定,format 仅作存储约束.
 		p.APIKey = ""
 		p.APIKeyHint = ""
 		p.CLIHome = ""
@@ -323,7 +323,7 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 	}
 	hint := p.APIKeyHint
 	if len(p.APIKey) >= 4 {
-		hint = "…" + p.APIKey[len(p.APIKey)-4:]
+		hint = "..." + p.APIKey[len(p.APIKey)-4:]
 	}
 	fingerprint := ProfileFingerprint(p, hint)
 	var dupID int64
@@ -853,13 +853,13 @@ type Agent struct {
 	InteractiveShell bool   `json:"interactive_shell"` // 是否启用交互式 shell(持久 PTY 会话工具族)
 	WrapupPrompt     string `json:"wrapup_prompt"`     // 收尾提示词(超时/步数耗尽时的 settlement 提示);空=用代码内置默认
 	WrapupMaxTurns   int    `json:"wrapup_max_turns"`  // 收尾阶段自身的轮数预算;0=用代码内置默认(按 agent)
-	// 任务级超时收尾词(与 per-run 两套;仅 worker/planner 用);空/0=用代码内置默认。
+	// 任务级超时收尾词(与 per-run 两套;仅 worker/planner 用);空/0=用代码内置默认.
 	TaskTimeoutWrapupPrompt   string `json:"task_timeout_wrapup_prompt"`
 	TaskTimeoutWrapupMaxTurns int    `json:"task_timeout_wrapup_max_turns"`
 	// P3 触发后处理策略(仅自定义 agent 有意义):
-	// TriggerRunMode  serial|parallel — 串行排队 / 每次触发各自并发一个会话
-	// TriggerMergeMode by_task|all|none — 仅 serial 用:同任务合并 / 全部合并 / 不合并
-	// TriggerMaxParallel — 仅 parallel 用的每 agent 并发上限;0=不限
+	// TriggerRunMode  serial|parallel -- 串行排队 / 每次触发各自并发一个会话
+	// TriggerMergeMode by_task|all|none -- 仅 serial 用:同任务合并 / 全部合并 / 不合并
+	// TriggerMaxParallel -- 仅 parallel 用的每 agent 并发上限;0=不限
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
@@ -926,7 +926,7 @@ func (d *DB) GetAgentByKey(key string) (*Agent, error) {
 // AgentBindingCounts returns per-agent binding counts in a few grouped queries
 // (NO N+1): visible MCP servers and skills keyed by agent id, and bound tools
 // keyed by agent key (tools.agents is a JSONB array of agent keys). Missing keys
-// mean zero. Used to show "MCP N · Skill N · 工具 N" on the agent cards.
+// mean zero. Used to show "MCP N . Skill N . 工具 N" on the agent cards.
 func (d *DB) AgentBindingCounts() (mcp map[int64]int, skill map[int64]int, tools map[string]int, err error) {
 	mcp, skill, tools = map[int64]int{}, map[int64]int{}, map[string]int{}
 	byID := func(q string, into map[int64]int) error {
@@ -1010,7 +1010,7 @@ func (d *DB) SetAgentMaxTurns(key string, maxTurns int) error {
 
 // SetAgentLLMProfile binds an agent to a specific LLM profile (id != nil), or clears
 // the binding (id == nil) so the agent follows the task/conversation pin, else the
-// global active profile. Precedence at runtime: agent binding → task/conv pin → active.
+// global active profile. Precedence at runtime: agent binding -> task/conv pin -> active.
 func (d *DB) SetAgentLLMProfile(key string, id *int64) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -1061,21 +1061,21 @@ func (d *DB) SetAgentWebSearch(key string, on bool) error {
 }
 
 // SetAgentInteractiveShell toggles whether an agent gets the interactive shell
-// (持久 PTY 会话) tool family + Bash 提示词联动(见 docs/交互式shell设计.md §14.2).
+// (持久 PTY 会话) tool family + Bash 提示词联动(见 docs/交互式shell设计.md section 14.2).
 func (d *DB) SetAgentInteractiveShell(key string, on bool) error {
 	_, err := d.Exec(`UPDATE agents SET interactive_shell=$1 WHERE key=$2`, on, key)
 	return err
 }
 
 // SetAgentWrapupPrompt stores an agent's wrap-up (settlement) prompt. Empty string
-// means "use the code built-in default" — resolved at runtime by resolveWrapup.
+// means "use the code built-in default" -- resolved at runtime by resolveWrapup.
 func (d *DB) SetAgentWrapupPrompt(key, prompt string) error {
 	_, err := d.Exec(`UPDATE agents SET wrapup_prompt=$1 WHERE key=$2`, prompt, key)
 	return err
 }
 
 // SetAgentWrapupMaxTurns stores the wrap-up phase's own turn budget. 0 means "use
-// the code built-in default" — resolved at runtime by resolveWrapupTurns.
+// the code built-in default" -- resolved at runtime by resolveWrapupTurns.
 func (d *DB) SetAgentWrapupMaxTurns(key string, n int) error {
 	_, err := d.Exec(`UPDATE agents SET wrapup_max_turns=$1 WHERE key=$2`, n, key)
 	return err
@@ -1083,7 +1083,7 @@ func (d *DB) SetAgentWrapupMaxTurns(key string, n int) error {
 
 // SetAgentTaskTimeoutWrapup stores an agent's task-timeout wrap-up prompt (empty =
 // use code built-in default; only worker/planner have one) and its turn budget
-// (0 = default). Resolved at runtime by resolveTaskTimeoutWrapup / …Turns.
+// (0 = default). Resolved at runtime by resolveTaskTimeoutWrapup / ...Turns.
 func (d *DB) SetAgentTaskTimeoutWrapup(key, prompt string, maxTurns int) error {
 	_, err := d.Exec(`UPDATE agents SET task_timeout_wrapup_prompt=$1, task_timeout_wrapup_max_turns=$2 WHERE key=$3`, prompt, maxTurns, key)
 	return err
@@ -1099,8 +1099,8 @@ func (d *DB) SetAgentRunSeconds(key string, runSecs int) error {
 }
 
 // SetAgentTriggerBehavior stores an agent's P3 trigger post-processing策略:
-// runMode(serial|parallel) / mergeMode(by_task|all|none) / maxParallel(parallel 用,0=不限)。
-// 枚举做白名单校验,非法值回落默认,避免脏数据把调度 pump 带偏。
+// runMode(serial|parallel) / mergeMode(by_task|all|none) / maxParallel(parallel 用,0=不限).
+// 枚举做白名单校验,非法值回落默认,避免脏数据把调度 pump 带偏.
 func (d *DB) SetAgentTriggerBehavior(key, runMode, mergeMode string, maxParallel int) error {
 	switch runMode {
 	case "serial", "parallel":
@@ -1157,21 +1157,21 @@ func (d *DB) CurrentPrompt(agentID int64) (string, error) {
 // SeedPromptIfEmpty writes the code-default template as the agent's first prompt
 // version ONLY when it has none yet (current_prompt_id IS NULL). Mirrors
 // SeedTool's first-insert-only philosophy: a user's edited prompt is never
-// clobbered on restart. Idempotent — a no-op once any version exists.
+// clobbered on restart. Idempotent -- a no-op once any version exists.
 func (d *DB) SeedPromptIfEmpty(agentID int64, tmpl string) error {
 	var cur sql.NullInt64
 	if err := d.QueryRow(`SELECT current_prompt_id FROM agents WHERE id=$1`, agentID).Scan(&cur); err != nil {
 		return err
 	}
 	if cur.Valid {
-		return nil // already seeded or user-edited → leave it
+		return nil // already seeded or user-edited -> leave it
 	}
 	_, err := d.SavePrompt(agentID, tmpl, "内置默认", "system")
 	return err
 }
 
 // ResetPromptToDefault appends the code-default template as a new version and
-// points current at it — the explicit "恢复为内置默认" action.
+// points current at it -- the explicit "恢复为内置默认" action.
 func (d *DB) ResetPromptToDefault(agentID int64, tmpl string) (int, error) {
 	return d.SavePrompt(agentID, tmpl, "恢复为内置默认", "system")
 }
@@ -1444,7 +1444,7 @@ func (d *DB) DeleteMCP(id int64) error {
 	return tx.Commit()
 }
 
-// ---------- Skill visibility (agent × skill_name) ----------
+// ---------- Skill visibility (agent x skill_name) ----------
 
 // AgentSkillNames returns the skill directory names visible to an agent.
 func (d *DB) AgentSkillNames(agentID int64) ([]string, error) {
@@ -1518,7 +1518,7 @@ func (d *DB) DeleteSkillVisibility(skillName string) error {
 	return err
 }
 
-// ---------- Visibility (agent × mcp) ----------
+// ---------- Visibility (agent x mcp) ----------
 
 // AgentVisible returns the resource ids of a kind visible to an agent.
 func (d *DB) AgentVisible(agentID int64, kind string) ([]int64, error) {
@@ -1557,7 +1557,7 @@ func (d *DB) ResourceAgents(kind string, resourceID int64) ([]int64, error) {
 }
 
 // SetAgentVisibilityKind replaces the full set of visible resources of a kind for
-// an agent (agent-side bulk write). Bidirectional with the resource-side view —
+// an agent (agent-side bulk write). Bidirectional with the resource-side view --
 // both read/write the same agent_visibility rows.
 func (d *DB) SetAgentVisibilityKind(agentID int64, kind string, resourceIDs []int64) error {
 	tx, err := d.Begin()

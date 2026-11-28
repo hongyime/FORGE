@@ -36,7 +36,7 @@ type ArchiveRenderInput struct {
 	BlockID   string
 	Tier      Tier
 	SessionID string
-	// CreatedAt is an RFC3339 timestamp supplied by the caller — this package
+	// CreatedAt is an RFC3339 timestamp supplied by the caller -- this package
 	// does not read the clock.
 	CreatedAt string
 	StartRef  string
@@ -53,7 +53,7 @@ type ArchiveRenderInput struct {
 
 // RenderArchive produces the markdown for one archive file.
 //
-// Content is written verbatim — no truncation, ever. Tool output is already
+// Content is written verbatim -- no truncation, ever. Tool output is already
 // bounded upstream by the host's capture layer, and the archive is the only
 // path back to the originals: shortening it here would make the guarantee a
 // lie.
@@ -94,9 +94,9 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 	}
 	b.WriteString("---\n\n")
 
-	fmt.Fprintf(&b, "# 归档 %s · Tier %d · %s–%s\n\n", in.BlockID, in.Tier, in.StartRef, in.EndRef)
+	fmt.Fprintf(&b, "# 归档 %s . Tier %d . %s-%s\n\n", in.BlockID, in.Tier, in.StartRef, in.EndRef)
 	if s := strings.TrimSpace(in.Summary); s != "" {
-		b.WriteString("**摘要**（当前在上下文中生效的版本）：\n\n")
+		b.WriteString("**摘要**(当前在上下文中生效的版本):\n\n")
 		for _, line := range strings.Split(s, "\n") {
 			b.WriteString("> ")
 			b.WriteString(line)
@@ -128,7 +128,7 @@ func RenderArchive(in ArchiveRenderInput) []byte {
 // path to its own archive. The relative one is for a human following links; the
 // absolute one is what a Read tool needs.
 func writeBlockEntry(b *strings.Builder, blk CompressionBlock) {
-	fmt.Fprintf(b, "## %s · Tier %d · %s–%s\n\n", blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef)
+	fmt.Fprintf(b, "## %s . Tier %d . %s-%s\n\n", blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef)
 	if blk.Topic != "" {
 		fmt.Fprintf(b, "**%s**\n\n", blk.Topic)
 	}
@@ -137,10 +137,10 @@ func writeBlockEntry(b *strings.Builder, blk CompressionBlock) {
 		b.WriteString("\n\n")
 	}
 	if blk.ArchiveRel != "" {
-		fmt.Fprintf(b, "> 下级归档：[`%s`](%s)\n", blk.ArchiveRel, relLink(blk.ArchiveRel))
+		fmt.Fprintf(b, "> 下级归档:[`%s`](%s)\n", blk.ArchiveRel, relLink(blk.ArchiveRel))
 	}
 	if blk.ArchivePath != "" {
-		fmt.Fprintf(b, "> 绝对路径：`%s`\n", blk.ArchivePath)
+		fmt.Fprintf(b, "> 绝对路径:`%s`\n", blk.ArchivePath)
 	}
 	b.WriteString("\n")
 }
@@ -161,28 +161,28 @@ func writeMessageEntry(b *strings.Builder, m CoreMessage, ref, level string) {
 	}
 	switch m.ContentType {
 	case CTReasoning:
-		fmt.Fprintf(b, "%s %s · %s · thinking\n\n", level, label, m.Role)
+		fmt.Fprintf(b, "%s %s . %s . thinking\n\n", level, label, m.Role)
 		b.WriteString(m.Text)
 		b.WriteString("\n\n")
 	case CTToolCall:
-		fmt.Fprintf(b, "%s %s · %s · tool_use · %s\n\n", level, label, m.Role, m.ToolName)
+		fmt.Fprintf(b, "%s %s . %s . tool_use . %s\n\n", level, label, m.Role, m.ToolName)
 		writeFenced(b, m.Text, "json")
 	case CTToolResult:
 		name := m.ToolName
 		if name == "" {
 			name = "tool"
 		}
-		fmt.Fprintf(b, "%s %s · tool_result · %s\n\n", level, label, name)
+		fmt.Fprintf(b, "%s %s . tool_result . %s\n\n", level, label, name)
 		writeFenced(b, m.Text, "")
 	default:
-		fmt.Fprintf(b, "%s %s · %s\n\n", level, label, m.Role)
+		fmt.Fprintf(b, "%s %s . %s\n\n", level, label, m.Role)
 		b.WriteString(m.Text)
 		b.WriteString("\n\n")
 	}
 }
 
 // writeFenced wraps body in a code fence long enough to survive any fence the
-// body itself contains — tool output frequently includes markdown.
+// body itself contains -- tool output frequently includes markdown.
 func writeFenced(b *strings.Builder, body, lang string) {
 	fence := "```"
 	for strings.Contains(body, fence) {

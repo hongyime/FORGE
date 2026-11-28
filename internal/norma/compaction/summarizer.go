@@ -18,7 +18,7 @@ const (
 
 // summarySystemPrompt is the summarizer's system prompt (== claude-code
 // streamCompactSummary fallback path). Thinking is disabled and no tools are
-// offered; the no-tools guardrails live in the user prompt (§7).
+// offered; the no-tools guardrails live in the user prompt (section 7).
 const summarySystemPrompt = "You are a helpful AI assistant tasked with summarizing conversations."
 
 // ProviderSummarizer builds a Summarizer backed by an llm.Provider. It replays
@@ -94,9 +94,9 @@ func streamSummary(ctx context.Context, p llm.Provider, maxOut int, head []llm.M
 			return text, nil
 		}
 		if IsOverflow(callErr) {
-			return "", callErr // PTL — let the caller truncate, don't burn streaming retries
+			return "", callErr // PTL -- let the caller truncate, don't burn streaming retries
 		}
-		lastErr = callErr // transient — retry
+		lastErr = callErr // transient -- retry
 	}
 	return "", lastErr
 }
@@ -104,7 +104,7 @@ func streamSummary(ctx context.Context, p llm.Provider, maxOut int, head []llm.M
 // pairForReplay drops dangling tool_use / tool_result blocks so the replayed head
 // is a valid request (the working-set boundary may split a tool_use from its
 // result). Mirrors claude-code's ensureToolResultPairing intent (drop, not
-// synthesize — summarization only needs the surrounding text). Messages left
+// synthesize -- summarization only needs the surrounding text). Messages left
 // empty are removed.
 func pairForReplay(msgs []llm.Message) []llm.Message {
 	useIDs := map[string]bool{}
@@ -144,9 +144,9 @@ func pairForReplay(msgs []llm.Message) []llm.Message {
 
 // truncateHeadForPTLRetry drops the oldest API-round groups when the summary
 // request itself overflows (== claude-code truncateHeadForPTLRetry, 20% fallback
-// branch — Norma cannot read a precise token gap from the provider error). It
+// branch -- Norma cannot read a precise token gap from the provider error). It
 // strips a leading retry marker, groups by API round, drops floor(20%) of the
-// oldest groups (≥1, keeping ≥1), and re-prepends the marker if the result would
+// oldest groups (>=1, keeping >=1), and re-prepends the marker if the result would
 // start with an assistant message (the API requires a user-first message).
 func truncateHeadForPTLRetry(msgs []llm.Message) ([]llm.Message, bool) {
 	input := msgs
@@ -217,7 +217,7 @@ func formatCompactSummary(raw string) string {
 }
 
 // compactPrompt is the full summary-request user message:
-// NO_TOOLS_PREAMBLE + BASE_COMPACT_PROMPT + NO_TOOLS_TRAILER (§7).
+// NO_TOOLS_PREAMBLE + BASE_COMPACT_PROMPT + NO_TOOLS_TRAILER (section 7).
 var compactPrompt = noToolsPreamble + baseCompactPrompt + noToolsTrailer
 
 // noToolsPreamble == claude-code NO_TOOLS_PREAMBLE (prompt.ts:19-26).
@@ -225,7 +225,7 @@ const noToolsPreamble = `CRITICAL: Respond with TEXT ONLY. Do NOT call any tools
 
 - Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool.
 - You already have all the context you need in the conversation above.
-- Tool calls will be REJECTED and will waste your only turn — you will fail the task.
+- Tool calls will be REJECTED and will waste your only turn -- you will fail the task.
 - Your entire response must be plain text: an <analysis> block followed by a <summary> block.
 
 `
@@ -233,7 +233,7 @@ const noToolsPreamble = `CRITICAL: Respond with TEXT ONLY. Do NOT call any tools
 // noToolsTrailer == claude-code NO_TOOLS_TRAILER (prompt.ts:269-272).
 const noToolsTrailer = `
 
-REMINDER: Do NOT call any tools. Respond with plain text only — an <analysis> block followed by a <summary> block. Tool calls will be rejected and you will fail the task.`
+REMINDER: Do NOT call any tools. Respond with plain text only -- an <analysis> block followed by a <summary> block. Tool calls will be rejected and you will fail the task.`
 
 // baseCompactPrompt == claude-code BASE_COMPACT_PROMPT (prompt.ts:61-143), verbatim
 // (including the DETAILED_ANALYSIS_INSTRUCTION_BASE it interpolates and the source

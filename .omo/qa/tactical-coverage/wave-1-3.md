@@ -1,4 +1,4 @@
-# Tactical coverage waves 1–3
+# Tactical coverage waves 1-3
 
 Date: 2026-11-22. No target names, addresses, or scan output.
 
@@ -23,10 +23,10 @@ Date: 2026-11-22. No target names, addresses, or scan output.
 
 ## Commands
 
-- `./scripts/test-with-pg.sh -count=1 -timeout 240s -run 'Test(CampaignDequeues|CampaignResumes|CampaignCancel|TacticalSkip|ExploitHillClimb|IntakeTypedTarget|TypedPostChain|TypedLadderEmits|TypedLadderTerminates|Persistence)'` — PASS (server package).
-- `go build -o /tmp/forge ./cmd/forge` — PASS.
-- `cd web && npm ci && npm run test && npm run check && npm run build:static` — PASS (85 tests, Biome clean, 24 static pages).
-- `./scripts/live-qa-preflight.sh` on this host — FAIL closed on the runner check. VPN was not probed. No target traffic.
+- `./scripts/test-with-pg.sh -count=1 -timeout 240s -run 'Test(CampaignDequeues|CampaignResumes|CampaignCancel|TacticalSkip|ExploitHillClimb|IntakeTypedTarget|TypedPostChain|TypedLadderEmits|TypedLadderTerminates|Persistence)'` -- PASS (server package).
+- `go build -o /tmp/forge ./cmd/forge` -- PASS.
+- `cd web && npm ci && npm run test && npm run check && npm run build:static` -- PASS (85 tests, Biome clean, 24 static pages).
+- `./scripts/live-qa-preflight.sh` on this host -- FAIL closed on the runner check. VPN was not probed. No target traffic.
 
 ## Not claimed
 

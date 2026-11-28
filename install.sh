@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FORGE 설치 스크립트: ① 전부 Docker  ② 로컬 컴파일 실행
+# FORGE 설치 스크립트: 1. 전부 Docker  2. 로컬 컴파일 실행
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 
@@ -10,7 +10,7 @@ die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
-# ── docker 환경 감지 / 자동 설치 ──────────────────
+# -- docker 환경 감지 / 자동 설치 ------------------
 ensure_docker(){
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     ok "docker 와 docker compose 를 확인했습니다"; return
@@ -30,7 +30,7 @@ ensure_docker(){
   esac
 }
 
-# ── ① 전부 Docker ──────────────────────────────
+# -- 1. 전부 Docker ------------------------------
 install_docker(){
   ensure_docker
   if [ ! -f .env ]; then
@@ -45,19 +45,19 @@ install_docker(){
   else
     info "이미 있는 .env 파일을 그대로 사용합니다"
   fi
-  info "이미지를 빌드해 기동합니다…"
+  info "이미지를 빌드해 기동합니다..."
   if ! docker compose up -d --build; then
     warn "이미지를 빌드하지 못했습니다(Dockerfile 의 dist/<arch>/forge 바이너리가 준비되었는지, 네트워크가 되는지 확인하세요)"
     warn "이 스크립트를 다시 실행해 \"2) 로컬 실행 (go 컴파일)\" 을 고르거나, README \"소스에서 단일 바이너리 컴파일\" 경로로 빌드할 수도 있습니다"
     die "Docker Compose(전부 Docker) 기동에 실패했습니다"
   fi
-  ok "기동을 완료했습니다 → http://localhost:8787"
+  ok "기동을 완료했습니다 -> http://localhost:8787"
   info "첫 접속 시 /setup 화면에서 관리자 비밀번호를 설정하십시오(8자 이상, 설정 토큰은 없습니다)"
   info "무인 초기화가 필요하면 .env 의 FORGE_ADMIN_PASSWORD (8자 이상) 을 쓰십시오   (기본 게시 주소는 127.0.0.1 이며 .env 의 FORGE_BIND 로 바꿉니다)"
   info "로그 확인: docker compose logs -f forge"
 }
 
-# ── ② 로컬 컴파일 실행 ────────────────────────────
+# -- 2. 로컬 컴파일 실행 ----------------------------
 install_local(){
   echo "데이터베이스 설치 방식:"
   echo "  1) 기존 PostgreSQL 에 연결"
@@ -100,18 +100,18 @@ JSON
 
   # 프런트엔드를 내장하려면 node 로 정적 산출물을 만들어야 합니다
   if command -v npm >/dev/null 2>&1; then
-    info "프런트엔드 정적 산출물을 빌드합니다…"
+    info "프런트엔드 정적 산출물을 빌드합니다..."
     ( cd web && npm ci && npm run build:static )
     rm -rf server/webui/dist && mkdir -p server/webui && cp -r web/out server/webui/dist
-    info "프런트엔드를 내장한 단일 바이너리를 컴파일합니다…"
+    info "프런트엔드를 내장한 단일 바이너리를 컴파일합니다..."
     CGO_ENABLED=0 go build -tags embedui -trimpath -o forge ./cmd/forge
   else
     warn "npm 을 찾을 수 없습니다: 프런트엔드를 내장하지 않은 백엔드만 컴파일합니다 (프런트엔드는 npm run dev 로 따로 실행)"
     CGO_ENABLED=0 go build -o forge ./cmd/forge
   fi
-  ok "컴파일을 완료했습니다 → ./forge"
+  ok "컴파일을 완료했습니다 -> ./forge"
 
-  info "기동합니다… (Ctrl-C 로 종료). 기본 바인딩은 127.0.0.1:8787 이며, 첫 접속 시 /setup 화면에서 관리자 비밀번호를 설정하십시오(8자 이상)"
+  info "기동합니다... (Ctrl-C 로 종료). 기본 바인딩은 127.0.0.1:8787 이며, 첫 접속 시 /setup 화면에서 관리자 비밀번호를 설정하십시오(8자 이상)"
   ./forge
 }
 

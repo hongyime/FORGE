@@ -7,11 +7,11 @@ import (
 
 func TestCredsMaskValue(t *testing.T) {
 	cases := []struct{ value, want string }{
-		{"sk-ant-api03-abcdefghijklmnop9876", "sk-a…9876 (len=33)"},
-		{"abcdefghijkl", "abcd…ijkl (len=12)"},
-		{"abc12345", "…45 (len=8)"},
-		{"abc", "…bc (len=3)"},
-		{"a", "… (len=1)"},
+		{"sk-ant-api03-abcdefghijklmnop9876", "sk-a...9876 (len=33)"},
+		{"abcdefghijkl", "abcd...ijkl (len=12)"},
+		{"abc12345", "...45 (len=8)"},
+		{"abc", "...bc (len=3)"},
+		{"a", "... (len=1)"},
 	}
 	for _, tc := range cases {
 		got := maskValue(tc.value)

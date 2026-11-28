@@ -89,7 +89,7 @@ export default function LogsPage() {
   const pausedRef = React.useRef(false);
   pausedRef.current = paused;
 
-  // Minimum db_id seen — used as the cursor for loading older history.
+  // Minimum db_id seen -- used as the cursor for loading older history.
   const minDbId = React.useMemo(() => {
     let min = 0;
     for (const l of lines) {
@@ -220,8 +220,8 @@ export default function LogsPage() {
             {t("clear")}
           </Button>
           <span className="ml-auto text-muted-foreground text-xs">
-            {t("totalLines", { count: counts.total })} ·{" "}
-            <span className="text-amber-600 dark:text-amber-400">{t("warnCount", { count: counts.warn })}</span> ·{" "}
+            {t("totalLines", { count: counts.total })} .{" "}
+            <span className="text-amber-600 dark:text-amber-400">{t("warnCount", { count: counts.warn })}</span> .{" "}
             <span className="text-red-600 dark:text-red-400">{t("errorCount", { count: counts.error })}</span>
           </span>
         </div>

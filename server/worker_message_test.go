@@ -8,7 +8,7 @@ import (
 )
 
 // After the worker-message rework, the human-message path no longer goes through
-// ControlWork with an "intervene" action — it runs the intent in a dedicated
+// ControlWork with an "intervene" action -- it runs the intent in a dedicated
 // goroutine (runDetachedIntent) and pauses, if needed, with the ordinary "pause"
 // action. Guard that ControlWork only knows pause|cancel so a reintroduced
 // "intervene" caller fails loudly instead of silently no-op'ing.
@@ -21,7 +21,7 @@ func TestControlWorkRejectsRemovedInterveneAction(t *testing.T) {
 }
 
 // A control request for an intent with no live work is a conflict, not a panic or
-// a silent success — the same guard the message handler relies on when a run has
+// a silent success -- the same guard the message handler relies on when a run has
 // already finished between the UI read and the request.
 func TestControlWorkConflictsWhenNoWorkRegistered(t *testing.T) {
 	e := NewEngine(nil)

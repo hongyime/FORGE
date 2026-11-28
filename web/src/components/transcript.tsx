@@ -28,7 +28,7 @@ import { getDateLocale } from "@/i18n/datetime";
 import { api } from "@/lib/api";
 import type { Activity, InterceptPending } from "@/lib/types";
 
-// ---- per-agent lane color (planner + work#1/#2/#3 …) ---------------------------
+// ---- per-agent lane color (planner + work#1/#2/#3 ...) ---------------------------
 const workerColors = ["bg-sky-600", "bg-violet-600", "bg-teal-600", "bg-pink-600", "bg-orange-600"];
 function workerColor(name: string): string {
   if (name === "planner") return "bg-amber-600"; // the intent generator, distinct
@@ -43,7 +43,7 @@ const chip = (worker: string) => `mt-0.5 shrink-0 rounded px-1 text-2xs font-med
 // useInView latches true when the ref'd element first comes within `rootMargin` of
 // the enclosing scroll viewport. Blocks that always show their full body (user
 // bubbles, answers) use it to defer fetching that body until they're about to be
-// seen — so opening a long thread doesn't fire a detail request for every off-
+// seen -- so opening a long thread doesn't fire a detail request for every off-
 // screen step. Observes the ScrollArea viewport (falls back to eager load when
 // IntersectionObserver is unavailable, e.g. SSR).
 function useInView(rootMargin = "400px"): [React.RefObject<HTMLDivElement | null>, boolean] {
@@ -85,9 +85,9 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
   const out: Group[] = [];
   const byToolId = new Map<string, Extract<Group, { type: "tool" }>>();
   for (const s of steps) {
-    if (s.kind === "usage") continue; // live token-usage marker — not a rendered step
+    if (s.kind === "usage") continue; // live token-usage marker -- not a rendered step
     if (s.kind === "round") {
-      out.push({ type: "round", key: s.seq, label: s.summary || "" }); // planner round boundary (empty → localized fallback at render)
+      out.push({ type: "round", key: s.seq, label: s.summary || "" }); // planner round boundary (empty -> localized fallback at render)
       continue;
     }
     if (s.kind === "intercept_request") {
@@ -95,12 +95,12 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
       continue;
     }
     if (s.kind === "user" || s.kind === "intent") {
-      // human turn OR the LLM-generated intent leading a worker session — both are
+      // human turn OR the LLM-generated intent leading a worker session -- both are
       // right-aligned bubbles; `intent` swaps the avatar to a non-human icon.
       out.push({ type: "user", key: s.seq, step: s, intent: s.kind === "intent" });
       continue;
     }
-    // In a chat (main agent) the assistant's text/result IS the answer — render it
+    // In a chat (main agent) the assistant's text/result IS the answer -- render it
     // full (markdown), never collapsed. thinking still folds into a compact block.
     if (s.kind === "result" || (chat && s.kind === "text")) {
       out.push({ type: "answer", key: s.seq, step: s });
@@ -113,7 +113,7 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
       continue;
     }
     if (s.kind === "tool_result") {
-      // bind to its tool_use by id (NOT adjacency — tools can run in parallel)
+      // bind to its tool_use by id (NOT adjacency -- tools can run in parallel)
       const g = s.tool_use_id ? byToolId.get(s.tool_use_id) : undefined;
       if (g && !g.result) g.result = s;
       else out.push({ type: "tool", key: s.seq, worker: s.worker, result: s }); // orphan result
@@ -162,7 +162,7 @@ function ActivityTime({ ts }: { ts: string }) {
 }
 
 // toolInputText renders a tool_use input for display. For Bash it pulls the shell
-// command out of the raw input JSON ({"command":…,"description":…}) so the UI shows
+// command out of the raw input JSON ({"command":...,"description":...}) so the UI shows
 // the command itself instead of JSON; other tools fall back to the raw text.
 function toolInputText(tool: string, raw: string): string {
   if (tool !== "Bash") return raw;
@@ -172,7 +172,7 @@ function toolInputText(tool: string, raw: string): string {
     if (o && typeof o.command === "string") return o.command;
   } catch {
     // collapsed-row summaries are truncated to ~200 chars by the backend, so the
-    // JSON tail is cut off and JSON.parse fails — fall through and extract the
+    // JSON tail is cut off and JSON.parse fails -- fall through and extract the
     // "command" field by hand, tolerating the missing closing quote.
   }
   const m = raw.match(/"command"\s*:\s*"((?:\\.|[^"\\])*)/);
@@ -181,7 +181,7 @@ function toolInputText(tool: string, raw: string): string {
       // re-wrap the captured body and parse to unescape \n, \", \\, etc.
       return JSON.parse(`"${m[1]}"`);
     } catch {
-      // truncated mid-escape — unescape the common sequences best-effort.
+      // truncated mid-escape -- unescape the common sequences best-effort.
       return m[1].replace(/\\(["\\/nrt])/g, (_s, c) => unescapeCommon(c));
     }
   }
@@ -385,7 +385,7 @@ function ToolBlock({
   const [detail, setDetail] = React.useState<string | null>(null);
   // what we last loaded, keyed by the underlying step seqs. When the tool result
   // arrives after we expanded mid-run (command only), this key changes and the
-  // effect below re-fetches — so the output shows up instead of being cached out.
+  // effect below re-fetches -- so the output shows up instead of being cached out.
   const loadedKey = React.useRef<string | null>(null);
   const { use, result } = group;
   const toolName = use?.tool || result?.tool || t("tool.name");
@@ -399,10 +399,10 @@ function ToolBlock({
     ? use.summary.slice(toolName.length).trimStart()
     : (use?.summary ?? "");
   const cmd = toolInputText(toolName, rawCmd);
-  // status only — the full result lives behind the expand (output section), not previewed inline
+  // status only -- the full result lives behind the expand (output section), not previewed inline
   let statusText = t("tool.failed");
   if (running) statusText = t("tool.running");
-  else if (ok) statusText = "✓";
+  else if (ok) statusText = "[ok]";
 
   // key over the seqs we'd load; changes when the result (or command) arrives.
   const detailKey = `${use?.seq ?? ""}:${result?.seq ?? ""}`;
@@ -411,7 +411,7 @@ function ToolBlock({
     let live = true;
     const segs: { label: string; seq: number; cmd?: boolean }[] = [];
     if (use) segs.push({ label: t("tool.command"), seq: use.seq, cmd: true });
-    if (result) segs.push({ label: t("tool.output") + (result.is_error ? " ✕" : " ✓"), seq: result.seq });
+    if (result) segs.push({ label: t("tool.output") + (result.is_error ? " [x]" : " [ok]"), seq: result.seq });
     void Promise.all(
       segs.map((x) =>
         getDetail(x.seq)
@@ -516,7 +516,7 @@ function MessageBlock({
   const speak = group.steps.filter((s) => s.kind !== "thinking");
   const hasThinking = group.steps.some((s) => s.kind === "thinking");
   const isError = group.steps.some((s) => s.is_error);
-  const body = (speak.length ? speak : group.steps).map((s) => s.summary).join("  ") || "…";
+  const body = (speak.length ? speak : group.steps).map((s) => s.summary).join("  ") || "...";
   const Icon = isError ? Flag : MessageSquare;
   const tone = isError ? "text-red-600 dark:text-red-400" : "text-foreground";
 
@@ -554,7 +554,7 @@ function MessageBlock({
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
         <span className={`min-w-0 flex-1 truncate ${tone}`}>
           {body}
-          {hasThinking && <span className="ml-1 text-2xs text-muted-foreground">· {t("withThinking")}</span>}
+          {hasThinking && <span className="ml-1 text-2xs text-muted-foreground">. {t("withThinking")}</span>}
         </span>
       </button>
       {open && (
@@ -568,7 +568,7 @@ function MessageBlock({
 
 // UserRow renders a right-aligned chat bubble: either a human turn (the message you
 // sent the main agent) or, in a worker session, the LLM-generated intent that leads
-// it (intent=true) — same bubble, but a target icon instead of the human avatar.
+// it (intent=true) -- same bubble, but a target icon instead of the human avatar.
 // summary is a truncated first line, so the full message is pulled from the detail
 // and shown in full (bubble is whitespace-pre-wrap, so long/multi-line text wraps).
 // fmtBytes renders a human file size for attachment chips.
@@ -581,7 +581,7 @@ function fmtBytes(n: number): string {
 type MsgAttachment = { name: string; path: string; size: number };
 
 // parseUserBody splits a user turn's body into text + attachments. The backend stores
-// Detail as JSON {text, attachments} when files were uploaded, else plain text — so we
+// Detail as JSON {text, attachments} when files were uploaded, else plain text -- so we
 // parse defensively and fall back to treating the whole body as text.
 function parseUserBody(body: string): { text: string; attachments: MsgAttachment[] } {
   if (body.startsWith("{")) {
@@ -659,7 +659,7 @@ function UserRow({
   );
 }
 
-// AnswerBlock renders the agent's FINAL answer (kind="result") in full — never
+// AnswerBlock renders the agent's FINAL answer (kind="result") in full -- never
 // collapsed. The summary is a truncated first line, so the full text is pulled
 // from the detail and shown inline.
 function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: number) => Promise<string> }) {
@@ -699,7 +699,7 @@ function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: num
 }
 
 // ExecView renders an agent execution replay (planner / worker / main agent) in
-// the compact, grouped, expand-to-detail format — thinking, tool calls/results,
+// the compact, grouped, expand-to-detail format -- thinking, tool calls/results,
 // and (for the main agent) the human turns. Worker lane chips show only when the
 // view actually mixes agents.
 function ExecView({
@@ -751,7 +751,7 @@ function ExecView({
 }
 
 // Transcript renders a session's activity as a compact grouped execution replay:
-// human turns, thinking, tool calls (command+result paired), and messages — for
+// human turns, thinking, tool calls (command+result paired), and messages -- for
 // the main agent (interactive) and worker/planner (read-only) alike.
 export function Transcript({
   activity,

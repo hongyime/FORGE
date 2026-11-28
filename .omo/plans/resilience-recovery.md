@@ -8,12 +8,12 @@ Why now: the machine restarted at ~09:26Z mid-dispatch and the only reason nothi
 What it will NOT do: no new database, no external orchestrator, no change to FORGE's runtime campaign behaviour, no Python.
 
 ## Observed failure modes (evidence from this run)
-1. **Restart mid-dispatch** — the host rebooted while a worker was running; that worker produced zero changes. Recovery worked only because completed todos were already committed (`git log` was the source of truth).
-2. **Long workers** — several workers ran 22–37 min; the harness reports "poll inactivity timeout" at 30 min even when the worker later finishes. A timeout is not a verdict.
-3. **Evidence outside git** — `.omo/` is gitignored; `1bdaf254` and `9c8ba5b6` were empty commits, so a clone cannot reproduce the QA trail.
-4. **Ambient-env test failures** — exporting `FORGE_PG_DSN`/`POSTGRES_*` made `config` tests fail by design; the same suite passed in a clean env. This looks like a regression and wastes a review cycle.
-5. **Late-discovered environment gaps** — the VPN was disconnected and the target list empty, which only surfaced at the final wave.
-6. **Single-writer tree** — everything runs on `main`; a killed worker can leave a dirty tree that blocks the next dispatch.
+1. **Restart mid-dispatch** -- the host rebooted while a worker was running; that worker produced zero changes. Recovery worked only because completed todos were already committed (`git log` was the source of truth).
+2. **Long workers** -- several workers ran 22-37 min; the harness reports "poll inactivity timeout" at 30 min even when the worker later finishes. A timeout is not a verdict.
+3. **Evidence outside git** -- `.omo/` is gitignored; `1bdaf254` and `9c8ba5b6` were empty commits, so a clone cannot reproduce the QA trail.
+4. **Ambient-env test failures** -- exporting `FORGE_PG_DSN`/`POSTGRES_*` made `config` tests fail by design; the same suite passed in a clean env. This looks like a regression and wastes a review cycle.
+5. **Late-discovered environment gaps** -- the VPN was disconnected and the target list empty, which only surfaced at the final wave.
+6. **Single-writer tree** -- everything runs on `main`; a killed worker can leave a dirty tree that blocks the next dispatch.
 
 ## Must have
 1. Work state and evidence are recoverable from a fresh clone.
@@ -28,7 +28,7 @@ What it will NOT do: no new database, no external orchestrator, no change to FOR
 - No Python in the toolchain.
 - No force-push, history rewrite, or removal of the append-only ledger.
 
-## P0 — do immediately (under 1 hour, low risk)
+## P0 -- do immediately (under 1 hour, low risk)
 
 ### P0-1. Track the work state in git
 - Un-ignore and commit `.omo/plans/`, `.omo/ulw-execute/ledger.jsonl`, and a curated evidence tree (either un-ignore `.omo/qa/` or mirror it to `docs/qa/<plan>/`).
@@ -45,7 +45,7 @@ What it will NOT do: no new database, no external orchestrator, no change to FOR
 - Document both in `AGENTS.md` Commands.
 - Acceptance: both scripts exit 0 on the current tree; the suite result is identical with hostile ambient env vars set.
 
-## P1 — this week (medium)
+## P1 -- this week (medium)
 
 ### P1-1. Crash-recovery resume command
 - `forge-work resume` (small Go or shell script): read `.omo/boulder.json`, the plan checkboxes, `git status`, and `git log`; verify HEAD matches the last recorded checkpoint; print the next unchecked task; refuse to resume on a dirty tree unless `--stash` is passed.
@@ -59,7 +59,7 @@ What it will NOT do: no new database, no external orchestrator, no change to FOR
 - Reviewers write partial evidence every ~5 minutes to the evidence file and must emit a verdict on a bounded scope; the orchestrator treats a timeout as `inconclusive` (never a pass) and re-dispatches a smaller review.
 - Acceptance: no reviewer run can end with silence; every F-row has a verdict or an explicit `inconclusive` record.
 
-## P2 — next (larger, after P0/P1 prove out)
+## P2 -- next (larger, after P0/P1 prove out)
 
 ### P2-1. Per-wave worktree isolation
 - Each wave runs in `forge-wt/<plan>-<wave>`, auto-commits per todo, and merges to `main` only after verification. A crash leaves `main` clean and the worktree recoverable.

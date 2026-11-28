@@ -10,7 +10,7 @@ import (
 )
 
 // conversations.go 의 대화(채팅) API 에러 응답을 영어 기본 출력으로 유지하는 회귀 방어 테스트다.
-// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글·중국어 한자 0, 라틴 문자 포함)를 재사용한다.
+// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를 재사용한다.
 
 // TestConversationErrorConstantsLocalized 는 응답 상수 12종이 전부 영어 기본값임을 단언한다.
 // 핸들러는 s.pg(w)(DB)를 먼저 거쳐 DB 없는 이 호스트에서 끝까지 못 도므로, 상수 자체를
@@ -40,7 +40,7 @@ func TestConversationErrorConstantsLocalized(t *testing.T) {
 
 // TestDecodeConversationRequestTooLargeLocalized 는 요청 본문 초과 경로를 실제 HTTP 응답
 // 본문까지 검사한다. decodeConversationRequest 는 Server(DB)를 거치지 않는 패키지 함수라
-// DB 없이 돌 수 있고, 상수가 응답에 실제로 실리는 연결까지 확인한다(요청 본문 초과 →
+// DB 없이 돌 수 있고, 상수가 응답에 실제로 실리는 연결까지 확인한다(요청 본문 초과 ->
 // 413 + 영어 기본 문구).
 func TestDecodeConversationRequestTooLargeLocalized(t *testing.T) {
 	// 64KB 한도를 넘기는 유효 JSON 본문. MaxBytesReader 가 읽기 도중 한도 초과를 돌려준다.
@@ -70,7 +70,7 @@ func TestDecodeConversationRequestTooLargeLocalized(t *testing.T) {
 
 // TestConversationDefaultTitlesLocalized 는 대화 기본 제목 두 상수(F8)가 영어 기본값이고 서로
 // 구별됨을 단언한다. convDefaultTitle 은 생성 기본값이자 자동 제목 분기의 센티넬이므로,
-// 중국어 "新对话" 로 되돌아가면 사용자가 대화 목록·삭제 다이얼로그에서 중국어를 보게 된다.
+// 중국어 "新对话" 로 되돌아가면 사용자가 대화 목록.삭제 다이얼로그에서 중국어를 보게 된다.
 func TestConversationDefaultTitlesLocalized(t *testing.T) {
 	assertEnglishOutput(t, "default_title", convDefaultTitle)
 	assertEnglishOutput(t, "attachment_title", convAttachmentTitle)
@@ -104,8 +104,8 @@ func TestConversationRetestReasonsLocalized(t *testing.T) {
 }
 
 // TestTranscriptErrorSummaryLocalized 는 활동 전사 오류 래퍼(F9)를 핀 고정한다. 채팅 턴
-// (라벨 없음)과 작업 메인 에이전트("메인 에이전트") 두 호출이 같은 "(…오류: …)" 형태로
-// 나오고, 안쪽 err 원문은 그대로 보존되며 래퍼에 중국어 한자·전각 부호가 없어야 한다.
+// (라벨 없음)과 작업 메인 에이전트("메인 에이전트") 두 호출이 같은 "(...오류: ...)" 형태로
+// 나오고, 안쪽 err 원문은 그대로 보존되며 래퍼에 중국어 한자.전각 부호가 없어야 한다.
 func TestTranscriptErrorSummaryLocalized(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -124,8 +124,8 @@ func TestTranscriptErrorSummaryLocalized(t *testing.T) {
 		if !strings.Contains(got, c.errm) {
 			t.Fatalf("%s: err 원문이 보존되지 않았습니다: %q", c.name, got)
 		}
-		// 전각 괄호·콜론이 ASCII 로 치환됐는지 확인한다(F1·fluent-korean 방침).
-		if strings.ContainsAny(got, "（）：") {
+		// 전각 괄호.콜론이 ASCII 로 치환됐는지 확인한다(F1.fluent-korean 방침).
+		if strings.ContainsAny(got, "():") {
 			t.Fatalf("%s: 전각 부호가 남아 있습니다: %q", c.name, got)
 		}
 		// 래퍼 라벨은 영어 기본값이어야 한다(err 원문은 검사 대상이 아니라

@@ -43,7 +43,7 @@ type AdapterSpec struct {
 var adapterSpecs = map[string]AdapterSpec{
 	"claude":   {Name: "claude", Bin: "claude", VersionRe: regexp.MustCompile(`(?i)claude\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print"}, ModelFlag: "--model", Prompt: PromptStdin},
 	"gemini":   {Name: "gemini", Bin: "gemini", VersionRe: regexp.MustCompile(`(?i)gemini\D{0,16}(\d+\.\d+\.\d+)`), ModelFlag: "-m", Prompt: PromptFlag, PromptFlag: "-p"},
-	"opencode": {Name: "opencode", Bin: "opencode", VersionRe: regexp.MustCompile(`(?i)opencode\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"run"}, ModelFlag: "-m", Prompt: PromptPositional, Strip: regexp.MustCompile(`^>\s.*·`)},
+	"opencode": {Name: "opencode", Bin: "opencode", VersionRe: regexp.MustCompile(`(?i)opencode\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"run"}, ModelFlag: "-m", Prompt: PromptPositional, Strip: regexp.MustCompile(`^>\s.*.`)},
 	"pi":       {Name: "pi", Bin: "pi", VersionRe: regexp.MustCompile(`(?i)\bpi\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print", "--mode", "text", "-t", ""}, ModelFlag: "--model", Prompt: PromptStdin},
 	"agy":      {Name: "agy", Bin: "agy", VersionRe: regexp.MustCompile(`(?i)\bagy\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--output-format", "text"}, ModelFlag: "--model", Prompt: PromptFlag, PromptFlag: "-p"},
 	"copilot":  {Name: "copilot", Bin: "copilot", VersionRe: regexp.MustCompile(`(?i)copilot\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{}, ModelFlag: "--model", Prompt: PromptFlag, PromptFlag: "-p"},
@@ -72,7 +72,7 @@ func LookupAdapter(name string) (AdapterSpec, bool) {
 var unsupportedProbes = map[string]string{
 	"gh":     "gh is not a general LLM runner; use a CLI adapter or an HTTP profile",
 	"ollama": "ollama is a local model server, not a CLI adapter; point an OpenAI-compatible HTTP profile at http://127.0.0.1:11434/v1",
-	"arkcli": "arkcli is an Ark API/tooling CLI, not a coding-agent runner; it is installed but not adapted by FORGE — configure the same account as an OpenAI-compatible HTTP profile instead",
+	"arkcli": "arkcli is an Ark API/tooling CLI, not a coding-agent runner; it is installed but not adapted by FORGE -- configure the same account as an OpenAI-compatible HTTP profile instead",
 }
 
 var genericVersionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)
@@ -103,7 +103,7 @@ var (
 
 // resolveAdapterLaunch resolves a profile's exe override or PATH lookup into
 // (executable, leading argv). Windows npm shims are never executed: the shim's
-// embedded target is resolved instead — a .js entry runs as node.exe + script,
+// embedded target is resolved instead -- a .js entry runs as node.exe + script,
 // a native .exe is spawned directly (C contract: argv-only, no shell).
 func resolveAdapterLaunch(exePath, bin string) (string, []string, error) {
 	if p := strings.TrimSpace(exePath); p != "" {
@@ -121,7 +121,7 @@ func resolveAdapterLaunch(exePath, bin string) (string, []string, error) {
 	}
 	found, err := exec.LookPath(bin)
 	if err != nil {
-		// PATH lookup failed — try user-local install paths before giving up.
+		// PATH lookup failed -- try user-local install paths before giving up.
 		if p := lookupUserLocalBin(bin); p != "" {
 			return launchTarget(p)
 		}

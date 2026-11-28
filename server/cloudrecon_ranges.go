@@ -21,7 +21,7 @@ type cloudRangeDataset struct {
 }
 
 // cloudRangeDatasets is the refresh set. AWS and GCP publish stable URLs; Azure
-// date-stamps its file, so the pinned snapshot may expire — a failed fetch is a
+// date-stamps its file, so the pinned snapshot may expire -- a failed fetch is a
 // warning and an operator can drop a fresh azure.json into the cache directory.
 var cloudRangeDatasets = []cloudRangeDataset{
 	{"aws.json", "https://ip-ranges.amazonaws.com/ip-ranges.json"},

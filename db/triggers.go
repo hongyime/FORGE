@@ -124,7 +124,7 @@ func (d *DB) TouchTriggerFire(id int64) error {
 
 // TouchTriggerFireGuarded atomically claims an interval fire: it advances
 // last_fire only when the trigger is due, so exactly one node across the fleet
-// fires. A not-due / already-claimed trigger yields sql.ErrNoRows → (false, nil).
+// fires. A not-due / already-claimed trigger yields sql.ErrNoRows -> (false, nil).
 func (d *DB) TouchTriggerFireGuarded(id int64, intervalSec int) (bool, error) {
 	var got int64
 	err := d.QueryRow(`UPDATE agent_triggers SET last_fire=now()
@@ -161,7 +161,7 @@ ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, key, value)
 
 // CompareAndSwapSchedState sets a scheduler watermark only when its current value
 // still matches oldVal. The insert branch handles a missing row; a stale read loses
-// the race (0 rows → (false, nil)) instead of overwriting a newer watermark.
+// the race (0 rows -> (false, nil)) instead of overwriting a newer watermark.
 func (d *DB) CompareAndSwapSchedState(key, oldVal, newVal string) (bool, error) {
 	var got string
 	err := d.QueryRow(`INSERT INTO scheduler_state(key,value) VALUES ($1,$3)
@@ -191,7 +191,7 @@ type TaskEvent struct {
 }
 
 // NewFindingsSince returns findings with node id > lastID across all live tasks,
-// ordered by id (monotonic watermark → no double-fire).
+// ordered by id (monotonic watermark -> no double-fire).
 func (d *DB) NewFindingsSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT n.id, t.id, t.description, t.goal, n.payload
@@ -218,7 +218,7 @@ ORDER BY n.id`, lastID)
 }
 
 // TimedOutTasksSince returns tasks that reached status='timeout' with id > lastID,
-// ordered by id (monotonic watermark → no double-fire across restarts).
+// ordered by id (monotonic watermark -> no double-fire across restarts).
 func (d *DB) TimedOutTasksSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`
 SELECT id, description, goal FROM tasks
@@ -242,7 +242,7 @@ ORDER BY id`, lastID)
 }
 
 // NewTasksSince returns tasks created with id > lastID (excluding deleted),
-// ordered by id (monotonic watermark → no double-fire across restarts). Triggered
+// ordered by id (monotonic watermark -> no double-fire across restarts). Triggered
 // agent runs are conversations, not tasks, so this never fires on its own output.
 func (d *DB) NewTasksSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`
@@ -267,10 +267,10 @@ ORDER BY id`, lastID)
 }
 
 // NewToolCallsSince returns completed tool calls (a tool_result row) with activity
-// id > lastID across all live tasks, ordered by id (monotonic watermark → no
+// id > lastID across all live tasks, ordered by id (monotonic watermark -> no
 // double-fire). It is driven by tool_result rows (the tool finished, so both input
 // and output are available) and joins back to the paired tool_use row for the input.
-// Only task-execution activity is scanned — triggered agent runs are conversations
+// Only task-execution activity is scanned -- triggered agent runs are conversations
 // (conversation_activities), so a tool-call trigger never fires on its own output.
 func (d *DB) NewToolCallsSince(lastID int64) ([]TaskEvent, error) {
 	rows, err := d.Query(`

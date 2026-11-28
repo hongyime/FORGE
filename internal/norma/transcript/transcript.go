@@ -7,7 +7,7 @@
 //
 // The log is the full-fidelity history: every user/assistant/tool message is
 // recorded as it is born. When compaction inserts a boundary, the post-boundary
-// working set — the boundary marker, the summary, and the kept recent tail — is
+// working set -- the boundary marker, the summary, and the kept recent tail -- is
 // ALSO persisted as messages, so a cold-start resume restores the COMPACTED view
 // (via llm.MessagesForAPI, which slices from the last boundary) instead of
 // replaying raw history and re-summarizing. The kept tail
@@ -127,7 +127,7 @@ func (s *Store) Load(path string) ([]Record, error) {
 }
 
 // Messages reconstructs the raw conversation and cumulative usage from records.
-// Boundary records are skipped — the working set is rebuilt by compaction on the
+// Boundary records are skipped -- the working set is rebuilt by compaction on the
 // next turn, not replayed from disk.
 func Messages(recs []Record) ([]llm.Message, llm.Usage) {
 	var msgs []llm.Message

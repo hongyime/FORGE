@@ -23,7 +23,7 @@
 # Every assertion is POSITIVE (a capability that must keep working), so the test
 # only fails on a genuine regression: a rule that stops converting, or a backend
 # that drops support. It deliberately does not assert the negative "backend X
-# cannot do correlations" — that would break when a backend improves. The honest
+# cannot do correlations" -- that would break when a backend improves. The honest
 # limitation is documented in ../README.md, reproduced by this test's commands.
 #
 # POSIX sh (the slim image ships dash). Exits non-zero if any assertion fails.

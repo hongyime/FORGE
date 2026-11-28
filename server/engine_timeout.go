@@ -12,10 +12,10 @@ import (
 	"forge/db"
 )
 
-// 任务级超时协调器(见 docs/任务级超时与收尾设计.md §4/§8.5)。
+// 任务级超时协调器(见 docs/任务级超时与收尾设计.md section 4/section 8.5).
 // 绝对墙钟:每个带 timeout 的任务一个定时 goroutine,到点驱动有序收尾时序:
-//   ① settling → ② worker 停领新意图 / ③ planner 丢弃普通 notify
-//   ④ 等在跑 worker drain(受 grace) → ⑤ 终局一轮 planner 判定 → ⑥ 定终态(带守卫)
+//   1. settling -> 2. worker 停领新意图 / 3. planner 丢弃普通 notify
+//   4. 等在跑 worker drain(受 grace) -> 5. 终局一轮 planner 判定 -> 6. 定终态(带守卫)
 
 const (
 	settleDrainGrace     = 90 * time.Second // 等在跑 worker 优雅收尾的上限;超过则硬 cancel
@@ -118,7 +118,7 @@ func (e *Engine) stampFirstRun(t *Task) {
 func (e *Engine) clockCtx(base context.Context, t *Task, final bool) context.Context {
 	dl := e.taskDeadline(t)
 	if dl <= 0 && !final {
-		return base // no timeout → unchanged behavior
+		return base // no timeout -> unchanged behavior
 	}
 	return agent.WithTaskClock(base, agent.TaskClock{DeadlineUnix: dl, Final: final})
 }
@@ -156,7 +156,7 @@ func (e *Engine) deadlineCoordinator(ctx context.Context, t *Task) {
 		default:
 		}
 		if isTerminalStatus(e.m.TaskStatus(t.ID)) {
-			return // already finished (goals met / failed) — nothing to time out
+			return // already finished (goals met / failed) -- nothing to time out
 		}
 		dl := e.taskDeadline(t)
 		if dl <= 0 {
@@ -180,15 +180,15 @@ func (e *Engine) deadlineCoordinator(ctx context.Context, t *Task) {
 	}
 }
 
-// settleTask runs the ordered settle sequence once (§4 steps ①–⑥).
+// settleTask runs the ordered settle sequence once (section 4 steps 1.-6.).
 func (e *Engine) settleTask(ctx context.Context, t *Task) {
 	if !e.markSettling(t.ID) {
 		return
 	}
 	log.Printf("[deadline] task %s reached timeout limit, entering settle sequence", t.ID)
 
-	// ④ 等在跑 worker/planner drain(在跑 run 因夹逼的 MaxDuration 自行进收尾);
-	// 超过 grace 仍未清空 → 硬 cancel 该任务 exec ctx(settling-aware 分支正确归类)。
+	// 4. 等在跑 worker/planner drain(在跑 run 因夹逼的 MaxDuration 自行进收尾);
+	// 超过 grace 仍未清空 -> 硬 cancel 该任务 exec ctx(settling-aware 分支正确归类).
 	hardStop := time.Now().Add(settleDrainGrace)
 	for e.inflightCount(t.ID) > 0 {
 		if time.Now().After(hardStop) {
@@ -202,15 +202,15 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 		}
 	}
 
-	// ⑤ 终局一轮 planner(任务超时词,最后目标判定,不产新意图)。
+	// 5. 终局一轮 planner(任务超时词,最后目标判定,不产新意图).
 	met := e.runFinalPlannerRound(ctx, t)
 	if !e.beginTaskOperation(t.ID) {
 		return
 	}
 	defer e.decInflight(t.ID)
 
-	// ⑥ 定终态(带守卫):met → done(completed);否则 timeout。若常规路径已先落 done,
-	// 守卫(SetTaskStatusGuarded)会拒绝覆盖,保留 completed 语义。
+	// 6. 定终态(带守卫):met -> done(completed);否则 timeout.若常规路径已先落 done,
+	// 守卫(SetTaskStatusGuarded)会拒绝覆盖,保留 completed 语义.
 	status := "timeout"
 	if met {
 		status = "done"
@@ -230,7 +230,7 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 // task-timeout planner words (final goal judgment; no new intents). Waits for the
 // LLM to be ready (bounded by ctx) so a completable task isn't mis-judged timeout.
 // timeoutFinalRoundSummaryFmt 는 작업 시간 초과 시 마지막 계획 라운드의 표시 전용
-// 활동 요약이다(node_id 없음·전사에만 노출·되먹임 경로 미접촉). [[G132]]
+// 활동 요약이다(node_id 없음.전사에만 노출.되먹임 경로 미접촉). [[G132]]
 const timeoutFinalRoundSummaryFmt = "Task timeout wrap-up and final verdict (round %d)"
 
 func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task) (met bool) {
@@ -250,7 +250,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task) (met bool) {
 		}
 		planner, _ = e.snapshotFor(t)
 	}
-	// 独立 ctx(不挂 execCancel,避免 pause/硬 cancel 打断这最后一轮),带 Final 注入任务超时词。
+	// 独立 ctx(不挂 execCancel,避免 pause/硬 cancel 打断这最后一轮),带 Final 注入任务超时词.
 	fctx := e.clockCtx(ctx, t, true)
 	if !e.beginTaskOperation(t.ID) {
 		return false

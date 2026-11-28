@@ -21,13 +21,13 @@ type mcpClient interface {
 	Close() error
 }
 
-// connectMCP 이 돌려주는 전송 설정 검증 오류 네 가지는 사용자 노출이다 —
+// connectMCP 이 돌려주는 전송 설정 검증 오류 네 가지는 사용자 노출이다 --
 // pgRefreshMCP(server_mgmt.go) 가 discoverAndCacheMCP 실패를
 // writeErr(502, errMgmtToolDiscoverFail+err.Error()) 로 응답 본문에 그대로 싣는다.
-// 다른 호출처(assembly.go 의 에이전트 조립·discoverEmptyMCPsOnStartup 시작 자동 발견·
-// sync_scopesentry.go 동기화·pgSaveMCP 추가 직후 발견)는 전부 log.Printf 로만 남기거나
+// 다른 호출처(assembly.go 의 에이전트 조립.discoverEmptyMCPsOnStartup 시작 자동 발견.
+// sync_scopesentry.go 동기화.pgSaveMCP 추가 직후 발견)는 전부 log.Printf 로만 남기거나
 // 버려서 에이전트 두뇌 입력이 아니다. 그래서 영어 기본화한다. 전송 방식 enum
-// (stdio/http/sse)과 URL 은 와이어 식별자라 원문을 유지하고, UI mcpPage(전송 방식·명령·
+// (stdio/http/sse)과 URL 은 와이어 식별자라 원문을 유지하고, UI mcpPage(전송 방식.명령.
 // 원격 URL)와 표기를 맞춘다.
 const (
 	errMCPStdioNoCommand      = "The stdio transport has no command"

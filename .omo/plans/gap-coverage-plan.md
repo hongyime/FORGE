@@ -3,17 +3,17 @@
 ## Autonomous Engine Context
 
 FORGE operates without human verification:
-- Intake from `feed/targets.txt` → filter → tier → enqueue
-- P0 (live web + vuln) → P1 (live web) → P2 (resolves) → P3 (else)
+- Intake from `feed/targets.txt` -> filter -> tier -> enqueue
+- P0 (live web + vuln) -> P1 (live web) -> P2 (resolves) -> P3 (else)
 - Task admission with VPN preflight, LLM profile, safety gates
-- Recon → Exploit → Findings → Assets → Graph → Traffic → Alerts
+- Recon -> Exploit -> Findings -> Assets -> Graph -> Traffic -> Alerts
 - End goals: root, database schema/data, credentials, secrets, API keys
 
 **Current**: 177 recipes across 33 skill packs.
 **Gaps**: coverage thin in key areas.
 
 > **Completion check (2026-11-21):** [x] The 14 feature units in this plan were implemented
-> through Waves 1–3 and recorded complete in `.agents/STATE.md`. `go run ./cmd/forge-work resume`
+> through Waves 1-3 and recorded complete in `.agents/STATE.md`. `go run ./cmd/forge-work resume`
 > reports 52 done and 0 open. The historical acceptance rows remain for traceability; they are
 > not a second active backlog unless explicitly re-opened in the current goal ledger.
 
@@ -21,7 +21,7 @@ FORGE operates without human verification:
 
 ## 1. Concurrent Multi-Target Campaigns
 
-**Status**: IMPLEMENTED ✓ (Wave 1/2)
+**Status**: IMPLEMENTED [ok] (Wave 1/2)
 **Current**: `MaxActiveTargets = 2`, `GlobalFanoutSlots = 4`
 **Needed**: 100+ targets with proven fairness
 
@@ -57,7 +57,7 @@ FORGE operates without human verification:
 
 ## 2. Peripheral Surfaces
 
-**Status**: IMPLEMENTED ✓ (Wave 2)
+**Status**: IMPLEMENTED [ok] (Wave 2)
 **Current**: DNS, CT, Wayback, urlscan, GitHub, cloud, web, API, browser, service discovery
 **Missing**: Partner portals, employee apps, supplier systems, mobile backends
 
@@ -113,7 +113,7 @@ const (
 
 ## 3. Supply-Chain Assessment
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 **Current**: Cloud permission mapping, CI credential parsing
 **Missing**: Unified vendor/CI/package/signing/deployment trust graph
 
@@ -166,7 +166,7 @@ ALTER TABLE asset_edges ADD COLUMN provenance varchar(255);
 
 ## 4. iOS Distribution Infrastructure
 
-**Status**: IMPLEMENTED ✓ (Wave 2)
+**Status**: IMPLEMENTED [ok] (Wave 2)
 **Current**: 0 iOS/Apple integrations
 **Required**: App Store/TestFlight/signing/distribution adapter
 
@@ -211,7 +211,7 @@ func (s *Server) iosTool() actool.CoreTool {
 
 ## 5. Cross-Organization Trust Mapping
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 **Current**: Asset lineage exists
 **Missing**: trusts, federates_with, delegates_to, builds, publishes_to relationships
 
@@ -258,7 +258,7 @@ func (s *Server) trustGraphTool() actool.CoreTool {
 
 ## 6. Supplier-to-Enterprise Pivot
 
-**Status**: IMPLEMENTED ✓ (Wave 2)
+**Status**: IMPLEMENTED [ok] (Wave 2)
 **Current**: Generic lateral/pivot recipes exist
 **Missing**: Provenance-aware supplier-to-upstream path analysis
 
@@ -299,7 +299,7 @@ func (s *Server) supplierPivotTool() actool.CoreTool {
 
 ## 7. LOLBins/LOTL Knowledge Base
 
-**Status**: IMPLEMENTED ✓ (Wave 1)
+**Status**: IMPLEMENTED [ok] (Wave 1)
 **Current**: 24 Linux GTFOBins entries, 0 Windows LOLBins
 **Required**: Full LOLBins catalog for Windows/Linux/macOS
 
@@ -371,7 +371,7 @@ python scripts/import_lolbins.py --lolas README.md --gtfo gtfobins.json
 
 ## 8. Banner CVE Expansion
 
-**Status**: IMPLEMENTED ✓ (Wave 1)
+**Status**: IMPLEMENTED [ok] (Wave 1)
 **Current**: 4 products (OpenSSH, Apache, nginx, MySQL)
 **Required**: 50+ product banner parsing
 
@@ -379,10 +379,10 @@ python scripts/import_lolbins.py --lolas README.md --gtfo gtfobins.json
 
 | Product | Current | Status |
 |---------|---------|--------|
-| OpenSSH | ✓ | Regex exists |
-| Apache | ✓ | Regex exists |
-| nginx | ✓ | Regex exists |
-| MySQL | ✓ | Regex exists |
+| OpenSSH | [ok] | Regex exists |
+| Apache | [ok] | Regex exists |
+| nginx | [ok] | Regex exists |
+| MySQL | [ok] | Regex exists |
 | PostgreSQL | MISSING | No regex |
 | Redis | MISSING | No regex |
 | MongoDB | MISSING | No regex |
@@ -430,7 +430,7 @@ python scripts/import_cpe_regex.py --nvd nvd-data --out server/bannercve_gen.go
 
 ## 9. DB-IP Geolocation
 
-**Status**: IMPLEMENTED ✓ (Wave 1)
+**Status**: IMPLEMENTED [ok] (Wave 1)
 **Required**: `api.db-ip.com` or equivalent bounded geolocation connector
 
 ### Gap Analysis
@@ -477,7 +477,7 @@ RUN apt-get install -y geoipupdate && \
 
 ## 10. Webhook-Based Exfiltration
 
-**Status**: IMPLEMENTED ✓ (Wave 1)
+**Status**: IMPLEMENTED [ok] (Wave 1)
 **Current**: Evidence sealed to store, no webhook workflow
 **Required**: Configurable webhook endpoints for staged data
 
@@ -530,7 +530,7 @@ type ExfilConfig struct {
 
 ## 11. T1606.002 SAML Token Faking
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 **Current**: OAuth/SAML surface checks exist
 **Missing**: Token-forging capability
 
@@ -540,7 +540,7 @@ type ExfilConfig struct {
 
 ## 12. DCSync / RBCD / LAPS / Forged Admin Tokens
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 **Current**: Kerberoasting, pass-the-ticket, pass-the-hash, WinRM, SMB relay implemented
 **Missing**: Advanced AD attack primitives
 
@@ -590,7 +590,7 @@ func (s *Server) lapsTool() actool.CoreTool {
 
 ## 13. Large-Scale AD Enumeration
 
-**Status**: IMPLEMENTED ✓ (Wave 2)
+**Status**: IMPLEMENTED [ok] (Wave 2)
 **Current**: AD tooling exists
 **Missing**: 110,000-object benchmark, resource profiling
 
@@ -618,7 +618,7 @@ func TestADEnumeration110K(t *testing.T) {
 
 ## 14. Endpoint Sensor Coverage
 
-**Status**: IMPLEMENTED ✓ (Wave 1)
+**Status**: IMPLEMENTED [ok] (Wave 1)
 **Current**: No CrowdStrike/Falcon or equivalent coverage inventory
 **Required**: EDR/XDR coverage detection
 
@@ -680,19 +680,19 @@ func (s *Server) edrCoverageTool() actool.CoreTool {
 
 ## Execution Order (Prioritized by Autonomous Impact)
 
-1. **Concurrent 100+ targets** — scale foundation
-2. **LOLBins/LOTL KB** — attack primitive expansion
-3. **Banner CVE expansion** — passive recon depth
-4. **Supply-chain assessment** — trust graph foundation
-5. **DCSync/RBCD/LAPS** — AD domination
-6. **Peripheral surfaces** — attack surface widening
-7. **Cross-org trust mapping** — trust graph completion
-8. **Supplier-to-enterprise pivot** — upstream paths
-9. **Webhook exfiltration** — data exfil path
-10. **EDR coverage** — blue team awareness
-11. **Large-scale AD** — scale validation
-12. **iOS distribution** — mobile coverage
-13. **DB-IP geolocation** — enrichment
+1. **Concurrent 100+ targets** -- scale foundation
+2. **LOLBins/LOTL KB** -- attack primitive expansion
+3. **Banner CVE expansion** -- passive recon depth
+4. **Supply-chain assessment** -- trust graph foundation
+5. **DCSync/RBCD/LAPS** -- AD domination
+6. **Peripheral surfaces** -- attack surface widening
+7. **Cross-org trust mapping** -- trust graph completion
+8. **Supplier-to-enterprise pivot** -- upstream paths
+9. **Webhook exfiltration** -- data exfil path
+10. **EDR coverage** -- blue team awareness
+11. **Large-scale AD** -- scale validation
+12. **iOS distribution** -- mobile coverage
+13. **DB-IP geolocation** -- enrichment
 
 ---
 

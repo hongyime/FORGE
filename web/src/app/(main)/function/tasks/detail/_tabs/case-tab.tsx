@@ -162,7 +162,7 @@ export function CaseTab({ taskId }: { taskId: string }) {
   };
 
   if (error) return <p className="text-destructive text-sm">{error}</p>;
-  if (!data) return <p className="text-muted-foreground text-sm">Loading case…</p>;
+  if (!data) return <p className="text-muted-foreground text-sm">Loading case...</p>;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -178,13 +178,13 @@ export function CaseTab({ taskId }: { taskId: string }) {
             {data.notes_updated_at ? `saved ${data.notes_updated_at}` : "not saved yet"}
           </span>
           <Button size="sm" onClick={() => void save()} disabled={saving}>
-            {saving ? "Saving…" : "Save notes"}
+            {saving ? "Saving..." : "Save notes"}
           </Button>
         </div>
       </Section>
 
       <Section
-        title={`IOCs (${data.iocs.domains.length} domains · ${data.iocs.ips.length} IPs · ${data.iocs.hashes.length} hashes)`}
+        title={`IOCs (${data.iocs.domains.length} domains . ${data.iocs.ips.length} IPs . ${data.iocs.hashes.length} hashes)`}
       >
         <div className="grid gap-2 text-xs">
           <div>
@@ -214,7 +214,7 @@ export function CaseTab({ taskId }: { taskId: string }) {
             <div className="flex flex-wrap gap-1">
               {data.iocs.hashes.slice(0, 20).map((h) => (
                 <code key={h} className="rounded bg-muted px-1.5 py-0.5">
-                  {h.slice(0, 16)}…
+                  {h.slice(0, 16)}...
                 </code>
               ))}
               {data.iocs.hashes.length === 0 && <span className="text-muted-foreground">none</span>}
@@ -279,7 +279,7 @@ export function CaseTab({ taskId }: { taskId: string }) {
                   </a>
                 </td>
                 <td>{f.size}</td>
-                <td className="font-mono">{f.sha256.slice(0, 16)}…</td>
+                <td className="font-mono">{f.sha256.slice(0, 16)}...</td>
               </tr>
             ))}
             {data.evidence.files.length === 0 && (
@@ -292,12 +292,12 @@ export function CaseTab({ taskId }: { taskId: string }) {
           </tbody>
         </table>
         <p className="mt-2 text-muted-foreground text-xs">
-          {data.evidence.files.length} files · {data.evidence.total_bytes} bytes · {data.evidence.activity_count}{" "}
+          {data.evidence.files.length} files . {data.evidence.total_bytes} bytes . {data.evidence.activity_count}{" "}
           activity rows
         </p>
       </Section>
 
-      <Section title={`Pivot chains (${graph?.edges.length ?? 0} links · ${graph?.nodes.length ?? 0} entities)`}>
+      <Section title={`Pivot chains (${graph?.edges.length ?? 0} links . ${graph?.nodes.length ?? 0} entities)`}>
         <div className="max-h-80 overflow-auto">
           <table className="w-full text-xs">
             <thead>
@@ -373,7 +373,7 @@ export function CaseTab({ taskId }: { taskId: string }) {
                 <tr key={e.id} id={`activity-${e.id}`} className="scroll-mt-24 border-border/40 border-t">
                   <td className="py-1 font-mono">{e.time}</td>
                   <td>{e.worker}</td>
-                  <td>{e.tool ? `${e.kind ?? ""} · ${e.tool}` : e.kind}</td>
+                  <td>{e.tool ? `${e.kind ?? ""} . ${e.tool}` : e.kind}</td>
                   <td className={e.error ? "text-destructive" : ""}>{e.summary}</td>
                 </tr>
               ))}

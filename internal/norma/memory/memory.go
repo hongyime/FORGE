@@ -136,7 +136,7 @@ func (s *Store) buildIndex() string {
 		return b.String()
 	}
 	for _, m := range mems {
-		fmt.Fprintf(&b, "- [%s](%s.md) — %s\n", m.Name, slug(m.Name), m.Description)
+		fmt.Fprintf(&b, "- [%s](%s.md) -- %s\n", m.Name, slug(m.Name), m.Description)
 	}
 	return b.String()
 }

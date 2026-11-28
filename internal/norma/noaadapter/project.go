@@ -41,7 +41,7 @@ func newSidecar() *Sidecar {
 // carries a compact_boundary, and everything before it has already been
 // summarised into the message that follows. noa's View does not go through
 // llm.MessagesForAPI, so without this slice those pre-boundary originals would
-// come back — alongside the summary that replaced them, doubling the context.
+// come back -- alongside the summary that replaced them, doubling the context.
 func Project(msgs []llm.Message) ([]noa.CoreMessage, *Sidecar) {
 	if i := llm.LastBoundaryIndex(msgs); i >= 0 {
 		msgs = msgs[i+1:]
@@ -140,7 +140,7 @@ type ReassembleOptions struct {
 // Reassemble rebuilds host messages from a projected, pruned view.
 //
 // The output is for one request only. It is never written back to the host's
-// history — message identity is a content hash, and writing a tagged or
+// history -- message identity is a content hash, and writing a tagged or
 // truncated body back would change every id derived from it.
 func Reassemble(cores []noa.CoreMessage, originals []llm.Message, sc *Sidecar, opts ReassembleOptions) []llm.Message {
 	// Boundary inheritance must match Project's, or origins would be offset.
@@ -154,7 +154,7 @@ func Reassemble(cores []noa.CoreMessage, originals []llm.Message, sc *Sidecar, o
 		c := cores[i]
 
 		// Synthetic messages (summaries, the nudge) have no original to rebuild
-		// from — they become standalone user messages.
+		// from -- they become standalone user messages.
 		if isSynthetic(c) {
 			out = append(out, llm.Message{
 				Role:    llm.RoleUser,
@@ -258,7 +258,7 @@ func rebuildBlock(b llm.ContentBlock, c noa.CoreMessage, sc *Sidecar, opts Reass
 //
 // Assistant messages are never tagged: the model copies its own previous output
 // far more readily than it copies host chrome, and an echoed tag shows up as
-// XML debris in the terminal. It costs nothing — ranges are inclusive spans, so
+// XML debris in the terminal. It costs nothing -- ranges are inclusive spans, so
 // anything between two tagged endpoints is included anyway.
 func tagged(body string, c noa.CoreMessage, opts ReassembleOptions) string {
 	if opts.State == nil {
@@ -284,7 +284,7 @@ func roleToLLM(r noa.Role) llm.Role {
 }
 
 // dropEmpty removes messages with no content, and assistant messages with
-// neither text nor a tool call — OpenAI-compatible providers reject those.
+// neither text nor a tool call -- OpenAI-compatible providers reject those.
 func dropEmpty(msgs []llm.Message) []llm.Message {
 	out := make([]llm.Message, 0, len(msgs))
 	for _, m := range msgs {

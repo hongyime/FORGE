@@ -11,8 +11,8 @@ import (
 // its DeferredInfo. When globally-available MCP tools are present, their names + a
 // "prefer core tools" instruction render into a <available-deferred-tools> block
 // placed as the LAST system-prompt segment, with DynamicBoundary set so the whole
-// (session-fixed) system prompt — including the block — is cached (design doc
-// §2.1 / C1). Skill-gated MCP names are NOT in this block; they surface when their
+// (session-fixed) system prompt -- including the block -- is cached (design doc
+// section 2.1 / C1). Skill-gated MCP names are NOT in this block; they surface when their
 // skill loads. Returns a single plain segment + boundary 0 when there is no global
 // block to add.
 func deferredSystem(sysText string, def DeferredInfo) (system []string, boundary int) {
@@ -22,7 +22,7 @@ func deferredSystem(sysText string, def DeferredInfo) (system []string, boundary
 		return []string{sysText}, 0
 	}
 	system = []string{sysText, block}
-	boundary = len(system) // b >= len → whole system prompt cached (SDK guard)
+	boundary = len(system) // b >= len -> whole system prompt cached (SDK guard)
 	return system, boundary
 }
 

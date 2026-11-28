@@ -31,7 +31,7 @@ type RebuildResult struct {
 // RebuildStateFromLog reconstructs compression state from the conversation
 // itself.
 //
-// This works — and needs no model — because the summaries were never derived
+// This works -- and needs no model -- because the summaries were never derived
 // from anything: the model wrote them as arguments to its Compress calls, and
 // the host recorded those calls verbatim. Replaying the calls returns the
 // BYTE-IDENTICAL summaries, not an approximation of them.

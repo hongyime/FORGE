@@ -34,13 +34,13 @@ type PanelInput struct {
 // Every block line reports the span the block ACTUALLY covers, derived from its
 // effective coverage rather than the refs the model asked for. Reporting the
 // request instead would let the model's ledger drift from what really happened
-// — it would believe it had compressed something it had not.
+// -- it would believe it had compressed something it had not.
 func FormatPanel(in PanelInput) string {
 	var b strings.Builder
 	r := in.Result
 
 	if len(r.BlocksCreated) == 0 {
-		b.WriteString("▣ noa | 0 blocks created")
+		b.WriteString("[] noa | 0 blocks created")
 		if len(r.Errors) > 0 {
 			b.WriteString("\n")
 			for _, e := range r.Errors {
@@ -54,7 +54,7 @@ func FormatPanel(in PanelInput) string {
 	}
 
 	reclaimed := in.BeforeTokens - in.AfterTokens
-	fmt.Fprintf(&b, "▣ noa | %s → %s tokens (~%s reclaimed)\n",
+	fmt.Fprintf(&b, "[] noa | %s -> %s tokens (~%s reclaimed)\n",
 		FormatTokens(in.BeforeTokens), FormatTokens(in.AfterTokens), FormatTokens(max(reclaimed, 0)))
 
 	covered := map[string]bool{}
@@ -66,12 +66,12 @@ func FormatPanel(in PanelInput) string {
 	for _, blk := range r.BlocksCreated {
 		star := ""
 		if spanHasUncovered(blk, r.State, covered) {
-			// The span contains refs this block did not take — usually the
+			// The span contains refs this block did not take -- usually the
 			// protected zone or a higher-tier block. Flagging it stops the model
 			// assuming the whole span is gone.
 			star = "*"
 		}
-		fmt.Fprintf(&b, "  %s(T%d)=%s–%s%s → %s\n",
+		fmt.Fprintf(&b, "  %s(T%d)=%s-%s%s -> %s\n",
 			blk.BlockID, blk.Tier, blk.StartRef, blk.EndRef, star, blk.ArchivePath)
 	}
 

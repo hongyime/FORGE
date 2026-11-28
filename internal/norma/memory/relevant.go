@@ -102,13 +102,13 @@ func stalenessNote(m Memory, now time.Time) string {
 	if m.ModTime.IsZero() || now.Sub(m.ModTime).Hours() < 48 {
 		return ""
 	}
-	return "(This memory is a point-in-time note, not live state — verify claims about code against the current source before relying on them.)"
+	return "(This memory is a point-in-time note, not live state -- verify claims about code against the current source before relying on them.)"
 }
 
 // SystemSegment renders the memory index for inclusion in the system prompt so
 // the agent knows what it remembers and can RecallMemory for details.
 func (s *Store) SystemSegment() string {
-	return "# Memory\nYou have persistent long-term memory. Index of saved memories — call RecallMemory to read full content, and RecordMemory to save a durable fact:\n\n" + s.Index()
+	return "# Memory\nYou have persistent long-term memory. Index of saved memories -- call RecallMemory to read full content, and RecordMemory to save a durable fact:\n\n" + s.Index()
 }
 
 // RenderForInjection formats memories as context to inject before a user turn.

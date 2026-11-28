@@ -5,7 +5,7 @@ package server
 import "net/http"
 
 // webuiHandler is the no-embed stub (default build). The frontend is NOT bundled
-// into this binary — run it separately with `cd web && npm run dev` during
+// into this binary -- run it separately with `cd web && npm run dev` during
 // development. Build the bundled single-binary with:
 //
 //	cd web && npm run build:static     # produces web/out

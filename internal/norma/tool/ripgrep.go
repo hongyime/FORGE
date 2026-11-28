@@ -19,7 +19,7 @@ import (
 //  1. an `rg` already on PATH is used as-is;
 //  2. otherwise a best-effort `npm install -g @vscode/ripgrep` runs (npm is
 //     assumed present) and the installed binary is located;
-//  3. on any failure — no npm, install error, binary not found — the pure-Go
+//  3. on any failure -- no npm, install error, binary not found -- the pure-Go
 //     grep is used, so search always works.
 //
 // Env controls:
@@ -59,7 +59,7 @@ func resolveRipgrep() string {
 
 func installRipgrepViaNpm() string {
 	if _, err := exec.LookPath("npm"); err != nil {
-		return "" // no npm → Go fallback
+		return "" // no npm -> Go fallback
 	}
 	cmd := exec.Command("npm", "install", "-g", "@vscode/ripgrep")
 	if err := cmd.Run(); err != nil {
@@ -134,7 +134,7 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 		if _, known := rgFileTypes[strings.ToLower(r.typ)]; known {
 			args = append(args, "--type", r.typ)
 		} else {
-			args = append(args, "--glob", "*."+r.typ) // unknown type → extension glob
+			args = append(args, "--glob", "*."+r.typ) // unknown type -> extension glob
 		}
 	}
 	// Run inside root so printed paths are root-relative (matching the Go impl).
@@ -153,7 +153,7 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 		if errors.As(err, &ee) && ee.ExitCode() == 1 {
 			return Text("No matches found"), true // rg exit 1 = no matches
 		}
-		return Result{}, false // real failure → Go fallback
+		return Result{}, false // real failure -> Go fallback
 	}
 	trimmed := strings.TrimRight(string(out), "\n")
 	if trimmed == "" {
@@ -170,7 +170,7 @@ func runWithRipgrep(rg string, r ripgrepReq, tc *ToolContext) (Result, bool) {
 		res += "\n"
 	}
 	if more > 0 {
-		res += fmt.Sprintf("... [%d more result(s) — page with offset=%d, or head_limit=0 for all] ...\n", more, r.offset+len(kept))
+		res += fmt.Sprintf("... [%d more result(s) -- page with offset=%d, or head_limit=0 for all] ...\n", more, r.offset+len(kept))
 	}
 	return Text(Capture(tc, res)), true
 }

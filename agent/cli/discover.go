@@ -189,7 +189,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 	if !regularFile(exe) {
 		configure()
 		d.Remediation = ""
-		d.Hint = fmt.Sprintf("%s resolves to a missing executable; the PATH entry is likely a shim whose runtime is unavailable — install the native binary or set cli_exe_path", name)
+		d.Hint = fmt.Sprintf("%s resolves to a missing executable; the PATH entry is likely a shim whose runtime is unavailable -- install the native binary or set cli_exe_path", name)
 		return d
 	}
 
@@ -279,7 +279,7 @@ func resolveDiscoveryExe(name, exePath string) (exe string, lead []string, from 
 		if from == "" {
 			from, _ = exec.LookPath("codex")
 			if from == "" {
-				// PATH lookup failed — try user-local install paths.
+				// PATH lookup failed -- try user-local install paths.
 				from = lookupUserLocalBin("codex")
 			}
 		}
@@ -294,7 +294,7 @@ func resolveDiscoveryExe(name, exePath string) (exe string, lead []string, from 
 	if from == "" {
 		from, _ = exec.LookPath(bin)
 		if from == "" {
-			// PATH lookup failed — try user-local install paths.
+			// PATH lookup failed -- try user-local install paths.
 			from = lookupUserLocalBin(bin)
 		}
 	}

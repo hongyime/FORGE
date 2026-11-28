@@ -130,7 +130,7 @@ func TestFullTextSearchMatchesBodies(t *testing.T) {
 	if n := hits("password"); n != 1 {
 		t.Fatalf("search for 'password' returned %d hits, want 1", n)
 	}
-	// Substring inside a token — the default unicode61 tokenizer cannot do this.
+	// Substring inside a token -- the default unicode61 tokenizer cannot do this.
 	if n := hits("ssw0r"); n != 1 {
 		t.Fatalf("search for substring 'ssw0r' returned %d hits, want 1", n)
 	}
@@ -208,7 +208,7 @@ func TestLargeBodySpillsButStaysSearchable(t *testing.T) {
 		t.Fatalf("inline content %d bytes, far exceeds preview limit", len(resp))
 	}
 
-	// Searchable despite living on disk — the index was fed from memory.
+	// Searchable despite living on disk -- the index was fed from memory.
 	rows, err := tr.query(host, "", marker, 0, 10)
 	if err != nil {
 		t.Fatal(err)

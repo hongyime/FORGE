@@ -15,27 +15,27 @@ runs through the task's own tool invoker.
 
 ## Recipes
 
-- `gcp-metadata-credential-harvest` — reads the metadata server
+- `gcp-metadata-credential-harvest` -- reads the metadata server
   (`Metadata-Flavor: Google`) for token presence and expiry, project SSH keys,
   the startup-script size, the ADC cache type and readable service-account key
   file paths. It prints presence/counts and paths, never token, key or script
   contents.
-- `gcp-token-minting` — proves `GenerateAccessToken`, `signJwt` and `signBlob`
+- `gcp-token-minting` -- proves `GenerateAccessToken`, `signJwt` and `signBlob`
   against a declared service account through the IAM REST API. Only the
   operation outcome, never a minted token or signature, is printed.
-- `gcp-permission-enumeration` — reads the caller identity, calls
+- `gcp-permission-enumeration` -- reads the caller identity, calls
   `testIamPermissions` for a fixed high-value permission set, summarises project
   `getIamPolicy` bindings, reads the effective org policy for service-account key
   creation, and lists enabled APIs.
-- `gcp-storage-data-access` — probes a bucket's public XML endpoint (public GCS
+- `gcp-storage-data-access` -- probes a bucket's public XML endpoint (public GCS
   reads are not covered by Data Access audit logs), lists the bucket with the
   caller's credentials, mints a short-lived signed URL and lists HMAC access ids.
-- `gcp-persistence-functions` — updates an existing Cloud Function and Cloud Run
+- `gcp-persistence-functions` -- updates an existing Cloud Function and Cloud Run
   service with a marker environment variable, then creates a Pub/Sub topic and a
   Cloud Scheduler push job (N4-5 noise, persistence-bearing).
-- `gcp-workload-identity-backdoor` — creates a service-account key file and adds
+- `gcp-workload-identity-backdoor` -- creates a service-account key file and adds
   a Workload Identity user binding for a declared workload principal.
-- `gcp-log-evasion` — disables project Data Access audit configs and deletes a
+- `gcp-log-evasion` -- disables project Data Access audit configs and deletes a
   declared log sink. Gated by `allow_log_tampering`; with the gate off every step
   prints `log_tampering=gated` and exits 0 without running a provider command.
 
@@ -69,14 +69,14 @@ runs through the task's own tool invoker.
 
 ## Placeholders
 
-- `{gcp_project}` — target project id from the task state.
-- `{gcp_sa_email}` — a service account the task may act as.
-- `{gcp_bucket}` / `{gcp_object}` — a declared GCS target.
-- `{gcp_region}` / `{gcp_function}` / `{gcp_topic}` — declared persistence
+- `{gcp_project}` -- target project id from the task state.
+- `{gcp_sa_email}` -- a service account the task may act as.
+- `{gcp_bucket}` / `{gcp_object}` -- a declared GCS target.
+- `{gcp_region}` / `{gcp_function}` / `{gcp_topic}` -- declared persistence
   targets.
-- `{gcp_workload_principal}` — the workload identity principal to bind.
-- `{gcp_log_sink}` — the log sink the log-evasion recipe may delete.
-- `{allow_log_tampering}` — the config gate consumed by `gcp-log-evasion`.
+- `{gcp_workload_principal}` -- the workload identity principal to bind.
+- `{gcp_log_sink}` -- the log sink the log-evasion recipe may delete.
+- `{allow_log_tampering}` -- the config gate consumed by `gcp-log-evasion`.
 
 ## Provenance
 

@@ -46,10 +46,10 @@ func TestBYOAuthEndToEnd(t *testing.T) {
 
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping BYO auth E2E test", err)
+		t.Skipf("database unavailable (%v) -- skipping BYO auth E2E test", err)
 	}
 	if m.pg == nil {
-		t.Skip("postgres unavailable — skipping BYO auth E2E test")
+		t.Skip("postgres unavailable -- skipping BYO auth E2E test")
 	}
 	defer m.Close()
 
@@ -72,7 +72,7 @@ func TestBYOAuthEndToEnd(t *testing.T) {
 
 		// Finding 4: Account hint must be masked (no raw email or unmasked username).
 		if d.AccountHint != "" {
-			if strings.Contains(d.AccountHint, "@") && !strings.Contains(d.AccountHint, "…") {
+			if strings.Contains(d.AccountHint, "@") && !strings.Contains(d.AccountHint, "...") {
 				t.Errorf("CLI %s account hint contains unmasked email: %q", d.Name, d.AccountHint)
 			}
 			if strings.Contains(d.AccountHint, "bryanseah234") {

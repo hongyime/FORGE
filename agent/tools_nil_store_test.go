@@ -22,7 +22,7 @@ func TestAssetToolDescriptionsAreEnglish(t *testing.T) {
 }
 
 // The server-level ToolSet behind buildDomainReg carries a nil ExplorationStore,
-// and the tools table can bind any of its tools to any agent — including agents
+// and the tools table can bind any of its tools to any agent -- including agents
 // that never run inside a task. Every domain tool must therefore survive being
 // called with nil stores: a nil deref here runs on the harness's own goroutine,
 // out of reach of every recover() in the server, and kills the whole process.

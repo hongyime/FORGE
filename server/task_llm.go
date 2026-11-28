@@ -91,8 +91,8 @@ type taskLLMSelection struct {
 	profileID int64
 	revision  int64
 	provider  llm.Provider
-	// retry 是这次选中的配置解析出来的重试参数(profile 覆盖 → 全局策略 → 内置默认)。
-	// 同 provider 安全窗口重试按它走,所以换了 profile 就换一套重试节奏。
+	// retry 是这次选中的配置解析出来的重试参数(profile 覆盖 -> 全局策略 -> 内置默认).
+	// 同 provider 安全窗口重试按它走,所以换了 profile 就换一套重试节奏.
 	retry agent.RetryConfig
 }
 
@@ -106,11 +106,11 @@ type taskLLMStreamHooks struct {
 type taskLLMFailureMarker func(taskID, profileID, revision int64, reason string) (db.TaskLLMTransition, error)
 
 // current resolves the provider this role runs on, by precedence:
-// agent binding → retained task chain → deterministic ready pool → global/env.
+// agent binding -> retained task chain -> deterministic ready pool -> global/env.
 // A binding wins over the task chain; the role pool is only considered when no
 // explicit or retained model exists.
-// 返回的 profile id 只有走任务链时才非零 —— streamTaskLLM 以此判断额度错误是否
-// 应该推进任务的故障转移状态（绑定/全局路径不改任务链状态，沿用既有语义）。
+// 返回的 profile id 只有走任务链时才非零 ---- streamTaskLLM 以此判断额度错误是否
+// 应该推进任务的故障转移状态(绑定/全局路径不改任务链状态,沿用既有语义).
 func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	taskNum, err := parseTaskID(r.taskID)
 	if err != nil {
@@ -173,7 +173,7 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 }
 
 // activeCfg resolves the task's currently-active LLM config, mirroring current()'s
-// source precedence (agent binding → active chain profile → ready pool → global). Read-only and
+// source precedence (agent binding -> active chain profile -> ready pool -> global). Read-only and
 // best-effort: ok=false when nothing resolves, leaving the per-setting fallback to
 // the caller. If failover switches profiles, the change takes effect on the next
 // agent run (a fresh Session is built per run in captureRun).
@@ -206,14 +206,14 @@ func (r *taskLLMRuntime) activeCfg() (agent.Config, bool) {
 }
 
 // nonStreaming reports whether the task's currently-active LLM source is set to
-// non-streaming. Unresolvable → streaming (false), the safe default.
+// non-streaming. Unresolvable -> streaming (false), the safe default.
 func (r *taskLLMRuntime) nonStreaming() bool {
 	cfg, ok := r.activeCfg()
 	return ok && !cfg.Stream
 }
 
 // maxTokens returns the currently-active source's per-reply output cap.
-// Unresolvable → 0, i.e. send no cap, matching the pre-setting behaviour.
+// Unresolvable -> 0, i.e. send no cap, matching the pre-setting behaviour.
 func (r *taskLLMRuntime) maxTokens() int {
 	cfg, _ := r.activeCfg() // 未解析出配置时是零值 0
 	return cfg.MaxTokens
@@ -261,7 +261,7 @@ func (r *taskLLMRuntime) Stream(ctx context.Context, req llm.CompletionRequest) 
 }
 
 // Complete is the non-streaming counterpart of Stream. A non-streaming call is
-// atomic — it never delivers partial output — so every failure is safe to retry
+// atomic -- it never delivers partial output -- so every failure is safe to retry
 // on the same provider or fail over to the next profile without risking
 // duplicated model output or tool execution (the "committed" bookkeeping the
 // streaming path needs is unnecessary here).
@@ -282,8 +282,8 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 			usage   llm.Usage
 			callErr error
 		)
-		// 同 provider 安全窗口重试:非流式调用要么整体成功、要么整体失败,没有
-		// 中途已交付输出的问题,所以任何瞬时失败都可原样重试。
+		// 同 provider 安全窗口重试:非流式调用要么整体成功,要么整体失败,没有
+		// 中途已交付输出的问题,所以任何瞬时失败都可原样重试.
 		retries, backoffOf := sameProviderRetryPolicy(selection.retry)
 		for attempt := 0; ; attempt++ {
 			msg, sr, usage, callErr = selection.provider.Complete(ctx, req)
@@ -293,7 +293,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 				log.Printf("[task-llm] task %s non-streaming call failed, retrying same provider after %v (%d/%d): %v",
 					taskID, backoff, attempt+1, retries, callErr)
 				if sleepCtx(ctx, backoff) {
-					break // 退避期间 ctx 取消 → 停止重试
+					break // 退避期间 ctx 取消 -> 停止重试
 				}
 				continue
 			}
@@ -317,7 +317,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		if !transition.Stale && transition.NextProfileID == nil {
 			return llm.Message{}, "", llm.Usage{}, &taskLLMError{taskID: taskID, chainExhausted: transition.ChainExhausted, cause: callErr}
 		}
-		// 没有任何输出交付给调用方,换下一个 profile 重放同一逻辑请求是安全的。
+		// 没有任何输出交付给调用方,换下一个 profile 重放同一逻辑请求是安全的.
 	}
 }
 
@@ -334,8 +334,8 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			var streamErr error
 			retries, backoffOf := sameProviderRetryPolicy(selection.retry)
 			// 同 provider 安全窗口重试:committed 之前(还没向调用方交付任何输出)
-			// 的瞬时失败可以原样重放,不会重复模型输出或工具执行。committed 之后、
-			// ctx 取消、或确定性/额度错误则跳出,交给下方原有的透传/故障转移逻辑。
+			// 的瞬时失败可以原样重放,不会重复模型输出或工具执行.committed 之后,
+			// ctx 取消,或确定性/额度错误则跳出,交给下方原有的透传/故障转移逻辑.
 			for attempt := 0; ; attempt++ {
 				committed = false
 				pending = nil
@@ -368,7 +368,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 					log.Printf("[task-llm] task %s pre-commit stream failed, retrying same provider after %v (%d/%d): %v",
 						taskID, backoff, attempt+1, retries, streamErr)
 					if sleepCtx(ctx, backoff) {
-						break // 退避期间 ctx 取消 → 停止重试
+						break // 退避期间 ctx 取消 -> 停止重试
 					}
 					continue
 				}
@@ -458,23 +458,23 @@ func streamEventCommitsOutput(event llm.StreamEvent) bool {
 	}
 }
 
-// 提交前安全窗口内、对同一 provider 的【默认】重试次数。SDK 的 doStream 只重试建连
+// 提交前安全窗口内,对同一 provider 的【默认】重试次数.SDK 的 doStream 只重试建连
 // 阶段(拿到 200 之前);流一旦开始,中途断流 / overloaded / 流内 429 等瞬时故障会直接
-// 冒泡成 model_error,零重试。只要一个 token 都还没交给调用方(!committed),重放
+// 冒泡成 model_error,零重试.只要一个 token 都还没交给调用方(!committed),重放
 // 完全相同的请求就不会重复模型输出或工具副作用,因此这里补一层同 provider 退避重试,
-// 把这类抖动挡在意图整体重跑之前。可被 LLM 配置的重试覆盖/全局重试策略改写。
+// 把这类抖动挡在意图整体重跑之前.可被 LLM 配置的重试覆盖/全局重试策略改写.
 const sameProviderStreamRetries = 2
 
-// sameProviderRetryBackoff 是第 attempt 次重试前的【默认】退避(0.5s、1s…,上限 4s),
-// 与 SDK 的指数梯度同风格但封顶更小,避免拖住 worker 的收尾/取消响应。
-// 以变量形式暴露,便于测试将退避置零。
+// sameProviderRetryBackoff 是第 attempt 次重试前的【默认】退避(0.5s,1s...,上限 4s),
+// 与 SDK 的指数梯度同风格但封顶更小,避免拖住 worker 的收尾/取消响应.
+// 以变量形式暴露,便于测试将退避置零.
 var sameProviderRetryBackoff = func(attempt int) time.Duration {
 	return min(500*time.Millisecond*(1<<attempt), 4*time.Second)
 }
 
 // sameProviderRetryPolicy 解析这次调用用哪套同 provider 重试参数:配置里设了次数就
 // 用配置的(负数 = 关掉这层重试),设了间隔就把指数退避换成固定间隔,两者都没设时
-// 与改可配之前逐字节一致。
+// 与改可配之前逐字节一致.
 func sameProviderRetryPolicy(r agent.RetryConfig) (retries int, backoff func(int) time.Duration) {
 	retries, backoff = sameProviderStreamRetries, sameProviderRetryBackoff
 	if r.StreamAttempts != 0 {
@@ -487,7 +487,7 @@ func sameProviderRetryPolicy(r agent.RetryConfig) (retries int, backoff func(int
 	return retries, backoff
 }
 
-// isRetryableStreamError 判断「提交前的流失败」是否值得在同一 provider 上重放。
+// isRetryableStreamError 判断「提交前的流失败」是否值得在同一 provider 上重放.
 // 瞬时的传输中断 / 供应商过载 / 限流会自行恢复,可安全重试;而以下三类不重试:
 //   - 额度耗尽:交给 profile 故障转移处理,别在这里白烧重试
 //   - 上下文过长:相同请求重放也没用,交给 harness 的 reactive 压缩兜底
@@ -510,8 +510,8 @@ func isRetryableStreamError(err error) bool {
 			return false
 		}
 	}
-	// 其余(传输 reset/EOF/timeout、408/429/5xx、流内 error 事件如 anthropic
-	// overloaded_error 等)一律视为瞬时,允许重试。
+	// 其余(传输 reset/EOF/timeout,408/429/5xx,流内 error 事件如 anthropic
+	// overloaded_error 等)一律视为瞬时,允许重试.
 	return true
 }
 
@@ -575,7 +575,7 @@ func (r *taskLLMRuntime) CompactionWindow() int {
 }
 
 // agentBindingProvider resolves the profile a role is explicitly bound to
-// (agents.llm_profile_id) — the highest-precedence level for task agents. ok=false
+// (agents.llm_profile_id) -- the highest-precedence level for task agents. ok=false
 // when the role has no binding or the bound profile no longer builds, so callers
 // fall through to the task chain. A bound profile stays exclusive unless
 // llm_pool_bind_fallback is on, which is what poolForBinding encodes.
@@ -667,7 +667,7 @@ func (s *Server) rolePoolProvider(agentKey string) (llm.Provider, agent.Config, 
 }
 
 // globalProvider returns the process-wide provider (persisted active profile or
-// environment config) — the last resort once a role has neither a binding nor a
+// environment config) -- the last resort once a role has neither a binding nor a
 // task chain.
 func (s *Server) globalProvider() (llm.Provider, agent.Config, bool) {
 	if s.m != nil && s.m.pg != nil {
@@ -686,7 +686,7 @@ func (s *Server) globalProvider() (llm.Provider, agent.Config, bool) {
 // taskRuntimeAvailable reports whether every listed role can resolve a provider
 // under the runtime precedence in current(): the role's own binding first, then
 // the task chain, then global. An exhausted chain is a hard stop for unbound
-// roles rather than a silent fall through to global — same as current().
+// roles rather than a silent fall through to global -- same as current().
 func (s *Server) taskRuntimeAvailable(t *Task, agentKeys ...string) bool {
 	if t == nil || len(agentKeys) == 0 {
 		return false
@@ -760,9 +760,9 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	pl.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	pl.SetWebSearch(s.webSearchFor("planner"))
 	pl.SetConstraintInject(s.constraintInjectPlanner) // 操作约束注入 planner(可配置,默认开)
-	// cold-digest §7: 冷节点后台压缩。引擎经权威解析器实际驱动的就是这套 per-task planner
-	// (agentsForTask),Compactor 必须接在这里。走任务路由的 planner provider(§4:与 agent
-	// 同模型,随任务 LLM 链解析),压缩用 Complete 一次性生成 body。
+	// cold-digest section 7: 冷节点后台压缩.引擎经权威解析器实际驱动的就是这套 per-task planner
+	// (agentsForTask),Compactor 必须接在这里.走任务路由的 planner provider(section 4:与 agent
+	// 同模型,随任务 LLM 链解析),压缩用 Complete 一次性生成 body.
 	pl.SetCompactor(agent.NewCompactor(plannerRuntime, "task-router"))
 	main := agent.NewMainAgent(mainRuntime, "task-router", s.m.dir, tx, mainRuntime.CompactionWindow(), s.agentMaxTurns("mainagent"))
 	main.SetFindingRecorder(s.evidenceStore())
@@ -772,7 +772,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	main.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
 	main.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	main.SetWebSearch(s.webSearchFor("mainagent"))
-	main.SetSteerWork(s.engine.SteerWork) // steer_work：人对运行中 work 实时纠偏
+	main.SetSteerWork(s.engine.SteerWork) // steer_work:人对运行中 work 实时纠偏
 	bundle := &taskAgentBundle{
 		runtime: goalRuntime, plannerRuntime: plannerRuntime, workerRuntime: workerRuntime,
 		mainRuntime: mainRuntime, pl: pl, wk: wk, main: main,

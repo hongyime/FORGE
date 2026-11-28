@@ -59,7 +59,7 @@ func callsLogExists(t *testing.T, home string) bool {
 
 // TestDiscoverCandidatesDeterministic pins the candidate universe: every
 // adapter, codex, the unsupported CLIs and the documented extended list, in
-// sorted duplicate-free order — and the report preserves that order.
+// sorted duplicate-free order -- and the report preserves that order.
 func TestDiscoverCandidatesDeterministic(t *testing.T) {
 	names := discoveryCandidates()
 	if !sort.StringsAreSorted(names) {

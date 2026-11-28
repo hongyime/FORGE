@@ -13,7 +13,7 @@ import (
 func TestChatUnavailableReasonDistinguishesStates(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { m.Close() })
 	td := t.TempDir()
@@ -65,7 +65,7 @@ func TestChatUnavailableReasonDistinguishesStates(t *testing.T) {
 func TestResolveChatAgentHonoursConversationProfile(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { m.Close() })
 	td := t.TempDir()
@@ -74,7 +74,7 @@ func TestResolveChatAgentHonoursConversationProfile(t *testing.T) {
 	s := New(ctx, m, td, td, td, "")
 
 	// Force the global fallback to nil so a non-nil result can ONLY come from the
-	// conversation's own profile — this is exactly the situation the user hit
+	// conversation's own profile -- this is exactly the situation the user hit
 	// (no usable global config) and isolates the fix from the test host's env.
 	s.cfgMu.Lock()
 	s.chatAgent = nil
@@ -102,7 +102,7 @@ func TestResolveChatAgentHonoursConversationProfile(t *testing.T) {
 func TestResolveChatAgentFallsBackFromInvalidBindingToConversationProfile(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping", err)
+		t.Skipf("database unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { m.Close() })
 	td := t.TempDir()

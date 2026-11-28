@@ -5,16 +5,16 @@ import "strings"
 // Skill-invocation messages carry an invoked skill's full instructions in the
 // conversation as an independent user message (not a tool_result), wrapped in a
 // <system-reminder> so the model reads them as standing guidance. They are
-// self-identifying via the <invoked-skill …> envelope so compaction can find the
+// self-identifying via the <invoked-skill ...> envelope so compaction can find the
 // latest invocation of each skill in the retained (non-destructive) history and
-// re-inject it verbatim after a summary boundary — keeping skill instructions
+// re-inject it verbatim after a summary boundary -- keeping skill instructions
 // alive across compactions even though the transcript copy gets summarized.
 
 const (
 	skillReminderLead = "The following skill was invoked in this session. Continue to follow these guidelines:"
 	skillOpenPrefix   = "<invoked-skill name=\""
 	skillFooter       = "\n</invoked-skill>\n</system-reminder>"
-	skillTruncNote    = "\n…[skill instructions truncated to save context — re-read the skill's base directory for the full text]"
+	skillTruncNote    = "\n...[skill instructions truncated to save context -- re-read the skill's base directory for the full text]"
 )
 
 // SkillInvocationMessage builds the independent user message that carries a

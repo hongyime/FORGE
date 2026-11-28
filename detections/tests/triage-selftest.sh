@@ -4,7 +4,7 @@
 #
 # The triage tool (detections/triage/forge_host_triage.py) is a responder helper,
 # not a detection rule, so it is deliberately NOT one of the detections/tests/<x>/
-# run.sh suites — that keeps the harness-sync registry exactly the eight rule
+# run.sh suites -- that keeps the harness-sync registry exactly the eight rule
 # suites (check-harness-sync.py counts only SUITES entries, `detections/tests/<x>/
 # run.sh` CI steps, and directories carrying a run.sh; this file is none of them).
 # It is a gate like check-harness-sync.sh: both run-all.sh and the detections CI

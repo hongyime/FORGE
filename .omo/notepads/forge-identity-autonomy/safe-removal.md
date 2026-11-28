@@ -1,5 +1,5 @@
 
-# Ultrawork notepad — remove the "safe" policy
+# Ultrawork notepad -- remove the "safe" policy
 Goal: all seven packs execute; no methodology-only policy, no safe tag.
 Done: deleted tag ulw-final-safe; reworded the two baseline notes; appended D8 voiding D7;
 corrected final-ideal-state.md and wave5-skills.txt.

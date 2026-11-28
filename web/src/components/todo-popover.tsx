@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 // TodoPopover shows the latest TodoWrite state of a session (chat conversation or
 // task worker/planner replay). The full todo list isn't in the activity list
 // (detail is lazy), so on open it fetches the detail of the most-recent TodoWrite
-// call — by seq — and parses its {todos:[…]} JSON. Purely client-side; the caller
+// call -- by seq -- and parses its {todos:[...]} JSON. Purely client-side; the caller
 // supplies the seq + a detail fetcher (conversation or exploration endpoint).
 export function TodoPopover({
   seq,
@@ -43,13 +43,13 @@ export function TodoPopover({
     }
   }, [seq, fetchDetail, tr]);
 
-  // refetch on each open — todos change as the run progresses.
+  // refetch on each open -- todos change as the run progresses.
   React.useEffect(() => {
     if (open) void load();
   }, [open, load]);
 
   const disabled = seq == null;
-  const MARK: Record<string, string> = { pending: "☐", in_progress: "▶", completed: "✔" };
+  const MARK: Record<string, string> = { pending: "[ ]", in_progress: ">", completed: "[ok]" };
   return (
     <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
       <PopoverTrigger asChild>
@@ -79,7 +79,7 @@ export function TodoPopover({
                 t.status === "completed" && "text-muted-foreground line-through",
               )}
             >
-              <span className="shrink-0">{MARK[t.status] ?? "☐"}</span>
+              <span className="shrink-0">{MARK[t.status] ?? "[ ]"}</span>
               <span className="break-words">{t.content}</span>
             </li>
           ))}

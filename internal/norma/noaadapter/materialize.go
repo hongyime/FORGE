@@ -15,7 +15,7 @@ import (
 // noa off, View no longer runs, so llm.MessagesForAPI would send all of it and
 // overflow immediately.
 //
-// It is a pure function — no transcript write, no state mutation, no trace —
+// It is a pure function -- no transcript write, no state mutation, no trace --
 // which buys three properties:
 //
 //   - Idempotent: same transcript + same state, same output, every resume.
@@ -55,7 +55,7 @@ func Materialize(msgs []llm.Message, o Options) ([]llm.Message, error) {
 // RebuildFromHistory reconstructs compression state by replaying the Compress
 // calls recorded in a conversation.
 //
-// It is the fallback when state.json is missing — imported, corrupted, or never
+// It is the fallback when state.json is missing -- imported, corrupted, or never
 // written. No model is involved: the summaries live in the recorded call
 // arguments, so replaying returns the byte-identical text rather than a fresh
 // approximation of it.

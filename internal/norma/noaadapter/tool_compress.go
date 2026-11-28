@@ -21,7 +21,7 @@ func newCompressTool(sess *Session) tool.CoreTool {
 		// The model's arguments reach runCompress exactly as they arrived.
 		//
 		// ParseCompressArgs exists to recover ranges from a call a provider
-		// mangled — truncated mid-object, wrapped in a code fence, carrying a
+		// mangled -- truncated mid-object, wrapped in a code fence, carrying a
 		// trailing comma, or with the array stringified. None of those is valid
 		// JSON, so the harness's schema check would reject them first and the
 		// recovery would never run; the model would get "invalid tool input"
@@ -85,7 +85,7 @@ func runCompress(sess *Session, input json.RawMessage, tc *tool.ToolContext) (to
 		panel += "\n  note: the arguments were malformed and were repaired before parsing; " +
 			"check the call shape if this recurs."
 	}
-	// A panel is not an error even when it reports nothing created — the call was
+	// A panel is not an error even when it reports nothing created -- the call was
 	// well-formed. But it reclaimed nothing, so the failure ladder must still
 	// count it, which applyCompression already did.
 	return textResult(panel), nil

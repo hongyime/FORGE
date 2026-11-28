@@ -8,7 +8,7 @@ import (
 )
 
 // constraints_api.go 의 제약(约束) 관리 API 에러 응답을 영어 기본 출력으로 유지하는 회귀 방어
-// 테스트다. 영어 기본 판정은 F3a 의 assertEnglishOutput(한글·중국어 한자 0, 라틴 문자 포함)를, 응답 본문
+// 테스트다. 영어 기본 판정은 F3a 의 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를, 응답 본문
 // 추출은 task_categories 테스트의 decodeErrorField 를 재사용한다(같은 package server).
 
 // TestConstraintErrorConstantsLocalized 는 응답 상수 5종이 전부 영어 기본값임을 단언한다.
@@ -27,8 +27,8 @@ func TestConstraintErrorConstantsLocalized(t *testing.T) {
 
 // TestConstraintHandlersResponsesLocalized 는 DB 를 건드리지 않고 끝나는 핸들러 경로를
 // 실제 HTTP 응답 본문까지 검사해, 상수가 응답에 실제로 실리는 연결을 확인한다. 세 핸들러
-// 모두 s.m.Task(맵 조회) → s.engine.beginTaskOperation(sync.Map 기반 삭제 장벽) → 요청
-// 본문·필드 검증 순이라, tasks 맵에 작업 하나와 빈 Engine 만 있으면 Store·DB 없이 돈다.
+// 모두 s.m.Task(맵 조회) -> s.engine.beginTaskOperation(sync.Map 기반 삭제 장벽) -> 요청
+// 본문.필드 검증 순이라, tasks 맵에 작업 하나와 빈 Engine 만 있으면 Store.DB 없이 돈다.
 func TestConstraintHandlersResponsesLocalized(t *testing.T) {
 	// deleting 장벽이 세워진 서버: beginTaskOperation 이 false 를 돌려 409 를 낸다.
 	deletingServer := func() *Server {

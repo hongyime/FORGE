@@ -25,7 +25,7 @@ type boundaryRef struct {
 }
 
 // ParseBoundary classifies one endpoint of a requested range. Message refs and
-// block ids share the field, so the leading letter is what tells them apart —
+// block ids share the field, so the leading letter is what tells them apart --
 // without it "175" could mean either, and the whole tier mechanism would have
 // nothing to branch on.
 func ParseBoundary(s string) (boundaryRef, bool) {
@@ -50,7 +50,7 @@ const (
 	// never reassigned, so a compression in this session cannot have caused it.
 	NotFoundUnknown BoundaryNotFoundKind = "unknown"
 	// NotFoundConsumed means the ref is known but its content is already folded
-	// into a block — the model is trying to compress something twice.
+	// into a block -- the model is trying to compress something twice.
 	NotFoundConsumed BoundaryNotFoundKind = "consumed"
 	// NotFoundInvalid means the string did not parse as a ref or block id.
 	NotFoundInvalid BoundaryNotFoundKind = "invalid"
@@ -126,8 +126,8 @@ func newResolveContext(messages []CoreMessage, state CompressionState) *resolveC
 }
 
 // activeOwnerAnchor finds the visible anchor of an active block that absorbed a
-// child covering rawID. A ref that points into an absorbed child is not stale —
-// the content is still represented, just one tier up — so the endpoint snaps to
+// child covering rawID. A ref that points into an absorbed child is not stale --
+// the content is still represented, just one tier up -- so the endpoint snaps to
 // the owner rather than failing.
 func (rc *resolveContext) activeOwnerAnchor(rawID string) (int, string, bool) {
 	for _, owner := range rc.state.Blocks {

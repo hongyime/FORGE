@@ -9,7 +9,7 @@ description: "Use for authorized, passive cloud discovery from public metadata: 
 
 Use this pack after an asset is on the target list, when the question is "is this
 hosted on a cloud provider, and did the owner leak anything around it". The
-cloud-discovery recipes are passive or low-noise (N0–N2), deterministic
+cloud-discovery recipes are passive or low-noise (N0-N2), deterministic
 (`llm_calls=0`) and end in a planner handoff: they collect evidence and the
 planner decides what to do with it. The typed-goal recipes are LLM-free end to
 end.
@@ -44,11 +44,11 @@ realism all apply, and the run records `llm_calls=0`.
 ```
 aws.json     https://ip-ranges.amazonaws.com/ip-ranges.json
 gcp.json     https://www.gstatic.com/ipranges/cloud.json
-azure.json   Azure "Service Tags – Public Cloud" JSON
+azure.json   Azure "Service Tags - Public Cloud" JSON
 ```
 
 A missing file is fetched once from its fixed public URL. Azure date-stamps its
-file, so the pinned snapshot can expire — when the refresh reports an
+file, so the pinned snapshot can expire -- when the refresh reports an
 `azure.json` warning, download the current `ServiceTags_Public_<date>.json` and
 save it as `azure.json`. The cache lives under `<forge base dir>/data/cloud-ranges`
 unless `FORGE_CLOUD_RANGE_DIR` points elsewhere. Every entry is bounded (60s,
@@ -64,6 +64,6 @@ unless `FORGE_CLOUD_RANGE_DIR` points elsewhere. Every entry is bounded (60s,
   or `error` per candidate. A public listing is an observation, not a finding.
 - `code-leak-search` makes three bounded GitHub requests and returns repository
   paths only; it never clones or downloads a file. Without `FORGE_GITHUB_TOKEN`
-  it records `skipped=true` and stops — that is an accepted outcome, not a
+  it records `skipped=true` and stops -- that is an accepted outcome, not a
   failure.
 - The guard approval gate still applies to every command.

@@ -230,11 +230,11 @@ func TestCloudCapRegistryRegistersAWSAndGCP(t *testing.T) {
 func TestGCPCapabilitiesWiring(t *testing.T) {
 	dsn, _, err := db.DSN()
 	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
+		t.Skipf("no database config (%v) -- skipping", err)
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer pg.Close()
 	keys := []string{"aws_capabilities", "gcp_capabilities"}

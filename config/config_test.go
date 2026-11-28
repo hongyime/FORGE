@@ -13,7 +13,7 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 	os.WriteFile(cfgPath, []byte(`{"database":{"host":"10.1.2.3","port":6000,"user":"u","password":"p","dbname":"d","sslmode":"require"}}`), 0o644)
 	t.Setenv("FORGE_CONFIG", cfgPath)
 
-	// no env DSN → built from config file fields
+	// no env DSN -> built from config file fields
 	t.Setenv("FORGE_PG_DSN", "")
 	got, _, err := PostgresDSN()
 	want := "postgres://u:p@10.1.2.3:6000/d?sslmode=require"
@@ -27,7 +27,7 @@ func TestPostgresDSNPrecedence(t *testing.T) {
 		t.Fatalf("env should win, got %q err %v", got, err)
 	}
 
-	// no env, no file → error (no built-in default)
+	// no env, no file -> error (no built-in default)
 	t.Setenv("FORGE_PG_DSN", "")
 	t.Setenv("FORGE_CONFIG", filepath.Join(dir, "nope.json"))
 	if got, _, err := PostgresDSN(); err == nil {

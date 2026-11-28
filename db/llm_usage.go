@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// LLMUsage is one lightweight LLM-call metering row — the always-on usage ledger,
+// LLMUsage is one lightweight LLM-call metering row -- the always-on usage ledger,
 // distinct from llm_records (which stores full request/response bodies and is a
 // gated debug feature). One row per completion call, written on both success and
 // error, so token accounting is complete even for interrupted/failed runs. Carries

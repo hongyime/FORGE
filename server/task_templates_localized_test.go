@@ -28,7 +28,7 @@ func TestTaskTemplateErrorConstantsLocalized(t *testing.T) {
 // validator rejects an over-length name, and writeTaskTemplateErr maps the
 // name-conflict sentinel to the Korean 409 body.
 func TestTaskTemplateResponsesLocalized(t *testing.T) {
-	// decodeTaskTemplateRequest — MaxBytesReader errors on an oversized body
+	// decodeTaskTemplateRequest -- MaxBytesReader errors on an oversized body
 	// before any DB access, so the 413 message is produced on its own.
 	body := `{"name":"` + strings.Repeat("a", maxTaskTemplateRequestBytes+1) + `"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/task-templates", strings.NewReader(body))
@@ -42,7 +42,7 @@ func TestTaskTemplateResponsesLocalized(t *testing.T) {
 	}
 	assertEnglishOutput(t, "too-large", decodeErrorField(t, rec.Body.Bytes()))
 
-	// validateTaskTemplateRequest — a name past the rune limit returns the
+	// validateTaskTemplateRequest -- a name past the rune limit returns the
 	// Korean field-too-long error (surfaced via writeErr in the handlers).
 	longName := strings.Repeat("가", db.MaxTaskTemplateNameRunes+1)
 	err := validateTaskTemplateRequest(taskTemplateRequest{Name: &longName})
@@ -51,7 +51,7 @@ func TestTaskTemplateResponsesLocalized(t *testing.T) {
 	}
 	assertEnglishOutput(t, "name-too-long", err.Error())
 
-	// writeTaskTemplateErr — the name-conflict sentinel maps to the Korean 409.
+	// writeTaskTemplateErr -- the name-conflict sentinel maps to the Korean 409.
 	rec = httptest.NewRecorder()
 	writeTaskTemplateErr(rec, db.ErrTaskTemplateNameConflict)
 	if rec.Code != http.StatusConflict {

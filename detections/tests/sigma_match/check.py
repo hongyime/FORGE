@@ -34,7 +34,7 @@
 # rather than passing silently (fail-closed), so a future rule using an
 # unsupported construct surfaces loudly here instead of being waved through.
 #
-# For a correlation rule, pySigma likewise parses the aggregation spec — type
+# For a correlation rule, pySigma likewise parses the aggregation spec -- type
 # (event_count / value_count / temporal), group-by fields, timespan, the
 # threshold condition, and the resolved references to the atomic base rules. This
 # script walks that parsed spec and applies it to a timeline, deciding which
@@ -50,8 +50,8 @@
 #    bounds. Each timeline event carries an integer `ts` in relative seconds. A
 #    real SIEM's windowing (tumbling vs sliding, bound inclusivity, late arrival)
 #    may differ; this is a regression test for the rule's group-by / timespan /
-#    threshold logic — that it fires when they are satisfied and not when they are
-#    not — rather than a bit-exact model of any one backend's correlation engine.
+#    threshold logic -- that it fires when they are satisfied and not when they are
+#    not -- rather than a bit-exact model of any one backend's correlation engine.
 #  - Matching is CASE-INSENSITIVE. This mirrors the default of the splunk backend
 #    the sigma/ suite targets, and the destructive rule's own false-positive note
 #    assumes it (it warns that lowercase coreutils `truncate` shares the uppercase
@@ -115,7 +115,7 @@ def sigmastring_to_regex(value):
     """Compile a pySigma SigmaString (literal text plus wildcards) to an anchored,
     case-insensitive regex. `|contains` already wrapped the value in multi
     wildcards upstream, so a plain string compiles to an exact match and a
-    contains-value compiles to a substring match — exactly the Sigma semantics."""
+    contains-value compiles to a substring match -- exactly the Sigma semantics."""
     parts = []
     for part in value.s:
         if part == SpecialChars.WILDCARD_MULTI:
@@ -197,7 +197,7 @@ def correlation_fires(corr, timeline):
 
     if ctype in ("event_count", "value_count"):
         # A count correlation may reference several base rules; an event feeds the
-        # count if it matches ANY of them — the same union the temporal branch
+        # count if it matches ANY of them -- the same union the temporal branch
         # applies below. Looking at refs[0] alone would silently drop events
         # matching the other referenced rules, a fail-open this suite's header
         # forbids. With a single reference this reduces to the one-rule case, so
@@ -383,9 +383,9 @@ def main():
         for tl in positives:
             require_ts(tl["events"], stem, tl["label"])
             if correlation_fires(corr, tl["events"]):
-                passed(f"{stem}: fired — {tl['label']}")
+                passed(f"{stem}: fired -- {tl['label']}")
             else:
-                bad(f"{stem}: did NOT fire on a positive timeline — {tl['label']}")
+                bad(f"{stem}: did NOT fire on a positive timeline -- {tl['label']}")
 
     print("== correlation 3/3  each rule stays quiet on its negative timelines (true negatives) ==")
     for stem in sorted(corr_stems & ce_stems):
@@ -397,9 +397,9 @@ def main():
         for tl in negatives:
             require_ts(tl["events"], stem, tl["label"])
             if correlation_fires(corr, tl["events"]):
-                bad(f"{stem}: WRONGLY fired on a benign timeline — {tl['label']}")
+                bad(f"{stem}: WRONGLY fired on a benign timeline -- {tl['label']}")
             else:
-                passed(f"{stem}: quiet — {tl['label']}")
+                passed(f"{stem}: quiet -- {tl['label']}")
 
     print()
     try:

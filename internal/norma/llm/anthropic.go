@@ -91,11 +91,11 @@ func buildAnthropicSystem(req CompletionRequest) []anthropicSystemBlock {
 	}
 	b := req.DynamicBoundary
 	if b <= 0 {
-		// No boundary set → no cache breakpoint.
+		// No boundary set -> no cache breakpoint.
 		return []anthropicSystemBlock{{Type: "text", Text: joinSystem(req.System)}}
 	}
 	if b >= len(req.System) {
-		// Boundary at/after the end → the whole system prompt is static; cache it
+		// Boundary at/after the end -> the whole system prompt is static; cache it
 		// all in one block (an all-static prompt should still be cacheable).
 		return []anthropicSystemBlock{{Type: "text", Text: joinSystem(req.System), CacheControl: map[string]any{"type": "ephemeral"}}}
 	}
@@ -266,7 +266,7 @@ func parseAnthropicFrame(data string) (StreamEvent, bool, error) {
 			// BOTH message_start and message_delta. To avoid double-counting when the
 			// accumulator folds both events, message_start carries ONLY the input side
 			// and message_delta carries ONLY output. The initial output_tokens here is
-			// a placeholder (≈1), so drop it — the real output comes from message_delta.
+			// a placeholder (~=1), so drop it -- the real output comes from message_delta.
 			u := f.Message.Usage.norm()
 			u.OutputTokens = 0
 			return StreamEvent{Type: SEMessageStart, Usage: u}, true, nil
@@ -289,7 +289,7 @@ func parseAnthropicFrame(data string) (StreamEvent, bool, error) {
 	case "message_delta":
 		ev := StreamEvent{Type: SEMessageDelta, StopReason: f.Delta.StopReason}
 		if f.Usage != nil {
-			// Only output here — the input side (input/cache) was already counted at
+			// Only output here -- the input side (input/cache) was already counted at
 			// message_start; message_delta re-echoes it, so counting it again would
 			// double the input/cache totals.
 			ev.Usage = Usage{OutputTokens: f.Usage.OutputTokens}
@@ -315,9 +315,9 @@ type anthropicUsage struct {
 }
 
 // norm maps Anthropic usage to the canonical Usage. InputTokens is the TOTAL input
-// INCLUDING cached tokens (OpenAI-style: prompt_tokens semantics) — Anthropic's raw
+// INCLUDING cached tokens (OpenAI-style: prompt_tokens semantics) -- Anthropic's raw
 // input_tokens counts only the non-cached portion, so cache read+creation are folded
-// in. CacheReadTokens/CacheWriteTokens are the cached SUBSET (⊆ InputTokens).
+// in. CacheReadTokens/CacheWriteTokens are the cached SUBSET (subset InputTokens).
 func (u anthropicUsage) norm() Usage {
 	return Usage{
 		InputTokens:      u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
@@ -330,12 +330,12 @@ func (u anthropicUsage) norm() Usage {
 // filterThinkingBlocks normalizes message history before it is sent to the
 // Anthropic Messages API. It strips thinking-type content blocks when thinking
 // is disabled (Anthropic rejects replayed thinking blocks without the thinking
-// parameter enabled), and drops any message left with no content blocks —
+// parameter enabled), and drops any message left with no content blocks --
 // Anthropic rejects an empty content array. An empty message arrives here two
 // ways: a thinking-only turn that collapses to empty once thinking is stripped,
 // or an empty/truncated assistant turn (only reasoning, or nothing) that was
 // recorded with no text or tool_use. (A thinking-only turn WITH thinking
-// enabled keeps its thinking block — that is valid content and must be
+// enabled keeps its thinking block -- that is valid content and must be
 // replayed.)
 func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 	out := make([]Message, 0, len(msgs))
@@ -351,7 +351,7 @@ func filterThinkingBlocks(msgs []Message, thinkingEnabled bool) []Message {
 			content = filtered
 		}
 		if len(content) == 0 {
-			continue // empty content array is rejected by Anthropic — drop it
+			continue // empty content array is rejected by Anthropic -- drop it
 		}
 		if len(content) == len(m.Content) {
 			out = append(out, m)

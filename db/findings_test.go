@@ -15,7 +15,7 @@ import (
 func TestDeleteFinding(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -61,7 +61,7 @@ func TestDeleteFinding(t *testing.T) {
 func TestFindingMetadataChangesMarkReportStale(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -105,7 +105,7 @@ func TestFindingMetadataChangesMarkReportStale(t *testing.T) {
 func TestFindingsPageAndStats(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -139,7 +139,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 		ids = append(ids, id)
 	}
 
-	// Filter by our vulnclass → exactly the 6 seeded rows, paged 2 per page.
+	// Filter by our vulnclass -> exactly the 6 seeded rows, paged 2 per page.
 	p1, total, err := d.ListFindingsPage(FindingFilter{VulnClass: vc, Sort: "severity"}, 1, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 	if len(p1) != 2 {
 		t.Fatalf("page1 size: want 2, got %d", len(p1))
 	}
-	// severity sort → critical first (with its name round-tripped), then high.
+	// severity sort -> critical first (with its name round-tripped), then high.
 	if p1[0].Severity != "critical" {
 		t.Fatalf("severity sort: want critical first, got %q", p1[0].Severity)
 	}
@@ -161,7 +161,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 		t.Fatalf("severity sort: want high second, got %q", p1[1].Severity)
 	}
 
-	// Combined filter: vulnclass + status=pending → 2 rows.
+	// Combined filter: vulnclass + status=pending -> 2 rows.
 	pend, total, err := d.ListFindingsPage(FindingFilter{VulnClass: vc, Status: FindingPending}, 1, 50)
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 		t.Fatalf("pending filter: want 2/2, got %d/%d", total, len(pend))
 	}
 
-	// Combined filter: vulnclass + severity=high → 3 rows.
+	// Combined filter: vulnclass + severity=high -> 3 rows.
 	_, total, err = d.ListFindingsPage(FindingFilter{VulnClass: vc, Severity: "high"}, 1, 50)
 	if err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 func TestListFindingsPageUsesStableIDTieBreaker(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -308,7 +308,7 @@ func TestListFindingsPageUsesStableIDTieBreaker(t *testing.T) {
 func TestFindingGroupsAndUnassignedPaging(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -452,7 +452,7 @@ func TestFindingGroupsAndUnassignedPaging(t *testing.T) {
 func TestAddFindingFollowUpIntent(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 

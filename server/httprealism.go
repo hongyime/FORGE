@@ -93,7 +93,7 @@ func DefaultHTTPProfile() *HTTPProfile {
 // to DefaultHTTPProfile() so nothing changes until a rotator selects another.
 // Each persona is hand-verified internally consistent: the UA platform token,
 // the Sec-CH-UA-Platform header, the Platform field, and the TLSTarget all name
-// the same OS/browser. A generator is deliberately avoided — it reintroduces the
+// the same OS/browser. A generator is deliberately avoided -- it reintroduces the
 // UA/TLS mismatch this persona model exists to remove.
 //
 // Refresh cadence: bump these UAs and TLS targets in the same change that bumps
@@ -305,7 +305,7 @@ func (p *HTTPProfile) flagsFor(tool string) string {
 }
 
 // proxyFlagForTool returns the explicit proxy flag for a tool, or "" when the
-// tool has no known proxy flag (→ honest header-only fallback). Verified flags:
+// tool has no known proxy flag (-> honest header-only fallback). Verified flags:
 // curl -x, nuclei -proxy, ffuf -x.
 func proxyFlagForTool(tool string) string {
 	switch strings.ToLower(tool) {

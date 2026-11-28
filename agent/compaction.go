@@ -1,18 +1,18 @@
 package agent
 
-// cold-digest §4/§5/§7: the Compactor ties the pure algorithms (coldgraph.go)
+// cold-digest section 4/section 5/section 7: the Compactor ties the pure algorithms (coldgraph.go)
 // to the store (db/digest.go) and the LLM. It runs in two modes:
 //
-//	maintain — cheap, synchronous, once per planner round: bump round_no,
-//	           recompute hot/cold, stamp/clear cold_since_round (§2.3). This is
+//	maintain -- cheap, synchronous, once per planner round: bump round_no,
+//	           recompute hot/cold, stamp/clear cold_since_round (section 2.3). This is
 //	           the bookkeeping the planner does anyway; it never calls the LLM.
-//	minor/major — background, off the planner hot path (§7): group cold nodes
-//	           and compress each ≥2 block into a digest via the LLM. minor folds
+//	minor/major -- background, off the planner hot path (section 7): group cold nodes
+//	           and compress each >=2 block into a digest via the LLM. minor folds
 //	           only the not-yet-covered cold set (tiered append); major re-derives
-//	           the whole grouping from source and merges fragments (§5.1/§5.2),
-//	           reusing bodies whose signature is unchanged (§5.3).
+//	           the whole grouping from source and merges fragments (section 5.1/section 5.2),
+//	           reusing bodies whose signature is unchanged (section 5.3).
 //
-// Concurrency: one compaction per task at a time (mutex), ≥cooldown between runs,
+// Concurrency: one compaction per task at a time (mutex), >=cooldown between runs,
 // and a commit-time liveness recheck drops any member that revived while the body
 // was being generated so a digest never covers a hot node.
 
@@ -36,8 +36,8 @@ type Compactor struct {
 	prov     llm.Provider
 	model    string
 	params   coldParams
-	n, m     int           // minor / major thresholds (§7 N=20, M=8)
-	cooldown time.Duration // min gap between compactions per task (§7 60s)
+	n, m     int           // minor / major thresholds (section 7 N=20, M=8)
+	cooldown time.Duration // min gap between compactions per task (section 7 60s)
 	maxDur   time.Duration // hard cap on one background compaction
 
 	mu      sync.Mutex
@@ -45,8 +45,8 @@ type Compactor struct {
 	lastRun map[int64]time.Time
 }
 
-// NewCompactor builds a compactor. prov/model are used for the §4 body LLM call
-// (same model the agent runs on, per §4). A nil Compactor is a safe no-op.
+// NewCompactor builds a compactor. prov/model are used for the section 4 body LLM call
+// (same model the agent runs on, per section 4). A nil Compactor is a safe no-op.
 func NewCompactor(prov llm.Provider, model string) *Compactor {
 	return &Compactor{
 		prov:     prov,
@@ -80,17 +80,17 @@ func (c *Compactor) OnPlannerRound(ctx context.Context, ts *db.ExplorationStore)
 		return
 	}
 	if !c.tryStart(ts.ID()) {
-		return // already running, or within cooldown —派生态最终一致，下轮再压
+		return // already running, or within cooldown --派生态最终一致,下轮再压
 	}
 	go func() {
 		defer c.finish(ts.ID())
 		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.maxDur)
 		defer cancel()
-		// 压缩是裸 provider 调用（compress 里直接 prov.Complete），不经过 agentcore
-		// 的会话循环，所以 ctx 上没有 session id；按 session-id 头做提示缓存/粘性
-		// 路由的网关（opencode zen 缺 x-opencode-session 直接 400）就收不到该头。
-		// 这里补一个按探索稳定的 id：同一探索的所有压缩请求共享它，既能带上头，
-		// 也让 llmrec 能把这次调用的 token 归因回该探索（此前记不到）。
+		// 压缩是裸 provider 调用(compress 里直接 prov.Complete),不经过 agentcore
+		// 的会话循环,所以 ctx 上没有 session id;按 session-id 头做提示缓存/粘性
+		// 路由的网关(opencode zen 缺 x-opencode-session 直接 400)就收不到该头.
+		// 这里补一个按探索稳定的 id:同一探索的所有压缩请求共享它,既能带上头,
+		// 也让 llmrec 能把这次调用的 token 归因回该探索(此前记不到).
 		bg = transcript.WithSessionID(bg, fmt.Sprintf("exp%d-compactor", ts.ID()))
 		if needMajor {
 			c.major(bg, ts)
@@ -102,7 +102,7 @@ func (c *Compactor) OnPlannerRound(ctx context.Context, ts *db.ExplorationStore)
 }
 
 // maintain bumps round_no, recomputes hot/cold over the whole graph, and applies
-// the cold_since_round stamp/clear ops (§2.3). Returns the new round plus the
+// the cold_since_round stamp/clear ops (section 2.3). Returns the new round plus the
 // counts that drive the trigger: how many eligible-cold nodes are not yet covered
 // (minor) and how many active digests exist (major).
 func (c *Compactor) maintain(ts *db.ExplorationStore) (round int64, uncompressed, activeDigests int, err error) {
@@ -144,7 +144,7 @@ func (c *Compactor) maintain(ts *db.ExplorationStore) (round int64, uncompressed
 }
 
 // minor folds the not-yet-covered eligible-cold set into new digest segments
-// (tiered append, §5). Existing digests are untouched.
+// (tiered append, section 5). Existing digests are untouched.
 func (c *Compactor) minor(ctx context.Context, ts *db.ExplorationStore) {
 	round, err := ts.RoundNo()
 	if err != nil {
@@ -176,22 +176,22 @@ func (c *Compactor) minor(ctx context.Context, ts *db.ExplorationStore) {
 	}
 	blocks := g.group(uncompressed, c.params)
 	if len(blocks) == 0 {
-		return // this batch has no ≥2 connected/shared-parent block — nothing to fold (§7)
+		return // this batch has no >=2 connected/shared-parent block -- nothing to fold (section 7)
 	}
 	for _, b := range blocks {
 		c.foldBlock(ctx, ts, g, b, nodeByID, cvers, c.generationFor(b, nil))
 	}
-	// A minor may have pushed the segment count over M → merge in the same run.
+	// A minor may have pushed the segment count over M -> merge in the same run.
 	if ad, e := ts.ActiveDigests(); e == nil && len(ad) >= c.m {
 		c.major(ctx, ts)
 	}
 }
 
 // major re-derives the whole grouping from source over ALL eligible-cold nodes
-// (§5.1 回源重压), then reconciles against the active digests by signature:
+// (section 5.1 回源重压), then reconciles against the active digests by signature:
 // unchanged blocks keep their digest (no LLM), stale digests are superseded, and
 // new/changed blocks are compressed afresh. This is where tiered fragments of one
-// direction merge and where "later became connected" blocks unify (§5.2).
+// direction merge and where "later became connected" blocks unify (section 5.2).
 func (c *Compactor) major(ctx context.Context, ts *db.ExplorationStore) {
 	round, err := ts.RoundNo()
 	if err != nil {
@@ -228,12 +228,12 @@ func (c *Compactor) major(ctx context.Context, ts *db.ExplorationStore) {
 		sig := blockSignature(b, cvers)
 		desired[sig] = true
 		if _, ok := bySig[sig]; ok {
-			continue // unchanged → reuse the existing digest, skip LLM (§5.3)
+			continue // unchanged -> reuse the existing digest, skip LLM (section 5.3)
 		}
 		toCreate = append(toCreate, b)
 	}
 	// Supersede stale digests FIRST (atomic drop of their covers edges) so a member
-	// is never covered by both an old and a new digest (§5.1 one-member-one-digest).
+	// is never covered by both an old and a new digest (section 5.1 one-member-one-digest).
 	var stale []int64
 	for _, d := range active {
 		sig, _ := digestSigGen(d)
@@ -249,8 +249,8 @@ func (c *Compactor) major(ctx context.Context, ts *db.ExplorationStore) {
 	}
 }
 
-// foldBlock compresses one block and writes its digest — with a commit-time
-// liveness recheck (§ concurrency): between grouping and write the graph may have
+// foldBlock compresses one block and writes its digest -- with a commit-time
+// liveness recheck (section  concurrency): between grouping and write the graph may have
 // changed, so any member that has since gone hot (revived) is dropped from the
 // covers set. If the block dissolves below K it is skipped.
 func (c *Compactor) foldBlock(ctx context.Context, ts *db.ExplorationStore, g *coldGraph, b block, nodeByID map[int64]*db.Node, cvers map[int64]int, generation int) {
@@ -272,7 +272,7 @@ func (c *Compactor) foldBlock(ctx context.Context, ts *db.ExplorationStore, g *c
 		}
 	}
 	if len(members) < c.params.K {
-		return // block revived out from under us — leave those nodes hot, don't fold
+		return // block revived out from under us -- leave those nodes hot, don't fold
 	}
 	final := block{Members: members, Anchors: b.Anchors}
 	payload := digestPayload(body, final, nodeByID, generation, blockSignature(final, cvers))
@@ -281,7 +281,7 @@ func (c *Compactor) foldBlock(ctx context.Context, ts *db.ExplorationStore, g *c
 	}
 }
 
-// generationFor computes a digest's重摘代次 (§1): 1 for a fresh fold; for a major
+// generationFor computes a digest's重摘代次 (section 1): 1 for a fresh fold; for a major
 // merge, max(generation) over the active digests that overlap this block's
 // members, +1.
 func (c *Compactor) generationFor(b block, active []*db.Node) int {
@@ -328,12 +328,12 @@ func (c *Compactor) finish(expID int64) {
 	c.lastRun[expID] = time.Now()
 }
 
-// --- helpers: db ↔ coldgraph ---
+// --- helpers: db <-> coldgraph ---
 
 // loadColdGraph reads the exploration's nodes + edges and builds the cold-graph
-// view plus an id→node index (for summaries/payload during compression).
+// view plus an id->node index (for summaries/payload during compression).
 func loadColdGraph(ts *db.ExplorationStore) (*coldGraph, map[int64]*db.Node, error) {
-	// Compaction must see the WHOLE graph, not the default row caps — pass a very
+	// Compaction must see the WHOLE graph, not the default row caps -- pass a very
 	// high limit so the LIMIT clause is effectively unbounded for real task sizes.
 	const allRows = 1 << 30
 	nodes, err := ts.Nodes(allRows)
@@ -380,7 +380,7 @@ func applyStampsInPlace(stamps map[int64]*int64, ops []stampOp) {
 
 // --- helpers: digest payload ---
 
-// digestPayload builds the digest node payload (cold-digest §1): the body, the
+// digestPayload builds the digest node payload (cold-digest section 1): the body, the
 // member ids split by kind (restore cache; source of truth is the covers edges),
 // the anchor ids, the generation, and the change-detection signature.
 func digestPayload(body string, b block, nodeByID map[int64]*db.Node, generation int, signature string) map[string]any {
@@ -421,7 +421,7 @@ func digestMemberIDs(n *db.Node) []int64 {
 	return append(append([]int64{}, p.MemberIDs.Facts...), p.MemberIDs.Intents...)
 }
 
-// --- helpers: compression input + LLM (§4) ---
+// --- helpers: compression input + LLM (section 4) ---
 
 func nodeSummary(n *db.Node) string {
 	if n == nil {
@@ -452,9 +452,9 @@ func nodeConfidence(n *db.Node) string {
 	return ""
 }
 
-// buildCompressionInput renders the connected sub-graph for the §4 prompt:
+// buildCompressionInput renders the connected sub-graph for the section 4 prompt:
 // member nodes (summary + id + kind + state + confidence), the internal blood
-// edges among members, and — for a §3.1 shared-parent group — the anchor parents
+// edges among members, and -- for a section 3.1 shared-parent group -- the anchor parents
 // as context ("共同父 #p"), which are NOT members.
 func buildCompressionInput(g *coldGraph, b block, nodeByID map[int64]*db.Node) string {
 	memberSet := make(map[int64]bool, len(b.Members))
@@ -462,7 +462,7 @@ func buildCompressionInput(g *coldGraph, b block, nodeByID map[int64]*db.Node) s
 		memberSet[m] = true
 	}
 	var sb strings.Builder
-	sb.WriteString("【成员节点（要压缩的）】：\n")
+	sb.WriteString("【成员节点(要压缩的)】:\n")
 	for _, m := range b.Members {
 		n := nodeByID[m]
 		kind := "fact"
@@ -485,18 +485,18 @@ func buildCompressionInput(g *coldGraph, b block, nodeByID map[int64]*db.Node) s
 	for _, m := range b.Members {
 		for _, to := range g.children[m] {
 			if memberSet[to] {
-				edgeLines = append(edgeLines, fmt.Sprintf("- #%d 产出/派生→ #%d", m, to))
+				edgeLines = append(edgeLines, fmt.Sprintf("- #%d 产出/派生-> #%d", m, to))
 			}
 		}
 	}
 	if len(edgeLines) > 0 {
-		sb.WriteString("\n【成员之间的血缘边（父→子）】：\n")
+		sb.WriteString("\n【成员之间的血缘边(父->子)】:\n")
 		sort.Strings(edgeLines)
 		sb.WriteString(strings.Join(edgeLines, "\n"))
 		sb.WriteByte('\n')
 	}
 	if len(b.Anchors) > 0 {
-		sb.WriteString("\n【共同父 / 上下文锚（不是成员，只用于理解这些结果从哪个意图探出）】：\n")
+		sb.WriteString("\n【共同父 / 上下文锚(不是成员,只用于理解这些结果从哪个意图探出)】:\n")
 		for _, a := range b.Anchors {
 			n := nodeByID[a]
 			state := ""
@@ -509,7 +509,7 @@ func buildCompressionInput(g *coldGraph, b block, nodeByID map[int64]*db.Node) s
 	return sb.String()
 }
 
-// compress runs the §4 body LLM call on one block. Uses the same model the agent
+// compress runs the section 4 body LLM call on one block. Uses the same model the agent
 // runs on; thinking disabled (a pure summarization step).
 func (c *Compactor) compress(ctx context.Context, g *coldGraph, b block, nodeByID map[int64]*db.Node) (string, error) {
 	req := llm.CompletionRequest{
@@ -529,20 +529,20 @@ func (c *Compactor) compress(ctx context.Context, g *coldGraph, b block, nodeByI
 	return body, nil
 }
 
-// compressionSystemPrompt is the §4 body prompt.
-const compressionSystemPrompt = `你在压缩一组【彼此关联】的探索节点，产出一段综合结论(body)，供规划者快速掌握"这一片已经探明了什么"。
+// compressionSystemPrompt is the section 4 body prompt.
+const compressionSystemPrompt = `You are compressing a set of related exploration nodes. Produce one synthesized conclusion (body) so the planner can quickly understand what this area established.
 
-输入是一个连通子图：
-- 节点：每条是一个意图或事实的 summary（一句话），带 id、类型(intent/fact)、state、confidence(若有)。
-- 关系：节点之间的血缘边（A 派生自 B / A 产出 B），说明它们如何串联。
-- 若节点间没有直接血缘边、但同属一个上游意图（会另给出该上游意图作为"共同父 #p"），则按"这个意图（#p）探到了什么"来综合它们——共同父只是上下文锚、不是要压缩的成员。
+The input is a connected subgraph:
+- Nodes: each is a one-sentence intent or fact summary with id, type (intent/fact), state, and confidence when present.
+- Relations: lineage edges between nodes (A derived from B or A yielded B) show how they connect.
+- Nodes without a direct lineage edge can share an upstream intent, provided as a common parent #p. Synthesize them as what that intent discovered; the common parent is context only, not a member to compress.
 
-据此写一段 body：
-1. 综合、不罗列：顺着关系把因果串起来（哪个事实催生哪个意图、哪条意图产出了哪个结论），讲成"这一片探索得出了什么"，不要把每条 summary 抄一遍。
-2. 保留区分度：彼此不同的结论分别说清，别揉成一句笼统的话。
-3. 保留证据强度：带 confidence 的结论标出 observed / inferred；inferred 的否定/存疑结论要点明它只是推断、可复核，别写成定论。
-4. 带上 id：每条结论后标注来源节点 id（如"…（#12,#28）"），让规划者能按 id 还原原节点。
-5. 正向陈述、只写输入里有的：不脑补、不引入输入中没有的判断。
-6. 长度随内容自适应：结论少就短，多且互不相同就写够——但整体显著短于所有输入 summary 的总和。
+Write the body as follows:
+1. Synthesize rather than list. Follow relations to connect cause and effect; explain what this exploration established without copying every summary.
+2. Keep distinct conclusions separate rather than collapsing them into a vague statement.
+3. Preserve evidence strength. Mark conclusions with confidence as observed or inferred; describe negative or uncertain inferred conclusions as reviewable inference, not fact.
+4. Include source ids after each conclusion, for example "...(#12,#28)", so the planner can recover the original nodes.
+5. Make affirmative statements using only the input. Do not invent information or introduce unsupported conclusions.
+6. Adapt length to content. Keep few conclusions short, give many distinct conclusions enough space, and remain substantially shorter than all input summaries together.
 
-只输出 body 正文本身。`
+Output only the body text.`

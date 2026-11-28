@@ -6,7 +6,7 @@ import "fmt"
 type TierConfig struct {
 	Enabled bool
 	// MaxTier is the terminal level, 2 or 3 (default 3). It is not an extension
-	// point — the tier rule prompts are hand-written per tier and stop at 3.
+	// point -- the tier rule prompts are hand-written per tier and stop at 3.
 	// It exists as a TEST lever: reaching the terminal-tier guard at MaxTier=3
 	// needs ~100 compressions of synthetic conversation, at MaxTier=2 about ten.
 	MaxTier Tier
@@ -53,7 +53,7 @@ type TruncateConfig struct {
 // CompressConfig bounds what the model may submit.
 type CompressConfig struct {
 	// MinCompressRange is the per-batch character floor, applied atomically:
-	// a batch below it is rejected whole. Block-boundary ranges are exempt —
+	// a batch below it is rejected whole. Block-boundary ranges are exempt --
 	// tier 2/3 compress summaries, which are short by construction.
 	MinCompressRange int
 	MinSummaryLength int
@@ -146,7 +146,7 @@ func ValidateConfig(c Config) []string {
 			c.Tiers.Tier3Trigger, c.Tiers.Tier2Trigger)
 	}
 	if c.Tiers.MaxTier != 2 && c.Tiers.MaxTier != 3 {
-		add("Tiers.MaxTier must be 2 or 3, got %d — the tier rule prompts only cover up to 3",
+		add("Tiers.MaxTier must be 2 or 3, got %d -- the tier rule prompts only cover up to 3",
 			c.Tiers.MaxTier)
 	}
 	if c.Compress.MinSummaryLength >= c.Compress.MaxSummaryLength {

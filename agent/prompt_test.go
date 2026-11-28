@@ -11,13 +11,13 @@ import (
 func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	t.Cleanup(func() { PromptOverride = nil })
 
-	// no override → built-in default
+	// no override -> built-in default
 	PromptOverride = nil
 	if got := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "g"}); got != "DEFAULT" {
 		t.Fatalf("no override should give default, got %q", got)
 	}
 
-	// override → rendered with vars
+	// override -> rendered with vars
 	PromptOverride = func(k string) (string, bool) {
 		if k == "planner" {
 			return "目标:{{.Goal}} 范围:{{.Scope}}", true
@@ -28,14 +28,14 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 		t.Fatalf("override render: %q", got)
 	}
 
-	// override referencing a non-catalog var → execution error → fallback to default
+	// override referencing a non-catalog var -> execution error -> fallback to default
 	PromptOverride = func(k string) (string, bool) { return "{{.NotInCatalog}}", true }
 	if got := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "x"}); got != "DEFAULT" {
 		t.Fatalf("bad var should fall back to default, got %q", got)
 	}
 
 	// full plannerSystem path: DB body [A] is honored, then the code-owned tail
-	// [C] (Artifact output specification) is ALWAYS appended — editing the body can't drop it.
+	// [C] (Artifact output specification) is ALWAYS appended -- editing the body can't drop it.
 	PromptOverride = func(k string) (string, bool) { return "PLANNER {{.Goal}}", true }
 	got := plannerSystem("capture X", "/data", "/data")
 	if !strings.HasPrefix(got, "PLANNER capture X") {
@@ -46,9 +46,9 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	}
 
 	// worker dual-text via {{if .ProxyAddr}} in a user template, plus the code tail:
-	// [B] trafficTool present only when RECORDING (caCert set — the MITM is on, so
+	// [B] trafficTool present only when RECORDING (caCert set -- the MITM is on, so
 	// the traffic_* tools exist), [C] artifact spec always present. The trafficTool
-	// block is gated on the CA (arg 2), NOT on ProxyAddr — a global egress proxy
+	// block is gated on the CA (arg 2), NOT on ProxyAddr -- a global egress proxy
 	// with capture off routes traffic but records nothing.
 	PromptOverride = func(k string) (string, bool) {
 		return "{{if .ProxyAddr}}走代理 {{.ProxyAddr}}{{else}}手动{{end}}", true
@@ -67,7 +67,7 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 		t.Fatalf("worker missing artifact tail: %q", recording)
 	}
 	// Egress proxy set but capture OFF (no CA): the ProxyAddr template branch still
-	// renders, but the trafficTool block must NOT — those tools are not registered.
+	// renders, but the trafficTool block must NOT -- those tools are not registered.
 	egressOnly := workerSystem("127.0.0.1:8080", "", "/data", "/data")
 	if !strings.HasPrefix(egressOnly, "走代理 127.0.0.1:8080") {
 		t.Fatalf("worker egress-only branch body: %q", egressOnly)
@@ -104,7 +104,7 @@ func TestLangDirectiveUsesEnglish(t *testing.T) {
 // end: nothing configured resolves English and the directive names it, and both
 // legacy and unsupported FORGE_LANG values fall back to English. OutputLanguage
 // is wired the same way the server wires it (to config.Language), so this
-// exercises the production resolution path while staying hermetic — no network,
+// exercises the production resolution path while staying hermetic -- no network,
 // no database.
 func TestResolveOutputLangDefaultsToEnglish(t *testing.T) {
 	t.Cleanup(func() { OutputLanguage = nil })
@@ -145,7 +145,7 @@ func TestLangDirectiveAppendedToUserFacingRoles(t *testing.T) {
 	t.Cleanup(func() { PromptOverride = nil; OutputLanguage = nil })
 
 	// Even with a DB body that is pure non-directive text, the code-owned tail is
-	// still appended for each user-facing builder — identical guarantee to the
+	// still appended for each user-facing builder -- identical guarantee to the
 	// artifact tail. A custom body can never translate away the output-language mandate.
 	PromptOverride = func(string) (string, bool) { return "BODY-ONLY", true }
 
@@ -160,7 +160,7 @@ func TestLangDirectiveAppendedToUserFacingRoles(t *testing.T) {
 			// goals is user-facing too: set_goals/set_constraints persist goal and
 			// constraint nodes shown in the UI graph/plan tab. withScope=true exercises
 			// the longer assembly (body + scope tail), so the language tail must still
-			// land last — after both the body and the code-owned scope tail.
+			// land last -- after both the body and the code-owned scope tail.
 			"goals": goalsSystem("/data", true),
 		}
 		for role, sys := range cases {
@@ -170,7 +170,7 @@ func TestLangDirectiveAppendedToUserFacingRoles(t *testing.T) {
 			if !strings.Contains(sys, marker) {
 				t.Fatalf("%s/%s: missing output-language tail (%q): %q", code, role, marker, sys)
 			}
-			// The directive is the tail — it must come AFTER the body (recency).
+			// The directive is the tail -- it must come AFTER the body (recency).
 			if strings.Index(sys, marker) <= strings.Index(sys, "BODY-ONLY") {
 				t.Fatalf("%s/%s: langDirective must be appended after the body: %q", code, role, sys)
 			}

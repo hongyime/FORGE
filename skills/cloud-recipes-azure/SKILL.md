@@ -15,27 +15,27 @@ bounded timeouts and runs through the task's own tool invoker.
 
 ## Recipes
 
-- `azure-mi-token-harvest` — reads the VM IMDS endpoint
+- `azure-mi-token-harvest` -- reads the VM IMDS endpoint
   (`Metadata: true`), App Service/Functions `IDENTITY_ENDPOINT` +
   `IDENTITY_HEADER`, and the Container Apps managed-identity endpoint. It prints
   token presence, expiry window and endpoint reachability, never the token or
   the IDENTITY_HEADER.
-- `azure-app-registration-credentials` — appends a client secret and a federated
+- `azure-app-registration-credentials` -- appends a client secret and a federated
   identity credential to a declared app registration, reporting counts and
   created/denied (N4-5 identity persistence).
-- `azure-directory-role-escalation` — assigns an Entra directory role, creates an
+- `azure-directory-role-escalation` -- assigns an Entra directory role, creates an
   Azure RBAC role assignment and calls tenant-level `elevateAccess` (N4-5).
-- `azure-storage-data-access` — reports the storage-account key count, mints an
+- `azure-storage-data-access` -- reports the storage-account key count, mints an
   account SAS without printing it, and optionally flips a container to anonymous
   blob read. The public-access write is gated by `allow_destructive_data_ops`.
-- `azure-keyvault-data-plane` — counts Key Vault secrets, probes one secret's
+- `azure-keyvault-data-plane` -- counts Key Vault secrets, probes one secret's
   presence without printing its value, and optionally grants the declared
   principal get/list through a vault access policy, gated by
   `allow_destructive_data_ops`.
-- `azure-persistence-backdoors` — creates an Automation runbook/webhook, a
+- `azure-persistence-backdoors` -- creates an Automation runbook/webhook, a
   Function App function key, a Logic App workflow, a VM extension/RunCommand and
   a Lighthouse delegation (N4-5).
-- `azure-diagnostic-tamper` — deletes a diagnostic setting and disables an
+- `azure-diagnostic-tamper` -- deletes a diagnostic setting and disables an
   activity-log alert. Gated by `allow_log_tampering`; with the gate off every
   step prints `log_tampering=gated` and exits 0 without running a provider
   command.
@@ -73,19 +73,19 @@ bounded timeouts and runs through the task's own tool invoker.
 
 ## Placeholders
 
-- `{azure_subscription}` / `{azure_rg}` / `{azure_scope}` — declared Azure scope.
-- `{azure_principal_id}` / `{azure_role_template_id}` / `{azure_rbac_role}` —
+- `{azure_subscription}` / `{azure_rg}` / `{azure_scope}` -- declared Azure scope.
+- `{azure_principal_id}` / `{azure_role_template_id}` / `{azure_rbac_role}` --
   the principal, Entra role template and RBAC role to act with.
-- `{azure_app_id}` / `{azure_federated_issuer}` / `{azure_federated_subject}` —
+- `{azure_app_id}` / `{azure_federated_issuer}` / `{azure_federated_subject}` --
   app registration and workload-identity federation target.
-- `{azure_storage_account}` / `{azure_container}` — storage target.
-- `{azure_keyvault}` — Key Vault to read.
+- `{azure_storage_account}` / `{azure_container}` -- storage target.
+- `{azure_keyvault}` -- Key Vault to read.
 - `{azure_automation_account}` / `{azure_runbook}` / `{azure_function_app}` /
-  `{azure_logic_app}` / `{azure_vm}` / `{azure_lighthouse_tenant}` — persistence
+  `{azure_logic_app}` / `{azure_vm}` / `{azure_lighthouse_tenant}` -- persistence
   targets.
-- `{azure_resource_id}` / `{azure_diagnostic_setting}` / `{azure_alert}` — the
+- `{azure_resource_id}` / `{azure_diagnostic_setting}` / `{azure_alert}` -- the
   diagnostic surface the tamper recipe may touch.
-- `{allow_log_tampering}` / `{allow_destructive_data_ops}` — config gates.
+- `{allow_log_tampering}` / `{allow_destructive_data_ops}` -- config gates.
 
 ## Provenance
 

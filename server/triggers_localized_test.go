@@ -3,7 +3,7 @@ package server
 import "testing"
 
 // triggers.go 의 트리거 설정 검증 오류 문구를 영어 기본 출력으로 유지하는 회귀 방어 테스트다.
-// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글·중국어 한자 0, 라틴 문자 포함)를 재사용한다.
+// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를 재사용한다.
 
 // TestTriggerErrorConstantsLocalized 는 오류 상수 3종이 전부 영어 기본값임을 단언한다.
 func TestTriggerErrorConstantsLocalized(t *testing.T) {
@@ -20,9 +20,9 @@ func TestTriggerErrorConstantsLocalized(t *testing.T) {
 	}
 }
 
-// TestValidateTriggerLocalized 는 validateTrigger 순수 함수를 실제로 호출해, 조건 누락·도구
+// TestValidateTriggerLocalized 는 validateTrigger 순수 함수를 실제로 호출해, 조건 누락.도구
 // 미선택 경로가 한국어 소스 상수(카탈로그 키)를 돌려주고 유효 입력은 빈 문자열을 돌려줌을
-// 확인한다. 이 반환값은 pgCreateTrigger·pgUpdateTrigger 가 writeErr(400, msg) 로 사용자에게
+// 확인한다. 이 반환값은 pgCreateTrigger.pgUpdateTrigger 가 writeErr(400, msg) 로 사용자에게
 // 그대로 노출하며, writeErr 가 영어 기본으로 렌더링한다.
 func TestValidateTriggerLocalized(t *testing.T) {
 	if msg := validateTrigger(&triggerReq{}); msg != errTriggerNoCondition {

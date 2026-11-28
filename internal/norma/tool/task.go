@@ -18,7 +18,7 @@ import (
 // A Manager owns the set of background processes started during a Session. Each
 // task runs detached from the per-turn context (so it outlives the agent turn
 // that launched it), streams its combined stdout/stderr to a per-task file on
-// disk, and — when it finishes — enqueues a notification the harness drains into
+// disk, and -- when it finishes -- enqueues a notification the harness drains into
 // the conversation. The model is told only the task id, status, and output-file
 // path; it reads the actual output on demand (Read or the TaskOutput tool).
 
@@ -135,8 +135,8 @@ type SpawnSpec struct {
 
 // withEnv returns the current process environment extended with extra
 // "KEY=VALUE" entries, or nil when extra is empty (child inherits unchanged).
-// os/exec dedups by key — case-insensitive on Windows, keeping the LAST
-// occurrence — so the appended entries override inherited ones on every OS.
+// os/exec dedups by key -- case-insensitive on Windows, keeping the LAST
+// occurrence -- so the appended entries override inherited ones on every OS.
 func withEnv(extra []string) []string {
 	if len(extra) == 0 {
 		return nil
@@ -336,13 +336,13 @@ func (m *Manager) notifFor(t *Task) Notification {
 	var sum string
 	switch {
 	case t.oversize:
-		sum = fmt.Sprintf("Task %q 输出超过上限已被终止 (%s)。", short(t.Command), t.Kind)
+		sum = fmt.Sprintf("Task %q was terminated because output exceeded the limit (%s).", short(t.Command), t.Kind)
 	case t.Status == TaskCompleted:
-		sum = fmt.Sprintf("Task %q 已完成 (exit %d)。用 TaskOutput 或 Read 读取输出文件。", short(t.Command), t.ExitCode)
+		sum = fmt.Sprintf("Task %q completed (exit %d). Use TaskOutput or Read to inspect the output file.", short(t.Command), t.ExitCode)
 	case t.Status == TaskFailed:
-		sum = fmt.Sprintf("Task %q 失败 (exit %d)。用 TaskOutput 或 Read 读取输出文件。", short(t.Command), t.ExitCode)
+		sum = fmt.Sprintf("Task %q failed (exit %d). Use TaskOutput or Read to inspect the output file.", short(t.Command), t.ExitCode)
 	default:
-		sum = fmt.Sprintf("Task %q %s。", short(t.Command), t.Status)
+		sum = fmt.Sprintf("Task %q %s.", short(t.Command), t.Status)
 	}
 	return Notification{TaskID: t.ID, Kind: t.Kind, Status: t.Status, OutputPath: t.OutputPath, Summary: sum}
 }
@@ -560,7 +560,7 @@ func tailFile(path string, maxBytes int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("[%d KB of earlier output omitted — read the output file directly for full output]\n", off/1024) + string(b), nil
+	return fmt.Sprintf("[%d KB of earlier output omitted -- read the output file directly for full output]\n", off/1024) + string(b), nil
 }
 
 // shellCmd returns the platform shell and the argument flags that precede the

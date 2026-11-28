@@ -1,4 +1,4 @@
-﻿{
+{
     "base_url":  "https://api.deepseek.com",
     "configured":  true,
     "context_window_k":  0,

@@ -5,14 +5,14 @@ import (
 	"unicode/utf8"
 )
 
-const ellipsis = "…"
+const ellipsis = "..."
 
 // TruncateBytes truncates s to at most max bytes, ensuring the result is valid UTF-8 and
 // does not cut a multi-byte character.
 //
 // Why truncating at character boundaries is required: WeCom group robot's markdown has a
 // 4096-byte hard limit (not character count), and a Chinese character is 3 bytes. A raw
-// byte slice would split a character, producing invalid UTF-8 — the platform either rejects
+// byte slice would split a character, producing invalid UTF-8 -- the platform either rejects
 // the entire message or renders garbage squares. The implementation walks backwards from the
 // cut position to the nearest rune start byte (identified by utf8.RuneStart checking for
 // continuation bytes 0b10xxxxxx).
@@ -38,7 +38,7 @@ func TruncateBytes(s string, max int) string {
 }
 
 // OneLine collapses multi-line text to a single line: folds all whitespace, then truncates
-// by character count. Used for IM message title lines — summaries often contain newlines that
+// by character count. Used for IM message title lines -- summaries often contain newlines that
 // would break table/title layout if kept.
 // max<=0 means unlimited.
 func OneLine(s string, max int) string {
@@ -50,7 +50,7 @@ func OneLine(s string, max int) string {
 // truncated. max<=0 means unlimited.
 //
 // Distinct from TruncateBytes because platforms use different limits: WeCom limits by bytes,
-// Telegram by character count. Using the wrong unit won't error — it will just make messages
+// Telegram by character count. Using the wrong unit won't error -- it will just make messages
 // much shorter than intended (Chinese: 1 character = 3 bytes; a 4096-byte cut yields ~1365
 // characters), so both functions must be kept and chosen by channel.
 func TruncateRunes(s string, max int) string {
@@ -69,7 +69,7 @@ func TruncateRunes(s string, max int) string {
 
 // TruncateHTML truncates an HTML fragment by character count without producing a broken tag.
 //
-// A plain character truncation of HTML can produce `<a href="htt` — a truncated tag that the
+// A plain character truncation of HTML can produce `<a href="htt` -- a truncated tag that the
 // platform parser either rejects entirely or swallows following text as an attribute value.
 // The approach here: truncate by characters, then check whether the tail contains an unclosed
 // `<`; if so, retreat to before it.
@@ -87,7 +87,7 @@ func TruncateHTML(s string, max int) string {
 		cut = cut[:lt]
 	}
 	// If the tail has a truncated HTML entity (e.g. `&amp` without the closing `;`), retreat.
-	// A dangling entity in a strict-entity parser can cause the entire message to be rejected —
+	// A dangling entity in a strict-entity parser can cause the entire message to be rejected --
 	// a truncated digest message is already a common occurrence and not worth losing entirely.
 	if amp := strings.LastIndex(cut, "&"); amp >= 0 && !strings.Contains(cut[amp:], ";") {
 		cut = cut[:amp]
@@ -99,13 +99,13 @@ func TruncateHTML(s string, max int) string {
 //
 // Why pack whole items rather than render the full body and then truncate: truncation silently
 // drops the back half of the item list, but those items' delivery records would still be marked
-// as sent — invisible in the message, invisible in the delivery history; the finding is simply
+// as sent -- invisible in the message, invisible in the delivery history; the finding is simply
 // gone. Packing whole items leaves the remainder in the database as the next batch, and the
 // returned kept value is the count that was actually delivered.
 //
 // Parameters: maxSize<=0 means unlimited; reserve is budget held back for header/footer;
 // size measures a rendered string (channels differ: WeCom/DingTalk by bytes, Telegram by
-// rune count — using the wrong unit won't error but will make messages far shorter than
+// rune count -- using the wrong unit won't error but will make messages far shorter than
 // intended for multi-byte characters); render turns item idx into its actual rendered string
 // (length varies by content; estimation is not feasible).
 //

@@ -70,12 +70,12 @@ function TaskDetail() {
               </div>
             </dl>
             <Button variant="destructive" size="sm" disabled={stopping} onClick={() => void emergencyStop()}>
-              {stopping ? "Stopping…" : "Emergency stop all active tasks"}
+              {stopping ? "Stopping..." : "Emergency stop all active tasks"}
             </Button>
           </CardContent>
         </Card>
       )}
-      {!task && !error && <p className="text-muted-foreground text-sm">Loading task…</p>}
+      {!task && !error && <p className="text-muted-foreground text-sm">Loading task...</p>}
     </div>
   );
 }

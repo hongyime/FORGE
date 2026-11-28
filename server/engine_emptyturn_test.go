@@ -8,7 +8,7 @@ import (
 	"forge/internal/norma/llm"
 )
 
-// 空转回合(仅思考、无正文无工具)的识别与续跑，见 steerHooks.Stop。
+// 空转回合(仅思考,无正文无工具)的识别与续跑,见 steerHooks.Stop.
 
 func assistantThinking(text string) llm.Message {
 	return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{
@@ -37,7 +37,7 @@ func TestIsThinkingOnlyTurn(t *testing.T) {
 			Content: []llm.ContentBlock{{Type: llm.BlockThinking, Thinking: "x"}, llm.TextBlock("  \n ")},
 		}}, true},
 		{"完全空的 assistant 回合", []llm.Message{{Role: llm.RoleAssistant}}, true},
-		// 工具结果是 user 角色，判定必须回溯到它前面那条 assistant，而不是就近误判。
+		// 工具结果是 user 角色,判定必须回溯到它前面那条 assistant,而不是就近误判.
 		{"最后一条是工具结果", []llm.Message{toolUse, {
 			Role:    llm.RoleUser,
 			Content: []llm.ContentBlock{{Type: llm.BlockToolResult, ToolUseID: "t1"}},
@@ -54,7 +54,7 @@ func TestIsThinkingOnlyTurn(t *testing.T) {
 	}
 }
 
-// fakeHooks 是一个可编程的 inner HookRunner，用来验证 steerHooks 对 inner 决定的尊重。
+// fakeHooks 是一个可编程的 inner HookRunner,用来验证 steerHooks 对 inner 决定的尊重.
 type fakeHooks struct {
 	prevent  bool
 	blocking []string
@@ -73,7 +73,7 @@ func TestSteerHooksStopNudgesEmptyTurn(t *testing.T) {
 	empty := []llm.Message{assistantThinking("我应该先枚举子域名")}
 
 	t.Run("空转回合注入续跑指令", func(t *testing.T) {
-		h := steerHooks{nudges: &atomic.Int64{}, limit: defaultEmptyTurnNudges, label: "worker-1 · #1"}
+		h := steerHooks{nudges: &atomic.Int64{}, limit: defaultEmptyTurnNudges, label: "worker-1 . #1"}
 		prevent, blocking, _ := h.Stop(context.Background(), empty)
 		if prevent {
 			t.Fatal("空转回合不应硬停")
@@ -87,7 +87,7 @@ func TestSteerHooksStopNudgesEmptyTurn(t *testing.T) {
 		h := steerHooks{nudges: &atomic.Int64{}, limit: defaultEmptyTurnNudges}
 		normal := []llm.Message{{
 			Role:    llm.RoleAssistant,
-			Content: []llm.ContentBlock{llm.TextBlock("已完成扫描，未发现开放端口")},
+			Content: []llm.ContentBlock{llm.TextBlock("已完成扫描,未发现开放端口")},
 		}}
 		if _, blocking, _ := h.Stop(context.Background(), normal); blocking != nil {
 			t.Fatalf("正常收场被误判为空转: %v", blocking)
@@ -110,7 +110,7 @@ func TestSteerHooksStopNudgesEmptyTurn(t *testing.T) {
 		}
 	})
 
-	// 「空响应重试次数」配 -1 = 关掉这层，emptyTurnNudgeLimit 解析成 0。
+	// 「空响应重试次数」配 -1 = 关掉这层,emptyTurnNudgeLimit 解析成 0.
 	t.Run("配置关闭时不介入", func(t *testing.T) {
 		h := steerHooks{nudges: &atomic.Int64{}, limit: 0}
 		if _, blocking, _ := h.Stop(context.Background(), empty); blocking != nil {

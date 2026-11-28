@@ -22,7 +22,7 @@ import path from "node:path";
 const presetDir = path.resolve(__dirname, "../styles/presets");
 
 if (!fs.existsSync(presetDir)) {
-  console.error(`❌ Preset directory not found at: ${presetDir}`);
+  console.error(`[x] Preset directory not found at: ${presetDir}`);
   process.exit(1);
 }
 
@@ -31,7 +31,7 @@ const outputPath = path.resolve(__dirname, "../lib/preferences/theme.ts");
 const files = fs.readdirSync(presetDir).filter((file) => file.endsWith(".css"));
 
 if (files.length === 0) {
-  console.warn("⚠️ No preset CSS files found. Only default preset will be included.");
+  console.warn("warning️ No preset CSS files found. Only default preset will be included.");
 }
 
 const presets = files.map((file) => {
@@ -42,10 +42,10 @@ const presets = files.map((file) => {
   const valueMatch = content.match(/value:\s*(.+)/);
 
   if (!labelMatch) {
-    console.warn(`⚠️ No 'label:' found in ${file}, using filename as fallback.`);
+    console.warn(`warning️ No 'label:' found in ${file}, using filename as fallback.`);
   }
   if (!valueMatch) {
-    console.warn(`⚠️ No 'value:' found in ${file}, using filename as fallback.`);
+    console.warn(`warning️ No 'value:' found in ${file}, using filename as fallback.`);
   }
 
   const label = labelMatch?.[1]?.trim() ?? file.replace(".css", "");
@@ -60,7 +60,7 @@ const presets = files.map((file) => {
   };
 
   if (!lightPrimaryMatch || !darkPrimaryMatch) {
-    console.warn(`⚠️ Missing --primary for ${file} (light or dark). Check CSS syntax.`);
+    console.warn(`warning️ Missing --primary for ${file} (light or dark). Check CSS syntax.`);
   }
 
   return { label, value, primary };
@@ -72,7 +72,7 @@ let globalContent = "";
 try {
   globalContent = fs.readFileSync(globalStylesPath, "utf8");
 } catch (err) {
-  console.error(`❌ Could not read globals.css at ${globalStylesPath}`);
+  console.error(`[x] Could not read globals.css at ${globalStylesPath}`);
   console.error(err);
   process.exit(1);
 }
@@ -115,17 +115,17 @@ function main() {
   });
 
   if (formatted === fileContent) {
-    console.log("ℹ️  No changes in theme.ts");
+    console.log("info️  No changes in theme.ts");
     return;
   }
 
   fs.writeFileSync(outputPath, formatted);
-  console.log("✅ theme.ts updated with new theme presets");
+  console.log("[ok] theme.ts updated with new theme presets");
 }
 
 try {
   main();
 } catch (err) {
-  console.error("❌ Unexpected error while generating theme presets:", err);
+  console.error("[x] Unexpected error while generating theme presets:", err);
   process.exit(1);
 }

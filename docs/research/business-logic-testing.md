@@ -1,4 +1,4 @@
-# Business-logic testing for FORGE — research (todo 39)
+# Business-logic testing for FORGE -- research (todo 39)
 
 Date: 2026-11-01. Scope: recorded-flow replay, per-app state machines and OSS
 fit. Research only; nothing built or vendored.
@@ -19,14 +19,14 @@ fit. Research only; nothing built or vendored.
 
 1. **Recorded-flow replay with bounded mutations.**
    Replay a recorded request sequence from `traffic`/evidence bindings and
-   mutate only bounded, type-stable fields (numeric ±1, enum swap, string
+   mutate only bounded, type-stable fields (numeric +/-1, enum swap, string
    truncation), comparing status/body/side-effect summaries. Insertion point:
-   PhaseExploit, deterministic executor — a worker-bound tool sibling of
+   PhaseExploit, deterministic executor -- a worker-bound tool sibling of
    `authz_diff` (`flow_replay`) driven by a `business-logic-recipes` recipe.
    Safety: reuse `authz_diff`'s safe-method boundary (GET/HEAD/OPTIONS only)
    and canary guard; mutations never touch state-changing methods.
 2. **Per-application state-machine scaffolding.**
-   Derive an ordered state graph from recorded flows (list → detail → action)
+   Derive an ordered state graph from recorded flows (list -> detail -> action)
    and walk it with preconditions satisfied by prior steps. Insertion point:
    PhaseEnumerate for graph extraction (fact-only) and PhaseExploit to execute
    the ordered walk; recipe pack `business-logic-recipes`, matched by
@@ -57,10 +57,10 @@ better fit because they already carry guard/canary/pacing.
 ## Follow-up plan
 
 1. Ship `business-logic-recipes` (2 recipes: state-machine walk, bounded
-   mutation replay) over the existing recipe runner — **S** (1 week).
+   mutation replay) over the existing recipe runner -- **S** (1 week).
 2. Add a worker-bound `flow_replay` tool reusing `authz_diff`'s safe-method and
-   canary discipline, with evidence bindings as input — **M** (2–3 weeks).
+   canary discipline, with evidence bindings as input -- **M** (2-3 weeks).
 3. Only then evaluate an OpenAPI-driven adapter (schemathesis) behind an argv
-   wrapper — **M/L**, requires pinned binary packaging.
+   wrapper -- **M/L**, requires pinned binary packaging.
 
 Decision: research GO (worth a follow-up), build deferred.

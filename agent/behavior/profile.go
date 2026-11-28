@@ -319,7 +319,7 @@ func (p *Profile) ShufflePorts(ports []int) []int {
 	return out
 }
 
-// ShuffleStrings returns a new slice with the items (target hosts, paths, …) in
+// ShuffleStrings returns a new slice with the items (target hosts, paths, ...) in
 // randomised order; the input is not modified.
 func (p *Profile) ShuffleStrings(items []string) []string {
 	out := append([]string(nil), items...)

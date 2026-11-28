@@ -10,7 +10,7 @@ import (
 func TestProfileDedupSaveRefusal(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { d.Close() })
 
@@ -48,14 +48,14 @@ func TestProfileDedupSaveRefusal(t *testing.T) {
 func TestProfileDedupMergeFoldsIntoLowestID(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { d.Close() })
 
 	stamp := time.Now().UnixNano()
 	model := fmt.Sprintf("dedup-merge-%d", stamp)
 	base := fmt.Sprintf("http://dedup-%d.invalid/v1", stamp)
-	hint := fmt.Sprintf("…%04d", stamp%10000)
+	hint := fmt.Sprintf("...%04d", stamp%10000)
 
 	var previousDefault int64
 	_ = d.QueryRow(`SELECT id FROM llm_profiles WHERE is_default LIMIT 1`).Scan(&previousDefault)
@@ -130,12 +130,12 @@ VALUES ($1,'openai',$2,$3,$4,'','api_key','unverified') RETURNING id`, name, mod
 }
 
 func TestProfileFingerprintNormalization(t *testing.T) {
-	a := ProfileFingerprint(&LLMProfile{Kind: "", Model: " Gpt-X ", BaseURL: "HTTPS://Example.COM/V1/"}, "…abcd")
-	b := ProfileFingerprint(&LLMProfile{Kind: "HTTP", Model: "Gpt-X", BaseURL: "https://example.com/V1"}, " …abcd ")
+	a := ProfileFingerprint(&LLMProfile{Kind: "", Model: " Gpt-X ", BaseURL: "HTTPS://Example.COM/V1/"}, "...abcd")
+	b := ProfileFingerprint(&LLMProfile{Kind: "HTTP", Model: "Gpt-X", BaseURL: "https://example.com/V1"}, " ...abcd ")
 	if a != b {
 		t.Fatalf("normalized fingerprints differ: %s != %s", a, b)
 	}
-	c := ProfileFingerprint(&LLMProfile{Kind: "http", Model: "gpt-x", BaseURL: "https://example.com/v1"}, "…abcd")
+	c := ProfileFingerprint(&LLMProfile{Kind: "http", Model: "gpt-x", BaseURL: "https://example.com/v1"}, "...abcd")
 	if a == c {
 		t.Fatal("model and path case must be preserved")
 	}

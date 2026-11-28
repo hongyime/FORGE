@@ -26,7 +26,7 @@ export default function LoginPage() {
   const [readToEnd, setReadToEnd] = useState(false);
   const termsBodyRef = useRef<HTMLDivElement>(null);
 
-  // 滚动到条款底部（含无需滚动即可完整展示的情况）方可点击「同意」。
+  // 滚动到条款底部(含无需滚动即可完整展示的情况)方可点击「同意」.
   function handleTermsScroll() {
     const el = termsBodyRef.current;
     if (!el) return;
@@ -35,7 +35,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!termsOpen) return;
-    // 打开时重置，并处理内容本就不足一屏、无法触发滚动的场景。
+    // 打开时重置,并处理内容本就不足一屏,无法触发滚动的场景.
     setReadToEnd(false);
     const el = termsBodyRef.current;
     if (el && el.scrollHeight <= el.clientHeight + 8) setReadToEnd(true);

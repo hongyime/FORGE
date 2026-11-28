@@ -78,7 +78,7 @@ def parse_user_route_auth(txt, route_map):
         m = re.search(r'userRouteAuth=(\{[A-Z_0-9]+:\{url:', txt)
         if not m:
             return None, {}
-        # greedy fallback — trim at next webpack module
+        # greedy fallback -- trim at next webpack module
         body = m.group(1)
         end = body.rfind('}')
         obj_src = body[: end + 1] if end > 0 else body
@@ -159,7 +159,7 @@ def main():
 
     route_map_path = os.path.join(args.outdir, 'route_map.json')
     if not os.path.exists(route_map_path):
-        print('[*] route_map.json missing — run extract_route_map.py first')
+        print('[*] route_map.json missing -- run extract_route_map.py first')
         route_map = {}
     else:
         route_map = json.load(open(route_map_path, encoding='utf-8'))
@@ -172,7 +172,7 @@ def main():
     txt = open(auth_fp, encoding='utf-8', errors='ignore').read()
     _, entries = parse_user_route_auth(txt, route_map)
     if not entries:
-        print('[!] failed to parse userRouteAuth object — adjust regex in script')
+        print('[!] failed to parse userRouteAuth object -- adjust regex in script')
         sys.exit(1)
 
     tree = build_tree(entries, DEFAULT_ROOTS, DEFAULT_PREFIX_PARENT, DEFAULT_EXTRA_PARENT)

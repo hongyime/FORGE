@@ -1,4 +1,4 @@
-# F4 — Ideal-state fidelity audit (`forge-autonomous-hunt`)
+# F4 -- Ideal-state fidelity audit (`forge-autonomous-hunt`)
 
 - Auditor: F4 (independent)
 - Date: 2026-11-01
@@ -7,23 +7,23 @@
 
 ## Independent verification performed
 
-1. Clean-env full suite: `env -u FORGE_PG_DSN -u FORGE_CONFIG -u POSTGRES_* go test -p 1 ./...` → **exit 0**, 30 packages `ok`, no `FAIL` (log `/tmp/f4-fullsuite.txt`).
+1. Clean-env full suite: `env -u FORGE_PG_DSN -u FORGE_CONFIG -u POSTGRES_* go test -p 1 ./...` -> **exit 0**, 30 packages `ok`, no `FAIL` (log `/tmp/f4-fullsuite.txt`).
 2. Focused DB-backed tests on a throwaway `forge_f4audit` PostgreSQL database (dropped afterwards):
-   - `TestEgressGate*|TestCampaignScheduler*|TestRediscovery*|TestCloudDiscovery*|TestTypedVuln*|TestScopePhase*|TestTaskTerminationReleases*|TestFailureCounter*` → `ok forge/server 29.762s`
-   - `TestTelemetry*|TestMetrics*|TestFeedClass*|TestThreatIntel*|TestUrlscan*|TestRSSIngest*|TestNucleiTemplate*|TestMegaDomain*|TestCampaignStartJitter*|TestProviderBreaker*|TestCampaignKillSwitch*|TestCampaignReenable*` → `ok forge/server 16.715s`
-3. Git: `git show-ref | grep -i english` → no matching refs; `git merge-base --is-ancestor 9f426f9f main` → YES; `git merge-base --is-ancestor c366def6 main` → YES; `git branch` → only `* main`; `git status --short` empty; `git rev-list --left-right --count origin/main...main` → `0 46`.
-4. Cleanup call-site audit: `grep -rn "runTypedPostCleanup" --include=*.go .` → only the definition/comment in `server/typed_post.go`; `grep -rn "runCleanupForTask" --include=*.go server/` → only `server/engine.go:984,1038` (objective/goal met) plus a test.
-5. Final-wave artifacts: `ls .omo/qa/forge-autonomous-hunt/F*` → **no F1/F2/F3 files exist yet**.
+   - `TestEgressGate*|TestCampaignScheduler*|TestRediscovery*|TestCloudDiscovery*|TestTypedVuln*|TestScopePhase*|TestTaskTerminationReleases*|TestFailureCounter*` -> `ok forge/server 29.762s`
+   - `TestTelemetry*|TestMetrics*|TestFeedClass*|TestThreatIntel*|TestUrlscan*|TestRSSIngest*|TestNucleiTemplate*|TestMegaDomain*|TestCampaignStartJitter*|TestProviderBreaker*|TestCampaignKillSwitch*|TestCampaignReenable*` -> `ok forge/server 16.715s`
+3. Git: `git show-ref | grep -i english` -> no matching refs; `git merge-base --is-ancestor 9f426f9f main` -> YES; `git merge-base --is-ancestor c366def6 main` -> YES; `git branch` -> only `* main`; `git status --short` empty; `git rev-list --left-right --count origin/main...main` -> `0 46`.
+4. Cleanup call-site audit: `grep -rn "runTypedPostCleanup" --include=*.go .` -> only the definition/comment in `server/typed_post.go`; `grep -rn "runCleanupForTask" --include=*.go server/` -> only `server/engine.go:984,1038` (objective/goal met) plus a test.
+5. Final-wave artifacts: `ls .omo/qa/forge-autonomous-hunt/F*` -> **no F1/F2/F3 files exist yet**.
 
 ## Per-IS results
 
 | IS | Claim | Concrete evidence (file + quoted line) | Verdict | Follow-up |
 |---|---|---|---|---|
-| IS-1 | All 7 phases real, `llm_calls=0` | `server/typed_goal.go:120-150` dispatches scope/recon/enumerate/vuln/exploit/post/report to `scopeRunner`, `runTypedRecon`/`runTypedURLRecon`, `runTypedEnumerate`/`runTypedURLEnumerate`, `runTypedVuln`/`runTypedURLVuln`, `runTypedExploit`, `runTypedPost`, `runTypedReport`. Tests: `2-scope.txt` `scope evidence=[roe recorded target-authorization-confirmed] approvals=1 activity_rows=1 llm_calls=0`; `3-vuln.txt` `nuclei_calls=2 findings=1 llm_calls=0`; `4-exploit.txt` `sqlmap_calls=1 intents=1 llm_calls=0`; `5-post.txt` `bash_calls=[echo persist=example.com] llm_calls=0`; `6-url.txt` `endpoints=... llm_calls=0`; `7-report.txt` `report findings=2 findings_report=2 llm_calls=0`. Live: `31-live-7phase.json` all 7 phases `status:"done", decision_source:"recipe"`; 7 tool-step rows `"llm_calls": 0` (recon `http-fingerprint`, enumerate `ffuf-content-discovery` + `http-wellknown-harvest`, vuln `nuclei-exposure-pack`, exploit `api-idor-bola` ×3); `terminal_decision ... "llm_calls": 0` with both report artifacts hashed. | **PASS** (with two evidence caveats) | Row 45 (31 per-phase counts) |
-| IS-2 | Hunt forever: feed, re-discovery, 6 sources, cloud, leases, limits | `server/feed.go:83` `ticker := time.NewTicker(2 * time.Second)`; `server/feed_sources.go:60-97` six runners `nvd, kev, epss, rss, urlscan, nuclei-templates`; `server/server.go:478-482` `go s.feedLoop(s.ctx)`, `go s.rediscoveryLoop(s.ctx)`, `go s.cloudDiscoveryLoop(s.ctx)`, `go s.feedSourcesLoop(s.ctx)`; `server/rediscovery.go:51`; `server/cloud_discovery.go:33`; `server/campaign_scheduler.go:142` `campaignAdmitTarget`; `server/target_leases.go:45` `releaseTerminalTargets`, called from `server/manager.go:1514,1547` on terminal status. Evidence: `12-resume.txt` `first_phases=[scope recon] resumed_calls=[enumerate vuln exploit post report] rows=7 ... llm_calls=0`; `13-lease.txt` `reclaimed=true`; `16-rediscovery.txt` `scanned=1 feed=[new.rediscover-...] cursor=...`; `18-feeds.txt` `PASS: TestNVDFetchPaginatesAllPages`; `19-sources.txt` `PASS: TestRSSIngestClassifiesObservation`, `TestUrlscanPromotionViaAssetLink`, `TestNucleiTemplateMetadataNeverBecomesTarget`; `20-cloud.txt` `PASS: TestCloudDiscoveryAddsConfirmedAccount`; `21-mega.txt` `PASS: TestMegaDomainSkipOldLarge`; `23-scheduler.txt` `PASS: TestCampaignSchedulerNeverExceedsLimits`; `24-jitter.txt` `PASS: TestNoWorkWindowBlocking`; `25-breaker.txt` `PASS: TestProviderBreakerPausesAfterThree429s`; `26-telemetry.txt` `PASS: TestCampaignTelemetryRowWrittenOnStart`; `14-feed.txt` `PASS: TestProcessFeedOnceChunksLargeFeed`. Independent focused DB runs also pass. | **PASS** | — |
-| IS-3 | One source of truth on `main`; stale feature branch merged + deleted | `1-merge.txt` `* main`; `- [deleted] feat/english-console-deterministic-front`; `$ git push origin main ... Everything up-to-date`. Current state: `git show-ref | grep -i english` → no refs; `git merge-base --is-ancestor 9f426f9f main` → YES; `git branch` → only `* main`; `git status --short` empty. | **PASS** | — (see risk note) |
+| IS-1 | All 7 phases real, `llm_calls=0` | `server/typed_goal.go:120-150` dispatches scope/recon/enumerate/vuln/exploit/post/report to `scopeRunner`, `runTypedRecon`/`runTypedURLRecon`, `runTypedEnumerate`/`runTypedURLEnumerate`, `runTypedVuln`/`runTypedURLVuln`, `runTypedExploit`, `runTypedPost`, `runTypedReport`. Tests: `2-scope.txt` `scope evidence=[roe recorded target-authorization-confirmed] approvals=1 activity_rows=1 llm_calls=0`; `3-vuln.txt` `nuclei_calls=2 findings=1 llm_calls=0`; `4-exploit.txt` `sqlmap_calls=1 intents=1 llm_calls=0`; `5-post.txt` `bash_calls=[echo persist=example.com] llm_calls=0`; `6-url.txt` `endpoints=... llm_calls=0`; `7-report.txt` `report findings=2 findings_report=2 llm_calls=0`. Live: `31-live-7phase.json` all 7 phases `status:"done", decision_source:"recipe"`; 7 tool-step rows `"llm_calls": 0` (recon `http-fingerprint`, enumerate `ffuf-content-discovery` + `http-wellknown-harvest`, vuln `nuclei-exposure-pack`, exploit `api-idor-bola` x3); `terminal_decision ... "llm_calls": 0` with both report artifacts hashed. | **PASS** (with two evidence caveats) | Row 45 (31 per-phase counts) |
+| IS-2 | Hunt forever: feed, re-discovery, 6 sources, cloud, leases, limits | `server/feed.go:83` `ticker := time.NewTicker(2 * time.Second)`; `server/feed_sources.go:60-97` six runners `nvd, kev, epss, rss, urlscan, nuclei-templates`; `server/server.go:478-482` `go s.feedLoop(s.ctx)`, `go s.rediscoveryLoop(s.ctx)`, `go s.cloudDiscoveryLoop(s.ctx)`, `go s.feedSourcesLoop(s.ctx)`; `server/rediscovery.go:51`; `server/cloud_discovery.go:33`; `server/campaign_scheduler.go:142` `campaignAdmitTarget`; `server/target_leases.go:45` `releaseTerminalTargets`, called from `server/manager.go:1514,1547` on terminal status. Evidence: `12-resume.txt` `first_phases=[scope recon] resumed_calls=[enumerate vuln exploit post report] rows=7 ... llm_calls=0`; `13-lease.txt` `reclaimed=true`; `16-rediscovery.txt` `scanned=1 feed=[new.rediscover-...] cursor=...`; `18-feeds.txt` `PASS: TestNVDFetchPaginatesAllPages`; `19-sources.txt` `PASS: TestRSSIngestClassifiesObservation`, `TestUrlscanPromotionViaAssetLink`, `TestNucleiTemplateMetadataNeverBecomesTarget`; `20-cloud.txt` `PASS: TestCloudDiscoveryAddsConfirmedAccount`; `21-mega.txt` `PASS: TestMegaDomainSkipOldLarge`; `23-scheduler.txt` `PASS: TestCampaignSchedulerNeverExceedsLimits`; `24-jitter.txt` `PASS: TestNoWorkWindowBlocking`; `25-breaker.txt` `PASS: TestProviderBreakerPausesAfterThree429s`; `26-telemetry.txt` `PASS: TestCampaignTelemetryRowWrittenOnStart`; `14-feed.txt` `PASS: TestProcessFeedOnceChunksLargeFeed`. Independent focused DB runs also pass. | **PASS** | -- |
+| IS-3 | One source of truth on `main`; stale feature branch merged + deleted | `1-merge.txt` `* main`; `- [deleted] feat/english-console-deterministic-front`; `$ git push origin main ... Everything up-to-date`. Current state: `git show-ref | grep -i english` -> no refs; `git merge-base --is-ancestor 9f426f9f main` -> YES; `git branch` -> only `* main`; `git status --short` empty. | **PASS** | -- (see risk note) |
 | IS-4 | Safety invariants + egress gate | `server/phase_evidence.go:13-23` shared gate constants (`EvidenceExploitationSucceeded`, `EvidenceTargetAuthorizationConfirmed`, `SkipEvidencePrefix`); `server/typed_phase_gate.go:16-104` `phaseGate`/`gateVuln`/`gateExploit`/`gatePost`; `server/recipe_invoker.go:77` canary refusal (test `httprealism_test.go:167 TestRecipeInvokerRefusesCanaryBashCommand`); `server/recipe_layer.go:167` `e.recordRecipeTripwire(...)`; `5-post.txt` `post persist-gated refused gate=allow_log_tampering ... bash_calls=[]`; `27-egress.txt` all five `PASS: TestEgressGate...` plus the wiring fix; `32-live-nollm.txt` run 2 records `kind=egress_warn ... ip_hash=...` and the documented shortfall/Fix verdict (`TestEgressGateEnforceRefusalHasRemediation` now passes); `17-feedclass.txt`/`22-metrics.txt` hashed-key tests pass. | **PASS** (gates/egress), **blocking gap on cleanup** | Row 44 |
-| IS-5 | Machine-checked proof | `34-selfcheck.txt` `structural verdict: PASS with one documentation drift`; `33-fullsuite.txt` summary claims `go test -p 1 ./...` (canonical clean env) exit 0. But the file's only recorded full-suite command exits 1: `--- FAIL: TestPostgresDSNErrorLocalized`, `FAIL forge/config`, `exit_code=1` (lines 14-21, 60). I independently reran a clean-env `go test -p 1 ./...` → exit 0 (see above). F1/F2/F3 artifacts do not exist yet. | **PASS** on todo 33/34 + independent rerun; **wave incomplete** until F1-F3 exist and approve | Row 46; F1-F3 wave gate |
+| IS-5 | Machine-checked proof | `34-selfcheck.txt` `structural verdict: PASS with one documentation drift`; `33-fullsuite.txt` summary claims `go test -p 1 ./...` (canonical clean env) exit 0. But the file's only recorded full-suite command exits 1: `--- FAIL: TestPostgresDSNErrorLocalized`, `FAIL forge/config`, `exit_code=1` (lines 14-21, 60). I independently reran a clean-env `go test -p 1 ./...` -> exit 0 (see above). F1/F2/F3 artifacts do not exist yet. | **PASS** on todo 33/34 + independent rerun; **wave incomplete** until F1-F3 exist and approve | Row 46; F1-F3 wave gate |
 
 ## Success-criteria table check
 
@@ -35,14 +35,14 @@ Each IS row maps to at least one delivered todo and one QA scenario, but the tab
 - Plan-text drift: todo 1 QA happy says `git branch -a` lists only `main` + `origin/main`; the plan's own out-of-scope clause keeps the other stale branches, and the current `git branch -a` still shows `origin/codex/*`, `origin/dependabot/*`, `origin/fix/*`. The QA wording should be corrected (not a product issue).
 - Todo 34's own QA count is stale after checkboxes were marked (already reported in `34-selfcheck.txt`).
 
-## Blocking shortfall S-1 — post cleanup is not wired on terminal paths
+## Blocking shortfall S-1 -- post cleanup is not wired on terminal paths
 
 The plan's Must-have #1 and TL;DR promise post-phase cleanup, and todo 5 acceptance (line 102) is explicit: "cleanup pack runs only when `objective_met` or task termination is reached (todo 7 wires the call site)".
 
 The code does not meet that acceptance:
 
 - `server/typed_post.go:24-25` says "Cleanup is not part of the ladder step: it runs only from the terminal path through `runTypedPostCleanup`."
-- `server/typed_post.go:67-70` defines `runTypedPostCleanup` — and `grep -rn "runTypedPostCleanup" --include=*.go .` finds **only those definition/comment lines; there is no caller and no test**.
+- `server/typed_post.go:67-70` defines `runTypedPostCleanup` -- and `grep -rn "runTypedPostCleanup" --include=*.go .` finds **only those definition/comment lines; there is no caller and no test**.
 - The no-LLM terminal path `server/typed_goal.go:247` calls `markTypedLadderTerminal`; `server/typed_goal.go:283` only emits a decision and calls `SetTaskStatusGuarded("done")`. No cleanup.
 - The planner-error terminal path likewise calls `markTypedLadderTerminal` without cleanup.
 - The only cleanup production call sites are `server/engine.go:984` and `:1038`, both on **objective/goal met** via `runCleanupForTask` (`server/cleanup.go:85`). Cancellation/failure terminal transitions go through the manager and only release leases (`server/manager.go:1514,1547`).
@@ -61,14 +61,14 @@ Consequence: a task that produced a foothold (post ran persistence/privesc/later
 ## Proposed follow-up rows (orchestrator appends; F4 does not edit the plan)
 
 - [ ] 44. Wire post cleanup into every terminal path: `server/typed_post.go:70` `runTypedPostCleanup` has zero callers; the no-LLM terminal (`server/typed_goal.go:247 markTypedLadderTerminal`) and planner-error terminal set the task `done` without cleanup, and cancel/fail only release leases. Call `runTypedPostCleanup` (or `runCleanupForTask`) before the terminal status when a foothold exists, and add a test proving the cleanup pack step is recorded with `llm_calls=0` on a foothold + no-LLM terminal run. Acceptance: `TestTypedPostCleanupRunsOnNoLLMTerminal` (foothold fact -> cleanup recipe step + residual activity), plus a cancel/failure-path test.
-- [ ] 45. Re-capture `.omo/qa/forge-autonomous-hunt/31-live-7phase.json` with per-phase `llm_calls: 0` (currently 14 × `null`), sourced from the decision rows; also record at least 5 distinct tool executions in the vuln/exploit phases (or explicitly re-word the todo 31 QA criterion). Acceptance: every phase entry has a numeric `llm_calls`; the JSON's tool-step evidence satisfies the stated count.
+- [ ] 45. Re-capture `.omo/qa/forge-autonomous-hunt/31-live-7phase.json` with per-phase `llm_calls: 0` (currently 14 x `null`), sourced from the decision rows; also record at least 5 distinct tool executions in the vuln/exploit phases (or explicitly re-word the todo 31 QA criterion). Acceptance: every phase entry has a numeric `llm_calls`; the JSON's tool-step evidence satisfies the stated count.
 - [ ] 46. Append the canonical clean-env `go test -p 1 ./...` output (exit 0) and the DB-backed supplement output to `.omo/qa/forge-autonomous-hunt/33-fullsuite.txt`; the file today records only `exit_code=1` runs plus a prose rerun claim. Acceptance: the file contains the commands, the `ok`/`FAIL` lines, and `exit_code=0`.
 - [ ] 47. Correct the plan text: add todo 12 (resume) and todo 9 (no-LLM terminal) to IS-2's "Delivered by", add todo 9 (and optionally 8) to IS-1, and fix todo 1's QA line that claims `git branch -a` lists only `main` + `origin/main` (the plan itself keeps other stale branches out of scope). Acceptance: the Success criteria table's delivered-by lists cover the behaviors each IS promises; no QA text contradicts the plan's own scope note.
 
 ## Non-blocking observations / unrelated defects
 
 - **`runTypedPostCleanup` dead code** is the mechanism behind S-1; row 44 covers it. If it is intentionally superseded by `runCleanupForTask`, delete the dead function and its misleading comment.
-- **`origin/main` is 46 commits behind local `main`.** The plan only required the post-merge push (todo 1 acceptance) and todo 1's evidence shows `Everything up-to-date` at `bb249e30`; it never required pushing every subsequent todo. So this is a delivery risk, not an IS-3 violation — but if the remote is meant to be the source of truth, push `main`.
+- **`origin/main` is 46 commits behind local `main`.** The plan only required the post-merge push (todo 1 acceptance) and todo 1's evidence shows `Everything up-to-date` at `bb249e30`; it never required pushing every subsequent todo. So this is a delivery risk, not an IS-3 violation -- but if the remote is meant to be the source of truth, push `main`.
 - **`go build ./cmd/forge` fails on this host** with `build output "forge" already exists and is a directory` because an untracked, gitignored `forge/` directory shadows the default output name. `1-merge.txt` documents this pre-existing, environment-only failure and proves compilation with `go build -o /tmp/forge-build-check ./cmd/forge` (exit 0). AGENTS.md's literal build command therefore fails on this machine; report separately, not as a plan regression.
 - **`gofmt -l .`** lists only `references/` files (read-only corpus); zero non-reference files. Fine.
 - **Todo 1's `git branch -a` QA line** and **todo 34's stale checkbox count** are plan-text drifts, not product defects (row 47 and `34-selfcheck.txt`).
@@ -79,17 +79,17 @@ VERDICT: REJECT
 
 Blocking items:
 
-1. **Row 44** — post cleanup is not wired to terminal paths; `runTypedPostCleanup` has zero callers and the no-LLM/planner-error/cancel/fail paths terminate without running the cleanup pack. This is a plan acceptance miss (todo 5; Must-have #1; TL;DR) and a residual-state risk.
-2. **Row 45** — `31-live-7phase.json` does not contain the per-phase `llm_calls=0` counts todo 31 requires (14 × `null`), and the strict vuln/exploit tool-step count is 4, not the stated ≥5.
-3. **Row 46** — `33-fullsuite.txt`'s only recorded `go test -p 1 ./...` exits 1; the clean-env pass is a prose claim, not recorded machine output.
-4. **Row 47** — the Success criteria table omits todo 12 and todo 9 from IS-2 (and todo 8/9 from IS-1), and todo 1's QA text contradicts the plan's own out-of-scope note.
-5. **Wave gates** — F1, F2, and F3 artifacts do not exist yet; F3 must perform the operator-list target run with the VPN tunnel up (the local 31/32 runs are pre-checks, not F3).
+1. **Row 44** -- post cleanup is not wired to terminal paths; `runTypedPostCleanup` has zero callers and the no-LLM/planner-error/cancel/fail paths terminate without running the cleanup pack. This is a plan acceptance miss (todo 5; Must-have #1; TL;DR) and a residual-state risk.
+2. **Row 45** -- `31-live-7phase.json` does not contain the per-phase `llm_calls=0` counts todo 31 requires (14 x `null`), and the strict vuln/exploit tool-step count is 4, not the stated >=5.
+3. **Row 46** -- `33-fullsuite.txt`'s only recorded `go test -p 1 ./...` exits 1; the clean-env pass is a prose claim, not recorded machine output.
+4. **Row 47** -- the Success criteria table omits todo 12 and todo 9 from IS-2 (and todo 8/9 from IS-1), and todo 1's QA text contradicts the plan's own out-of-scope note.
+5. **Wave gates** -- F1, F2, and F3 artifacts do not exist yet; F3 must perform the operator-list target run with the VPN tunnel up (the local 31/32 runs are pre-checks, not F3).
 
 No IS-1..IS-5 claim is refuted by the code or the cited evidence; the rejection is for the unimplemented cleanup terminal wiring and the evidence/plan-text shortfalls that the plan's own "ALL must approve" rule requires to be closed before approval.
 
 ---
 
-## Post-fix verdict — 2026-11-02 (commits 848b1cb3, aae3f81d)
+## Post-fix verdict -- 2026-11-02 (commits 848b1cb3, aae3f81d)
 
 - **S-1 / row 44 closed.** Terminal paths now invoke cleanup. `Manager.AddTerminalHook`
   collects hooks; `SetTaskStatusGuarded` fires them only on the winning terminal write and
@@ -117,18 +117,18 @@ separately and are not caused by this change set.
 
 ---
 
-## Post-fix re-audit — 2026-11-02 (HEAD `4343d9a3`, branch `main`)
+## Post-fix re-audit -- 2026-11-02 (HEAD `4343d9a3`, branch `main`)
 
 Scope: only the five blockers of the prior REJECT plus the new evidence (rows 44-48). Re-verified
 code paths, named tests, plan text, and evidence artifacts. Focused tests ran against throwaway DB
 `forge_f4rea` on `forge-postgres-1`; the DB was dropped afterwards. No plan edits.
 
-### 1. Prior blockers — status
+### 1. Prior blockers -- status
 
-**Row 44 / S-1 (cleanup on terminal paths) — FIXED.**
+**Row 44 / S-1 (cleanup on terminal paths) -- FIXED.**
 - Hook plumbing: `server/manager.go:1498` `AddTerminalHook`; `:1522-1553` `SetTaskStatusGuarded`
   fires hooks only after a *won* terminal write and after releasing `taskStateMu`/`mu`;
-  `:1556-1601` `SetTaskStatus` fires only on a non-terminal→terminal transition (previous status
+  `:1556-1601` `SetTaskStatus` fires only on a non-terminal->terminal transition (previous status
   is read before the write).
 - Registration in production: `server/server.go:311` `m.AddTerminalHook(s.typedCleanupTerminalHook)`.
 - Hook body: `server/typed_post.go:103-123` requires a typed-ladder goal and `typedPostFoothold`;
@@ -143,21 +143,21 @@ code paths, named tests, plan text, and evidence artifacts. Focused tests ran ag
 - Tests: `server/typed_cleanup_hook_test.go:64` `TestTypedPostCleanupRunsOnTermination`
   (one cleanup bash call, `llm_calls=0`, cleanup activity row), `:98` `TestTypedPostCleanupIdempotent`,
   `:115` `TestTypedPostCleanupSkippedWithoutFoothold`. Independently: `go test ./server -run
-  'TestTypedPostCleanup...'` → `ok forge/server 15.230s`.
+  'TestTypedPostCleanup...'` -> `ok forge/server 15.230s`.
 - Non-blocking observations: (a) the three tests exercise `"done"`; the hook is status-agnostic, so
   cancel/fail/timeout go through the same path but are not directly asserted; (b) on the planner
   objective-met path `runCleanupForTask` (`server/engine.go:989`) runs first and the typed hook then
-  runs its own `cleanup-recipes` pass — two different cleanup skills, each idempotent on its own key.
+  runs its own `cleanup-recipes` pass -- two different cleanup skills, each idempotent on its own key.
 
-**Row 45 (discovery metrics on real paths) — FIXED.**
+**Row 45 (discovery metrics on real paths) -- FIXED.**
 - `server/feed.go:177,217,258,299` record dropped/promoted metrics from `processFeedOnce` (hashed
   target, real task id); `server/feed_sources.go:97` records per-source counters after each runner;
   `server/campaign_telemetry.go:59,82` adds `discovery_conversion` to the telemetry payload.
 - Tests `server/discovery_metrics_test.go:84` `TestDiscoveryMetricsRecordedFromRealFeedAdmission`
-  (real feed tick → metric row, hashed key, asserts the raw target is absent) and `:119`
+  (real feed tick -> metric row, hashed key, asserts the raw target is absent) and `:119`
   `TestTelemetryIncludesDiscoveryConversion` pass in the focused run.
 
-**Row 46 (unusable recipes / missing binaries) — FIXED.**
+**Row 46 (unusable recipes / missing binaries) -- FIXED.**
 - `agent/recipes/recipes.go:152` `Recipe.MissingVars`; `server/typed_exploit.go:154` skips a recipe
   with unresolved vars and continues; `agent/recipes/run.go:240-281` converts a masked
   `command not found`/`exit 127` success into a `binary_missing: <name>` error;
@@ -168,7 +168,7 @@ code paths, named tests, plan text, and evidence artifacts. Focused tests ran ag
   `TestTypedExploitServiceOnlyDoesNotBlock` now seeds a vuln-candidate fact (`4343d9a3`), matching
   `gateExploit` instead of bypassing it.
 
-**Row 47 (refreshed live + suite evidence) — FIXED in substance; one plan-text drift.**
+**Row 47 (refreshed live + suite evidence) -- FIXED in substance; one plan-text drift.**
 - `31-live-7phase.json`: all 7 phase entries carry numeric `llm_calls: 0`; all 7 tool-step rows and
   the terminal decision also carry `0`. Missing scanners are honest:
   `{"status":"error","is_error":true,"binary_missing":"ffuf"|"nuclei"}` with
@@ -182,23 +182,23 @@ code paths, named tests, plan text, and evidence artifacts. Focused tests ran ag
   tracked file changes)" because `.omo/` is gitignored (`.gitignore:127`). The evidence is truthful;
   the plan's commit field is aspirational. Non-blocking.
 
-**Row 48 (plan text) — FIXED.**
+**Row 48 (plan text) -- FIXED.**
 - `IS-2` now maps todos 9 and 12 (`forge-autonomous-hunt.md:463`); `IS-4` maps 44 (`:465`); `IS-5`
   maps 47/48 (`:466`); rows 44-48 exist (`:411-445`).
 - Todo 1 QA (`:70`) now reads "`git branch -a` lists `main` + `origin/main` plus only the explicitly
   out-of-scope stale remote branches", consistent with the plan's scope note.
 - Residual doc drift: `IS-1` still does not list todos 8/9 (row 48's acceptance did not require it),
-  and `34-selfcheck.txt` still reports "43" numeric rows while the plan now has 48 — a stale count,
+  and `34-selfcheck.txt` still reports "43" numeric rows while the plan now has 48 -- a stale count,
   not a behavioural claim.
 
-**Row 46 / `33-fullsuite.txt` evidence — FIXED.**
-- `33-fullsuite.txt:777-780` has a dated heading (`## Canonical clean-env run — 2026-11-01T16:35:31Z
+**Row 46 / `33-fullsuite.txt` evidence -- FIXED.**
+- `33-fullsuite.txt:777-780` has a dated heading (`## Canonical clean-env run -- 2026-11-01T16:35:31Z
   (todo 47 refresh)`), the command `go test -p 1 ./...`, the clean-env description, and
   `exit_code: 0`, followed by the `ok` package lines through `:827`.
-- Independent reproduction: `env -u FORGE_PG_DSN -u FORGE_CONFIG ... go test -p 1 ./...` →
+- Independent reproduction: `env -u FORGE_PG_DSN -u FORGE_CONFIG ... go test -p 1 ./...` ->
   `EXIT=0`, 30 `ok` lines, zero `FAIL` (`/tmp/f4rea-fullsuite.txt`).
 
-### 2. Success-criteria table — updated rows
+### 2. Success-criteria table -- updated rows
 
 | IS | Delivered by (plan) | Proving evidence re-checked (file:line) | Re-score |
 |---|---|---|---|
@@ -218,7 +218,7 @@ code paths, named tests, plan text, and evidence artifacts. Focused tests ran ag
    and `F3-manual.txt` each still contain their pre-fix top-level `VERDICT: REJECT`, even though
    their appended post-fix sections mark every blocker resolved; `F3`'s remaining item is the
    disclosed VPN/target environment gap (B2). For IS-5's literal "F1-F4 all approve" the
-   orchestrator must have those three files emit updated verdict lines (accepting F3's env gap) —
+   orchestrator must have those three files emit updated verdict lines (accepting F3's env gap) --
    no product or evidence change is needed.
 3. `origin/main` remains 50 commits behind `main` (was 46); delivery risk only, not an IS-3
    violation (todo 1 required the post-merge push, not per-todo pushes).
@@ -238,6 +238,6 @@ disclosed local-only live run forced by the environment (VPN down, empty authori
 VERDICT: APPROVE
 
 Known gap carried forward (not a blocker): no external authorized-target live run (VPN disconnected,
-target list empty) — disclosed in `31-live-7phase.json`/`31-live.txt`, not claimed as F3. Non-blocking
+target list empty) -- disclosed in `31-live-7phase.json`/`31-live.txt`, not claimed as F3. Non-blocking
 bookkeeping: F1/F2/F3 must rewrite their top-level verdict lines to reflect their resolved post-fix
 sections, and row 47's commit field does not correspond to a real commit (`.omo/` is gitignored).

@@ -13,9 +13,9 @@ import (
 )
 
 // compactIntents distills intents to {id, summary, state, asset_ids, parents,
-// yields} so the planner sees both the direction and its LINEAGE — parents (the
+// yields} so the planner sees both the direction and its LINEAGE -- parents (the
 // upstream nodes it derived from: facts/intents/findings) and yields (the facts/
-// findings it produced) — without pulling full payloads. parentsOf/yieldsOf are
+// findings it produced) -- without pulling full payloads. parentsOf/yieldsOf are
 // built from the exploration edges in graph_overview.
 func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[string]any {
 	out := make([]map[string]any, 0, len(ns))
@@ -38,10 +38,10 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 			m["asset_ids"] = []any{tg}
 		}
 		if ps := parentsOf[n.ID]; len(ps) > 0 {
-			m["parents"] = ps // 上游：本意图派生自哪些节点（多个事实可共同产生一个意图）
+			m["parents"] = ps // 上游:本意图派生自哪些节点(多个事实可共同产生一个意图)
 		}
 		if ys := yieldsOf[n.ID]; len(ys) > 0 {
-			m["yields"] = ys // 下游：本意图产生了哪些事实/发现
+			m["yields"] = ys // 下游:本意图产生了哪些事实/发现
 		}
 		out = append(out, m)
 	}
@@ -58,13 +58,13 @@ type ToolSet struct {
 	worker          string
 	taskID          int64 // PG tasks.id; 0 when unknown (tests / orchestrator cross-task reads)
 	// coverageDisabled mirrors tasks.coverage_enabled=false. Stored inverted so the
-	// zero value (all existing ToolSet constructions) means ENABLED — matching the
+	// zero value (all existing ToolSet constructions) means ENABLED -- matching the
 	// DB default (true). When true: graphOverviewData drops the coverage block, the
 	// auto-scope hook (insertAssets) is skipped, and add_task_scope/list_untested_assets
 	// are filtered out of the agent's tool list. The scope field stays regardless.
 	coverageDisabled bool
 	// ownerNode is the exploration node that writes attach to: assets this run
-	// touches get anchored to it as lineage/provenance (NOT visibility — the asset
+	// touches get anchored to it as lineage/provenance (NOT visibility -- the asset
 	// graph is global and shared). Worker = its claimed intent; planner = begin root.
 	ownerNode int64
 	GoalMet   bool
@@ -86,26 +86,26 @@ type ToolSet struct {
 	notify func()
 	// notifyFinding, if set, wakes the task's planner when this run reports a finding,
 	// carrying (intentID, summary) so the round can spell out which intent found what.
-	// Wired for workers; nil elsewhere → falls back to notify (bare wake).
+	// Wired for workers; nil elsewhere -> falls back to notify (bare wake).
 	notifyFinding func(intentID int64, summary string)
 	// resumeTask, if set, revives the task after a graph change that should make a
 	// stopped task run again (currently: set_goals adds a goal). It flips a terminal/
-	// paused task back to running and (re)starts the engine loops — a plain notify()
+	// paused task back to running and (re)starts the engine loops -- a plain notify()
 	// can't, because the planner's terminal gate swallows wakes. Wired ONLY for the
 	// main agent (human steering); nil for the goals decomposer and workers.
 	resumeTask func()
-	// notifyGoal, if set, wakes the planner AND records ONE "人新增了 N 个目标：…" trigger
-	// for a whole set_goals call (batch-aware — one call, one trigger, not one per goal)
+	// notifyGoal, if set, wakes the planner AND records ONE "人新增了 N 个目标:..." trigger
+	// for a whole set_goals call (batch-aware -- one call, one trigger, not one per goal)
 	// so the next round spells out the added goals (instead of the planner having to
 	// spot new open goals in the overview). Wired ONLY for the main agent; nil for the
-	// goals decomposer (round-0 has no running planner to inform) and workers → those
+	// goals decomposer (round-0 has no running planner to inform) and workers -> those
 	// fall back to the bare notify.
 	notifyGoal func(texts []string)
-	// notifyHint, if set, wakes the planner AND records ONE "人新增了 N 条战略提示：…"
-	// trigger for a whole add_hint call (batch-aware — one call, one trigger) so the next
+	// notifyHint, if set, wakes the planner AND records ONE "人新增了 N 条战略提示:..."
+	// trigger for a whole add_hint call (batch-aware -- one call, one trigger) so the next
 	// round is told the round was fired by a new hint and spells the hint out, instead of
 	// the planner having to spot it folded into the graph overview. Wired for the main
-	// agent + cross-task orchestration; nil elsewhere → falls back to the bare notify.
+	// agent + cross-task orchestration; nil elsewhere -> falls back to the bare notify.
 	notifyHint func(texts []string)
 }
 
@@ -130,7 +130,7 @@ func (t *ToolSet) SetNotify(fn func()) { t.notify = fn }
 func (t *ToolSet) SetNotifyFinding(fn func(int64, string)) { t.notifyFinding = fn }
 
 // EnrichTrigger is the enrichment engine seen from the tool layer (see package
-// enrich). Kept as an interface here to avoid coupling agent → enrich.
+// enrich). Kept as an interface here to avoid coupling agent -> enrich.
 type EnrichTrigger interface {
 	ResolveDomain(id int64, host string)
 	ProbeSite(id int64, url string)
@@ -142,15 +142,15 @@ type EnrichTrigger interface {
 
 // WriteCounts breaks down what a worker persisted this run, by node kind, so the
 // engine can log an accurate "wrote back" summary instead of lumping assets and
-// findings under "facts" (record_fact → Facts, insert_assets → Assets,
-// report_finding → Findings; each element of a batch counts once).
+// findings under "facts" (record_fact -> Facts, insert_assets -> Assets,
+// report_finding -> Findings; each element of a batch counts once).
 type WriteCounts struct {
 	Facts    int
 	Assets   int
 	Findings int
 }
 
-// Total is every node persisted this run, regardless of kind — the
+// Total is every node persisted this run, regardless of kind -- the
 // "explored but persisted nothing" signal (Total == 0).
 func (w WriteCounts) Total() int { return w.Facts + w.Assets + w.Findings }
 
@@ -188,7 +188,7 @@ func (t *ToolSet) CoverageDisabled() bool { return t.coverageDisabled }
 // they neither pollute the prompt nor let the model build a disabled denominator.
 // add_task_scope is deliberately NOT here: task_scope is the task's range boundary
 // (the filter basis for asset queries), not merely a coverage denominator, so the
-// agents that own范围定义 keep it either way — in lockstep with insertAssets'
+// agents that own范围定义 keep it either way -- in lockstep with insertAssets'
 // auto-scope hook, which also runs regardless of the switch.
 var coverageOnlyTools = map[string]bool{"list_untested_assets": true}
 
@@ -210,8 +210,8 @@ func (t *ToolSet) DropCoverageTools(tools []actool.CoreTool) []actool.CoreTool {
 
 // Cross-task reuse: exported accessors returning the per-task tool logic bound to
 // THIS ToolSet's store. Host-side orchestration tools build a ToolSet for an
-// arbitrary task, then Call these — so cross-task reads/hint reuse the exact
-// same logic as the in-task tools. (readTool ignores ToolContext, so Call(…,nil)
+// arbitrary task, then Call these -- so cross-task reads/hint reuse the exact
+// same logic as the in-task tools. (readTool ignores ToolContext, so Call(...,nil)
 // is safe; add_hint is a writeTool but also doesn't deref the context here.)
 func (t *ToolSet) GraphOverviewTool() actool.CoreTool      { return t.graphOverview() }
 func (t *ToolSet) ListFindingsTool() actool.CoreTool       { return t.listFindings() }
@@ -230,7 +230,7 @@ func (t *ToolSet) SetEnrich(e EnrichTrigger) { t.enrich = e }
 func (t *ToolSet) SetOwnerNode(id int64) { t.ownerNode = id }
 
 // anchorOwner records a lineage edge from this run's owner node to an asset
-// (no-op if unset). Provenance only — the asset graph is global and shared, so
+// (no-op if unset). Provenance only -- the asset graph is global and shared, so
 // this no longer affects which assets a task can read.
 func (t *ToolSet) anchorOwner(assetID int64) {
 	if t.ts != nil && t.ownerNode > 0 && assetID > 0 {
@@ -238,7 +238,7 @@ func (t *ToolSet) anchorOwner(assetID int64) {
 	}
 }
 
-// pid parses an id that may arrive as a JSON number or string ("" / 0 → 0).
+// pid parses an id that may arrive as a JSON number or string ("" / 0 -> 0).
 func pid(raw json.RawMessage) int64 {
 	if len(raw) == 0 {
 		return 0
@@ -306,7 +306,7 @@ func writeTool(name, desc string, schema map[string]any, run func(context.Contex
 // readExpTool / writeExpTool build a domain tool whose handler dereferences the
 // task-bound ExplorationStore. Two ToolSets carry a nil store: the catalog's
 // seed-only shell (never called) and the server-level one behind buildDomainReg,
-// which the tools table can bind to ANY agent — including ones that never run
+// which the tools table can bind to ANY agent -- including ones that never run
 // inside a task (auto/pentest/reporter/自定义 agent/旁路提问). Refusing there
 // keeps a mis-bound tool a bad tool call; without the guard it was a nil deref,
 // and tool handlers run on the harness's own goroutine, so the panic is out of
@@ -353,7 +353,7 @@ func (t *ToolSet) graphOverview() actool.CoreTool {
 
 // graphOverviewData computes the distilled situational snapshot shared by the
 // graph_overview tool and the planner's wake-up prompt (which pre-injects it so
-// the model needn't spend a turn calling the tool — every plan round starts with
+// the model needn't spend a turn calling the tool -- every plan round starts with
 // an empty context and always needs this first).
 func (t *ToolSet) graphOverviewData() map[string]any {
 	out := map[string]any{}
@@ -366,7 +366,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		gsum = append(gsum, map[string]any{"id": g.ID, "state": g.State, "text": p["text"]})
 	}
 	out["goals"] = gsum
-	// hints: 人类/主 agent 通过 add_hint 挂上图的战略提示；folded in so the
+	// hints: 人类/主 agent 通过 add_hint 挂上图的战略提示;folded in so the
 	// planner reads them every round when generating intents (否则只写不读).
 	hints, _ := t.ts.ListByKind(db.KindHint, 50)
 	hsum := make([]map[string]any, 0, len(hints))
@@ -381,7 +381,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	}
 	out["hints"] = hsum
 	// ai_profiles: masked availability signal for discovered credentials turned
-	// into LLM profiles (Wave 8 / T24). Name/format/model/last-4 hint only — the
+	// into LLM profiles (Wave 8 / T24). Name/format/model/last-4 hint only -- the
 	// raw key is never selected, so it cannot reach this snapshot or the prompt.
 	if t.ts != nil {
 		if profiles, err := t.ts.MaskedLLMProfileSignals(); err == nil && len(profiles) > 0 {
@@ -389,8 +389,8 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		}
 	}
 	// lineage from the exploration edges: an intent's parents (what it
-	// derived_from — possibly several facts combined) and its yields (the
-	// facts/findings it produced). factFrom maps a fact → the intent that
+	// derived_from -- possibly several facts combined) and its yields (the
+	// facts/findings it produced). factFrom maps a fact -> the intent that
 	// produced it. This is the relationship layer the flat lists lacked.
 	edges, _ := t.ts.Edges(5000)
 	parentsOf := map[int64][]int64{}
@@ -398,22 +398,22 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	factFrom := map[int64]int64{}
 	for _, e := range edges {
 		switch e.Rel {
-		case db.RelDerivedFrom, db.RelSpawns: // upstream: derived_from (fact/finding/intent→intent) or spawns (origin fact→goal, legacy begin→intent)
+		case db.RelDerivedFrom, db.RelSpawns: // upstream: derived_from (fact/finding/intent->intent) or spawns (origin fact->goal, legacy begin->intent)
 			parentsOf[e.To] = append(parentsOf[e.To], e.From)
 		case db.RelYields: // intent --yields--> fact/finding
 			yieldsOf[e.From] = append(yieldsOf[e.From], e.To)
 			factFrom[e.To] = e.From
 		}
 	}
-	// cold-digest §6: members folded into an active digest are shown via cold_digests
-	// (below), not the flat recent_* lists. `covered` maps member id → its digest id.
-	// §6 render-time revival check: a covered member that has become hot again (a new
-	// intent derived from it) must reappear this round — so `hidden` folds a member out
+	// cold-digest section 6: members folded into an active digest are shown via cold_digests
+	// (below), not the flat recent_* lists. `covered` maps member id -> its digest id.
+	// section 6 render-time revival check: a covered member that has become hot again (a new
+	// intent derived from it) must reappear this round -- so `hidden` folds a member out
 	// only when it is covered AND still cold.
 	covered, _ := t.ts.CoveredMembers()
 	// Render-time hot set (ancestor of a live intent / fact under a live intent).
-	// §6 revival check: a covered member that revived (now hot) must NOT stay folded
-	// — hidden() only folds a member out when it is covered AND still cold. Computed
+	// section 6 revival check: a covered member that revived (now hot) must NOT stay folded
+	// -- hidden() only folds a member out when it is covered AND still cold. Computed
 	// every round (cheap for real graph sizes); nil map degrades safely.
 	var hotAtRender map[int64]bool
 	if cg, _, err := loadColdGraph(t.ts); err == nil {
@@ -421,7 +421,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	}
 	hidden := func(id int64) bool { _, c := covered[id]; return c && !hotAtRender[id] }
 	const openIntentsCap = 30
-	fr, _ := t.ts.Frontier(openIntentsCap) // noise ASC, priority DESC, id ASC — top N open intents; real total in frontier_open
+	fr, _ := t.ts.Frontier(openIntentsCap) // noise ASC, priority DESC, id ASC -- top N open intents; real total in frontier_open
 	out["open_intents"] = compactIntents(OrderIntents(fr), parentsOf, yieldsOf)
 	all, _ := t.ts.ListByKind(db.KindIntent, 300)
 	var running, recentDone []*db.Node
@@ -431,19 +431,19 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			running = append(running, n)
 		case "done", "blocked", "exhausted":
 			if hidden(n.ID) {
-				continue // in a cold_digest and still cold — shown via cold_digests (§6.2)
+				continue // in a cold_digest and still cold -- shown via cold_digests (section 6.2)
 			}
-			recentDone = append(recentDone, n) // 最新在前（all 按 id 降序）；折叠的已剔除，输出时截最新 N
+			recentDone = append(recentDone, n) // 最新在前(all 按 id 降序);折叠的已剔除,输出时截最新 N
 		}
 	}
 	out["running_intents"] = compactIntents(running, parentsOf, yieldsOf)
-	// done_intents_total：已结束意图（done/blocked/exhausted）总数，与 recent_done_intents
-	// 平行命名——后者只是它的最新窗口截断视图。两键并排即自描述："看到的是 N/总数"，
-	// 让 planner 去重时别把"没显示"当成"没派过"，无需在提示词里另行解释。
+	// done_intents_total:已结束意图(done/blocked/exhausted)总数,与 recent_done_intents
+	// 平行命名----后者只是它的最新窗口截断视图.两键并排即自描述:"看到的是 N/总数",
+	// 让 planner 去重时别把"没显示"当成"没派过",无需在提示词里另行解释.
 	if dt, err := t.ts.CountFinishedIntents(); err == nil {
 		out["done_intents_total"] = dt
 	}
-	// frontier_open：开放意图真实总数（open_intents 只是其中优先级最高的前 N 条截断视图）。
+	// frontier_open:开放意图真实总数(open_intents 只是其中优先级最高的前 N 条截断视图).
 	if fo, err := t.ts.CountOpenIntents(); err == nil {
 		out["frontier_open"] = fo
 	} else {
@@ -455,12 +455,12 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// via node_detail(id).
 	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, 1000)
 	factNodes, _ := t.ts.ListByKind(db.KindFact, 1000) // newest first
-	out["findings_total"] = len(vulnNodes)             // 确认漏洞总数（目标判定看它）；明细见 finding_list（最新一窗）
-	out["facts"] = len(factNodes)                      // 探索事实/结论数（含否定结论）
-	// findings 是任务里最高价值的产物 → 概览带最新一窗（≤10 条，vulnNodes 已按 id 降序即最新在前），
-	// 让 planner 每轮判目标时一眼看到最近确认的漏洞；全量/更早的用 list_findings 取。
-	// 每条只留 {id, summary, from_intent?}：from_intent 是产生本漏洞的意图。
-	// evidence/assets/vulnclass/severity/state 等仍可用 list_findings / node_detail(id) 取。
+	out["findings_total"] = len(vulnNodes)             // 确认漏洞总数(目标判定看它);明细见 finding_list(最新一窗)
+	out["facts"] = len(factNodes)                      // 探索事实/结论数(含否定结论)
+	// findings 是任务里最高价值的产物 -> 概览带最新一窗(<=10 条,vulnNodes 已按 id 降序即最新在前),
+	// 让 planner 每轮判目标时一眼看到最近确认的漏洞;全量/更早的用 list_findings 取.
+	// 每条只留 {id, summary, from_intent?}:from_intent 是产生本漏洞的意图.
+	// evidence/assets/vulnclass/severity/state 等仍可用 list_findings / node_detail(id) 取.
 	const findingListCap = 10
 	findingList := make([]map[string]any, 0, findingListCap)
 	for _, n := range vulnNodes {
@@ -476,9 +476,9 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		findingList = append(findingList, m)
 	}
 	out["finding_list"] = findingList
-	// recent_facts：非折叠事实里最新的一窗（≤N，factNodes 按 id 降序即最新在前）。已折进
-	// digest 且仍冷的（hidden）走 cold_digests，不在此重复。每条 {id, summary, from_intent?,
-	// confidence?}；evidence 等详情用 node_detail(id)。更早的用 list_facts 翻。
+	// recent_facts:非折叠事实里最新的一窗(<=N,factNodes 按 id 降序即最新在前).已折进
+	// digest 且仍冷的(hidden)走 cold_digests,不在此重复.每条 {id, summary, from_intent?,
+	// confidence?};evidence 等详情用 node_detail(id).更早的用 list_facts 翻.
 	const recentFactsCap = 20
 	recentFacts := make([]map[string]any, 0, recentFactsCap)
 	for _, n := range factNodes {
@@ -486,14 +486,14 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			break
 		}
 		if hidden(n.ID) {
-			continue // 已折进 digest 且仍冷 —— 见 cold_digests
+			continue // 已折进 digest 且仍冷 ---- 见 cold_digests
 		}
 		m := compactNode(n)
 		if from := factFrom[n.ID]; from > 0 {
 			m["from_intent"] = from // 本事实由哪个意图产生
 		}
-		// confidence 带进概览：让规划者一眼看出哪条结论只是 inferred（尤其否定结论
-		// 别当铁案）；evidence 较长，留给 node_detail(id)。
+		// confidence 带进概览:让规划者一眼看出哪条结论只是 inferred(尤其否定结论
+		// 别当铁案);evidence 较长,留给 node_detail(id).
 		var fp map[string]any
 		if json.Unmarshal(n.Payload, &fp) == nil {
 			if c, ok := fp["confidence"].(string); ok && c != "" {
@@ -503,20 +503,20 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		recentFacts = append(recentFacts, m)
 	}
 	out["recent_facts"] = recentFacts
-	// recent_done_intents：非折叠的已结束意图里最新的一窗（≤N，recentDone 已按 id 降序）。
-	// 更早的看 done_intents_total 计数 + node_detail(id)。
+	// recent_done_intents:非折叠的已结束意图里最新的一窗(<=N,recentDone 已按 id 降序).
+	// 更早的看 done_intents_total 计数 + node_detail(id).
 	const recentDoneCap = 12
 	if len(recentDone) > recentDoneCap {
 		recentDone = recentDone[:recentDoneCap]
 	}
 	out["recent_done_intents"] = compactIntents(recentDone, parentsOf, yieldsOf)
-	// cold-digest §6.1: 折叠冷区的 digest body，按最新成员时间降序取前 N；被截的更旧 digest
-	// 只给裸 id（仍可 expand_digest 展开），避免冷区唯一出口被无限拉长。
+	// cold-digest section 6.1: 折叠冷区的 digest body,按最新成员时间降序取前 N;被截的更旧 digest
+	// 只给裸 id(仍可 expand_digest 展开),避免冷区唯一出口被无限拉长.
 	const coldDigestsCap = 15
 	if cds, more := coldDigestsRecent(t.ts, coldDigestsCap); len(cds) > 0 {
-		out["cold_digests"] = cds // [{id, body, member_count}] —— 直接读 body (§6.1)
+		out["cold_digests"] = cds // [{id, body, member_count}] ---- 直接读 body (section 6.1)
 		if len(more) > 0 {
-			out["cold_digests_more"] = more // 被截断的更旧 digest 的 id；用 expand_digest(id) 展开
+			out["cold_digests_more"] = more // 被截断的更旧 digest 的 id;用 expand_digest(id) 展开
 		}
 	}
 	// the original task (root) so the planner always has it, not just the
@@ -528,11 +528,11 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// summaries in a separate field so their intents never enter this task's
 	// frontier or get mistaken for locally claimable work.
 	out["related_tasks"] = t.relatedTaskOverviews()
-	// coverage：粗略的资产测试覆盖度参考——范围(task_scope)内的资产里，被 fact 碰过的
-	// 占比 + by_type(按类型的 总数/已测)。要看未测的具体资产由 agent 按需调 list_untested_assets 自行判断。仅任务上下文有。
-	// 资产覆盖度功能关闭时(coverageDisabled)：只保留 host_count(目标主机数的感知信息)，
-	// 丢弃 denominator/tested/pct/by_type/note 等覆盖度度量，避免污染上下文、也不诱导
-	// 已隐藏的 add_task_scope/list_untested_assets。
+	// coverage:粗略的资产测试覆盖度参考----范围(task_scope)内的资产里,被 fact 碰过的
+	// 占比 + by_type(按类型的 总数/已测).要看未测的具体资产由 agent 按需调 list_untested_assets 自行判断.仅任务上下文有.
+	// 资产覆盖度功能关闭时(coverageDisabled):只保留 host_count(目标主机数的感知信息),
+	// 丢弃 denominator/tested/pct/by_type/note 等覆盖度度量,避免污染上下文,也不诱导
+	// 已隐藏的 add_task_scope/list_untested_assets.
 	if t.as != nil && t.ts != nil && t.taskID > 0 {
 		{
 			m := map[string]any{}
@@ -554,8 +554,8 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 				}
 			}
 			if hosts, err := t.as.HostsByTaskWithSources(t.taskID); err == nil {
-				// 只给主机总数，不再把 host 列表平铺进 graph_overview（大范围任务里那是每轮
-				// 都重复携带的大量字符串，对规划决策价值有限）；具体主机按需 list_assets 查。
+				// 只给主机总数,不再把 host 列表平铺进 graph_overview(大范围任务里那是每轮
+				// 都重复携带的大量字符串,对规划决策价值有限);具体主机按需 list_assets 查.
 				m["host_count"] = len(hosts)
 			}
 			if len(m) > 0 {
@@ -631,9 +631,9 @@ func (b *overviewTextBudget) take(value any, fieldLimit int) string {
 	if len(runes) > limit {
 		b.truncated = true
 		if limit == 1 {
-			text = "…"
+			text = "..."
 		} else {
-			text = string(runes[:limit-1]) + "…"
+			text = string(runes[:limit-1]) + "..."
 		}
 		runes = []rune(text)
 	}
@@ -685,7 +685,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 	out := make([]map[string]any, 0, len(sources))
 	for _, source := range sources {
 		ts := source.Store
-		// §2 cross-task: render the source task's OWN folded view — fold out the
+		// section 2 cross-task: render the source task's OWN folded view -- fold out the
 		// members it has already folded, and surface its cold_digests read-only.
 		hidden := hiddenMembersFor(ts)
 		budget := overviewTextBudget{remaining: perSourceTextBudget}
@@ -763,7 +763,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 		recentFacts := make([]map[string]any, 0, len(facts))
 		for _, fact := range facts {
 			if hidden(fact.ID) {
-				continue // folded into this source's cold_digests — shown there (§2/§6.2)
+				continue // folded into this source's cold_digests -- shown there (section 2/section 6.2)
 			}
 			m := inheritedMap(compactNode(fact), source.Task.TaskID)
 			m["summary"] = budget.take(m["summary"], 400)
@@ -781,7 +781,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 		item["recent_facts"] = recentFacts
 
 		recentDoneRaw := recentTerminalIntents(ts, relatedOverviewMaxIntentsPerTask)
-		recentDone := recentDoneRaw[:0] // in-place filter: drop this source's folded intents (§2)
+		recentDone := recentDoneRaw[:0] // in-place filter: drop this source's folded intents (section 2)
 		for _, intent := range recentDoneRaw {
 			if hidden(intent.ID) {
 				continue
@@ -816,7 +816,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 			}
 		}
 		item["recent_intent_results"] = intentResults
-		// §2 cross-task: the source task's folded cold region, read-only, newest-member
+		// section 2 cross-task: the source task's folded cold region, read-only, newest-member
 		// first & capped like the current task's. Members (and overflow digests) are
 		// resolvable via expand_digest(id)/node_detail(id), which search source tasks.
 		if cds, more := coldDigestsRecent(ts, relatedOverviewMaxDigestsPerSource); len(cds) > 0 {
@@ -826,7 +826,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 			}
 			item["cold_digests"] = cds
 			if len(more) > 0 {
-				item["cold_digests_more"] = more // 被截断的更旧 digest 的 id；expand_digest(id) 展开
+				item["cold_digests_more"] = more // 被截断的更旧 digest 的 id;expand_digest(id) 展开
 			}
 		}
 		if statsErr == nil {
@@ -998,7 +998,7 @@ const factSummaryMax = 160
 func compactFact(n *db.Node) map[string]any {
 	m := compactNode(n)
 	if s, ok := m["summary"].(string); ok && len([]rune(s)) > factSummaryMax {
-		m["summary"] = string([]rune(s)[:factSummaryMax]) + "…"
+		m["summary"] = string([]rune(s)[:factSummaryMax]) + "..."
 		m["summary_truncated"] = true
 	}
 	return m
@@ -1032,7 +1032,7 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 
 // --- planner write tools ---
 
-// intentItem 是 add_intent 批量/单条的一条探索方向。
+// intentItem 是 add_intent 批量/单条的一条探索方向.
 type intentItem struct {
 	Summary   string            `json:"summary"`
 	AssetIDs  []json.RawMessage `json:"asset_ids"`
@@ -1078,10 +1078,10 @@ func rawIDs(ids []int64) []json.RawMessage {
 	return out
 }
 
-// addOneIntent 创建一条意图节点并连上游血缘，返回 id。
-// 约束：意图只能锚在已确认知识上——每个 parent_id 必须是已存在的 fact/finding
-// 节点（不能挂在别的意图/目标/提示上）。顶层全新方向留空 parent_ids，兜底连 origin fact。
-// 这样"每个意图都连到 fact 节点、且是发现驱动而非凭空规划"从创建路径上被强制。
+// addOneIntent 创建一条意图节点并连上游血缘,返回 id.
+// 约束:意图只能锚在已确认知识上----每个 parent_id 必须是已存在的 fact/finding
+// 节点(不能挂在别的意图/目标/提示上).顶层全新方向留空 parent_ids,兜底连 origin fact.
+// 这样"每个意图都连到 fact 节点,且是发现驱动而非凭空规划"从创建路径上被强制.
 func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	return t.addOneIntentWithMeta(it, nil, "planner")
 }
@@ -1093,7 +1093,7 @@ func (t *ToolSet) addOneIntentWithMeta(it intentItem, extra map[string]any, orig
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary cannot be empty")
 	}
-	// 先校验锚点（建节点前，避免坏锚点留下孤儿意图）。
+	// 先校验锚点(建节点前,避免坏锚点留下孤儿意图).
 	parents := pidList(it.ParentIDs)
 	for _, pidv := range parents {
 		n, err := t.ts.GetNodeWithSources(pidv)
@@ -1109,7 +1109,7 @@ func (t *ToolSet) addOneIntentWithMeta(it intentItem, extra map[string]any, orig
 		priority = 5
 	}
 	anchors := pidList(it.AssetIDs)
-	// 资产拦截：意图绑定的资产若命中系统资产拦截规则，则禁止下发该意图。
+	// 资产拦截:意图绑定的资产若命中系统资产拦截规则,则禁止下发该意图.
 	if t.as != nil && len(anchors) > 0 {
 		hits, err := t.as.CheckAssetsIntercept(t.taskID, anchors)
 		if err != nil {
@@ -1148,13 +1148,13 @@ func (t *ToolSet) addOneIntentWithMeta(it intentItem, extra map[string]any, orig
 	if err != nil {
 		return 0, err
 	}
-	// upstream lineage: link each (validated) fact/finding parent → this intent, so
+	// upstream lineage: link each (validated) fact/finding parent -> this intent, so
 	// "multiple facts combine into one new intent" is expressible.
 	for _, parent := range parents {
 		_ = t.ts.Link(parent, db.RelDerivedFrom, id)
 	}
 	// a top-level intent (no explicit parent) connects to the origin fact, so every
-	// intent still traces back to a fact node — at task start the only fact is the
+	// intent still traces back to a fact node -- at task start the only fact is the
 	// origin, and the first intents derive from it.
 	if len(parents) == 0 {
 		if origin, _ := t.ts.OriginFactID(); origin > 0 {
@@ -1165,19 +1165,19 @@ func (t *ToolSet) addOneIntentWithMeta(it intentItem, extra map[string]any, orig
 }
 
 func (t *ToolSet) addIntent() actool.CoreTool {
-	return t.writeExpTool("add_intent", "Generate an [exploration direction] into the frontier and link it into the exploration chain. An intent is an open direction, not a fixed type — describe in one summary sentence what to explore/verify/exploit.\n"+
-		"★Prefer batches: put several new directions from one round into the intents array and submit once (saves round trips). Returns an ids array of the same length/order (failed items have id=0; see errors). For a single item omit intents and use top-level summary.",
+	return t.writeExpTool("add_intent", "Generate an [exploration direction] into the frontier and link it into the exploration chain. An intent is an open direction, not a fixed type -- describe in one summary sentence what to explore/verify/exploit.\n"+
+		"*Prefer batches: put several new directions from one round into the intents array and submit once (saves round trips). Returns an ids array of the same length/order (failed items have id=0; see errors). For a single item omit intents and use top-level summary.",
 		obj(map[string]any{
 			"intents":    map[string]any{"type": "array", "description": "[Prefer this] Array of exploration directions to add, processed in order. Each element has the same fields as the top level below (summary/asset_ids/parent_ids/priority). Returns ids of the same length/order.", "items": map[string]any{"type": "object"}},
 			"summary":    str("[Single] One sentence describing this exploration direction: what to do + why. Clear direction is enough; asset ids are optional."),
-			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "[Target asset ids] this direction will test/attack (**prefer passing them**; 0/1/many; these are asset ids from list_assets, not exploration node ids): which assets (site/endpoint/parameter/host, etc.) this direction targets. Whenever the direction revolves around specific assets, pass them — this is the structured marker for \"which targets this exploration hits\", used for coverage deduplication and linking intents into asset chains. Leave empty only for purely global recon with no concrete target asset."},
-			"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Upstream anchor ids (optional, 0/1/many): which [confirmed facts/findings] this direction derives from. **Only existing fact/finding node ids, never intents/goals/hints** — intents must anchor on confirmed knowledge; discovery-driven, not invented. Pass multiple when several facts jointly produce one new intent; for a brand-new top-level recon direction leave empty (it will attach to the task's origin fact)."},
+			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "[Target asset ids] this direction will test/attack (**prefer passing them**; 0/1/many; these are asset ids from list_assets, not exploration node ids): which assets (site/endpoint/parameter/host, etc.) this direction targets. Whenever the direction revolves around specific assets, pass them -- this is the structured marker for \"which targets this exploration hits\", used for coverage deduplication and linking intents into asset chains. Leave empty only for purely global recon with no concrete target asset."},
+			"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Upstream anchor ids (optional, 0/1/many): which [confirmed facts/findings] this direction derives from. **Only existing fact/finding node ids, never intents/goals/hints** -- intents must anchor on confirmed knowledge; discovery-driven, not invented. Pass multiple when several facts jointly produce one new intent; for a brand-new top-level recon direction leave empty (it will attach to the task's origin fact)."},
 			"priority":   intp("Priority 0-10, default 5"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				Intents    []intentItem `json:"intents"`
-				intentItem              // 单条模式：顶层 summary/asset_ids/parent_ids/priority
+				intentItem              // 单条模式:顶层 summary/asset_ids/parent_ids/priority
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Intents) > 0
@@ -1199,10 +1199,10 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 				createdAny = true
 			}
 
-			// 人经主 agent 直投意图 → 若任务已 done（无 open 目标的 goalless 分支），把它
-			// 拉回 running，worker 才能领这条意图执行。resumeTask 仅由主 agent 的 Chat 接入
-			// (SetResumeTask)；planner 的 ToolSet 为 nil，故 planner 自己调 add_intent 时此段
-			// no-op，不影响其正常产意图。意图节点已在上面建好(open)，复活时不会被误判抽干。
+			// 人经主 agent 直投意图 -> 若任务已 done(无 open 目标的 goalless 分支),把它
+			// 拉回 running,worker 才能领这条意图执行.resumeTask 仅由主 agent 的 Chat 接入
+			// (SetResumeTask);planner 的 ToolSet 为 nil,故 planner 自己调 add_intent 时此段
+			// no-op,不影响其正常产意图.意图节点已在上面建好(open),复活时不会被误判抽干.
 			if createdAny && t.resumeTask != nil {
 				t.resumeTask()
 			}
@@ -1210,7 +1210,7 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 				t.notify()
 			}
 
-			if !batch { // 单条：保持原返回
+			if !batch { // 单条:保持原返回
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -1264,8 +1264,8 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 			if t.notify != nil {
 				t.notify()
 			}
-			// 每标记一个目标 met，就检查本任务是否【所有目标】都已 met；若是，自动判定
-			// 任务完成（置 GoalMet），无需再依赖模型显式调 goal_met。
+			// 每标记一个目标 met,就检查本任务是否【所有目标】都已 met;若是,自动判定
+			// 任务完成(置 GoalMet),无需再依赖模型显式调 goal_met.
 			if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil && len(goals) > 0 {
 				allMet := true
 				for _, g := range goals {
@@ -1317,7 +1317,7 @@ func (t *ToolSet) abandonGoal() actool.CoreTool {
 
 			evIDs := pidList(a.EvidenceIDs)
 			if len(evIDs) == 0 {
-				return actool.Errorf("evidence_ids is required: abandon_goal requires supporting fact/finding IDs — never an unaudited give-up"), nil
+				return actool.Errorf("evidence_ids is required: abandon_goal requires supporting fact/finding IDs -- never an unaudited give-up"), nil
 			}
 
 			goalNode, err := t.ts.GetNode(goal)
@@ -1402,7 +1402,7 @@ func (t *ToolSet) abandonGoal() actool.CoreTool {
 }
 
 func (t *ToolSet) goalMet() actool.CoreTool {
-	return writeTool("goal_met", "[End the entire task now] — call only when you are certain that [all goals are truly achieved and the task is wrapping up] (the task [as a whole] is done; achieving just one goal/flag/finding [does not count] — use prove_goal to mark that goal). ⚠️ Do not use it to \"end this planning round\": if there is no new intent to dispatch or you are waiting for workers, [just end the round; do not call this tool] (0 intents is completely normal). Prefer prove_goal to prove goals one by one; goal_met is only for skipping that and wrapping up globally.",
+	return writeTool("goal_met", "[End the entire task now] -- call only when you are certain that [all goals are truly achieved and the task is wrapping up] (the task [as a whole] is done; achieving just one goal/flag/finding [does not count] -- use prove_goal to mark that goal). warning️ Do not use it to \"end this planning round\": if there is no new intent to dispatch or you are waiting for workers, [just end the round; do not call this tool] (0 intents is completely normal). Prefer prove_goal to prove goals one by one; goal_met is only for skipping that and wrapping up globally.",
 		obj(map[string]any{"reason": str("Reason (must be evidence that the goals are truly achieved, not a reason for ending this round such as \"no new direction this round\")")}, "reason"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct{ Reason string }
@@ -1421,7 +1421,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		"intent_id": idp("Current task intent id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Affected asset ids"},
 		"evidence":         str("Evidence/PoC text"),
 		"evidence_hint_id": idp("Optional: hint node ID in this task corresponding to this finding; automatically carries its structured traffic_refs; cannot reference inherited hints or hints from other findings"),
-		"traffic_refs": map[string]any{"type": "array", "description": "Optional; for HTTP/HTTPS findings, first search and verify each request/response genuinely supports the conclusion, then fill real IDs in reproduction order. For non-HTTP findings (TCP etc.), when nothing was captured, or no exact record exists, omit or pass [] — reporting is not blocked; explain why in evidence and provide other verifiable evidence. Do not guess IDs, infer associations from domain/time, or re-probe just to fill a packet. Roles: baseline normal control / proof finding proof / verification supplementary verification / supporting supporting evidence.",
+		"traffic_refs": map[string]any{"type": "array", "description": "Optional; for HTTP/HTTPS findings, first search and verify each request/response genuinely supports the conclusion, then fill real IDs in reproduction order. For non-HTTP findings (TCP etc.), when nothing was captured, or no exact record exists, omit or pass [] -- reporting is not blocked; explain why in evidence and provide other verifiable evidence. Do not guess IDs, infer associations from domain/time, or re-probe just to fill a packet. Roles: baseline normal control / proof finding proof / verification supplementary verification / supporting supporting evidence.",
 			"items": obj(map[string]any{"traffic_id": str("Real traffic ID returned by traffic_search"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("How this traffic supports the finding conclusion")}, "traffic_id")},
 	}, "vulnclass", "severity", "summary"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		var a struct {
@@ -1439,9 +1439,9 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		}
 		// Auto-binding off: ignore the evidence params instead of rejecting the call.
 		// stripTrafficParameters already removes them from the advertised schema, but
-		// models routinely emit fields anyway — failing here would discard a confirmed
+		// models routinely emit fields anyway -- failing here would discard a confirmed
 		// finding over a stray parameter. The success path below reports evidence_status
-		// "not_bound" with the "已关闭，可在页面人工关联" note, which is what the caller needs.
+		// "not_bound" with the "已关闭,可在页面人工关联" note, which is what the caller needs.
 		if !findingTrafficBindingEnabled() {
 			a.TrafficRefs, a.EvidenceHintID = nil, nil
 		}
@@ -1506,15 +1506,15 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 
 // recordFact writes a general exploration RESULT/conclusion (not a vuln, not a
 // new asset) into the EXPLORATION graph, chained to the intent that produced it.
-// This is the home for observations and — importantly — negative results
+// This is the home for observations and -- importantly -- negative results
 // ("port closed", "param not injectable", "no login found"). Such conclusions
 // must NOT be stuffed into the asset graph via upsert_asset.
-// factItem 是 record_fact 批量/单条的一条事实。
+// factItem 是 record_fact 批量/单条的一条事实.
 type factItem struct {
 	Summary    string            `json:"summary"`
 	Detail     string            `json:"detail"`
-	Evidence   string            `json:"evidence"`   // 一行关键证据（命令+关键输出行），支撑结论、便于事后核对
-	Confidence string            `json:"confidence"` // observed（直接看到）| inferred（据现象推断）
+	Evidence   string            `json:"evidence"`   // 一行关键证据(命令+关键输出行),支撑结论,便于事后核对
+	Confidence string            `json:"confidence"` // observed(直接看到)| inferred(据现象推断)
 	IntentID   json.RawMessage   `json:"intent_id"`
 	AssetIDs   []json.RawMessage `json:"asset_ids"`
 	// Kind labels the fact (for example credential or session). Credential and
@@ -1534,8 +1534,8 @@ func isCredentialOrSessionFact(kind string) bool {
 	return false
 }
 
-// recordOneFact 写一条 fact 节点并连到意图（intent→yields→fact）。defaultIntent 为
-// 批量时的默认意图（本条未给 intent_id 时用）。
+// recordOneFact 写一条 fact 节点并连到意图(intent->yields->fact).defaultIntent 为
+// 批量时的默认意图(本条未给 intent_id 时用).
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary cannot be empty")
@@ -1601,13 +1601,13 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 }
 
 func (t *ToolSet) recordFact() actool.CoreTool {
-	return t.writeExpTool("record_fact", "Write an exploration [fact/conclusion] into the graph, linked to the intent that produced it (intent_id). Records exploration results — both [positive conclusions] such as fingerprinting/enumeration and [negative conclusions] such as 'port closed'/'parameter not injectable'/'no login entry found'.\n"+
-		"⚠️ [Aggregate multiple observations from one exploration into a single fact]; do not split them. Whenever observations can be merged into one fact, use one fact: summary = one summarizing sentence for the conclusion, detail = relevant details (may include several concrete items). Example: fingerprint intent → one fact {summary:'identified the tech stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'} instead of one fact each for status code, fingerprint, and title. One intent usually yields one fact; splitting too finely makes the graph grow without bound.\n"+
-		"★Use the facts array to write several [distinct] conclusions at once (each may omit intent_id and use the top-level intent_id). Returns an ids array of the same length/order as facts.\n"+
-		"⚠️Write only conclusions you [actually saw] in tool output; do not speculate. evidence and confidence prevent inaccurate conclusions from polluting the graph:\n"+
-		"  · evidence = the [one-line] key evidence supporting this conclusion (command + the one or two output lines that prove it); **keep it concise** — details are already in detail, so do not paste large output here.\n"+
-		"  · confidence = observed (seen directly in output) | inferred (deduced from observations).\n"+
-		"  · **[Negative conclusions]** (not injectable/port closed/no entry found, etc.) should be written as \"observation + tentative reading\" — state what you actually saw; the planner decides globally whether to abandon the direction. Always provide evidence; mark inferred when techniques were not exhausted or evidence is weak (including probing only once or \"looks like\"), and observed only when truly exhausted and directly seen.",
+	return t.writeExpTool("record_fact", "Write an exploration [fact/conclusion] into the graph, linked to the intent that produced it (intent_id). Records exploration results -- both [positive conclusions] such as fingerprinting/enumeration and [negative conclusions] such as 'port closed'/'parameter not injectable'/'no login entry found'.\n"+
+		"warning️ [Aggregate multiple observations from one exploration into a single fact]; do not split them. Whenever observations can be merged into one fact, use one fact: summary = one summarizing sentence for the conclusion, detail = relevant details (may include several concrete items). Example: fingerprint intent -> one fact {summary:'identified the tech stack and response characteristics of site X', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'} instead of one fact each for status code, fingerprint, and title. One intent usually yields one fact; splitting too finely makes the graph grow without bound.\n"+
+		"*Use the facts array to write several [distinct] conclusions at once (each may omit intent_id and use the top-level intent_id). Returns an ids array of the same length/order as facts.\n"+
+		"warning️Write only conclusions you [actually saw] in tool output; do not speculate. evidence and confidence prevent inaccurate conclusions from polluting the graph:\n"+
+		"  . evidence = the [one-line] key evidence supporting this conclusion (command + the one or two output lines that prove it); **keep it concise** -- details are already in detail, so do not paste large output here.\n"+
+		"  . confidence = observed (seen directly in output) | inferred (deduced from observations).\n"+
+		"  . **[Negative conclusions]** (not injectable/port closed/no entry found, etc.) should be written as \"observation + tentative reading\" -- state what you actually saw; the planner decides globally whether to abandon the direction. Always provide evidence; mark inferred when techniques were not exhausted or evidence is weak (including probing only once or \"looks like\"), and observed only when truly exhausted and directly seen.",
 		obj(map[string]any{
 			"facts":            map[string]any{"type": "array", "description": "[Use when there are several distinct conclusions] Fact array; each element has the same fields as the top level below (summary/detail/evidence/confidence/intent_id/asset_ids); omitting intent_id uses the top-level intent_id. Returns ids of the same length/order.", "items": map[string]any{"type": "object"}},
 			"summary":          str("[One summarizing sentence] for this exploration conclusion (a summary of detail)"),
@@ -1644,7 +1644,7 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 				ids[i] = id
 			}
 
-			if !batch { // 单条：保持原返回
+			if !batch { // 单条:保持原返回
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -1664,7 +1664,7 @@ type hintItem struct {
 	TrafficRefs []db.TrafficRef   `json:"traffic_refs"`
 }
 
-// addOneHint 挂一条 hint 节点(active/human)到探索图,可锚定资产,返回 id。
+// addOneHint 挂一条 hint 节点(active/human)到探索图,可锚定资产,返回 id.
 func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(it.TrafficRefs) > 0 && !findingTrafficBindingEnabled() {
 		return 0, fmt.Errorf("Agent automatic traffic binding is off; the hint was saved without traffic_refs. Enable it in system settings, or hand off text only")
@@ -1686,8 +1686,8 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(refs) > 0 {
 		payload["traffic_refs"] = refs
 	}
-	// 唤醒 planner 不在此处逐条做——由 addHint 在整批写完后统一触发一次（带上提示文本），
-	// 避免一次 add_hint 多条提示逐条刷屏 planner 的触发行。
+	// 唤醒 planner 不在此处逐条做----由 addHint 在整批写完后统一触发一次(带上提示文本),
+	// 避免一次 add_hint 多条提示逐条刷屏 planner 的触发行.
 	return t.ts.AddNode(db.KindHint, payload, 0, "active", "human", anchors)
 }
 
@@ -1696,9 +1696,9 @@ type goalItem struct {
 	VulnClass string `json:"vulnclass"`
 }
 
-// addOneGoal 挂一条 goal 节点(open)到探索图:连到任务根(origin fact,rel spawns)。
-// origin 取 t.worker(缺省 system):goals 拆解器写入的记 "goals"、主 agent 运行时记
-// "human"。唤醒 planner 由 setGoals 在整批写完后统一做(见下),这里只负责落库。
+// addOneGoal 挂一条 goal 节点(open)到探索图:连到任务根(origin fact,rel spawns).
+// origin 取 t.worker(缺省 system):goals 拆解器写入的记 "goals",主 agent 运行时记
+// "human".唤醒 planner 由 setGoals 在整批写完后统一做(见下),这里只负责落库.
 func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	return t.addOneGoalMeta(it, nil, "")
 }
@@ -1801,12 +1801,12 @@ func (t *ToolSet) proposeGoal() actool.CoreTool {
 		})
 }
 
-// setGoals 给【本任务】新增探索目标(goal 节点)。既是目标拆解器的提交工具,也是主
-// agent 运行时补目标的工具——同一个受管工具,可在 web 端改描述/schema、按 agent 绑定。
+// setGoals 给【本任务】新增探索目标(goal 节点).既是目标拆解器的提交工具,也是主
+// agent 运行时补目标的工具----同一个受管工具,可在 web 端改描述/schema,按 agent 绑定.
 func (t *ToolSet) setGoals() actool.CoreTool {
 	return writeTool("set_goals",
 		"Add an exploration [goal] to [this task]. A goal is a final deliverable/verifiable result, not an attack step or recon action.\n"+
-			"★Prefer batches: put several goals in the goals array and submit once; returns ids of the same length/order (failed items have id=0; see errors). For a single goal omit goals and use top-level text.\n"+
+			"*Prefer batches: put several goals in the goals array and submit once; returns ids of the same length/order (failed items have id=0; see errors). For a single goal omit goals and use top-level text.\n"+
 			"vulnclass is optional: the corresponding vulnerability class (e.g. SQLi/IDOR); leave empty for business-logic goals. The system decides whether a goal is met; this tool only adds goals.",
 		obj(map[string]any{
 			"goals":     map[string]any{"type": "array", "description": "[Prefer this] Array of goals to add, processed in order. Each element: text (required, one independently verifiable final goal) + vulnclass (optional). Returns ids of the same length/order.", "items": map[string]any{"type": "object"}},
@@ -1841,17 +1841,17 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 				addedTexts = append(addedTexts, strings.TrimSpace(it.Text))
 			}
 			if len(addedTexts) > 0 {
-				// 唤醒 planner(整批一次)。优先 notifyGoal:一次 set_goals 记一条「人新增了
-				// N 个目标:…」触发,不逐条刷屏;拆解器/worker 无此回调 → 退回纯 notify(拆解器
-				// round-0 连 notify 也没接,即无操作,因为此时 planner 尚未启动)。
+				// 唤醒 planner(整批一次).优先 notifyGoal:一次 set_goals 记一条「人新增了
+				// N 个目标:...」触发,不逐条刷屏;拆解器/worker 无此回调 -> 退回纯 notify(拆解器
+				// round-0 连 notify 也没接,即无操作,因为此时 planner 尚未启动).
 				switch {
 				case t.notifyGoal != nil:
 					t.notifyGoal(addedTexts)
 				case t.notify != nil:
 					t.notify()
 				}
-				// 主 agent 运行时新增目标 → 把已完成/暂停的任务拉回 running 继续跑(终态门会
-				// 吞掉普通 notify,必须显式复活)。仅 mainagent 接了此回调;拆解器/worker 为 nil。
+				// 主 agent 运行时新增目标 -> 把已完成/暂停的任务拉回 running 继续跑(终态门会
+				// 吞掉普通 notify,必须显式复活).仅 mainagent 接了此回调;拆解器/worker 为 nil.
 				if t.resumeTask != nil {
 					t.resumeTask()
 				}
@@ -1876,8 +1876,8 @@ type constraintItem struct {
 	Type string `json:"type"` // allow | deny
 }
 
-// addOneConstraint 落一条操作约束到 task_constraints。origin 取 t.worker(缺省 system):
-// 拆解器写 "goals"、主 agent 写 "human"。
+// addOneConstraint 落一条操作约束到 task_constraints.origin 取 t.worker(缺省 system):
+// 拆解器写 "goals",主 agent 写 "human".
 func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
@@ -1893,14 +1893,14 @@ func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 	return t.ts.AddConstraint(kind, text, t.worker)
 }
 
-// setConstraints 给【本任务】新增操作约束(allow=允许做什么 / deny=禁止做什么)。既是目标
-// 拆解器 round-0 抽约束的提交工具,也是主 agent 运行时补约束的工具——同一受管工具,可在 web
-// 端改描述/schema、按 agent 绑定。约束会被注入 planner/worker 的系统提示以约束探索边界。
+// setConstraints 给【本任务】新增操作约束(allow=允许做什么 / deny=禁止做什么).既是目标
+// 拆解器 round-0 抽约束的提交工具,也是主 agent 运行时补约束的工具----同一受管工具,可在 web
+// 端改描述/schema,按 agent 绑定.约束会被注入 planner/worker 的系统提示以约束探索边界.
 func (t *ToolSet) setConstraints() actool.CoreTool {
 	return writeTool("set_constraints",
 		"Add an operational [constraint] to [this task] to bound exploration: type=allow (permitted operations) or deny (forbidden operations).\n"+
 			"A constraint specifies what operations may/may not be done (e.g. \"test only the current port, do not scan other ports\", \"do not write to production databases\", \"passive recon only\"); it is neither a goal nor an attack step.\n"+
-			"★Prefer batches: put several in the constraints array and submit once; returns ids of the same length/order (failed items have id=0; see errors). For one constraint omit constraints and use top-level text/type.\n"+
+			"*Prefer batches: put several in the constraints array and submit once; returns ids of the same length/order (failed items have id=0; see errors). For one constraint omit constraints and use top-level text/type.\n"+
 			"Register only constraints [explicitly stated] in the task goal/description; do not invent them. When unsure about the type, use deny (more conservative).",
 		obj(map[string]any{
 			"constraints": map[string]any{"type": "array", "description": "[Prefer this] Array of constraints to add, processed in order. Each element: text (required, one constraint) + type (allow|deny). Returns ids of the same length/order.", "items": map[string]any{"type": "object"}},
@@ -1947,7 +1947,7 @@ func (t *ToolSet) setConstraints() actool.CoreTool {
 
 func (t *ToolSet) addHint() actool.CoreTool {
 	return t.writeExpTool("add_hint", "Attach a strategic hint from a human/the main agent to the exploration graph; the planner reads it the next time it generates intents.\n"+
-		"★Prefer batches: put several hints in the hints array and submit once (saves round trips). Returns an ids array of the same length/order (failed items have id=0; see errors). For a single hint omit hints and use top-level text.",
+		"*Prefer batches: put several hints in the hints array and submit once (saves round trips). Returns an ids array of the same length/order (failed items have id=0; see errors). For a single hint omit hints and use top-level text.",
 		obj(map[string]any{
 			"hints":        map[string]any{"type": "array", "description": "[Prefer this] Array of hints to add, processed in order. Each element has the same fields as the top level below (text/asset_ids/traffic_refs). Returns ids of the same length/order.", "items": obj(map[string]any{"text": str("Hint content"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": HintTrafficSchema()})},
 			"text":         str("[Single] Hint content, e.g. 'focus on authenticated endpoints'"),
@@ -1957,7 +1957,7 @@ func (t *ToolSet) addHint() actool.CoreTool {
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				Hints    []hintItem `json:"hints"`
-				hintItem            // 单条模式：顶层 text/asset_ids
+				hintItem            // 单条模式:顶层 text/asset_ids
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Hints) > 0
@@ -1979,9 +1979,9 @@ func (t *ToolSet) addHint() actool.CoreTool {
 				addedTexts = append(addedTexts, strings.TrimSpace(it.Text))
 			}
 			if len(addedTexts) > 0 {
-				// 唤醒 planner（整批一次）。优先 notifyHint：一次 add_hint 记一条「人新增了
-				// N 条战略提示：…」触发，让 planner 明确"本轮由新增 hint 触发"并看到提示内容；
-				// 未接该回调时退回纯 notify（bare wake，hint 仍折在图里供其自行读取）。
+				// 唤醒 planner(整批一次).优先 notifyHint:一次 add_hint 记一条「人新增了
+				// N 条战略提示:...」触发,让 planner 明确"本轮由新增 hint 触发"并看到提示内容;
+				// 未接该回调时退回纯 notify(bare wake,hint 仍折在图里供其自行读取).
 				switch {
 				case t.notifyHint != nil:
 					t.notifyHint(addedTexts)
@@ -1990,7 +1990,7 @@ func (t *ToolSet) addHint() actool.CoreTool {
 				}
 			}
 
-			if !batch { // 单条：保持原返回
+			if !batch { // 单条:保持原返回
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
@@ -2034,7 +2034,7 @@ func (t *ToolSet) killWorkTool() actool.CoreTool {
 // steerWorkTool lets the planner inject a mid-run course-correction into a running
 // work WITHOUT killing it: the message reaches the worker before its next tool call,
 // which re-plans its next step (already-gathered context is kept). For in-intent
-// nudges ("停做 X、聚焦 Y"); if the whole direction is wrong use kill_work + a new intent.
+// nudges ("停做 X,聚焦 Y"); if the whole direction is wrong use kill_work + a new intent.
 func (t *ToolSet) steerWorkTool() actool.CoreTool {
 	return t.writeExpTool("steer_work", "Inject a live steering instruction into a running intent (work) without interrupting it or losing progress: the worker receives it before its next action and adjusts. Use it for [within-intent] corrections like 'stop pursuing X, focus on Y'; if the whole direction is wrong, use kill_work and dispatch a new intent instead. Check what it is doing with get_worker_output first.",
 		obj(map[string]any{
@@ -2130,7 +2130,7 @@ func (t *ToolSet) getWorkerOutput() actool.CoreTool {
 }
 
 // traceSteps renders summary-only trace rows, re-truncating each summary to 100
-// chars — the stored summary is capped at 200 for the UI transcript; the trace
+// chars -- the stored summary is capped at 200 for the UI transcript; the trace
 // tools want it tighter since a whole work's step list is many rows.
 func traceSteps(acts []db.Activity) []map[string]any {
 	steps := make([]map[string]any, 0, len(acts))
@@ -2153,14 +2153,14 @@ func traceSteps(acts []db.Activity) []map[string]any {
 func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 	return t.readExpTool("get_worker_trace",
 		"Inspect the [execution trace] of an intent (work) (unlike get_worker_output, which returns only the final conclusion). Three usages:\n"+
-			"① pass only intent_id → returns a summary stream of each step (summary ≤100 chars, with step_id; just an action outline, not full output);\n"+
-			"② intent_id + q → returns only step summaries matching the keyword (searches both summaries and full output; still summary only — use ③ for content);\n"+
-			"③ intent_id + step_ids → returns full content (detail) for those steps; up to 5 at a time; extra ids are ignored and the rest are reported in notice/omitted_step_ids.\n"+
-			"Typical flow: use ①/② to locate a suspicious step_id, then ③ to fetch its full output. Thinking steps are not included. Historical traces of directly related tasks are supported; their results carry source_task_id/inherited=true and are read-only.",
+			"1. pass only intent_id -> returns a summary stream of each step (summary <=100 chars, with step_id; just an action outline, not full output);\n"+
+			"2. intent_id + q -> returns only step summaries matching the keyword (searches both summaries and full output; still summary only -- use 3. for content);\n"+
+			"3. intent_id + step_ids -> returns full content (detail) for those steps; up to 5 at a time; extra ids are ignored and the rest are reported in notice/omitted_step_ids.\n"+
+			"Typical flow: use 1./2. to locate a suspicious step_id, then 3. to fetch its full output. Thinking steps are not included. Historical traces of directly related tasks are supported; their results carry source_task_id/inherited=true and are read-only.",
 		obj(map[string]any{
 			"intent_id": idp("Intent id (= work handle)"),
 			"q":         str("Keyword: return only steps whose summary/full output matches it (optional; mutually exclusive with step_ids)"),
-			"step_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "step_ids whose full content to fetch (from ①/② results; up to 5 at a time; extra ids are ignored and the rest are listed in omitted_step_ids)"},
+			"step_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "step_ids whose full content to fetch (from 1./2. results; up to 5 at a time; extra ids are ignored and the rest are listed in omitted_step_ids)"},
 			"limit":     intp("Return limit for the summary stream/search (optional)"),
 		}, "intent_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
@@ -2182,7 +2182,7 @@ func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 			if intentNode == nil || intentNode.Kind != db.KindIntent {
 				return actool.Errorf("intent_id does not belong to this task or its directly related tasks"), nil
 			}
-			// ③ detail drill-down by step ids, thinking excluded by the store.
+			// 3. detail drill-down by step ids, thinking excluded by the store.
 			if len(a.StepIDs) > 0 {
 				// Dedup + drop invalid ids first so garbage/duplicates don't eat into
 				// the per-call cap. detail is returned in full (untruncated), so the
@@ -2237,7 +2237,7 @@ func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 				}
 				return jsonResult(result)
 			}
-			// ①/② summary stream, optionally keyword-filtered; 100-char summaries.
+			// 1./2. summary stream, optionally keyword-filtered; 100-char summaries.
 			var acts []db.Activity
 			var err error
 			if strings.TrimSpace(a.Q) != "" {
@@ -2256,14 +2256,14 @@ func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 		})
 }
 
-// searchAllWorkerTraces keyword-searches EVERY work's process in this task — for
+// searchAllWorkerTraces keyword-searches EVERY work's process in this task -- for
 // finding what a worker saw but never wrote back as a fact. Returns only matching
-// summaries (≤100 chars), each tagged with its intent_id for follow-up drill-down.
+// summaries (<=100 chars), each tagged with its intent_id for follow-up drill-down.
 func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 	return t.readExpTool("search_all_worker_traces",
-		"[Usually not recommended, since the system already provides most information] Search the [execution traces of other works in this task] by keyword (q) — to recover something a worker saw but did not write into a fact (a path/token/error, etc.)."+
+		"[Usually not recommended, since the system already provides most information] Search the [execution traces of other works in this task] by keyword (q) -- to recover something a worker saw but did not write into a fact (a path/token/error, etc.)."+
 			"Steps from your own intent are automatically excluded (they are already in your context)."+
-			"Returns only summaries of matching steps (summary ≤100 chars), each with intent_id; then use get_worker_trace(intent_id, step_ids=[...]) for full content.",
+			"Returns only summaries of matching steps (summary <=100 chars), each with intent_id; then use get_worker_trace(intent_id, step_ids=[...]) for full content.",
 		obj(map[string]any{
 			"q":     str("Keyword (searched across all work step summaries + full output)"),
 			"limit": intp("Return limit, default 100 (optional)"),
@@ -2277,7 +2277,7 @@ func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 			if strings.TrimSpace(a.Q) == "" {
 				return actool.Errorf("q is required"), nil
 			}
-			// 排除调用者自身这条意图的步骤（worker 的自有 trace 已在其上下文里）。
+			// 排除调用者自身这条意图的步骤(worker 的自有 trace 已在其上下文里).
 			acts, err := t.ts.ActivityTraceSearchAllWithSources(t.ownerNode, a.Q, a.Limit)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -2303,15 +2303,15 @@ func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 }
 
 // listWorkerTraces gives a worker (which has no graph_overview and can't see the
-// intent graph) a lightweight index of the works in this task — intent_id +
-// one-line summary + state — so it can DISCOVER which works to inspect via
+// intent graph) a lightweight index of the works in this task -- intent_id +
+// one-line summary + state -- so it can DISCOVER which works to inspect via
 // get_worker_trace. Without this a worker only knows intent_ids that come back
-// from search_all_worker_traces hits. Excludes still-open intents (not yet run →
+// from search_all_worker_traces hits. Excludes still-open intents (not yet run ->
 // no process to inspect).
 func (t *ToolSet) listWorkerTraces() actool.CoreTool {
 	return t.readExpTool("list_worker_traces",
 		"[Usually not recommended, since the system already provides most information] List an index of [works (intents) already run] in this task: intent_id + one-line direction (summary) + status."+
-			"You (the worker) cannot see the exploration graph; use this to find works worth inspecting — then get_worker_trace(intent_id) for steps and get_worker_trace(intent_id, step_ids=[...]) for details."+
+			"You (the worker) cannot see the exploration graph; use this to find works worth inspecting -- then get_worker_trace(intent_id) for steps and get_worker_trace(intent_id, step_ids=[...]) for details."+
 			"Lists only executed works (running/done/exhausted/blocked/stopped), not open ones not yet run. Note: your task boundary remains the intent you claimed; inspecting other works is only to reuse observations/avoid duplicate effort.",
 		obj(map[string]any{
 			"q":     str("Filter by summary keyword (optional)"),
@@ -2338,7 +2338,7 @@ func (t *ToolSet) listWorkerTraces() actool.CoreTool {
 					continue
 				}
 				switch n.State {
-				case "running", "done", "exhausted", "blocked", "stopped": // has run → has a process
+				case "running", "done", "exhausted", "blocked", "stopped": // has run -> has a process
 				default:
 					continue
 				}
@@ -2365,22 +2365,22 @@ func (t *ToolSet) listWorkerTraces() actool.CoreTool {
 func (t *ToolSet) PlannerTools() []actool.CoreTool {
 	return []actool.CoreTool{
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
-		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
+		// cold-digest section 6.1: restore folded cold nodes (digest body -> members -> detail).
 		t.expandDigest(),
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proposeGoal(), t.proveGoal(), t.abandonGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
-		// report_finding：规划态势研判时若自身已确证漏洞，可直接登记（与 worker 同工具）。
+		// report_finding:规划态势研判时若自身已确证漏洞,可直接登记(与 worker 同工具).
 		t.addFinding(),
-		// list_companies：查看企业列表 + scope + 资产数（拿 company_id / 理解归属范围）。
+		// list_companies:查看企业列表 + scope + 资产数(拿 company_id / 理解归属范围).
 		t.listCompanies(),
-		// list_assets：规划时按 DSL 检索全资产库（配合 list_untested_assets 的"范围内未测"视角，
-		// 补上"按域名/指纹/端口/状态码等条件在整库里查"的能力）。
+		// list_assets:规划时按 DSL 检索全资产库(配合 list_untested_assets 的"范围内未测"视角,
+		// 补上"按域名/指纹/端口/状态码等条件在整库里查"的能力).
 		t.listAssets(),
-		// add_company_scope：规划时可把域名/IP/CIDR/ICP/关键词纳入某公司的资产范围（自动认领命中资产）。
+		// add_company_scope:规划时可把域名/IP/CIDR/ICP/关键词纳入某公司的资产范围(自动认领命中资产).
 		t.addCompanyScope(),
-		// add_task_scope：主动把整根域/整公司/某子域/IP 纳入本任务测试范围(覆盖度分母)。
+		// add_task_scope:主动把整根域/整公司/某子域/IP 纳入本任务测试范围(覆盖度分母).
 		t.addTaskScope(),
-		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
+		// list_untested_assets:按需查本任务范围内未测资产(类型+分页),自行决定补测.
 		t.listUntestedAssets(),
 	}
 }

@@ -46,7 +46,7 @@ func (s *sseScanner) next() (event, data string, err error) {
 			buf.WriteString(d)
 			buf.WriteByte('\n')
 		default:
-			// comment / unknown field — ignore
+			// comment / unknown field -- ignore
 		}
 	}
 }

@@ -61,7 +61,7 @@ func TestDSN(t testing.TB) string {
 	t.Helper()
 	dsn, err := ResolveTestDSN()
 	if errors.Is(err, ErrNoTestDB) {
-		t.Skipf("no test database configured (set FORGE_TEST_PG_DSN or FORGE_PG_DSN with a db name containing 'test') — skipping")
+		t.Skipf("no test database configured (set FORGE_TEST_PG_DSN or FORGE_PG_DSN with a db name containing 'test') -- skipping")
 	}
 	if err != nil {
 		t.Fatalf("test database rejected: %v", err)

@@ -34,7 +34,7 @@ var reasonHint = map[harness.TerminalReason]string{
 	harness.ReasonCompleted:         "The model ended the turn normally but left no text summary; facts and assets are recorded from this turn's tool calls",
 	harness.ReasonMaxTurns:          "Reached the step limit (MaxTurns): the SDK wrapped up and wrote back facts and assets; the intent is marked exhausted so the planner can change direction instead of treating it as a failure",
 	harness.ReasonTimeout:           "Reached the wall-clock budget for a single run (MaxDuration): the running tool is interrupted and wrap-up writes back identified facts and assets; the intent is marked exhausted",
-	harness.ReasonModelError:        "The model or API call failed (network, auth, rate limit, provider 5xx, etc.). After retries are exhausted the intent is marked blocked — a transport failure means this intent was largely not explored; inspect its trace (get_worker_trace) before deciding whether to re-dispatch or change approach",
+	harness.ReasonModelError:        "The model or API call failed (network, auth, rate limit, provider 5xx, etc.). After retries are exhausted the intent is marked blocked -- a transport failure means this intent was largely not explored; inspect its trace (get_worker_trace) before deciding whether to re-dispatch or change approach",
 	harness.ReasonBlockingLimit:     "Context length reached the hard limit and the request was blocked before sending; narrow the intent or compress tool output",
 	harness.ReasonPromptTooLong:     "The prompt was too long and context-compression retries were exhausted; execution cannot continue",
 	harness.ReasonImageError:        "The current model does not support multimodal content in this turn; switch to a vision-capable model or avoid returning images from tools",
@@ -132,7 +132,7 @@ func terminalReasonHint(reason harness.TerminalReason) string {
 	if reason == "" {
 		return "The run context was cancelled but the underlying harness produced no Terminal event"
 	}
-	return "Unknown terminal state; the harness may have added a TerminalReason — add it to reasonHint"
+	return "Unknown terminal state; the harness may have added a TerminalReason -- add it to reasonHint"
 }
 
 func progressSuffix(term *harness.Terminal, tr *runTrace) string {

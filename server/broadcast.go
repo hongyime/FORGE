@@ -47,7 +47,7 @@ func (b *Broadcaster) Subscribe(task string) (<-chan db.Activity, func()) {
 }
 
 // Publish fans an activity out to all subscribers of a task. Non-blocking: if a
-// subscriber's buffer is full the event is dropped — the client reconnects with
+// subscriber's buffer is full the event is dropped -- the client reconnects with
 // its last seq cursor and catches up the gap from the DB, so liveness never
 // stalls the engine.
 func (b *Broadcaster) Publish(task string, a db.Activity) {

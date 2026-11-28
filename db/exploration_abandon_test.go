@@ -8,7 +8,7 @@ import (
 func TestExplorationAbandonGoal(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -78,7 +78,7 @@ func TestExplorationAbandonGoal(t *testing.T) {
 func TestExplorationAbandonGoal_AuditFailureRollback(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -125,7 +125,7 @@ func TestExplorationAbandonGoal_AuditFailureRollback(t *testing.T) {
 func TestExplorationAbandonGoal_UpdatePayloadPreservesAbandonment(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 

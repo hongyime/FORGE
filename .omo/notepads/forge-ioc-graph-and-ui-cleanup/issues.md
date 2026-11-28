@@ -1,4 +1,4 @@
-# Issues — forge-ioc-graph-and-ui-cleanup
+# Issues -- forge-ioc-graph-and-ui-cleanup
 
 Problems and gotchas encountered during work on this plan.
 

@@ -13,7 +13,7 @@ import (
 
 // captureClientHello starts a raw TCP listener, accepts one connection, reads
 // the TLS ClientHello record, and returns its bytes. It does not complete the
-// handshake — we only need the ClientHello to compare fingerprints.
+// handshake -- we only need the ClientHello to compare fingerprints.
 func captureClientHello(t *testing.T) (addr string, hello <-chan []byte) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -45,7 +45,7 @@ func captureClientHello(t *testing.T) (addr string, hello <-chan []byte) {
 }
 
 // dialHello dials addr with the given target and returns the ClientHello the
-// server captured. The handshake will fail (no real server), which is fine —
+// server captured. The handshake will fail (no real server), which is fine --
 // the ClientHello is sent first.
 func dialHello(t *testing.T, target Target, addr string, ch <-chan []byte) []byte {
 	t.Helper()
@@ -65,7 +65,7 @@ func dialHello(t *testing.T, target Target, addr string, ch <-chan []byte) []byt
 }
 
 // TestClientHelloDiffersByTarget asserts each browser target presents a distinct
-// ClientHello (distinct JA3), and that none matches Go's default handshake — the
+// ClientHello (distinct JA3), and that none matches Go's default handshake -- the
 // core L2-1 guarantee that the TLS layer agrees with the advertised UA.
 func TestClientHelloDiffersByTarget(t *testing.T) {
 	addrC, chC := captureClientHello(t)
@@ -105,7 +105,7 @@ func TestClientHelloDiffersByTarget(t *testing.T) {
 	}
 	// Each impersonation target must differ from the Go default.
 	if bytes.Equal(chrome, goHello) {
-		t.Fatal("Chrome ClientHello equals Go default — impersonation not applied")
+		t.Fatal("Chrome ClientHello equals Go default -- impersonation not applied")
 	}
 	if bytes.Equal(firefox, goHello) {
 		t.Fatal("Firefox ClientHello equals Go default")

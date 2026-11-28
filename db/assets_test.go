@@ -41,7 +41,7 @@ func TestUpsertRootDomain(t *testing.T) {
 		t.Fatal("expected non-zero id")
 	}
 
-	// upsert again — same id (dedup), ICP preserved
+	// upsert again -- same id (dedup), ICP preserved
 	id2, err := av2.UpsertRootDomain(UpsertRootDomainReq{Domain: "roottest.io", TaskID: 2})
 	if err != nil {
 		t.Fatal(err)
@@ -357,7 +357,7 @@ func TestUpsertHTTPService(t *testing.T) {
 		t.Errorf("technologies: want 2, got %d", techCnt)
 	}
 
-	// upsert again with additional tech → should merge (append)
+	// upsert again with additional tech -> should merge (append)
 	id2, err := av2.UpsertHTTPService(UpsertHTTPServiceReq{
 		URL:          "https://www.httptest.example.com/",
 		Technologies: []string{"react", "webpack"},
@@ -615,7 +615,7 @@ func TestInventoryAssetTypesInsertAndRead(t *testing.T) {
 	}
 }
 
-// TestDeleteByTaskID: 独有资产被删,与其他任务共享的资产仅解除关联(保留),host 反查正确。
+// TestDeleteByTaskID: 独有资产被删,与其他任务共享的资产仅解除关联(保留),host 反查正确.
 func TestDeleteByTaskID(t *testing.T) {
 	d, av2, _ := testSetup(t)
 	defer d.Close()
@@ -628,7 +628,7 @@ func TestDeleteByTaskID(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer deleteAsset(d, solo)
-	// shared:先 taskA 再 taskB → task_ids={A,B}
+	// shared:先 taskA 再 taskB -> task_ids={A,B}
 	shared, err := av2.UpsertRootDomain(UpsertRootDomainReq{Domain: "shared-del.test", TaskID: taskA})
 	if err != nil {
 		t.Fatal(err)
@@ -716,7 +716,7 @@ func TestQueryByTask(t *testing.T) {
 	}
 }
 
-// 任务资产列表按页取,不再被固定条数截断:60 条资产用 25/页要能完整翻出来。
+// 任务资产列表按页取,不再被固定条数截断:60 条资产用 25/页要能完整翻出来.
 func TestQueryByTaskPaging(t *testing.T) {
 	d, av2, _ := testSetup(t)
 	defer d.Close()
@@ -815,7 +815,7 @@ func TestQueryByCompany(t *testing.T) {
 	}
 }
 
-// 企业资产列表同样按页取,不被固定条数截断。
+// 企业资产列表同样按页取,不被固定条数截断.
 func TestQueryByCompanyPaging(t *testing.T) {
 	d, av2, cs := testSetup(t)
 	defer d.Close()
@@ -904,7 +904,7 @@ func TestCompanyAttributionAtInsertTime(t *testing.T) {
 
 	cs.AddScope(companyID, []string{"insertattr.com"}, "test")
 
-	// Now insert a root domain — should be auto-attributed
+	// Now insert a root domain -- should be auto-attributed
 	assetID, err := av2.UpsertRootDomain(UpsertRootDomainReq{Domain: "insertattr.com"})
 	if err != nil {
 		t.Fatal(err)
@@ -1078,8 +1078,8 @@ func TestAssetIPRejectsHostname(t *testing.T) {
 
 // TestQueryDSLInScopeMembership pins the agent-facing list_assets behavior: it
 // returns assets that BELONG to the task's declared scope (membership, not literal
-// value) — a root_domain scope surfaces its subdomains/services/endpoints even when
-// those rows were produced by a different task — and honors ip/cidr scope for
+// value) -- a root_domain scope surfaces its subdomains/services/endpoints even when
+// those rows were produced by a different task -- and honors ip/cidr scope for
 // IP-literal hosts (the try_inet(domain) arm). Out-of-scope assets, including by id,
 // are excluded. Direct source tasks' scope is included.
 func TestQueryDSLInScopeMembership(t *testing.T) {
@@ -1095,7 +1095,7 @@ func TestQueryDSLInScopeMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.DeleteTask(task.ID); _ = d.DeleteTask(src.ID) })
-	// task ← src is a direct source relation.
+	// task <- src is a direct source relation.
 	if _, err := d.Exec(`INSERT INTO task_relations(task_id, source_task_id) VALUES ($1,$2)`, task.ID, src.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -1182,7 +1182,7 @@ func TestQueryDSLInScopeMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(byID) != 1 || byID[0].ID != inScopeIDs[0] {
-		t.Fatalf("GetByIDsInScope mixed ids → %+v, want only %d", byID, inScopeIDs[0])
+		t.Fatalf("GetByIDsInScope mixed ids -> %+v, want only %d", byID, inScopeIDs[0])
 	}
 
 	// taskID<=0 (non-task context) falls back to global: the out-of-scope row is reachable.

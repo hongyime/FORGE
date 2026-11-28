@@ -13,9 +13,9 @@ import (
 	"time"
 )
 
-// execCmd is a fully specified child invocation — everything the runner
+// execCmd is a fully specified child invocation -- everything the runner
 // needs to spawn, feed, bound, watch and tear down one process without any
-// shell involvement (C contract §5.1).
+// shell involvement (C contract section 5.1).
 type execCmd struct {
 	exe       string
 	argv      []string
@@ -70,7 +70,7 @@ func acquireProcessSlot(ctx context.Context, slots chan struct{}) (func(), error
 }
 
 // runProcess drives one child process to completion. It owns every blocking
-// edge — stdin feeding, stdout scanning, stderr draining, process wait —
+// edge -- stdin feeding, stdout scanning, stderr draining, process wait --
 // guarded by a teardown watcher: cancellation and every classified abort
 // kill the process tree immediately, so no scan loop ever needs to poll for
 // cancellation. Pipes are created by us (not StdoutPipe/StderrPipe) so no
@@ -237,7 +237,7 @@ scan:
 	return rr
 }
 
-// tailStr keeps the last stderrTailCap bytes — diagnostics tail, not a
+// tailStr keeps the last stderrTailCap bytes -- diagnostics tail, not a
 // capture store.
 func tailStr(s string) string {
 	if len(s) > stderrTailCap {

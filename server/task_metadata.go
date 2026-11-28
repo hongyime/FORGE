@@ -16,7 +16,7 @@ const (
 )
 
 // 작업 메타데이터 수정 API 가 사용자에게 돌려주는 오류 응답 문구. JSON 필드명
-// (name·pinned)은 원문 그대로 두고, 사람이 읽는 메시지만 영어 기본값으로 둔다.
+// (name.pinned)은 원문 그대로 두고, 사람이 읽는 메시지만 영어 기본값으로 둔다.
 const (
 	errTaskMetaRequestTooLarge = "The request body is too large"
 	errTaskMetaNoFields        = "You must provide either name or pinned"

@@ -206,8 +206,8 @@ FROM selected, updated`, taskID, *categoryID))
 
 // SetTasksCategory moves several tasks into one category (nil = uncategorized)
 // inside a single transaction, so a half-applied batch is never observable.
-// It returns the ids that were actually updated — ids missing from that slice
-// were deleted between selection and submit — plus the refreshed category row
+// It returns the ids that were actually updated -- ids missing from that slice
+// were deleted between selection and submit -- plus the refreshed category row
 // whose task_count already reflects this move.
 func (d *DB) SetTasksCategory(taskIDs []int64, categoryID *int64) ([]int64, *TaskCategory, error) {
 	if len(taskIDs) == 0 {

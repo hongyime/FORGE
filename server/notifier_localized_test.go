@@ -11,8 +11,8 @@ import (
 )
 
 // TestNotifierDeliveryReasonsLocalized guards F17: every delivery failure/defer
-// reason that notifier.go writes into notification_deliveries.last_error — which
-// notify_api.go echoes back to the "전달 기록" table in delivery-list.tsx — must be
+// reason that notifier.go writes into notification_deliveries.last_error -- which
+// notify_api.go echoes back to the "전달 기록" table in delivery-list.tsx -- must be
 // Korean (Hangul present, no Chinese Han). Diagnostic log.Printf lines stay in the
 // original language (Z2) and are intentionally not covered here.
 func TestNotifierDeliveryReasonsLocalized(t *testing.T) {
@@ -37,7 +37,7 @@ func TestNotifierDeliveryReasonsLocalized(t *testing.T) {
 }
 
 // TestNotifierParseSnapshotErrorsLocalized exercises the real parseSnapshot paths
-// that surface as last_error through renderSingle → FailDeliveries. parseSnapshot is
+// that surface as last_error through renderSingle -> FailDeliveries. parseSnapshot is
 // a package-level pure function, so no DB or Server is needed.
 func TestNotifierParseSnapshotErrorsLocalized(t *testing.T) {
 	// Empty snapshot.

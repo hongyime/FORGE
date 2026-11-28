@@ -53,13 +53,13 @@ its executable recipe sends real header, path-normalization and method-override 
 
 ## Placeholders
 
-- `{domain}` — an in-scope registrable domain.
-- `{url}` — an in-scope URL on that domain.
+- `{domain}` -- an in-scope registrable domain.
+- `{url}` -- an in-scope URL on that domain.
 
 ## Provenance
 
-- `references/02 SRC2/25-深聊waf那些事儿（一）.pdf`
-- `references/02 SRC2/Web应用漏洞侦测与防御：揭秘鲜为人知的攻击手段和防御技术_迷你书.pdf`
+- `references/02 SRC2/25-深聊waf那些事儿(一).pdf`
+- `references/02 SRC2/Web应用漏洞侦测与防御:揭秘鲜为人知的攻击手段和防御技术_迷你书.pdf`
 - `references/03 SRC4/南开大学某系统的渗透测试.doc`
 - `references/03 SRC4/腾讯相册bypass-xss.docx`
 - `references/05 SRC/XSS/bypass-xss.pdf`

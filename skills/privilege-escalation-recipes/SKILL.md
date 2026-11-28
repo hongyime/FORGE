@@ -53,14 +53,14 @@ privilege-changing actions.
 
 ## Placeholders
 
-- `{url}` — an in-scope URL.
-- `{role}` — a role name explicitly provided for testing.
-- `{object_id}` — a test object identifier supplied by the operator.
+- `{url}` -- an in-scope URL.
+- `{role}` -- a role name explicitly provided for testing.
+- `{object_id}` -- a test object identifier supplied by the operator.
 
 ## Provenance
 
 - `references/05 SRC/越权/中国电信防控通行监管系统平台存在垂直越权.pdf`
 - `references/05 SRC/越权/上海交通水平越权.pdf`
 - `references/05 SRC/逻辑漏洞/角色权限缺陷逻辑.pdf`
-- `references/03 实战报告/史上最详细！逻辑漏洞全方位总结.pdf`
+- `references/03 实战报告/史上最详细!逻辑漏洞全方位总结.pdf`
 - `references/02 SRC2/04-企业级未授权访问漏洞防御实践.pdf`

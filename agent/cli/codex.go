@@ -13,7 +13,7 @@ import (
 // reference-escaping pass is needed or performed. Fresh runs carry the model,
 // sandbox mode, optional reasoning effort and the explicit workdir; resume
 // runs re-attach to the persisted thread anchor and inherit its model and
-// settings (design record §4).
+// settings (design record section 4).
 func codexExecArgs(resumeMode bool, threadID, model, effort, workdir string) []string {
 	if resumeMode && threadID != "" {
 		return []string{"exec", "resume", threadID, "--json", "-c", `sandbox_mode="read-only"`}
@@ -70,7 +70,7 @@ func (o Options) resolveLaunch() (string, []string, error) {
 	}
 	path, err := exec.LookPath("codex")
 	if err != nil {
-		// PATH lookup failed — try user-local install paths before giving up.
+		// PATH lookup failed -- try user-local install paths before giving up.
 		if p := lookupUserLocalBin("codex"); p != "" {
 			return launchTarget(p)
 		}
@@ -87,9 +87,9 @@ func (o Options) resolveExe() (string, error) {
 }
 
 // childEnvAllow lists the variables a child CLI may inherit. Everything else
-// — operator API keys, FORGE runtime state, database credentials — is
+// -- operator API keys, FORGE runtime state, database credentials -- is
 // stripped: the child talks to the device's own credential store, never to
-// our environment (C contract; audit §9).
+// our environment (C contract; audit section 9).
 var childEnvAllow = map[string]bool{
 	"PATH": true, "PATHEXT": true,
 	"HOME": true, "USERPROFILE": true, "HOMEDRIVE": true, "HOMEPATH": true,
@@ -163,10 +163,10 @@ func containsAny(s string, needles ...string) bool {
 }
 
 // classifyOutcome decides the terminal outcome for one finished process
-// (design record §7). Streaming-side aborts (onLine errors set by the runner)
+// (design record section 7). Streaming-side aborts (onLine errors set by the runner)
 // carry their own classification; bounds, process exits and structural
 // completeness are decided here. Empty answer text on an otherwise complete
-// turn is ErrEmptyResponse — the pool treats diff/summary style turns as
+// turn is ErrEmptyResponse -- the pool treats diff/summary style turns as
 // successes-with-zero-output, never as instant retries.
 func classifyOutcome(rr runResult, tp *turnParse) error {
 	if rr.cancelObserved {
@@ -225,7 +225,7 @@ func (p *Codex) lineHandler(tp *turnParse, state *sessionState, resumeMode bool)
 	}
 }
 
-// adoptThread records the anchor in memory and, best-effort, in the DB —
+// adoptThread records the anchor in memory and, best-effort, in the DB --
 // before the turn ends, so an interrupted process still leaves a resumable
 // record. Persistence failure never fails the turn: the next successful run
 // re-anchors at thread.started.

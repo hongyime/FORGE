@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 type Translator = ReturnType<typeof useTranslations>;
 
 function fmtTime(value?: string) {
-  if (!value) return "—";
+  if (!value) return "--";
   return new Date(value).toLocaleString(getDateLocale(), {
     month: "2-digit",
     day: "2-digit",
@@ -39,7 +39,7 @@ function source(row: InterceptApprovalRow) {
 function originLabel(row: InterceptApprovalRow, t: Translator) {
   if (row.task_id) return row.task_id;
   if (row.conversation_id) return t("conversationRef", { id: row.conversation_id });
-  return "—";
+  return "--";
 }
 
 function ApprovalOrigin({ row, detail = false }: { row: InterceptApprovalRow; detail?: boolean }) {
@@ -209,7 +209,7 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
             input.history.map((entry) => (
               <div key={entry.tool_use_id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3">
                 <p className="break-words font-medium text-xs">
-                  {entry.tool} · {entry.status === "succeeded" ? t("review.histSucceeded") : t("review.histFailed")}
+                  {entry.tool} . {entry.status === "succeeded" ? t("review.histSucceeded") : t("review.histFailed")}
                 </p>
                 <CodeBlock label={t("review.histArgs")} text={entry.arguments_preview} truncated={entry.truncated} />
                 <CodeBlock label={t("review.histResult")} text={entry.result} truncated={entry.truncated} />
@@ -454,7 +454,7 @@ export function ApprovalDetail({
                           audit.context.map((entry, index) => (
                             <CodeBlock
                               key={`${entry.kind}-${entry.tool_use_id || index}`}
-                              label={`${t.has(`context.${entry.kind}`) ? t(`context.${entry.kind}`) : entry.kind}${entry.tool ? ` · ${entry.tool}` : ""}${entry.is_error ? ` · ${t("errorTag")}` : ""}`}
+                              label={`${t.has(`context.${entry.kind}`) ? t(`context.${entry.kind}`) : entry.kind}${entry.tool ? ` . ${entry.tool}` : ""}${entry.is_error ? ` . ${t("errorTag")}` : ""}`}
                               text={entry.text}
                               truncated={entry.truncated}
                             />

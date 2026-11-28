@@ -27,7 +27,7 @@ test("tokens roundtrip labels and removing one reference preserves its neighbors
   assert.equal(selected.length, 2);
   assert.equal(selected[0].kind, "finding");
   assert.equal(selected[0].id, "12");
-  assert.equal(selected[0].text, "标题（1） 描述");
+  assert.equal(selected[0].text, "标题(1) 描述");
   assert.equal(selected[1].kind, "ip");
   const next = value.slice(0, selected[0].start) + value.slice(selected[0].start + selected[0].token.length);
   assert.equal(selectedMentions(next)[0].token, second);

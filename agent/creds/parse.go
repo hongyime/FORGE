@@ -11,7 +11,7 @@ import (
 
 // harnessTrees lists the local config and credential stores of common AI agent
 // harnesses. Paths are home-relative and missing entries are ignored, so the
-// catalog also names harnesses this machine does not have — discovery must know
+// catalog also names harnesses this machine does not have -- discovery must know
 // where to look on a target host, not only on the analyst's laptop.
 var harnessTrees = []struct{ rel, provider string }{
 	{".claude", "claude"},

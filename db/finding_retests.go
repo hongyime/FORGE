@@ -114,7 +114,7 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 		title = string(runes[:100])
 	}
 	c, err := scanConv(tx.QueryRowContext(ctx, `INSERT INTO conversations(agent_key,title) VALUES ($1,$2) RETURNING `+convCols,
-		FindingRetestAgentKey, fmt.Sprintf("Retest #%d · %s", findingID, title)))
+		FindingRetestAgentKey, fmt.Sprintf("Retest #%d . %s", findingID, title)))
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -170,7 +170,7 @@ func (d *DB) FindingRetestForConversation(ctx context.Context, conversationID in
 }
 
 // FailPendingRetestForConversation seals a conversation's unfinished retest when
-// the runner could not even load it — the retest ID is unknown on that path, so
+// the runner could not even load it -- the retest ID is unknown on that path, so
 // the conversation ID is the only handle. Without it a transient read error
 // leaves the row 'pending' forever: the findings list keeps showing 复测中 and
 // every later 发起复测 is deduped against a run that is not happening, with only
@@ -201,7 +201,7 @@ func (d *DB) RecordFindingRetestResult(ctx context.Context, conversationID int64
 		return errors.New("summary and evidence must not be empty; when you cannot confirm, describe what you checked and why it was blocked")
 	}
 	if len(summary) > 16000 || len(evidence) > 128000 {
-		return errors.New("retest conclusion is too large (summary ≤ 16KB, evidence ≤ 128KB)")
+		return errors.New("retest conclusion is too large (summary <= 16KB, evidence <= 128KB)")
 	}
 	res, err := d.ExecContext(ctx, `UPDATE finding_retests SET verdict=$2,summary=$3,evidence=$4
 	WHERE conversation_id=$1 AND status='running' AND (verdict='' OR (verdict=$2 AND summary=$3 AND evidence=$4))`, conversationID, verdict, summary, evidence)
@@ -249,15 +249,15 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		return err
 	}
 	if finalStatus == "completed" && verdict == "fixed" {
-		// 走带通知的版本，与人工在详情页改状态共用同一套语义。
+		// 走带通知的版本,与人工在详情页改状态共用同一套语义.
 		//
-		// 此前这里是裸的 UPDATE：复测判「已修复」时状态确实变了，但配了
-		// on_status_change 的渠道完全收不到推送——状态在界面上悄悄变了，
-		// 运维要打开平台才知道。状态更新与推送事件必须一起落库，
-		// SetFindingStatusTx 内部处理了「状态没变就不登记」等细节。
-		// 用 context.Background()：本函数整条都是无 ctx 的旧风格（d.Begin()/
-		// tx.QueryRow/tx.Exec），没有可传递的取消信号，硬加一个 ctx 参数会
-		// 牵动 server 侧调用点与多处测试，超出本次改动的范围。
+		// 此前这里是裸的 UPDATE:复测判「已修复」时状态确实变了,但配了
+		// on_status_change 的渠道完全收不到推送----状态在界面上悄悄变了,
+		// 运维要打开平台才知道.状态更新与推送事件必须一起落库,
+		// SetFindingStatusTx 内部处理了「状态没变就不登记」等细节.
+		// 用 context.Background():本函数整条都是无 ctx 的旧风格(d.Begin()/
+		// tx.QueryRow/tx.Exec),没有可传递的取消信号,硬加一个 ctx 参数会
+		// 牵动 server 侧调用点与多处测试,超出本次改动的范围.
 		if _, _, _, _, err := SetFindingStatusTx(context.Background(), tx, findingID, FindingFixed); err != nil {
 			return err
 		}

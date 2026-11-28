@@ -12,8 +12,8 @@ import (
 	"forge/db"
 )
 
-// OPSEC signal containment (H10): every positive signal — honeytoken name,
-// honeypot fingerprint, sandbox marker, too-clean environment — becomes a
+// OPSEC signal containment (H10): every positive signal -- honeytoken name,
+// honeypot fingerprint, sandbox marker, too-clean environment -- becomes a
 // tripwire hit through the same RecordTripwireSuspect flow. The finding and the
 // fact node both carry the redacted evidence that fired it.
 

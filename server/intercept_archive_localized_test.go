@@ -36,7 +36,7 @@ func assertEnglishOutput(t *testing.T, label, msg string) {
 // task_archives.go must be Korean (Hangul present, no Chinese Han). If anyone
 // reverts one of these literals to Chinese, this test fails.
 func TestInterceptArchiveErrorsLocalized(t *testing.T) {
-	// intercept.go: interceptFilterParams — query-string validation.
+	// intercept.go: interceptFilterParams -- query-string validation.
 	if _, err := interceptFilterParams(url.Values{"status": {"bogus"}}); err == nil {
 		t.Fatal("status 검증이 통과해서는 안 됩니다")
 	} else {
@@ -48,7 +48,7 @@ func TestInterceptArchiveErrorsLocalized(t *testing.T) {
 		assertEnglishOutput(t, "filter.decision_source", err.Error())
 	}
 
-	// intercept.go: validateInterceptRuleReq — each branch isolated by making the
+	// intercept.go: validateInterceptRuleReq -- each branch isolated by making the
 	// earlier fields valid.
 	ruleCases := []struct {
 		label string
@@ -69,7 +69,7 @@ func TestInterceptArchiveErrorsLocalized(t *testing.T) {
 		assertEnglishOutput(t, tc.label, err.Error())
 	}
 
-	// task_archives.go: normalizeArchiveIDs — batch id validation.
+	// task_archives.go: normalizeArchiveIDs -- batch id validation.
 	if _, err := normalizeArchiveIDs(nil); err == nil {
 		t.Fatal("빈 archive_ids 검증이 통과해서는 안 됩니다")
 	} else {
@@ -90,7 +90,7 @@ func TestInterceptArchiveErrorsLocalized(t *testing.T) {
 		assertEnglishOutput(t, "archive_ids.nonpositive", err.Error())
 	}
 
-	// task_archives.go: validateArchivePath — package path validation.
+	// task_archives.go: validateArchivePath -- package path validation.
 	if err := validateArchivePath("/tmp/forge-data", ""); err == nil {
 		t.Fatal("빈 보관 경로 검증이 통과해서는 안 됩니다")
 	} else {

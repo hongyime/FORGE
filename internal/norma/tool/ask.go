@@ -37,11 +37,11 @@ type AskUserFunc func(ctx context.Context, q Question) Answer
 
 // NewAskUserQuestion builds the AskUserQuestion tool bound to a host callback.
 // It lets the agent pause a long task to ask the user a structured question
-// (with options) and continue with the answer — without ending the turn.
+// (with options) and continue with the answer -- without ending the turn.
 func NewAskUserQuestion(ask AskUserFunc) CoreTool {
 	return Build(Spec{
 		Name:        "AskUserQuestion",
-		Description: "Asks the user one or more multiple-choice questions and returns their answers. Use it when you genuinely need the user to decide between options to proceed — not for things you can determine yourself or sensible defaults.",
+		Description: "Asks the user one or more multiple-choice questions and returns their answers. Use it when you genuinely need the user to decide between options to proceed -- not for things you can determine yourself or sensible defaults.",
 		Prompt:      "Provide each question with a short header, the question text, and 2-4 concise options (label + one-line description). Set multiSelect when several options may apply. Ask only when blocked on a decision that is the user's to make.",
 		Schema: map[string]any{
 			"type": "object",
@@ -52,7 +52,7 @@ func NewAskUserQuestion(ask AskUserFunc) CoreTool {
 					"items": map[string]any{
 						"type": "object",
 						"properties": map[string]any{
-							"header":      map[string]any{"type": "string", "description": "Very short label (≤12 chars)."},
+							"header":      map[string]any{"type": "string", "description": "Very short label (<=12 chars)."},
 							"question":    map[string]any{"type": "string", "description": "The question to ask."},
 							"multiSelect": map[string]any{"type": "boolean", "description": "Allow multiple selections."},
 							"options": map[string]any{

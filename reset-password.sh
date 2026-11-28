@@ -38,7 +38,7 @@ NEWPASS=""
 ASSUME_YES=0
 
 die() { echo "오류: $*" >&2; exit 1; }
-info() { echo "· $*" >&2; }
+info() { echo ". $*" >&2; }
 
 usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
@@ -183,7 +183,7 @@ if [[ "$MODE" == "local" ]]; then
   fi
 
   if ! printf '%s\n' "$SQL" | psql "${PSQL_ARGS[@]}" -v ON_ERROR_STOP=1 -q >/dev/null; then
-    die "쓰기에 실패했습니다. pgcrypto 권한 부족·누락 오류가 나면 확장 생성 권한이 있는 역할을 쓰거나 먼저 CREATE EXTENSION pgcrypto 를 직접 실행하세요."
+    die "쓰기에 실패했습니다. pgcrypto 권한 부족.누락 오류가 나면 확장 생성 권한이 있는 역할을 쓰거나 먼저 CREATE EXTENSION pgcrypto 를 직접 실행하세요."
   fi
 
 else
@@ -216,7 +216,7 @@ else
     [[ "$ans" == "y" || "$ans" == "Y" ]] || die "취소했습니다"
   fi
 
-  # -e 는 이름만 주고 값은 주지 않습니다 → 현재 환경에서 상속하므로 비밀번호가 docker 명령 argv 에 나타나지 않습니다.
+  # -e 는 이름만 주고 값은 주지 않습니다 -> 현재 환경에서 상속하므로 비밀번호가 docker 명령 argv 에 나타나지 않습니다.
   declare -a EXEC_CMD
   if [[ "$EXEC_KIND" == "compose" ]]; then
     EXEC_CMD=(docker compose exec -T -e FORGE_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
@@ -232,5 +232,5 @@ else
 fi
 
 unset FORGE_RESET_NEWPASS
-echo "✓ FORGE 관리자 비밀번호를 재설정했습니다. 사용자 이름 FORGE + 새 비밀번호로 로그인하세요(서비스를 재시작할 필요가 없습니다)."
-echo "  기존에 발급된 로그인 세션(토큰)은 몇 초 안에 모두 무효화됩니다. 계정이 선점·유출된 뒤의 복구라면 커스텀 도구·MCP·LLM·알림 설정도 함께 점검하세요."
+echo "[ok] FORGE 관리자 비밀번호를 재설정했습니다. 사용자 이름 FORGE + 새 비밀번호로 로그인하세요(서비스를 재시작할 필요가 없습니다)."
+echo "  기존에 발급된 로그인 세션(토큰)은 몇 초 안에 모두 무효화됩니다. 계정이 선점.유출된 뒤의 복구라면 커스텀 도구.MCP.LLM.알림 설정도 함께 점검하세요."

@@ -7,10 +7,10 @@ package notify
 //
 // Why redundantly store finding fields rather than re-querying at render time: findings can
 // later be renamed, re-severitied, or status-changed, but a push should reflect the conclusion
-// at the time of the event — a re-query would return "severity was later downgraded to low",
+// at the time of the event -- a re-query would return "severity was later downgraded to low",
 // a dangerous mislabel. Fan-out and rendering also need not JOIN findings/tasks/assets.
 type Snapshot struct {
-	// 事件类型：finding_created / finding_status_changed
+	// 事件类型:finding_created / finding_status_changed
 	Kind      string  `json:"kind"`
 	FindingID int64   `json:"finding_id"`
 	TaskID    int64   `json:"task_id"`
@@ -24,7 +24,7 @@ type Snapshot struct {
 	ToStatus   string `json:"to_status,omitempty"`
 }
 
-// Item 是一条待推送的漏洞，供渠道渲染。
+// Item 是一条待推送的漏洞,供渠道渲染.
 type Item struct {
 	FindingID int64
 	Name      string
@@ -32,21 +32,21 @@ type Item struct {
 	Severity  string
 	Summary   string
 	// Assets is the resolved asset display names (e.g. domain/IP). Populated by the server
-	// layer — this package does not touch the database.
+	// layer -- this package does not touch the database.
 	Assets []string
 	// DetailURL is the finding detail deep-link; empty means public_base_url is not configured
 	// and the link is omitted from rendering.
 	DetailURL string
-	// Status-change event fields; both non-empty renders as "Open → Fixed".
+	// Status-change event fields; both non-empty renders as "Open -> Fixed".
 	FromStatus string
 	ToStatus   string
 }
 
-// IsStatusChange 报告该条目是否为状态变更事件。
+// IsStatusChange 报告该条目是否为状态变更事件.
 func (i Item) IsStatusChange() bool { return i.FromStatus != "" || i.ToStatus != "" }
 
 // Title returns the display title: prefers a human-assigned name, falls back to vuln class,
-// then a placeholder — never returns an empty string.
+// then a placeholder -- never returns an empty string.
 func (i Item) Title() string {
 	if i.Name != "" {
 		return i.Name
@@ -57,12 +57,12 @@ func (i Item) Title() string {
 	return "(Unnamed vulnerability)"
 }
 
-// Message 是一次渠道发送的完整内容。
+// Message 是一次渠道发送的完整内容.
 type Message struct {
 	// Single-item push: len 1; digest push: a full batch.
 	// An empty slice is illegal; callers must ensure at least one item.
 	Items []Item
-	// Batch=true 时按汇总消息渲染（换标题、带上时间窗与条数）。
+	// Batch=true 时按汇总消息渲染(换标题,带上时间窗与条数).
 	Batch bool
 	// WindowMinutes is the digest period in minutes, only used in Batch=true messages for the
 	// "last N minutes" copy. Passed explicitly from config rather than computed as time.Since

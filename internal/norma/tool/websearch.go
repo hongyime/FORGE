@@ -23,7 +23,7 @@ type SearchResult struct {
 	Position    int    `json:"position"`
 }
 
-// searchProvider is a pluggable web-search backend. Search-only by design —
+// searchProvider is a pluggable web-search backend. Search-only by design --
 // content extraction is handled elsewhere (WebFetch). Implementations must not
 // panic; network/parse failures come back as an error.
 type searchProvider interface {
@@ -45,7 +45,7 @@ type WebSearchConfig struct {
 	// used) when Backend == "tavily".
 	TavilyAPIKey string
 	// DeepSeekBaseURL / DeepSeekAPIKey / DeepSeekModel configure the "deepseek"
-	// backend. That backend does NOT call a search API — DeepSeek has none.
+	// backend. That backend does NOT call a search API -- DeepSeek has none.
 	// Search there only exists inside its Anthropic-compatible messages endpoint
 	// as the web_search_20250305 server tool, so this provider spends one model
 	// call per search. BaseURL must be the Anthropic-format root (the provider
@@ -54,7 +54,7 @@ type WebSearchConfig struct {
 	DeepSeekBaseURL string
 	DeepSeekAPIKey  string
 	DeepSeekModel   string
-	// Proxy, when set, routes search requests through this http(s) proxy URL —
+	// Proxy, when set, routes search requests through this http(s) proxy URL --
 	// useful when the search endpoint is only reachable via a proxy. Empty = direct.
 	Proxy string
 	// CACert / InsecureTLS mirror WebFetchConfig: trust a proxy's CA in addition
@@ -75,7 +75,7 @@ func NewWebSearch(cfg WebSearchConfig) (CoreTool, error) {
 	}
 	return Build(Spec{
 		Name:        "web_search",
-		Description: "Search the web and return a ranked list of results (title, URL, description) — metadata only, up to 5 by default. Use WebFetch to read the full content of a specific URL. This makes an external network request.",
+		Description: "Search the web and return a ranked list of results (title, URL, description) -- metadata only, up to 5 by default. Use WebFetch to read the full content of a specific URL. This makes an external network request.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -198,7 +198,7 @@ func webSearchRunner(prov searchProvider) func(context.Context, json.RawMessage,
 	}
 }
 
-// ─── DuckDuckGo (ddgs) ───────────────────────────────────────────────────────
+// --- DuckDuckGo (ddgs) -------------------------------------------------------
 // No API key. Scrapes the DuckDuckGo HTML endpoint (the same approach as the
 // Python `ddgs` package) and parses results out of the returned markup. This is
 // an unofficial endpoint: DuckDuckGo rate-limits by IP and may change the markup,
@@ -220,7 +220,7 @@ func (p *ddgsProvider) Search(ctx context.Context, query string, limit int) ([]S
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	// A browser-like UA — the endpoint blocks obviously-automated clients.
+	// A browser-like UA -- the endpoint blocks obviously-automated clients.
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0")
 	req.Header.Set("Referer", "https://html.duckduckgo.com/")
 	resp, err := p.client.Do(req)
@@ -288,7 +288,7 @@ func parseDDGS(doc *html.Node, limit int) []SearchResult {
 }
 
 // unwrapDDGHref resolves DuckDuckGo's redirect wrapper. Result links come back as
-// "//duckduckgo.com/l/?uddg=<url-encoded target>&rut=…"; we return the decoded
+// "//duckduckgo.com/l/?uddg=<url-encoded target>&rut=..."; we return the decoded
 // target. A plain http(s) href is returned unchanged.
 func unwrapDDGHref(href string) string {
 	if href == "" {
@@ -310,7 +310,7 @@ func unwrapDDGHref(href string) string {
 	return ""
 }
 
-// ─── Brave Search (free tier) ────────────────────────────────────────────────
+// --- Brave Search (free tier) ------------------------------------------------
 // Official Brave Search API. Free tier is 2,000 queries/month (1 qps). Auth via
 // the X-Subscription-Token header.
 
@@ -369,8 +369,8 @@ func (p *braveProvider) Search(ctx context.Context, query string, limit int) ([]
 	return out, nil
 }
 
-// ─── Tavily Search ───────────────────────────────────────────────────────────
-// Official Tavily Search API. Requires an API key (tvly-…). Returns results
+// --- Tavily Search -----------------------------------------------------------
+// Official Tavily Search API. Requires an API key (tvly-...). Returns results
 // with extracted content summaries, making it a good complement to WebFetch.
 
 const tavilyEndpoint = "https://api.tavily.com/search"
@@ -433,7 +433,7 @@ func (p *tavilyProvider) Search(ctx context.Context, query string, limit int) ([
 	return out, nil
 }
 
-// ─── DeepSeek (server-side web search) ───────────────────────────────────────
+// --- DeepSeek (server-side web search) ---------------------------------------
 // Unlike every other backend here, DeepSeek exposes no search API to call. Its
 // search only exists inside the Anthropic-compatible messages endpoint as the
 // web_search_20250305 *server* tool: we declare the tool, DeepSeek's own model
@@ -528,7 +528,7 @@ func (p *deepseekProvider) Search(ctx context.Context, query string, limit int) 
 func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 	sc := bufio.NewScanner(io.LimitReader(r, maxFetchBytes))
 	// A single result frame carries ~10 hits each with a multi-KB encrypted_content
-	// payload — observed at ~58KB, already past bufio's 64KB default ceiling.
+	// payload -- observed at ~58KB, already past bufio's 64KB default ceiling.
 	sc.Buffer(make([]byte, 0, 64*1024), maxFetchBytes)
 
 	var out []SearchResult
@@ -603,7 +603,7 @@ func parseDeepSeekStream(r io.Reader, limit int) ([]SearchResult, error) {
 	return out, nil
 }
 
-// ─── small helpers ───────────────────────────────────────────────────────────
+// --- small helpers -----------------------------------------------------------
 
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {

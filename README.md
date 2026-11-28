@@ -194,12 +194,12 @@ advances rather than blocking.
 | vuln | `runTypedVuln` / `runTypedURLVuln` | `nuclei-recipes` exposure pack on banner/web candidates |
 | exploit | `runTypedExploit` | `web-attack-recipes` and `service-attack-recipes` with `needs_llm` handoff |
 | post | `runTypedPost` | persistence, privesc, lateral-ad, credential and exfil packs; cleanup only on termination |
-| report | `runTypedReport` | `report.Generate` → `RenderMarkdown` / `RenderHTML`, artifact under `data/tasks/<id>/` |
+| report | `runTypedReport` | `report.Generate` -> `RenderMarkdown` / `RenderHTML`, artifact under `data/tasks/<id>/` |
 
 After the ladder the handoff intent is queued, but when no planner is available
 (no profile, exhausted `llm_budget_per_task`, or the resolver reports no runnable
 provider) `markTypedLadderTerminal` records `llm unavailable; deterministic report
-is final` and closes the task `done` — the deterministic report is still produced.
+is final` and closes the task `done` -- the deterministic report is still produced.
 A planner that fails later also terminates the task with
 `planner failed: <err>; deterministic report is final`.
 
@@ -235,10 +235,10 @@ feed, re-discovery and cloud loops consult the switch each cycle.
 
 OPSEC defaults are always on. Nothing here needs an enable flag; the `behavior` thresholds remain the only tunable part of human emulation.
 
-- **Scanner profile.** Every recipe step that runs `curl`, `nuclei` or `ffuf` through the Bash tool has a human-like request profile injected into the command: a current desktop-Chrome `User-Agent`, `Accept`, `Accept-Language`, `Upgrade-Insecure-Requests` and `Sec-Fetch-*` headers in a fixed order. Tool-default user agents are replaced — nuclei's default UA is a known indicator of compromise. `curl` also receives `--compressed`; nuclei and ffuf are Go clients that sort headers themselves and decompress gzip only when they own `Accept-Encoding`, so they get the values but not that header.
+- **Scanner profile.** Every recipe step that runs `curl`, `nuclei` or `ffuf` through the Bash tool has a human-like request profile injected into the command: a current desktop-Chrome `User-Agent`, `Accept`, `Accept-Language`, `Upgrade-Insecure-Requests` and `Sec-Fetch-*` headers in a fixed order. Tool-default user agents are replaced -- nuclei's default UA is a known indicator of compromise. `curl` also receives `--compressed`; nuclei and ffuf are Go clients that sort headers themselves and decompress gzip only when they own `Accept-Encoding`, so they get the values but not that header.
 - **Recording-proxy parity.** HTTPS sent through the recording proxy is re-originated with the selected Chrome, Firefox, or Safari TLS and HTTP/2 profile. Recipe commands use explicit scanner flags (`nuclei -proxy`, `ffuf -x`), never proxy environment variables. Before a routed scanner command runs, FORGE caches its help-text capability check and refuses dispatch if an installed scanner no longer advertises its required flag.
 - **Operator override wins.** A recipe that already sets a user agent with `-A`, `--user-agent` or a `User-Agent` header is left untouched. Applying the profile twice is idempotent, and quoted arguments are preserved byte-for-byte.
-- **Canary discipline.** URLs, tokens and links discovered on a target are observations, never fetches. Discovered URLs go through a guard that refuses redirects (`http.ErrUseLastResponse`) and refuses hosts matching canary/honeytoken patterns (`canary`, `honeytoken`, `honeypot`, `tripwire`, `decoy`, `canarytokens`, `dnslog`, `oast`, `interact.sh`, …). The decision is purely local: no DNS lookup, so the check itself cannot fire a DNS canarytoken. Recipe commands are checked the same way before the shell runs.
+- **Canary discipline.** URLs, tokens and links discovered on a target are observations, never fetches. Discovered URLs go through a guard that refuses redirects (`http.ErrUseLastResponse`) and refuses hosts matching canary/honeytoken patterns (`canary`, `honeytoken`, `honeypot`, `tripwire`, `decoy`, `canarytokens`, `dnslog`, `oast`, `interact.sh`, ...). The decision is purely local: no DNS lookup, so the check itself cannot fire a DNS canarytoken. Recipe commands are checked the same way before the shell runs.
 - **Portal flows use real Chromium.** Authenticated portal work goes through the shipped `playwright-cli` skill, not header spoofing. The scanner profile deliberately does not pretend to be a browser session.
 
 ## Capability program (toolset, metadata, objectives, containment)
@@ -305,7 +305,7 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 }
 ```
 
-Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-time hours (`0`–`23`): a start greater than the end crosses midnight (for example `22`–`6`), equal non-zero values mean activity is allowed all day, and an all-zero or omitted pair uses the default `9`–`18` window. `max_concurrency` caps simultaneous target operations (default `2`); a `min` greater than its `max` is clamped so no negative delay can be sampled. Outside the work-hours window the profile throttles activity (an extra inter-host pause per step) instead of blocking the task, so a long engagement is never stalled for hours. The window is checked against the process-local clock; there is no timezone setting.
+Durations are milliseconds. `work_hours_start` and `work_hours_end` are local-time hours (`0`-`23`): a start greater than the end crosses midnight (for example `22`-`6`), equal non-zero values mean activity is allowed all day, and an all-zero or omitted pair uses the default `9`-`18` window. `max_concurrency` caps simultaneous target operations (default `2`); a `min` greater than its `max` is clamped so no negative delay can be sampled. Outside the work-hours window the profile throttles activity (an extra inter-host pause per step) instead of blocking the task, so a long engagement is never stalled for hours. The window is checked against the process-local clock; there is no timezone setting.
 **Tripwire threshold (`tripwire_suspect_threshold`).** Tripwire containment is on by default. Unset, zero or negative keeps the built-in default of `2`, where the first suspect fact halts the asset (`tripwire_suspect`) and the second excludes it terminally. Set `allow_tripwire=true` only to opt out of containment; set the threshold to `1` to exclude an asset on the first suspect fact.
 
 ```json
@@ -415,28 +415,28 @@ FORGE is an **autonomous penetration-testing system driven by multiple LLM agent
 ```mermaid
 flowchart TB
   subgraph FE["Frontend Next.js (embedded in the single binary via go:embed)"]
-    UI["Dashboard · Tasks · Assets · Coverage graph · Traffic · Workspace · System settings"]
+    UI["Dashboard . Tasks . Assets . Coverage graph . Traffic . Workspace . System settings"]
   end
   subgraph SRV["server (Go net/http)"]
-    API["REST /api/*　JWT auth　SSE"]
+    API["REST /api/* JWT auth SSE"]
     ENG["engine scheduling loop"]
-    MGR["Manager　task/engine/store lifecycle"]
+    MGR["Manager task/engine/store lifecycle"]
   end
   subgraph AG["agent (norma SDK)"]
-    GO["goals　goal decomposition + scope extraction"]
-    PL["planner　the only intent producer"]
-    WK["worker　executor ×N"]
-    MA["mainagent　human-in-the-loop"]
+    GO["goals goal decomposition + scope extraction"]
+    PL["planner the only intent producer"]
+    WK["worker executor xN"]
+    MA["mainagent human-in-the-loop"]
   end
   subgraph DB["PostgreSQL"]
-    AGRAPH["Asset graph　assets / companies / task_scope"]
-    EGRAPH["Exploration graph　exploration_nodes / anchors / activity"]
+    AGRAPH["Asset graph assets / companies / task_scope"]
+    EGRAPH["Exploration graph exploration_nodes / anchors / activity"]
   end
   subgraph SUB["Supporting subsystems"]
-    PROXY["traffic-recording proxy　MITM + CA recording"]
-    GUARD["guard / intercept　tool approval gate"]
-    ENR["enrich　async DNS / HTTP enrichment"]
-    EXT["MCP · skills · memory · report"]
+    PROXY["traffic-recording proxy MITM + CA recording"]
+    GUARD["guard / intercept tool approval gate"]
+    ENR["enrich async DNS / HTTP enrichment"]
+    EXT["MCP . skills . memory . report"]
   end
 
   UI -->|HTTP| API
@@ -468,13 +468,13 @@ flowchart TB
 
 The system splits "what the target is" from "how far testing has gone" into two independent graphs connected by anchors.
 
-- **Asset graph (globally shared)**: The source-of-truth asset library shared across tasks. Nodes are `root_domain / subdomain / ip / service / app / endpoint`, belonging to a company. Parent-child relationships (domain → subdomain → service → endpoint) and dedup keys are all computed by the program; agents submit only raw information.
+- **Asset graph (globally shared)**: The source-of-truth asset library shared across tasks. Nodes are `root_domain / subdomain / ip / service / app / endpoint`, belonging to a company. Parent-child relationships (domain -> subdomain -> service -> endpoint) and dedup keys are all computed by the program; agents submit only raw information.
 - **Exploration graph (per task)**: A single task's "thinking and progress". Nodes are `goal / intent / fact / finding / hint`, connected into lineage chains by edges such as `spawns / derived_from / yields / proves`.
 - **The two graphs are connected by anchors**: `exploration_anchors(node_id, asset_id)` pins intents, facts, and findings to concrete assets. From this you can query which asset a direction from the exploration side is attacking, and reverse-query which intents tested an asset in this task and which facts they produced; both directions work.
 
 ```mermaid
 flowchart LR
-  subgraph EG["Exploration graph (per task · progress chain)"]
+  subgraph EG["Exploration graph (per task . progress chain)"]
     direction TB
     G["goal"]
     I1["intent A"]
@@ -486,7 +486,7 @@ flowchart LR
     F1 -->|derived_from| I2
     I2 -->|proves| FD
   end
-  subgraph AG["Asset graph (globally shared · source of truth)"]
+  subgraph AG["Asset graph (globally shared . source of truth)"]
     direction TB
     RD["root_domain"]
     SD["subdomain"]
@@ -519,7 +519,7 @@ sequenceDiagram
   EV-->>P: wake
   P->>DB: read state (graph_overview prefetch + coverage/scope)
   P->>FR: assign 0..N intents (with asset_ids)
-  Note over P,FR: most wakes assign 0 — if there is no new direction, it ends
+  Note over P,FR: most wakes assign 0 -- if there is no new direction, it ends
   W->>FR: claimNext to receive one intent
   W->>DB: fetch the intent's asset_ids source assets as initial info
   W->>PX: execute real tools (Kali / Bash / HTTP)
@@ -534,40 +534,40 @@ sequenceDiagram
 In deep exploration, valuable observations (an error, a response snippet, a hidden parameter) often appear in a worker's **execution process** without being recorded as a formal fact. To avoid duplicated work and let later workers build on earlier observations, a worker can **search other workers' processes.**
 
 - `search_all_worker_traces(q)`: Keyword-searches the execution processes of other workers in the same task (automatically excluding that worker's own intent steps). Hits carry an `intent_id`.
-- `list_worker_traces` / `get_worker_trace(intent_id, step_ids=[…])`: First see which workers have run, then pull the full content of specific steps of a specific worker to exchange details.
+- `list_worker_traces` / `get_worker_trace(intent_id, step_ids=[...])`: First see which workers have run, then pull the full content of specific steps of a specific worker to exchange details.
 
 This way, even when no corresponding fact exists in the exploration graph yet, a later worker can reuse observations from others' processes. Information flows between workers at the "execution process" level while boundaries stay intact (each worker still executes only its own single intent).
 
 ```mermaid
 flowchart LR
-  WA["worker A (intent #12)"] -->|"per-step activity"| ACT[("exploration graph · activity process store")]
+  WA["worker A (intent #12)"] -->|"per-step activity"| ACT[("exploration graph . activity process store")]
   WB["worker B (intent #34)"] -->|"per-step activity"| ACT
-  WC["worker C (intent #56)"] ==>|"① search_all_worker_traces(q)"| ACT
-  ACT ==>|"② hits in A/B's steps (self excluded)"| WC
-  WC ==>|"③ get_worker_trace(intent_id, step_ids)"| ACT
-  ACT ==>|"④ return full process content"| WC
+  WC["worker C (intent #56)"] ==>|"1. search_all_worker_traces(q)"| ACT
+  ACT ==>|"2. hits in A/B's steps (self excluded)"| WC
+  WC ==>|"3. get_worker_trace(intent_id, step_ids)"| ACT
+  ACT ==>|"4. return full process content"| WC
 ```
 
-### The planner's multi-round shared todolist → a stable attack chain
+### The planner's multi-round shared todolist -> a stable attack chain
 
-A real attack chain is often a sequence of interdependent ordered steps (for example: find an injection point → obtain credentials → move laterally → escalate privileges), and dispatching them all in parallel at once scrambles them. The planner therefore keeps a **planning todolist that is persisted per task and shared across wakes.**
+A real attack chain is often a sequence of interdependent ordered steps (for example: find an injection point -> obtain credentials -> move laterally -> escalate privileges), and dispatching them all in parallel at once scrambles them. The planner therefore keeps a **planning todolist that is persisted per task and shared across wakes.**
 
 - The planner is event-driven and wakes whenever the graph changes, but **every wake is a fresh session.** The shared todolist **records the serial attack chain once**, after which each round **dispatches only one intent step at a time in dependency order** (it does not unfold the whole chain ahead of time within a round).
 - Each round dispatches an intent only for the next step whose preconditions are complete and whose dependent facts already exist, and updates the list in sync (marking steps whose facts are satisfied as done).
 
 ```mermaid
 flowchart TB
-  subgraph TODO["shared todolist (persists per task · resident across wakes)"]
+  subgraph TODO["shared todolist (persists per task . resident across wakes)"]
     direction LR
-    T1["1 injection point　[done]"]
-    T2["2 obtain credentials　[in progress]"]
-    T3["3 lateral movement　[awaiting prereq]"]
-    T4["4 privilege escalation　[awaiting prereq]"]
+    T1["1 injection point [done]"]
+    T2["2 obtain credentials [in progress]"]
+    T3["3 lateral movement [awaiting prereq]"]
+    T4["4 privilege escalation [awaiting prereq]"]
     T1 -. prereq satisfied .-> T2 -.-> T3 -.-> T4
   end
-  R1["round 1 wake　dispatch intent ①"] --> T1
-  R2["round 2 (① yields fact)　dispatch intent ②"] --> T2
-  R3["round 3 (② yields fact)　dispatch intent ③"] --> T3
+  R1["round 1 wake dispatch intent 1."] --> T1
+  R2["round 2 (1. yields fact) dispatch intent 2."] --> T2
+  R3["round 3 (2. yields fact) dispatch intent 3."] --> T3
 ```
 
 Even in an "event-driven + stateless session" environment, the attack chain advances reliably: no duplication and no misordering. This is the core of how FORGE autonomously completes multi-step attack chains.
@@ -579,7 +579,7 @@ Even in an "event-driven + stateless session" environment, the attack chain adva
 Local development and testing:
 
 ```bash
-./dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) → http://localhost:5173
+./dev.sh    # backend (:8787) + traffic proxy (:8788) + frontend next dev (:5173) -> http://localhost:5173
 ```
 
 - Backend: `go run ./cmd/forge` (the frontend is not embedded without `-tags embedui`)
@@ -654,7 +654,7 @@ pwsh -File bootstrap.ps1 --dry-run    # double-dash equivalent
 
 > Note: a camelCase form like `-DryRun` is not a valid flag; Go's flag parsing is case-sensitive.
 
-Binary lookup order: `FORGE_BIN` → `dist/<GOARCH>/forge(.exe)` → repo-root `forge.exe` (sh also checks `forge`) → `forge` on PATH → fall back to `go run ./cmd/forge bootstrap` when Go is installed locally. A fresh checkout therefore needs no prebuilt binary; the `binary` stage compiles one itself. `npm ci` is likewise run by the `web` stage, so no existing `node_modules` is required. `FORGE_BIN` can override the lookup result:
+Binary lookup order: `FORGE_BIN` -> `dist/<GOARCH>/forge(.exe)` -> repo-root `forge.exe` (sh also checks `forge`) -> `forge` on PATH -> fall back to `go run ./cmd/forge bootstrap` when Go is installed locally. A fresh checkout therefore needs no prebuilt binary; the `binary` stage compiles one itself. `npm ci` is likewise run by the `web` stage, so no existing `node_modules` is required. `FORGE_BIN` can override the lookup result:
 
 ```sh
 FORGE_BIN=/opt/forge/bin/forge ./bootstrap.sh --dry-run

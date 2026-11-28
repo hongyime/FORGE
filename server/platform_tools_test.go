@@ -10,7 +10,7 @@ import (
 )
 
 // TestSkillTools functionally exercises create_skill + update_skill_file against a
-// temp skill dir (no DB needed — these tools only touch the filesystem).
+// temp skill dir (no DB needed -- these tools only touch the filesystem).
 func TestSkillTools(t *testing.T) {
 	dir := t.TempDir()
 	s := &Server{skillDir: dir}

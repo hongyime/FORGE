@@ -1,4 +1,4 @@
-# Learnings — forge-identity-autonomy
+# Learnings -- forge-identity-autonomy
 
 Conventions, patterns, and successful approaches discovered during work on this plan.
 

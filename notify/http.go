@@ -22,7 +22,7 @@ import (
 // do reach sensitive targets: admin ports of co-located services and cloud metadata endpoints
 // (169.254.169.254, which can yield instance credentials). Delivery addresses are admin-configured,
 // but an admin session hijacked via XSS/CSRF, or a second person sharing the same JWT, could
-// redirect responses back to themselves — doJSON writes the first 200 bytes of a 4xx/5xx body
+// redirect responses back to themselves -- doJSON writes the first 200 bytes of a 4xx/5xx body
 // into last_error, and the delivery history endpoint echoes that back, forming a semi-blind read
 // primitive.
 //
@@ -30,7 +30,7 @@ import (
 // so a hard block would break legitimate deployments. An explicit escape hatch is provided
 // instead: set FORGE_NOTIFY_ALLOW_LOCAL=1 to allow local targets.
 //
-// Exported as AllowLocalTargetsEnv so tests can explicitly enable it — this package and the
+// Exported as AllowLocalTargetsEnv so tests can explicitly enable it -- this package and the
 // server package use httptest receivers on 127.0.0.1 heavily, and all of those would be blocked
 // without this.
 const AllowLocalTargetsEnv = "FORGE_NOTIFY_ALLOW_LOCAL"
@@ -45,7 +45,7 @@ func allowLocalTargets() bool {
 // Only loopback, link-local (including cloud metadata 169.254.169.254), unspecified, and multicast
 // are refused. RFC1918 private ranges are intentionally NOT blocked: internal Mattermost instances
 // and SMTP relays are legitimate and common; blocking them would make the feature unusable in real
-// deployments. This tradeoff is deliberate — guard against truly sensitive targets without
+// deployments. This tradeoff is deliberate -- guard against truly sensitive targets without
 // breaking normal use.
 func isBlockedDialIP(ip net.IP) bool {
 	if ip == nil {
@@ -103,7 +103,7 @@ var notifyTransport = func() *http.Transport {
 // Deliberately does NOT reuse the project's global egress proxy (server-side GlobalProxy):
 // that proxy is for traffic to pentest targets, often an unstable tunnel, and notification
 // availability should not be tied to target-network jitter. IM pushes connect directly.
-// Timeout is 15 seconds — a peer slower than this is effectively in a fault state.
+// Timeout is 15 seconds -- a peer slower than this is effectively in a fault state.
 //
 // Cross-host redirects are rejected: delivery addresses are "one fixed endpoint" by nature
 // and should not redirect to another host. Credentials (DingTalk access_token, WeCom key,
@@ -117,7 +117,7 @@ var httpClient = &http.Client{
 			return errors.New("too many redirects")
 		}
 		if len(via) > 0 && req.URL.Host != via[0].URL.Host {
-			return fmt.Errorf("redirects to a different host are not allowed (%s → %s)", via[0].URL.Host, req.URL.Host)
+			return fmt.Errorf("redirects to a different host are not allowed (%s -> %s)", via[0].URL.Host, req.URL.Host)
 		}
 		return nil
 	},
@@ -133,7 +133,7 @@ const respBodyLimit = 8 << 10
 // headers key-value pairs are appended as-is, for generic Webhook custom headers.
 //
 // Error classification is this function's core responsibility: network failures, 5xx, 408,
-// and 429 are "retryable"; other 4xx are "permanent" — retrying a 403 just logs the
+// and 429 are "retryable"; other 4xx are "permanent" -- retrying a 403 just logs the
 // same error three times.
 func doJSON(ctx context.Context, method, url string, headers map[string]string, payload any) ([]byte, error) {
 	var body io.Reader
@@ -147,7 +147,7 @@ func doJSON(ctx context.Context, method, url string, headers map[string]string, 
 	}
 	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
-		// Invalid URL — most likely the user typed a bad address; permanent failure.
+		// Invalid URL -- most likely the user typed a bad address; permanent failure.
 		// Do not pass err through: url.Parse error text includes the full address.
 		return nil, Permanent(fmt.Errorf("request URL is invalid: %s", redactRequestTarget(url)))
 	}
@@ -159,7 +159,7 @@ func doJSON(ctx context.Context, method, url string, headers map[string]string, 
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		// Connection refused, DNS failure, timeout — usually transient; let backoff-retry handle it.
+		// Connection refused, DNS failure, timeout -- usually transient; let backoff-retry handle it.
 		//
 		// The error text must be redacted before propagating. http.Client.Do returns *url.Error
 		// whose Error() is "Op \"full-URL\": underlying error". For this feature, credentials
@@ -196,7 +196,7 @@ func snippet(raw []byte) string {
 	return OneLine(string(raw), 200)
 }
 
-// redactRequestTarget collapses a delivery address to "scheme://host/…" for error messages.
+// redactRequestTarget collapses a delivery address to "scheme://host/..." for error messages.
 //
 // This is the only address redaction point in this package, and it is intentionally blunt:
 // everything except scheme and host is dropped. There is no universal safe way to determine
@@ -211,20 +211,20 @@ func snippet(raw []byte) string {
 // credential leak. The host alone is enough for debugging (DNS, connectivity, TLS errors),
 // and the specific bot is identifiable from the masked tail shown in channel config.
 //
-// On parse failure, returns a fixed placeholder — never echoes the raw string.
+// On parse failure, returns a fixed placeholder -- never echoes the raw string.
 func redactRequestTarget(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return "(cannot parse address)"
 	}
-	return u.Scheme + "://" + u.Host + "/…"
+	return u.Scheme + "://" + u.Host + "/..."
 }
 
 // redactTransportError strips the address from a transport-layer error, keeping only the
 // underlying cause.
 //
 // *url.Error has the structure {Op, URL, Err}; its Error() includes the URL.
-// Explicitly taking the Err field bypasses Error() — more reliable than post-hoc string
+// Explicitly taking the Err field bypasses Error() -- more reliable than post-hoc string
 // replacement, which must handle URL encoding and escaping variants correctly.
 func redactTransportError(err error) string {
 	var uerr *url.Error
@@ -246,7 +246,7 @@ func redactTransportError(err error) string {
 //
 // Used as a fallback for errors where no structured field is available (redirect policy errors,
 // third-party custom errors). Only recognises http/https prefixes, splitting on whitespace and
-// quotes — valid URLs never contain those characters.
+// quotes -- valid URLs never contain those characters.
 func redactURLsInText(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); {

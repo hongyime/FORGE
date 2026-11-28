@@ -52,7 +52,7 @@ type ProcessTurnResult struct {
 // messages and state are not mutated, and the result is used for a single
 // request.
 //
-// Node order is not negotiable — each stage assumes what the previous ones
+// Node order is not negotiable -- each stage assumes what the previous ones
 // established.
 func ProcessTurn(in ProcessTurnInput) ProcessTurnResult {
 	ensureMaps(&in.State)
@@ -92,7 +92,7 @@ func pipelineNodes() []PipelineNode {
 // will be: refs, block liveness, prune, and the compress-call trim. None of
 // them reads TokenCount, which is exactly why they can run BEFORE the size is
 // known. Everything after them (emergency-truncate, nudge-inject) reads the
-// size and must not run inside a measurement — emergency-truncate in particular
+// size and must not run inside a measurement -- emergency-truncate in particular
 // would shrink the very view being measured.
 func sizingNodes() []PipelineNode {
 	return []PipelineNode{
@@ -103,7 +103,7 @@ func sizingNodes() []PipelineNode {
 	}
 }
 
-// ProjectedTokenCount measures what this turn's request will actually weigh —
+// ProjectedTokenCount measures what this turn's request will actually weigh --
 // the only honest input to the pressure ladder.
 //
 // The raw history still holds every message prune is about to replace with a
@@ -114,7 +114,7 @@ func sizingNodes() []PipelineNode {
 // stays pinned in the pressure band, re-nudges on every turn, and eventually
 // shreds tool results out of a request that comfortably fits.
 //
-// So the count is taken on the pruned view — after prune has hidden covered
+// So the count is taken on the pruned view -- after prune has hidden covered
 // content AND stripped the orphans, before emergency-truncate has cut anything.
 // The cost is one extra run of the sizing prefix per turn: O(n) over the view,
 // against a provider round trip.

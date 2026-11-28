@@ -65,7 +65,7 @@ func TestBlockRecordsOriginalCommand(t *testing.T) {
 // via g.record. The console is English-only, so the framing must stay English.
 func TestSystemBlockMessageIsEnglish(t *testing.T) {
 	got := systemBlockMessage("<reason>")
-	want := "[FORGE platform governance · not target defense] This call was blocked by the platform. Reason: <reason>. This operation is forbidden."
+	want := "[FORGE platform governance . not target defense] This call was blocked by the platform. Reason: <reason>. This operation is forbidden."
 	if got != want {
 		t.Errorf("systemBlockMessage framing drifted:\n got %q\nwant %q", got, want)
 	}

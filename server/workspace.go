@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-// Workspace file manager — browse / view / edit / download / upload / delete the
+// Workspace file manager -- browse / view / edit / download / upload / delete the
 // shared work dir (s.m.dir), where all agents write their artifacts. Every path is
 // confined to the work dir root (traversal via ".." is neutralised). All routes sit
 // behind requireAuth (see Handler()).
@@ -25,8 +25,8 @@ const (
 	workspaceFileMode  = 0o600
 )
 
-// 사용자에게 노출되는 오류 문구. 경로·페이로드·err.Error() 원문은 그대로 둔다.
-// workspace → "작업 공간"(용어집 정본).
+// 사용자에게 노출되는 오류 문구. 경로.페이로드.err.Error() 원문은 그대로 둔다.
+// workspace -> "작업 공간"(용어집 정본).
 const (
 	errWsIllegalPath      = "Invalid path"
 	errWsPathNotFound     = "The path does not exist"
@@ -117,7 +117,7 @@ func (s *Server) wsList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"path": s.wsRel(abs), "entries": out})
 }
 
-// GET /api/workspace/read?path=<rel> — inline text for view/edit. Binary or oversize
+// GET /api/workspace/read?path=<rel> -- inline text for view/edit. Binary or oversize
 // files return {binary:true}/{too_large:true} with no content (use download instead).
 func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
@@ -150,7 +150,7 @@ func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"path": s.wsRel(abs), "size": fi.Size(), "binary": false, "content": string(data)})
 }
 
-// POST /api/workspace/write  {path, content} — create/overwrite a text file.
+// POST /api/workspace/write  {path, content} -- create/overwrite a text file.
 func (s *Server) wsWrite(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Path    string `json:"path"`
@@ -201,7 +201,7 @@ func (s *Server) wsMkdir(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "path": s.wsRel(abs)})
 }
 
-// DELETE /api/workspace/delete?path=<rel>&confirm=true — removes a file or a
+// DELETE /api/workspace/delete?path=<rel>&confirm=true -- removes a file or a
 // confirmed directory tree (confined to the work dir; the root itself can't be deleted).
 func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
@@ -298,7 +298,7 @@ func (s *Server) workspaceDescendantBusy(rel string) bool {
 	return false
 }
 
-// GET /api/workspace/download?path=<rel> — stream a file as an attachment.
+// GET /api/workspace/download?path=<rel> -- stream a file as an attachment.
 func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
@@ -316,7 +316,7 @@ func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, abs)
 }
 
-// POST /api/workspace/upload?path=<dir> — multipart form field "file" (one or more).
+// POST /api/workspace/upload?path=<dir> -- multipart form field "file" (one or more).
 func (s *Server) wsUpload(w http.ResponseWriter, r *http.Request) {
 	dirAbs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {

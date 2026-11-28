@@ -27,12 +27,12 @@ const (
 
 // 대화(채팅) 엔드포인트가 HTTP 응답으로 돌려주는 사용자 노출 문구다. 표시 언어에서
 // 요청이 실패하면 이 문구가 그대로 토스트로 뜨므로 영어 기본값으로 둔다. 요청 필드명
-// (agent_key·title·pinned·ids·id)·식별자(LLM·API Key·token)는 사용자가 요청을 고치는 데
-// 쓰는 값이라 원문 그대로 둔다. 用語: 配置→설정(B4c-5), agent→에이전트. %d 가 든 상수는
-// fmt.Sprintf 형식 문자열이다. 기본 대화 제목·센티넬은 아래 convDefaultTitle·
-// convAttachmentTitle 로 분리했고(F8), 재검증 사유·트랜스크립트 오류 문구는 아래
-// convRetest* 상수·transcriptErrorSummary 로 분리했다(F9). 트리거 메시지 골격은 아직
-// 이 묶음 밖이다(F10·저널 참조). 로그·주석은 BRIEF 방침상 최하위.
+// (agent_key.title.pinned.ids.id).식별자(LLM.API Key.token)는 사용자가 요청을 고치는 데
+// 쓰는 값이라 원문 그대로 둔다. 用語: 配置->설정(B4c-5), agent->에이전트. %d 가 든 상수는
+// fmt.Sprintf 형식 문자열이다. 기본 대화 제목.센티넬은 아래 convDefaultTitle.
+// convAttachmentTitle 로 분리했고(F8), 재검증 사유.트랜스크립트 오류 문구는 아래
+// convRetest* 상수.transcriptErrorSummary 로 분리했다(F9). 트리거 메시지 골격은 아직
+// 이 묶음 밖이다(F10.저널 참조). 로그.주석은 BRIEF 방침상 최하위.
 const (
 	convErrRequestTooLarge = "The request body is too large"
 	convErrAgentKeyEmpty   = "agent_key must not be empty"
@@ -59,8 +59,8 @@ const (
 
 // 재검증(finding_retest) 종결 사유. runConversationTurn 이 재검증 대화를 봉인할 때 쓰고,
 // finding_retests.error 컬럼에 저장돼 재검증 패널(finding-retest-panel) 의 item.error 로
-// 그대로 노출된다(사용자 노출). db/finding_retests.go 의 형제 사유(결론 미저장·서비스 재시작)도
-// 같은 컬럼·패널이라 그 파일에서 함께 영어 기본값으로 둔다. 종결 상태 값("failed"/"stopped"/
+// 그대로 노출된다(사용자 노출). db/finding_retests.go 의 형제 사유(결론 미저장.서비스 재시작)도
+// 같은 컬럼.패널이라 그 파일에서 함께 영어 기본값으로 둔다. 종결 상태 값("failed"/"stopped"/
 // "completed")은 StatusLabel 로 영어 기본 라벨에 매핑되는 센티넬이라 ASCII 로 유지한다(F9).
 const (
 	convRetestFailedToStart    = "Failed to start the retest"
@@ -364,7 +364,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 	running := s.chatBusy[s.convBusyKey(c.ID)]
 	s.chatMu.Unlock()
 
-	// Incremental tail: ?since=N returns steps after id N (ASC) — used by the live
+	// Incremental tail: ?since=N returns steps after id N (ASC) -- used by the live
 	// poll and the post-send fetch. A generous cap so a burst is never dropped.
 	if sv := q.Get("since"); sv != "" {
 		since, _ := strconv.ParseInt(sv, 10, 64)
@@ -377,7 +377,7 @@ func (s *Server) pgConversationMessages(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// History page (reverse pagination): no ?since → the latest page; ?before=N →
+	// History page (reverse pagination): no ?since -> the latest page; ?before=N ->
 	// the page of older steps ending before id N. hasMore lets the client stop
 	// loading earlier history once the top of the thread is reached.
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
@@ -412,7 +412,7 @@ func (s *Server) pgConversationMsgDetail(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, map[string]any{"detail": detail})
 }
 
-// pgStopConversation aborts the in-flight run for one conversation (manual stop —
+// pgStopConversation aborts the in-flight run for one conversation (manual stop --
 // the run/stop button in the chat UI). It cancels only THIS session's agent run;
 // the P3 trigger queue is untouched, so the agent's next queued fire still starts.
 func (s *Server) pgStopConversation(w http.ResponseWriter, r *http.Request) {
@@ -478,7 +478,7 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 
 	// persist + float the human turn; auto-title the thread from the first message.
 	// Worker is the agent key (not "user") so the transcript stays a single lane
-	// (no worker chips) — the kind='user' already right-aligns it as a human bubble.
+	// (no worker chips) -- the kind='user' already right-aligns it as a human bubble.
 	// With attachments, Detail carries {text, attachments} JSON so the transcript
 	// renders attachment cards; without, Detail is the full text (Summary is truncated,
 	// so the transcript lazy-loads Detail to show the message untruncated).
@@ -502,14 +502,14 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 	// Append the uploaded files' ABSOLUTE paths so the ChatAgent opens them with its
 	// Read/Bash tools. baseDir = the agent's per-session CWD (<workDir>/sessions/
 	// conv-<id>/), matching chatUpload's landing dir and agent/chat.go's sessionWorkDir
-	// — busyKey == convBusyKey(c.ID) == "conv-<id>" == that session id.
+	// -- busyKey == convBusyKey(c.ID) == "conv-<id>" == that session id.
 	baseDir := filepath.Join(s.m.dir, "sessions", busyKey)
 	s.runConversation(c, composeAgentMessage(agentMessage, req.Attachments, baseDir), busyKey, msg)
 	writeJSON(w, 202, map[string]any{"status": "accepted"})
 }
 
 // runConversation runs ONE agent turn on a conversation in a background goroutine
-// (each conversation is independent → parallel). Steps stream to
+// (each conversation is independent -> parallel). Steps stream to
 // conversation_activities. Shared by the chat HTTP handler and the P3 scheduler.
 // busyKey clears when the run ends (best-effort in-flight marker).
 func (s *Server) runConversation(c *db.Conversation, msg, busyKey string, userMessage ...string) {
@@ -545,7 +545,7 @@ func (s *Server) conversationRunContext(id int64, busyKey string) (context.Conte
 
 // transcriptErrorSummary 는 실행이 실패했을 때 활동 전사(transcript)에 남기는 오류 요약을
 // 만든다. label 은 실패한 주체를 가리키며, 채팅 턴은 빈 문자열, 작업 메인 에이전트는
-// "Main agent"를 넣는다. 두 전사 모두 "(… error: …)" 형태로 같게 렌더되도록 한 곳에 모은다.
+// "Main agent"를 넣는다. 두 전사 모두 "(... error: ...)" 형태로 같게 렌더되도록 한 곳에 모은다.
 // err 원문은 그대로 보존하고 바깥 라벨만 제품 기본 언어(영어)로 둔다.
 func transcriptErrorSummary(label, errMsg string) string {
 	if label != "" {
@@ -600,7 +600,7 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 	if ctx.Err() != nil {
 		return
 	}
-	// precedence: the conversation agent's own binding → this conversation's pin → global.
+	// precedence: the conversation agent's own binding -> this conversation's pin -> global.
 	ca := s.resolveChatAgent(c)
 	if ca == nil {
 		finishReason = s.chatUnavailableReason()
@@ -620,7 +620,7 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 		}
 	}
 	// On a manual stop ctx is cancelled; Chat already emits a clean "已手动停止"
-	// step, so skip the raw-error entry — only surface genuine failures.
+	// step, so skip the raw-error entry -- only surface genuine failures.
 	if _, err := ca.Chat(ctx, c.AgentKey, sessionID, msg, maxTurns, maxDuration, webSearch, emit); err != nil {
 		finishReason = err.Error()
 		if ctx.Err() == nil {
@@ -665,8 +665,8 @@ func (s *Server) readTriggerBehavior(agentKey string) triggerBehavior {
 }
 
 // StartTriggeredRun enqueues a P3 trigger fire for agentKey and pumps the queue. The
-// agent's策略 decides concurrency + merge: serial → run one at a time (optionally
-// merging by task / all / none); parallel → run each fire in its own concurrent
+// agent's策略 decides concurrency + merge: serial -> run one at a time (optionally
+// merging by task / all / none); parallel -> run each fire in its own concurrent
 // conversation up to trigger_max_parallel. Distinct agents always run concurrently.
 func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) {
 	if s.m.pg == nil || s.chatAgentRef() == nil {
@@ -681,7 +681,7 @@ func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64
 }
 
 // pumpLocked launches queued fires for one agent up to its concurrency limit, then
-// returns. Serial → limit 1; parallel → limit = maxParallel (<=0 → unlimited). Each
+// returns. Serial -> limit 1; parallel -> limit = maxParallel (<=0 -> unlimited). Each
 // launched run re-pumps on completion (runAndPump) to fill the freed slot. Caller
 // holds queueMu.
 func (s *Server) pumpLocked(agentKey string) {
@@ -722,9 +722,9 @@ func (s *Server) runAndPump(agentKey string, item triggeredRun) {
 
 // nextTriggerRun pops the next run from the agent's queue per the merge mode:
 //
-//	parallel / none → one head item, no merge
-//	by_task         → head + all queued same-task mergeable fires merged into one
-//	all             → the ENTIRE queue merged into one run (regardless of task/type)
+//	parallel / none -> one head item, no merge
+//	by_task         -> head + all queued same-task mergeable fires merged into one
+//	all             -> the ENTIRE queue merged into one run (regardless of task/type)
 //
 // Caller holds queueMu.
 func (s *Server) nextTriggerRun(agentKey string, cfg triggerBehavior) triggeredRun {
@@ -756,19 +756,19 @@ func (s *Server) nextTriggerRun(agentKey string, cfg triggerBehavior) triggeredR
 	return mergeTriggeredRuns(group)
 }
 
-// [F10/F19 경계 판정 · 두뇌 입력 보존] 아래 P3 트리거 메시지 합성부(taskContextHeader·
-// finalTriggerMessage·mergeTriggeredRuns·mergeAllRuns)가 만드는 중국어 문구는 번역하지 않고
-// 원문을 보존한다. 조립된 message 는 runTriggeredRun 에서 finalTriggerMessage(item) →
+// [F10/F19 경계 판정 . 두뇌 입력 보존] 아래 P3 트리거 메시지 합성부(taskContextHeader.
+// finalTriggerMessage.mergeTriggeredRuns.mergeAllRuns)가 만드는 중국어 문구는 번역하지 않고
+// 원문을 보존한다. 조립된 message 는 runTriggeredRun 에서 finalTriggerMessage(item) ->
 // ca.Chat 의 user 메시지로 들어가는 에이전트 입력(두뇌)이자, 동시에 AppendConvActivity
-// (kind="user")로 전사에 노출되는 이중 용도 문자열이다. 대상: `【任务 …】`(작업 컨텍스트
-// 헤더)·`【本会话合并了…请一并处理】`(합병 안내)·`── 触发 N ──`(구분선). BRIEF 경계 #1
-// (에이전트 두뇌는 번역하지 않는다 — TSecBench 벤치마크 동작 보존)에 해당하고, 표시만
-// 언어별로 가르려면 두뇌용·전사용 두 문자열을 따로 나르도록 구조를 바꿔야 해(F16 동형)
-// 고위험·저가치라 보류한다. 합병 run 의 conversation 제목은 ca.Chat 에 안 들어가는 표시
-// 전용이라 영어 기본값("Merged triggers · …")으로 바꿨고, 본문(위 보존 대상)은 두뇌 입력이라
-// 중국어를 유지한다. 즉 제목은 사용자 표시 언어, 본문은 모델 입력 언어다(F7·F8·F12).
-// 회귀 가드: trigger_merge_test.go 가 `【任务 #`·`── 触发 `·`共 N 个任务`·`【本会话合并了`·
-// `（目标：` 프레이밍을 핀한다(우발 영어 기본화 시 FAIL).
+// (kind="user")로 전사에 노출되는 이중 용도 문자열이다. 대상: `【任务 ...】`(작업 컨텍스트
+// 헤더).`【本会话合并了...请一并处理】`(합병 안내).`-- 触发 N --`(구분선). BRIEF 경계 #1
+// (에이전트 두뇌는 번역하지 않는다 -- TSecBench 벤치마크 동작 보존)에 해당하고, 표시만
+// 언어별로 가르려면 두뇌용.전사용 두 문자열을 따로 나르도록 구조를 바꿔야 해(F16 동형)
+// 고위험.저가치라 보류한다. 합병 run 의 conversation 제목은 ca.Chat 에 안 들어가는 표시
+// 전용이라 영어 기본값("Merged triggers . ...")으로 바꿨고, 본문(위 보존 대상)은 두뇌 입력이라
+// 중국어를 유지한다. 즉 제목은 사용자 표시 언어, 본문은 모델 입력 언어다(F7.F8.F12).
+// 회귀 가드: trigger_merge_test.go 가 `【任务 #`.`-- 触发 `.`共 N 个任务`.`【本会话合并了`.
+// `(目标:` 프레이밍을 핀한다(우발 영어 기본화 시 FAIL).
 //
 // taskContextHeader renders a task's description/goal once. Same-task fires share
 // this block, so the scheduler no longer repeats it per event (a long task goal
@@ -782,7 +782,7 @@ func taskContextHeader(taskID int64, desc, goal string) string {
 		return ""
 	}
 	if goal != "" {
-		return fmt.Sprintf("【任务 #%d %s（目标：%s）】", taskID, trunc(desc, 200), trunc(goal, 500))
+		return fmt.Sprintf("【任务 #%d %s(目标:%s)】", taskID, trunc(desc, 200), trunc(goal, 500))
 	}
 	return fmt.Sprintf("【任务 #%d %s】", taskID, trunc(desc, 200))
 }
@@ -808,16 +808,16 @@ func mergeTriggeredRuns(items []triggeredRun) triggeredRun {
 	}
 	first := items[0]
 	var b strings.Builder
-	fmt.Fprintf(&b, "【本会话合并了任务 #%d 的 %d 条触发事件，请一并处理】\n", first.taskID, len(items))
+	fmt.Fprintf(&b, "【本会话合并了任务 #%d 的 %d 条触发事件,请一并处理】\n", first.taskID, len(items))
 	if h := taskContextHeader(first.taskID, first.taskDesc, first.taskGoal); h != "" {
-		fmt.Fprintf(&b, "%s\n", h) // same task → task context appears once
+		fmt.Fprintf(&b, "%s\n", h) // same task -> task context appears once
 	}
 	for i, it := range items {
-		fmt.Fprintf(&b, "\n── 触发 %d ──\n%s\n", i+1, it.message)
+		fmt.Fprintf(&b, "\n-- 触发 %d --\n%s\n", i+1, it.message)
 	}
 	return triggeredRun{
 		agentKey:  first.agentKey,
-		title:     fmt.Sprintf("Merged triggers · task#%d · %d items", first.taskID, len(items)),
+		title:     fmt.Sprintf("Merged triggers . task#%d . %d items", first.taskID, len(items)),
 		message:   b.String(),
 		taskID:    first.taskID,
 		mergeable: true,
@@ -827,8 +827,8 @@ func mergeTriggeredRuns(items []triggeredRun) triggeredRun {
 
 // mergeAllRuns folds the ENTIRE queued burst into one run (merge_mode='all'),
 // regardless of type. Events are grouped by task (tasks in first-appearance order,
-// events in their original order within a task), so each task's context header — and
-// its possibly long description/goal — is written exactly ONCE even when fires from
+// events in their original order within a task), so each task's context header -- and
+// its possibly long description/goal -- is written exactly ONCE even when fires from
 // different tasks interleave in the queue. Cross-task chronology is not preserved
 // (event bodies carry no timestamps, so per-task grouping reads better for the agent).
 func mergeAllRuns(items []triggeredRun) triggeredRun {
@@ -845,21 +845,21 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 		groups[it.taskID] = append(groups[it.taskID], it)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "【本会话合并了队列中的 %d 条触发事件（共 %d 个任务），请一并处理】\n", len(items), len(order))
+	fmt.Fprintf(&b, "【本会话合并了队列中的 %d 条触发事件(共 %d 个任务),请一并处理】\n", len(items), len(order))
 	seq := 0
 	for _, tid := range order {
 		g := groups[tid]
 		if h := taskContextHeader(tid, g[0].taskDesc, g[0].taskGoal); h != "" {
-			fmt.Fprintf(&b, "\n%s\n", h) // same task → context appears once, even if interleaved
+			fmt.Fprintf(&b, "\n%s\n", h) // same task -> context appears once, even if interleaved
 		}
 		for _, it := range g {
 			seq++
-			fmt.Fprintf(&b, "\n── 触发 %d（task#%d）──\n%s\n", seq, tid, it.message)
+			fmt.Fprintf(&b, "\n-- 触发 %d(task#%d)--\n%s\n", seq, tid, it.message)
 		}
 	}
 	return triggeredRun{
 		agentKey:  first.agentKey,
-		title:     fmt.Sprintf("Merged triggers · all · %d items", len(items)),
+		title:     fmt.Sprintf("Merged triggers . all . %d items", len(items)),
 		message:   b.String(),
 		taskID:    first.taskID,
 		mergeable: true,
@@ -900,7 +900,7 @@ func firstLine(s string, max int) string {
 		s = s[:i]
 	}
 	if len([]rune(s)) > max {
-		s = string([]rune(s)[:max]) + "…"
+		s = string([]rune(s)[:max]) + "..."
 	}
 	return s
 }

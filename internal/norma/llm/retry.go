@@ -12,8 +12,8 @@ import (
 
 // doStream sends the streaming request with retries on transient failures and
 // returns a 200 response (caller reads + closes the body). Only the request
-// establishment phase is retried — connection reset / timeout / 429 / 5xx before
-// any stream data is consumed — so retrying is safe (it can't duplicate
+// establishment phase is retried -- connection reset / timeout / 429 / 5xx before
+// any stream data is consumed -- so retrying is safe (it can't duplicate
 // partially-streamed assistant output). A mid-stream drop is the caller's to
 // surface. Context cancellation is never retried and interrupts the backoff.
 // Count comes from cfg.retries(), the wait between attempts from
@@ -74,7 +74,7 @@ func isRetryableStatus(code int) bool {
 	return false
 }
 
-// expBackoff is the default retry ladder: 0.5s, 1s, 2s, … capped at 8s. Used
+// expBackoff is the default retry ladder: 0.5s, 1s, 2s, ... capped at 8s. Used
 // whenever the caller did not pin a fixed interval on the Config.
 func expBackoff(attempt int) time.Duration {
 	d := 500 * time.Millisecond * (1 << attempt)

@@ -46,7 +46,7 @@ func assertEnglish(t *testing.T, label, s string) {
 
 // TestPostgresDSNErrorLocalized pins the install-path startup message to English.
 // When neither FORGE_PG_DSN nor a config file supplies a database, PostgresDSN
-// returns an error that propagates verbatim (db.DSN → server.NewManager → the
+// returns an error that propagates verbatim (db.DSN -> server.NewManager -> the
 // `log.Fatalf("open stores: %v", err)` in cmd/forge/main.go). An operator who
 // boots with missing config sees it first, so it must read as English.
 func TestPostgresDSNErrorLocalized(t *testing.T) {

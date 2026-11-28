@@ -58,7 +58,7 @@ Every recipe follows the same five rules.
    and Certipy output are written with `umask 077` and reported by basename,
    byte count and hash/template count only.
 4. **Lockout-aware throttle.** Every authentication step declares
-   `max_attempts` (1–2), `delay_seconds` (2–3) and, when it retries,
+   `max_attempts` (1-2), `delay_seconds` (2-3) and, when it retries,
    `stop_after_failures`. The shell enforces the same numbers and wraps each
    attempt in `timeout`. `ad-asreproast` uses `-no-pass`, so it never touches
    a password lockout counter, but is still capped at 20 users.
@@ -87,17 +87,17 @@ the recipe skips; the fix belongs in the image build, not in the recipe.
 
 ## Placeholders
 
-- `{host}` — the authorized target host or DC.
-- `{domain}` — the AD DNS domain.
-- `{dc_ip}` — the domain controller IP.
-- `{username}` — the account bound to the credential handle.
-- `{hash_file}` — a 0600 handle containing the NT hash only.
-- `{ccache_path}` — a Kerberos credential-cache handle.
-- `{users_file}` — the bounded user list for AS-REP roasting.
-- `{out_dir}` — the 0700/0600 output directory for ticket or Certipy files.
-- `{relay_target}` / `{interface}` — the SMB relay target and worker interface.
-- `{ca_host}` / `{template}` — the AD CS CA and template named by the planner.
-- `{session_id}` / `{console_session}` — the RDP session pair for a takeover.
+- `{host}` -- the authorized target host or DC.
+- `{domain}` -- the AD DNS domain.
+- `{dc_ip}` -- the domain controller IP.
+- `{username}` -- the account bound to the credential handle.
+- `{hash_file}` -- a 0600 handle containing the NT hash only.
+- `{ccache_path}` -- a Kerberos credential-cache handle.
+- `{users_file}` -- the bounded user list for AS-REP roasting.
+- `{out_dir}` -- the 0700/0600 output directory for ticket or Certipy files.
+- `{relay_target}` / `{interface}` -- the SMB relay target and worker interface.
+- `{ca_host}` / `{template}` -- the AD CS CA and template named by the planner.
+- `{session_id}` / `{console_session}` -- the RDP session pair for a takeover.
 
 ## Provenance
 

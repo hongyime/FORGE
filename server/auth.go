@@ -78,7 +78,7 @@ const (
 
 // loadOrCreateJWTKey reads the 32-byte signing key from keyDir/jwt.key. keyDir is
 // the project base dir (next to the executable), NOT the browsable workspace root
-// (dataDir) — the signing key must never be listable/downloadable via the file
+// (dataDir) -- the signing key must never be listable/downloadable via the file
 // manager. Legacy installs kept it at dataDir/jwt.key; if present there and not yet
 // at the new location, it is migrated (key preserved, so sessions stay valid) and
 // the old file removed so it disappears from the workspace. On first run a random
@@ -161,8 +161,8 @@ func verifyJWT(tokenStr string, key []byte) bool {
 
 // signingKey derives the HS256 key that signs and verifies tokens for the given
 // stored password hash: HMAC-SHA256(jwt.key, hash). Binding the key to the hash
-// means every password change — /api/auth/change-password, reset-password.sh, or
-// any direct DB edit — invalidates all tokens issued before it, so a session that
+// means every password change -- /api/auth/change-password, reset-password.sh, or
+// any direct DB edit -- invalidates all tokens issued before it, so a session that
 // was obtained with a leaked or attacker-set password dies with that password.
 // With no password set the raw file key is used; production never issues a token
 // in that state (authInit stores the hash first), and DB-less tests keep working.
@@ -464,7 +464,7 @@ func isLoopbackAddr(addr string) bool {
 	if host == "localhost" {
 		return true
 	}
-	if host == "" { // ":8787" / "0.0.0.0:8787" style — every interface
+	if host == "" { // ":8787" / "0.0.0.0:8787" style -- every interface
 		return false
 	}
 	ip := net.ParseIP(strings.Trim(host, "[]"))
@@ -573,7 +573,7 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 	})
 }
 
-// GET /api/auth/status — reports whether the admin password has been initialised.
+// GET /api/auth/status -- reports whether the admin password has been initialised.
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	// Only local callers may learn whether setup is complete; a remote caller must
 	// not learn that the first-run claim window is still open.
@@ -610,7 +610,7 @@ func (s *Server) authLogout(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// POST /api/auth/init — sets the password for the first time; rejected if already
+// POST /api/auth/init -- sets the password for the first time; rejected if already
 // set. The route is reachable without a session because no account exists yet.
 func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	if !authStatusCallerIsLocal(r.RemoteAddr) {
@@ -688,7 +688,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
 
-// POST /api/auth/change-password — changes the admin password. Requires a valid
+// POST /api/auth/change-password -- changes the admin password. Requires a valid
 // token (this route is under /api/auth/* which requireAuth exempts, so the token
 // is validated here) AND the current password. Every previously issued token
 // stops working (the signing key is bound to the hash); the response carries a
@@ -763,7 +763,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "token": tok})
 }
 
-// POST /api/auth/login — validates username/password and returns a JWT.
+// POST /api/auth/login -- validates username/password and returns a JWT.
 func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {

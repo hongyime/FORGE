@@ -1,14 +1,14 @@
 // Package compaction keeps a conversation within a model's context window using
 // three mechanisms aligned 1:1 with claude-code (see docs/COMPACTION-SPEC-3.md):
 //
-//   - MicroCompact — clear stale COMPACTABLE tool-result bodies (non-destructive:
+//   - MicroCompact -- clear stale COMPACTABLE tool-result bodies (non-destructive:
 //     the result can be re-read). Keeps the most recent N compactable results and
 //     clears the rest.
-//   - AutoCompact  — summarize the working head behind a compact boundary at the
+//   - AutoCompact  -- summarize the working head behind a compact boundary at the
 //     token threshold (or predictively). Non-destructive: the full history is
 //     retained in the message array; only messages after the last boundary are
 //     sent to the model (llm.MessagesForAPI).
-//   - Reactive     — on a prompt-too-long (413) error, force one AutoCompact and
+//   - Reactive     -- on a prompt-too-long (413) error, force one AutoCompact and
 //     retry. It reuses AutoCompact; it is not a separate algorithm.
 //
 // Snip and Context-Collapse are intentionally absent: snip's removal decision can
@@ -56,7 +56,7 @@ func (c *Config) defaults() {
 	}
 }
 
-// compactableTools — tools whose results MicroCompact may clear. Mirrors
+// compactableTools -- tools whose results MicroCompact may clear. Mirrors
 // claude-code COMPACTABLE_TOOLS (file read, shell, grep/glob, web, edit/write);
 // deliberately excludes LS/MultiEdit/NotebookEdit.
 var compactableTools = map[string]bool{
@@ -120,7 +120,7 @@ func (c *Compactor) predictiveOver(tok int) bool {
 
 // count returns the token count of the API view (post-boundary). When
 // lastInputTokens > 0 (the total token size the previous model response
-// reported), it is preferred over local estimation — mirroring claude-code's
+// reported), it is preferred over local estimation -- mirroring claude-code's
 // tokenCountWithEstimation. After a working-set mutation, callers pass 0 to force
 // a fresh per-block estimate.
 func (c *Compactor) count(msgs []llm.Message, lastInputTokens int) int {
@@ -195,7 +195,7 @@ func (c *Compactor) Pre(ctx context.Context, msgs []llm.Message, lastInputTokens
 }
 
 // Reactive force-compacts after a prompt-too-long error by running one
-// AutoCompact (mirrors claude-code tryReactiveCompact, which only summarizes —
+// AutoCompact (mirrors claude-code tryReactiveCompact, which only summarizes --
 // no micro/collapse/snip cascade). Returns whether the API view shrank.
 func (c *Compactor) Reactive(ctx context.Context, msgs []llm.Message) ([]llm.Message, bool) {
 	before := c.count(msgs, 0)
@@ -316,7 +316,7 @@ func (c *Compactor) autoCompact(ctx context.Context, msgs []llm.Message, preTok 
 
 	// Skill instructions in the summarized head are lossy in the prose summary, so
 	// re-inject the latest invocation of each skill verbatim just after the summary
-	// (post-boundary → sent to the model). Retained history keeps the originals; we
+	// (post-boundary -> sent to the model). Retained history keeps the originals; we
 	// only re-surface skills that fell behind the new boundary.
 	reinjected := reinjectSkills(msgs, tailStart)
 	boundary := llm.BoundaryMessage(llm.BoundaryMeta{
@@ -366,7 +366,7 @@ func skillNames(msgs []llm.Message) []string {
 // the new boundary (msgs[:tailStart]) and returns copies to place after the
 // summary, newest-first under budget, restored to chronological order. A skill
 // whose latest invocation is already in the preserved tail (index >= tailStart)
-// is skipped — it is still in the model's view.
+// is skipped -- it is still in the model's view.
 func reinjectSkills(msgs []llm.Message, tailStart int) []llm.Message {
 	type entry struct {
 		msg llm.Message

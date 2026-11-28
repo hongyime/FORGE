@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Reproducible live event-matching test for the FORGE Sigma rules — both the
+# Reproducible live event-matching test for the FORGE Sigma rules -- both the
 # atomic rules (../../sigma/*.yml) and the correlation rules
 # (../../sigma/correlation/*.yml). The sibling sigma/ suite proves those rules are
 # valid and COMPILE to a backend query; this suite proves they actually FIRE on a
-# matching event (or timeline) and stay quiet on a benign one — the same "a
+# matching event (or timeline) and stay quiet on a benign one -- the same "a
 # detection you cannot run is only a claim" guarantee the suricata/ suite already
 # gives the network rule with a pcap replay.
 #
@@ -24,9 +24,9 @@
 #                                   (below threshold, window exceeded, split group,
 #                                   or a missing leg)
 #
-# pySigma parses each rule — for an atomic rule its condition tree, for a
+# pySigma parses each rule -- for an atomic rule its condition tree, for a
 # correlation rule its aggregation spec (type, group-by, timespan, threshold, and
-# the resolved references to the atomic base rules) — and check.py only walks that
+# the resolved references to the atomic base rules) -- and check.py only walks that
 # parsed structure, so the authoritative Sigma logic stays in pySigma (see
 # check.py's header). The correlation window is the standard sliding-window model
 # and matching is case-insensitive; see check.py for the full scope and honesty
@@ -34,7 +34,7 @@
 #
 # Usage:   detections/tests/sigma_match/run.sh
 # Env:     PYTHON_IMAGE    (default python:3.12-slim)
-#          PYSIGMA_VERSION (default 2.0.0 — the pinned reference version)
+#          PYSIGMA_VERSION (default 2.0.0 -- the pinned reference version)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

@@ -9,8 +9,8 @@ import (
 )
 
 // TestSyncScopeSentryConstantsLocalized guards F3b (sync_scopesentry.go): every
-// user-facing message constant — surfaced either as a writeErr HTTP body or inside
-// the sync result's warnings/errors JSON arrays — must be Korean (Hangul present,
+// user-facing message constant -- surfaced either as a writeErr HTTP body or inside
+// the sync result's warnings/errors JSON arrays -- must be Korean (Hangul present,
 // no Chinese Han). Reverting any literal to Chinese fails this test.
 func TestSyncScopeSentryConstantsLocalized(t *testing.T) {
 	cases := []struct {

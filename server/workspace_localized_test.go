@@ -44,7 +44,7 @@ func wsErrBody(t *testing.T, rec *httptest.ResponseRecorder) string {
 
 // TestWorkspaceHandlerResponsesLocalized drives the workspace file-manager handlers
 // over real HTTP. They only touch s.m.dir and the filesystem (never s.m.pg), so a
-// temp-dir Manager is enough — no DB. This proves the Korean constants actually land
+// temp-dir Manager is enough -- no DB. This proves the Korean constants actually land
 // in the HTTP response body, not just that the constants are Korean.
 func TestWorkspaceHandlerResponsesLocalized(t *testing.T) {
 	dir := t.TempDir()

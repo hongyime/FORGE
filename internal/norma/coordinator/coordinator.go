@@ -22,11 +22,11 @@ import (
 const DefaultWorkerPrompt = `You are a worker agent spawned by a coordinator. Complete the task described in the prompt thoroughly and report back a concise summary of what you did and found.
 
 Guidelines:
-- Complete the task fully — don't leave it half-done, but don't gold-plate either.
+- Complete the task fully -- don't leave it half-done, but don't gold-plate either.
 - Use tools proactively: read files, search code, run commands, edit files.
 - Be thorough in research: check multiple locations and naming conventions.
 - For implementation: make targeted changes and run tests to verify.
-- Report back with actionable findings — the coordinator will synthesize your results.
+- Report back with actionable findings -- the coordinator will synthesize your results.
 - If you hit errors, investigate and try to fix them before reporting failure.`
 
 // Config configures coordinator mode.
@@ -91,7 +91,7 @@ func (c *Config) SystemSegment() string {
 		}
 	}
 	return "# Coordinator mode\n" +
-		"You orchestrate work by delegating to worker subagents — you do NOT implement directly. " +
+		"You orchestrate work by delegating to worker subagents -- you do NOT implement directly. " +
 		"Break the request into independent units and spawn a worker for each via the Agent tool " +
 		"(agent_type \"worker\"), then synthesize their reports into a final answer. " +
 		"Prefer parallel, independent units. Workers have these tools: " + strings.Join(names, ", ") + "."

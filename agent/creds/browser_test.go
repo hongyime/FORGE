@@ -98,7 +98,7 @@ func TestCredsBrowserFixtureDecryptsMaskedOnly(t *testing.T) {
 	if got.Source != "chrome:Default" || got.Kind != kindBrowserLogin || got.Provider != "console.example.com" {
 		t.Fatalf("browser finding metadata: %+v", got)
 	}
-	wantHint := fakeBrowserPW[:4] + "…" + fakeBrowserPW[len(fakeBrowserPW)-4:] +
+	wantHint := fakeBrowserPW[:4] + "..." + fakeBrowserPW[len(fakeBrowserPW)-4:] +
 		fmt.Sprintf(" (len=%d)", len(fakeBrowserPW))
 	if got.Hint != wantHint {
 		t.Fatalf("browser hint=%q, want %q", got.Hint, wantHint)

@@ -29,7 +29,7 @@ export default function MCPPage() {
             <div key={server.id} className="rounded-md border p-3 text-sm">
               <div className="font-medium">{server.name}</div>
               <div className="text-muted-foreground text-xs">
-                {server.transport} · {server.enabled ? "enabled" : "disabled"} · {server.status ?? "unknown"}
+                {server.transport} . {server.enabled ? "enabled" : "disabled"} . {server.status ?? "unknown"}
               </div>
             </div>
           ))}

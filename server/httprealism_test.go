@@ -215,7 +215,7 @@ func TestPersonaInternalConsistency(t *testing.T) {
 	for i := 0; i < PersonaCount(); i++ {
 		p := PersonaByIndex(i)
 		ua := p.UserAgent
-		// UA ↔ Platform field.
+		// UA <-> Platform field.
 		switch p.Platform {
 		case "Win32":
 			if !strings.Contains(ua, "Windows NT") {
@@ -228,7 +228,7 @@ func TestPersonaInternalConsistency(t *testing.T) {
 		default:
 			t.Fatalf("persona %d: unexpected Platform %q", i, p.Platform)
 		}
-		// UA ↔ TLSTarget.
+		// UA <-> TLSTarget.
 		switch p.TLSTarget {
 		case TLSChrome:
 			if !strings.Contains(ua, "Chrome/") {
@@ -245,7 +245,7 @@ func TestPersonaInternalConsistency(t *testing.T) {
 		default:
 			t.Fatalf("persona %d: unexpected TLSTarget %q", i, p.TLSTarget)
 		}
-		// Sec-CH-UA-Platform (when sent) ↔ Platform field.
+		// Sec-CH-UA-Platform (when sent) <-> Platform field.
 		for _, h := range p.Headers {
 			if h.Name != "Sec-CH-UA-Platform" {
 				continue
@@ -257,7 +257,7 @@ func TestPersonaInternalConsistency(t *testing.T) {
 				t.Fatalf("persona %d: Sec-CH-UA-Platform %q disagrees with MacIntel", i, h.Value)
 			}
 		}
-		// Accept-Language field ↔ the Accept-Language header.
+		// Accept-Language field <-> the Accept-Language header.
 		for _, h := range p.Headers {
 			if h.Name == "Accept-Language" && h.Value != p.AcceptLanguage {
 				t.Fatalf("persona %d: AcceptLanguage field %q != header %q", i, p.AcceptLanguage, h.Value)
@@ -314,7 +314,7 @@ func TestHardenUsesPassedPersona(t *testing.T) {
 }
 
 // TestTaskPersonaSelectionStable asserts the per-task persona index is a stable
-// function of task id (same task id → same persona across resume; different task
+// function of task id (same task id -> same persona across resume; different task
 // ids spread across the set) (L1-2 acceptance).
 func TestTaskPersonaSelectionStable(t *testing.T) {
 	sel := func(taskID int64) int {
@@ -349,7 +349,7 @@ func TestProxyFlagPerTool(t *testing.T) {
 			t.Fatalf("%s flags missing %q:\n%s", tool, want, got)
 		}
 	}
-	// No ProxyURL → no proxy flag anywhere.
+	// No ProxyURL -> no proxy flag anywhere.
 	noProxy := PersonaByIndex(0).flagsFor("nuclei")
 	if strings.Contains(noProxy, "-proxy") {
 		t.Fatalf("nuclei got a proxy flag without a ProxyURL:\n%s", noProxy)

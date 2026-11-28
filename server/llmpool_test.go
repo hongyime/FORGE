@@ -32,7 +32,7 @@ func TestSortPoolStatusMatchesChainOrder(t *testing.T) {
 	}
 }
 
-// The active profile heads the chain no matter how low its own priority is —
+// The active profile heads the chain no matter how low its own priority is --
 // that's the documented precedence, and the UI must not imply otherwise.
 func TestActiveProfileHeadsStatusList(t *testing.T) {
 	in := []LLMPoolMemberStatus{

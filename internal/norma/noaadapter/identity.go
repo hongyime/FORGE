@@ -2,7 +2,7 @@
 // llm.Message into noa's flat representation and back, persists state and
 // archives, and exposes the Compress tool.
 //
-// See docs/noa-实施方案.md for the specification.
+// See the NOA design document for the specification.
 package noaadapter
 
 import (
@@ -33,7 +33,7 @@ func DeriveMessageID(role noa.Role, ct noa.ContentType, text, toolCallID, toolNa
 // Repeating a command produces byte-identical output, and two messages sharing
 // an id would collapse into one in the ref map. The counter appends an
 // occurrence suffix so each keeps its own identity, while the first occurrence
-// keeps the bare hash — so an unchanged history projects to unchanged ids.
+// keeps the bare hash -- so an unchanged history projects to unchanged ids.
 type ClusterCounter struct {
 	counts map[string]int
 }

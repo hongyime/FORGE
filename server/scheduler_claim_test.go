@@ -13,7 +13,7 @@ func schedulerClaimPG(t *testing.T) (*Manager, *db.DB) {
 	t.Helper()
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { m.Close() })
 	return m, m.pg

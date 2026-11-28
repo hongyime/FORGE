@@ -25,7 +25,7 @@ import (
 
 // TestProxyPresentsChromeClientHello is the L2-1 acceptance test: a request
 // driven through the recording proxy must present a Chrome (uTLS) ClientHello to
-// the target, not Go's default — proving the UA/TLS mismatch is closed. It also
+// the target, not Go's default -- proving the UA/TLS mismatch is closed. It also
 // asserts the exchange is recorded.
 func TestProxyPresentsChromeClientHello(t *testing.T) {
 	// Target TLS server that captures the raw ClientHello it receives.
@@ -65,7 +65,7 @@ func TestProxyPresentsChromeClientHello(t *testing.T) {
 		t.Fatalf("captured bytes are not a TLS ClientHello: %d bytes", len(proxyHello))
 	}
 	if bytes.Equal(proxyHello, goHello) {
-		t.Fatal("proxy upstream ClientHello equals Go default — uTLS impersonation not applied")
+		t.Fatal("proxy upstream ClientHello equals Go default -- uTLS impersonation not applied")
 	}
 
 	// The exchange must be recorded.
@@ -269,7 +269,7 @@ func (f failingRT) RoundTrip(*http.Request) (*http.Response, error) { return nil
 
 // TestFailOpenRoundTripDemotesProxyErrors is the fail-open regression test: a
 // proxy/protocol-caused upstream error must demote the host to passthrough (so
-// the next CONNECT tunnels it), while a plain target-down error must NOT — it
+// the next CONNECT tunnels it), while a plain target-down error must NOT -- it
 // stays MITM'd and fails loudly. goproxy does not surface MITM RoundTrip errors
 // to ConnectionErrHandler, so this seam is the only fail-open path.
 func TestFailOpenRoundTripDemotesProxyErrors(t *testing.T) {
@@ -278,14 +278,14 @@ func TestFailOpenRoundTripDemotesProxyErrors(t *testing.T) {
 		return r
 	}
 
-	// Proxy-caused error → host flagged for passthrough.
+	// Proxy-caused error -> host flagged for passthrough.
 	tr := &Traffic{}
 	_, _ = tr.failOpenRoundTrip(failingRT{err: errorString("http2: stream error: protocol_error")}, req("proto.test"))
 	if _, ok := tr.pass.Load("proto.test"); !ok {
 		t.Fatal("proxy/protocol error must demote the host to passthrough")
 	}
 
-	// Target-down error → NOT flagged (stays MITM'd, fails loudly).
+	// Target-down error -> NOT flagged (stays MITM'd, fails loudly).
 	tr2 := &Traffic{}
 	_, _ = tr2.failOpenRoundTrip(failingRT{err: errorString("dial tcp 1.2.3.4:443: connect: connection refused")}, req("down.test"))
 	if _, ok := tr2.pass.Load("down.test"); ok {
@@ -313,7 +313,7 @@ func (e errorString) Error() string { return string(e) }
 func TestPerHostImpersonateTarget(t *testing.T) {
 	tr := &Traffic{}
 
-	// No default, no per-host → Chrome.
+	// No default, no per-host -> Chrome.
 	if got := tr.impersonateTargetForHost("a.example.com:443"); got != impersonate.Chrome {
 		t.Fatalf("default resolution = %q, want chrome", got)
 	}
@@ -329,7 +329,7 @@ func TestPerHostImpersonateTarget(t *testing.T) {
 	if got := tr.impersonateTargetForHost("b.example.com:8443"); got != impersonate.Safari {
 		t.Fatalf("registered host = %q, want safari", got)
 	}
-	// The other host still uses the default — no cross-host bleed.
+	// The other host still uses the default -- no cross-host bleed.
 	if got := tr.impersonateTargetForHost("a.example.com:443"); got != impersonate.Firefox {
 		t.Fatalf("host a changed to %q after registering host b", got)
 	}

@@ -65,7 +65,7 @@ function statusOf(d: CLIDiscovery): AdapterStatus {
 // "enable": installed + supported + a known adapter, not yet a profile.
 // "disable": already enrolled as a cli profile.
 // "none": not a known/installed/supported adapter (no actionable button).
-// Readiness (login/probe) deliberately does NOT gate enrollment — a flaky probe
+// Readiness (login/probe) deliberately does NOT gate enrollment -- a flaky probe
 // must not block enrolling a CLI that is clearly installed; readiness shows
 // separately on the profile card.
 export type AdapterAction = "enable" | "disable" | "none";

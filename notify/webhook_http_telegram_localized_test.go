@@ -46,7 +46,7 @@ func TestTelegramBatchTitleEnglish(t *testing.T) {
 
 	over := telegramBatchTitle(Message{WindowMinutes: 30}, items, 5)
 	assertEnglish(t, "telegramBatchTitle(overflow)", over)
-	for _, want := range []string{"Vulnerability Summary · 5 total", "showing the first 2", "remaining 3", "next message", "Last 30 minutes"} {
+	for _, want := range []string{"Vulnerability Summary . 5 total", "showing the first 2", "remaining 3", "next message", "Last 30 minutes"} {
 		if !strings.Contains(over, want) {
 			t.Errorf("overflow title missing %q: %q", want, over)
 		}
@@ -54,8 +54,8 @@ func TestTelegramBatchTitleEnglish(t *testing.T) {
 
 	full := telegramBatchTitle(Message{}, items, 2)
 	assertEnglish(t, "telegramBatchTitle(full)", full)
-	if !strings.Contains(full, "Vulnerability Summary · 2 total") {
-		t.Errorf("full title should contain 'Vulnerability Summary · 2 total': %q", full)
+	if !strings.Contains(full, "Vulnerability Summary . 2 total") {
+		t.Errorf("full title should contain 'Vulnerability Summary . 2 total': %q", full)
 	}
 	if strings.Contains(full, "next message") {
 		t.Errorf("full title should not mention the next message: %q", full)

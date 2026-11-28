@@ -19,7 +19,7 @@ const (
 	errIntentRequestTooLarge   = "The request body is too large"
 	errIntentMessageEmpty      = "The message cannot be empty"
 	errIntentMessageTooLong    = "A message cannot exceed 4000 characters"
-	errIntentBadRequestID      = "request_id may contain only 1–128 characters: letters, digits, -, _, ., and :"
+	errIntentBadRequestID      = "request_id may contain only 1-128 characters: letters, digits, -, _, ., and :"
 	errIntentTaskDeleting      = "The task is being deleted, so no message can be sent to the Worker"
 	errIntentTaskPaused        = "The task is paused. Resume the task first, then send a message to the Worker"
 	errIntentTaskQueued        = "Cannot send a message to the Worker for a pending task"
@@ -48,7 +48,7 @@ func validWorkerMessageRequestID(id string) bool {
 // resume-from-transcript path the worker uses on a normal resume (ExecuteWithMessage),
 // so this reuses the existing pause/resume machinery rather than a bespoke protocol.
 // The run happens in a dedicated goroutine outside the worker pool (runDetachedIntent),
-// so the message is picked up immediately even when every pool slot is busy — the same
+// so the message is picked up immediately even when every pool slot is busy -- the same
 // way the main-agent chat handler starts its run directly. In-memory only: a process
 // restart re-runs the intent from its transcript without the message, which is
 // acceptable for this rare interrupt-then-continue action.

@@ -476,7 +476,7 @@ func TestFeedNamesTaskByTargetAndGoal(t *testing.T) {
 		t.Fatalf("created task not found: %v", err)
 	}
 	t.Cleanup(func() { cleanupTasks(t, m, []int64{id}) })
-	if want := "137.132.21.12 — recon"; name != want {
+	if want := "137.132.21.12 -- recon"; name != want {
 		t.Fatalf("task name = %q, want %q", name, want)
 	}
 	if goal != "137.132.21.12" {

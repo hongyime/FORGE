@@ -1,4 +1,4 @@
-# LLM-target testing for FORGE — research (todo 40)
+# LLM-target testing for FORGE -- research (todo 40)
 
 Date: 2026-11-01. Research only: no build, no vendoring, no external prompt
 text reused.
@@ -51,10 +51,10 @@ add pinned installs before adoption.
 ## Follow-up plan
 
 1. `llm-target-recipes` pack (prompt-injection, leakage, jailbreak matrix),
-   deterministic steps + final handoff — **S/M**.
+   deterministic steps + final handoff -- **S/M**.
 2. `llm_target_probe` tool wrapping the bounded HTTP call and deterministic
-   detectors — **M**.
-3. Garak/promptfoo adapter behind an argv wrapper once pinned packaging exists —
+   detectors -- **M**.
+3. Garak/promptfoo adapter behind an argv wrapper once pinned packaging exists --
    **M**, deferred.
 
 Decision: research GO for FORGE-authored probes; no external tool or prompt

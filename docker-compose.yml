@@ -66,7 +66,7 @@ services:
       FORGE_TRUSTED_PROXY_CIDRS: ${FORGE_TRUSTED_PROXY_CIDRS:-}
       # Browser CORS origins (comma-separated). Wildcards are rejected.
       FORGE_CORS_ORIGINS: ${FORGE_CORS_ORIGINS:-}
-      # 서버 쪽 기본 출력 언어(ko·en·zh·es). 비우면 한국어입니다. 에이전트 출력·오류 메시지는 설정 화면의
+      # 서버 쪽 기본 출력 언어(ko.en.zh.es). 비우면 한국어입니다. 에이전트 출력.오류 메시지는 설정 화면의
       # "표시 언어"가 우선하고, 서버 콘솔 로그는 이 값만 따릅니다.
       FORGE_LANG: ${FORGE_LANG:-}
       FORGE_SKIP_VPN_CHECK: ${FORGE_SKIP_VPN_CHECK:-0}
@@ -94,7 +94,7 @@ services:
     volumes:
       - ./jwt.key:/app/jwt.key
       # 데이터 디렉터리(jwt.key, SQLite 등 포함)를 프로젝트 루트의 data/ 에 바인드합니다.
-      # 호스트에서 바로 확인·백업할 수 있고, 컨테이너를 다시 만들어도 사라지지 않습니다.
+      # 호스트에서 바로 확인.백업할 수 있고, 컨테이너를 다시 만들어도 사라지지 않습니다.
       - ./data:/app/data
       # 프로젝트 루트의 skills 를 컨테이너에 마운트합니다(이미지에 내장된 /app/skills 를 덮어씁니다).
       # skill 을 고치면 이미지를 다시 빌드할 필요 없이, 컨테이너가 호스트의 이 파일을 그대로 읽습니다.

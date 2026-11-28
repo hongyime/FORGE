@@ -92,7 +92,7 @@ func TestRetestAtomicDeduplicationAndHistory(t *testing.T) {
 		t.Fatal("unscoped write accepted", err)
 	}
 	for range 2 {
-		if err := d.RecordFindingRetestResult(ctx, *r.ConversationID, "fixed", "修复验证通过", "正常对照可用，原触发条件失效"); err != nil {
+		if err := d.RecordFindingRetestResult(ctx, *r.ConversationID, "fixed", "修复验证通过", "正常对照可用,原触发条件失效"); err != nil {
 			t.Fatal(err)
 		}
 	}

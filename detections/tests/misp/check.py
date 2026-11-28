@@ -7,11 +7,11 @@
 #
 #   1. the published MISP event
 #      (detections/indicators/forge_indicators.misp.json) is a *valid MISP
-#      document* — pymisp parses it and accepts every attribute type/category,
+#      document* -- pymisp parses it and accepts every attribute type/category,
 #      so a defender can import it into MISP (or export it on to STIX from
 #      there) without hand-fixing the format; and
 #   2. that MISP event stays in sync with the source-of-truth CSV
-#      (detections/indicators/forge_indicators.csv) row for row — same values,
+#      (detections/indicators/forge_indicators.csv) row for row -- same values,
 #      the intended MISP type/category for each CSV indicator type, and a
 #      to_ids / disable_correlation flag that faithfully encodes the CSV's own
 #      honesty (a row with a detection rule is an actionable indicator; a
@@ -20,7 +20,7 @@
 # The indicators source-of-truth test (../indicators/) already proves every CSV
 # row is grounded in the upstream source and pinned in its rule; this test does
 # not repeat that. It proves only that the MISP serialization a defender
-# actually imports cannot silently drift away from that CSV — if a row is added,
+# actually imports cannot silently drift away from that CSV -- if a row is added,
 # removed, retyped, or has its rule column changed, the MISP event must change
 # with it or this test fails.
 #
@@ -130,7 +130,7 @@ else:
 print("== 1/5  the MISP event is a valid MISP document (pymisp parses it) ==")
 # pymisp's object model rejects an unknown attribute type on load, so a parse
 # here is a real check that every type we use is a genuine MISP type a MISP
-# server would accept — not just a plausible-looking string.
+# server would accept -- not just a plausible-looking string.
 if misp_text is None:
     bad("cannot validate: MISP event missing")
 else:
@@ -210,7 +210,7 @@ elif not extra:
 
 
 print("== 4/5  the non-ASCII guard marker is preserved verbatim ==")
-MARKER = "【FORGE 平台管控·非目标防御】"
+MARKER = "【FORGE 平台管控.非目标防御】"
 csv_has = any(r["value"] == MARKER for r in csv_rows)
 misp_has = MARKER in actual_values
 if csv_has and misp_has:
@@ -278,7 +278,7 @@ else:
         elif "detections/**" in listed:
             ok("%s %s paths covers detections/** (CSV + MISP event)" % (WORKFLOW_REL, trigger))
         else:
-            bad("%s %s paths is missing 'detections/**' — a change to the CSV or "
+            bad("%s %s paths is missing 'detections/**' -- a change to the CSV or "
                 "the MISP event would skip this test" % (WORKFLOW_REL, trigger))
 
 print()

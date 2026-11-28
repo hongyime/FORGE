@@ -22,7 +22,7 @@ type Channel interface {
 	//
 	// Why return a count: all platforms have message length limits; a digest may not fit the
 	// whole batch. If callers unconditionally mark the whole batch as delivered, truncated items
-	// disappear — invisible in the message, shown as successful in delivery history, never
+	// disappear -- invisible in the message, shown as successful in delivery history, never
 	// reported as missing. Returning kept lets callers mark only the first kept items and leave
 	// the rest for the next batch.
 	//
@@ -42,7 +42,7 @@ type Channel interface {
 	//
 	// Security-sensitive for the same reason as SecretKeys: destination and credentials are
 	// two independent sets of fields. Allowing "change the address, keep the credentials as-is"
-	// lets anyone who can edit channel config send stored credentials to a server they control —
+	// lets anyone who can edit channel config send stored credentials to a server they control --
 	// completely defeating the purpose of masking. See PrepareConfigUpdate.
 	DestinationKeys() []string
 }
@@ -111,7 +111,7 @@ func IsPermanent(err error) bool {
 // where numbers are float64 and arrays are []any. These helpers unify that conversion and
 // tolerate type drift from UI form submissions (e.g. port entered as a string).
 
-// cfgString reads a string config field, trimming surrounding whitespace — copy-pasting from
+// cfgString reads a string config field, trimming surrounding whitespace -- copy-pasting from
 // web forms often introduces it.
 func cfgString(cfg map[string]any, key string) string {
 	v, ok := cfg[key]

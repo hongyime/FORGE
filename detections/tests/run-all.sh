@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Runs every detection test suite under this directory in one command — the
+# Runs every detection test suite under this directory in one command -- the
 # local-developer and pre-commit counterpart to the per-suite CI steps in
 # ../../.github/workflows/detections.yml. CONTRIBUTING.md and this directory's
 # README.md promise that each suite "drops straight into CI or a pre-commit
@@ -10,7 +10,7 @@
 #
 # It runs the suites in the same order as CI, lets each suite's own output flow
 # through, prints a one-line PASS/FAIL summary per suite at the end, and exits
-# non-zero if any suite failed — so it is safe to drop into a CI step or a
+# non-zero if any suite failed -- so it is safe to drop into a CI step or a
 # pre-commit hook. Every suite runs to completion even if an earlier one fails,
 # so one invocation surfaces every regression rather than only the first.
 #
@@ -60,8 +60,8 @@ fi
 # A third gate, not a suite: the defense guide's inline Sigma template consistency
 # check. That template is prose outside detections/sigma/ (a generic behavioural
 # rule, not grounded in FORGE source), so no per-suite test re-runs the facts the
-# guide states about it. This gate does — sigma check, the splunk/eql/loki
-# conversions, the lucene/kusto rejection, and ko/en rule-body parity — so it stays
+# guide states about it. This gate does -- sigma check, the splunk/eql/loki
+# conversions, the lucene/kusto rejection, and ko/en rule-body parity -- so it stays
 # out of SUITES and the harness-sync registry like the two gates above (see
 # check-defense-template.sh).
 printf '\n===== defense template consistency =====\n'

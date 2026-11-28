@@ -11,13 +11,13 @@ import (
 
 // 集成测试把测试二进制本身当作假的 aws-enumerator(与 agent/cli 的 fakecodex 同手法):
 // 用 argv[1]=="enum" 触发假入口,子进程由 runCloudEnumBinary 以无 shell 方式拉起,因此
-// "enum" 一定落在 os.Args[1] 原样。禁止泄露的环境键由假进程审计,泄了即 exit 3。
+// "enum" 一定落在 os.Args[1] 原样.禁止泄露的环境键由假进程审计,泄了即 exit 3.
 
-// cloudForbiddenEnv 是子进程绝不能看到的 FORGE 机密(env 严格白名单断言)。
+// cloudForbiddenEnv 是子进程绝不能看到的 FORGE 机密(env 严格白名单断言).
 var cloudForbiddenEnv = []string{"FORGE_TEST_SECRET", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "FORGE_ADMIN_PASSWORD"}
 
-// fakeEnumEntry 服务一次假 aws-enumerator 调用。行为按 -services 值分派:
-// 含 "fail" → 认证失败(exit 1);含 "hang" → 挂起 60s(触发超时);否则回显 JSON + 完整 argv。
+// fakeEnumEntry 服务一次假 aws-enumerator 调用.行为按 -services 值分派:
+// 含 "fail" -> 认证失败(exit 1);含 "hang" -> 挂起 60s(触发超时);否则回显 JSON + 完整 argv.
 func fakeEnumEntry(a []string) int {
 	for _, k := range cloudForbiddenEnv {
 		if os.Getenv(k) != "" {
@@ -87,7 +87,7 @@ func TestRunCloudEnumSuccess(t *testing.T) {
 	if !strings.Contains(out, `"enumerated":"iam,s3"`) || !strings.Contains(out, `"speed":"fast"`) {
 		t.Fatalf("unexpected output: %s", out)
 	}
-	// argv 必须原样到达(无 shell 插值、无拆分)。
+	// argv 必须原样到达(无 shell 插值,无拆分).
 	if !strings.Contains(out, `-services iam,s3 -speed fast`) {
 		t.Fatalf("argv not passed verbatim: %s", out)
 	}
@@ -120,7 +120,7 @@ func TestRunCloudEnumTimeout(t *testing.T) {
 }
 
 func TestRunCloudEnumNoForbiddenLeak(t *testing.T) {
-	// 父进程里放一个机密;白名单环境必须不含它,且假子进程会审计(若泄 exit 3)。
+	// 父进程里放一个机密;白名单环境必须不含它,且假子进程会审计(若泄 exit 3).
 	t.Setenv("FORGE_TEST_SECRET", "must-not-leak")
 	ctx := context.Background()
 	out, err := runCloudEnumBinary(ctx, os.Args[0], []string{"enum", "-services", "iam"}, cloudEnumEnv(awsCreds{AccessKeyID: "AKIA", SecretAccessKey: "sec"}), 30*time.Second)

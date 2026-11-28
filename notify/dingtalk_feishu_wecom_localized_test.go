@@ -39,7 +39,7 @@ func TestFeishuItemLinesEnglish(t *testing.T) {
 	got := feishuItemLines(asciiStatusChangeItem())
 	assertEnglish(t, "feishuItemLines", got)
 	for _, want := range []string{
-		"**Status change**: Pending → Fixed",
+		"**Status change**: Pending -> Fixed",
 		"**Type**: SQLi",
 		"**Assets**: a.example.com",
 		"**Summary**: SQL injection via q param",

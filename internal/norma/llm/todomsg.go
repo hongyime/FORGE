@@ -9,7 +9,7 @@ import "strings"
 // and it is regenerated from live state each eligible turn so it survives
 // compaction. Mirrors claude-code's todo_reminder attachment.
 
-// todoReminderLead is the fixed nag text — also the detection sentinel (a normal
+// todoReminderLead is the fixed nag text -- also the detection sentinel (a normal
 // user message is exceedingly unlikely to contain this exact system phrasing).
 const todoReminderLead = "The TodoWrite tool hasn't been used recently. If you're working on tasks that would benefit from tracking progress, consider using the TodoWrite tool to track progress. Also consider cleaning up the todo list if it has become stale and no longer matches what you are working on. Only use it if it's relevant to the current work. This is just a gentle reminder - ignore if not applicable. Make sure that you NEVER mention this reminder to the user."
 

@@ -124,7 +124,7 @@ export function FindingRetestPanel({
                       : t(`status.${item.status}`)}
                   </Badge>
                   <span className="text-muted-foreground text-xs">
-                    #{item.id} · {new Date(item.created_at).toLocaleString(getDateLocale())}
+                    #{item.id} . {new Date(item.created_at).toLocaleString(getDateLocale())}
                   </span>
                 </div>
                 {item.status === "completed" && item.summary ? (

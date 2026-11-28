@@ -231,7 +231,7 @@ func TestReportGeneratorMasksCredentialValues(t *testing.T) {
 			t.Errorf("report leaked raw secret %q", raw)
 		}
 	}
-	for _, want := range []string{"Supe…123! (len=15)", "…3456 (len=", "…6789 (len="} {
+	for _, want := range []string{"Supe...123! (len=15)", "...3456 (len=", "...6789 (len="} {
 		if !strings.Contains(md, want) {
 			t.Errorf("report missing masked form %q:\n%s", want, md)
 		}

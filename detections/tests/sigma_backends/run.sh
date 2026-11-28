@@ -21,7 +21,7 @@
 #
 # Usage:   detections/tests/sigma_backends/run.sh
 # Env:     PYTHON_IMAGE      (default python:3.12-slim)
-#          SIGMA_CLI_VERSION (default 3.1.0 — the pinned reference version)
+#          SIGMA_CLI_VERSION (default 3.1.0 -- the pinned reference version)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

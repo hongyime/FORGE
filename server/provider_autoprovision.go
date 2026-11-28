@@ -14,7 +14,7 @@ import (
 
 // autoProvisionStatus is the additive discovery-report field that explains why
 // the startup auto-provision pass is idle. Only booleans, a count, and a fixed
-// reason leave the process — never a credential or environment value.
+// reason leave the process -- never a credential or environment value.
 type autoProvisionStatus struct {
 	Skipped      bool   `json:"skipped"`
 	Reason       string `json:"reason,omitempty"`

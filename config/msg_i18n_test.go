@@ -13,7 +13,7 @@ func TestStartupMessageResolvesEnglish(t *testing.T) {
 	t.Setenv("FORGE_PG_DSN", "")
 	t.Setenv("FORGE_CONFIG", filepath.Join(dir, "nope.json"))
 
-	// Default (no FORGE_LANG) → English, the forge-global default.
+	// Default (no FORGE_LANG) -> English, the forge-global default.
 	t.Setenv("FORGE_LANG", "")
 	def := mustDSNErr(t)
 	assertEnglish(t, "default startup error", def)
@@ -23,7 +23,7 @@ func TestStartupMessageResolvesEnglish(t *testing.T) {
 		}
 	}
 
-	// Explicit English → the same contract.
+	// Explicit English -> the same contract.
 	t.Setenv("FORGE_LANG", "en")
 	en := mustDSNErr(t)
 	assertEnglish(t, "en startup error", en)

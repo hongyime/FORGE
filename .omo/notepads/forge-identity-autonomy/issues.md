@@ -1,4 +1,4 @@
-# Issues — forge-identity-autonomy
+# Issues -- forge-identity-autonomy
 
 Problems and gotchas encountered during work on this plan.
 

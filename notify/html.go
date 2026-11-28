@@ -104,7 +104,7 @@ func htmlItem(it Item, full bool) string {
 	}
 
 	if it.IsStatusChange() {
-		fmt.Fprintf(&b, `<div><b>Status change</b>: %s → %s</div>`,
+		fmt.Fprintf(&b, `<div><b>Status change</b>: %s -> %s</div>`,
 			htmlEscape(StatusLabel(it.FromStatus)), htmlEscape(StatusLabel(it.ToStatus)))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -124,7 +124,7 @@ func htmlItem(it Item, full bool) string {
 }
 
 // htmlEscape escapes HTML text content. Finding titles and summaries come from the target
-// and model output and are untrusted — without escaping, arbitrary HTML (including remote
+// and model output and are untrusted -- without escaping, arbitrary HTML (including remote
 // image beacons) could be injected into emails.
 func htmlEscape(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")

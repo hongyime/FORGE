@@ -176,7 +176,7 @@ func TestSmartHangingStatusBounded(t *testing.T) {
 	start := time.Now()
 	r := discoveryRow(t, discoverWith(context.Background(), DiscoverOptions{Deep: 1}, seam), "codex")
 	elapsed := time.Since(start)
-	// Bound is statusTimeout plus a scheduling margin — asserts the timeout
+	// Bound is statusTimeout plus a scheduling margin -- asserts the timeout
 	// fired, independent of its exact configured value.
 	if elapsed > statusTimeout+3*time.Second {
 		t.Fatalf("hanging status was not bounded: %v (statusTimeout=%v)", elapsed, statusTimeout)
@@ -408,31 +408,31 @@ func TestMaskAccountHint(t *testing.T) {
 		input string
 		want  string
 	}{
-		{"bryanseah234", "br…34"},
-		{"github.com:bryanseah234", "github.com:br…34"},
-		{"shotsbyseah234@gmail.com", "sh…34@gmail.com"},
+		{"bryanseah234", "br...34"},
+		{"github.com:bryanseah234", "github.com:br...34"},
+		{"shotsbyseah234@gmail.com", "sh...34@gmail.com"},
 		{"ChatGPT", "ChatGPT"},
 		{"Google / Antigravity", "Google / Antigravity"},
 		{"AWS / Kiro", "AWS / Kiro"},
 		{"OpenAI oauth", "OpenAI oauth"},
 		{"", ""},
-		{"a", "a…"},
-		{"ab", "a…"},
-		{"abc", "a…"},
-		{"abcd", "a…d"},
-		{"abcde", "a…e"},
+		{"a", "a..."},
+		{"ab", "a..."},
+		{"abc", "a..."},
+		{"abcd", "a...d"},
+		{"abcde", "a...e"},
 		// Space-containing hints and multi-word display names
-		{"John Doe", "J…n D…"},
-		{"Jane Alice Smith", "J…e A…e S…h"},
-		{"John Doe github.com:bryanseah234", "J…n D… github.com:br…34"},
-		{"Jane Smith <jane@example.com>", "J…e S…h <j…e@example.com>"},
-		{"Admin (Production)", "A…n (Pr…on)"},
-		{"user / organization", "u…r / or…on"},
-		{"(John Doe)", "(J…n D…)"},
-		{"prefix:john@example.com", "prefix:j…n@example.com"},
+		{"John Doe", "J...n D..."},
+		{"Jane Alice Smith", "J...e A...e S...h"},
+		{"John Doe github.com:bryanseah234", "J...n D... github.com:br...34"},
+		{"Jane Smith <jane@example.com>", "J...e S...h <j...e@example.com>"},
+		{"Admin (Production)", "A...n (Pr...on)"},
+		{"user / organization", "u...r / or...on"},
+		{"(John Doe)", "(J...n D...)"},
+		{"prefix:john@example.com", "prefix:j...n@example.com"},
 		{"\x1b]0;Title\x07OpenAI oauth", "OpenAI oauth"},
 		{"\x1b]8;;https://example.com\x1b\\OpenAI oauth\x1b]8;;\x1b\\", "OpenAI oauth"},
-		{"\x1b[90mJohn Doe\x1b[0m", "J…n D…"},
+		{"\x1b[90mJohn Doe\x1b[0m", "J...n D..."},
 	}
 	for _, tc := range cases {
 		got := maskAccountHint(tc.input)

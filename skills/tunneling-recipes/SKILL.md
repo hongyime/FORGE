@@ -48,9 +48,9 @@ reachability and egress constraints and produces a design brief. Its executable 
 
 ## Placeholders
 
-- `{domain}` — an in-scope registrable domain.
-- `{url}` — an in-scope URL.
-- `{host}` — an in-scope host identifier.
+- `{domain}` -- an in-scope registrable domain.
+- `{url}` -- an in-scope URL.
+- `{host}` -- an in-scope host identifier.
 
 ## Provenance
 

@@ -66,12 +66,12 @@ recipe id as the skill action's `purpose`, so the run has `llm_calls=0`.
 subject, severity, confidence, bounded evidence and an optional CVE. Supported
 sources:
 
-- `winpeas` — winPEAS text output.
-- `privesccheck` — PrivescCheck TXT report (`| NAME | ... |` banner plus
+- `winpeas` -- winPEAS text output.
+- `privesccheck` -- PrivescCheck TXT report (`| NAME | ... |` banner plus
   `[*] STATUS : VULNERABLE (High)`) and the short console format
   (`[CATEGORY=...][TEST=...][SEVERITY=...]`).
-- `privesc-ps1` — Privesc-master `Invoke-Privesc` output.
-- `privkit` — PrivKit BOF console output.
+- `privesc-ps1` -- Privesc-master `Invoke-Privesc` output.
+- `privkit` -- PrivKit BOF console output.
 
 Every source requires a non-empty `origin_target`, findings are capped at 200,
 evidence is capped at 240 characters, and password-shaped values are masked
@@ -118,16 +118,16 @@ bounds as the Windows parser.
 
 ## Placeholders
 
-- `{host}` — the in-scope host the task is operating on.
-- `{winpeas_path}`, `{privesccheck_path}`, `{privesc_ps1_path}` — upload paths
+- `{host}` -- the in-scope host the task is operating on.
+- `{winpeas_path}`, `{privesccheck_path}`, `{privesc_ps1_path}` -- upload paths
   passed by the dispatch rule; the default paths above are used when the
   operator keeps them in `C:/Windows/Temp/forge`.
 
 ## Provenance
 
-- `references/PrivescCheck-master` — report formats and check names adapted into
+- `references/PrivescCheck-master` -- report formats and check names adapted into
   the parser and enumeration recipe.
-- `references/Privesc-master/privesc.ps1` — section headers and output shape
+- `references/Privesc-master/privesc.ps1` -- section headers and output shape
   adapted into the `privesc-ps1` parser.
-- `references/PrivKit-main` — BOF check names and console markers adapted into
+- `references/PrivKit-main` -- BOF check names and console markers adapted into
   the `privkit` parser.

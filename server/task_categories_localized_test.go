@@ -46,7 +46,7 @@ func TestTaskCategoryErrorConstantsLocalized(t *testing.T) {
 // request decoder and id parser work on the body alone, writeTaskCategoryError
 // maps a db sentinel, and the batch-size guard returns before s.m is read.
 func TestTaskCategoryResponsesLocalized(t *testing.T) {
-	// decodeTaskCategoryRequest — body-only validation, no DB.
+	// decodeTaskCategoryRequest -- body-only validation, no DB.
 	decodeCase := func(name, body string) string {
 		req := httptest.NewRequest(http.MethodPost, "/api/task-categories", strings.NewReader(body))
 		rec := httptest.NewRecorder()
@@ -62,14 +62,14 @@ func TestTaskCategoryResponsesLocalized(t *testing.T) {
 	assertEnglishOutput(t, "too-large",
 		decodeCase("too-large", `{"name":"`+strings.Repeat("a", maxTaskCategoryRequestBytes+1)+`"}`))
 
-	// parseCategoryIDField — a zero/negative category_id is rejected.
+	// parseCategoryIDField -- a zero/negative category_id is rejected.
 	rec := httptest.NewRecorder()
 	if _, ok := parseCategoryIDField(rec, json.RawMessage("0")); ok {
 		t.Fatal("invalid id 가 통과해서는 안 됩니다")
 	}
 	assertEnglishOutput(t, "invalid-id", decodeErrorField(t, rec.Body.Bytes()))
 
-	// writeTaskCategoryError — the name-conflict sentinel maps to the Korean 409.
+	// writeTaskCategoryError -- the name-conflict sentinel maps to the Korean 409.
 	rec = httptest.NewRecorder()
 	writeTaskCategoryError(rec, db.ErrTaskCategoryNameConflict)
 	if rec.Code != http.StatusConflict {
@@ -77,7 +77,7 @@ func TestTaskCategoryResponsesLocalized(t *testing.T) {
 	}
 	assertEnglishOutput(t, "name-conflict", decodeErrorField(t, rec.Body.Bytes()))
 
-	// Batch move — an empty selection is rejected before any DB access, so a
+	// Batch move -- an empty selection is rejected before any DB access, so a
 	// zero-value Server reaches the guard without dereferencing s.m.
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/category/batch",
 		strings.NewReader(`{"task_ids":[],"category_id":null}`))

@@ -16,7 +16,7 @@ import (
 // (via RenderDeferredToolsBlock, placed by the host in the cached system prompt).
 // The model discovers a deferred tool's schema with SearchExtraTools, then invokes
 // it with ExecuteExtraTool. Both access tools stay in the model's list (never
-// deferred). See docs/mcp-deferred-tools-方案设计.md.
+// deferred). See the deferred-tools design.
 
 // Fixed names of the two always-loaded access tools.
 const (
@@ -74,7 +74,7 @@ func (s *UnlockSet) List() []string {
 // RenderDeferredToolsBlock renders the <available-deferred-tools> block: the given
 // tool names (one per line, sorted) plus the fixed usage instruction. Returns "" if
 // names is empty. Hosts place this in the CACHED system-prompt prefix (a SystemPrompt
-// segment before DynamicBoundary) — see design doc §2.1 / C1.
+// segment before DynamicBoundary) -- see design doc section 2.1 / C1.
 func RenderDeferredToolsBlock(names []string) string {
 	if len(names) == 0 {
 		return ""
@@ -88,7 +88,7 @@ func RenderDeferredToolsBlock(names []string) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString("</available-deferred-tools>\n")
-	b.WriteString("IMPORTANT: The tools listed above are deferred — they are NOT in your tool list. ")
+	b.WriteString("IMPORTANT: The tools listed above are deferred -- they are NOT in your tool list. ")
 	b.WriteString("To use one you MUST first discover it via " + SearchExtraToolsName +
 		" (returns its schema), then invoke it via " + ExecuteExtraToolName + ".\n")
 	b.WriteString("Tool priority: use core tools for core tasks (e.g. bash/curl for HTTP); " +
@@ -183,7 +183,7 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 					if !ok {
 						continue
 					}
-					// normalise __ → space so "scopesentry list_projects" finds
+					// normalise __ -> space so "scopesentry list_projects" finds
 					// "mcp__scopesentry__list_projects".
 					haystack := strings.ReplaceAll(
 						strings.ToLower(t.Name()+" "+t.Description()), "__", " ")
@@ -217,7 +217,7 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 // NewExecuteExtraTool builds the always-loaded invoker for deferred tools. It runs
 // the named tool from reg, but only if it is currently in the unlock set. Schema is
 // validated before the call. unlock may be nil (then every registry tool is
-// callable — no gating).
+// callable -- no gating).
 func NewExecuteExtraTool(reg *Registry, unlock *UnlockSet) CoreTool {
 	return Build(Spec{
 		Name: ExecuteExtraToolName,
@@ -257,7 +257,7 @@ func NewExecuteExtraTool(reg *Registry, unlock *UnlockSet) CoreTool {
 			}
 			if unlock != nil && !unlock.Has(args.ToolName) {
 				return Errorf("Error: tool " + args.ToolName +
-					" is not unlocked in this session — load the skill that provides it first."), nil
+					" is not unlocked in this session -- load the skill that provides it first."), nil
 			}
 			params := args.Params
 			if len(params) == 0 {

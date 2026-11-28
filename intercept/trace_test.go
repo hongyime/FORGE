@@ -36,7 +36,7 @@ func TestTraceExactCorrelationAndSnapshot(t *testing.T) {
 
 // A rule allow is logged for auditability but must not carry the replay
 // snapshot: with the fallback judge on those rows are emitted per tool call, and
-// keeping 24×8KiB of context plus a 32KiB prompt each would put hundreds of MB
+// keeping 24x8KiB of context plus a 32KiB prompt each would put hundreds of MB
 // into intercept_pending (and from there into the task archive). Decision
 // metadata and correlation must survive so the execution result still binds.
 func TestAuditAllowDropsSnapshot(t *testing.T) {

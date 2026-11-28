@@ -16,7 +16,7 @@ import (
 // This file implements `ptr_correlate`: bounded reverse/forward DNS
 // correlation (PTR + A/AAAA) that pairs IPs and hostnames into the existing
 // asset graph. It is a worker-bound host tool seeded through the tools table
-// exactly like the other host tools, and it performs DNS queries only — no
+// exactly like the other host tools, and it performs DNS queries only -- no
 // HTTP, no shell, no writes outside the assets table.
 //
 // Pairing rules:

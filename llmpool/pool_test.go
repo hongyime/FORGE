@@ -12,7 +12,7 @@ import (
 	"forge/internal/norma/llm"
 )
 
-// fakeProv is a scripted provider: script[i] is what the i-th call yields —
+// fakeProv is a scripted provider: script[i] is what the i-th call yields --
 // some events, then optionally an error.
 type fakeProv struct {
 	name   string
@@ -159,7 +159,7 @@ func TestToolRequestsDoNotBypassOpenBreakers(t *testing.T) {
 }
 
 // A CLI auth failure ("cli: authentication failed ...") carries no HTTP status,
-// but it is deterministic — a logged-out CLI will not recover mid-run — so it
+// but it is deterministic -- a logged-out CLI will not recover mid-run -- so it
 // must trip the breaker on the first failure and let the chain swap, exactly
 // like a 402. Guards the isCLIHardFailure string-match (llmpool can't import
 // agent/cli, so it matches the stable error text).
@@ -236,7 +236,7 @@ func TestPassResetsCounters(t *testing.T) {
 		t.Fatalf("fails=%d after Pass, want 0", got)
 	}
 	if reg.Trip(1, "429", false) {
-		t.Fatal("tripped immediately after a success — counters were not reset")
+		t.Fatal("tripped immediately after a success -- counters were not reset")
 	}
 }
 
@@ -262,7 +262,7 @@ func TestBackoffLadderGrows(t *testing.T) {
 }
 
 // The safety rule: once output has reached the caller, a mid-stream failure must
-// NOT be retried on another model — that would duplicate the assistant turn.
+// NOT be retried on another model -- that would duplicate the assistant turn.
 func TestNoFailoverAfterEmit(t *testing.T) {
 	a := &fakeProv{
 		name:   "a",
@@ -280,7 +280,7 @@ func TestNoFailoverAfterEmit(t *testing.T) {
 		t.Fatalf("text = %q, want the partial output %q", got, "partial")
 	}
 	if b.calls != 0 {
-		t.Fatalf("fell over to the backup after emitting output (calls=%d) — would duplicate the turn", b.calls)
+		t.Fatalf("fell over to the backup after emitting output (calls=%d) -- would duplicate the turn", b.calls)
 	}
 }
 
@@ -344,10 +344,10 @@ func TestHardVsSoftClassification(t *testing.T) {
 	}
 }
 
-// CLI 适配器契约(cli-adapter-codex §4):kind=cli 档案收到带 Tools 的请求时以
-// "capability not supported" 立刻失败,由链路穿透到下一档案 —— 无需专用绑定代码。
-// 该错误不含 HTTP status(statusOf → 0),故必须读作可转移(transient):熔断器若
-// 因此打开,一个 CLI 档案在第一次工具请求后就会永久变暗。
+// CLI 适配器契约(cli-adapter-codex section 4):kind=cli 档案收到带 Tools 的请求时以
+// "capability not supported" 立刻失败,由链路穿透到下一档案 ---- 无需专用绑定代码.
+// 该错误不含 HTTP status(statusOf -> 0),故必须读作可转移(transient):熔断器若
+// 因此打开,一个 CLI 档案在第一次工具请求后就会永久变暗.
 func TestCliCapabilityRejectionFailsThrough(t *testing.T) {
 	cliHead := &fakeProv{name: "cli", errs: []error{errors.New("cli: capability not supported (no function-calling surface)")}}
 	b := okProv("b", "toolcall")
@@ -365,11 +365,11 @@ func TestCliCapabilityRejectionFailsThrough(t *testing.T) {
 		t.Fatalf("calls: cli=%d b=%d, want 1/1", cliHead.calls, b.calls)
 	}
 	if reg.IsOpen(1) {
-		t.Fatal("capability rejection tripped the breaker — CLI member would go dark after one tool request")
+		t.Fatal("capability rejection tripped the breaker -- CLI member would go dark after one tool request")
 	}
 }
 
-// A member whose context window can't hold the request is a guaranteed 400 —
+// A member whose context window can't hold the request is a guaranteed 400 --
 // skip it rather than spend a round-trip proving it.
 func TestSkipsMembersTooSmallForRequest(t *testing.T) {
 	small, big := okProv("small", "s"), okProv("big", "b")

@@ -43,7 +43,7 @@ interface TemplateDraft {
   categoryID: number | null;
 }
 
-// TemplateSeed 是「另存为模板」时从创建表单带入的初值。
+// TemplateSeed 是「另存为模板」时从创建表单带入的初值.
 type TemplateSeed = Pick<TemplateDraft, "description" | "goal" | "categoryID">;
 
 interface TaskTemplateManagerProps {

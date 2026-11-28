@@ -28,11 +28,11 @@ func newAuthTestRig(t *testing.T) *authTestRig {
 	t.Helper()
 	dsn, _, err := db.DSN()
 	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
+		t.Skipf("no database config (%v) -- skipping", err)
 	}
 	d, err := db.Open(dsn)
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
 	clear := func() { _, _ = d.Exec(`DELETE FROM settings WHERE key = $1`, authPassKey) }
@@ -120,7 +120,7 @@ func TestAuthInitFirstRequestWinsDB(t *testing.T) {
 	code, body = rig.do(http.MethodPost, "/api/auth/init", "", map[string]any{"password": "second-pass-123"})
 	rig.expect(403, code, body, authErrPasswordAlreadySet)
 
-	// 로그인: 사용자 이름·비밀번호 모두 맞아야 한다.
+	// 로그인: 사용자 이름.비밀번호 모두 맞아야 한다.
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "wrong-pass-123"})
 	rig.expect(401, code, body, authErrBadCredential)
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "admin", "password": "attacker-set-password-123!"})
@@ -297,7 +297,7 @@ func TestAuthLoginThrottledDB(t *testing.T) {
 		t.Fatal("냉각 중에는 올바른 비밀번호라도 토큰을 주면 안 됩니다")
 	}
 	resetReq := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
-	resetReq.RemoteAddr = "127.0.0.1:40000" // clientKey 用 TCP peer；须与 rig.do 的默认来源一致，否则 reset 清错 key
+	resetReq.RemoteAddr = "127.0.0.1:40000" // clientKey 用 TCP peer;须与 rig.do 的默认来源一致,否则 reset 清错 key
 	rig.s.limiter().reset(clientKey(resetReq))
 	code, body = rig.do(http.MethodPost, "/api/auth/login", "", map[string]any{"username": "FORGE", "password": "operator-pass-123"})
 	rig.expect(200, code, body, "")

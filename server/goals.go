@@ -15,10 +15,10 @@ import (
 )
 
 // admitPausedTask 재개 경로(requirePaused)의 사전 조건 검증 오류 문구다. 두 문구는
-// 단건(server.go:1194 → writeErr 409)·배치(task_control.go:298 → items[].error) 작업 제어
+// 단건(server.go:1194 -> writeErr 409).배치(task_control.go:298 -> items[].error) 작업 제어
 // 응답으로만 사용자에게 노출된다. 오케스트레이터 경로(orchestration.go:343)는 action="pause"
 // 로 고정이라 재개 검증에 닿지 않으므로 두뇌 입력이 아니다. 용어는 task_control.go 의
-// 종료 상태·일시정지 문구와 맞춘다(resume=재개).
+// 종료 상태.일시정지 문구와 맞춘다(resume=재개).
 const (
 	errGoalResumeTerminal  = "A finished task cannot be resumed"
 	errGoalResumeNotPaused = "Only a paused task can be resumed"
@@ -91,10 +91,10 @@ type goalSpec struct {
 //  1. seed 根资产,喂给事件驱动 loop;
 //  2. 可选种子意图,worker 免等首轮 planner 直接开跑;
 //  3. 后台异步做目标分解(发「Goal breakdown round 0」round + LLM 分解步骤 + 逐条 goal,页面可见),
-//     分解完再 engine.Run —— 引擎在 goal 节点就绪后才启动,避免 planner 抢在 goal 之前跑的竞态。
+//     分解完再 engine.Run ---- 引擎在 goal 节点就绪后才启动,避免 planner 抢在 goal 之前跑的竞态.
 //
-// 异步(goroutine)所以调用方立即返回,两条路径行为一致:秒建任务、后台拆目标。
-// 표시 전용 활동 요약(작업 단위·node_id 없음·전사에만 노출·되먹임 경로 미접촉).
+// 异步(goroutine)所以调用方立即返回,两条路径行为一致:秒建任务,后台拆目标.
+// 표시 전용 활동 요약(작업 단위.node_id 없음.전사에만 노출.되먹임 경로 미접촉).
 // 초기 목표 분해 라운드와 동시 실행 대기열 상태 안내다. 영어 기본화해도 두뇌 입력
 // (BRIEF 경계 #1)을 건드리지 않는다. 포맷 인자(%d)는 원형 보존. [[G132]]
 const (
@@ -521,12 +521,12 @@ func (s *Server) reconcileConcurrency() {
 	}
 }
 
-// reviveTask 让一个已停下的任务重新跑起来:把终态(done/failed/timeout)拉回 running、
-// 解除暂停,并(重)启动引擎循环 + 唤醒。已在 running 且未暂停的任务:只剩 Run 里的一次
-// Notify,近乎无副作用。用于「主 agent set_goals 新增目标」和「重跑 blocked 意图」两处。
+// reviveTask 让一个已停下的任务重新跑起来:把终态(done/failed/timeout)拉回 running,
+// 解除暂停,并(重)启动引擎循环 + 唤醒.已在 running 且未暂停的任务:只剩 Run 里的一次
+// Notify,近乎无副作用.用于「主 agent set_goals 新增目标」和「重跑 blocked 意图」两处.
 //
-// 为什么必须显式复活:planner/worker 循环的终态门(engine.go)会吞掉普通 notify——光改
-// 图 + Notify 唤不醒已判完成的任务;重启后终态任务的 goroutine 也可能已不在,故还要 Run。
+// 为什么必须显式复活:planner/worker 循环的终态门(engine.go)会吞掉普通 notify----光改
+// 图 + Notify 唤不醒已判完成的任务;重启后终态任务的 goroutine 也可能已不在,故还要 Run.
 func (s *Server) reviveTask(t *Task) {
 	if t == nil {
 		return
@@ -538,7 +538,7 @@ func (s *Server) reviveTask(t *Task) {
 
 // createGoals materializes the goal node(s) under the task root (rel objective).
 // Decomposition is done ENTIRELY by the LLM (the project requires an LLM). There is
-// no rule-based fallback splitter — it only ever produced garbage (shredded URLs,
+// no rule-based fallback splitter -- it only ever produced garbage (shredded URLs,
 // meaningless 2-way splits). If the LLM yields nothing (an error), the raw task goal
 // is used verbatim as a single goal so the task still has something to judge against.
 // Returns the seeded specs so callers can emit activity records for them.
@@ -548,7 +548,7 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 		return nil
 	}
 	// Use the SAME LLM the task runs on (its pinned profile, else the active profile),
-	// NOT agent.FromEnv() — the LLM is configured via the UI (DB profile), not env vars,
+	// NOT agent.FromEnv() -- the LLM is configured via the UI (DB profile), not env vars,
 	// so FromEnv returned empty and every task silently fell back to the crude rule
 	// splitter (which shredded URLs / made meaningless 2-way splits).
 	var specs []goalSpec
@@ -569,7 +569,7 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 	if len(specs) == 0 {
 		// No decomposed goals (LLM error / no provider): use the raw task goal verbatim
 		// as a single goal so the task still has something to judge against. This is the
-		// only path that writes here — decomposed goals are already persisted by the tool.
+		// only path that writes here -- decomposed goals are already persisted by the tool.
 		if g := strings.TrimSpace(t.Goal); g != "" {
 			log.Printf("[goals] task %s: LLM goal decomposition produced nothing, falling back to \"original goal as a single goal\"", t.ID)
 			origin, _ := t.Store.OriginFactID()

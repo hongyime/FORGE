@@ -5,8 +5,8 @@ status: experimental
 description: |
     Correlates a single client carrying the FORGE enrichment User-Agent to many DISTINCT
     destination hosts within a short window (distinct count of cs-host). Autonomous enrichment
-    fans out across an asset list at machine speed, so breadth — the number of different hosts
-    touched, not just request volume — is what separates it from a person browsing a few pages.
+    fans out across an asset list at machine speed, so breadth -- the number of different hosts
+    touched, not just request volume -- is what separates it from a person browsing a few pages.
     Evaluate this where your telemetry spans multiple hosts (CDN, WAF, reverse proxy, or shared
     hosting) or at an egress point that sees outbound enrichment. As with the base rule, the
     User-Agent can be changed; the durable signal is the fan-out behaviour, so pair this with the

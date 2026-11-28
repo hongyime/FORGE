@@ -58,10 +58,10 @@ Areas: `evasion`, `edr-interference`, `sandbox-detection`,
 Reasons in the output:
 
 - `path+body keyword match`, `path keyword match`, `body keyword match`
-- `no-keyword-signal` — body read, no term matched
-- `no-text-no-path-signal` — no text (failed/skipped/missing) and no path term
-- `below-threshold` — signals existed but best score < 4
-- `ambiguous` — best score >= 4 but tied with the runner-up
+- `no-keyword-signal` -- body read, no term matched
+- `no-text-no-path-signal` -- no text (failed/skipped/missing) and no path term
+- `below-threshold` -- signals existed but best score < 4
+- `ambiguous` -- best score >= 4 but tied with the runner-up
 
 ## Deliberate term choices
 

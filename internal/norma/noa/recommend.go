@@ -10,7 +10,7 @@ import (
 // it.
 //
 // Distinct from Config.ProtectedTools, which is a hard, permanent exclusion.
-// This zone slides forward as the conversation grows — a message protected now
+// This zone slides forward as the conversation grows -- a message protected now
 // becomes compressible later.
 func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config) map[string]bool {
 	out := map[string]bool{}
@@ -34,7 +34,7 @@ func ComputeProtectedRefs(msgs []CoreMessage, state CompressionState, cfg Config
 			continue
 		}
 		// Bulky, inherently re-obtainable output does not occupy a slot in the
-		// recency window — otherwise a single large Read would push everything
+		// recency window -- otherwise a single large Read would push everything
 		// else out of protection. It stays fully compressible either way.
 		if IsNeverPreserveRecentTool(m) {
 			continue

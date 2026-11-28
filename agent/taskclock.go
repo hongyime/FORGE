@@ -31,9 +31,9 @@ func taskClockFrom(ctx context.Context) TaskClock {
 
 // clampMaxDuration folds a task deadline into a run's own wall-clock budget.
 //   - ownBudget = the agent's own run_seconds (0 = unlimited).
-//   - Returns eff = the MaxDuration to use (floored at 1s so we never pass ≤0, which
+//   - Returns eff = the MaxDuration to use (floored at 1s so we never pass <=0, which
 //     harness reads as "unlimited"), and clamped = whether the TASK deadline is the
-//     binding constraint (remaining ≤ ownBudget, or ownBudget unlimited). When there
+//     binding constraint (remaining <= ownBudget, or ownBudget unlimited). When there
 //     is no deadline, returns (ownBudget, false) unchanged.
 func clampMaxDuration(deadlineUnix int64, ownBudget time.Duration) (eff time.Duration, clamped bool) {
 	if deadlineUnix <= 0 {
@@ -41,9 +41,9 @@ func clampMaxDuration(deadlineUnix int64, ownBudget time.Duration) (eff time.Dur
 	}
 	remaining := time.Until(time.Unix(deadlineUnix, 0))
 	if remaining < time.Second {
-		remaining = time.Second // max(1, …): never pass ≤0 (harness treats 0 as unlimited)
+		remaining = time.Second // max(1, ...): never pass <=0 (harness treats 0 as unlimited)
 	}
-	// clamped when the task deadline binds this run's time: remaining ≤ own budget,
+	// clamped when the task deadline binds this run's time: remaining <= own budget,
 	// or the agent has no own time budget (then remaining always binds).
 	clamped = ownBudget <= 0 || remaining <= ownBudget
 	eff = remaining

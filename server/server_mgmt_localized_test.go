@@ -65,7 +65,7 @@ func TestServerMgmtConstantsLocalized(t *testing.T) {
 }
 
 // TestServerMgmtAPIReturnedFormat guards that the model-list probe format string
-// keeps its status-code and body placeholders (a %d→wrong-verb edit would drop
+// keeps its status-code and body placeholders (a %d->wrong-verb edit would drop
 // them).
 func TestServerMgmtAPIReturnedFormat(t *testing.T) {
 	msg := fmt.Sprintf(errMgmtAPIReturned, 404, "boom-body")
@@ -104,7 +104,7 @@ func TestServerMgmtPGGate503Localized(t *testing.T) {
 }
 
 // TestServerMgmtDeleteTaskBadIDLocalized drives pgDeleteTask through its first
-// guard (non-numeric id → 400) without any DB or engine.
+// guard (non-numeric id -> 400) without any DB or engine.
 func TestServerMgmtDeleteTaskBadIDLocalized(t *testing.T) {
 	s := &Server{}
 	req := httptest.NewRequest(http.MethodDelete, "/api/tasks/abc", nil)

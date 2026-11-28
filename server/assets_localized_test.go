@@ -44,7 +44,7 @@ func TestTaskAssetProvenanceLocalized(t *testing.T) {
 func TestAssetResponsesLocalized(t *testing.T) {
 	s := &Server{m: &Manager{tasks: map[string]*Task{"1": {ID: "1"}}}}
 
-	// attachTaskAssets — scope and asset_ids may not be submitted together.
+	// attachTaskAssets -- scope and asset_ids may not be submitted together.
 	conflictReq := httptest.NewRequest(http.MethodPost, "/api/tasks/1/assets",
 		strings.NewReader(`{"scope":["example.com"],"asset_ids":[1]}`))
 	conflictReq.SetPathValue("id", "1")
@@ -55,7 +55,7 @@ func TestAssetResponsesLocalized(t *testing.T) {
 	}
 	assertEnglishOutput(t, "scope-conflict", decodeErrorField(t, rec.Body.Bytes()))
 
-	// attachTaskAssets — an oversized body trips MaxBytesReader during decode.
+	// attachTaskAssets -- an oversized body trips MaxBytesReader during decode.
 	bigReq := httptest.NewRequest(http.MethodPost, "/api/tasks/1/assets",
 		strings.NewReader(`{"source_summary":"`+strings.Repeat("a", maxTaskAssetRequestBytes+1)+`"}`))
 	bigReq.SetPathValue("id", "1")
@@ -66,7 +66,7 @@ func TestAssetResponsesLocalized(t *testing.T) {
 	}
 	assertEnglishOutput(t, "task-asset-too-large", decodeErrorField(t, rec.Body.Bytes()))
 
-	// decodeCompanyMutationRequest — a body-only helper, no DB or Server state.
+	// decodeCompanyMutationRequest -- a body-only helper, no DB or Server state.
 	compReq := httptest.NewRequest(http.MethodPost, "/api/companies",
 		strings.NewReader(`{"name":"`+strings.Repeat("a", maxCompanyMutationBodyBytes+1)+`"}`))
 	rec = httptest.NewRecorder()

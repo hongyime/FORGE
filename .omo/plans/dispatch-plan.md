@@ -12,7 +12,7 @@
 
 ### Layer 0: Independent (Dispatch Immediately)
 
-These have **NO dependencies** — can start in parallel:
+These have **NO dependencies** -- can start in parallel:
 
 | Feature | Plan | Effort | Agent Type | Scope |
 |---------|------|--------|------------|-------|
@@ -38,7 +38,7 @@ These have **NO dependencies** — can start in parallel:
 | Supplier-to-Enterprise Pivot | gap-coverage | 2u | Peripheral Surfaces (model) | builder |
 
 **Dispatch Strategy**:
-- Layer 0 completes → verify with reviewer
+- Layer 0 completes -> verify with reviewer
 - Layer 1 starts: 5 parallel agents
 - `Concurrent 100+` waits for `Live Cap 100` commit
 
@@ -384,10 +384,10 @@ agents:
 
 ### Per-Wave Merge Order
 
-1. **Wave 1** → merge to `main` first (no conflicts, foundation)
-2. **Wave 2** → merge after Wave 1 verified
-3. **Wave 3** → each worktree merges independently after review
-4. **Wave 4** → merge after Wave 3 JSP work complete
+1. **Wave 1** -> merge to `main` first (no conflicts, foundation)
+2. **Wave 2** -> merge after Wave 1 verified
+3. **Wave 3** -> each worktree merges independently after review
+4. **Wave 4** -> merge after Wave 3 JSP work complete
 
 ### Conflict Resolution Priority
 
@@ -466,8 +466,8 @@ npm run check && npm run build:static
 
 | Type | Use Case | Output Format |
 |------|----------|---------------|
-| `cavecrew-builder` | Surgical edits, 1-2 files | `<path:line-range> — <change>` |
-| `cavecrew-investigator` | Code search, symbol lookup | `<path:line> — symbol — note` |
+| `cavecrew-builder` | Surgical edits, 1-2 files | `<path:line-range> -- <change>` |
+| `cavecrew-investigator` | Code search, symbol lookup | `<path:line> -- symbol -- note` |
 | `cavecrew-reviewer` | Diff review, security audit | `<path:line>: severity: problem` |
 
 **Cavecrew benefit**: 60% token compression vs vanilla agents. Main context lasts longer across 20+ delegations.
@@ -478,7 +478,7 @@ npm run check && npm run build:static
 
 ### Worktree Isolation
 
-Each Layer 2 feature gets isolated worktree → no merge conflicts during development.
+Each Layer 2 feature gets isolated worktree -> no merge conflicts during development.
 
 ### Parallel Limits
 
@@ -509,19 +509,19 @@ docker compose config   # Must validate
 
 | Wave | Agents | Duration | Cumulative |
 |------|--------|----------|------------|
-| Wave 0 (prep) | — | 10 min | 10 min |
+| Wave 0 (prep) | -- | 10 min | 10 min |
 | Wave 1 | 6 parallel | 2-3 hours | 3 hours |
 | Wave 2 | 5 parallel | 2-3 hours | 6 hours |
 | Wave 3 | 7 parallel | 4-5 hours | 11 hours |
 | Wave 4 | 2 sequential | 1-2 hours | 13 hours |
-| Integration | — | 2 hours | 15 hours |
-| **TOTAL** | **20 agents** | **~15 hours** | — |
+| Integration | -- | 2 hours | 15 hours |
+| **TOTAL** | **20 agents** | **~15 hours** | -- |
 
 ---
 
-## Execution Complete ✓
+## Execution Complete [ok]
 
-Dispatch plan was executed by the completed Wave 0–4 rollout:
+Dispatch plan was executed by the completed Wave 0-4 rollout:
 - Each task has **exact scope** (files)
 - Each task has **verification command**
 - Dependencies are **explicit**

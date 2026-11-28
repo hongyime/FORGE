@@ -82,10 +82,10 @@ token or access-key value.
 
 ## Placeholders
 
-- `{namespace}`, `{pod}`, `{container}` — declared workload scope.
-- `{secret_name}`, `{service_account}` — declared access target.
-- `{dashboard_url}`, `{host}`, `{port}` — reachable endpoint.
-- `{webhook_name}`, `{workload_name}` — declared persistence target.
+- `{namespace}`, `{pod}`, `{container}` -- declared workload scope.
+- `{secret_name}`, `{service_account}` -- declared access target.
+- `{dashboard_url}`, `{host}`, `{port}` -- reachable endpoint.
+- `{webhook_name}`, `{workload_name}` -- declared persistence target.
 
 ## Provenance
 

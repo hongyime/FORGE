@@ -9,8 +9,7 @@ import (
 )
 
 // User-facing side-question outputs are English. The agent-brain prompts
-// (request.go:instruction, context.go:summaryInstruction) stay in their
-// benchmarked Chinese; only text and errors shown to the user are localized.
+// (request.go:instruction, context.go:summaryInstruction) are English too.
 var (
 	errSideModelInterrupted = errors.New("the model response was interrupted; ask the question again")
 	errSideNoAnswer         = errors.New("the model returned no answer")

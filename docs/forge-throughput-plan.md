@@ -32,7 +32,7 @@
 
 ---
 
-## Phase 1 — Discovery: slow growth + cloud-account discovery
+## Phase 1 -- Discovery: slow growth + cloud-account discovery
 
 **Goal:** Grow the feed slowly with high-quality targets. Cloud-account discovery first.
 **Acceptance:** Cloud accounts are discovered as targets; feed grows slowly (no flood); per-source metrics recorded; mega-domain rule filters apexes.
@@ -58,7 +58,7 @@
   - [ ] Acceptance targets (not current measurements): >=95% verified precision for account-bound cloud inventory; >=80% human-validated precision for in-root CT names; zero direct starts from advisory/article-only data.
   - [ ] Tests: metrics recorded; hashed keys only (no raw values in logs).
 
-## Phase 2 — Engagement: speed + parallelism + jitter
+## Phase 2 -- Engagement: speed + parallelism + jitter
 
 **Goal:** Engage faster through existing targets. Go bigger on parallelism, measured against real CPU/memory. 24/7 with jitter + random dynamic delays.
 **Acceptance:** Multiple targets engage concurrently within a measured global budget; jitter applied; no increase in 429s/timeouts/resource-breaker trips; completed engagements/hour up.
@@ -76,24 +76,24 @@
   - [ ] Tests: scheduler never exceeds active-target limit or global slots; leases released on child exit; leases expire (heartbeat); resume shares the budget; kill switch stops admission.
 - [ ] **2.3 Fix hardcoded ROE strictness.** Import path hardcodes `roe_strictness="standard"` (`targets_import.py`). Read effective ROE strictness from config. Unknown strictness FAILS CLOSED to strict.
   - [ ] Tests: strict ROE gives strict caps; unknown strictness gives strict caps (fail closed).
-- [ ] **2.4 Wire real quota + backoff signals.** (Partially in flight via separate worker — coordinate, do not duplicate.) Pass 429 + exhausted-quota 403 observations from provider clients into per-target + per-provider budgets. Honour `Retry-After`; pause admission for that provider while its cooldown is active.
+- [ ] **2.4 Wire real quota + backoff signals.** (Partially in flight via separate worker -- coordinate, do not duplicate.) Pass 429 + exhausted-quota 403 observations from provider clients into per-target + per-provider budgets. Honour `Retry-After`; pause admission for that provider while its cooldown is active.
   - [ ] Breaker: 3 rate-limit events for a provider in 10 min pauses its starts for 15 min, or longer if `Retry-After` demands it.
   - [ ] Global circuit breaker stops new starts on repeated child failures or resource pressure.
   - [ ] Config keys (proposed): `FORGE_AUTOPILOT_PROVIDER_MAX_INFLIGHT`, `FORGE_AUTOPILOT_RATE_LIMIT_WINDOW_SECONDS=600`, `FORGE_AUTOPILOT_RATE_LIMIT_THRESHOLD=3`, `FORGE_AUTOPILOT_PROVIDER_COOLDOWN_SECONDS=900`.
   - [ ] Tests: 3 rate-limits in 10 min pauses provider starts; `Retry-After` honoured; circuit breaker stops starts on repeated failures.
 - [ ] **2.5 Dynamic jitter + random delays (24/7, no work windows).** Bounded, ROE-driven start jitter + workload shaping. NO work windows (Bryan: 24/7). Human-like = jitter + random dynamic delays.
   - [ ] Start desynchronisation (uniform): strict `U(30,60s)`, standard `U(10,30s)`, permissive `U(2,10s)`, raised if ROE or provider minimum interval requires it.
-  - [ ] Bursts: strict starts 1 target then pauses 5-10 min; standard starts <=2 then pauses 2-5 min; permissive starts <=4 then pauses 1-3 min — always subject to active-target + provider caps.
+  - [ ] Bursts: strict starts 1 target then pauses 5-10 min; standard starts <=2 then pauses 2-5 min; permissive starts <=4 then pauses 1-3 min -- always subject to active-target + provider caps.
   - [ ] Provider `Retry-After` + ROE minimum delays ALWAYS override the random sample.
   - [ ] Config keys (proposed): `FORGE_AUTOPILOT_START_DELAY_{STRICT,STANDARD,PERMISSIVE}_SECONDS`, `FORGE_AUTOPILOT_BURST_SIZE`, `FORGE_AUTOPILOT_BURST_PAUSE_SECONDS`. NO work-window keys (24/7 by decision).
   - [ ] Tests: start delays fall in the right ranges per strictness; bursts respect pause; `Retry-After` overrides random sample; no starts blocked by work windows (none exist).
 
-## Phase 3 — Measurement + tuning
+## Phase 3 -- Measurement + tuning
 
 **Goal:** Prove throughput improved without more errors, then tune upward from telemetry only.
 **Acceptance:** >=1.5x completed engagements/hour vs serial baseline, with NO increase in 429s, timeouts, resource-breaker trips, or out-of-scope starts. Raise slots/active-targets only after measured headroom supports it.
 
-- [ ] **3.1 Scheduler telemetry.** Record per target: queue time, active-target count, leased fanout slots, requested/effective per-target cap, memory/CPU sample, delay, provider pressure, exit status — in `autopilot_cycle_events.details_json` + kill-chain run metadata. Use HASHED target keys in scheduler telemetry.
+- [ ] **3.1 Scheduler telemetry.** Record per target: queue time, active-target count, leased fanout slots, requested/effective per-target cap, memory/CPU sample, delay, provider pressure, exit status -- in `autopilot_cycle_events.details_json` + kill-chain run metadata. Use HASHED target keys in scheduler telemetry.
   - [ ] Tests: telemetry recorded; hashed keys only.
 - [ ] **3.2 Track the scoreboard.** Peak active targets + slots, completed runs/hour, p50/p95 queue time + run duration, memory/CPU p95, timeouts/OOMs, SQLite lock failures, 429/backoff counts by provider, ROE/scope rejects. Require `active_targets <= limit` and `leased_slots <= budget` at all times.
   - [ ] Checklist: scoreboard query/report exists; limits never exceeded in test + live runs.
@@ -103,9 +103,9 @@
 ## Explicitly OUT of scope for this plan
 
 - Scope gate / scope authorisation (DROPPED by Bryan's decision).
-- Work windows / business-hours shaping (REJECTED — 24/7 by decision).
-- ROE `*` implementation (separate Codex worker, in flight — do not duplicate).
-- Retry-state hang fix + rate-limit/backoff wiring (separate Codex worker, in flight — do not duplicate).
+- Work windows / business-hours shaping (REJECTED -- 24/7 by decision).
+- ROE `*` implementation (separate Codex worker, in flight -- do not duplicate).
+- Retry-state hang fix + rate-limit/backoff wiring (separate Codex worker, in flight -- do not duplicate).
 - CLI merges (DONE, commit `9e8e935c`).
 - Rust migration (PARKED).
 - Loop restart (loop stays STOPPED, cycle 6 HELD, until Bryan says restart).
@@ -125,4 +125,4 @@
 - Actual provider quota tiers (GitHub, etc.) are NOT encoded in the autopilot path. Quotas must come from the configured account's actual plan.
 - Reported CPU/memory numbers are one environment sample; cgroup quotas / sustained headroom not verified. Re-measure in Phase 2.1.
 - Feed volumes vary. Figures are one local snapshot; RSS snapshot had only 2 successful sources.
-- Threshold values (never-start list contents, surface threshold e.g. 500, age cutoff) are starting proposals — tune from data.
+- Threshold values (never-start list contents, surface threshold e.g. 500, age cutoff) are starting proposals -- tune from data.

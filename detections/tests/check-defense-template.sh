@@ -3,9 +3,9 @@
 # Documentation-claim consistency gate for the inline Sigma correlation template
 # in the defense guide (see check-defense-template.py for the assertions). It
 # proves the four present-tense facts docs/defense-{ko,en}.md state about their
-# base template — `sigma check` passes with zero errors, the correlation converts
+# base template -- `sigma check` passes with zero errors, the correlation converts
 # on splunk/eql/loki, and lucene/kusto reject it with "Backend does not support
-# correlation rules" — and that the two languages carry a byte-identical Sigma rule
+# correlation rules" -- and that the two languages carry a byte-identical Sigma rule
 # body. The template lives as prose outside detections/sigma/ on purpose (it is a
 # generic behavioural rule, not grounded in FORGE source), so no suite re-ran those
 # claims; an upstream sigma-cli or backend change could make the prose silently
@@ -19,14 +19,14 @@
 #
 # No host dependency beyond Docker: the pinned sigma-cli and its four backends are
 # installed inside the container, the two defense guides are mounted read-only, and
-# the extracted YAML is written only under the container's /tmp — nothing is
+# the extracted YAML is written only under the container's /tmp -- nothing is
 # installed on the host and nothing is written to the repo tree. The version and
 # image overrides are inherited from the environment, matching the detection
 # suites (PYTHON_IMAGE, SIGMA_CLI_VERSION).
 #
 # Usage:   detections/tests/check-defense-template.sh
 # Env:     PYTHON_IMAGE      (default python:3.12-slim)
-#          SIGMA_CLI_VERSION (default 3.1.0 — the pinned reference version)
+#          SIGMA_CLI_VERSION (default 3.1.0 -- the pinned reference version)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

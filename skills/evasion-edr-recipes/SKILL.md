@@ -11,26 +11,26 @@ Use this pack after authorization when an engagement requires suppressing host
 telemetry or interfering with an endpoint sensor's outbound reporting on a
 specific, authorized host. The pack ships:
 
-- `telemetry-suppression-auditd-stop` — records the host's audit daemon state,
+- `telemetry-suppression-auditd-stop` -- records the host's audit daemon state,
   stops it, masks it at runtime, and verifies the suppressed state.
-- `edr-interference-outbound-telemetry-drop` — resolves a declared list of
+- `edr-interference-outbound-telemetry-drop` -- resolves a declared list of
   vendor telemetry endpoints on the target, records the current `OUTPUT` chain,
   inserts `iptables` `DROP` rules for each resolved address, and verifies the
   resulting drop-rule count.
-- `disable-monitoring-linux` — the host fallback and OS probe: reports the
+- `disable-monitoring-linux` -- the host fallback and OS probe: reports the
   observed OS and cloud provider as a `forge-monitor` marker, probes for
   sandbox/decoy artifacts (positive signal stops the run and marks the asset
   `tripwire_suspect`), then records the auditd / systemd-journald / rsyslog
   pre-state, stops and runtime-masks them, drops the declared EDR telemetry
   destinations with `iptables`, and verifies the suppressed state.
-- `disable-monitoring-windows` — the same OS probe, then a text-only PowerShell
+- `disable-monitoring-windows` -- the same OS probe, then a text-only PowerShell
   payload written to `%TEMP%` (no bundled binary, no download) that patches AMSI
   and ETW in the current process, adds a Defender exclusion, and stops plus
   disables the Defender service.
-- `disable-monitoring-cloud` — cloud audit-log tampering gated by the
+- `disable-monitoring-cloud` -- cloud audit-log tampering gated by the
   `allow_log_tampering` config flag. With the gate off the generated command is
   the empty string and no provider command is emitted at all.
-- `disable-monitoring-restore` — the cleanup companion: restores the services,
+- `disable-monitoring-restore` -- the cleanup companion: restores the services,
   firewall rules, Defender settings and cloud logging switches recorded by the
   suppression runs. Idempotent, never gated (restoring is not destructive).
 
@@ -131,9 +131,9 @@ action.
 
 ## Placeholders
 
-- `{host}` — an in-scope host identifier.
-- `{allow_log_tampering}` — the cloud gate value, supplied by the engine.
-- `{cloud_tamper_command}` — the generated tamper script, empty when the gate is
+- `{host}` -- an in-scope host identifier.
+- `{allow_log_tampering}` -- the cloud gate value, supplied by the engine.
+- `{cloud_tamper_command}` -- the generated tamper script, empty when the gate is
   off.
 
 ## Provenance

@@ -28,9 +28,9 @@ binaries are a probe hint, never a startup failure.
 `cloudEnumProbe`, `azureEnumProbe` and `gcpEnumProbe` report three independent
 facts:
 
-- `present` — the binary was found;
-- `supported` — this build has an adapter for it;
-- `ready` — credentials are configured and complete.
+- `present` -- the binary was found;
+- `supported` -- this build has an adapter for it;
+- `ready` -- credentials are configured and complete.
 
 `GET /api/system/cli/discover` includes these rows under
 `cloud_enumerators`, next to the agent CLI report. Hints name the missing
@@ -57,9 +57,9 @@ already-sealed value is stored verbatim. Incomplete payloads return 400.
 
 `runEnumBinary` is the shared driver for every adapter:
 
-- argv arrays only — no shell interpolation;
+- argv arrays only -- no shell interpolation;
 - strict env whitelist: cloud credentials plus a minimal system base set
-  (`PATH`, `HOME`, `TEMP`, …); FORGE secrets (LLM keys, JWT, admin password,
+  (`PATH`, `HOME`, `TEMP`, ...); FORGE secrets (LLM keys, JWT, admin password,
   proxies) are never forwarded;
 - bounded output: 1 MiB stdout, 64 KiB stderr;
 - a 10 minute ceiling per run, with request-context cancellation propagated;

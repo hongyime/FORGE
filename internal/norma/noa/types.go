@@ -7,11 +7,11 @@
 // compress, tracks state, applies a compress decision, and prunes ranges. It
 // never calls a model.
 //
-// That is precisely why the core can be a pure library — its one external
+// That is precisely why the core can be a pure library -- its one external
 // dependency, the summarizer, is reduced to a string input.
 //
-// Ported from acp-kernel (MIT, Copyright © 2026 ranxianglei). See
-// docs/noa-实施方案.md for the full specification, including every deliberate
+// Ported from acp-kernel (MIT, Copyright (c) 2026 ranxianglei). See
+// the NOA design document for the full specification, including every deliberate
 // deviation from upstream.
 package noa
 
@@ -39,7 +39,7 @@ const (
 // on. The host projects its own message type into these and reassembles them
 // afterwards; noa never sees the host's types.
 //
-// Text is the bare body with any ref tag already stripped — the tag must not
+// Text is the bare body with any ref tag already stripped -- the tag must not
 // reach the identity hash, or the id would drift every time the tag is
 // re-rendered.
 type CoreMessage struct {
@@ -82,7 +82,7 @@ type CompressionBlock struct {
 	// CompressedTokens is how much the absorbed content cost, for reporting.
 	CompressedTokens int
 	// StartRef/EndRef span the block's ACTUAL coverage (derived from
-	// EffectiveMessageIDs), not the refs the model requested — otherwise the
+	// EffectiveMessageIDs), not the refs the model requested -- otherwise the
 	// model's ledger drifts from reality.
 	StartRef  string
 	EndRef    string

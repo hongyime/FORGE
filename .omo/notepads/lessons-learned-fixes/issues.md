@@ -15,9 +15,9 @@ _Auto-scaffolded by /ulw-execute. Append new entries below - never overwrite._
 - A duplicate F3 run held 127.0.0.1:18787 and container forge-f3-pg (55499) during verification; re-ran isolated on 18788/55599 and cleaned up both runs afterwards.
 - Pre-existing untracked `server/feed/targets.txt` remains in the worktree (not produced by this QA run; created 16:19 by the concurrent run).
 
-## 2026-10-29 — execution issues (resolved / carried)
+## 2026-10-29 -- execution issues (resolved / carried)
 - RESOLVED: TestSchedulerFindingClaimsExactlyOnce was order-dependent (leaked schedulers from tests passing context.Background() advanced last_finding_id). Fixed by cancelling every test server ctx (todo 38); full suite passed twice.
-- RESOLVED: control-node local launch (F2 blocker) — fixed in 83af4265.
+- RESOLVED: control-node local launch (F2 blocker) -- fixed in 83af4265.
 - CARRIED (known limitation): Docker image build and `nuclei -validate` are statically proven only; no image build/scan was run.
 - CARRIED: distributed mode never exercised with a real Redis across two hosts; tests use a fake queue + shared Postgres.
 - PRE-EXISTING (unrelated): agent/cli TestSmartPS1ShimResolvesToNodeTarget / TestSmartCmdShimResolvesToNodeTarget fail on Linux; untouched by this branch.

@@ -3,36 +3,36 @@
 The network-layer companion to the [Sigma rules](../sigma/). These [Suricata](https://suricata.io)
 signatures cover the two FORGE artifacts that are observable on the wire, and every indicator is grounded in a
 string or behaviour verified in this repository's source, not inferred. The host, log, and SIEM layers live
-under [`../sigma/`](../sigma/); the defense guide ([Korean](../../docs/defense-ko.md) ·
+under [`../sigma/`](../sigma/); the defense guide ([Korean](../../docs/defense-ko.md) .
 [English](../../docs/defense-en.md)) explains the full picture.
 
-## Rules — [`forge.rules`](forge.rules)
+## Rules -- [`forge.rules`](forge.rules)
 
-- **sid 1000001** — `FORGE enrichment prober User-Agent`. An inbound HTTP `GET` whose User-Agent starts with
-  `forge-enrich/` — the asset-enrichment prober (`enrich/enrich.go:233`). The single-request presence
+- **sid 1000001** -- `FORGE enrichment prober User-Agent`. An inbound HTTP `GET` whose User-Agent starts with
+  `forge-enrich/` -- the asset-enrichment prober (`enrich/enrich.go:233`). The single-request presence
   indicator. `classtype: attempted-recon`.
-- **sid 1000002** — `FORGE enrichment prober high-rate enumeration`. The same User-Agent crossing a
-  `detection_filter` rate of **30 requests in 300 s per source** — the machine-speed velocity a single-hit
+- **sid 1000002** -- `FORGE enrichment prober high-rate enumeration`. The same User-Agent crossing a
+  `detection_filter` rate of **30 requests in 300 s per source** -- the machine-speed velocity a single-hit
   rule misses. Mirrors the Sigma correlation `forge_enrich_scan_velocity`. `classtype: attempted-recon`.
-- **sid 1000003** — `FORGE worker WebFetch User-Agent`. An inbound HTTP request whose User-Agent starts with
-  `norma/` — the norma SDK's WebFetch tool (`internal/norma/tool/webfetch.go`). This UA is hardcoded across all norma
-  versions (v0.1.0–v0.4.3, verified) and reaches the target through the recording proxy, which does not
+- **sid 1000003** -- `FORGE worker WebFetch User-Agent`. An inbound HTTP request whose User-Agent starts with
+  `norma/` -- the norma SDK's WebFetch tool (`internal/norma/tool/webfetch.go`). This UA is hardcoded across all norma
+  versions (v0.1.0-v0.4.3, verified) and reaches the target through the recording proxy, which does not
   modify request headers (`traffic/traffic.go`). Unlike the enrich prober, this fires during the **attack
   phase** (active vulnerability probing). `classtype: attempted-recon`.
 
-## Scope and honesty — read before deploying
+## Scope and honesty -- read before deploying
 
 - **Two FORGE User-Agents are network-observable.** The enrich prober sends `forge-enrich/1.0`
   (`enrich/enrich.go:233`) during reconnaissance; the norma SDK's WebFetch tool sends `norma/0.4`
   (`internal/norma/tool/webfetch.go`) during the attack phase. The recording proxy (`traffic/traffic.go`) does not
   modify request headers, so both UAs reach the target on the wire. Other worker tools (Bash subprocesses
-  like `curl`, `nmap`) use their own User-Agents — detect those with generic scanner signatures and the
+  like `curl`, `nmap`) use their own User-Agents -- detect those with generic scanner signatures and the
   behavioural SIEM rules under [`../sigma/`](../sigma/).
 - **The User-Agent is only visible in plaintext.** It appears where traffic is plaintext HTTP or inspected at
   a TLS-terminating proxy / WAF. End-to-end TLS encrypts it, so deploy these where you actually see the HTTP
   request buffer.
 - **A static User-Agent can be changed** by the operator, so its absence does **not** mean safety. The durable
-  signal is behaviour — rate and breadth — which is why sid 1000002 (and the Sigma correlation layer) key on
+  signal is behaviour -- rate and breadth -- which is why sid 1000002 (and the Sigma correlation layer) key on
   velocity, and why pure web multi-stage detection needs base rules specific to your environment.
 - **Deliberately omitted.** The audit-control marker is an operator-side log artifact, not
   target-facing traffic - detect it with
@@ -43,7 +43,7 @@ under [`../sigma/`](../sigma/); the defense guide ([Korean](../../docs/defense-k
   every indicator is verified in this repository's source; sid 1000003 is the single carve-out. Its `norma/`
   User-Agent is hardcoded in the norma SDK (`internal/norma/tool/webfetch.go`), which FORGE vendors at
   `v0.4.3` under `internal/norma/`, so the string is grounded in that vendored upstream code (hardcoded
-  across v0.1.0–v0.4.3, verified) rather than a FORGE-authored file. This is why the
+  across v0.1.0-v0.4.3, verified) rather than a FORGE-authored file. This is why the
   indicator-source test re-reads FORGE's own emitters but not this one. The
   [indicators list](../indicators/README.md) states the same caveat; it is noted here too so the
   "verified in this repository's source" claim above holds without an unstated exception.
@@ -63,7 +63,7 @@ cannot pass with a silently dropped signature.
 
 To confirm the rules actually fire, a reproducible regression test lives in
 [`../tests/suricata/`](../tests/suricata/). It runs this same load check first, then synthesizes a
-deterministic capture with scapy, runs `suricata -r` over it, and asserts the alert counts — needing only
+deterministic capture with scapy, runs `suricata -r` over it, and asserts the alert counts -- needing only
 Docker:
 
 ```sh
@@ -71,8 +71,8 @@ detections/tests/suricata/run.sh
 ```
 
 It asserts that sid 1000001 fires exactly once per probe (35 over a 35-flow capture), that sid 1000002
-trips past the 30-in-300 s rate (**5** alerts on Suricata 8.0.7, flows 31–35), and that the same capture
-with a benign browser User-Agent produces **0** alerts — confirming the signatures are specific. See
+trips past the 30-in-300 s rate (**5** alerts on Suricata 8.0.7, flows 31-35), and that the same capture
+with a benign browser User-Agent produces **0** alerts -- confirming the signatures are specific. See
 [`../tests/README.md`](../tests/README.md). To check against your own traffic instead, capture a loopback
 `curl -A 'forge-enrich/1.0'` against a local server and read the alerts:
 

@@ -160,7 +160,7 @@ func TestAbortCausesAreWellFormed(t *testing.T) {
 }
 
 func TestFirstLineCapsByRuneNotByte(t *testing.T) {
-	if got := firstLine(strings.Repeat("恢复", 10), 5); got != "恢复恢复恢…" {
+	if got := firstLine(strings.Repeat("恢复", 10), 5); got != "恢复恢复恢..." {
 		t.Fatalf("firstLine split a Unicode character: %q", got)
 	}
 	if got := firstLine("头\n尾", 100); got != "头" {

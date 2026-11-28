@@ -10,10 +10,10 @@ import (
 )
 
 func TestDeferredSystem_NoGlobal(t *testing.T) {
-	// No global MCP names → plain single-segment system, no cache boundary.
+	// No global MCP names -> plain single-segment system, no cache boundary.
 	sys, boundary := deferredSystem("SYS", DeferredInfo{})
 	if len(sys) != 1 || sys[0] != "SYS" || boundary != 0 {
-		t.Fatalf("expected [SYS],0 — got %v,%d", sys, boundary)
+		t.Fatalf("expected [SYS],0 -- got %v,%d", sys, boundary)
 	}
 }
 
@@ -39,7 +39,7 @@ func TestDeferredSystem_GatedNotInBlock(t *testing.T) {
 	// A skill-gated server's tools are deferred but NOT in the global block.
 	def := DeferredInfo{
 		Deferred:    []string{"mcp__browser__navigate", "mcp__secret__do"},
-		GlobalNames: []string{"mcp__browser__navigate"}, // secret gated → excluded
+		GlobalNames: []string{"mcp__browser__navigate"}, // secret gated -> excluded
 	}
 	sys, _ := deferredSystem("SYS", def)
 	if strings.Contains(sys[1], "mcp__secret__do") {
@@ -66,7 +66,7 @@ func TestSeedUnlockFromHistory(t *testing.T) {
 	if strings.Join(got, ",") != "browsing,recon" {
 		t.Fatalf("unlocked=%v want [browsing recon]", got)
 	}
-	seedUnlockFromHistory(msgs, nil) // nil → no-op, no panic
+	seedUnlockFromHistory(msgs, nil) // nil -> no-op, no panic
 }
 
 // TestUnlockGatingFlow mirrors what OnInvoke / seedUnlockFromHistory do: a gated

@@ -4,11 +4,11 @@ import "testing"
 
 // TestActivityPageSessions covers the reverse-paginated, per-session history added
 // for the SSE remediation: Main/Plan/Worker filtering, before-cursor paging without
-// gaps/overlap, hasMore, and the task-level snapshot cursor. Mirrors docs §11.1.
+// gaps/overlap, hasMore, and the task-level snapshot cursor. Mirrors docs section 11.1.
 func TestActivityPageSessions(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -44,7 +44,7 @@ func TestActivityPageSessions(t *testing.T) {
 		appendN(1, Activity{Worker: "planner", Kind: "text", Summary: "p"})
 		appendN(1, Activity{NodeID: &intentA, Worker: "work#1", Kind: "text", Summary: "a"})
 	}
-	appendN(5, Activity{NodeID: &intentA, Worker: "work#1", Kind: "text", Summary: "a2"}) // workerA → 30 total
+	appendN(5, Activity{NodeID: &intentA, Worker: "work#1", Kind: "text", Summary: "a2"}) // workerA -> 30 total
 	appendN(5, Activity{NodeID: &intentB, Worker: "work#2", Kind: "text", Summary: "b"})
 
 	// snapshot cursor = max id across the whole task.
@@ -118,18 +118,18 @@ func TestActivityPageSessions(t *testing.T) {
 	if latest[len(latest)-1].ID != wa[len(wa)-1].ID {
 		t.Fatalf("latest page missing newest record")
 	}
-	// snapshot cursor is the whole-task max, ≥ any session's max.
+	// snapshot cursor is the whole-task max, >= any session's max.
 	if snap < wa[len(wa)-1].ID {
 		t.Fatalf("snapshot %d < workerA max %d", snap, wa[len(wa)-1].ID)
 	}
 }
 
 // TestListByKindPage covers the paged worker(intent) list that lets the session list
-// reach past the old fixed 300 cap (docs §8 / §11.1 item 10).
+// reach past the old fixed 300 cap (docs section 8 / section 11.1 item 10).
 func TestListByKindPage(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -165,7 +165,7 @@ func TestListByKindPage(t *testing.T) {
 		if len(items) == 0 || !hasMore {
 			break
 		}
-		// newest-first within a page → the oldest (smallest id) is last; page older
+		// newest-first within a page -> the oldest (smallest id) is last; page older
 		// history before it next.
 		before = items[len(items)-1].ID
 	}
@@ -173,6 +173,6 @@ func TestListByKindPage(t *testing.T) {
 		t.Fatalf("paged intents = %d, want %d", len(seen), total)
 	}
 	if pages < 3 {
-		t.Fatalf("expected ≥3 pages for %d items at size 10, got %d", total, pages)
+		t.Fatalf("expected >=3 pages for %d items at size 10, got %d", total, pages)
 	}
 }

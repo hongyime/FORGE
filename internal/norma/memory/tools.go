@@ -51,7 +51,7 @@ func RecallTool(s *Store) tool.CoreTool {
 func RecordTool(s *Store) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "RecordMemory",
-		Description: "Saves a durable fact to long-term memory so it persists across sessions. Record stable facts (user preferences, project constraints, decisions) — not transient conversation detail.",
+		Description: "Saves a durable fact to long-term memory so it persists across sessions. Record stable facts (user preferences, project constraints, decisions) -- not transient conversation detail.",
 		Prompt:      "type is one of: user (about the user), feedback (how you should work), project (ongoing work/constraints), reference (external resources). Give a short name and a one-line description.",
 		Schema: map[string]any{
 			"type": "object",

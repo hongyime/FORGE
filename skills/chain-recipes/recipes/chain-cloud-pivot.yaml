@@ -5,13 +5,13 @@ match:
   prior_state:
     - target-authorization-confirmed
     - cloud-instance-access
-notes: "Full cloud pivot chain from instance access to account takeover. Metadata service → credentials → cross-account pivot."
+notes: "Full cloud pivot chain from instance access to account takeover. Metadata service -> credentials -> cross-account pivot."
 steps:
   - tool: bash
     transport: proxy
     params:
       command: |
-        echo "Chain: metadata → credentials → pivot"
+        echo "Chain: metadata -> credentials -> pivot"
         echo "Step 1: Identify cloud provider (AWS/GCP/Azure)"
     needs_llm: false
     timeout_seconds: 10

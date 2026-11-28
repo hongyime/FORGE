@@ -65,8 +65,8 @@ type oaStreamOpts struct {
 }
 
 // toOpenAIMessages flattens the unified model into OpenAI's role-based format:
-// assistant tool_use → tool_calls; user-embedded tool_result → standalone
-// role:tool messages; system prompt → leading system message (FR-03.6).
+// assistant tool_use -> tool_calls; user-embedded tool_result -> standalone
+// role:tool messages; system prompt -> leading system message (FR-03.6).
 func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 	out := make([]oaMessage, 0, len(msgs)+1)
 	if system != "" {
@@ -86,7 +86,7 @@ func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 					// DeepSeek-style thinking mode requires the previous turn's
 					// reasoning_content to be passed back verbatim; dropping it
 					// makes the API reject the request with a 400. Thinking text
-					// lives in b.Thinking (not b.Text) — see ContentBlock.
+					// lives in b.Thinking (not b.Text) -- see ContentBlock.
 					reasoning.WriteString(b.Thinking)
 				case BlockToolUse:
 					tc := oaToolCall{ID: b.ID, Type: "function"}
@@ -112,7 +112,7 @@ func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 			// preserves user/assistant alternation for gateways that enforce it
 			// (dropping it would leave two adjacent user messages).
 			if om.Content == "" && len(om.ToolCalls) == 0 {
-				om.Content = "…"
+				om.Content = "..."
 			}
 			out = append(out, om)
 		case RoleUser:
@@ -143,7 +143,7 @@ func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 const reasoningElidedPlaceholder = "(reasoning elided by context compaction)"
 
 // sanitizeOpenAIMessages enforces, at the provider boundary, the two structural
-// invariants OpenAI-compatible endpoints validate — regardless of what produced
+// invariants OpenAI-compatible endpoints validate -- regardless of what produced
 // req.Messages (noa compaction, the built-in compactor, or a host that assembled
 // them directly):
 //
@@ -185,7 +185,7 @@ func sanitizeOpenAIMessages(msgs []oaMessage, thinking bool) []oaMessage {
 		// An assistant message must carry content or tool_calls; a turn emptied by
 		// the drop above would serialize to a bare {"role":"assistant"} and 400.
 		if msgs[i].Content == "" && len(msgs[i].ToolCalls) == 0 {
-			msgs[i].Content = "…"
+			msgs[i].Content = "..."
 		}
 	}
 	// Pass 2: drop role:tool messages whose call no longer survives.
@@ -224,7 +224,7 @@ func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, 
 		thinkingType = req.Thinking
 	}
 	// The request is in thinking mode when either a thinking type is set (a
-	// `thinking` body field goes out) or a reasoning effort is configured — the
+	// `thinking` body field goes out) or a reasoning effort is configured -- the
 	// same providers that then demand reasoning_content be echoed back.
 	thinking := thinkingType != "" || p.cfg.ReasoningEffort != ""
 
@@ -270,9 +270,9 @@ func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, 
 // empty response is re-requested before it is surfaced as-is (override per
 // Config with EmptyResponseRetries). Kept low and separate from the
 // network-level retries() knob: an empty-response retry re-sends the whole
-// prompt (expensive on large contexts), and the failure is effectively binary —
+// prompt (expensive on large contexts), and the failure is effectively binary --
 // a transient parser/sampling glitch clears on the next attempt, a deterministic
-// stall never does — so a third+ attempt mostly burns tokens.
+// stall never does -- so a third+ attempt mostly burns tokens.
 const emptyResponseRetries = 2
 
 // isEmptyResponseRetryable reports whether a completed response that produced no
@@ -303,7 +303,7 @@ func (p *openaiProvider) Stream(ctx context.Context, req CompletionRequest) iter
 
 			// Consume one attempt's stream. State is fresh per attempt (a retry
 			// re-reads from a new response). emitted tracks whether any content
-			// event was yielded — a retry only happens when nothing was, so the
+			// event was yielded -- a retry only happens when nothing was, so the
 			// consumer never sees duplicated content across attempts.
 			scan := newSSEScanner(resp.Body)
 			started := map[int]bool{}
@@ -416,7 +416,7 @@ func (p *openaiProvider) Complete(ctx context.Context, req CompletionRequest) (M
 // parseOpenAIResponse decodes a non-streaming Chat Completions response body into
 // the neutral Message model. reasoning_content/reasoning (a reasoning model's
 // thinking) is mapped to a thinking block; content to a text block; tool_calls to
-// tool_use blocks — the same shape the streaming path accumulates.
+// tool_use blocks -- the same shape the streaming path accumulates.
 func parseOpenAIResponse(raw []byte) (Message, string, Usage, error) {
 	var r struct {
 		Choices []struct {
@@ -468,7 +468,7 @@ func parseOpenAIResponse(raw []byte) (Message, string, Usage, error) {
 		blocks = append(blocks, TextBlock(ch.Message.Content))
 	} else if ch.Message.Refusal != "" {
 		// A refused turn carries content:null and the reason in `refusal`. Reading
-		// only content would hand the caller an empty assistant turn — the model
+		// only content would hand the caller an empty assistant turn -- the model
 		// did answer, it just declined.
 		blocks = append(blocks, TextBlock(ch.Message.Refusal))
 	}
@@ -486,14 +486,14 @@ func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "…"
+	return s[:max] + "..."
 }
 
 // pickReasoning returns the thinking text a Chat Completions payload carries,
 // taking the first non-empty field in priority order. Gateways disagree on the
 // name: reasoning_content is the DeepSeek style; `reasoning` is what OpenRouter
 // and vLLM's reasoning parsers emit; `reasoning_text` shows up on some others.
-// Reading only one silently drops a whole turn of thinking — and when the model
+// Reading only one silently drops a whole turn of thinking -- and when the model
 // puts everything there (an unclosed </think>), the turn decodes to an empty
 // message that looks like the model just said nothing. Trying them in order also
 // deduplicates: a gateway that echoes the same text in two fields (e.g. chutes.ai

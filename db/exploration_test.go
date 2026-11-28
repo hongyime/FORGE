@@ -8,7 +8,7 @@ import (
 func TestExplorationFlow(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -32,7 +32,7 @@ func TestExplorationFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// frontier ordered by priority desc → i2(8) before i1(5)
+	// frontier ordered by priority desc -> i2(8) before i1(5)
 	fr, err := es.Frontier(10)
 	if err != nil {
 		t.Fatal(err)
@@ -66,8 +66,8 @@ func TestExplorationFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// lineage: ancestors of the finding traced backward — here {i2, find} joined by
-	// the yields edge. The proves→goal edge is DOWNSTREAM (goal must be excluded),
+	// lineage: ancestors of the finding traced backward -- here {i2, find} joined by
+	// the yields edge. The proves->goal edge is DOWNSTREAM (goal must be excluded),
 	// and the unrelated intent i1 is not on any path to the finding (excluded too).
 	lnNodes, lnEdges, err := es.FindingLineage(find)
 	if err != nil {
@@ -119,7 +119,7 @@ func TestExplorationFlow(t *testing.T) {
 func TestIntentPauseResumeAndCancelCleanup(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -252,7 +252,7 @@ func TestIntentPauseResumeAndCancelCleanup(t *testing.T) {
 func TestNodesPageQueryMatchesID(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 
@@ -300,7 +300,7 @@ func TestNodesPageQueryMatchesID(t *testing.T) {
 func TestFrontierHonorsDependsOn(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 

@@ -6,10 +6,10 @@
 //
 // Phase progression:
 //
-//	InitialRecon → Enum → Exploit → Post → Report
-//	    ↓            ↓        ↓       ↓       ↓
+//	InitialRecon -> Enum -> Exploit -> Post -> Report
+//	    v            v        v       v       v
 //	 [det. recipes] [det.]   [LLM]   [det.]  [LLM]
-//	    ↓            ↓        ↓       ↓       ↓
+//	    v            v        v       v       v
 //	 checkpoint   checkpoint  ...   checkpoint  final
 //
 // Auto-looping: After each phase completes, the machine evaluates findings

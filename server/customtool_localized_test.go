@@ -9,17 +9,17 @@ import (
 	"forge/db"
 )
 
-// customtool.go 의 사용자 지정 도구 CRUD·시험 실행 엔드포인트가 writeErr 로 돌려주는
+// customtool.go 의 사용자 지정 도구 CRUD.시험 실행 엔드포인트가 writeErr 로 돌려주는
 // 검증 오류 응답을 영어 기본 출력으로 유지하는 회귀 방어 테스트다. 영어 기본 판정은 F3a 의
-// assertEnglishOutput(한글·중국어 한자 0, 라틴 문자 포함), 응답 본문 추출은 task_categories 테스트의
+// assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함), 응답 본문 추출은 task_categories 테스트의
 // decodeErrorField 를 재사용한다(같은 package server). 에이전트가 읽는 actool.Errorf 도구
 // 결과와 도구 스키마 description 은 두뇌 경계라 번역 대상이 아니며 이 테스트도 건드리지 않는다.
 
 // TestCustomToolErrorConstantsLocalized 는 writeErr 로 노출되는 상수 8종이 전부 영어 기본값임을
-// 단언한다. 이 중 둘(errCustomToolKeyExists·errCustomToolEditCustomOnly)은 핸들러가 먼저
+// 단언한다. 이 중 둘(errCustomToolKeyExists.errCustomToolEditCustomOnly)은 핸들러가 먼저
 // pg.GetTool(DB)을 거쳐야 도달하므로 아래 실제 HTTP 테스트로는 닿지 않는다. 상수 단언으로
 // 핀 고정하고, "어느 분기에서 이 상수가 쓰이는지"는 코드 경로 추적으로 확인했다
-// (goals_api·task_control 의 DB 경로 검증 밀도와 동일).
+// (goals_api.task_control 의 DB 경로 검증 밀도와 동일).
 func TestCustomToolErrorConstantsLocalized(t *testing.T) {
 	for _, c := range []struct{ name, msg string }{
 		{"keyFormat", errCustomToolKeyFormat},

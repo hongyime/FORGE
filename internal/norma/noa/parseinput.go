@@ -25,7 +25,7 @@ const (
 // CompressParseDiagnostics records how the arguments arrived.
 //
 // Ok and Kind answer different questions and are both needed. Ok is "were
-// usable ranges recovered" — the only thing a caller should branch on. Kind is
+// usable ranges recovered" -- the only thing a caller should branch on. Kind is
 // "how did they arrive", which keeps the malformation visible in logs even when
 // the recovery succeeded. A salvaged parse is correctly both Ok and
 // ParseTruncated.
@@ -122,7 +122,7 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 
 	res.Ranges = entriesToRanges(entries, res.TopLevelTopic, res.SummaryMaxChars, d)
 	if len(res.Ranges) == 0 && d.InvalidItems > 0 {
-		// Entries were present but none were usable — a malformed call.
+		// Entries were present but none were usable -- a malformed call.
 		d.Kind = ParseNoValidRanges
 		return res
 	}
@@ -133,8 +133,8 @@ func ParseCompressArgs(raw []byte) CompressParseResult {
 	return res
 }
 
-// decodeContent unwraps the content field, which arrives as an array, or — from
-// providers without strict tool support — as a JSON-encoded string of one.
+// decodeContent unwraps the content field, which arrives as an array, or -- from
+// providers without strict tool support -- as a JSON-encoded string of one.
 func decodeContent(rawContent any, d *CompressParseDiagnostics) ([]map[string]any, CompressParseKind) {
 	switch v := rawContent.(type) {
 	case []any:

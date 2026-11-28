@@ -8,7 +8,7 @@ package noa
 // The scan is bounded by maxScan in each direction: a tool exchange is local,
 // and an unbounded walk would let one stray id drag the whole conversation in.
 // Once the walk starts pulling messages in it stops at the first one that does
-// not belong — the pair is contiguous, so a gap means we are past it.
+// not belong -- the pair is contiguous, so a gap means we are past it.
 func AdjustBoundariesForToolPairs(start, end int, msgs []CoreMessage, maxScan int) (int, int) {
 	if start < 0 || end >= len(msgs) || start > end {
 		return start, end

@@ -46,7 +46,7 @@ var (
 	AbortWorkPausedByUser = cause("work_paused_by_user", "User paused this Worker intent",
 		"The user paused a running Worker. This call was cancelled and the intent moved to paused; the intent, facts, findings, and activity already recorded are kept and execution restarts from scratch after resume")
 	AbortWorkCancelledByUser = cause("work_cancelled_by_user", "User deleted this Worker intent",
-		"The user deleted a running Worker. This call was cancelled; after the Worker exits its write region the server applies the selected delete mode — a soft delete only marks it deleted and keeps all output, while a hard delete cascades the intent and downstream nodes supported only by it")
+		"The user deleted a running Worker. This call was cancelled; after the Worker exits its write region the server applies the selected delete mode -- a soft delete only marks it deleted and keeps all output, while a hard delete cascades the intent and downstream nodes supported only by it")
 	AbortWorkFinished = cause("work_finished", "Worker finished and released context",
 		"The Worker finished normally and the engine released its context in detachWork. This is not an interruption; if it appears in an interruption message, the cancellation and finish events raced")
 	AbortPausedRaceGuard = cause("paused_race_guard", "Refusing to start a run while paused",

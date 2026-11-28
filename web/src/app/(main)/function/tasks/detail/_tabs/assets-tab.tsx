@@ -99,7 +99,7 @@ function MethodBadge({ method }: { method: string }) {
         METHOD_COLOR[normalized] ?? "bg-muted text-muted-foreground",
       )}
     >
-      {normalized || "—"}
+      {normalized || "--"}
     </span>
   );
 }
@@ -113,7 +113,7 @@ function statusTone(code: number) {
 }
 
 function fmtBytes(value?: number | null) {
-  if (!value || !Number.isFinite(value) || value <= 0) return "—";
+  if (!value || !Number.isFinite(value) || value <= 0) return "--";
   const units = ["B", "KB", "MB"];
   const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
   return `${index === 0 ? value : (value / 1024 ** index).toFixed(1)} ${units[index]}`;
@@ -121,7 +121,7 @@ function fmtBytes(value?: number | null) {
 
 function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
   const clean = items.filter(Boolean);
-  if (clean.length === 0) return <span className="text-muted-foreground text-xs">—</span>;
+  if (clean.length === 0) return <span className="text-muted-foreground text-xs">--</span>;
   return (
     <div className="flex flex-wrap gap-1">
       {clean.map((item) => (
@@ -517,7 +517,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
-                <TableCell className="text-xs">{asset.icp || "—"}</TableCell>
+                <TableCell className="text-xs">{asset.icp || "--"}</TableCell>
                 <TableCell>
                   <SourceCell asset={asset} />
                 </TableCell>
@@ -542,7 +542,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.ip}</TableCell>
-                <TableCell className="font-mono text-xs">{asset.c_segment || "—"}</TableCell>
+                <TableCell className="font-mono text-xs">{asset.c_segment || "--"}</TableCell>
                 <TableCell>
                   <Chips items={asset.bound_domains ?? []} mono />
                 </TableCell>
@@ -578,10 +578,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
-                <TableCell className="font-mono text-xs">{asset.root_domain || "—"}</TableCell>
-                <TableCell className="text-xs">{asset.record_type || "—"}</TableCell>
+                <TableCell className="font-mono text-xs">{asset.root_domain || "--"}</TableCell>
+                <TableCell className="text-xs">{asset.record_type || "--"}</TableCell>
                 <TableCell className="max-w-xs truncate font-mono text-xs">
-                  {(Array.isArray(asset.record_value) ? asset.record_value.join(", ") : asset.record_value) || "—"}
+                  {(Array.isArray(asset.record_value) ? asset.record_value.join(", ") : asset.record_value) || "--"}
                 </TableCell>
                 <TableCell>
                   <SourceCell asset={asset} />
@@ -607,12 +607,12 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
-                <TableCell className="max-w-48 truncate font-medium text-xs">{asset.app_name || "—"}</TableCell>
+                <TableCell className="max-w-48 truncate font-medium text-xs">{asset.app_name || "--"}</TableCell>
                 <TableCell className="max-w-xs truncate font-mono text-xs" title={asset.url}>
-                  {asset.url || "—"}
+                  {asset.url || "--"}
                 </TableCell>
-                <TableCell className="text-xs">{asset.category || "—"}</TableCell>
-                <TableCell className="max-w-48 truncate text-xs">{asset.page_title || "—"}</TableCell>
+                <TableCell className="text-xs">{asset.category || "--"}</TableCell>
+                <TableCell className="max-w-48 truncate text-xs">{asset.page_title || "--"}</TableCell>
                 <TableCell>
                   <Chips items={asset.technologies ?? []} />
                 </TableCell>
@@ -647,7 +647,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
               return (
                 <TableRow key={asset.id}>
                   <TableCell className="max-w-xs truncate font-mono text-xs" title={address}>
-                    {address || "—"}
+                    {address || "--"}
                   </TableCell>
                   <TableCell>
                     {asset.status_code != null ? (
@@ -657,17 +657,17 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                         {asset.status_code}
                       </span>
                     ) : (
-                      "—"
+                      "--"
                     )}
                   </TableCell>
-                  <TableCell className="max-w-48 truncate text-xs">{asset.page_title || "—"}</TableCell>
+                  <TableCell className="max-w-48 truncate text-xs">{asset.page_title || "--"}</TableCell>
                   <TableCell className="text-xs tabular-nums">{fmtBytes(asset.content_length)}</TableCell>
                   <TableCell>
                     <Chips items={asset.technologies ?? []} />
                   </TableCell>
                   <TableCell>
                     {(asset.auth ?? []).length === 0 ? (
-                      <span className="text-muted-foreground text-xs">—</span>
+                      <span className="text-muted-foreground text-xs">--</span>
                     ) : (
                       (asset.auth ?? []).map((authItem) => {
                         const item = authItem as Record<string, string>;
@@ -704,7 +704,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                   <MethodBadge method={asset.method || ""} />
                 </TableCell>
                 <TableCell className="max-w-sm truncate font-mono text-xs" title={asset.url}>
-                  {asset.url || "—"}
+                  {asset.url || "--"}
                 </TableCell>
                 <TableCell>
                   <Chips

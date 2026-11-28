@@ -1,4 +1,4 @@
-# gRPC / GraphQL / queue depth testing for FORGE — research (todo 41)
+# gRPC / GraphQL / queue depth testing for FORGE -- research (todo 41)
 
 Date: 2026-11-01. Research only; no build, nothing vendored.
 
@@ -15,7 +15,7 @@ Date: 2026-11-01. Research only; no build, nothing vendored.
 1. **gRPC reflection / service inventory.**
    PhaseEnumerate (`runTypedEnumerate`) via a `protocol-depth-recipes` step:
    `grpcurl -plaintext <host:port> list` then `describe <service>`; bounded to
-   one host and N services, output parsed into facts. Missing `grpcurl` →
+   one host and N services, output parsed into facts. Missing `grpcurl` ->
    skip marker (same discipline as `auth-browser-recipes`).
 2. **gRPC authz differential.**
    PhaseExploit (`runTypedExploit`) using `authz_diff` semantics against a
@@ -46,7 +46,7 @@ Date: 2026-11-01. Research only; no build, nothing vendored.
 - No new tool required for GraphQL/queue (bash/WebFetch recipe steps suffice);
   a future `grpc_probe` tool would only be justified after grpcurl packaging is
   pinned (same pinned-binaries constraint as todo 35).
-- Missing binaries/endpoint probes → skip markers; all requests bounded and
+- Missing binaries/endpoint probes -> skip markers; all requests bounded and
   rate-limited by the recipe invoker.
 
 Decision: research GO for a recipe pack; gRPC binary adapter deferred.

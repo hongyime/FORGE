@@ -149,7 +149,7 @@ func stubSummary(s string) (string, bool) {
 	if len(r) <= SummaryStubChars {
 		return s, false
 	}
-	return string(r[:SummaryStubChars-1]) + "…", true
+	return string(r[:SummaryStubChars-1]) + "...", true
 }
 
 // hideCompressCallsNode is the pipeline stage wrapper.

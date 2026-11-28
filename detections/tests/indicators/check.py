@@ -12,7 +12,7 @@
 # claims to come from. So the realistic rot they miss is an upstream re-sync that
 # bumps the prober User-Agent to "forge-enrich/2.0" or rewrites the guard marker:
 # every rule still compiles, the layer still matches, the pcap test still fires on
-# the synthesized capture — and the deployed rule silently stops matching real
+# the synthesized capture -- and the deployed rule silently stops matching real
 # FORGE traffic. This test turns detections/README's claim ("every indicator is
 # grounded in a string verified in this repository's source, not inferred") and
 # CONTRIBUTING's first contribution contract into a guard a reviewer can re-run.
@@ -28,13 +28,13 @@
 #
 # The destructive-command tokens are handled separately and honestly: they are
 # generic hunting leads, not unique FORGE fingerprints, so the test only asserts
-# the correspondence the rule actually claims — each token appears both in FORGE's
+# the correspondence the rule actually claims -- each token appears both in FORGE's
 # guard deny-list (db/db.go) and in the hunting rule that mirrors it.
 #
 # It then validates the published, machine-readable indicator list
 # (detections/indicators/forge_indicators.csv): every row's value must still be
 # present in the source file(s) it cites and pinned in the rule(s) it cites, and
-# every fingerprint this test grounds must appear in the list — so the artifact a
+# every fingerprint this test grounds must appear in the list -- so the artifact a
 # defender imports cannot silently drift from the source it claims to come from.
 #
 # Finally it closes the loop on the two gates that fire this test: the CI workflow
@@ -74,7 +74,7 @@ INDICATORS = [
     },
     {
         "label": "platform-guard audit framing marker",
-        "value": "【FORGE 平台管控·非目标防御】",
+        "value": "【FORGE 平台管控.非目标防御】",
         "sources": ["guard/guard.go"],
         "rules": ["detections/sigma/forge_guard_audit_framing.yml"],
     },
@@ -136,7 +136,7 @@ for ind in INDICATORS:
             % (label, ", ".join(missing_files)))
     else:
         bad("%s: %r NOT found in any source file %s "
-            "(upstream drift — update the rule to match)"
+            "(upstream drift -- update the rule to match)"
             % (label, value, ind["sources"]))
 
 print("== 2/5  each rule still pins the indicator it is built on ==")
@@ -289,7 +289,7 @@ print("== 5/5  CI and the pre-commit hook both fire this test on any pinned sour
 # Two gates run this test only when a file they filter on changes: the CI workflow's
 # paths filter and the pre-commit hook's files regex. Every upstream source this test
 # reads must be covered by both, or a change touching only that source skips the test
-# on the gate that misses it — on CI the drift above passes the merge gate green, on
+# on the gate that misses it -- on CI the drift above passes the merge gate green, on
 # the hook it is never caught locally. The required set is derived from the indicators
 # themselves, so pinning a new source without wiring it into both gates fails here.
 # detections/** covers the rules, the CSV, and the tests, so only non-detections
@@ -325,7 +325,7 @@ else:
             if s in listed:
                 ok("%s %s paths covers %s" % (WORKFLOW_REL, trigger, s))
             else:
-                bad("%s %s paths is missing %s — a PR touching only that source "
+                bad("%s %s paths is missing %s -- a PR touching only that source "
                     "would skip this test and let source drift pass the merge gate"
                     % (WORKFLOW_REL, trigger, s))
 
@@ -359,7 +359,7 @@ else:
                 if pat.search(s):
                     ok("%s files covers %s" % (PRECOMMIT_REL, s))
                 else:
-                    bad("%s files is missing %s — a commit touching only that source "
+                    bad("%s files is missing %s -- a commit touching only that source "
                         "would skip the local hook while CI still runs it (the hook's "
                         "'same source scope as CI' promise is false for this file)"
                         % (PRECOMMIT_REL, s))

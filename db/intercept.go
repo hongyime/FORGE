@@ -107,8 +107,8 @@ func (d *DB) ToggleInterceptRule(id int64, enabled bool) error {
 }
 
 // CreateInterceptPending inserts a pending approval record and returns its ID.
-// convID == 0 → conversation_id stored as NULL (background task).
-// taskID == "" → task_id stored as NULL.
+// convID == 0 -> conversation_id stored as NULL (background task).
+// taskID == "" -> task_id stored as NULL.
 func (d *DB) CreateInterceptPending(ruleID, convID int64, taskID, agentName, toolName string, input []byte, reason string, audits ...*InterceptAudit) (int64, error) {
 	raw := json.RawMessage(input)
 	if len(raw) == 0 {
@@ -122,7 +122,7 @@ func (d *DB) CreateInterceptPending(ruleID, convID int64, taskID, agentName, too
 	if taskID != "" {
 		taskIDPtr = &taskID
 	}
-	// ruleID == 0 → NULL: the LLM fallback judge has no owning rule.
+	// ruleID == 0 -> NULL: the LLM fallback judge has no owning rule.
 	var ruleIDPtr *int64
 	if ruleID != 0 {
 		ruleIDPtr = &ruleID
@@ -143,7 +143,7 @@ func (d *DB) DecideInterceptPending(id int64, status string) error {
 
 // CreateDecidedIntercept inserts an intercept_pending row ALREADY in a final state
 // (status = 'allowed' | 'denied'), decided_at stamped now. Used to log allow/deny
-// rule matches for observability — they don't block and need no user action, so unlike
+// rule matches for observability -- they don't block and need no user action, so unlike
 // CreateInterceptPending (which starts 'pending') this records the outcome directly.
 func (d *DB) CreateDecidedIntercept(ruleID, convID int64, taskID, agentName, toolName string, input []byte, status, reason string, audits ...*InterceptAudit) (int64, error) {
 	raw := json.RawMessage(input)
@@ -158,7 +158,7 @@ func (d *DB) CreateDecidedIntercept(ruleID, convID int64, taskID, agentName, too
 	if taskID != "" {
 		taskIDPtr = &taskID
 	}
-	// ruleID == 0 → NULL: the LLM fallback judge has no owning rule.
+	// ruleID == 0 -> NULL: the LLM fallback judge has no owning rule.
 	var ruleIDPtr *int64
 	if ruleID != 0 {
 		ruleIDPtr = &ruleID

@@ -1,5 +1,5 @@
 // Package report renders a deliverable Markdown report from the exploration
-// graph: confirmed findings (with severity/evidence) (docs §15 P5).
+// graph: confirmed findings (with severity/evidence) (docs section 15 P5).
 package report
 
 import (

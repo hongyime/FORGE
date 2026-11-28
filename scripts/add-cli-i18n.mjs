@@ -3,7 +3,7 @@ import path from "node:path";
 
 const D = {
   en: {
-    hint: "Runs your local CLI with its own login — FORGE stores no credentials.",
+    hint: "Runs your local CLI with its own login -- FORGE stores no credentials.",
     p: {
       claudeCli: ["Claude Code", "Runs the locally installed Claude Code CLI; uses its own login, stores no API key"],
       geminiCli: ["Gemini CLI", "Runs the locally installed Gemini CLI; uses its own login, stores no API key"],
@@ -14,14 +14,14 @@ const D = {
     },
   },
   zh: {
-    hint: "使用本机 CLI 及其自带登录态运行，FORGE 不存储任何凭证。",
+    hint: "使用本机 CLI 及其自带登录态运行,FORGE 不存储任何凭证.",
     p: {
-      claudeCli: ["Claude Code", "运行本机已安装的 Claude Code CLI；使用其自带登录态，不存储 API 密钥"],
-      geminiCli: ["Gemini CLI", "运行本机已安装的 Gemini CLI；使用其自带登录态，不存储 API 密钥"],
-      opencodeCli: ["opencode", "运行本机已安装的 opencode CLI；使用其自带登录态，不存储 API 密钥"],
-      piCli: ["Pi", "运行本机已安装的 Pi CLI；使用其自带登录态，不存储 API 密钥"],
-      agyCli: ["Antigravity", "运行本机已安装的 Antigravity (agy) CLI；使用其自带登录态，不存储 API 密钥"],
-      copilotCli: ["Copilot CLI", "运行本机已安装的 GitHub Copilot CLI；使用其自带登录态，不存储 API 密钥"],
+      claudeCli: ["Claude Code", "运行本机已安装的 Claude Code CLI;使用其自带登录态,不存储 API 密钥"],
+      geminiCli: ["Gemini CLI", "运行本机已安装的 Gemini CLI;使用其自带登录态,不存储 API 密钥"],
+      opencodeCli: ["opencode", "运行本机已安装的 opencode CLI;使用其自带登录态,不存储 API 密钥"],
+      piCli: ["Pi", "运行本机已安装的 Pi CLI;使用其自带登录态,不存储 API 密钥"],
+      agyCli: ["Antigravity", "运行本机已安装的 Antigravity (agy) CLI;使用其自带登录态,不存储 API 密钥"],
+      copilotCli: ["Copilot CLI", "运行本机已安装的 GitHub Copilot CLI;使用其自带登录态,不存储 API 密钥"],
     },
   },
   ko: {
@@ -36,14 +36,14 @@ const D = {
     },
   },
   ja: {
-    hint: "ローカル CLI を独自のログインで実行します。FORGE は認証情報を保存しません。",
+    hint: "ローカル CLI を独自のログインで実行します.FORGE は認証情報を保存しません.",
     p: {
-      claudeCli: ["Claude Code", "ローカルにインストールされた Claude Code CLI を実行します。独自のログインを使用し、API キーは保存しません"],
-      geminiCli: ["Gemini CLI", "ローカルにインストールされた Gemini CLI を実行します。独自のログインを使用し、API キーは保存しません"],
-      opencodeCli: ["opencode", "ローカルにインストールされた opencode CLI を実行します。独自のログインを使用し、API キーは保存しません"],
-      piCli: ["Pi", "ローカルにインストールされた Pi CLI を実行します。独自のログインを使用し、API キーは保存しません"],
-      agyCli: ["Antigravity", "ローカルにインストールされた Antigravity (agy) CLI を実行します。独自のログインを使用し、API キーは保存しません"],
-      copilotCli: ["Copilot CLI", "ローカルにインストールされた GitHub Copilot CLI を実行します。独自のログインを使用し、API キーは保存しません"],
+      claudeCli: ["Claude Code", "ローカルにインストールされた Claude Code CLI を実行します.独自のログインを使用し,API キーは保存しません"],
+      geminiCli: ["Gemini CLI", "ローカルにインストールされた Gemini CLI を実行します.独自のログインを使用し,API キーは保存しません"],
+      opencodeCli: ["opencode", "ローカルにインストールされた opencode CLI を実行します.独自のログインを使用し,API キーは保存しません"],
+      piCli: ["Pi", "ローカルにインストールされた Pi CLI を実行します.独自のログインを使用し,API キーは保存しません"],
+      agyCli: ["Antigravity", "ローカルにインストールされた Antigravity (agy) CLI を実行します.独自のログインを使用し,API キーは保存しません"],
+      copilotCli: ["Copilot CLI", "ローカルにインストールされた GitHub Copilot CLI を実行します.独自のログインを使用し,API キーは保存しません"],
     },
   },
   es: {

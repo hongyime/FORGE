@@ -599,7 +599,7 @@ func osTokenFromText(text string) string {
 
 // assetHasAddress reports whether a domain asset already carries an address: a
 // populated ip field or an A/AAAA record value. Only subdomain assets are
-// consulted — a root_domain row never carries the address itself, so treating
+// consulted -- a root_domain row never carries the address itself, so treating
 // it as "domain without IP" would fire the correlation rule on every domain
 // task even after its children resolved.
 func assetHasAddress(a *db.Asset) bool {

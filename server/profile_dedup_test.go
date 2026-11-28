@@ -17,10 +17,10 @@ import (
 func TestLLMManagementRequestsRejectOversizedBodies(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping LLM management request limit test", err)
+		t.Skipf("database unavailable (%v) -- skipping LLM management request limit test", err)
 	}
 	if m.pg == nil {
-		t.Skip("postgres unavailable — skipping LLM management request limit test")
+		t.Skip("postgres unavailable -- skipping LLM management request limit test")
 	}
 	defer m.Close()
 
@@ -49,10 +49,10 @@ func TestLLMManagementRequestsRejectOversizedBodies(t *testing.T) {
 func TestProfileDedupConflict(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping profile dedup test", err)
+		t.Skipf("database unavailable (%v) -- skipping profile dedup test", err)
 	}
 	if m.pg == nil {
-		t.Skip("postgres unavailable — skipping profile dedup test")
+		t.Skip("postgres unavailable -- skipping profile dedup test")
 	}
 	defer m.Close()
 	td := t.TempDir()
@@ -111,7 +111,7 @@ func TestProfileDedupConflict(t *testing.T) {
 func TestProfileSaveValidatesBeforePersistence(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping profile validation test", err)
+		t.Skipf("database unavailable (%v) -- skipping profile validation test", err)
 	}
 	defer m.Close()
 	td := t.TempDir()

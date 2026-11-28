@@ -12,7 +12,7 @@ import (
 	"forge/db"
 )
 
-// TestTakeoverIntegration tests the full detection → takeover → evidence flow.
+// TestTakeoverIntegration tests the full detection -> takeover -> evidence flow.
 // It verifies that with all gates true (the default), takeover recipes execute
 // and evidence is stored as plaintext.
 func TestTakeoverIntegration(t *testing.T) {

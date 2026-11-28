@@ -10,7 +10,7 @@ import (
 // childProcAttr puts the child into its own process group so teardown can
 // signal the whole tree (CLIs may spawn helper processes).
 //
-// NOTE: the //go:build tag is load-bearing — "_posix.go" is not a recognized
+// NOTE: the //go:build tag is load-bearing -- "_posix.go" is not a recognized
 // GOOS constraint, so without the tag this file would compile on Windows too
 // and conflict with runner_windows.go.
 func childProcAttr() *syscall.SysProcAttr {

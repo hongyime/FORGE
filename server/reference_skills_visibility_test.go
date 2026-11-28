@@ -20,7 +20,7 @@ import (
 //  1. bind all seven *-recipes directories to agent A through the same DB helper
 //     the HTTP API uses (SetAgentSkillVisibility) and bind none to agent B;
 //  2. assert AgentSkillNames returns exactly those seven for A and none for B;
-//  3. drive the real runtime assembly path (wireAgentAugment → agent.ToolAugment):
+//  3. drive the real runtime assembly path (wireAgentAugment -> agent.ToolAugment):
 //     A must get the Skill meta-tool listing all seven, invoking it for
 //     evasion-recipes must return that skill's body, and B must get neither the
 //     meta-tool nor any of the seven names.
@@ -31,11 +31,11 @@ import (
 func TestReferenceSkillsVisibility(t *testing.T) {
 	dsn, _, err := db.DSN()
 	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
+		t.Skipf("no database config (%v) -- skipping", err)
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer pg.Close()
 
@@ -138,7 +138,7 @@ func TestReferenceSkillsVisibility(t *testing.T) {
 		preview = preview[:90]
 	}
 
-	// Negative branch: the unbound agent must surface none of the seven packs —
+	// Negative branch: the unbound agent must surface none of the seven packs --
 	// no Skill meta-tool at all, and no name leaking through any other tool.
 	if leaked := findToolByName(unboundTools, "Skill"); leaked != nil {
 		t.Fatalf("unbound agent %s got the Skill meta-tool", unboundKey)

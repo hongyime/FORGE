@@ -1,11 +1,11 @@
-# Test generation (plan → generate → heal)
+# Test generation (plan -> generate -> heal)
 
 End-to-end workflow for authoring and maintaining Playwright tests with `playwright-cli`. Every `playwright-cli` action emits the equivalent Playwright TypeScript, and that generated code is the raw material for every test. The sections below can be used independently:
 
-- **How generation works** — the core mechanic everything else relies on: actions become TypeScript, plus how to add assertions.
-- **Plan** — explore the app, produce a spec file describing what to test.
-- **Generate** — turn a spec into Playwright test files. Update the spec if it's vague or stale.
-- **Heal** — diagnose failing tests, fix the code, reconcile the spec with reality.
+- **How generation works** -- the core mechanic everything else relies on: actions become TypeScript, plus how to add assertions.
+- **Plan** -- explore the app, produce a spec file describing what to test.
+- **Generate** -- turn a spec into Playwright test files. Update the spec if it's vague or stale.
+- **Heal** -- diagnose failing tests, fix the code, reconcile the spec with reality.
 
 Plan / generate / heal lean on the same mechanic: run `npx playwright test --debug=cli` in the background, then `playwright-cli attach tw-XXXX` to drive the paused page interactively. See [playwright-tests.md](playwright-tests.md) for the debug/attach mechanics.
 
@@ -83,11 +83,11 @@ playwright-cli click e5
 
 Generated code captures actions but not assertions. Add expectations in your test using one of the recommended matchers:
 
-- `toBeVisible()` — element is rendered and visible
-- `toHaveText(text)` — element text content matches
-- `toHaveValue(value) / toBeEmpty()` — input/select value matches
-- `toBeChecked() / toBeUnchecked()` — checkbox state matches
-- `toMatchAriaSnapshot(snapshot)` — page (or locator) matches a partial accessibility snapshot
+- `toBeVisible()` -- element is rendered and visible
+- `toHaveText(text)` -- element text content matches
+- `toHaveValue(value) / toBeEmpty()` -- input/select value matches
+- `toBeChecked() / toBeUnchecked()` -- checkbox state matches
+- `toMatchAriaSnapshot(snapshot)` -- page (or locator) matches a partial accessibility snapshot
 
 Use `playwright-cli generate-locator <target>` to produce the locator expression for the assertion, and the snapshot/eval commands to capture the expected value.
 
@@ -174,7 +174,7 @@ test('seed', async ({ page }) => {
 });
 ```
 
-Preferred — push navigation into a fixture so scenario tests reuse it:
+Preferred -- push navigation into a fixture so scenario tests reuse it:
 
 ```ts
 // tests/fixtures.ts
@@ -270,8 +270,8 @@ Save under `specs/<feature>.plan.md`. Use this structure:
 
 Guidelines:
 
-- Each scenario is independent and starts from the seed's fresh state — never chain scenarios.
-- Scenario names are kebab-case and match the test file name (`should-add-single-todo` → `should-add-single-todo.spec.ts`).
+- Each scenario is independent and starts from the seed's fresh state -- never chain scenarios.
+- Scenario names are kebab-case and match the test file name (`should-add-single-todo` -> `should-add-single-todo.spec.ts`).
 - Cover happy path, edge cases, validation, negative flows, persistence.
 - Write steps at the user level ("Type 'Buy milk' into the input"), not the API level ("call `fill`").
 - Put observable outcomes in `- expect:` bullets; each becomes an assertion during generation.
@@ -290,7 +290,7 @@ Goal: take a spec file and produce Playwright test files. Optionally update the 
 
 ### 2.2 Generate one scenario
 
-For each target scenario, in sequence (never in parallel — scenarios share the seed session):
+For each target scenario, in sequence (never in parallel -- scenarios share the seed session):
 
 ```bash
 PLAYWRIGHT_HTML_OPEN=never npx playwright test <seed-file> --debug=cli   # background
@@ -300,7 +300,7 @@ playwright-cli attach tw-XXXX
 
 **Do not** just open the app url with playwright-cli, always go through the test to capture any custom setup done there.
 
-Walk the scenario's `Steps:` one by one with `playwright-cli`, treating the spec as the plan and the live app as the source of truth. If a step is vague ("click the button" — which button?), references an element that no longer exists, or contradicts the app's actual behaviour, use your judgement: update the spec to match what the app really does, then keep going. Editing the spec mid-generation is expected.
+Walk the scenario's `Steps:` one by one with `playwright-cli`, treating the spec as the plan and the live app as the source of truth. If a step is vague ("click the button" -- which button?), references an element that no longer exists, or contradicts the app's actual behaviour, use your judgement: update the spec to match what the app really does, then keep going. Editing the spec mid-generation is expected.
 
 Every action prints the equivalent Playwright TypeScript (see [How generation works](#0-how-generation-works)):
 
@@ -373,7 +373,7 @@ Goal: fix failing tests, and update the spec if the app's intended behaviour cha
 PLAYWRIGHT_HTML_OPEN=never npx playwright test
 ```
 
-Record the list of failing `<file>:<line>` entries and process them one at a time. Do not attempt parallel fixes — shared state and the single CLI session make that fragile.
+Record the list of failing `<file>:<line>` entries and process them one at a time. Do not attempt parallel fixes -- shared state and the single CLI session make that fragile.
 
 ### 3.2 Debug one failure
 
@@ -396,7 +396,7 @@ playwright-cli show --annotate         # ask the user to point somewhere
 
 Common causes: selector drift, new wrapper element, label/ARIA rename, timing (transition, async load), assertion text updated in the app, test data leaking between runs.
 
-Rehearse the corrected interaction with `playwright-cli` — the generated code in the output is what you paste back into the test.
+Rehearse the corrected interaction with `playwright-cli` -- the generated code in the output is what you paste back into the test.
 
 ### 3.3 Apply the fix
 
@@ -408,9 +408,9 @@ Never skip hooks or add sleeps as a fix. Never use `networkidle`.
 
 Open the spec referenced by the `// spec:` header in the test file and locate the scenario that matches the test.
 
-- **Fix was purely technical** (locator drift, better assertion shape) and the spec's user-level behaviour still matches the app → leave the spec alone.
-- **Fix changed user-visible steps, inputs, order, or expected outcomes** that the spec describes → update the spec to match reality. Keep the scenario id and file path stable; only the step / expect lines change.
-- **Unclear whether the app change is intentional** (spec is stale) **or a regression** (test was right, app is wrong) → **stop and ask the user**. Provide:
+- **Fix was purely technical** (locator drift, better assertion shape) and the spec's user-level behaviour still matches the app -> leave the spec alone.
+- **Fix changed user-visible steps, inputs, order, or expected outcomes** that the spec describes -> update the spec to match reality. Keep the scenario id and file path stable; only the step / expect lines change.
+- **Unclear whether the app change is intentional** (spec is stale) **or a regression** (test was right, app is wrong) -> **stop and ask the user**. Provide:
   - the scenario id (e.g. `2.3`),
   - the spec lines that no longer match,
   - the observed app behaviour (quote a snapshot excerpt or a concrete outcome).

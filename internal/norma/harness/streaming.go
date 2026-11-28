@@ -9,7 +9,7 @@ import (
 
 // streamExec is the streaming tool executor: tool_use blocks are registered as
 // they finish streaming and begin executing immediately, subject to a FIFO +
-// exclusivity rule — a concurrency-safe tool may run alongside other safe tools,
+// exclusivity rule -- a concurrency-safe tool may run alongside other safe tools,
 // but a non-safe tool requires exclusive access (no other tool executing) and
 // blocks every tool queued behind it until it finishes. Results are yielded in
 // arrival order; progress is yielded as soon as it arrives.
@@ -166,7 +166,7 @@ func (e *streamExec) finish() (consumerStopped, aborted bool) {
 		// toolCtx cancellation is either a parent cancel (pause/kill/shutdown) or the
 		// run's own MaxDuration deadline firing on an in-flight tool. Either way we
 		// synthesize interrupted results and report aborted; the turn loop then decides
-		// (parent-cancel → abort, budget-only → wrap-up) via ctx vs toolCtx.
+		// (parent-cancel -> abort, budget-only -> wrap-up) via ctx vs toolCtx.
 		if e.l.toolCtx.Err() != nil {
 			return !e.drainSynthetic("tool execution interrupted"), true
 		}

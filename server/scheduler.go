@@ -69,7 +69,7 @@ func (sc *Scheduler) Run(ctx context.Context) {
 }
 
 // init seeds the watermarks on first run so pre-existing findings/goals don't all
-// fire at once — only events created AFTER the scheduler first starts count.
+// fire at once -- only events created AFTER the scheduler first starts count.
 func (sc *Scheduler) init() {
 	if sc.mustState(schedKeyLastFinding) == "" {
 		var maxID int64
@@ -155,12 +155,12 @@ func (sc *Scheduler) fireIntervals(triggers []*db.AgentTrigger) {
 		}
 		// Trigger context reaches both agent input and transcript content, so keep it in English.
 		ctx := "\n\n[Scheduled trigger] " + now.Format("2006-01-02 15:04:05 MST")
-		sc.fire(tr.AgentKey, fmt.Sprintf("Scheduled · %s", now.Format("15:04")), tr.IntervalMessage+ctx, 0, false, "", "")
+		sc.fire(tr.AgentKey, fmt.Sprintf("Scheduled . %s", now.Format("15:04")), tr.IntervalMessage+ctx, 0, false, "", "")
 	}
 }
 
 // fireFindings fires on_finding triggers for findings above the persisted
-// watermark (monotonic node id → no double-fire across restarts).
+// watermark (monotonic node id -> no double-fire across restarts).
 func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -195,7 +195,7 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 		msgCtx := fmt.Sprintf("\n\n[Triggered by task finding]\nFinding: [%s/%s] %s",
 			e.VulnClass, e.Severity, e.Summary)
 		for _, tr := range want {
-			sc.fire(tr.AgentKey, fmt.Sprintf("Finding trigger · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fire(tr.AgentKey, fmt.Sprintf("Finding trigger . task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 }
@@ -238,13 +238,13 @@ func (sc *Scheduler) fireGoals(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := fmt.Sprintf("\n\n[Triggered by completed task goal]\nGoal met: %s", e.Summary)
 		for _, tr := range want {
-			sc.fire(tr.AgentKey, fmt.Sprintf("Goal trigger · task#%d", e.TaskID), tr.GoalMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fire(tr.AgentKey, fmt.Sprintf("Goal trigger . task#%d", e.TaskID), tr.GoalMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 }
 
 // fireTaskTimeouts fires on_task_timeout triggers for tasks that newly reached
-// status='timeout' above the persisted watermark (task id → no double-fire).
+// status='timeout' above the persisted watermark (task id -> no double-fire).
 func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -264,7 +264,7 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 			maxID = e.NodeID
 		}
 	}
-	// Claim before firing, and advance with no active trigger — see fireFindings.
+	// Claim before firing, and advance with no active trigger -- see fireFindings.
 	claimed, err := sc.pg.CompareAndSwapSchedState(schedKeyLastTimeout, old, strconv.FormatInt(maxID, 10))
 	if err != nil || !claimed {
 		return
@@ -275,13 +275,13 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := "\n\n[Triggered by task timeout]"
 		for _, tr := range want {
-			sc.fire(tr.AgentKey, fmt.Sprintf("Timeout trigger · task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fire(tr.AgentKey, fmt.Sprintf("Timeout trigger . task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 }
 
 // fireTaskCreates fires on_task_create triggers for tasks newly created above the
-// persisted watermark (task id → no double-fire across restarts).
+// persisted watermark (task id -> no double-fire across restarts).
 func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 	var want []*db.AgentTrigger
 	for _, tr := range triggers {
@@ -301,7 +301,7 @@ func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 			maxID = e.NodeID
 		}
 	}
-	// Claim before firing, and advance with no active trigger — see fireFindings.
+	// Claim before firing, and advance with no active trigger -- see fireFindings.
 	claimed, err := sc.pg.CompareAndSwapSchedState(schedKeyLastTaskCreate, old, strconv.FormatInt(maxID, 10))
 	if err != nil || !claimed {
 		return
@@ -312,7 +312,7 @@ func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := "\n\n[Triggered by task creation]"
 		for _, tr := range want {
-			sc.fire(tr.AgentKey, fmt.Sprintf("Task creation trigger · task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fire(tr.AgentKey, fmt.Sprintf("Task creation trigger . task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 }
@@ -339,7 +339,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 			maxID = e.NodeID
 		}
 	}
-	// Claim before firing, and advance with no active trigger — see fireFindings.
+	// Claim before firing, and advance with no active trigger -- see fireFindings.
 	claimed, err := sc.pg.CompareAndSwapSchedState(schedKeyLastToolCall, old, strconv.FormatInt(maxID, 10))
 	if err != nil || !claimed {
 		return
@@ -363,7 +363,7 @@ func (sc *Scheduler) fireToolCalls(triggers []*db.AgentTrigger) {
 			if !containsFold(tr.ToolNames, e.Tool) {
 				continue
 			}
-			sc.fire(tr.AgentKey, fmt.Sprintf("Tool trigger · %s · task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
+			sc.fire(tr.AgentKey, fmt.Sprintf("Tool trigger . %s . task#%d", e.Tool, e.TaskID), tr.ToolCallMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
 }
@@ -384,7 +384,7 @@ func trunc(s string, max int) string {
 	if len(r) <= max {
 		return s
 	}
-	return string(r[:max]) + fmt.Sprintf("…(truncated; %d runes total)", len(r))
+	return string(r[:max]) + fmt.Sprintf("...(truncated; %d runes total)", len(r))
 }
 
 func (sc *Scheduler) mustState(key string) string {

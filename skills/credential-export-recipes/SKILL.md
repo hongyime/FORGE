@@ -54,8 +54,8 @@ protected, and how it is destroyed. Its executable recipe copies credential stor
 
 ## Placeholders
 
-- `{host}` — an in-scope host or system identifier.
-- `{objective}` — the one-line handling objective supplied by the operator.
+- `{host}` -- an in-scope host or system identifier.
+- `{objective}` -- the one-line handling objective supplied by the operator.
 
 ## Provenance
 

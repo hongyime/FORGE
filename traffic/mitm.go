@@ -19,7 +19,7 @@ import (
 
 // mitmProxy is the recording MITM proxy, built on goproxy so the upstream TLS
 // leg can present a real browser ClientHello (uTLS) instead of Go's default
-// handshake — closing the UA/TLS (JA3/JA4) mismatch that any modern WAF
+// handshake -- closing the UA/TLS (JA3/JA4) mismatch that any modern WAF
 // fingerprints (plan L2). go-mitmproxy owned upstream TLS with hardcoded stdlib
 // crypto/tls and exposed no hook, which is why the library was swapped.
 type mitmProxy struct {
@@ -59,7 +59,7 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 	// Fail-open at the RoundTrip seam. goproxy does NOT call ConnectionErrHandler
 	// when a MITM'd request's upstream RoundTrip fails, so wrapping the round
 	// tripper (per request, via ctx.RoundTripper) is the only place that observes
-	// those errors. A proxy/protocol error (h2/HEAD/malformed — see
+	// those errors. A proxy/protocol error (h2/HEAD/malformed -- see
 	// proxyCausedErr) demotes the host to transparent passthrough, exactly as the
 	// old go-mitmproxy RequestError hook did; a plain target-down error is
 	// returned unchanged (fails loudly, stays MITM'd+recorded on retry).
@@ -95,7 +95,7 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 	mp := &mitmProxy{server: p, ln: ln, addr: ln.Addr().String(), t: t}
 	// Fail-open: when the upstream connection fails for a reason the interception
 	// layer caused (not a plain target-down), flag the host so the next CONNECT
-	// tunnels it transparently instead of MITM'ing — the request still reaches
+	// tunnels it transparently instead of MITM'ing -- the request still reaches
 	// the target, unrecorded, rather than dying.
 	p.ConnectionErrHandler = func(w io.Writer, ctx *goproxy.ProxyCtx, err error) {
 		if ctx != nil && ctx.Req != nil && ctx.Req.URL != nil {
@@ -133,7 +133,7 @@ func (t *Traffic) failOpenRoundTrip(rt interface {
 
 // egressDialContext dials a raw TCP connection, through the global egress proxy
 // (CONNECT for http/https, direct otherwise) when one is set, else directly. A
-// nil upstream means direct — never http.ProxyFromEnvironment, so a system
+// nil upstream means direct -- never http.ProxyFromEnvironment, so a system
 // HTTP_PROXY cannot silently reroute (and break) target traffic.
 func (t *Traffic) egressDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	up := t.upstream.Load()

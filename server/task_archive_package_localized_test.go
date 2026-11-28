@@ -7,14 +7,14 @@ import (
 )
 
 // task_archive_package.go 의 보관 패키지 삭제 준비 오류 문구를 영어 기본 출력으로 유지하는 회귀 방어
-// 테스트다. 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글·중국어 한자 0, 라틴 문자 포함)를 재사용한다.
+// 테스트다. 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를 재사용한다.
 // 누군가 이 리터럴을 중국어로 되돌리면 이 테스트가 실패한다.
 //
 // 호출 그래프 판정(errArchiveStagedAndOriginalCoexist 상수 주석 참조): 이 오류는 백그라운드
 // 아카이브 워커 runOneTaskArchiveJob(task_archives.go:102)이 FailTaskArchiveJob 으로
 // task_archives.error 컬럼에 저장하고, tasks/page.tsx 의 TaskArchivesPanel 이 {archive.error}
-// 로 화면에 직접 표시하는 사용자 노출 전용이다(actool·planner 되먹임 0). 같은 전파 경로의
-// 형제 오류(archiveTask·validateArchivePath)도 이미 한국어라 이 번역은 그와 정합한다.
+// 로 화면에 직접 표시하는 사용자 노출 전용이다(actool.planner 되먹임 0). 같은 전파 경로의
+// 형제 오류(archiveTask.validateArchivePath)도 이미 한국어라 이 번역은 그와 정합한다.
 //
 // stageTaskArchivePackageDelete 는 DB 에 닿지 않는 순수 파일 함수라, DB 없는 이 호스트에서
 // 원본 파일과 삭제 임시 파일(.deleting-N)을 동시에 만들어 실제 모순 분기를 구동할 수 있다.

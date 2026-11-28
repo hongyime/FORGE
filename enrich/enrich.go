@@ -1,9 +1,9 @@
 // Package enrich is the engine-side (non-AI) asset auto-completion layer described
-// in docs/资产模型与自动关联设计.md §5: an async worker pool that resolves domains
+// in docs/资产模型与自动关联设计.md section 5: an async worker pool that resolves domains
 // (dnsx) and probes web assets (HTTP, through the recording proxy) and writes the
-// results back into the asset graph — creating IP/port nodes, resolves/exposes
+// results back into the asset graph -- creating IP/port nodes, resolves/exposes
 // edges, and filling attrs.dns / attrs.http. DNS is ungated; HTTP probing is gated
-// by RoE (§5.2).
+// by RoE (section 5.2).
 package enrich
 
 import (
@@ -110,7 +110,7 @@ func New(as *db.AssetStore, d *db.DB, proxy func() string, workers int) *Engine 
 // buildClient returns an HTTP client that dials via the recording proxy (resolved
 // per-request via proxy(), so the traffic-capture toggle applies live) and skips
 // TLS verification (the proxy re-signs with its MITM CA; targets are often
-// self-signed — this is a pentest probe).
+// self-signed -- this is a pentest probe).
 func buildClient(proxy func() string) *http.Client {
 	tr := &http.Transport{
 		TLSClientConfig:     &tls.Config{InsecureSkipVerify: true},
@@ -170,7 +170,7 @@ func (e *Engine) enqueue(j job) {
 	}
 	select {
 	case e.jobs <- j:
-	default: // queue full → drop (best-effort enrichment)
+	default: // queue full -> drop (best-effort enrichment)
 		log.Printf("[enrich] queue full, dropping job kind=%d id=%d", j.kind, j.id)
 	}
 }

@@ -119,7 +119,7 @@ func TestEngineLLMBudgetCapOneBlocksSecondPlannerRound(t *testing.T) {
 		t.Fatalf("deterministic intents=%d, want one web-service-enumeration intent", len(intents))
 	}
 
-	// Round 3: still bounded — one budget record per blocked round, no extra
+	// Round 3: still bounded -- one budget record per blocked round, no extra
 	// planner call, and the applied rule is not queued twice.
 	e.runPlannerRound(context.Background(), task, &agent.Planner{}, "edge")
 	if got := plannerCalls(); got != 1 {

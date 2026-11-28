@@ -54,24 +54,13 @@ func TestSideQuestionBudgetSentinelPreserved(t *testing.T) {
 	}
 }
 
-// TestSideQuestionBrainPreserved: the agent-brain prompts (the answering
-// instruction and the summary instruction) must stay in their benchmarked
-// Chinese. The localization policy keeps the brain text intact and localizes only
-// user-facing output, so changing these prompts would drift benchmark behaviour.
-func TestSideQuestionBrainPreserved(t *testing.T) {
+// TestSideQuestionBrainIsEnglish keeps model instructions aligned with the
+// repository-wide English-only contract.
+func TestSideQuestionBrainIsEnglish(t *testing.T) {
 	for _, c := range []struct{ label, text string }{
 		{"instruction", instruction},
 		{"summaryInstruction", summaryInstruction},
 	} {
-		han := false
-		for _, r := range c.text {
-			if unicode.Is(unicode.Han, r) {
-				han = true
-				break
-			}
-		}
-		if !han {
-			t.Errorf("%s: brain prompt is no longer Chinese (benchmark drift risk)", c.label)
-		}
+		assertEnglish(t, c.label, c.text)
 	}
 }

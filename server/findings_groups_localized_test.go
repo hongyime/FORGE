@@ -9,7 +9,7 @@ import (
 )
 
 // findings_groups.go 의 사용자 노출 문구를 영어 기본 출력으로 유지하는 회귀 방어 테스트다.
-// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글·중국어 한자 0, 라틴 문자 포함)를 재사용한다.
+// 영어 기본 판정은 F3a 가 만든 assertEnglishOutput(한글.중국어 한자 0, 라틴 문자 포함)를 재사용한다.
 
 // TestDeepenFindingBodyTooLargeLocalized 는 본문 초과(413) 응답이 영어 기본값임을 실제 HTTP 로
 // 확인한다. 이 경로는 MaxBytesReader 디코드 단계에서 반환되어 s.m.pg(DB) 에 닿기 전에 끝나므로

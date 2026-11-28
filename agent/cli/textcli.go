@@ -12,7 +12,7 @@ import (
 )
 
 // Text drives the extended CLI adapters. Every turn is a fresh, stateless
-// process: no thread anchors, no resume, no session reuse — those semantics
+// process: no thread anchors, no resume, no session reuse -- those semantics
 // belong to codex alone and are deliberately not approximated here.
 type Text struct {
 	opts    Options

@@ -1,4 +1,4 @@
-# Learnings — forge-ioc-graph-and-ui-cleanup
+# Learnings -- forge-ioc-graph-and-ui-cleanup
 
 Conventions, patterns, and successful approaches discovered during work on this plan.
 
@@ -6,7 +6,7 @@ _Auto-scaffolded by /ulw-execute. Append new entries below - never overwrite._
 
 ---
 
-## 2026-10-27 — follow-up work (post-boulder)
+## 2026-10-27 -- follow-up work (post-boulder)
 
 - `bash` on PATH is WSL (`C:\Windows\system32\bash.exe`); Git Bash lives at `C:\Program Files\Git\bin\bash.exe`.
   Integration tests that need a POSIX shell with Windows path mapping and an overridable `$HOME` must use Git Bash,

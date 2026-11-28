@@ -107,7 +107,7 @@ func stripANSI(s string) string {
 	return ansiRe.ReplaceAllString(s, "")
 }
 
-// maskIdentifier masks an account username or identifier, e.g. "bryanseah234" -> "br…34".
+// maskIdentifier masks an account username or identifier, e.g. "bryanseah234" -> "br...34".
 func maskIdentifier(id string) string {
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -115,12 +115,12 @@ func maskIdentifier(id string) string {
 	}
 	r := []rune(id)
 	if len(r) <= 3 {
-		return string(r[:1]) + "…"
+		return string(r[:1]) + "..."
 	}
 	if len(r) <= 5 {
-		return string(r[:1]) + "…" + string(r[len(r)-1:])
+		return string(r[:1]) + "..." + string(r[len(r)-1:])
 	}
-	return string(r[:2]) + "…" + string(r[len(r)-2:])
+	return string(r[:2]) + "..." + string(r[len(r)-2:])
 }
 
 // MaskAccountHint sanitizes personal usernames or emails in an account hint while preserving provider labels.
@@ -349,7 +349,7 @@ func opencodeStatus(ctx context.Context, exe string, lead []string, codexHome st
 		hint := "opencode-auth"
 		if strings.Contains(low, "openai oauth") {
 			hint = "OpenAI oauth"
-		} else if m := regexp.MustCompile(`(?m)^\s*[●*]\s+([^\r\n]+)`).FindStringSubmatch(out); m != nil {
+		} else if m := regexp.MustCompile(`(?m)^\s*[**]\s+([^\r\n]+)`).FindStringSubmatch(out); m != nil {
 			hint = maskAccountHint(strings.TrimSpace(m[1]))
 		}
 		return statusOutcome{definitive: true, loggedIn: true, accountHint: hint, quotaStatus: "unproven", note: "login verified; quota unproven"}

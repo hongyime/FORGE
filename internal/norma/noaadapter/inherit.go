@@ -24,7 +24,7 @@ const maxInheritDepth = 8
 //
 // Inherited blocks keep their original ArchivePath. It is absolute and the file
 // is still there, so the child can follow a compression back to its originals
-// exactly as the parent could — while its own new archives land in its own
+// exactly as the parent could -- while its own new archives land in its own
 // directory.
 func DeriveChildState(parent noa.CompressionState, childSessionID, childArchiveRoot string) noa.CompressionState {
 	child := noa.CloneState(parent)
@@ -53,8 +53,8 @@ type InheritOptions struct {
 
 // InheritState finds a usable ledger for a session that has none of its own.
 //
-// A session can arrive empty for ordinary reasons — a fork, a subagent, a
-// transcript copied without its sidecar — and starting from zero would make the
+// A session can arrive empty for ordinary reasons -- a fork, a subagent, a
+// transcript copied without its sidecar -- and starting from zero would make the
 // model re-compress everything the ancestor already compressed. So the chain is
 // walked until a state with blocks turns up.
 //

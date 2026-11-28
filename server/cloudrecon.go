@@ -15,14 +15,14 @@ import (
 //
 // Four capabilities share this package:
 //
-//   - cloud_range_map  — map an IP to the published AWS/GCP/Azure prefix that
+//   - cloud_range_map  -- map an IP to the published AWS/GCP/Azure prefix that
 //     owns it, from a local cache of the provider datasets.
-//   - cloud_dns_convention — recognise cloud storage hosting from a hostname or
+//   - cloud_dns_convention -- recognise cloud storage hosting from a hostname or
 //     a CNAME target (`<bucket>.s3.amazonaws.com`, `storage.googleapis.com`,
 //     `<account>.blob.core.windows.net`, `c.storage.googleapis.com`).
-//   - bucket_exposure_probe — public bucket checks for names derived from an
+//   - bucket_exposure_probe -- public bucket checks for names derived from an
 //     asset, using plain HTTPS when cloud_enum is absent.
-//   - code_leak_search — GitHub code search for leaked state/env/key files,
+//   - code_leak_search -- GitHub code search for leaked state/env/key files,
 //     skipped cleanly when FORGE_GITHUB_TOKEN is not set.
 //
 // Every outbound request is fixed-endpoint, timeout-bounded and size-capped, and

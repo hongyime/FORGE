@@ -36,7 +36,7 @@ func TestJsonbClean(t *testing.T) {
 		t.Fatalf("literal \\\\u0000 must be untouched, got %s", got)
 	}
 
-	// No NUL escape → returned unchanged.
+	// No NUL escape -> returned unchanged.
 	plain := []byte(`{"body":"hello"}`)
 	if got := jsonbClean(plain); string(got) != string(plain) {
 		t.Fatalf("plain JSON must be untouched, got %s", got)

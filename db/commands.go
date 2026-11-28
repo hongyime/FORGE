@@ -25,7 +25,7 @@ type LLMRecord struct {
 	RequestBody  string    `json:"request_body,omitempty"`
 	ResponseBody string    `json:"response_body,omitempty"`
 	// RawRequest / RawResponse are the untouched HTTP bodies exchanged with the
-	// provider — the request as buildBody() sent it (full tool schemas included)
+	// provider -- the request as buildBody() sent it (full tool schemas included)
 	// and the raw SSE frames. RequestBody/ResponseBody above are the normalized
 	// view, which drops tool schemas and tool_use blocks entirely. Empty for
 	// records written before this was added, or when the call never reached HTTP.
@@ -175,7 +175,7 @@ type LLMTask struct {
 }
 
 // LLMTasks returns distinct non-empty task_ids with record counts, most recent
-// first — powers the LLM-records page's task picker.
+// first -- powers the LLM-records page's task picker.
 func (d *DB) LLMTasks() ([]LLMTask, error) {
 	rows, err := d.Query(`SELECT task_id, COUNT(*) AS n FROM llm_records
 WHERE COALESCE(task_id,'') <> '' GROUP BY task_id ORDER BY MAX(id) DESC`)
@@ -194,7 +194,7 @@ WHERE COALESCE(task_id,'') <> '' GROUP BY task_id ORDER BY MAX(id) DESC`)
 	return out, rows.Err()
 }
 
-// DeleteLLMRecords removes every LLM record for one exact task_id — the same
+// DeleteLLMRecords removes every LLM record for one exact task_id -- the same
 // match the page's task picker/filter uses. Returns rows deleted.
 func (d *DB) DeleteLLMRecords(task string) (int64, error) {
 	res, err := d.Exec(`DELETE FROM llm_records WHERE COALESCE(task_id,'') = $1`, task)

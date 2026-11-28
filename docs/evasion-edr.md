@@ -137,7 +137,7 @@ records an explicit non-persistent inverse instead of claiming a restore command
 Cloud log tampering is on by default. `allow_log_tampering` in
 `config/config.go` is a pointer bool resolved by `config.AllowLogTampering()`:
 an absent field enables it, while an explicit `false` opts out. When it is off the engine generates
-the empty string, so the cloud recipe emits no provider command at all — the tamper
+the empty string, so the cloud recipe emits no provider command at all -- the tamper
 step only reports the opt-out and exits. When it is on, the engine generates a
 script that detects the provider from instance metadata and applies only
 reversible switches: `aws cloudtrail stop-logging` is paired with

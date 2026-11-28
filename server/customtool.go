@@ -22,10 +22,10 @@ import (
 	actool "forge/internal/norma/tool"
 )
 
-// 本文件实现自定义工具执行器(docs/自定义工具设计.md)。system=false 的 tools 行按
-// kind 分派:command(渲染命令→复用 Bash 底层 run)、script(仅 Python;写临时文件、
-// stdin=参数 JSON + env TOOL_*、用配置的解释器)、http(原生请求+可设代理)。这些工具
-// 像流量/编排工具一样 seed 不需要(它们本就在 tools 表),经 hostTools 注入、按绑定过滤。
+// 本文件实现自定义工具执行器(docs/自定义工具设计.md).system=false 的 tools 行按
+// kind 分派:command(渲染命令->复用 Bash 底层 run),script(仅 Python;写临时文件,
+// stdin=参数 JSON + env TOOL_*,用配置的解释器),http(原生请求+可设代理).这些工具
+// 像流量/编排工具一样 seed 不需要(它们本就在 tools 表),经 hostTools 注入,按绑定过滤.
 
 // ---------- 自定义工具 CRUD ----------
 
@@ -42,7 +42,7 @@ type customToolReq struct {
 
 var reToolKey = reAgentKey // 同 agent key 规则:小写字母开头 + 小写字母/数字/下划线
 
-// 사용자 지정 도구 CRUD·시험 실행 엔드포인트가 writeErr 로 사용자에게 돌려주는 검증
+// 사용자 지정 도구 CRUD.시험 실행 엔드포인트가 writeErr 로 사용자에게 돌려주는 검증
 // 오류 응답을 한국어로 고정한다. 에이전트가 읽는 도구 실행 결과(actool.Errorf)와 도구
 // 스키마 description 은 두뇌 경계라 중국어 원문을 보존한다(BRIEF 성능 보존 방침).
 const (
@@ -146,7 +146,7 @@ func (s *Server) pgDeleteCustomTool(w http.ResponseWriter, r *http.Request) {
 
 // testToolReq is a dry-run request from the editor: run the given (possibly unsaved)
 // exec spec with sample params, without persisting the tool. Same executor path as a
-// real tool call — it runs arbitrary command/script/http on the server, which the
+// real tool call -- it runs arbitrary command/script/http on the server, which the
 // custom-tool feature already allows, so no new capability is granted.
 type testToolReq struct {
 	Kind   string          `json:"kind"` // command | script | http
@@ -261,7 +261,7 @@ func timeoutOr(ms, def int) time.Duration {
 // ---------- 通用工具构造 ----------
 
 // customTools builds CoreTools for every user-defined (system=false) tool row.
-// shell-kind tools are environment hints only — they surface in the Bash tool
+// shell-kind tools are environment hints only -- they surface in the Bash tool
 // description via ToolResolve and do NOT create callable tool entries here.
 func (s *Server) customTools() ([]actool.CoreTool, error) {
 	rows, err := s.m.pg.ListCustomTools()
@@ -271,14 +271,14 @@ func (s *Server) customTools() ([]actool.CoreTool, error) {
 	out := make([]actool.CoreTool, 0, len(rows))
 	for _, t := range rows {
 		if t.Kind == "shell" {
-			continue // shell hints are handled by ToolResolve → Bash description
+			continue // shell hints are handled by ToolResolve -> Bash description
 		}
 		out = append(out, s.buildCustomTool(t))
 	}
 	return out, nil
 }
 
-// buildCustomTool turns one custom-tool row into a CoreTool. Empty schema → a thin
+// buildCustomTool turns one custom-tool row into a CoreTool. Empty schema -> a thin
 // {args:string} (薄壳工具), so command/http templates can use {args}.
 func (s *Server) buildCustomTool(t *db.Tool) actool.CoreTool {
 	schema := ensureSchema(t.Schema)
@@ -311,7 +311,7 @@ func (s *Server) buildCustomTool(t *db.Tool) actool.CoreTool {
 	})
 }
 
-// hasSchemaProps reports whether raw is a JSON-Schema object with ≥1 property.
+// hasSchemaProps reports whether raw is a JSON-Schema object with >=1 property.
 // http tools require an explicit schema (the auto {args} shell can't name the
 // {param} placeholders in URL/headers/body), so an empty schema is rejected.
 func hasSchemaProps(raw json.RawMessage) bool {
@@ -344,7 +344,7 @@ func ensureSchema(raw json.RawMessage) map[string]any {
 	}
 }
 
-// ---------- command:渲染命令 → 复用 Bash 底层 run ----------
+// ---------- command:渲染命令 -> 复用 Bash 底层 run ----------
 
 func (s *Server) runCommandTool(ctx context.Context, execRaw json.RawMessage, params map[string]any, tc *actool.ToolContext) (actool.Result, error) {
 	var spec commandExec
@@ -354,7 +354,7 @@ func (s *Server) runCommandTool(ctx context.Context, execRaw json.RawMessage, pa
 	}
 	cmd := renderTemplate(spec.Command, params, shellQuote)
 	// 复用 Bash 也在用的底层 run(经 Bash CoreTool.Call):自动继承安全 floor/超时/
-	// 代理 env/输出溢出。工具与 Bash 平级、共用底层,不经过 Bash 这个工具让模型调。
+	// 代理 env/输出溢出.工具与 Bash 平级,共用底层,不经过 Bash 这个工具让模型调.
 	bashIn, _ := json.Marshal(map[string]any{"command": cmd})
 	if spec.TimeoutMs > 0 {
 		var cancel context.CancelFunc

@@ -77,7 +77,7 @@ func (l *rateLimiter) Wait(ctx context.Context) error {
 	case <-ctx.Done():
 		// The caller bailed; the reserved tokens are not returned (a minor
 		// over-count under cancellation), which only makes the limiter slightly
-		// more conservative — never less.
+		// more conservative -- never less.
 		return ctx.Err()
 	case <-t.C:
 		l.report(d)

@@ -23,8 +23,8 @@ type ToolContext struct {
 	WorkingDir string
 	AgentID    string
 	// ToolUseID is the id of the tool_use block this call answers. Tools that
-	// need to refer back to their own call in the conversation — to anchor
-	// something to it, or to recognise it later — read it here.
+	// need to refer back to their own call in the conversation -- to anchor
+	// something to it, or to recognise it later -- read it here.
 	ToolUseID      string
 	MaxOutputChars int
 	// OutputDir, when set, makes oversized tool output spill to a file there
@@ -108,7 +108,7 @@ type Spec struct {
 	// RawInput hands Run whatever the model produced, skipping the schema check
 	// the harness otherwise applies first.
 	//
-	// Schema stays required and is still advertised to the model — the two are
+	// Schema stays required and is still advertised to the model -- the two are
 	// separate jobs. Schema tells the model what to send; validation decides what
 	// gets through. A tool that repairs malformed arguments itself needs the
 	// first and is defeated by the second: a truncated or fence-wrapped call is

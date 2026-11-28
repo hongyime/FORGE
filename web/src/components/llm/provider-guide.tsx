@@ -1,13 +1,13 @@
 "use client";
 
-// LLM 引导向导（provider-guide）：三处共用 ——
-//   1) /setup 初始化密码后的可选引导（setup/page.tsx）
-//   2) 登录后检测到还没有任何配置时的首次引导（(main)/layout.tsx）
-//   3) 系统设置 → LLM 页的「配置引导」入口（system/llm/page.tsx）
-// 只复用既有 profile 体系（POST /llm/profiles → activate /llm/models /llm/test），
-// 不新增第二套供配置系统；CLI 提供方（kind=cli，设计 §2.1）也复用同一套卡片：
-// 表单只要 name/model，凭证留在本机 CLI 账户，连接测试走 cli-probe 三态就绪检查（设计 §2.3）。
-// 纯逻辑（预设/校验/载荷）在 provider-guide-state.ts，此处只管渲染与调用。
+// LLM 引导向导(provider-guide):三处共用 ----
+//   1) /setup 初始化密码后的可选引导(setup/page.tsx)
+//   2) 登录后检测到还没有任何配置时的首次引导((main)/layout.tsx)
+//   3) 系统设置 -> LLM 页的「配置引导」入口(system/llm/page.tsx)
+// 只复用既有 profile 体系(POST /llm/profiles -> activate /llm/models /llm/test),
+// 不新增第二套供配置系统;CLI 提供方(kind=cli,设计 section 2.1)也复用同一套卡片:
+// 表单只要 name/model,凭证留在本机 CLI 账户,连接测试走 cli-probe 三态就绪检查(设计 section 2.3).
+// 纯逻辑(预设/校验/载荷)在 provider-guide-state.ts,此处只管渲染与调用.
 
 import * as React from "react";
 
@@ -69,7 +69,7 @@ export function ProviderGuide({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  /** configured=true：已保存并激活了新配置；false：用户跳过/关掉了向导。 */
+  /** configured=true:已保存并激活了新配置;false:用户跳过/关掉了向导. */
   onFinish: (configured: boolean) => void;
 }) {
   const t = useTranslations("llmGuide");
@@ -87,10 +87,10 @@ export function ProviderGuide({
   const [loadingModels, setLoadingModels] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  // 成功保存或跳过后置位：让 Radix 的右上角 X 关闭不再走 finish（避免 onFinish 被再触发一次）。
+  // 成功保存或跳过后置位:让 Radix 的右上角 X 关闭不再走 finish(避免 onFinish 被再触发一次).
   const finishedRef = React.useRef(false);
 
-  // 每次打开都是一次干净的引导，不留下上一次的残影。
+  // 每次打开都是一次干净的引导,不留下上一次的残影.
   React.useEffect(() => {
     if (!open) return;
     setStep(0);
@@ -103,7 +103,7 @@ export function ProviderGuide({
     finishedRef.current = false;
   }, [open]);
 
-  // 点接入形态卡片即进入下一步；已手填的名字优先保留，只在「自动名/空名」时换成新预设。
+  // 点接入形态卡片即进入下一步;已手填的名字优先保留,只在「自动名/空名」时换成新预设.
   function chooseProvider(p: GuideProvider) {
     setForm((f) => ({
       ...f,
@@ -145,8 +145,8 @@ export function ProviderGuide({
     setTesting(true);
     try {
       if (isCli) {
-        // CLI 档案的「测试」不是发一次补全，而是本机就绪探测（设计 §2.3）：
-        // installed → supported → ready 三态独立评估，失败时 hint 指明缺哪一环。
+        // CLI 档案的「测试」不是发一次补全,而是本机就绪探测(设计 section 2.3):
+        // installed -> supported -> ready 三态独立评估,失败时 hint 指明缺哪一环.
         const r = await api.llmCliProbe(cliAdapterOf(form.provider) ?? undefined);
         if (r.ready) {
           toast.success(t("cliProbe.ready", { version: r.version || r.adapter }));
@@ -155,8 +155,8 @@ export function ProviderGuide({
         }
         return;
       }
-      // 思考参数留空/流式默认：与 buildGuidePayload 存出来的配置实际会发的请求保持一致，
-      // 避免「引导里测试通过、会话里却因参数不同失败」的错位。
+      // 思考参数留空/流式默认:与 buildGuidePayload 存出来的配置实际会发的请求保持一致,
+      // 避免「引导里测试通过,会话里却因参数不同失败」的错位.
       const r = await api.testLLM(
         resolveFormat(form.provider),
         form.model.trim(),
@@ -212,7 +212,7 @@ export function ProviderGuide({
     onFinish(false);
   }
 
-  // Radix 的 X / ESC 关闭：除非已经完成或跳过，否则视作「不配置，以后再说」。
+  // Radix 的 X / ESC 关闭:除非已经完成或跳过,否则视作「不配置,以后再说」.
   function handleClose(next: boolean) {
     if (next) return;
     if (!finishedRef.current) {

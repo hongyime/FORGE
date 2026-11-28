@@ -13,14 +13,14 @@
 #
 #   1. the documented baseline (validators.yml) reports 0 errors and 0 issues
 #   2. the full validator set actually runs, and only the four documented
-#      exclusions remain — the anti-vacuity guard (see check.sh)
+#      exclusions remain -- the anti-vacuity guard (see check.sh)
 #
 # The four exclusions and the rationale for each live in validators.yml.
 #
 # Usage:   detections/tests/sigma_lint/run.sh
 # Env:     PYTHON_IMAGE                (default python:3.12-slim)
-#          SIGMA_CLI_VERSION           (default 3.1.0 — the pinned reference version)
-#          SIGMAHQ_VALIDATORS_VERSION  (default 0.21.0 — the pinned validator plugin)
+#          SIGMA_CLI_VERSION           (default 3.1.0 -- the pinned reference version)
+#          SIGMAHQ_VALIDATORS_VERSION  (default 0.21.0 -- the pinned validator plugin)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

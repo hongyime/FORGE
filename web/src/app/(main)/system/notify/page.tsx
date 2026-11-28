@@ -28,7 +28,7 @@ export default function NotifyPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
         <h1 className="font-semibold text-xl tracking-tight">{t("title")}</h1>
-        <p className="text-muted-foreground text-sm">{t("subtitle")} · Read-only delivery status</p>
+        <p className="text-muted-foreground text-sm">{t("subtitle")} . Read-only delivery status</p>
       </div>
       {error && (
         <p role="alert" className="text-destructive text-sm">

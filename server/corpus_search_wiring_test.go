@@ -13,7 +13,7 @@ import (
 // TestCorpusSearchWiring proves corpus_search is a first-class, agent-bindable tool
 // through the REAL assembly path the server runs at startup:
 //
-//	s.hostTools() → wireAgentAugment (agent.ToolAugment) → agent.ToolResolve (wireTools)
+//	s.hostTools() -> wireAgentAugment (agent.ToolAugment) -> agent.ToolResolve (wireTools)
 //
 // Agent A is bound to corpus_search, so the resolved list keeps it and A can call it;
 // agent B is unbound, so ToolResolve drops the very same injected host tool from B's
@@ -22,19 +22,19 @@ import (
 func TestCorpusSearchWiring(t *testing.T) {
 	dsn, _, err := db.DSN()
 	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
+		t.Skipf("no database config (%v) -- skipping", err)
 	}
-	pg, err := db.Open(dsn) // empty test DB → applies the schema + seeds built-in agents
+	pg, err := db.Open(dsn) // empty test DB -> applies the schema + seeds built-in agents
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer pg.Close()
 
 	// Hermetic corpus: reuse the T16 fixture helpers so the real extract/index is
 	// never read and the text tree lives under t.TempDir().
 	useCorpusFixture(t, []corpusFixtureDoc{
-		{file: "02/sql.md", text: "## SQL 注入\n这里讲 sql注入 的检测与利用,waf bypass 也是相关话题。"},
-		{file: "04/recon.md", text: "# 侦察\nnmap 扫描与端口发现。"},
+		{file: "02/sql.md", text: "## SQL 注入\n这里讲 sql注入 的检测与利用,waf bypass 也是相关话题."},
+		{file: "04/recon.md", text: "# 侦察\nnmap 扫描与端口发现."},
 	})
 
 	// The real host-tools provider needs only the DB: traffic capture is off with a
@@ -155,7 +155,7 @@ func TestCorpusSearchWiring(t *testing.T) {
 	t.Logf("bound agent t_corpus_a: has_tool=true name=%q required=%v props_count=%d (query,k) schema_matches_coretool=true", toolA.Name(), req, len(props))
 
 	// B: the raw augment still carries the host tool (host tools go to every
-	// agent), but ToolResolve drops it for an unbound agent — so the final
+	// agent), but ToolResolve drops it for an unbound agent -- so the final
 	// callable list has no entry and a by-name lookup cannot reach the handler.
 	extraB, _, cleanupAugB := agent.ToolAugment(ctx, "t_corpus_b")
 	defer cleanupAugB()

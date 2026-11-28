@@ -27,7 +27,7 @@ var (
 	// Only the TRAILING form is stripped, because only the trailing form is ever
 	// produced (see AppendRefTag). Stripping a leading one as well would defend
 	// against a shape noa never emits, at the cost of silently eating a user
-	// message that legitimately opens with tag-shaped text — a transcript
+	// message that legitimately opens with tag-shaped text -- a transcript
 	// pasted back in, say. A silent corruption of real content is worse than the
 	// theoretical id drift it would prevent, and that drift is at least visible
 	// as a dangling ref.
@@ -62,7 +62,7 @@ func MessageRef(m llm.Message) string {
 // Note the value space: because assistant messages carry no tag at all (see
 // InjectRefTag), only user text and tool results reach this function. So src is
 // either "" or a tool name. The reasoning and tool-call branches are defensive
-// — if assistant tagging is ever enabled, this function needs no change.
+// -- if assistant tagging is ever enabled, this function needs no change.
 func srcOf(m noa.CoreMessage) string {
 	switch m.ContentType {
 	case noa.CTToolCall, noa.CTToolResult:
@@ -81,7 +81,7 @@ func srcOf(m noa.CoreMessage) string {
 //
 // tokens is a pure function of the body AT FIRST RENDER, frozen thereafter in
 // the token snapshot. A tag whose number moves is a byte that moves, and a byte
-// that moves invalidates the whole prefix cache from that point on — so the
+// that moves invalidates the whole prefix cache from that point on -- so the
 // number describes what the model first saw, not what is there now.
 func RefTag(ref string, m noa.CoreMessage, tokens int) string {
 	var b strings.Builder

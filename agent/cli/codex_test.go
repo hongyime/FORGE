@@ -27,7 +27,7 @@ var fakeTurnUsage = llm.Usage{InputTokens: 11, OutputTokens: 7, CacheReadTokens:
 // during the turn; resume runs never tangent-save).
 type fakeThreadStore struct {
 	mu    sync.Mutex
-	rows  map[string]string // sessionKey → threadID (latest wins)
+	rows  map[string]string // sessionKey -> threadID (latest wins)
 	saved []string          // "profileID|sessionKey|threadID" audit trail
 }
 
@@ -156,7 +156,7 @@ func collectStream(p *Codex, ctx context.Context, req llm.CompletionRequest) ([]
 
 // Round trip over a fresh projection. The fake replies
 // ECHO|model|CODEX_HOME|workdir|effort=<effort>|prompt, verified inside the
-// child by parseFakeArgv — so every claim below is cross-checked both sides
+// child by parseFakeArgv -- so every claim below is cross-checked both sides
 // of the process boundary.
 func TestCodexRoundTripFresh(t *testing.T) {
 	p := newTestCodex(t, nil)
@@ -218,7 +218,7 @@ func TestCodexToolsAllowTextFallback(t *testing.T) {
 	}
 }
 
-// fresh → resume → fresh-by-system-change. The resume turn ships only its
+// fresh -> resume -> fresh-by-system-change. The resume turn ships only its
 // delta; lowering the model/system contract reopens a full projection.
 func TestCodexResumeFlowAcrossTurns(t *testing.T) {
 	store := newFakeThreadStore(nil)
@@ -350,7 +350,7 @@ func TestCodexFailureClasses(t *testing.T) {
 }
 
 // Stream wraps the same turn in the injected event vocabulary: header, ~1KB
-// text chunks, stop+usage delta, terminator — and the same usage truth.
+// text chunks, stop+usage delta, terminator -- and the same usage truth.
 func TestCodexStreamSyntheticSequence(t *testing.T) {
 	p := newTestCodex(t, nil)
 	var text strings.Builder
@@ -438,7 +438,7 @@ func TestCodexCancelTeardown(t *testing.T) {
 	}
 }
 
-// Probe states (C contract §3): presence, adapter support and account
+// Probe states (C contract section 3): presence, adapter support and account
 // readiness are independent facts, and hints never echo CLI output.
 func TestProbeStates(t *testing.T) {
 	t.Run("ready", func(t *testing.T) {

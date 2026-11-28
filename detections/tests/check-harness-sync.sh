@@ -9,7 +9,7 @@
 #
 # It is a gate, not a suite: run-all.sh runs it before the suite loop and it does
 # not appear in the per-suite summary, and it is not itself a SUITES entry, a
-# `.../run.sh` CI step, or a run.sh directory — so the eight detection suites stay
+# `.../run.sh` CI step, or a run.sh directory -- so the eight detection suites stay
 # eight and this check never counts itself.
 #
 # No host dependency beyond Docker: the check is pure Python standard library and

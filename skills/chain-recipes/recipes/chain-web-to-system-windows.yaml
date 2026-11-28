@@ -6,13 +6,13 @@ match:
     - target-authorization-confirmed
     - os-windows
     - web-rce-confirmed
-notes: "Full chain from web RCE to SYSTEM on authorized {host}. Combines foothold → enum → token abuse."
+notes: "Full chain from web RCE to SYSTEM on authorized {host}. Combines foothold -> enum -> token abuse."
 steps:
   - tool: bash
     transport: proxy
     params:
       command: |
-        echo "Chain: web-rce → winpeas → token-abuse"
+        echo "Chain: web-rce -> winpeas -> token-abuse"
         echo "Step 1: Confirm web shell access on {url}"
     needs_llm: false
     timeout_seconds: 10

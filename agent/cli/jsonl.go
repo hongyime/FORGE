@@ -28,10 +28,10 @@ func newTurnParse() *turnParse {
 }
 
 // Codex JSONL event kinds we act on. Everything else is tolerated-ignored if
-// it is valid JSON (field-level tolerance across versions, design record §11;
+// it is valid JSON (field-level tolerance across versions, design record section 11;
 // never guessed: an unparseable line is a hard failure class).
 const (
-	eventThread        = "thread"         // thread.started → anchor
+	eventThread        = "thread"         // thread.started -> anchor
 	eventAgentMessage  = "assistant"      // item.completed agent_message / legacy agent_message
 	eventTurnCompleted = "turn_completed" // turn.completed (+usage) / legacy task_complete
 	eventTurnFailed    = "turn_failed"    // turn.failed / event error / legacy error
@@ -91,7 +91,7 @@ type wireMsg struct {
 }
 
 // parseCodexLine converts one JSONL line. Blank lines are skipped upstream;
-// invalid JSON is a hard ErrOutputMalformed (§5.2: stdout JSONL is the only
+// invalid JSON is a hard ErrOutputMalformed (section 5.2: stdout JSONL is the only
 // consumption path, so anything unparseable is a classifier-visible failure).
 func parseCodexLine(line string) (codexEvent, error) {
 	var we wireEvent
@@ -160,7 +160,7 @@ func parseCodexLine(line string) (codexEvent, error) {
 		if we.Msg != nil {
 			return parseLegacyMsg(we.Msg), nil
 		}
-		// unknown but valid JSON type — tolerated (§11)
+		// unknown but valid JSON type -- tolerated (section 11)
 	}
 	return ev, nil
 }
@@ -210,8 +210,8 @@ func parseUsage(u *wireUsage) (llm.Usage, bool) {
 }
 
 // feed processes one stdout line into the accumulator. thread.started wins
-// immediately — the anchor must persist before the turn ends so an
-// interrupted process still leaves a resumable record (§5.2). The last
+// immediately -- the anchor must persist before the turn ends so an
+// interrupted process still leaves a resumable record (section 5.2). The last
 // agent message wins (multi-item turns collapse to the final answer).
 func (t *turnParse) feed(line string, adopt func(threadID string)) error {
 	ev, err := parseCodexLine(line)

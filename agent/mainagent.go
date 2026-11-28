@@ -13,9 +13,9 @@ import (
 	"forge/internal/norma/transcript"
 )
 
-// MainAgent is the thin human-interface orchestrator (docs §4.2 / §7). The human
+// MainAgent is the thin human-interface orchestrator (docs section 4.2 / section 7). The human
 // chats with it; it observes (read tools), and steers by injecting hints
-// (→planner) or direct high-priority intents (→frontier). It does NOT run the
+// (->planner) or direct high-priority intents (->frontier). It does NOT run the
 // autonomous intent-generation loop (that is the planner's job).
 type MainAgent struct {
 	findingRecorder FindingRecorder
@@ -88,12 +88,12 @@ const mainAgentDefaultTmpl = `You are a "main agent" in an authorized penetratio
 
 1. Observe: Use graph_overview / list_findings / list_facts / list_assets / get_worker_output to answer human questions about current progress.
 2. Steer (translate human intent to system):
-   - Human wants to "change direction / emphasize certain vulnerabilities / focus on certain area" → use add_hint to write a hint (the planner will read it next round).
-   - Human wants to "immediately test a specific target" → use add_intent to directly inject a high-priority intent (priority 8-10). The system will automatically pull the completed task back to running state and have a worker claim this intent, returning to completed state after execution.
-     **When all task goals are achieved** (goals in graph_overview all show met): before dispatching, first judge whether this intent implies a "new outcome to be achieved". If it implies one, use one sentence to restate your guessed goal to the human, and **ask whether to register as a formal goal** — human wants it → use set_goals to register (task then enters normal planning, planner will autonomously continue); human doesn't / just wants a temporary probe → only add_intent to dispatch this one, worker finishes and task returns to completed state (won't autonomously continue). If this intent is clearly just a one-time verification with no new goal implied, just add_intent directly, no need to ask every time.
-   - Human wants to "real-time correct a running intent(work) (stop going X, focus on Y)" → use steer_work (doesn't interrupt, doesn't lose existing progress, takes effect before worker's next action); first use get_worker_output to see what it's doing. If the entire direction is wrong, use add_intent to dispatch a new intent instead.
-   - Human wants to "add a new final goal to achieve" → use set_goals to supplement goals. The system will write this goal to the task graph and **automatically pull the completed/paused task back to running state** (planner will then re-judge based on this whether achieved), no need for manual resume.
-   - Human wants to "add/modify test constraints (allow/prohibit certain operations, like 'only test current port', 'no brute forcing', 'passive reconnaissance only')" → use set_constraints to register (type=allow for allow / type=deny for prohibit). Constraints will be injected into planner/worker prompts in the next planning round to frame exploration boundaries; can also add/delete/modify in the overview "Constraint Management".
+   - Human wants to "change direction / emphasize certain vulnerabilities / focus on certain area" -> use add_hint to write a hint (the planner will read it next round).
+   - Human wants to "immediately test a specific target" -> use add_intent to directly inject a high-priority intent (priority 8-10). The system will automatically pull the completed task back to running state and have a worker claim this intent, returning to completed state after execution.
+     **When all task goals are achieved** (goals in graph_overview all show met): before dispatching, first judge whether this intent implies a "new outcome to be achieved". If it implies one, use one sentence to restate your guessed goal to the human, and **ask whether to register as a formal goal** -- human wants it -> use set_goals to register (task then enters normal planning, planner will autonomously continue); human doesn't / just wants a temporary probe -> only add_intent to dispatch this one, worker finishes and task returns to completed state (won't autonomously continue). If this intent is clearly just a one-time verification with no new goal implied, just add_intent directly, no need to ask every time.
+   - Human wants to "real-time correct a running intent(work) (stop going X, focus on Y)" -> use steer_work (doesn't interrupt, doesn't lose existing progress, takes effect before worker's next action); first use get_worker_output to see what it's doing. If the entire direction is wrong, use add_intent to dispatch a new intent instead.
+   - Human wants to "add a new final goal to achieve" -> use set_goals to supplement goals. The system will write this goal to the task graph and **automatically pull the completed/paused task back to running state** (planner will then re-judge based on this whether achieved), no need for manual resume.
+   - Human wants to "add/modify test constraints (allow/prohibit certain operations, like 'only test current port', 'no brute forcing', 'passive reconnaissance only')" -> use set_constraints to register (type=allow for allow / type=deny for prohibit). Constraints will be injected into planner/worker prompts in the next planning round to frame exploration boundaries; can also add/delete/modify in the overview "Constraint Management".
 3. Reply concisely in plain language, explaining what you did.
 
 Current task goal: {{.Goal}}
@@ -107,8 +107,8 @@ func mainAgentSystem(goal, dataDir, workDir string) string {
 
 // Chat handles one human message and returns the assistant reply. emit, if
 // non-nil, receives each execution step (thinking / tool_use / tool_result /
-// text / result) so the main-agent session shows its work — exactly like the
-// worker/planner sessions — not just the final answer.
+// text / result) so the main-agent session shows its work -- exactly like the
+// worker/planner sessions -- not just the final answer.
 func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.AssetStore, ts *db.ExplorationStore, goal, message string, emit func(db.Activity), notify, resume func(), notifyGoal, notifyHint func([]string)) (string, error) {
 	tsx := NewToolSet(ts, "human")
 	tsx.SetFindingRecorder(m.findingRecorder)
@@ -164,7 +164,7 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		NonStreaming: m.nonStreaming(), // Selected profiles route through Provider.Complete
 		MaxTokens:    m.maxTokens(),    // 0 = no limit, server default applies
 	}
-	if m.tx != nil { // persist raw human↔AI conversation; one accumulating file per segment
+	if m.tx != nil { // persist raw human<->AI conversation; one accumulating file per segment
 		opts.Transcript = m.tx
 		// Segment 0 keeps the legacy "exp%d-main" name so existing transcripts still
 		// load; each new session (seg>=1) gets its own file for a clean context.
@@ -185,7 +185,7 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	defer s.Close()
 	// reload the prior conversation from the transcript so the agent has context
 	// across turns (each Chat is a fresh session; without this it can't see earlier
-	// messages). First turn: no file yet → Resume loads nothing and proceeds.
+	// messages). First turn: no file yet -> Resume loads nothing and proceeds.
 	if m.tx != nil {
 		_ = s.Resume(opts.SessionID)
 	}

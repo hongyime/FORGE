@@ -10,7 +10,7 @@ import (
 // NewSleep returns a tool that waits N seconds, interruptible via context. It pairs
 // with background task execution: after spawning long-running work (e.g. a Bash
 // command with run_in_background), an agent can sleep, then read partial output with
-// TaskOutput. Part of DefaultTools — every agent gets it.
+// TaskOutput. Part of DefaultTools -- every agent gets it.
 //
 // The wait is cancelled the moment ctx is done (pause/stop/timeout), returning
 // promptly rather than blocking out the deadline.

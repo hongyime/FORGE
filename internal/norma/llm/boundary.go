@@ -5,7 +5,7 @@ import "encoding/json"
 // Compact boundaries make context compaction non-destructive: the full
 // conversation is retained in the message array, a boundary marker is inserted,
 // and only the messages from the last boundary onward are sent to the model
-// (the boundary marker itself is never sent — it only marks position).
+// (the boundary marker itself is never sent -- it only marks position).
 
 // BlockCompactBoundary marks a compaction point. A message consisting solely of
 // this block is a boundary marker; the summary that follows is a normal message.
@@ -102,7 +102,7 @@ func MessagesForAPI(msgs []Message) []Message {
 // PairToolBlocks drops tool blocks left unpaired within msgs: a tool_result
 // whose tool_use is absent, or a tool_use whose tool_result is absent. The
 // working set is sliced at the last boundary, and that cut can fall inside a
-// tool exchange — leaving the post-boundary view starting with a tool_result
+// tool exchange -- leaving the post-boundary view starting with a tool_result
 // whose tool_use was summarized away (or ending with a tool_use whose result
 // is beyond the tail). Sent verbatim, the first makes the gateway 400 ("a
 // message with role 'tool' must be a response to a preceding message with

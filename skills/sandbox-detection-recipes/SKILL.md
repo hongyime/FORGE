@@ -51,8 +51,8 @@ conclusions. The pack only collects and interprets environment signals.
 
 ## Placeholders
 
-- `{domain}` — an in-scope registrable domain.
-- `{url}` — an in-scope URL.
+- `{domain}` -- an in-scope registrable domain.
+- `{url}` -- an in-scope URL.
 
 ## Provenance
 

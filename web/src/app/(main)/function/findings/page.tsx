@@ -66,7 +66,7 @@ export default function FindingsPage() {
                     <p className="font-medium">{finding.name || finding.vulnclass}</p>
                     <p className="text-muted-foreground text-xs">{finding.summary}</p>
                   </TableCell>
-                  <TableCell>{finding.assets?.map((asset) => asset.label).join(", ") || "—"}</TableCell>
+                  <TableCell>{finding.assets?.map((asset) => asset.label).join(", ") || "--"}</TableCell>
                   <TableCell>{finding.status}</TableCell>
                   <TableCell className="text-muted-foreground">{finding.ts}</TableCell>
                 </TableRow>

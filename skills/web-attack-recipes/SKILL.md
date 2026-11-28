@@ -28,12 +28,12 @@ output and deliberately avoids repeating what they already cover:
 
 | Recipe | Purpose | Bounds | Noise |
 | --- | --- | --- | --- |
-| `domain-surface-sweep` | vhost candidates → portal-path status → login-form fingerprint | ffuf `-rate 50 -maxtime 40`, curl `-m 15`, named paths only | N2 |
+| `domain-surface-sweep` | vhost candidates -> portal-path status -> login-form fingerprint | ffuf `-rate 50 -maxtime 40`, curl `-m 15`, named paths only | N2 |
 | `sqli-check` | sqlmap over the parameters already recorded on the URL | first 2 parameters, level 1, risk 1, one thread, `--timeout 10`, no crawl/forms | N3 |
 | `default-cred-spray` | hydra http-post-form against a confirmed login portal | 8 fixed default pairs, `-t 1 -W 3 -c 3 -f`, lockout preflight, 240s cap | N4 |
 | `ssrf-oast-check` | SSRF with an interactsh correlation callback, including cloud metadata targets | 6 fixed parameters, one interaction, `-timeout 30`, curl `-m 15` | N3 |
 | `ssti-xxe-deser-jwt-cors` | nuclei tags, XXE correlation callback, fixed deserialization marker, argv-shaped `jwt_tool`, CORS headers | nuclei `-rl 20 -c 5 -timeout 10` in 150s, five requests, `jwt_tool -M at` in 60s | N4 |
-| `api-idor-bola` | OpenAPI/Swagger discovery, then capped IDOR/BOLA parameter probes | five spec paths, one spec, five parameters × two identifiers, curl `-m 15` | N3 |
+| `api-idor-bola` | OpenAPI/Swagger discovery, then capped IDOR/BOLA parameter probes | five spec paths, one spec, five parameters x two identifiers, curl `-m 15` | N3 |
 
 ### `domain-surface-sweep`
 
@@ -83,7 +83,7 @@ implementation lands:
 | `ssrf-oast-check` | SSRF probing with an out-of-band callback, including cloud metadata targets |
 | `ssti-xxe-deser-jwt-cors` | nuclei templates plus `jwt_tool` and OAST for SSTI, XXE, deserialization, JWT and CORS |
 | `api-idor-bola` | OpenAPI/Swagger surface discovery and IDOR/BOLA parameter probing |
-| `web-vuln-followup` | confirmed web finding → targeted exploit recipe, `llm_calls=0` |
+| `web-vuln-followup` | confirmed web finding -> targeted exploit recipe, `llm_calls=0` |
 
 The three shipped recipes above plus these four ids are the pack's stable
 public surface. Adding an advanced recipe must keep the guard, timeout,

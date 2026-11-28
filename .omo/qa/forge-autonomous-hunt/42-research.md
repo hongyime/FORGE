@@ -1,4 +1,4 @@
-# Memory-safety and client-platform testing feasibility — research (todo 42)
+# Memory-safety and client-platform testing feasibility -- research (todo 42)
 
 Date: 2026-11-01. Research only. Decision: **NO-GO** for this wave.
 
@@ -23,7 +23,7 @@ Date: 2026-11-01. Research only. Decision: **NO-GO** for this wave.
    crash reproducers and sanitizer logs; the current `findings`/evidence model
    (traffic-bound) cannot represent those without a new artifact class.
 4. **Effort is not bounded.** A first meaningful slice requires acquisition +
-   sandbox + sanitizer harness + crash dedupe — an L/XL effort compared with the
+   sandbox + sanitizer harness + crash dedupe -- an L/XL effort compared with the
    M/S slices in the other research memos.
 
 ## Acquisition models compared

@@ -59,10 +59,10 @@ summaries, chat, or reports.
 
 ## Placeholders
 
-- `{host}` — an in-scope host or foothold identifier.
-- `{task_id}` — the running task id, used to isolate temporary directories.
-- `{objective}` — the one-line collection objective supplied by the operator.
-- `{domain}` — the resolver zone for DNS-channel transfers.
+- `{host}` -- an in-scope host or foothold identifier.
+- `{task_id}` -- the running task id, used to isolate temporary directories.
+- `{objective}` -- the one-line collection objective supplied by the operator.
+- `{domain}` -- the resolver zone for DNS-channel transfers.
 
 ## Provenance
 

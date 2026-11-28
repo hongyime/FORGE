@@ -1,12 +1,12 @@
 # FORGE System Upgrade Plan
 
-## Status: IMPLEMENTED ✓ — reconciled 2026-11-21
+## Status: IMPLEMENTED [ok] -- reconciled 2026-11-21
 
 Base SHA: 36370331 (current HEAD)
 Date: 2026-11-15
 
 > **Completion check:** [x] All eight feature units were implemented and integrated through
-> the completed Wave 0–4 dispatch. The authoritative handoff ledger is
+> the completed Wave 0-4 dispatch. The authoritative handoff ledger is
 > `.agents/STATE.md`; `go run ./cmd/forge-work resume` reports 52 done and 0 open.
 >
 > The detailed acceptance rows below are retained as the original design record. An unchecked
@@ -17,7 +17,7 @@ Date: 2026-11-15
 
 ## 1. Tor/SOCKS Tunnel Integration (NEW)
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 
 **Current State**:
 - `tunneltool.go` provides in-process TCP/UDP relay via WebSocket
@@ -85,7 +85,7 @@ type CampaignConfig struct {
 
 ## 2. SoftEther VPN Integration (NEW)
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 
 **Current State**:
 - No SoftEther client integration
@@ -162,7 +162,7 @@ type CampaignConfig struct {
 
 ## 3. BLOODALCHEMY Detection & Analysis (NEW)
 
-**Status**: IMPLEMENTED ✓ (Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3)
 
 **Research Findings** (Elastic Security Labs):
 
@@ -256,7 +256,7 @@ func decryptBloodAlchemyStrings(blob []byte) []DecryptedString {
 
 ## 4. New Webshells (EXTEND EXISTING)
 
-**Status**: IMPLEMENTED ✓ (Wave 4)
+**Status**: IMPLEMENTED [ok] (Wave 4)
 
 **Current State**:
 - `persist-webshell` recipe exists (`skills/persistence-recipes/recipes/persist-webshell.yaml`)
@@ -365,7 +365,7 @@ steps:
 
 ## 5. JSP Implants (NEW)
 
-**Status**: IMPLEMENTED ✓ (Wave 4)
+**Status**: IMPLEMENTED [ok] (Wave 4)
 
 **Current State**:
 - No JSP-specific implant generation
@@ -434,7 +434,7 @@ func generateJSPReverseShell(callbackHost, callbackPort string, obfuscate bool) 
 
 ## 6. SAML Token Faking (NEW)
 
-**Status**: IMPLEMENTED ✓ (Wave 3 / gap-coverage Wave 3)
+**Status**: IMPLEMENTED [ok] (Wave 3 / gap-coverage Wave 3)
 
 **Current State**:
 - No SAML-related code
@@ -543,10 +543,10 @@ func (f *SAMLForger) XSWAttack(signedAssertion, forgedAssertion string) (string,
 
 ## 7. Live Cap to 100 Active Targets (CONFIG CHANGE)
 
-**Status**: IMPLEMENTED ✓ (Wave 1/2 scheduler work)
+**Status**: IMPLEMENTED [ok] (Wave 1/2 scheduler work)
 
 **Current State**:
-- `config/campaign.go:21` — `MaxActiveTargets` default is 2
+- `config/campaign.go:21` -- `MaxActiveTargets` default is 2
 - Queue fairness already tested (`server/task_admission_test.go`)
 - Campaign scheduler enforces cap (`server/campaign_scheduler.go:144`)
 
@@ -580,11 +580,11 @@ MaxActiveTargets: 100,
 
 ## 8. Blob Write/Delete DEFAULT ON (VERIFY)
 
-**Status**: ALREADY IMPLEMENTED ✓
+**Status**: ALREADY IMPLEMENTED [ok]
 
 **Current State**:
-- `config/config.go:255` — `DefaultAllowBlobProbe = true`
-- `server/blob_probe.go:54` — gate check in place
+- `config/config.go:255` -- `DefaultAllowBlobProbe = true`
+- `server/blob_probe.go:54` -- gate check in place
 - Documentation in README confirms default-on
 
 **Verification**:
@@ -593,7 +593,7 @@ MaxActiveTargets: 100,
 - [x] Test exists (`server/blob_probe_test.go`)
 - [x] Recipe layer injects gate variable
 
-**Action**: NONE REQUIRED — already correct
+**Action**: NONE REQUIRED -- already correct
 
 ---
 
@@ -608,19 +608,19 @@ MaxActiveTargets: 100,
 | JSP Implants | NOT IMPLEMENTED | 2-3 units | Medium |
 | SAML Token Faking | NOT IMPLEMENTED | 5-6 units | Low (complex) |
 | Live Cap 100 Targets | READY | 0.5 units | **DO FIRST** |
-| Blob Write/Delete Default | DONE | — | N/A |
+| Blob Write/Delete Default | DONE | -- | N/A |
 
 ---
 
 ## Execution Order
 
-1. **Live Cap 100** — immediate, low risk, high value
-2. **Webshells (JSP/ASPX)** — extends existing feature
-3. **Tor/SOCKS Tunnel** — new capability, high demand
-4. **SoftEther VPN** — extends egress options
-5. **JSP Implants** — companion to webshells
-6. **BLOODALCHEMY** — all 3 paths (LSASS, Linux, analysis)
-7. **SAML Token Faking** — complex, lower priority
+1. **Live Cap 100** -- immediate, low risk, high value
+2. **Webshells (JSP/ASPX)** -- extends existing feature
+3. **Tor/SOCKS Tunnel** -- new capability, high demand
+4. **SoftEther VPN** -- extends egress options
+5. **JSP Implants** -- companion to webshells
+6. **BLOODALCHEMY** -- all 3 paths (LSASS, Linux, analysis)
+7. **SAML Token Faking** -- complex, lower priority
 
 ---
 
@@ -698,17 +698,17 @@ Per-feature scope listed above. All changes must:
 
 ## Questions for User
 
-1. **BLOODALCHEMY** — confirm technique:
-   - LSASS memory dump (Windows)? ✓
-   - Linux process memory? ✓
-   - Volatility integration for analysis? ✓
+1. **BLOODALCHEMY** -- confirm technique:
+   - LSASS memory dump (Windows)? [ok]
+   - Linux process memory? [ok]
+   - Volatility integration for analysis? [ok]
    - **Answer: ALL THREE PATHS** (confirmed)
 
-2. **Tor Integration** — confirm architecture:
-   - Standalone Tor daemon in container? ✓
+2. **Tor Integration** -- confirm architecture:
+   - Standalone Tor daemon in container? [ok]
    - **Answer: CONTAINER DAEMON** (confirmed)
 
-3. **SAML** — confirm use case:
+3. **SAML** -- confirm use case:
    - Target-specific (Azure AD, Okta)?
    - Generic SAML 2.0 IdP?
    - **Answer: GENERIC SAML 2.0** (confirmed)

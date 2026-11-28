@@ -139,9 +139,9 @@ func TestCorpusSearchTokenizesLikeIndex(t *testing.T) {
 
 func TestCorpusSearchReturnsRankedSnippets(t *testing.T) {
 	useCorpusFixture(t, []corpusFixtureDoc{
-		{file: "02/sql.md", text: "## SQL 注入\n这里讲 sql注入 的检测与利用,waf bypass 也是相关话题。\n更多内容。"},
-		{file: "03/evasion.md", text: "## 免杀\n免杀技术概览与加载器设计。"},
-		{file: "04/recon.md", text: "# 侦察\nnmap 扫描与端口发现。"},
+		{file: "02/sql.md", text: "## SQL 注入\n这里讲 sql注入 的检测与利用,waf bypass 也是相关话题.\n更多内容."},
+		{file: "03/evasion.md", text: "## 免杀\n免杀技术概览与加载器设计."},
+		{file: "04/recon.md", text: "# 侦察\nnmap 扫描与端口发现."},
 	})
 
 	resp, err := corpusSearch("sql注入", 3)
@@ -177,7 +177,7 @@ func TestCorpusSearchReturnsRankedSnippets(t *testing.T) {
 
 func TestCorpusSearchSectionFallsBackToDocument(t *testing.T) {
 	useCorpusFixture(t, []corpusFixtureDoc{
-		{file: "05/plain.md", text: "前言段落提到 nmap 用法。\n## 后置标题\n正文。"},
+		{file: "05/plain.md", text: "前言段落提到 nmap 用法.\n## 后置标题\n正文."},
 	})
 	resp, err := corpusSearch("nmap", 1)
 	if err != nil {
@@ -196,7 +196,7 @@ func TestCorpusSearchClampsK(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		docs = append(docs, corpusFixtureDoc{
 			file: "02/shared" + string(rune('a'+i)) + ".md",
-			text: "## 共享\ncommon token 用于排序的公共词。",
+			text: "## 共享\ncommon token 用于排序的公共词.",
 		})
 	}
 	useCorpusFixture(t, docs)
@@ -235,7 +235,7 @@ func TestCorpusSearchClampsK(t *testing.T) {
 }
 
 func TestCorpusSearchRejectsEmptyQuery(t *testing.T) {
-	useCorpusFixture(t, []corpusFixtureDoc{{file: "02/x.md", text: "## X\nhello world 内容。"}})
+	useCorpusFixture(t, []corpusFixtureDoc{{file: "02/x.md", text: "## X\nhello world 内容."}})
 	for _, q := range []string{"", "   ", "\t\n "} {
 		_, err := corpusSearch(q, 5)
 		if !errors.Is(err, errCorpusQueryRequired) {
@@ -328,7 +328,7 @@ func TestCorpusSearchResponseStaysBounded(t *testing.T) {
 
 func TestCorpusSearchEnvIndexDir(t *testing.T) {
 	indexDir, textRoot := writeCorpusFixture(t, []corpusFixtureDoc{
-		{file: "02/env.md", text: "## 环境\nnmap 与 masscan 的差异。"},
+		{file: "02/env.md", text: "## 环境\nnmap 与 masscan 的差异."},
 	})
 	corpusIndexDirOverride = ""
 	corpusTextRootOverride = ""

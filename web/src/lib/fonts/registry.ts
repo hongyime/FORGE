@@ -1,4 +1,4 @@
-// TEMPORARY: offline build fallback — uses local Geist fonts instead of Google Fonts.
+// TEMPORARY: offline build fallback -- uses local Geist fonts instead of Google Fonts.
 // One UI font (Geist Sans); Geist Mono is reserved for code blocks.
 import localFont from "next/font/local";
 

@@ -1,6 +1,6 @@
 // Package llmpool implements LLM failover ("轮询"): a Provider decorator that
 // walks an ordered chain of LLM profiles and moves to the next one when the
-// current one can't serve the request — out of credit, revoked key, rate-limited
+// current one can't serve the request -- out of credit, revoked key, rate-limited
 // past the SDK's own retries, or down.
 //
 // The chain is built by the server from llm_profiles (active profile first, then
@@ -90,7 +90,7 @@ func (r *Registry) coolFor(trips int) time.Duration {
 
 // coolForHard is the cooling-off window for a deterministic (hard) failure: the
 // fixed operator override when set, else the longest ladder rung. A hard failure
-// won't self-heal, so it starts at the top of the ladder rather than climbing —
+// won't self-heal, so it starts at the top of the ladder rather than climbing --
 // the provider stays out of rotation until it recovers or the operator resets it.
 func (r *Registry) coolForHard() time.Duration {
 	if r.cooldown > 0 {
@@ -132,7 +132,7 @@ func (r *Registry) Pass(id int64) {
 	st := r.m[id]
 	if st == nil || (st.Fails == 0 && st.Trips == 0 && st.OpenUntil.IsZero()) {
 		r.mu.Unlock()
-		return // already clean — nothing to write
+		return // already clean -- nothing to write
 	}
 	delete(r.m, id)
 	forget := r.forget
@@ -161,7 +161,7 @@ func (r *Registry) Trip(id int64, errMsg string, hard bool) (tripped bool) {
 		st.Trips++
 		// A hard failure (no credit, bad key, missing model) will not self-heal,
 		// so it latches onto the LONGEST cooldown immediately instead of the gentle
-		// first ladder rung — the chain switches to the next provider and sticks
+		// first ladder rung -- the chain switches to the next provider and sticks
 		// there, rather than re-probing a dead backend every minute and burning a
 		// call each time. Transient failures still climb the ladder by trip count.
 		if hard {
@@ -181,7 +181,7 @@ func (r *Registry) Trip(id int64, errMsg string, hard bool) (tripped bool) {
 	return tripped
 }
 
-// Reset clears one profile's state — the UI's "立即恢复" action.
+// Reset clears one profile's state -- the UI's "立即恢复" action.
 func (r *Registry) Reset(id int64) {
 	r.mu.Lock()
 	delete(r.m, id)

@@ -9,8 +9,8 @@
 #
 # It proves (see check.py for the assertions) that the layer is a valid Navigator
 # v4.x document and that its scored techniques and tactics are EXACTLY the attack.*
-# tags on the Sigma rules — no rule technique missing from the layer, no layer
-# technique absent from the rules — with every scored technique grounded in a rule
+# tags on the Sigma rules -- no rule technique missing from the layer, no layer
+# technique absent from the rules -- with every scored technique grounded in a rule
 # file that exists.
 #
 # No host dependency beyond Docker: the check is pure Python standard library and

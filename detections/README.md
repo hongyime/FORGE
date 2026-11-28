@@ -1,19 +1,19 @@
 # FORGE detection rules
 
 Deployable [Sigma](https://sigmahq.io) rules that formalize the pseudo-rules in the defense guide
-([Korean](../docs/defense-ko.md) · [English](../docs/defense-en.md), section 4) into a vendor-neutral
+([Korean](../docs/defense-ko.md) . [English](../docs/defense-en.md), section 4) into a vendor-neutral
 format you can convert to your own SIEM or EDR query language. Every indicator here is grounded in a
 string or behaviour verified in this repository's source, not inferred.
 
 ## Atomic rules
 
-- **`sigma/forge_enrich_user_agent.yml`** — inbound `forge-enrich/1.0` User-Agent from FORGE asset
+- **`sigma/forge_enrich_user_agent.yml`** -- inbound `forge-enrich/1.0` User-Agent from FORGE asset
   enrichment (`enrich/enrich.go`). Target-side, supporting indicator. `level: high`.
-- **`sigma/forge_guard_audit_framing.yml`** — the platform-guard control marker written to the audit log
+- **`sigma/forge_guard_audit_framing.yml`** -- the platform-guard control marker written to the audit log
   on a blocked tool call (`guard/guard.go`). Host/forensic indicator. `level: high`.
-- **`sigma/destructive_command_hunting.yml`** — destructive shell/DB commands mirroring the FORGE guard's
+- **`sigma/destructive_command_hunting.yml`** -- destructive shell/DB commands mirroring the FORGE guard's
   built-in deny list (`db/db.go` seed). Generic hunting lead, not an FORGE signature. `level: medium`.
-- **`sigma/forge_recording_proxy_ca.yml`** — creation of the recording proxy's MITM CA file under the
+- **`sigma/forge_recording_proxy_ca.yml`** -- creation of the recording proxy's MITM CA file under the
   `_ca/mitmproxy-ca-cert.pem` layout (`traffic/traffic.go`). Host/forensic artifact; the bare filename is
   shared with standalone mitmproxy, so it is a hunting lead. `level: medium`.
 
@@ -21,34 +21,34 @@ string or behaviour verified in this repository's source, not inferred.
 
 Static strings can be changed; behaviour is harder to hide. These Sigma **correlation** rules in
 [`sigma/correlation/`](sigma/correlation/) encode the behaviour-based layer of the defense guide
-(sections 4.1–4.2 and 4.4). Each references an atomic rule above by its `id`, so convert the whole
-`sigma/` tree — not a single correlation file — to resolve the reference (see below).
+(sections 4.1-4.2 and 4.4). Each references an atomic rule above by its `id`, so convert the whole
+`sigma/` tree -- not a single correlation file -- to resolve the reference (see below).
 
-- **`sigma/correlation/forge_enrich_scan_velocity.yml`** — a burst of `forge-enrich/1.0` probes from one
+- **`sigma/correlation/forge_enrich_scan_velocity.yml`** -- a burst of `forge-enrich/1.0` probes from one
   source in a short window (enrichment runs at concurrency 4 with no rate limit). The velocity the
   single-request rule misses. `event_count`, `level: high`.
-- **`sigma/correlation/forge_enrich_fanout.yml`** — one source carrying the enrichment User-Agent to many
+- **`sigma/correlation/forge_enrich_fanout.yml`** -- one source carrying the enrichment User-Agent to many
   *distinct* hosts: machine-speed fan-out across an asset list, where breadth (not just volume) is the
   tell. `value_count`, `level: high`.
-- **`sigma/correlation/forge_guard_block_burst.yml`** — repeated platform-guard control markers on one
+- **`sigma/correlation/forge_guard_block_burst.yml`** -- repeated platform-guard control markers on one
   host, i.e. an active FORGE run tripping its guard rather than a document that merely quotes the marker.
   `event_count`, `level: high`.
-- **`sigma/correlation/forge_guard_marker_then_destructive.yml`** — the guard marker and a destructive
-  command co-occurring on one host within a window (defense guide §4.2, multi-stage). Combining an
+- **`sigma/correlation/forge_guard_marker_then_destructive.yml`** -- the guard marker and a destructive
+  command co-occurring on one host within a window (defense guide section 4.2, multi-stage). Combining an
   FORGE-specific marker with the otherwise-generic destructive-command signal raises specificity.
   `temporal`, `level: high`.
 
-Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage
-case in §4.2 (enumerate → probe → authenticate) still needs base rules specific to your environment,
+Thresholds and windows are conservative defaults -- tune them to your baseline. The pure web multi-stage
+case in section 4.2 (enumerate -> probe -> authenticate) still needs base rules specific to your environment,
 because that pattern does not reduce to a single FORGE-unique User-Agent. A generic behavioral Sigma base
-template to start from is provided in [defense guide §4.2](../docs/defense-en.md#42-siem-correlation-rules);
+template to start from is provided in [defense guide section 4.2](../docs/defense-en.md#42-siem-correlation-rules);
 it is kept out of this tested rule tree because it cannot be grounded in FORGE source.
 
 ## Network rules (Suricata)
 
 Sigma covers host and log telemetry. The two FORGE User-Agents observable on the wire both ship as
 [Suricata](https://suricata.io) rules in [`suricata/`](suricata/): the enrichment prober's `forge-enrich/1.0`
-(`enrich/enrich.go`) with a presence signature plus a high-rate enumeration variant (sid 1000001–1000002),
+(`enrich/enrich.go`) with a presence signature plus a high-rate enumeration variant (sid 1000001-1000002),
 and the norma SDK WebFetch tool's attack-phase `norma/0.4` (`internal/norma/tool/webfetch.go`) with a presence signature
 (sid 1000003). Other worker tools (Bash-run `curl`, `nmap`) use their own User-Agents and carry no
 FORGE-unique fingerprint, so the network layer is intentionally narrow to these two UAs; see
@@ -58,7 +58,7 @@ FORGE-unique fingerprint, so the network layer is intentionally narrow to these 
 ## ATT&CK coverage
 
 The techniques these rules tag are collected into a [MITRE ATT&CK](https://attack.mitre.org/) Navigator
-layer in [`attack/forge_navigator_layer.json`](attack/) — seven techniques across five tactics
+layer in [`attack/forge_navigator_layer.json`](attack/) -- seven techniques across five tactics
 (Reconnaissance, Execution, Impact, Credential Access, Collection), each grounded in a rule's `attack.*` tags and
 scored by detection strength (FORGE-specific signature vs. generic hunting lead). Open it in the
 [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) to see which FORGE behaviour each
@@ -70,16 +70,16 @@ from drifting away from the rule set.
 
 For defenders who want the atomic indicators rather than the detection logic,
 [`indicators/forge_indicators.csv`](indicators/) collects the unique fingerprints FORGE emits into one
-CSV to drop into a threat-intelligence platform, a SIEM lookup, or a host-triage checklist — the enrichment
+CSV to drop into a threat-intelligence platform, a SIEM lookup, or a host-triage checklist -- the enrichment
 and self-update User-Agents, the guard audit marker, the server/proxy default endpoints, the recording-proxy
-CA certificate, and the PostgreSQL exploration-graph schema fingerprint — each row recording the source file
+CA certificate, and the PostgreSQL exploration-graph schema fingerprint -- each row recording the source file
 it is grounded in and the rule (if any) built on it. The same indicators ship as a
 ready-to-import [MISP](https://www.misp-project.org/) event
 ([`indicators/forge_indicators.misp.json`](indicators/)), so a defender running MISP (or exporting on to
-STIX from it) does not have to map the CSV columns by hand — the rule-backed fingerprints are flagged
+STIX from it) does not have to map the CSV columns by hand -- the rule-backed fingerprints are flagged
 `to_ids`, the host-forensic ports and schema fingerprint are not. Generic hunting leads (the
-destructive commands) and the norma SDK's shared `norma/0.4` WebFetch User-Agent — a wire signature carried
-by Suricata sid 1000003, not an FORGE-unique string — are deliberately kept out of the import-ready list to
+destructive commands) and the norma SDK's shared `norma/0.4` WebFetch User-Agent -- a wire signature carried
+by Suricata sid 1000003, not an FORGE-unique string -- are deliberately kept out of the import-ready list to
 avoid false positives; see
 [`indicators/README.md`](indicators/README.md) for the columns, the MISP type mapping, the honest caveats,
 and the consistency test that keeps both the CSV and the MISP event from drifting.
@@ -87,12 +87,12 @@ and the consistency test that keeps both the CSV and the MISP event from driftin
 ## Host triage
 
 The rules above serve defenders with a SIEM, a network sensor, or a threat-intel platform. For the other
-responder — the one at a single suspected host's shell, with no SIEM — [`triage/forge_host_triage.py`](triage/)
+responder -- the one at a single suspected host's shell, with no SIEM -- [`triage/forge_host_triage.py`](triage/)
 is a read-only script that answers "did FORGE run here?" from local state. It operationalizes the same
 fingerprints, **plus the three host/DB indicators the CSV deliberately carries without a Sigma rule**
 (the server listen port, the recording-proxy endpoint, and the PostgreSQL exploration schema),
 which are not log- or network-observable and can only be checked on the box. It also flags the recorder's
-subprocess env-injection — a running process carrying a proxy var together with a mitmproxy CA-trust var
+subprocess env-injection -- a running process carrying a proxy var together with a mitmproxy CA-trust var
 (`agent/worker.go`), read from `/proc` or a `--proc-from` dump. Every finding is a triage lead carrying the
 same caveat as its indicator row. See [`triage/README.md`](triage/README.md); a built-in `--self-test`
 runs as a merge-gate (below).
@@ -105,11 +105,11 @@ The rules ship with reproducible tests in [`tests/`](tests/), each needing only 
   loads under `suricata -T --init-errors-fatal` (a rule that fails to parse is caught even if no capture
   exercises it), then synthesizes a deterministic capture with scapy, runs `suricata -r` over it, and asserts
   that the presence rule fires once per probe, the velocity rule trips past its rate threshold, and a
-  benign-User-Agent capture produces zero alerts. No binary capture is committed — the test regenerates it on
+  benign-User-Agent capture produces zero alerts. No binary capture is committed -- the test regenerates it on
   every run.
 - **Sigma** ([`tests/sigma/run.sh`](tests/sigma/run.sh)) runs the `sigma check` and `sigma convert` validation
   below as an executable test: it asserts 0 errors, that the whole tree compiles to a backend query, that each
-  atomic indicator string survives into that query, and that a correlation rule fails to convert on its own —
+  atomic indicator string survives into that query, and that a correlation rule fails to convert on its own --
   proving it genuinely depends on the atomic rule it references.
 - **Sigma live event-matching** ([`tests/sigma_match/run.sh`](tests/sigma_match/run.sh)) extends the Sigma suite
   above from validity/compilation to actual firing, for both the atomic and the correlation rules: for every
@@ -125,8 +125,8 @@ The rules ship with reproducible tests in [`tests/`](tests/), each needing only 
   rule set, and each technique must name a rule file that exists. Adding a rule without updating the layer
   (or vice versa) fails the test.
 - **Indicator source-of-truth** ([`tests/indicators/run.sh`](tests/indicators/run.sh)) checks that each rule's
-  pinned indicator is still the string the upstream source emits — `forge-enrich/1.0` in `enrich/enrich.go`,
-  the guard marker in `guard/guard.go`, the destructive tokens in\n  `db/db.go` — and is still pinned in the rule. It catches the drift the other three miss: an upstream re-sync
+  pinned indicator is still the string the upstream source emits -- `forge-enrich/1.0` in `enrich/enrich.go`,
+  the guard marker in `guard/guard.go`, the destructive tokens in\n  `db/db.go` -- and is still pinned in the rule. It catches the drift the other three miss: an upstream re-sync
   that changes a User-Agent or marker while every rule still compiles and fires. The same test re-reads the
   machine-readable [`indicators/forge_indicators.csv`](indicators/forge_indicators.csv) and asserts every
   published row is still grounded in its source and rule, so the artifact a defender imports cannot drift
@@ -135,13 +135,13 @@ The rules ship with reproducible tests in [`tests/`](tests/), each needing only 
   drift pass the merge gate. This makes "grounded in a string verified in this repository's source, not
   inferred" (above) a guard, not a promise.
 - **MISP export consistency** ([`tests/misp/run.sh`](tests/misp/run.sh)) proves the MISP event
-  ([`indicators/forge_indicators.misp.json`](indicators/forge_indicators.misp.json)) is a valid MISP document —
+  ([`indicators/forge_indicators.misp.json`](indicators/forge_indicators.misp.json)) is a valid MISP document --
   it loads under [pymisp](https://github.com/MISP/PyMISP), whose object model rejects any attribute type that
-  is not a real MISP type, so the artifact really imports rather than merely looking like MISP — and that it
+  is not a real MISP type, so the artifact really imports rather than merely looking like MISP -- and that it
   stays row-for-row in sync with the CSV above: same values, the intended MISP type/category per indicator,
   and a `to_ids`/`disable_correlation` flag that mirrors the CSV's honesty (rule-backed = actionable, so
   `to_ids` on; host-forensic port = triage hint, so `to_ids` off and correlation disabled). The event is
-  hand-maintained alongside the CSV — it carries curated comments, UUIDs, and tags the CSV does not — so
+  hand-maintained alongside the CSV -- it carries curated comments, UUIDs, and tags the CSV does not -- so
   when you add, remove, or retype a CSV row you update the MISP event in the same commit, and this test
   fails until the two agree.
 - **Sigma backend portability** ([`tests/sigma_backends/run.sh`](tests/sigma_backends/run.sh)) proves the rules
@@ -162,9 +162,9 @@ directories name the same suites in the same order); the [host-triage tool](tria
 ([`tests/triage-selftest.sh`](tests/triage-selftest.sh)), which builds a synthetic host and asserts every
 triage check fires on it while a clean host produces zero findings; and a defense-template consistency
 check ([`tests/check-defense-template.sh`](tests/check-defense-template.sh)) that re-runs the facts the
-defense guide states about its inline Sigma correlation template — `sigma check` passes, it converts on
+defense guide states about its inline Sigma correlation template -- `sigma check` passes, it converts on
 splunk/eql/loki, lucene and kusto reject the correlation, and the Korean and English copies carry a
-byte-identical rule body — since that template lives as prose outside this rule tree and no suite would
+byte-identical rule body -- since that template lives as prose outside this rule tree and no suite would
 otherwise catch it going stale against an upstream sigma-cli.
 
 Each script exits non-zero on any failed assertion. See [`tests/README.md`](tests/README.md).
@@ -172,9 +172,9 @@ Each script exits non-zero on any failed assertion. See [`tests/README.md`](test
 ## How to read these honestly
 
 - **Static indicators can be changed.** An operator can set a different User-Agent, so the absence of
-  `forge-enrich/1.0` does **not** mean safety. The durable signal is *behaviour* —
-  a single source chaining recon → enumeration → probing → auth/injection attempts, adapting to responses,
-  running without pause. That layer is described in the defense guide (sections 1, 2, and 4.1–4.2); the
+  `forge-enrich/1.0` does **not** mean safety. The durable signal is *behaviour* --
+  a single source chaining recon -> enumeration -> probing -> auth/injection attempts, adapting to responses,
+  running without pause. That layer is described in the defense guide (sections 1, 2, and 4.1-4.2); the
   `sigma/correlation/` rules above ship it as deployable correlations (velocity, fan-out, guard-block
   burst, and a guard-marker-with-destructive-command multi-stage), and the pure web multi-stage case
   still needs base rules specific to your environment.
@@ -249,7 +249,7 @@ is not covered by the test. Run `sigma list targets` for the backends installed 
 The examples above use `--without-pipeline`, which emits the generic field names from the rule bodies
 (`cs-user-agent`, `cs-host`, `CommandLine`). To match your product's schema, drop that flag and apply a
 processing pipeline with `-p` (see `sigma list pipelines`). Note that a product pipeline maps field names but
-may also need a target table the rules' generic `logsource` does not specify — e.g. `-p sentinel_asim` stops
+may also need a target table the rules' generic `logsource` does not specify -- e.g. `-p sentinel_asim` stops
 with "Unable to determine table name" until you set `query_table` for your data, so map the fields and the
 destination table to your environment before deploying.
 

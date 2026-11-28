@@ -21,7 +21,7 @@ func newVaultTestServer(t *testing.T) (*Server, *db.DB, string) {
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	dir := t.TempDir()
 	s := &Server{ctx: context.Background(), m: &Manager{pg: pg, dir: dir}}

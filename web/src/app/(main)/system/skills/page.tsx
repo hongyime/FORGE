@@ -29,7 +29,7 @@ export default function SkillsPage() {
             <div key={skill.name} className="rounded-md border p-3 text-sm">
               <div className="font-medium font-mono">{skill.name}</div>
               <div className="text-muted-foreground text-xs">
-                {skill.files?.length ?? 0} files · {skill.calls ?? 0} calls
+                {skill.files?.length ?? 0} files . {skill.calls ?? 0} calls
               </div>
             </div>
           ))}

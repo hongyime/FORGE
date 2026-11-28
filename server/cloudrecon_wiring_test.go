@@ -15,19 +15,19 @@ import (
 // first-class tools through the real production assembly, not just standalone
 // functions:
 //
-//	wireTools(pg) → SeedTool (worker-bound, idempotent)
-//	s.hostTools() → tool injected for every agent
-//	agent.ToolResolve → kept for worker, dropped for planner
+//	wireTools(pg) -> SeedTool (worker-bound, idempotent)
+//	s.hostTools() -> tool injected for every agent
+//	agent.ToolResolve -> kept for worker, dropped for planner
 //
 // and that each name has a live caller: a shipped recon recipe step invokes it.
 func TestCloudReconToolWiring(t *testing.T) {
 	dsn, _, err := db.DSN()
 	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
+		t.Skipf("no database config (%v) -- skipping", err)
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer pg.Close()
 

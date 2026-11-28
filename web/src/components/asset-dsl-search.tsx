@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-// ── DSL autocomplete ──────────────────────────────────────────────────────────
+// -- DSL autocomplete ----------------------------------------------------------
 // Shared by the global asset view (/function/assets) and the per-task 测试资产
 // search, so both search boxes behave and look identical. Field/operator/logic
 // descriptions are translation keys (namespace "assetSearch") resolved at render.
@@ -75,10 +75,10 @@ function getDslSuggestions(text: string, cursor: number): DslSuggestion[] {
   const currentToken = tokenMatch?.[1] ?? "";
   const tokenStart = cursor - currentToken.length;
 
-  // Token already contains field+operator → typing a value, no suggestions
+  // Token already contains field+operator -> typing a value, no suggestions
   if (/^[a-z_]+(==|!=|>=|<=|=|>|<)/.test(currentToken)) return [];
 
-  // Complete known field name → suggest operators for that field
+  // Complete known field name -> suggest operators for that field
   const exactField = DSL_FIELDS.find((f) => f.name === currentToken.toLowerCase());
   if (exactField) {
     return exactField.ops.map(({ op, descKey }) => ({
@@ -107,7 +107,7 @@ function getDslSuggestions(text: string, cursor: number): DslSuggestion[] {
     }));
   }
 
-  // No current token, after a complete expression → suggest AND/OR
+  // No current token, after a complete expression -> suggest AND/OR
   if (!currentToken && afterExpression) {
     return LOGIC_OPS.map(({ label, descKey }) => ({
       kind: "logic",

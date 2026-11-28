@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// telegramTextLimit 是 Telegram sendMessage 的 text 字段上限（字符数）。
+// telegramTextLimit 是 Telegram sendMessage 的 text 字段上限(字符数).
 const telegramTextLimit = 4096
 
 // telegramChannel implements the Telegram Bot API.
@@ -133,7 +133,7 @@ func telegramHTML(m Message) (string, int) {
 	}
 	it := m.Items[0]
 	if it.IsStatusChange() {
-		b.WriteString(fmt.Sprintf("\n<b>Status change</b>: %s → %s",
+		b.WriteString(fmt.Sprintf("\n<b>Status change</b>: %s -> %s",
 			telegramEscape(StatusLabel(it.FromStatus)), telegramEscape(StatusLabel(it.ToStatus))))
 	}
 	if it.VulnClass != "" && it.VulnClass != it.Title() {
@@ -157,27 +157,27 @@ const telegramReservedRunes = 160
 // telegramBatchLine renders one entry in a summary (un-escaped; caller escapes uniformly).
 func telegramBatchLine(it Item, idx int) string {
 	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		return fmt.Sprintf("%d. %s · %s — %s", idx, SeverityLabel(it.Severity), it.Title(), a)
+		return fmt.Sprintf("%d. %s . %s -- %s", idx, SeverityLabel(it.Severity), it.Title(), a)
 	}
-	return fmt.Sprintf("%d. %s · %s", idx, SeverityLabel(it.Severity), it.Title())
+	return fmt.Sprintf("%d. %s . %s", idx, SeverityLabel(it.Severity), it.Title())
 }
 
 // telegramBatchTitle renders the title line for a summary message. The count used is the
-// number of items actually in this message, not the batch total — otherwise readers would
+// number of items actually in this message, not the batch total -- otherwise readers would
 // think the number in the header is the whole story, while the unfired items simply vanish.
 func telegramBatchTitle(m Message, items []Item, total int) string {
-	title := fmt.Sprintf("Vulnerability Summary · %d total", total)
+	title := fmt.Sprintf("Vulnerability Summary . %d total", total)
 	if extra := total - len(items); extra > 0 {
 		title += fmt.Sprintf(" (showing the first %d; the remaining %d continue in the next message)", len(items), extra)
 	}
 	if m.WindowMinutes > 0 {
-		title = fmt.Sprintf("Last %d minutes · %s", m.WindowMinutes, title)
+		title = fmt.Sprintf("Last %d minutes . %s", m.WindowMinutes, title)
 	}
 	return title
 }
 
 // telegramEscape escapes HTML text content.
-// Telegram recognises only these three entities; existing entities like &amp; are double-escaped —
+// Telegram recognises only these three entities; existing entities like &amp; are double-escaped --
 // that is the correct behaviour: we want to display the raw character, not let users inject HTML.
 func telegramEscape(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")

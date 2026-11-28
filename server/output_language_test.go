@@ -18,7 +18,7 @@ func TestOutputLanguagePinnedToEnglish(t *testing.T) {
 	t.Setenv("FORGE_LANG", "")
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer m.Close()
 	prev, hadPrev, _ := m.pg.GetSetting(settingOutputLanguage)

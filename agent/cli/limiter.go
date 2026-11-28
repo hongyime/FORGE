@@ -8,7 +8,7 @@ import (
 
 // rateLimiter bounds call starts per provider instance, mirroring
 // llm.RateLimit semantics: per-second spacing plus a per-minute bank. The
-// wait applies to first attempts only — spawn retries never queue behind
+// wait applies to first attempts only -- spawn retries never queue behind
 // pacing.
 type rateLimiter struct {
 	mu     sync.Mutex
@@ -23,7 +23,7 @@ func newRateLimiter(opts Options) *rateLimiter {
 }
 
 // wait blocks until a call may start under both windows and reports ctx
-// cancellation instead of pacing through it. No limits configured → returns
+// cancellation instead of pacing through it. No limits configured -> returns
 // immediately.
 func (l *rateLimiter) wait(ctx context.Context) error {
 	if l == nil || (l.perSec <= 0 && l.perMin <= 0) {

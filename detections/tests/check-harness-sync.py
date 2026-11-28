@@ -8,8 +8,8 @@
 #
 # run-all.sh, CONTRIBUTING, and this directory's README all promise that
 # "run-all.sh runs the same suites as CI, in the same order." Nothing enforced
-# that promise. A suite added to only one of the three places — a new CI step with
-# no SUITES entry, or a new directory never wired into either — passes every
+# that promise. A suite added to only one of the three places -- a new CI step with
+# no SUITES entry, or a new directory never wired into either -- passes every
 # per-suite test while quietly breaking the promise: run-all.sh and CI run
 # different sets, so a green run-all.sh locally no longer implies a green CI. This
 # check closes that gap the same way the indicator test closes the

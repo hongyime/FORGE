@@ -60,7 +60,7 @@ type Config struct {
 	Model      string
 	APIVersion string // Anthropic only; default 2023-06-01
 	HTTPClient *http.Client
-	// Proxy, when set, routes all model requests through the given proxy URL —
+	// Proxy, when set, routes all model requests through the given proxy URL --
 	// "http://", "https://" or "socks5://" (optionally with user:pass@). It only
 	// affects the built-in client: when empty, the built-in client falls back to
 	// the standard HTTP_PROXY / HTTPS_PROXY / NO_PROXY environment variables.
@@ -73,7 +73,7 @@ type Config struct {
 	MaxRetries int
 	// RetryInterval, when > 0, replaces the exponential backoff between
 	// establishment retries with this FIXED wait. 0 (default) keeps the
-	// 0.5s/1s/2s… ladder capped at 8s. A host that wants a predictable,
+	// 0.5s/1s/2s... ladder capped at 8s. A host that wants a predictable,
 	// operator-set cadence sets both MaxRetries and this.
 	RetryInterval time.Duration
 	// EmptyResponseRetries bounds how many times a completed-but-EMPTY response
@@ -110,7 +110,7 @@ type Config struct {
 	limiter *rateLimiter // built from RateLimit by NewProvider; shared via the provider
 }
 
-// retries returns the effective retry count (0 → default 3; negative → 0).
+// retries returns the effective retry count (0 -> default 3; negative -> 0).
 func (c Config) retries() int {
 	if c.MaxRetries == 0 {
 		return 3
@@ -131,7 +131,7 @@ func (c Config) retryDelay(attempt int) time.Duration {
 }
 
 // emptyRetries returns the effective empty-response retry count
-// (0 → default emptyResponseRetries; negative → 0).
+// (0 -> default emptyResponseRetries; negative -> 0).
 func (c Config) emptyRetries() int {
 	if c.EmptyResponseRetries == 0 {
 		return emptyResponseRetries

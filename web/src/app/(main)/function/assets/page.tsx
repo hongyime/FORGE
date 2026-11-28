@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import type { Asset, Company } from "@/lib/types";
 
 function assetName(asset: Asset) {
-  return asset.url ?? asset.domain ?? asset.ip ?? asset.app_name ?? asset.service_name ?? "—";
+  return asset.url ?? asset.domain ?? asset.ip ?? asset.app_name ?? asset.service_name ?? "--";
 }
 
 export default function AssetsPage() {
@@ -58,7 +58,7 @@ export default function AssetsPage() {
                 <TableRow key={company.id}>
                   <TableCell>{company.name}</TableCell>
                   <TableCell className="text-muted-foreground">
-                    {company.scope?.map((scope) => scope.raw).join(", ") || "—"}
+                    {company.scope?.map((scope) => scope.raw).join(", ") || "--"}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{company.asset_count}</TableCell>
                 </TableRow>

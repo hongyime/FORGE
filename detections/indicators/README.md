@@ -3,26 +3,26 @@
 A single, machine-readable list of the unique fingerprints FORGE itself emits, for defenders who want the
 atomic indicators rather than the detection logic: drop [`forge_indicators.csv`](forge_indicators.csv)
 into a threat-intelligence platform, a SIEM lookup table, or a host-triage checklist. Every value is a
-string verified in this repository's source — the same grounding the
+string verified in this repository's source -- the same grounding the
 [detection rules](../README.md) and the defense guide
-([Korean](../../docs/defense-ko.md) · [English](../../docs/defense-en.md), section 2) rely on — and each
+([Korean](../../docs/defense-ko.md) . [English](../../docs/defense-en.md), section 2) rely on -- and each
 row records where it comes from and which rule (if any) is built on it.
 
 ## Columns
 
-- **`id`** — a stable slug for the indicator.
-- **`type`** — the kind of indicator: `http.user-agent`, `string` (a literal to hunt for in logs/files),
+- **`id`** -- a stable slug for the indicator.
+- **`type`** -- the kind of indicator: `http.user-agent`, `string` (a literal to hunt for in logs/files),
   `port`, `ip-dst|port`, or `other` (a host artifact that fits none of the above, e.g. a database schema
   object name). These map onto the equivalent MISP/STIX attribute types.
-- **`value`** — the exact indicator. Preserved verbatim, including the non-ASCII guard marker.
-- **`perspective`** — `target` (observable in traffic *toward* a system FORGE probes) or `forensic`
+- **`value`** -- the exact indicator. Preserved verbatim, including the non-ASCII guard marker.
+- **`perspective`** -- `target` (observable in traffic *toward* a system FORGE probes) or `forensic`
   (observable *on* a host where FORGE ran or was relayed through). The defense guide keeps these apart on
   purpose; mixing them produces false conclusions.
-- **`source`** — the repository-relative source file(s) that emit the value, `;`-separated. This is the
+- **`source`** -- the repository-relative source file(s) that emit the value, `;`-separated. This is the
   grounding: if an upstream re-sync changes the emitter, the indicator here must change with it.
-- **`rule`** — the detection rule(s) built on the exact value, `;`-separated, or empty for host-forensic
+- **`rule`** -- the detection rule(s) built on the exact value, `;`-separated, or empty for host-forensic
   indicators that are triaged directly rather than shipped as a (noisy) rule.
-- **`description`** — a one-line note, including the honest caveat where one applies.
+- **`description`** -- a one-line note, including the honest caveat where one applies.
 
 ## MISP event export
 
@@ -32,19 +32,19 @@ threat-intelligence platform that ingests the MISP format) can import the finger
 mapping the CSV columns by hand. STIX 2.1 is then one export away using MISP's own converter, so the
 repository does not hand-roll a second, lossy format.
 
-- **Type mapping.** Each CSV `type` becomes the equivalent MISP attribute type: `http.user-agent` →
-  `user-agent`, the guard marker `string` → `pattern-in-file` (category *Artifacts dropped*), `port` →
-  `port`, `ip-dst|port` → `ip-dst|port` (the composite value uses MISP's `ip|port` form, so
-  `127.0.0.1:8788` is stored as `127.0.0.1|8788`), and the exploration-graph schema fingerprint `other` →
+- **Type mapping.** Each CSV `type` becomes the equivalent MISP attribute type: `http.user-agent` ->
+  `user-agent`, the guard marker `string` -> `pattern-in-file` (category *Artifacts dropped*), `port` ->
+  `port`, `ip-dst|port` -> `ip-dst|port` (the composite value uses MISP's `ip|port` form, so
+  `127.0.0.1:8788` is stored as `127.0.0.1|8788`), and the exploration-graph schema fingerprint `other` ->
   `other` (category *Other*).
 - **`to_ids` follows the `rule` column, honestly.** A row that a detection rule is built on is an actionable
-  indicator and is flagged `to_ids: true`. A host-forensic row with no rule — the default listen port, the
-  loopback proxy endpoint, and the exploration-graph schema fingerprint — is a triage hint, not a blocking
+  indicator and is flagged `to_ids: true`. A host-forensic row with no rule -- the default listen port, the
+  loopback proxy endpoint, and the exploration-graph schema fingerprint -- is a triage hint, not a blocking
   IoC, so it is `to_ids: false` with `disable_correlation: true` (a common port, `127.0.0.1`, or a generic
   table name should not pollute MISP correlations). This is the same distinction the CSV `rule` column and
   the caveats below already carry.
 - **Import.** `MISPEvent().load_file("forge_indicators.misp.json")` with
-  [pymisp](https://github.com/MISP/PyMISP), the *Add event → Populate from … → MISP format* UI, or the REST
+  [pymisp](https://github.com/MISP/PyMISP), the *Add event -> Populate from ... -> MISP format* UI, or the REST
   API. The event is unpublished and tagged `tlp:clear`; set the distribution and publish state your instance
   needs on import.
 
@@ -52,10 +52,10 @@ repository does not hand-roll a second, lossy format.
 
 - **These are changeable fingerprints, not proof of safety.** An operator can set a different User-Agent
   or change a default port, so the *absence* of any value here does **not** mean FORGE is absent. The
-  durable signal is behaviour — see the correlation rules and sections 1, 2, and 4.1–4.2 of the defense
+  durable signal is behaviour -- see the correlation rules and sections 1, 2, and 4.1-4.2 of the defense
   guide.
 - **Generic hunting leads are deliberately excluded.** Destructive shell/DB commands (`rm -rf`, `DROP
-  DATABASE`, …) are *not* FORGE fingerprints — legitimate administrators run them too. They are a hunting
+  DATABASE`, ...) are *not* FORGE fingerprints -- legitimate administrators run them too. They are a hunting
   lead, not an import-ready indicator, so they live in
   [`destructive_command_hunting.yml`](../sigma/destructive_command_hunting.yml) and the defense guide, not
   in this list. Importing them as blocking indicators would cause false positives.
@@ -63,7 +63,7 @@ repository does not hand-roll a second, lossy format.
   tool sends `norma/0.4` during the attack phase, and Suricata sid 1000003 fires on the `norma/` prefix, but
   that string is the norma SDK's own hardcoded User-Agent (`internal/norma/tool/webfetch.go`), shared by every tool built on
   norma rather than an FORGE-unique fingerprint. Importing it here as a blocking indicator would alert on all
-  norma-SDK traffic — the same false-positive trap the destructive commands sit in — so it is deliberately
+  norma-SDK traffic -- the same false-positive trap the destructive commands sit in -- so it is deliberately
   kept out of this list and shipped only as the network rule
   ([`../suricata/README.md`](../suricata/README.md), sid 1000003). It is also grounded in vendored
   third-party code (`internal/norma`), not an emitter this repository authors, so the source-of-truth test
@@ -76,7 +76,7 @@ repository does not hand-roll a second, lossy format.
   `companies`, `activity`) and the `agent_prompts` seed sit in the same database. An operator can rename or
   drop tables, so absence does not mean safety.
 - **The host/DB rows with no `rule` have a runner.** The three indicators triaged directly rather than
-  shipped as a Sigma rule — the listen ports, the recording-proxy endpoint, and this schema fingerprint —
+  shipped as a Sigma rule -- the listen ports, the recording-proxy endpoint, and this schema fingerprint --
   are all checked by the [host-triage script](../triage/) on a suspected host, so a responder with
   shell access but no SIEM does not have to run `ss`/`netstat`/`psql` by hand.
 
@@ -93,8 +93,8 @@ detections/tests/indicators/run.sh
 
 The MISP event is covered by its own [MISP export consistency test](../tests/misp/run.sh): it loads the
 event under pymisp (so every attribute type is a real MISP type a server accepts) and asserts it stays
-row-for-row in sync with this CSV — same values, the intended type/category, and the `to_ids` flag matching
-the `rule` column. The event is maintained by hand alongside the CSV — it also carries curated per-attribute
+row-for-row in sync with this CSV -- same values, the intended type/category, and the `to_ids` flag matching
+the `rule` column. The event is maintained by hand alongside the CSV -- it also carries curated per-attribute
 comments, stable UUIDs, and event-level tags that the CSV does not hold, so there is no generator that would
 overwrite them with lossy defaults. When you add, remove, or retype a CSV row, edit
 [`forge_indicators.misp.json`](forge_indicators.misp.json) to match in the same commit (give a new attribute a

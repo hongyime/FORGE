@@ -13,7 +13,7 @@
 # no FORGE fingerprint, so it would violate the tree's "ship only what is grounded
 # in FORGE source, not guessed" rule. It lives as a fenced ```yaml block inside the
 # prose instead. The guide then states measured facts about it in the present
-# tense — "sigma check passes with 0 errors", "converts on splunk/eql/loki",
+# tense -- "sigma check passes with 0 errors", "converts on splunk/eql/loki",
 # "lucene and kusto reject the correlation with 'Backend does not support
 # correlation rules'". Nothing re-ran those facts, so an upstream sigma-cli or
 # backend change could make the prose silently false with no red CI. This gate
@@ -26,8 +26,8 @@
 # The ko/en parity assertion compares the Sigma rule BODY, not the whole block.
 # The block's leading comment header is prose and is translated (Korean in
 # defense-ko.md, English in defense-en.md) by the same rule as the rest of the
-# guide; only the canonical rule content below it — every id, detection, and
-# correlation line a SIEM actually compiles — must stay byte-identical between the
+# guide; only the canonical rule content below it -- every id, detection, and
+# correlation line a SIEM actually compiles -- must stay byte-identical between the
 # two files. Asserting byte-identity of the whole block would wrongly fail on the
 # intentionally localized header, so we strip the leading contiguous comment lines
 # from each block and require the remainders to match exactly. A drift in the rule
@@ -194,7 +194,7 @@ def main():
             rc, out = run_sigma(["check", p])
             os.unlink(p)
             if rc == 0 and "Found 0 errors" in out and "0 issues" in out:
-                ok(f"{label}: sigma check → 0 errors, 0 condition errors, 0 issues")
+                ok(f"{label}: sigma check -> 0 errors, 0 condition errors, 0 issues")
             else:
                 bad(f"{label}: sigma check did not report a clean pass (exit {rc})")
                 for line in out.splitlines():

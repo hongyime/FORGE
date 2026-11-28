@@ -84,7 +84,7 @@ type Request struct {
 // decision. Order encodes deny-priority (FR-05.5): an explicit deny rule wins
 // over every mode, including bypass.
 func Evaluate(ctx context.Context, req Request) Decision {
-	// Stage 1 — deny rules (absolute priority).
+	// Stage 1 -- deny rules (absolute priority).
 	if matchRule(req.Ctx.Disallowed, req.ToolName) {
 		return Denied("denied: tool '" + req.ToolName + "' is disallowed by policy")
 	}
@@ -93,7 +93,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 		return req.ToolDecision
 	}
 
-	// Stage 2 — mode short-circuits.
+	// Stage 2 -- mode short-circuits.
 	switch req.Ctx.Mode {
 	case ModeBypass:
 		return Allowed()
@@ -104,7 +104,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 		return Allowed()
 	}
 
-	// Stage 3 — allow rules and mode-based auto-allows.
+	// Stage 3 -- allow rules and mode-based auto-allows.
 	if matchRule(req.Ctx.Allowed, req.ToolName) {
 		return Allowed()
 	}
@@ -118,7 +118,7 @@ func Evaluate(ctx context.Context, req Request) Decision {
 		return req.ToolDecision
 	}
 
-	// Stage 4 — interactive confirmation (only if mode permits prompting).
+	// Stage 4 -- interactive confirmation (only if mode permits prompting).
 	switch req.Ctx.Mode {
 	case ModeDontAsk:
 		return Denied("denied: '" + req.ToolName + "' requires approval but mode is dontAsk")

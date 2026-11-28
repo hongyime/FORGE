@@ -11,16 +11,16 @@ import (
 // This is the ONLY entry point, and it is all-or-nothing by design. It attaches
 // three things at once:
 //
-//  1. opts.Compactor          — takes over the view (and disables the built-in
+//  1. opts.Compactor          -- takes over the view (and disables the built-in
 //     Compaction, which a session cannot run alongside it)
-//  2. opts.Tools += Compress  — the compression tool
-//  3. opts.AppendSystemPrompt — the three resident prompt sections
+//  2. opts.Tools += Compress  -- the compression tool
+//  3. opts.AppendSystemPrompt -- the three resident prompt sections
 //
 // They must live or die together. Wiring them separately makes three ways to
 // get it half-right, and each failure is quiet:
 //
 //   - no Compactor: the model compresses, the panel says it worked, and the
-//     view never changes — the compression went nowhere.
+//     view never changes -- the compression went nowhere.
 //   - no tool: the prompt teaches a tool that does not exist.
 //   - no prompt: the model has the tool but not the rules, and writes summaries
 //     that drop paths, decisions and error strings. Nothing reports an error;

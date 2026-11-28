@@ -22,7 +22,7 @@ import (
 )
 
 // isFKViolation reports whether err is a Postgres foreign-key violation (SQLSTATE
-// 23503) — e.g. an activity insert whose exploration_id has no parent row.
+// 23503) -- e.g. an activity insert whose exploration_id has no parent row.
 func isFKViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23503"
@@ -61,15 +61,15 @@ func preview(s string, n int) string {
 	s = strings.ReplaceAll(s, "\n", " ")
 	r := []rune(s)
 	if len(r) > n {
-		return string(r[:n]) + "…"
+		return string(r[:n]) + "..."
 	}
 	return string(r)
 }
 
-// model_error（provider/API 故障：LLM 层瞬时重试耗尽，或流已开始后中途断流）
-// 收场的 work 不是「试过没做完」也不是真失败，而是外部抖动。默认把它当永久
-// blocked 会白丢一条意图，所以这里对该终态额外重跑几次，每次之间退避一下，给
-// provider 恢复的时间；重试期间若被暂停/终止/取消则立即让位给对应分支处理。
+// model_error(provider/API 故障:LLM 层瞬时重试耗尽,或流已开始后中途断流)
+// 收场的 work 不是「试过没做完」也不是真失败,而是外部抖动.默认把它当永久
+// blocked 会白丢一条意图,所以这里对该终态额外重跑几次,每次之间退避一下,给
+// provider 恢复的时间;重试期间若被暂停/终止/取消则立即让位给对应分支处理.
 const (
 	modelErrorRetries      = 2 // model_error 收场后额外重试的次数
 	workControlWaitTimeout = 30 * time.Second
@@ -85,11 +85,11 @@ var errWorkControlConflict = errors.New("work control conflict")
 
 // 아래 네 상수는 controlIntent(HTTP 핸들러)와 sendWorkerMessage(의도 개입)가 writeErr 로
 // 사용자에게 그대로 노출하는 작업 제어 오류 문구다. ControlWork 의 반환 오류는
-// applyIntentControl(task_control.go) → controlIntent(server.go:1236) → writeErr 409 로,
-// runDetachedIntent 의 반환 오류는 intent_intervention.go:147 → writeErr 로 사용자 화면에
+// applyIntentControl(task_control.go) -> controlIntent(server.go:1236) -> writeErr 409 로,
+// runDetachedIntent 의 반환 오류는 intent_intervention.go:147 -> writeErr 로 사용자 화면에
 // 뜬다. 두 경로 모두 에이전트 도구(actool) 입력에 닿지 않으므로 사용자 언어로 바꾼다. 반대로
-// 같은 파일의 SteerWork·KillWork(steer_work·kill_work 도구 결과)와 transitionIntentState
-// (내부 상태 전이 로그) 문구는 두뇌 입력·로그라 성능 드리프트를 막기 위해 원문을 보존한다
+// 같은 파일의 SteerWork.KillWork(steer_work.kill_work 도구 결과)와 transitionIntentState
+// (내부 상태 전이 로그) 문구는 두뇌 입력.로그라 성능 드리프트를 막기 위해 원문을 보존한다
 // (각 지점 주석 참조). 의도가 더 이상 paused 상태가 아니라는 재개 충돌 문구는 task_control.go
 // 의 errIntentCtrlStateConflictFmt 를 재사용해 단일 출처를 유지한다.
 const (
@@ -111,10 +111,10 @@ func retryableWorkerModelError(reason harness.TerminalReason, err error) bool {
 type planRoundFunc func(context.Context, int64, *db.AssetStore, *db.ExplorationStore, string, []agent.TriggerEvent, func(db.Activity)) (bool, string, error)
 
 // Engine drives the event-driven exploration loop with real LLM agents
-// (docs §4.3/§4.4): on asset/exploration-graph change (debounced) it wakes the
+// (docs section 4.3/section 4.4): on asset/exploration-graph change (debounced) it wakes the
 // planner, which reads the route, queries assets, judges goals and emits intents;
 // N concurrent work agents claim intents and execute them. There is no
-// simulation mode — an LLM provider is required. The planner/worker can be
+// simulation mode -- an LLM provider is required. The planner/worker can be
 // (re)installed at runtime (LLM configured from the UI); the loops always run
 // but idle until an LLM is set.
 type Engine struct {
@@ -171,7 +171,7 @@ type Engine struct {
 
 	// steerBox queues planner course-corrections for a running work (keyed by intent
 	// id). The worker's PreToolUse hook drains it before its next tool call and hands
-	// the message to the model (blocking that call) so it re-plans — no kill needed.
+	// the message to the model (blocking that call) so it re-plans -- no kill needed.
 	steerMu  sync.Mutex
 	steerBox map[int64][]string
 
@@ -186,11 +186,11 @@ type Engine struct {
 
 	// resolve returns a task's dedicated planner/worker (wired by the server as the
 	// authoritative task-router). nil,nil means this task is deliberately unavailable
-	// (for example an exhausted failover chain) — there is no global-pair fallback.
+	// (for example an exhausted failover chain) -- there is no global-pair fallback.
 	resolve              func(t *Task) (*agent.Planner, *agent.Worker)
 	resolveAuthoritative bool
-	// readiness reports whether a global LLM provider is configured — the signal behind
-	// Ready()/the llm_configured indicator. Wired once at startup; nil → not ready.
+	// readiness reports whether a global LLM provider is configured -- the signal behind
+	// Ready()/the llm_configured indicator. Wired once at startup; nil -> not ready.
 	readiness func() bool
 }
 
@@ -367,7 +367,7 @@ func (e *Engine) execContextFor(parent context.Context, taskID string) context.C
 	e.execMu.Lock()
 	defer e.execMu.Unlock()
 	if e.IsPaused(taskID) {
-		// never hand out a live context while paused (guards the claim→Execute race)
+		// never hand out a live context while paused (guards the claim->Execute race)
 		c, cancel := context.WithCancelCause(parent)
 		cancel(agent.AbortPausedRaceGuard)
 		return c
@@ -554,7 +554,7 @@ func transitionIntentState(store *db.ExplorationStore, intentID int64, expected,
 	}
 	if !changed {
 		// 이 CAS 충돌 오류는 runIntent(아래 989~1156) 안에서만 쓰이고 그 함수는 bool 을
-		// 반환한다. 오류는 log.Printf 로 남기거나 흐름 제어에만 쓰여 HTTP 응답·에이전트
+		// 반환한다. 오류는 log.Printf 로 남기거나 흐름 제어에만 쓰여 HTTP 응답.에이전트
 		// 도구(actool)로 나가지 않으므로, 로그 성격(Z2)이라 원문을 보존한다.
 		return fmt.Errorf("%w: 意图 %d 不再是 %s 状态", db.ErrIntentStateConflict, intentID, expected)
 	}
@@ -563,9 +563,9 @@ func transitionIntentState(store *db.ExplorationStore, intentID int64, expected,
 
 // SteerWork queues a mid-run course-correction for the work running intentID (the
 // planner's steer_work tool). The worker delivers it before its next tool call and
-// re-plans — no kill. Errors if no work is currently running that intent.
+// re-plans -- no kill. Errors if no work is currently running that intent.
 func (e *Engine) SteerWork(intentID int64, msg string) error {
-	// SteerWork 는 planner·mainagent 의 steer_work 도구(agent/tools.go)로 배선되어, 아래 두
+	// SteerWork 는 planner.mainagent 의 steer_work 도구(agent/tools.go)로 배선되어, 아래 두
 	// 오류가 actool.Errorf(err.Error()) 로 에이전트에게 되돌아가는 두뇌 입력이다. 번역하면
 	// 벤치마크된 에이전트의 입력이 바뀌어 성능 드리프트 위험이 있어 원문을 보존한다.
 	if strings.TrimSpace(msg) == "" {
@@ -575,7 +575,7 @@ func (e *Engine) SteerWork(intentID int64, msg string) error {
 	running := e.work[intentID] != nil
 	e.workMu.Unlock()
 	if !running {
-		return fmt.Errorf("意图 %d 当前没有运行中的 work（可能已结束或未被领取）", intentID)
+		return fmt.Errorf("意图 %d 当前没有运行中的 work(可能已结束或未被领取)", intentID)
 	}
 	e.steerMu.Lock()
 	e.steerBox[intentID] = append(e.steerBox[intentID], msg)
@@ -602,45 +602,45 @@ func (e *Engine) drainSteer(intentID int64) (string, bool) {
 
 // steerHooks wraps the guard's hook runner so the planner can steer a running work:
 // before each tool call it drains a queued course-correction (if any) and blocks the
-// call, handing the message back to the model — which re-plans its next step instead
-// of running the tool. No queued message → the guard behaves exactly as before.
-// 它同时负责「空转回合」的续跑，见 Stop。
+// call, handing the message back to the model -- which re-plans its next step instead
+// of running the tool. No queued message -> the guard behaves exactly as before.
+// 它同时负责「空转回合」的续跑,见 Stop.
 type steerHooks struct {
 	inner harness.HookRunner
 	drain func() (string, bool)
-	// nudges 是本条意图已注入的空转续跑次数，上限 limit。指针:harness 持有的是
-	// steerHooks 的值拷贝，计数必须共享同一份。
+	// nudges 是本条意图已注入的空转续跑次数,上限 limit.指针:harness 持有的是
+	// steerHooks 的值拷贝,计数必须共享同一份.
 	nudges *atomic.Int64
-	// limit 是空转续跑的次数上限，由 Engine.emptyTurnNudgeLimit() 从「空响应重试
-	// 次数」解析而来。<=0 = 不介入(用户显式关掉了这层)。
+	// limit 是空转续跑的次数上限,由 Engine.emptyTurnNudgeLimit() 从「空响应重试
+	// 次数」解析而来.<=0 = 不介入(用户显式关掉了这层).
 	limit int
-	// label 形如 "worker-1 · #42"，只用于日志。
+	// label 形如 "worker-1 . #42",只用于日志.
 	label string
 }
 
-// 空转回合(只有思考、既无正文也无工具调用)续跑次数的默认值，与 SDK 空响应重试的
-// 内置默认(norma/llm/openai.go 的 emptyResponseRetries)保持一致——两层共用同一个
-// 旋钮，不配置时的行为也该对齐。解析见 Engine.emptyTurnNudgeLimit。
+// 空转回合(只有思考,既无正文也无工具调用)续跑次数的默认值,与 SDK 空响应重试的
+// 内置默认(norma/llm/openai.go 的 emptyResponseRetries)保持一致----两层共用同一个
+// 旋钮,不配置时的行为也该对齐.解析见 Engine.emptyTurnNudgeLimit.
 //
-// 注意这个数是「一条意图的总量」，不是「连续几次」:harness 自身的 stopHookActive
-// 已经限死了连续空转只推一次——推完那一轮若还是空转，Stop 钩子不会再被调到，run 直接
-// 收场;只有真正发生过一次工具回合，配额才刷新(norma/harness/query.go:534)。所以这个
-// 闸挡的是「工具 → 空转 → 推 → 工具 → 空转」这种病态循环，别让它把意图预算耗光。
+// 注意这个数是「一条意图的总量」,不是「连续几次」:harness 自身的 stopHookActive
+// 已经限死了连续空转只推一次----推完那一轮若还是空转,Stop 钩子不会再被调到,run 直接
+// 收场;只有真正发生过一次工具回合,配额才刷新(norma/harness/query.go:534).所以这个
+// 闸挡的是「工具 -> 空转 -> 推 -> 工具 -> 空转」这种病态循环,别让它把意图预算耗光.
 const defaultEmptyTurnNudges = 2
 
-// emptyTurnNudge 是空转回合注入的续跑指令。
+// emptyTurnNudge 是空转回合注入的续跑指令.
 //
-// 这种回合在 harness 眼里是一次自然结束(stop_reason=end_turn 且无 tool_use)，五层
-// LLM 重试一层都不适用——它不是错误，是模型「想完了但没动手」。SDK 的空响应重试也
-// 够不着:它以「有没有 yield 过事件」判空，而思考增量本身就是事件(norma/llm/openai.go
-// 的 SEThinkingDelta)，所以 thinking-only 不算空。何况那层是原样重发整个 prompt，
-// 对这种由上下文形状决定的空转，重发只会让模型再想一遍。这里换成追加一条指令，让它
-// 带着已经产出的思考继续，输入变了才有理由给出不同的行为。
-const emptyTurnNudge = "【空转提醒】你上一轮只输出了思考过程，既没有给出正文回复，也没有调用任何工具，" +
-	"这一轮等于没有产出。请直接执行你刚才想好的下一步：要么调用工具，要么给出结论文字。不要重复思考。"
+// 这种回合在 harness 眼里是一次自然结束(stop_reason=end_turn 且无 tool_use),五层
+// LLM 重试一层都不适用----它不是错误,是模型「想完了但没动手」.SDK 的空响应重试也
+// 够不着:它以「有没有 yield 过事件」判空,而思考增量本身就是事件(norma/llm/openai.go
+// 的 SEThinkingDelta),所以 thinking-only 不算空.何况那层是原样重发整个 prompt,
+// 对这种由上下文形状决定的空转,重发只会让模型再想一遍.这里换成追加一条指令,让它
+// 带着已经产出的思考继续,输入变了才有理由给出不同的行为.
+const emptyTurnNudge = "【空转提醒】你上一轮只输出了思考过程,既没有给出正文回复,也没有调用任何工具," +
+	"这一轮等于没有产出.请直接执行你刚才想好的下一步:要么调用工具,要么给出结论文字.不要重复思考."
 
 // isThinkingOnlyTurn reports whether the latest assistant turn produced neither
-// text nor a tool call — i.e. the model spent the whole round thinking.
+// text nor a tool call -- i.e. the model spent the whole round thinking.
 func isThinkingOnlyTurn(messages []llm.Message) bool {
 	for i := len(messages) - 1; i >= 0; i-- {
 		m := messages[i]
@@ -655,7 +655,7 @@ func isThinkingOnlyTurn(messages []llm.Message) bool {
 func (h steerHooks) PreToolUse(ctx context.Context, name string, input []byte) (bool, string, []byte) {
 	if msg, ok := h.drain(); ok {
 		return true, "【规划者实时纠偏】" + msg +
-			"\n（这是规划者对本意图的即时指令；本次工具调用未执行，请据此调整下一步。若与你当前打算冲突，以此为准。）", nil
+			"\n(这是规划者对本意图的即时指令;本次工具调用未执行,请据此调整下一步.若与你当前打算冲突,以此为准.)", nil
 	}
 	if h.inner != nil {
 		return h.inner.PreToolUse(ctx, name, input)
@@ -669,10 +669,10 @@ func (h steerHooks) PostToolUse(ctx context.Context, name string, input, result 
 	}
 }
 
-// Stop 在 guard 原有语义之上补一层「空转回合」续跑:模型只输出了思考、既没给正文
-// 也没调工具时，harness 会把它当成自然结束并以空 summary 收场(query.go 的
-// ReasonCompleted + asst.Text())，一条本来还没做完的意图就这样断在半路。此时注入
-// 一条续跑指令，让模型带着已有思考接着走。
+// Stop 在 guard 原有语义之上补一层「空转回合」续跑:模型只输出了思考,既没给正文
+// 也没调工具时,harness 会把它当成自然结束并以空 summary 收场(query.go 的
+// ReasonCompleted + asst.Text()),一条本来还没做完的意图就这样断在半路.此时注入
+// 一条续跑指令,让模型带着已有思考接着走.
 func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []string, string) {
 	var (
 		prevent  bool
@@ -682,8 +682,8 @@ func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []s
 	if h.inner != nil {
 		prevent, blocking, msg = h.inner.Stop(ctx, messages)
 	}
-	// inner 已经决定硬停、或已经要注入自己的续跑消息 → 尊重它，不再叠加。
-	// limit<=0 = 用户把「空响应重试次数」配成了 -1，即显式关掉这层。
+	// inner 已经决定硬停,或已经要注入自己的续跑消息 -> 尊重它,不再叠加.
+	// limit<=0 = 用户把「空响应重试次数」配成了 -1,即显式关掉这层.
 	if prevent || len(blocking) > 0 || h.nudges == nil || h.limit <= 0 || !isThinkingOnlyTurn(messages) {
 		return prevent, blocking, msg
 	}
@@ -706,7 +706,7 @@ func (e *Engine) KillWork(intentID int64) error {
 		// KillWork 는 planner 의 kill_work 도구(agent/tools.go)로 배선되어, 이 오류가
 		// actool.Errorf(err.Error()) 로 에이전트에게 되돌아가는 두뇌 입력이다. SteerWork 와
 		// 같은 이유로 원문을 보존한다.
-		return fmt.Errorf("意图 %d 当前没有运行中的 work（可能已结束或未被领取）", intentID)
+		return fmt.Errorf("意图 %d 当前没有运行中的 work(可能已结束或未被领取)", intentID)
 	}
 	run.cancel(agent.AbortKilledByPlanner)
 	return nil
@@ -717,8 +717,8 @@ func (e *Engine) Broadcaster() *Broadcaster { return e.bc }
 
 // emitActivity persists one captured step AND fans it out to live subscribers,
 // from a single point so storage and the SSE stream never diverge.
-// 표시 전용 활동 요약(작업 단위·node_id 없음). 대시보드 전사에만 노출되며 어떤
-// 에이전트의 컨텍스트로도 되읽히지 않는다 — 되먹임 경로(planner.workerOutput·
+// 표시 전용 활동 요약(작업 단위.node_id 없음). 대시보드 전사에만 노출되며 어떤
+// 에이전트의 컨텍스트로도 되읽히지 않는다 -- 되먹임 경로(planner.workerOutput.
 // get_worker_output 도구)는 intent 범위(node_id)로 'result'/'text' 활동만 고르는데,
 // 이 요약들은 node_id 를 달지 않는다. 그래서 영어 기본화해도 두뇌 입력(BRIEF 경계 #1)을
 // 건드리지 않는다. 포맷 인자(%d)는 원형 보존. [[G132]]
@@ -730,11 +730,11 @@ const (
 func (e *Engine) emitActivity(t *Task, r db.Activity) db.Activity {
 	id, err := e.appendActivity(t, r)
 	if err != nil {
-		// NO LONGER SILENT: dropping a record breaks command↔result pairing in the
-		// trace — a tool_use whose tool_result was lost shows as "执行中" forever, and
+		// NO LONGER SILENT: dropping a record breaks command<->result pairing in the
+		// trace -- a tool_use whose tool_result was lost shows as "执行中" forever, and
 		// a lost 'result'/'round' record leaves the session with no summary ("无总结").
 		// Everything needed to分析根因 goes into ONE error-level line: reason class,
-		// summary preview, running drop count for this task, and — on the FK case — a
+		// summary preview, running drop count for this task, and -- on the FK case -- a
 		// live probe of WHY the parent exploration is unreachable.
 		n := e.bumpDrop(t.ID)
 		diag := ""
@@ -846,7 +846,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	}
 	if _, loaded := e.started.LoadOrStore(t.ID, true); loaded {
 		e.deleteMu.RUnlock()
-		t.Notify() // already running — just nudge a planning round
+		t.Notify() // already running -- just nudge a planning round
 		return
 	}
 	rt := e.registerTaskRoutines(ctx, t.ID, 2+workers)
@@ -859,18 +859,18 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
 	}
 	e.startDeadlineCoordinator(ctx, t) // 任务级超时定时器(仅 timeout>0;去重)
-	// 仅在「完全没有活动意图(open+running)」时才 kick 首轮规划。带种子意图的任务:种子已
-	// 是 open,或已被上面刚起的 worker 抢先 claim 成 running——两种都算「有活干」,一律跳过
-	// 首轮 planner,worker 直接领种子意图开跑,跑完由 NotifyDone/心跳唤醒 planner。
-	// ⚠️ 不能用 Frontier(只数 open):worker 领取(open→running)与本检查存在竞态,会误 kick。
-	// 重启自动恢复时也可能只剩 running 意图,同样应跳过。
+	// 仅在「完全没有活动意图(open+running)」时才 kick 首轮规划.带种子意图的任务:种子已
+	// 是 open,或已被上面刚起的 worker 抢先 claim 成 running----两种都算「有活干」,一律跳过
+	// 首轮 planner,worker 直接领种子意图开跑,跑完由 NotifyDone/心跳唤醒 planner.
+	// warning️ 不能用 Frontier(只数 open):worker 领取(open->running)与本检查存在竞态,会误 kick.
+	// 重启自动恢复时也可能只剩 running 意图,同样应跳过.
 	if has, _ := t.Store.HasActiveIntent(); !has {
 		t.Notify() // kick the first planning round (acted on once LLM is ready)
 	}
 }
 
-// plannerHeartbeatInterval 解析任务的 planner 心跳间隔。db.CreateTask 已归一
-// (低于 600 一律抬到 600);这里再兜一次底,防内存态异常值。
+// plannerHeartbeatInterval 解析任务的 planner 心跳间隔.db.CreateTask 已归一
+// (低于 600 一律抬到 600);这里再兜一次底,防内存态异常值.
 func plannerHeartbeatInterval(t *Task) time.Duration {
 	sec := t.PlanHeartbeatSeconds
 	if sec < db.MinPlanHeartbeatSeconds { // 下限=默认=600(10min)
@@ -879,7 +879,7 @@ func plannerHeartbeatInterval(t *Task) time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
-// resetPlannerTimer 安全重臂一个可能已触发的 Timer(标准 Stop→drain→Reset 模式)。
+// resetPlannerTimer 安全重臂一个可能已触发的 Timer(标准 Stop->drain->Reset 模式).
 func resetPlannerTimer(timer *time.Timer, d time.Duration) {
 	if !timer.Stop() {
 		select {
@@ -912,12 +912,12 @@ func (e *Engine) leaseHeartbeatLoop(ctx context.Context, t *Task) {
 func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 	interval := plannerHeartbeatInterval(t)
 	// 心跳定时器在 loop 入口臂 = 从任务 start 计时:即使是跳过首轮 planner 的 seed 任务
-	// (Run 里 frontier 非空不 kick 首轮)、这里一直阻塞,心跳也会在「任务 start + interval」
-	// 触发第一轮规划。之后每次唤醒(边沿/心跳)都重臂 = 距上次任意规划触发的时长。
+	// (Run 里 frontier 非空不 kick 首轮),这里一直阻塞,心跳也会在「任务 start + interval」
+	// 触发第一轮规划.之后每次唤醒(边沿/心跳)都重臂 = 距上次任意规划触发的时长.
 	heartbeat := time.NewTimer(interval)
 	defer heartbeat.Stop()
 
-	// runRound 跑一轮规划(含 debounce 合并 + 各 guard)。src 仅用于日志区分触发来源。
+	// runRound 跑一轮规划(含 debounce 合并 + 各 guard).src 仅用于日志区分触发来源.
 	runRound := func(src string) {
 		// debounce: coalesce a burst of changes into one planning round
 		timer := time.NewTimer(e.debounce)
@@ -936,26 +936,26 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		if e.IsDeleting(t.ID) {
 			return
 		}
-		// terminal task (goals all met → done, or failed): the run is over. A
-		// resume/nudge — e.g. auto-resume of the active task on restart — must NOT
+		// terminal task (goals all met -> done, or failed): the run is over. A
+		// resume/nudge -- e.g. auto-resume of the active task on restart -- must NOT
 		// re-plan (it would burn an LLM round and re-confirm a settled result).
 		if isTerminalStatus(t.lifecycleSnapshot().Status) {
 			return
 		}
-		// 任务级超时收尾中:丢弃普通唤醒——worker 收尾写回、Resume 的 Notify 都不再
-		// 触发常规规划轮;终局那一轮由协调器(settleTask)直接驱动,不走这里。
+		// 任务级超时收尾中:丢弃普通唤醒----worker 收尾写回,Resume 的 Notify 都不再
+		// 触发常规规划轮;终局那一轮由协调器(settleTask)直接驱动,不走这里.
 		if e.isSettling(t.ID) {
 			return
 		}
-		// goalless（人工直投）分支：任务已无 open 目标时 planner 不跑——跑了会重判
-		// met→cancelExec 杀掉用户经主 agent 直投的意图。是否结束改由 frontier 决定：
-		// 还有 open/running 意图 → 保持 running、静默等待；意图已全部跑干 → 落 done。
-		// 整段纯 Go、不触发任何 LLM 调用，也不打规划轮 marker。
+		// goalless(人工直投)分支:任务已无 open 目标时 planner 不跑----跑了会重判
+		// met->cancelExec 杀掉用户经主 agent 直投的意图.是否结束改由 frontier 决定:
+		// 还有 open/running 意图 -> 保持 running,静默等待;意图已全部跑干 -> 落 done.
+		// 整段纯 Go,不触发任何 LLM 调用,也不打规划轮 marker.
 		if open, err := t.Store.HasOpenGoal(); err == nil && !open {
-			t.drainTriggers() // 丢弃累积的 done/finding 触发，避免 goalless 长会话里无界增长
+			t.drainTriggers() // 丢弃累积的 done/finding 触发,避免 goalless 长会话里无界增长
 			if active, err := t.Store.HasActiveIntent(); err == nil && !active {
-				// frontier 抽干且无在跑意图 → 收尾。用 Guarded 版做 CAS，避免踩到并发的
-				// pause/delete/超时收尾的状态转换。
+				// frontier 抽干且无在跑意图 -> 收尾.用 Guarded 版做 CAS,避免踩到并发的
+				// pause/delete/超时收尾的状态转换.
 				if won, err := e.m.SetTaskStatusGuarded(t.ID, "done"); err != nil {
 					log.Printf("[goalless] task %s failed to settle to done: %v", t.ID, err)
 				} else if won {
@@ -974,10 +974,10 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		case <-t.notify:
 			runRound("edge") // worker 结束 / finding / kill / resume / seed 首轮
 		case <-heartbeat.C:
-			// 周期兜底:死锁兜底 + 唤醒去监督飞行中的 worker(steer/kill) + 周期复查。
+			// 周期兜底:死锁兜底 + 唤醒去监督飞行中的 worker(steer/kill) + 周期复查.
 			runRound("heartbeat")
 		}
-		// 每次唤醒(边沿或心跳)后重臂心跳:任意规划触发都重算这段静置计时。
+		// 每次唤醒(边沿或心跳)后重臂心跳:任意规划触发都重算这段静置计时.
 		resetPlannerTimer(heartbeat, interval)
 	}
 }
@@ -1168,7 +1168,7 @@ func (e *Engine) runWorkerStep(ctx context.Context, t *Task, name string, worker
 // cannot observe quiescence between the LLM return and the final DB writes.
 func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *agent.Worker, intent *db.Node, requestID, message string) bool {
 	hasChatMessage := message != ""
-	e.stampFirstRun(t) // 首次真正执行 → 盖 first_run_at + 算 deadline(仅带 timeout 的任务)
+	e.stampFirstRun(t) // 首次真正执行 -> 盖 first_run_at + 算 deadline(仅带 timeout 的任务)
 	e.touch(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
 	ectx := e.clockCtx(e.execContextFor(ctx, t.ID), t, false) // cancellable by Pause; 带任务 deadline
@@ -1189,10 +1189,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		a.NodeID, a.Worker = &nid, name
 		emit(a)
 	}
-	label := fmt.Sprintf("%s · #%d", name, iid)
+	label := fmt.Sprintf("%s . #%d", name, iid)
 	workCtx = intercept.WithTaskContext(workCtx, t.ID, label, taskEmit)
-	// nudges 有意建在 model_error 重跑循环之外:空转续跑的上限是「这条意图」的总量，
-	// 重跑一轮不该把额度清零重来。
+	// nudges 有意建在 model_error 重跑循环之外:空转续跑的上限是「这条意图」的总量,
+	// 重跑一轮不该把额度清零重来.
 	hooks := steerHooks{
 		inner:  t.Guard.Hooks(),
 		drain:  func() (string, bool) { return e.drainSteer(iid) },
@@ -1211,9 +1211,9 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
 	}
 	e.EndLLMCall(t.ID)
-	// model_error 收场 → 额外重跑几次（退避后再试）。仅在意图仍属本 work、任务
-	// 未暂停/未终止/未取消【且未进入收尾】时重试；否则让位给对应分支处理(收尾期不
-	// 再重试,避免退避挤占其他 worker 的优雅收尾窗口)。
+	// model_error 收场 -> 额外重跑几次(退避后再试).仅在意图仍属本 work,任务
+	// 未暂停/未终止/未取消【且未进入收尾】时重试;否则让位给对应分支处理(收尾期不
+	// 再重试,避免退避挤占其他 worker 的优雅收尾窗口).
 	maxRetries, retryBackoff := e.modelErrorRetryPolicy()
 	for attempt := 1; attempt <= maxRetries &&
 		retryableWorkerModelError(reason, err) &&
@@ -1222,7 +1222,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		log.Printf("[worker %s] task %s intent #%d settled with model_error, retrying after %v (%d/%d)",
 			name, t.ID, intent.ID, delay, attempt, maxRetries)
 		if sleepCtx(workCtx, delay) {
-			break // 退避期间被取消（终止/暂停）→ 交给下方分支处理
+			break // 退避期间被取消(终止/暂停)-> 交给下方分支处理
 		}
 		e.BeginLLMCall(t.ID)
 		if hasChatMessage {
@@ -1235,7 +1235,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	// Capture kill state before detachWork cancels workCtx. kill = this work's
 	// ctx was cancelled (planner kill_work) while the TASK ctx kept running; a
 	// pause cancels the task ctx (ectx) instead. Checking workCtx.Err() AFTER
-	// unregister would always be true (unregister cancels it) → every completed
+	// unregister would always be true (unregister cancels it) -> every completed
 	// work would be wrongly marked stopped.
 	workCause := context.Cause(workCtx)
 	killed := workCtx.Err() != nil && ectx.Err() == nil
@@ -1277,7 +1277,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		return true
 	}
 	// if a pause cancelled this run mid-flight, return the intent to the frontier
-	// so it is re-claimed on resume — the worker will resume the prior LLM
+	// so it is re-claimed on resume -- the worker will resume the prior LLM
 	// conversation from its transcript instead of restarting from scratch.
 	if ectx.Err() != nil && taskExecutionPaused(context.Cause(ectx)) {
 		if err := transitionIntentState(t.Store, intent.ID, "running", "open"); err != nil {
@@ -1285,8 +1285,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		}
 		return true
 	}
-	// 任务超时收尾的硬兜底 cancel(非 pause、非 kill)取消了本 run → 归为 exhausted(已收尾),
-	// 不要误标 blocked。此时 worker 通常已在 settlement 阶段把结果写回。
+	// 任务超时收尾的硬兜底 cancel(非 pause,非 kill)取消了本 run -> 归为 exhausted(已收尾),
+	// 不要误标 blocked.此时 worker 通常已在 settlement 阶段把结果写回.
 	if ectx.Err() != nil && e.isSettling(t.ID) {
 		if err := transitionIntentState(t.Store, intent.ID, "running", "exhausted"); err != nil {
 			log.Printf("[worker %s] task %s intent #%d failed to persist timeout settle state: %v", name, t.ID, intent.ID, err)
@@ -1295,8 +1295,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		e.touch(t.ID)
 		return true
 	}
-	// 任务已判完成(done via 常规路径)→ 上面 cancelExec 取消了本 run。意图结果已无意义,
-	// 标 stopped(不是 blocked),别污染已完成任务的意图状态。
+	// 任务已判完成(done via 常规路径)-> 上面 cancelExec 取消了本 run.意图结果已无意义,
+	// 标 stopped(不是 blocked),别污染已完成任务的意图状态.
 	if ectx.Err() != nil && isTerminalStatus(e.m.TaskStatus(t.ID)) {
 		if err := transitionIntentState(t.Store, intent.ID, "running", "stopped"); err != nil {
 			log.Printf("[worker %s] task %s intent #%d failed to persist terminal stopped state: %v", name, t.ID, intent.ID, err)
@@ -1318,8 +1318,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	if err != nil {
 		log.Printf("[worker %s] intent %d: %v", name, intent.ID, err)
 	}
-	// terminal分流：撞步数上限 ≠ 完成。max_turns→exhausted（规划者据此知道这个方向
-	// 试过但没真正做完、需换角度，而非当成已覆盖永久跳过）；出错→blocked；正常→done。
+	// terminal分流:撞步数上限 != 完成.max_turns->exhausted(规划者据此知道这个方向
+	// 试过但没真正做完,需换角度,而非当成已覆盖永久跳过);出错->blocked;正常->done.
 	state := "done"
 	switch {
 	case err != nil:
@@ -1345,7 +1345,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 }
 
 // runDetachedIntent runs one paused intent OUTSIDE the worker pool in its own
-// goroutine — the human-message path. It transitions the intent paused->running
+// goroutine -- the human-message path. It transitions the intent paused->running
 // itself (never through 'open'), so the pool, which only claims 'open', can never
 // race it; the "at most one run per intent" invariant still holds because winning
 // the CAS is the sole entry and work[intentID] was cleared when the pause settled.
@@ -1382,7 +1382,7 @@ func (e *Engine) runDetachedIntent(ctx context.Context, t *Task, intentID int64,
 		return err
 	}
 	if !changed {
-		// 재개 CAS 충돌: controlIntent·sendWorkerMessage 의 재개 경로와 의미가 같으므로
+		// 재개 CAS 충돌: controlIntent.sendWorkerMessage 의 재개 경로와 의미가 같으므로
 		// task_control.go 의 errIntentCtrlStateConflictFmt 를 재사용해 단일 출처를 유지한다.
 		return fmt.Errorf(errIntentCtrlStateConflictFmt, db.ErrIntentStateConflict)
 	}

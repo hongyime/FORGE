@@ -26,7 +26,7 @@ type recipeToolInvoker struct {
 	// nil means the process-wide default (persona 0). One persona per task,
 	// seeded by task id, so all of a task's tool traffic presents one identity.
 	persona *HTTPProfile
-	// registerHostTarget, when set, registers a target host → persona TLS target
+	// registerHostTarget, when set, registers a target host -> persona TLS target
 	// with the recording proxy before a command runs, so the upstream uTLS
 	// ClientHello for that host matches this task's persona even under
 	// concurrency. nil = no per-host registration (process-wide default applies).

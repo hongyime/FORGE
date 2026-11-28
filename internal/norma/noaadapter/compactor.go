@@ -43,10 +43,10 @@ func (c *Compactor) IsOverflow(err error) bool {
 
 // Reactive recovers from a prompt-too-long error.
 //
-// noa cannot ask the model to compress here — the model is not in the loop at
+// noa cannot ask the model to compress here -- the model is not in the loop at
 // this point. What it can do is arm the mechanical valve and VERIFY the result:
 // returning true without actually shrinking the view would produce a
-// 413 → retry → 413 loop, which is worse than a clean failure. So the view is
+// 413 -> retry -> 413 loop, which is worse than a clean failure. So the view is
 // rebuilt and measured, and false is returned if it did not shrink.
 func (c *Compactor) Reactive(ctx context.Context, msgs []llm.Message) ([]llm.Message, bool) {
 	// Compare against the array the provider actually rejected, not the raw

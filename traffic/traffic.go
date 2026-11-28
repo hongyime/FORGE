@@ -1,4 +1,4 @@
-// Package traffic implements the request-recording subsystem (docs §10): an
+// Package traffic implements the request-recording subsystem (docs section 10): an
 // embedded go-mitmproxy proxy whose addon writes every target HTTP exchange into
 // a human-browsable file tree, with a sidecar SQLite index for paged queries.
 // Full capture, plaintext (no redaction), target HTTP only.
@@ -78,7 +78,7 @@ CREATE INDEX IF NOT EXISTS idx_blob_refs_ex ON blob_refs(exchange_id);
 // ftsSchema is applied separately from indexSchema: a driver build without FTS5
 // must degrade to "no full-text search" rather than take the whole recorder down.
 // trigram (not the default unicode61) is required for two reasons this subsystem
-// depends on: it matches arbitrary substrings — "ssw0r" finds "P@ssw0rd" — and it
+// depends on: it matches arbitrary substrings -- "ssw0r" finds "P@ssw0rd" -- and it
 // handles CJK, which unicode61 does not tokenize. Contentless (content=”) keeps
 // only the index, since the text itself lives in exchange_bodies; contentless_delete
 // lets rows be deleted without replaying the original text back in.
@@ -114,9 +114,9 @@ const (
 	// what discards them, and left undone the index grows on every deletion.
 	reclaimMergePages = 256
 	// reclaimMergeSteps bounds how many merges one reclamation performs. fts5
-	// offers no way to ask whether an index has settled — its special INSERT
+	// offers no way to ask whether an index has settled -- its special INSERT
 	// registers a row change of its own, so change counting cannot tell a real
-	// merge from a no-op — so the budget is simply spent down, and whatever is
+	// merge from a no-op -- so the budget is simply spent down, and whatever is
 	// left over falls to the next deletion.
 	reclaimMergeSteps = 16
 	// reclaimMaxSteps backstops the loop. Both merging and incremental_vacuum are
@@ -163,7 +163,7 @@ type Traffic struct {
 	closeOnce sync.Once
 	// pass is the set of hosts whose MITM interception failed for a proxy/protocol
 	// reason; connections to them are tunneled transparently (fail-open) so the
-	// request still reaches the target — unrecorded — instead of being killed.
+	// request still reaches the target -- unrecorded -- instead of being killed.
 	pass sync.Map // hostname(string) -> struct{}
 	// upstream is the global egress proxy every captured request is forwarded
 	// through (nil = dial targets directly). Both the intercepted and the
@@ -198,7 +198,7 @@ func Open(dir, addr string) (*Traffic, error) {
 	}
 	// busy_timeout is a per-connection setting, so it belongs in the DSN rather
 	// than in a one-off Exec: the pool opens connections on demand, and an Exec
-	// only configures whichever one happened to serve it — leaving every other
+	// only configures whichever one happened to serve it -- leaving every other
 	// connection to fail instantly the moment a writer holds the database.
 	// The driver splits the DSN at the first '?', so a data directory containing
 	// one would silently name a different file; that path falls back to a bare
@@ -245,13 +245,13 @@ func Open(dir, addr string) (*Traffic, error) {
 
 // initIndex applies the schema on a single pinned connection. Pinning is what
 // makes auto_vacuum reliable: it can only be set while the database still holds
-// no tables, and only the VACUUM that follows writes it into the file header —
+// no tables, and only the VACUUM that follows writes it into the file header --
 // two steps a pooled *sql.DB is free to route to different connections, which
 // would silently drop the setting.
 //
 // auto_vacuum=incremental is what lets a deletion hand freed pages back to the
 // filesystem. Without it SQLite merely chains them onto its freelist, so the
-// index file never shrinks no matter how much traffic is deleted — and since
+// index file never shrinks no matter how much traffic is deleted -- and since
 // every body below maxInlineBody lives in that file, plus a trigram index
 // roughly twice the size of the text it covers, a capture-heavy install ends up
 // holding gigabytes for traffic it no longer has. On a database that already has
@@ -324,7 +324,7 @@ func (t *Traffic) ProxyAddr() string {
 // SetUpstreamProxy points every captured request at a global egress proxy
 // (http/https/socks5, optional user:pass in the URL). An empty raw string clears
 // it, restoring direct dialing. The change is atomic and takes effect on the next
-// connection — no restart, no proxy rebuild. go-mitmproxy dials all three schemes
+// connection -- no restart, no proxy rebuild. go-mitmproxy dials all three schemes
 // itself, so socks5 works uniformly here regardless of the target tool.
 func (t *Traffic) SetUpstreamProxy(raw string) error {
 	if strings.TrimSpace(raw) == "" {
@@ -341,7 +341,7 @@ func (t *Traffic) SetUpstreamProxy(raw string) error {
 
 // SetImpersonateTarget sets the browser ClientHello the upstream uTLS dialer
 // presents ("chrome"/"firefox"/"safari"). An empty or unknown value keeps the
-// Chrome default. Takes effect on the next upstream connection — no restart.
+// Chrome default. Takes effect on the next upstream connection -- no restart.
 // This is the process-wide fallback; per-host registrations (see
 // SetImpersonateTargetForHost) win over it so concurrent mixed-persona tasks do
 // not race a single value.
@@ -423,7 +423,7 @@ func (t *Traffic) Start() error { return t.proxy.serve() }
 // index, so shutdown never leaves a goroutine unlinking files out from under a
 // removed data directory. Index-space reclamation is signalled to stop first:
 // it holds a whole minutes-long budget, and finishing it is never worth delaying
-// shutdown for — the next deletion resumes it.
+// shutdown for -- the next deletion resumes it.
 func (t *Traffic) Close() error {
 	if t.closed != nil {
 		t.closeOnce.Do(func() { close(t.closed) })
@@ -477,7 +477,7 @@ func (t *Traffic) stopping() bool {
 func (t *Traffic) DB() *sql.DB { return t.db }
 
 // maybePassthrough marks a host to be tunneled transparently on the next
-// connection, but only for errors the proxy itself caused — a target that is
+// connection, but only for errors the proxy itself caused -- a target that is
 // simply down/filtered would fail without us too, and must stay MITM'd+recorded.
 func (t *Traffic) maybePassthrough(f *capFlow, err error) {
 	if err == nil || f == nil || f.URL == nil || !proxyCausedErr(err) {
@@ -493,7 +493,7 @@ func (t *Traffic) maybePassthrough(f *capFlow, err error) {
 }
 
 // proxyCausedErr reports whether err indicates the interception layer (not the
-// target) is at fault — HTTP/2 handling, HEAD-with-body, or a protocol violation.
+// target) is at fault -- HTTP/2 handling, HEAD-with-body, or a protocol violation.
 func proxyCausedErr(err error) bool {
 	s := strings.ToLower(err.Error())
 	for _, p := range []string{"head request", "http2", "http/2", "protocol error", "protocol_error", "malformed"} {
@@ -505,7 +505,7 @@ func proxyCausedErr(err error) bool {
 }
 
 // record persists one exchange entirely in SQLite: metadata, bodies and the
-// full-text index. Nothing is written to a per-request directory — only bodies
+// full-text index. Nothing is written to a per-request directory -- only bodies
 // above maxInlineBody spill to the content-addressed blob store.
 func (t *Traffic) record(f *capFlow) {
 	// The write lock covers blob + index writes, so DeleteHost (and its blob GC)
@@ -603,7 +603,7 @@ type storedBody struct {
 // spill decides where one body lives. Small bodies stay inline. Large ones are
 // written to the content-addressed store and keep a readable preview inline so a
 // reader can identify them without fetching the blob. Either way, text bodies
-// are handed to the full-text index in full (up to maxIndexBody) — indexing is
+// are handed to the full-text index in full (up to maxIndexBody) -- indexing is
 // independent of where the bytes end up.
 func (t *Traffic) spill(body []byte, contentType string) storedBody {
 	if len(body) == 0 {
@@ -880,9 +880,9 @@ func (t *Traffic) Search(host string, page, size int) ([]ExchangeMeta, error) {
 }
 
 // ftsFilter builds the SQL condition restricting rows to those whose indexed
-// text matches term. ok is false when full-text search cannot serve the term —
+// text matches term. ok is false when full-text search cannot serve the term --
 // no FTS index on this build, or fewer than three characters, which the trigram
-// tokenizer cannot match — leaving callers to fall back to metadata matching.
+// tokenizer cannot match -- leaving callers to fall back to metadata matching.
 func (t *Traffic) ftsFilter(term string) (cond string, arg any, ok bool) {
 	term = strings.TrimSpace(term)
 	if !t.fts || utf8.RuneCountInString(term) < minTrigram {
@@ -907,7 +907,7 @@ type PageQuery struct {
 	Method  string // exact method (case-insensitive)
 	Query   string // broad search box: metadata columns OR captured text
 	Body    string // content box: captured request/response text only (full-text)
-	Path    string // url_template substring — the vulnerability's path
+	Path    string // url_template substring -- the vulnerability's path
 	Status  string // exact code ("404") or class bucket ("4xx")
 	RespMin int64  // minimum resp_len, or -1 when unset
 	RespMax int64  // maximum resp_len, or -1 when unset
@@ -994,7 +994,7 @@ func (t *Traffic) Page(f PageQuery, page, size int) (rows []ExchangeMeta, total 
 	// Body is the dedicated content box: it only searches captured request/response
 	// text, so it goes straight to the full-text index with no metadata fallback. A
 	// term too short for the trigram tokenizer cannot be served and is skipped
-	// rather than guessed at — the UI hints at the three-character minimum.
+	// rather than guessed at -- the UI hints at the three-character minimum.
 	if b := strings.TrimSpace(f.Body); b != "" {
 		if cond, arg, ok := t.ftsFilter(b); ok {
 			add(cond, arg)
@@ -1071,7 +1071,7 @@ func assembleRaw(head string, body []byte, blob sql.NullString, total int) strin
 	b.WriteByte('\n')
 	b.Write(body)
 	if blob.Valid && blob.String != "" {
-		fmt.Fprintf(&b, "\n…[truncated] @blob sha256:%s (len=%d)", blob.String, total)
+		fmt.Fprintf(&b, "\n...[truncated] @blob sha256:%s (len=%d)", blob.String, total)
 	}
 	return b.String()
 }
@@ -1083,7 +1083,7 @@ type HostCount struct {
 }
 
 // Hosts returns distinct recorded hosts with exchange counts, most recent
-// activity first — powers the page's target picker.
+// activity first -- powers the page's target picker.
 func (t *Traffic) Hosts() ([]HostCount, error) {
 	rows, err := t.db.Query(`SELECT host, COUNT(*) AS n, MAX(ts) AS last FROM exchanges GROUP BY host ORDER BY last DESC`)
 	if err != nil {
@@ -1117,7 +1117,7 @@ func escapeLike(s string) string {
 }
 
 // DeleteHost removes every recorded exchange whose host contains the given
-// substring — mirroring the UI's host filter, so what you filtered is what gets
+// substring -- mirroring the UI's host filter, so what you filtered is what gets
 // deleted. Everything lives in SQLite, so the deletion is one transaction across
 // the index, bodies, full-text index and blob references. Content-addressed
 // blobs are shared across hosts and so are garbage-collected afterwards rather
@@ -1143,7 +1143,7 @@ func (t *Traffic) DeleteHost(host string) (int64, error) {
 	}
 	// Staged before the commit so a filesystem failure can still abort the whole
 	// deletion, and before gcBlobs so reference collection sees the correct live
-	// set — a staged tree is invisible to it.
+	// set -- a staged tree is invisible to it.
 	stageDir, moves, err := t.stageTrees(legacy)
 	if err != nil {
 		return 0, errors.Join(err, restoreTrees(stageDir, moves))
@@ -1161,7 +1161,7 @@ func (t *Traffic) DeleteHost(host string) (int64, error) {
 	return n, nil
 }
 
-// DeleteAll removes every recorded exchange — the page's clear-everything
+// DeleteAll removes every recorded exchange -- the page's clear-everything
 // action. It differs from the host-scoped deletions in two ways. It sweeps host
 // directories without consulting the index, because "clear everything" should
 // leave nothing behind and a directory whose rows are already gone would
@@ -1234,7 +1234,7 @@ func (t *Traffic) allHostTrees() ([]string, error) {
 // compactIndex rewrites the index into a fresh file, which is what actually
 // returns its pages to the filesystem. VACUUM's runtime and temporary space
 // scale with the content it keeps, so this is only reached right after DeleteAll
-// has emptied the index — never as a routine step. It doubles as the conversion
+// has emptied the index -- never as a routine step. It doubles as the conversion
 // path for a database created before auto_vacuum=incremental: that pragma only
 // takes effect through the VACUUM that follows it, and both must run on the same
 // connection. Callers must hold wmu.
@@ -1273,7 +1273,7 @@ func (t *Traffic) compactIndex() error {
 
 // deleteWhere removes every trace of the exchanges matching the condition:
 // full-text index rows, bodies, blob references, and finally the index rows.
-// Order matters — each sub-select reads exchanges, so that table is emptied last.
+// Order matters -- each sub-select reads exchanges, so that table is emptied last.
 func (t *Traffic) deleteWhere(tx *sql.Tx, where string, args ...any) (int64, error) {
 	if t.fts {
 		// ex_fts is contentless and addressed by rowid, hence the rowid sub-select.
@@ -1297,7 +1297,7 @@ func (t *Traffic) deleteWhere(tx *sql.Tx, where string, args ...any) (int64, err
 
 // hostTrees returns the on-disk directory of every host matching the condition.
 // Exchanges recorded since bodies moved into SQLite have no directory at all, so
-// most of these paths simply will not exist — staging skips those. The lookup is
+// most of these paths simply will not exist -- staging skips those. The lookup is
 // deliberately not restricted to rows with a path: a host whose index rows are
 // already gone can still have an orphaned directory, and deleting the host should
 // take that with it.
@@ -1464,7 +1464,7 @@ func (t *Traffic) reapStage(stageDir string) {
 
 // DeleteHostsExact removes recorded exchanges for a set of EXACT hosts (the
 // batch path for the page's multi-select delete): index rows + each host's file
-// tree, then one blob-GC pass. Exact match — unlike DeleteHost's substring —
+// tree, then one blob-GC pass. Exact match -- unlike DeleteHost's substring --
 // so picking "api.example.com" never sweeps "api.example.com.cn". Returns rows
 // deleted. Duplicate hosts are harmless (idempotent deletes, single tree pass).
 func (t *Traffic) DeleteHostsExact(hosts []string) (int64, error) {
@@ -1772,7 +1772,7 @@ func (s *HostDeleteStage) Commit() error {
 	}
 	// Unlinking the staged trees is what used to hold the write lock for hours;
 	// it now runs in the background, while collection below only needs them to be
-	// out of the live tree — which the staging rename already guaranteed.
+	// out of the live tree -- which the staging rename already guaranteed.
 	s.traffic.reapStage(s.stageDir)
 	s.traffic.reclaim()
 	var errs []error
@@ -1806,7 +1806,7 @@ func (t *Traffic) indexBytes() int64 {
 // captures heavily ends up holding far more than the traffic it still has.
 //
 // The work is done in the background, in bounded steps that drop the write lock
-// between them, because it is proportional to what was deleted — freeing several
+// between them, because it is proportional to what was deleted -- freeing several
 // gigabytes under one lock would stall record(), which go-mitmproxy calls before
 // it replies to the client, and so would stall the requests being recorded.
 // Safe to call with wmu held: the background pass simply waits for it.
@@ -1907,7 +1907,7 @@ func (t *Traffic) reclaimChunk(ctx context.Context, conn *sql.Conn, merges *int)
 
 // gcBlobs removes blobs that no remaining exchange references. Live references
 // come from blob_refs, so collection is one query plus a sweep of the blob
-// directory — no exchange body is ever read. Emptied bucket directories are
+// directory -- no exchange body is ever read. Emptied bucket directories are
 // removed as well; the previous file-scanning collector deleted only files and
 // left the buckets behind permanently. Best-effort: walk errors only skip the
 // affected entries. Callers must hold wmu so this never races a concurrent
@@ -1955,7 +1955,7 @@ func (t *Traffic) gcBlobs() error {
 		return err
 	}
 	// Deepest first, so a two-level bucket left by the old layout collapses fully.
-	// Remove fails harmlessly on a non-empty directory — exactly the guard needed
+	// Remove fails harmlessly on a non-empty directory -- exactly the guard needed
 	// to avoid deleting a bucket that still holds live blobs.
 	sort.Slice(buckets, func(i, j int) bool { return len(buckets[i]) > len(buckets[j]) })
 	for _, b := range buckets {
@@ -1967,7 +1967,7 @@ func (t *Traffic) gcBlobs() error {
 // legacyBlobRefs adds hashes referenced by pre-SQLite exchanges, whose bodies are
 // still .http files on disk holding "@blob sha256:<hex>" pointers. Without this
 // the first collection after the upgrade would delete blobs that history still
-// points at. Skipped entirely once no legacy rows remain — the steady state — so
+// points at. Skipped entirely once no legacy rows remain -- the steady state -- so
 // the tree walk is transitional rather than a permanent cost.
 func (t *Traffic) legacyBlobRefs(refs map[string]struct{}) error {
 	var n int
@@ -2189,7 +2189,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 
 	blob := actool.Build(actool.Spec{
 		Name:        "traffic_blob",
-		Description: "Read the raw content of very large request/response bodies in segments. Parts shown as '…[truncated] @blob sha256:<hash>' in traffic_get are stored here; pass that hash to retrieve the full content. Returns at most 8KB per call; use offset to keep reading (the result reports the total length). Useful for backup files, leaked source, large JSON exports, and other responses above the inline threshold.",
+		Description: "Read the raw content of very large request/response bodies in segments. Parts shown as '...[truncated] @blob sha256:<hash>' in traffic_get are stored here; pass that hash to retrieve the full content. Returns at most 8KB per call; use offset to keep reading (the result reports the total length). Useful for backup files, leaked source, large JSON exports, and other responses above the inline threshold.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -2230,7 +2230,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 }
 
 // SeedToolMetas returns the traffic tools built on a ZERO receiver, for seeding the
-// tools catalog (metadata only — Name/Description/InputSchema). The handlers close
+// tools catalog (metadata only -- Name/Description/InputSchema). The handlers close
 // over the nil receiver but are never invoked on this instance, so it is safe.
 func SeedToolMetas() []actool.CoreTool { return (&Traffic{}).Tools() }
 

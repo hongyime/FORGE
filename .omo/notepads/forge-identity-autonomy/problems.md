@@ -1,4 +1,4 @@
-# Problems — forge-identity-autonomy
+# Problems -- forge-identity-autonomy
 
 Unresolved blockers and technical debt discovered during work on this plan.
 

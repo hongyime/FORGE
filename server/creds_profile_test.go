@@ -139,7 +139,7 @@ func TestCredsProfileFromDiscovery(t *testing.T) {
 	if created.ID == 0 || created.Name != name || !created.Activated {
 		t.Fatalf("unexpected create response: %s", body)
 	}
-	wantHint := "…" + fakeDiscoveredKey[len(fakeDiscoveredKey)-4:]
+	wantHint := "..." + fakeDiscoveredKey[len(fakeDiscoveredKey)-4:]
 	if created.Hint != wantHint {
 		t.Fatalf("create hint = %q, want %q", created.Hint, wantHint)
 	}

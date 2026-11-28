@@ -20,7 +20,7 @@ type CompressRange struct {
 // ApplyInput is one Compress tool call, resolved against the current view.
 type ApplyInput struct {
 	Ranges []CompressRange
-	// Messages is the view the model was looking at — the same array its refs
+	// Messages is the view the model was looking at -- the same array its refs
 	// were resolved against. Re-deriving it here would risk a different array
 	// and therefore a misaligned range.
 	Messages []CoreMessage
@@ -68,8 +68,8 @@ func jsLen(s string) int { return utf8.RuneCountInString(s) }
 //
 // Order matters and is enforced by the structure below:
 //
-//	resolve boundaries → detect in-batch overlap → the atomic size gate
-//	→ build each block in memory → write every archive → only then mutate state
+//	resolve boundaries -> detect in-batch overlap -> the atomic size gate
+//	-> build each block in memory -> write every archive -> only then mutate state
 //
 // The archive write happens BEFORE any state change so a failed write leaves
 // nothing behind: a block whose originals were never persisted would claim
@@ -123,7 +123,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 		if entries[i].resolved.StartIndex <= acceptedMax {
 			entries[i].skipped = true
 			res.Warnings = append(res.Warnings, fmt.Sprintf(
-				"Skipped range (%s..%s) — overlaps an earlier range in the batch; the earlier range takes precedence. Keep ranges disjoint.",
+				"Skipped range (%s..%s) -- overlaps an earlier range in the batch; the earlier range takes precedence. Keep ranges disjoint.",
 				entries[i].req.StartRef, entries[i].req.EndRef))
 			continue
 		}
@@ -184,7 +184,7 @@ func ApplyCompression(in ApplyInput) ApplyResult {
 				_ = in.Archiver.Remove(p)
 			}
 			res.Errors = append(res.Errors, fmt.Sprintf(
-				"Failed to archive %s: %v. No blocks were created — the originals must be on disk before they leave the context.",
+				"Failed to archive %s: %v. No blocks were created -- the originals must be on disk before they leave the context.",
 				b.BlockID, err))
 			return ApplyResult{State: in.State, Errors: res.Errors, Warnings: res.Warnings}
 		}
@@ -251,19 +251,19 @@ func checkSizeGate(entries []rangeEntry, in ApplyInput, count TokenCountFn,
 		return "", false
 	}
 
-	// Which rejection text the model gets matters — it is the only signal it has
+	// Which rejection text the model gets matters -- it is the only signal it has
 	// about what to do differently.
 	switch {
 	case resolvable == 0 && consumedCount == 0 && unknownCount > 0:
 		return fmt.Sprintf(
-			"None of the %d requested range(s) resolved — every ref is unknown to this session. "+
+			"None of the %d requested range(s) resolved -- every ref is unknown to this session. "+
 				"Refs are per-session snapshots, assigned once when a message is first rendered; no compression "+
 				"reassigns them, so an unknown ref cannot have come from an earlier compression here. "+
 				"Use the refs shown in the <noa-ref> tags of the current context. %s",
 			len(in.Ranges), refGateDiagnostics(in.State, len(in.Ranges), unknownCount)), true
 	case consumedCount > 0:
 		return fmt.Sprintf(
-			"Every requested range is already compressed — its content is covered by an active block. %s %s",
+			"Every requested range is already compressed -- its content is covered by an active block. %s %s",
 			liveHint(in.State), refGateDiagnostics(in.State, len(in.Ranges), unknownCount)), true
 	default:
 		n := 0
@@ -422,7 +422,7 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 	// (7) Everything in the range is already covered.
 	if r.Kind != BoundaryBlock && len(direct) == 0 && len(consumedBlocks) > 0 {
 		return CompressionBlock{}, nil, warnings, surviving, fmt.Errorf(
-			"Range contains no new content — it is already covered by blocks %s..%s. "+
+			"Range contains no new content -- it is already covered by blocks %s..%s. "+
 				"To consolidate them, pass their block ids as startId/endId instead.",
 			consumedBlocks[0].BlockID, consumedBlocks[len(consumedBlocks)-1].BlockID)
 	}
@@ -432,7 +432,7 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 	if IsTerminalRewrite(tier, len(direct), cfg) {
 		maxT := cfg.Tiers.MaxTier
 		return CompressionBlock{}, nil, warnings, surviving, fmt.Errorf(
-			"Tier %d is the terminal layer — re-summarizing T%d blocks into another T%d block reclaims nothing. "+
+			"Tier %d is the terminal layer -- re-summarizing T%d blocks into another T%d block reclaims nothing. "+
 				"Compress a lower tier, or include new uncompressed messages in the range.", maxT, maxT, maxT)
 	}
 
@@ -496,7 +496,7 @@ func buildBlock(req CompressRange, r ResolvedRange, state *CompressionState, in 
 func validateSummary(req CompressRange, cfg Config, directCount, consumedCount int) error {
 	s := strings.TrimSpace(req.Summary)
 	if s == "" {
-		return fmt.Errorf("Summary is empty — provide a meaningful summary of the compressed range.")
+		return fmt.Errorf("Summary is empty -- provide a meaningful summary of the compressed range.")
 	}
 	n := jsLen(s)
 	if n < cfg.Compress.MinSummaryLength {
@@ -508,11 +508,11 @@ func validateSummary(req CompressRange, cfg Config, directCount, consumedCount i
 		maxChars = *req.SummaryMaxChars
 	}
 	if n > maxChars {
-		return fmt.Errorf("Summary too long (%d chars, max %d). Strip noise — keep critical paths, decisions, errors, and code references. "+
-			"Or pass summaryMaxChars to increase the limit — don't lose critical info just to fit.", n, maxChars)
+		return fmt.Errorf("Summary too long (%d chars, max %d). Strip noise -- keep critical paths, decisions, errors, and code references. "+
+			"Or pass summaryMaxChars to increase the limit -- don't lose critical info just to fit.", n, maxChars)
 	}
 	if directCount == 0 && consumedCount == 0 {
-		return fmt.Errorf("Range contains no compressible messages — all are already covered by active blocks or protected.")
+		return fmt.Errorf("Range contains no compressible messages -- all are already covered by active blocks or protected.")
 	}
 	return nil
 }

@@ -1,4 +1,4 @@
-# Open-goal rule: a confirmed finding implies a follow-up objective — verify and
+# Open-goal rule: a confirmed finding implies a follow-up objective -- verify and
 # document its real impact inside this task's scope. The rule mints one open goal
 # per task and executes nothing, so no read_only flag is required.
 id: findings-followup-goal

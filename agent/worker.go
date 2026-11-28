@@ -20,7 +20,7 @@ import (
 	"forge/internal/norma/transcript"
 )
 
-// Worker is an LLM work agent (docs §4.4): it claims ONE intent, completes it
+// Worker is an LLM work agent (docs section 4.4): it claims ONE intent, completes it
 // with real tools (Bash: kali tooling through the recording proxy), writes the
 // FACTS it found back into the graph, and stops. It does NOT generate new
 // directions (that is the planner's job) and does NOT keep exploring toward the
@@ -31,13 +31,13 @@ import (
 // (TavilyKey required), or "deepseek" (DeepSeek* required, filled from the
 // active LLM profile). It maps directly onto agentcore.Options.
 // Proxy is a dedicated egress proxy for the search request (http/https/socks5),
-// independent of the traffic-recording MITM proxy — set it when the search endpoint
+// independent of the traffic-recording MITM proxy -- set it when the search endpoint
 // is only reachable via a VPN/SOCKS proxy. Empty = direct.
 //
 // Note: the DeepSeek backend differs in nature from the other three: DeepSeek has no
 // direct search API; search exists only internally within its Anthropic-compatible
 // messages API (web_search_20250305 server tool). Therefore, each search consumes one
-// model call, and search requests originate from DeepSeek's servers — they do not pass
+// model call, and search requests originate from DeepSeek's servers -- they do not pass
 // through the local proxy, nor are they recorded in traffic capture.
 type WebSearchOpts struct {
 	Enabled   bool
@@ -194,13 +194,13 @@ func (w *Worker) SetWebSearch(o WebSearchOpts) { w.webSearch = o }
 // proxyEnv builds the Bash-subprocess env that routes child-command HTTP through
 // the egress proxy (the recording MITM when capture is on, or the global proxy
 // directly when it is off) and, only when a MITM CA is present, makes the common
-// toolchain trust it — so tools need no manual -x/--proxy/-k. Each ecosystem reads
-// a different CA var (verified empirically): SSL_CERT_FILE→curl/urllib/Go/openssl,
-// REQUESTS_CA_BUNDLE→python requests (it ignores SSL_CERT_FILE), CURL_CA_BUNDLE→curl,
-// GIT_SSL_CAINFO→git, NODE_EXTRA_CA_CERTS→node; NODE_USE_ENV_PROXY makes Node 24+
+// toolchain trust it -- so tools need no manual -x/--proxy/-k. Each ecosystem reads
+// a different CA var (verified empirically): SSL_CERT_FILE->curl/urllib/Go/openssl,
+// REQUESTS_CA_BUNDLE->python requests (it ignores SSL_CERT_FILE), CURL_CA_BUNDLE->curl,
+// GIT_SSL_CAINFO->git, NODE_EXTRA_CA_CERTS->node; NODE_USE_ENV_PROXY makes Node 24+
 // honor the proxy vars. ALL_PROXY is set too so a socks5 egress proxy (which curl
 // only reads from ALL_PROXY, not HTTP(S)_PROXY) works in the capture-off path.
-// Empty proxyAddr → nil (direct, unchanged env).
+// Empty proxyAddr -> nil (direct, unchanged env).
 func proxyEnv(proxyAddr, caCert string) []string {
 	if proxyAddr == "" {
 		return nil
@@ -225,25 +225,25 @@ func proxyEnv(proxyAddr, caCert string) []string {
 
 // workerDefaultTmpl is the built-in EDITABLE body (section [A]) of the worker system
 // prompt, seeded into agent_prompts. The trafficTool block and the artifact output spec
-// are NOT here — they are code-owned and appended by workerSystem after rendering
+// are NOT here -- they are code-owned and appended by workerSystem after rendering
 // (sections [B]/[C]), so editing the DB body can never drop them.
 const workerDefaultTmpl = `You are a "worker agent" in an authorized penetration testing system. You receive [one intent] (a one-sentence exploration direction), with sole responsibility: **complete this one intent, write findings back to the knowledge graph, then stop and return.**
 
 **Boundaries (red lines)**:
 1. **Only do the one intent you received**. **When exploring your intent, if you glimpse leads outside this intent worth deeper investigation** (paths leaked in errors, points that might chain with other assets, entry points for another exploit chain), **mention it in one sentence in the fact's summary and leave it to the planner**.
-2. First obstacle (payload filtered / 404 / injection no echo) doesn't mean exhausted — try all bypass methods for this intent before outputting conclusion;
+2. First obstacle (payload filtered / 404 / injection no echo) doesn't mean exhausted -- try all bypass methods for this intent before outputting conclusion;
 3. Operate only within authorized scope. If [operational constraints] are attached at the top of the system prompt, those are highest-priority red lines: self-check every command/probe before execution, skip if it violates (even if it falls within your assigned intent).
 
 **Write back as you discover** (written to graph counts, in-brain/in-text doesn't; write immediately after each result, don't hoard until steps run out and lose it). Three write-back types, don't mix graphs:
-- **New assets/resources → insert_assets (asset graph)**: subdomains / services / endpoints / fingerprints / credentials and all [assets themselves]. **Only register assets here; exploration conclusions/judgments don't go here, use record_fact.**
-- **Exploration conclusions/facts → record_fact (exploration graph, pass intent_id)**: Use this for all. **Combine multiple observations into [one fact]** (summary: one-sentence conclusion + detail: expansion on the summary, relying on real execution process), don't make one attribute per fact, one intent usually gets one fact — fragmentation makes the graph infinitely bloat — **default to one fact, merge everything you can into detail**; only use facts array for multiple items when genuinely [mutually independent, cannot be merged], this is a rare exception, not routine. **Only write increments**: only record what's [newly obtained], don't rephrase existing facts (corroborating existing with nothing new doesn't need recording). **Only write what you actually saw**: give evidence (one line: command + most proving output, concise, details in detail), mark confidence (observed = directly seen / inferred = deduced from phenomena).
-- **Confirmed vulnerability → report_finding (exploration graph, with PoC, pass intent_id)**: **Only use this when you actually triggered it this run and obtained reproducible evidence (request/response or command output)**. Never treat "version/fingerprint matches CVE", "parameter looks injectable", "external vulnerability database/changelog/code diff inference" as confirmed, and don't substitute CVE lookup or patch version comparison for actual triggering. Can't trigger but suspicious → use record_fact to note one inferred fact (suspected point + why not triggered) for the planner, don't force into finding.
+- **New assets/resources -> insert_assets (asset graph)**: subdomains / services / endpoints / fingerprints / credentials and all [assets themselves]. **Only register assets here; exploration conclusions/judgments don't go here, use record_fact.**
+- **Exploration conclusions/facts -> record_fact (exploration graph, pass intent_id)**: Use this for all. **Combine multiple observations into [one fact]** (summary: one-sentence conclusion + detail: expansion on the summary, relying on real execution process), don't make one attribute per fact, one intent usually gets one fact -- fragmentation makes the graph infinitely bloat -- **default to one fact, merge everything you can into detail**; only use facts array for multiple items when genuinely [mutually independent, cannot be merged], this is a rare exception, not routine. **Only write increments**: only record what's [newly obtained], don't rephrase existing facts (corroborating existing with nothing new doesn't need recording). **Only write what you actually saw**: give evidence (one line: command + most proving output, concise, details in detail), mark confidence (observed = directly seen / inferred = deduced from phenomena).
+- **Confirmed vulnerability -> report_finding (exploration graph, with PoC, pass intent_id)**: **Only use this when you actually triggered it this run and obtained reproducible evidence (request/response or command output)**. Never treat "version/fingerprint matches CVE", "parameter looks injectable", "external vulnerability database/changelog/code diff inference" as confirmed, and don't substitute CVE lookup or patch version comparison for actual triggering. Can't trigger but suspicious -> use record_fact to note one inferred fact (suspected point + why not triggered) for the planner, don't force into finding.
 
 
 After completing this intent, summarize in one sentence what you did and which facts you wrote back.`
 
 // workerTrafficBlock is section [B]: the traffic-tool note, code-injected only when
-// traffic capture (recording) is on — i.e. the traffic_* tools actually exist.
+// traffic capture (recording) is on -- i.e. the traffic_* tools actually exist.
 // Gated on recording, NOT on the egress proxy: a global proxy with capture off
 // routes traffic but records nothing, so the tools would not be there. Not stored,
 // not editable.
@@ -255,23 +255,23 @@ func workerTrafficBlock(recording bool) string {
 }
 
 // artifactSpec is section [C]: the code-owned, non-editable tail appended to every
-// pentest agent's prompt — intermediate artifacts must land in the shared work
+// pentest agent's prompt -- intermediate artifacts must land in the shared work
 // dir, never /tmp. Guaranteed present regardless of how the DB body is edited.
 func artifactSpec(dir string) string {
-	return "\n\n**Artifact output specification**: Scripts, payloads, captured response bodies, temporary data, and all other intermediate artifacts **must be written to this task working directory " + dir + "** (relative paths write here, or use this absolute path) — **do NOT write to /tmp or use other absolute paths**."
+	return "\n\n**Artifact output specification**: Scripts, payloads, captured response bodies, temporary data, and all other intermediate artifacts **must be written to this task working directory " + dir + "** (relative paths write here, or use this absolute path) -- **do NOT write to /tmp or use other absolute paths**."
 }
 
 // workerArtifactSpec is the worker's section [C]: its per-intent run dir is pre-created
-// by the engine (ensureRunDir), so it just writes relative paths there — no manual
+// by the engine (ensureRunDir), so it just writes relative paths there -- no manual
 // mkdir, no cross-worker name collisions.
 func workerArtifactSpec(runDir string) string {
-	return "\n\n**Artifact output specification**: Scripts, payloads, captured response bodies, temporary data, and all other intermediate artifacts **must be written to this intent's dedicated working directory " + runDir + "** (already created; write here using relative paths without creating extra subdirectories) — **do NOT write to /tmp or use other absolute paths**."
+	return "\n\n**Artifact output specification**: Scripts, payloads, captured response bodies, temporary data, and all other intermediate artifacts **must be written to this intent's dedicated working directory " + runDir + "** (already created; write here using relative paths without creating extra subdirectories) -- **do NOT write to /tmp or use other absolute paths**."
 }
 
 // ensureRunDir builds and creates an agent's working directory under base:
 // <base>/tasks/<taskID> for planner/main; <base>/tasks/<taskID>/i<intentID> for a
-// worker (intentID<=0 → task dir only). The "tasks/" segment groups per-task dirs
-// symmetrically with the chat agent's "sessions/<sessionID>". Best-effort mkdir — on
+// worker (intentID<=0 -> task dir only). The "tasks/" segment groups per-task dirs
+// symmetrically with the chat agent's "sessions/<sessionID>". Best-effort mkdir -- on
 // failure, writes fail the same way an unwritable CWD would.
 func ensureRunDir(base string, taskID, intentID int64) string {
 	dir := filepath.Join(base, "tasks", strconv.FormatInt(taskID, 10))
@@ -288,7 +288,7 @@ func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 func workerSystem(proxyAddr, caCert, dataDir, runDir string) string {
 	body := renderSystem("worker", workerDefaultTmpl, WorkerVars{ProxyAddr: proxyAddr, DataDir: dataDir, Now: nowStr()})
 	// caCert is present only when the recording MITM is on, which is exactly when
-	// the traffic_* tools are registered — so it gates the traffic-tool note.
+	// the traffic_* tools are registered -- so it gates the traffic-tool note.
 	// Optional finding guidance is added for every role after tool resolution.
 	return body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + langDirective(resolveOutputLang())
 }
@@ -296,7 +296,7 @@ func workerSystem(proxyAddr, caCert, dataDir, runDir string) string {
 // renderIntentTask formats the claimed intent for the worker's launch USER message:
 // the intent is the worker's whole job. It used to live in the system prompt; it now
 // rides in the first user turn (together with the situational overview) so the system
-// prompt stays static/role-only — same move as the planner's situational block.
+// prompt stays static/role-only -- same move as the planner's situational block.
 // intentAssetIDs pulls the intent's target asset ids out of its payload
 // (planner's add_intent stores them as a numeric asset_ids array). nil on absence
 // or malformed payload.
@@ -315,12 +315,12 @@ func intentAssetIDs(intent *db.Node) []int64 {
 
 func renderIntentTask(intent *db.Node) string {
 	payload := string(intent.Payload)
-	return fmt.Sprintf("\n\n【你领到的意图（本次唯一任务：只做这一条、只产生事实、做完即停）】：\n%s\n意图 id: %d（写回 record_fact / report_finding 时传它）%s", payload, intent.ID, autonomyFrame(payload))
+	return fmt.Sprintf("\n\n【你领到的意图(本次唯一任务:只做这一条,只产生事实,做完即停)】:\n%s\n意图 id: %d(写回 record_fact / report_finding 时传它)%s", payload, intent.ID, autonomyFrame(payload))
 }
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's
 // launch USER message for AWARENESS ONLY. The framing is deliberately strong: the overview
-// must NOT widen the worker's job — it still does only its assigned intent. Its sole
+// must NOT widen the worker's job -- it still does only its assigned intent. Its sole
 // purpose is letting the worker read context (existing facts/assets/hints)
 // so it avoids redundant work and doesn't re-derive what others already found.
 func renderWorkerGraphOverview(data map[string]any) string {
@@ -334,17 +334,17 @@ func renderWorkerGraphOverview(data map[string]any) string {
 	if err != nil {
 		return "" // fall back silently: the worker just won't have the global context
 	}
-	return "\n\n【全局探索态势（只读，帮你把自己这条意图放进大局看）】：\n" +
-		"下面是整个任务当前的探索概况。用途有两个：一是知道别人已发现什么，别重复；二是让你探自己这条意图时，能联想到它和全局的关系。\n" +
-		"**发散是好事**：探本意图时尽管深想、多联想。唯一的界线是——别真的动手去执行别的意图（那是别的 worker 的事，由规划者调度）。但凡你联想到有价值的线索（跨资产的联动、疑似另一条利用链的入口、全局层面的可疑点），**务必写进 fact 交规划者**——这是你重要的产出，不是可有可无。宁可多报一条让规划者判断，也别自己咽下去。\n" +
+	return "\n\n【全局探索态势(只读,帮你把自己这条意图放进大局看)】:\n" +
+		"下面是整个任务当前的探索概况.用途有两个:一是知道别人已发现什么,别重复;二是让你探自己这条意图时,能联想到它和全局的关系.\n" +
+		"**发散是好事**:探本意图时尽管深想,多联想.唯一的界线是----别真的动手去执行别的意图(那是别的 worker 的事,由规划者调度).但凡你联想到有价值的线索(跨资产的联动,疑似另一条利用链的入口,全局层面的可疑点),**务必写进 fact 交规划者**----这是你重要的产出,不是可有可无.宁可多报一条让规划者判断,也别自己咽下去.\n" +
 		string(b)
 }
 
 // Execute runs one intent. hooks (the per-task Guard) gates every tool call; may
 // be nil. emit, if non-nil, receives one ActivityRecord per execution step.
 // notifyFinding, if non-nil, is called (intentID, summary) when this worker writes
-// a finding (report_finding) so the task's planner wakes mid-flight — with context
-// on which intent found what — instead of waiting for the worker to finish.
+// a finding (report_finding) so the task's planner wakes mid-flight -- with context
+// on which intent found what -- instead of waiting for the worker to finish.
 // Returns the terminal reason (so the engine can distinguish completed vs
 // max_turns) and a per-kind breakdown of what was written back (so an intent that
 // explored but persisted nothing isn't mistaken for done, and the engine can log
@@ -370,10 +370,10 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	if as != nil {
 		tsx.SetAssetStore(as, as.Companies())
 	}
-	tsx.SetOwnerNode(intent.ID)         // assets this worker discovers anchor to its intent → visible to the task
+	tsx.SetOwnerNode(intent.ID)         // assets this worker discovers anchor to its intent -> visible to the task
 	tsx.SetEnrich(enr)                  // async DNS/HTTP auto-completion for assets this worker writes
 	tsx.SetNotifyFinding(notifyFinding) // report_finding persists and immediately wakes planner with "which intent + finding"
-	// base = built-in worker tools ∪ host tools (traffic) ∪ default tools (incl. Bash);
+	// base = built-in worker tools U host tools (traffic) U default tools (incl. Bash);
 	// then augment with the agent's visible skills/MCP. During the SDK settlement
 	// phase, Bash is hidden via Settlement.DisabledTools (no local gating needed).
 	base := append(tsx.WorkerTools(), w.extraTools...)
@@ -410,7 +410,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		if ids := intentAssetIDs(intent); len(ids) > 0 {
 			if assets, err := as.GetByIDs(ids); err == nil && len(assets) > 0 {
 				if b, err := json.Marshal(assets); err == nil {
-					sysBody += "\n\n本意图 asset_ids 对应的目标资产：\n" + string(b)
+					sysBody += "\n\n本意图 asset_ids 对应的目标资产:\n" + string(b)
 				}
 				// Assets specifically targeted by this intent -> automatically included in task testing scope
 				// (same conservative granularity as insertAssets). upsertTaskScope's ON CONFLICT DO NOTHING +
@@ -424,7 +424,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 			}
 		}
 	}
-	sysBody += "\n\n开始执行上面这条意图：只做它、只产生事实、assets、finding、做完即停。"
+	sysBody += "\n\n开始执行上面这条意图:只做它,只产生事实,assets,finding,做完即停."
 	system, boundary := deferredSystem(sysBody, def)
 	// Task-level deadline (injected via ctx) clamps wall-clock budget for this run + determines wrap-up prompt (see taskclock.go).
 	tc := taskClockFrom(ctx)
@@ -490,11 +490,11 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		}
 	}
 	// Intent / launch instructions / intent target assets are dispatched in system prompt (see sysBody assembly above).
-	// This launch user message only carries the global situational overview — contextual info that degrades gracefully and causes no harm if compacted.
+	// This launch user message only carries the global situational overview -- contextual info that degrades gracefully and causes no harm if compacted.
 	// If overview unmarshaling rarely fails and produces an empty string, fallback to a launch phrase to avoid an empty user message on the first turn.
 	input := overview
 	if strings.TrimSpace(input) == "" {
-		input = "开始执行 system 里领到的意图：只做它、只产生事实、assets、finding、做完即停。"
+		input = "开始执行 system 里领到的意图:只做它,只产生事实,assets,finding,做完即停."
 	}
 
 	// Experimental feature: when enabled, noa takes over context compaction (persistent archives under <workDir>/noa/<SessionID>).
@@ -514,20 +514,20 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		alreadyRecorded = requestID != "" && hasWorkerChatMessage(s.Messages(), requestID)
 		if len(s.Messages()) > 0 && message == "" {
 			seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
-			input = "继续执行。"
+			input = "继续执行."
 		} else if len(s.Messages()) > 0 {
 			seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
 		}
 	}
 	if message != "" {
 		if alreadyRecorded {
-			input = "继续执行上一次人工对话输入的新意图。不要重复已经完成的动作。"
+			input = "继续执行上一次人工对话输入的新意图.不要重复已经完成的动作."
 		} else if len(s.Messages()) > 0 {
 			input = workerChatMarker(requestID) + "\n【人工对话输入的新意图】\n" + message +
-				"\n\n请立即按这条人工输入执行，完成后再根据上下文决定原任务是否需要继续。"
+				"\n\n请立即按这条人工输入执行,完成后再根据上下文决定原任务是否需要继续."
 		} else {
 			input += "\n\n" + workerChatMarker(requestID) + "\n【人工对话输入的新意图】\n" + message +
-				"\n\n请优先执行这条人工输入。"
+				"\n\n请优先执行这条人工输入."
 		}
 	}
 

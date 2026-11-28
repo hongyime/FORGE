@@ -1,5 +1,5 @@
 {
-  "note": "webserver access log timeline for the FORGE Enrichment Fan-Out correlation (value_count of DISTINCT cs-host >= 20, grouped by c-ip, within a 10-minute window). 'ts' is relative seconds. Breadth — distinct hosts touched, not request volume — is the signal, so a high-volume/low-breadth burst must stay quiet.",
+  "note": "webserver access log timeline for the FORGE Enrichment Fan-Out correlation (value_count of DISTINCT cs-host >= 20, grouped by c-ip, within a 10-minute window). 'ts' is relative seconds. Breadth -- distinct hosts touched, not request volume -- is the signal, so a high-volume/low-breadth burst must stay quiet.",
   "positive": [
     {
       "label": "20 distinct hosts from one source within the 10-minute window",

@@ -5,7 +5,7 @@ extract_route_map.py <JSDIR> <OUTDIR>
 Scan downloaded JS chunks for routeMap / routeLink style objects:
   KEY:{name:"...",link:"/path"}
 
-Writes route_map.json — used by build_perm_tree.py to resolve alias refs.
+Writes route_map.json -- used by build_perm_tree.py to resolve alias refs.
 """
 import re, json, os, sys, glob
 
@@ -31,7 +31,7 @@ def main():
             best_file = fp
 
     if not best:
-        print('[!] no routeMap pattern found — widen regex or grep manually')
+        print('[!] no routeMap pattern found -- widen regex or grep manually')
         sys.exit(1)
 
     out = os.path.join(outdir, 'route_map.json')

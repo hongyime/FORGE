@@ -1,7 +1,7 @@
 {
   "Event": {
     "uuid": "1a5aa723-0e87-4cbe-97f4-c84f93e4efeb",
-    "info": "FORGE (autonomous AI pentest framework) — defensive host/network fingerprints",
+    "info": "FORGE (autonomous AI pentest framework) -- defensive host/network fingerprints",
     "date": "2026-10-07",
     "threat_level_id": "4",
     "analysis": "2",
@@ -31,7 +31,7 @@
         "category": "Artifacts dropped",
         "to_ids": true,
         "disable_correlation": false,
-        "value": "【FORGE 平台管控·非目标防御】",
+        "value": "【FORGE 平台管控.非目标防御】",
         "comment": "Control-framing prefix FORGE writes to its audit log on a blocked tool call (guard/guard.go). Its presence in audit records supports an FORGE-execution finding. Sigma: forge_guard_audit_framing.yml."
       },
       {
@@ -50,7 +50,7 @@
         "to_ids": false,
         "disable_correlation": true,
         "value": "127.0.0.1|8788",
-        "comment": "Default loopback traffic-recording MITM proxy endpoint (cmd/forge/main.go --proxy). Loopback — a host-triage hint, not a network block; check with ss/netstat."
+        "comment": "Default loopback traffic-recording MITM proxy endpoint (cmd/forge/main.go --proxy). Loopback -- a host-triage hint, not a network block; check with ss/netstat."
       },
       {
         "uuid": "7628f0dc-d5f8-45ea-8aec-64843667658e",

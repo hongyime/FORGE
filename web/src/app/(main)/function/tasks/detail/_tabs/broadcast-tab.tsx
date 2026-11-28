@@ -40,9 +40,9 @@ const POLL_MS = 8000;
 
 type KindMeta = { icon: LucideIcon; dot: string; chip: string };
 
-// 播报板自己的展示元数据。刻意不复用探索链路图那份:图是拓扑视角(节点卡片、连线配色),
-// 播报是流水视角(时间轴行),两边的信息密度和配色需求不同,各自演进更省事。
-// 文案走 i18n(taskDetail.broadcastTab.kind),这里只留图标与配色。
+// 播报板自己的展示元数据.刻意不复用探索链路图那份:图是拓扑视角(节点卡片,连线配色),
+// 播报是流水视角(时间轴行),两边的信息密度和配色需求不同,各自演进更省事.
+// 文案走 i18n(taskDetail.broadcastTab.kind),这里只留图标与配色.
 const KIND_META: Record<string, KindMeta> = {
   begin: {
     icon: FlagIcon,
@@ -90,11 +90,11 @@ function kindKeyOf(kind: string): string {
   return kind in KIND_META ? kind : "fact";
 }
 
-// 可筛选的类型。起点(fact/state=origin)不单独列,它跟着「事实」一起过滤。
+// 可筛选的类型.起点(fact/state=origin)不单独列,它跟着「事实」一起过滤.
 const FILTER_KINDS: ExploreKind[] = ["goal", "intent", "fact", "finding", "hint", "digest"];
 
 // goal / intent 的状态语义由全局 status 表提供(StatusBadge);其余类型的状态只在
-// 图和播报里出现,这里补一份(文案走 i18n,这里只留配色)。
+// 图和播报里出现,这里补一份(文案走 i18n,这里只留配色).
 const STATE_TONE: Record<string, Record<string, Tone>> = {
   fact: {
     origin: "slate",
@@ -115,7 +115,7 @@ const STATE_TONE: Record<string, Record<string, Tone>> = {
   },
 };
 
-// 任务根是 state=origin 的 fact,播报里读作「起点」。
+// 任务根是 state=origin 的 fact,播报里读作「起点」.
 function viewKind(n: TaskNode): string {
   return n.type === "fact" && n.state === "origin" ? "begin" : n.type;
 }
@@ -195,8 +195,8 @@ function KindChip({ kind }: { kind: string }) {
   );
 }
 
-// 节点锚定的资产:类型标签 + 可辨识文本。数据随播报页一起下发(node id → 资产),
-// 展开时直接展示,不额外请求。类型文案走 i18n(assetType),未覆盖的类型退回原始字符串。
+// 节点锚定的资产:类型标签 + 可辨识文本.数据随播报页一起下发(node id -> 资产),
+// 展开时直接展示,不额外请求.类型文案走 i18n(assetType),未覆盖的类型退回原始字符串.
 function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: boolean }) {
   const t = useTranslations("taskDetail.broadcastTab");
   if (assets.length === 0) return null;
@@ -213,7 +213,7 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
                 "inline-flex max-w-full items-center gap-1.5 rounded-md border bg-background px-2 py-0.5",
                 dense && "text-xs",
               )}
-              title={`${typeLabel} · ${a.label}`}
+              title={`${typeLabel} . ${a.label}`}
             >
               <span className="shrink-0 rounded bg-muted px-1 text-2xs text-muted-foreground">{typeLabel}</span>
               <code className="truncate font-mono text-xs">{a.label}</code>
@@ -225,8 +225,8 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
   );
 }
 
-// 悬停在上下游条目上时弹出的节点名片:类型/状态/来源/时间 + 摘要 + payload 片段 + 涉及资产。
-// 数据来自本页已经拿到的 refs,不额外发请求——播报接口已经把邻居节点整份带回来了。
+// 悬停在上下游条目上时弹出的节点名片:类型/状态/来源/时间 + 摘要 + payload 片段 + 涉及资产.
+// 数据来自本页已经拿到的 refs,不额外发请求----播报接口已经把邻居节点整份带回来了.
 function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsset[] }) {
   const t = useTranslations("taskDetail.broadcastTab");
   const kind = viewKind(node);
@@ -256,7 +256,7 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
   );
 }
 
-// 一条播报涉及的上下游:上游 = 指向本节点的边,下游 = 本节点指出去的边。
+// 一条播报涉及的上下游:上游 = 指向本节点的边,下游 = 本节点指出去的边.
 function RelatedList({
   title,
   rows,
@@ -332,7 +332,7 @@ function BroadcastRow({
   const upstream = edges.filter((e) => e.dst === node.id).map((e) => ({ rel: e.rel, id: e.src }));
   const downstream = edges.filter((e) => e.src === node.id).map((e) => ({ rel: e.rel, id: e.dst }));
 
-  // 相对时间:阈值切档,文案与单位走 i18n。ts 解析失败(NaN)时返回空串,不显示。
+  // 相对时间:阈值切档,文案与单位走 i18n.ts 解析失败(NaN)时返回空串,不显示.
   const relTime = (tsMs: number, nowMs: number): string => {
     if (!nowMs || !tsMs) return "";
     const sec = Math.max(0, (nowMs - tsMs) / 1000);
@@ -452,8 +452,8 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const seenRef = React.useRef<Set<string>>(new Set());
   const baselineRef = React.useRef<number | null>(null);
   const streamRef = React.useRef("");
-  // 只有「最新在前的第 1 页」才是真正的直播位；其余位置轮询只更新未读计数，
-  // 不动列表，免得翻页/展开时内容在脚下变。
+  // 只有「最新在前的第 1 页」才是真正的直播位;其余位置轮询只更新未读计数,
+  // 不动列表,免得翻页/展开时内容在脚下变.
   const atLive = page === 1 && order === "desc";
 
   React.useEffect(() => {
@@ -462,7 +462,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
     return () => clearInterval(t);
   }, []);
 
-  // 输入防抖:打字停 300ms 才真正查询,并回到第一页。
+  // 输入防抖:打字停 300ms 才真正查询,并回到第一页.
   React.useEffect(() => {
     const t = setTimeout(() => {
       setQuery(queryInput);
@@ -474,8 +474,8 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   React.useEffect(() => {
     let alive = true;
     let rendered = false; // 本次查询是否已经把内容渲染出来过
-    // 换任务/筛选/排序 = 换了一条播报流:清掉「新」标记和未读基线。翻页不算换流,
-    // 否则回到最新时就没有未读计数可算了。
+    // 换任务/筛选/排序 = 换了一条播报流:清掉「新」标记和未读基线.翻页不算换流,
+    // 否则回到最新时就没有未读计数可算了.
     const stream = `${taskId}|${kinds.join(",")}|${query}|${order}`;
     if (streamRef.current !== stream) {
       streamRef.current = stream;
@@ -488,7 +488,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         .explorationNodes(taskId, { page, size, kinds, q: query, order })
         .then((r) => {
           if (!alive) return;
-          // 直播位每轮都刷新;其它位置只渲染第一次,之后轮询仅更新未读计数。
+          // 直播位每轮都刷新;其它位置只渲染第一次,之后轮询仅更新未读计数.
           if (atLive || !rendered) {
             rendered = true;
             setItems(r.items);
@@ -510,7 +510,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           setLoaded(true);
         })
         .catch(() => {
-          // 轮询是尽力而为:保留上一次成功的播报内容,下一轮自动重试。
+          // 轮询是尽力而为:保留上一次成功的播报内容,下一轮自动重试.
         });
     void load();
     if (!live) {
@@ -537,7 +537,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   };
 
   // 服务端的 refs 只补「不在本页的邻居」,同页节点之间的引用要靠 items 自己兜底,
-  // 否则相邻两条播报互相引用时会退化成光秃秃的「节点 #id」。
+  // 否则相邻两条播报互相引用时会退化成光秃秃的「节点 #id」.
   const nodeIndex = React.useMemo(() => {
     const idx: Record<string, TaskNode> = { ...refs };
     for (const n of items) idx[n.id] = n;
@@ -548,12 +548,12 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const start = total === 0 ? 0 : (page - 1) * size + 1;
   const end = (page - 1) * size + items.length;
 
-  // 换任务或筛选后条数变少时,把越界的页码收回来。
+  // 换任务或筛选后条数变少时,把越界的页码收回来.
   React.useEffect(() => {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
 
-  // 按天分组:播报流按日期断行,长任务翻页时还能认出「这是哪天的事」。
+  // 按天分组:播报流按日期断行,长任务翻页时还能认出「这是哪天的事」.
   const groups: Array<{ day: string; rows: TaskNode[] }> = [];
   for (const node of items) {
     const ts = Date.parse(node.ts);

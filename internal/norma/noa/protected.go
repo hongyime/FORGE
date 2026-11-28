@@ -43,7 +43,7 @@ func MatchToolPattern(pattern, toolName string) bool {
 
 // IsNeverPreserveRecentTool reports whether a message's tool is excluded from
 // the "most recent N" protected-zone accounting. Such messages remain fully
-// compressible — they simply do not occupy a slot.
+// compressible -- they simply do not occupy a slot.
 func IsNeverPreserveRecentTool(m CoreMessage) bool {
 	if m.ToolName == "" {
 		return false

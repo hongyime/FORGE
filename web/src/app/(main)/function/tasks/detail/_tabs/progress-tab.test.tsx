@@ -155,7 +155,7 @@ describe("ProgressTab reconnect banner", () => {
     await act(async () => {
       source.onerror?.();
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Live updates paused — reconnecting…");
+    expect(screen.getByRole("status")).toHaveTextContent("Live updates paused -- reconnecting...");
     expect(screen.getByText("Scope")).toBeInTheDocument();
     expect(screen.getByText("nmap")).toBeInTheDocument();
     expect(screen.getByText("Recon")).toBeInTheDocument();

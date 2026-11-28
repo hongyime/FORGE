@@ -63,10 +63,10 @@ func TestProxyAddr(t *testing.T) {
 		addr string
 		want string
 	}{
-		// Bare :port means "bind all interfaces" — the legacy default. The URL
+		// Bare :port means "bind all interfaces" -- the legacy default. The URL
 		// agents consume must still point at loopback so they reach the local proxy.
 		{":8788", "http://127.0.0.1:8788"},
-		// Explicit loopback — the current default since #129 (open proxy exposure).
+		// Explicit loopback -- the current default since #129 (open proxy exposure).
 		{"127.0.0.1:8788", "http://127.0.0.1:8788"},
 		// Explicit all-interface bind is still supported (remote capture via SSH).
 		{"0.0.0.0:8788", "http://0.0.0.0:8788"},

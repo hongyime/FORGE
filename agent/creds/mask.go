@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	maskSep        = "…"
+	maskSep        = "..."
 	minValueLength = 4
 	hashChars      = 16
 )

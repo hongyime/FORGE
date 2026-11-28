@@ -15,7 +15,7 @@ import (
 func TestAuthStatusFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer m.Close()
 	if err := m.pg.Close(); err != nil {
@@ -67,7 +67,7 @@ func TestAuthStatusHidesSetupStateFromRemoteCallers(t *testing.T) {
 func TestAuthInitFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer m.Close()
 	if err := m.pg.Close(); err != nil {
@@ -104,7 +104,7 @@ func TestAuthInitRejectsTooLongPasswordDB(t *testing.T) {
 func TestVerifyTokenFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer m.Close()
 	if err := m.pg.Close(); err != nil {
@@ -124,7 +124,7 @@ func TestVerifyTokenFailsClosedWhenDataSourceUnavailable(t *testing.T) {
 func TestBootstrapAuthSkipsFirstRunWhenDataSourceUnavailable(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer m.Close()
 	if err := m.pg.Close(); err != nil {

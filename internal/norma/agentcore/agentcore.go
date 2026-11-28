@@ -46,7 +46,7 @@ type Options struct {
 	// two access tools. Empty = classic behavior (all tool schemas sent).
 	DeferredTools []string
 	// UnlockSet gates which deferred tools are currently callable via
-	// ExecuteExtraTool. Nil + non-empty DeferredTools → the SDK seeds one with all
+	// ExecuteExtraTool. Nil + non-empty DeferredTools -> the SDK seeds one with all
 	// DeferredTools unlocked. Hosts doing skill-gated disclosure pass their own set
 	// (seeded with the globally-available subset) and Add() to it when a skill loads.
 	UnlockSet *tool.UnlockSet
@@ -66,7 +66,7 @@ type Options struct {
 
 	// Compactor lets the host take over context management entirely. Setting it
 	// means "I manage the context myself": the built-in Compaction is IGNORED.
-	// The two are mutually exclusive — the session holds a single compactor, so
+	// The two are mutually exclusive -- the session holds a single compactor, so
 	// they can never both run.
 	//
 	// A Compactor that also implements harness.ContextView builds the request
@@ -74,13 +74,13 @@ type Options struct {
 	Compactor harness.Compactor
 
 	// OnWarn, when set, receives configuration warnings raised while building the
-	// session — misconfigurations the SDK works around rather than rejecting. The
+	// session -- misconfigurations the SDK works around rather than rejecting. The
 	// SDK writes nothing to stdout/stderr on its own, so a host that wants to see
 	// these must wire them somewhere (log.Printf, a structured logger, a test
 	// buffer). Called synchronously during NewSession.
 	OnWarn func(string)
 
-	// Plan, when non-nil, enables plan mode (read-only exploration → approval →
+	// Plan, when non-nil, enables plan mode (read-only exploration -> approval ->
 	// implementation) with EnterPlanMode/ExitPlanMode tools.
 	Plan *PlanOptions
 
@@ -97,7 +97,7 @@ type Options struct {
 	// URL (e.g. a recording/intercepting proxy). Empty = direct connection.
 	WebFetchProxy string
 	// WebFetchCACert is a path to a PEM CA cert WebFetch adds to the system trust
-	// pool — verifies HTTPS through a MITM proxy without disabling TLS (preferred
+	// pool -- verifies HTTPS through a MITM proxy without disabling TLS (preferred
 	// over WebFetchInsecureTLS).
 	WebFetchCACert string
 	// WebFetchInsecureTLS skips TLS verification for WebFetch (curl -k). Blunt
@@ -118,13 +118,13 @@ type Options struct {
 	// DeepSeekSearch* configure the "deepseek" backend, which has no search API
 	// of its own: it spends one call on DeepSeek's Anthropic-format messages
 	// endpoint per search (the web_search_20250305 server tool). BaseURL must be
-	// the Anthropic-format root — DeepSeek's OpenAI-format endpoint rejects
+	// the Anthropic-format root -- DeepSeek's OpenAI-format endpoint rejects
 	// server tools. All three are required when WebSearchBackend == "deepseek".
 	DeepSeekSearchBaseURL string
 	DeepSeekSearchAPIKey  string
 	DeepSeekSearchModel   string
 	// WebSearchProxy, when set, routes web_search requests through this http(s)
-	// proxy URL — useful when the search endpoint is only reachable via a proxy.
+	// proxy URL -- useful when the search endpoint is only reachable via a proxy.
 	WebSearchProxy string
 	// WebSearchCACert / WebSearchInsecureTLS mirror the WebFetch TLS options for
 	// web_search when it runs through a MITM/recording proxy (prefer the CA cert).
@@ -148,7 +148,7 @@ type Options struct {
 	// mid-stream), so a run ends cleanly rather than being aborted in flight (0 = off).
 	MaxDuration time.Duration
 	// Settlement, when set with a Prompt, runs a bounded wrap-up phase when a budget
-	// (MaxTurns/MaxDuration) is hit — injecting the prompt and hiding DisabledTools —
+	// (MaxTurns/MaxDuration) is hit -- injecting the prompt and hiding DisabledTools --
 	// so a budget-terminated run checkpoints its findings. See harness.Settlement.
 	Settlement     *harness.Settlement
 	MaxTokens      int
@@ -255,11 +255,11 @@ func NewSession(opts Options) *Session {
 	s := &Session{opts: opts}
 	// Exactly one context manager. Compactor (host-supplied) wins over the
 	// built-in Compaction: a session holds a single compactor, so the two can
-	// never both run — which matters because they have incompatible contracts
+	// never both run -- which matters because they have incompatible contracts
 	// (Compaction rewrites l.messages in place; a ContextView must not).
 	if opts.Compactor != nil {
 		if opts.Compaction != nil {
-			s.warn("both Compactor and Compaction are set — Compaction is IGNORED. " +
+			s.warn("both Compactor and Compaction are set -- Compaction is IGNORED. " +
 				"They are mutually exclusive context managers; set only one.")
 		}
 		s.compactor = opts.Compactor
@@ -285,7 +285,7 @@ func NewSession(opts Options) *Session {
 	}
 	if opts.EnableWebSearch {
 		// A misconfigured backend (unknown name, or brave-free without a key)
-		// drops the tool rather than failing the whole session — the rest of the
+		// drops the tool rather than failing the whole session -- the rest of the
 		// agent stays usable and the missing tool surfaces the misconfig.
 		if ws, err := tool.NewWebSearch(tool.WebSearchConfig{Backend: opts.WebSearchBackend, BraveAPIKey: opts.BraveSearchAPIKey, TavilyAPIKey: opts.TavilySearchAPIKey, DeepSeekBaseURL: opts.DeepSeekSearchBaseURL, DeepSeekAPIKey: opts.DeepSeekSearchAPIKey, DeepSeekModel: opts.DeepSeekSearchModel, Proxy: opts.WebSearchProxy, CACert: opts.WebSearchCACert, InsecureTLS: opts.WebSearchInsecureTLS}); err == nil {
 			tools = append(tools, ws)
@@ -378,7 +378,7 @@ func (s *Session) Resume(sessionID string) error {
 }
 
 // cleanResumed drops trailing assistant tool calls whose results were never
-// persisted — a crash mid-tool would otherwise leave a dangling tool_use that
+// persisted -- a crash mid-tool would otherwise leave a dangling tool_use that
 // the API rejects.
 func cleanResumed(msgs []llm.Message) []llm.Message {
 	for len(msgs) > 0 {

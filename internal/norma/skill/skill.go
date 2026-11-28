@@ -1,6 +1,6 @@
 // Package skill implements the skill system: named, reusable instruction packages
 // the agent can invoke on demand. The format follows the agentskills.io open
-// standard — a SKILL.md with YAML frontmatter (name, description, and optional
+// standard -- a SKILL.md with YAML frontmatter (name, description, and optional
 // license/compatibility fields) followed by Markdown instructions.
 package skill
 
@@ -33,7 +33,7 @@ type Skill struct {
 	WhenToUse     string // legacy; new skills use Description for when-to-use
 	Instructions  string
 	// MCPs names MCP servers this skill unlocks when invoked (frontmatter `mcps:`).
-	// Hosts use this to reveal + unlock those servers' deferred tools on load — see
+	// Hosts use this to reveal + unlock those servers' deferred tools on load -- see
 	// Registry.OnInvoke.
 	MCPs []string
 	// Dir is the directory that contains this skill's SKILL.md file.
@@ -46,7 +46,7 @@ type Registry struct {
 	order  []string
 	byName map[string]Skill
 	// OnInvoke, if set, is called when a skill is invoked (before its instructions
-	// are returned). Its return string is appended to the tool output — hosts use it
+	// are returned). Its return string is appended to the tool output -- hosts use it
 	// to reveal + unlock the skill's MCPs (e.g. append a deferred-tools name block
 	// and add those tools to the session unlock set). Side effects (unlocking) run
 	// here too.
@@ -89,7 +89,7 @@ func (r *Registry) List() []Skill {
 // Listing budget: the available-skills block is regenerated every turn inside
 // the Skill tool's prompt, so a large registry would inflate context on every
 // request. Cap the total and clip over-long descriptions; once the budget is hit
-// the remaining skills degrade to name-only (never dropped — the model must
+// the remaining skills degrade to name-only (never dropped -- the model must
 // still be able to invoke them).
 const (
 	maxSkillListingChars = 8000
@@ -101,7 +101,7 @@ func (r *Registry) Tool() tool.CoreTool {
 	avail := r.listing()
 	return tool.Build(tool.Spec{
 		Name:        "Skill",
-		Description: "Invokes a named skill — a reusable procedure — and returns its step-by-step instructions for you to follow. Use a skill when the task matches one of the available skills below.",
+		Description: "Invokes a named skill -- a reusable procedure -- and returns its step-by-step instructions for you to follow. Use a skill when the task matches one of the available skills below.",
 		Prompt:      "Available skills:" + avail,
 		Schema: map[string]any{
 			"type": "object",
@@ -132,7 +132,7 @@ func (r *Registry) Tool() tool.CoreTool {
 			if s.Dir != "" {
 				instructions = strings.ReplaceAll(instructions, "${SKILL_DIR}", s.Dir)
 			}
-			// The skill's body — instructions plus any caller-supplied context. This
+			// The skill's body -- instructions plus any caller-supplied context. This
 			// travels in an independent user message (Result.Extra) rather than the
 			// tool_result, so it reads as standing guidance and so compaction can
 			// re-inject it verbatim after a summary boundary (see llm.SkillInvocationMessage
@@ -145,7 +145,7 @@ func (r *Registry) Tool() tool.CoreTool {
 
 			// The tool_result itself is a short acknowledgement pointing at the
 			// injected guidance message.
-			ack := fmt.Sprintf("Skill %q loaded. Its instructions were added to the conversation as a separate guidance message — follow them.", s.Name)
+			ack := fmt.Sprintf("Skill %q loaded. Its instructions were added to the conversation as a separate guidance message -- follow them.", s.Name)
 			// Host hook: reveal + unlock this skill's MCPs (and any other on-load side
 			// effects). Its return text is transient disclosure (deferred-tool names are
 			// re-rendered in the system prompt each turn), so it rides on the tool_result.
@@ -170,7 +170,7 @@ func (r *Registry) names() []string {
 
 // listing renders the available-skills block ("- name: description" per skill),
 // clipping long descriptions and degrading to name-only once maxSkillListingChars
-// is reached. Skills are never dropped — the model must be able to invoke each.
+// is reached. Skills are never dropped -- the model must be able to invoke each.
 func (r *Registry) listing() string {
 	var b strings.Builder
 	used := 0
@@ -184,7 +184,7 @@ func (r *Registry) listing() string {
 			desc = s.WhenToUse
 		}
 		if len(desc) > maxSkillDescChars {
-			desc = desc[:maxSkillDescChars] + "…"
+			desc = desc[:maxSkillDescChars] + "..."
 		}
 		line := "\n- " + s.Name
 		if !namesOnly {
@@ -313,7 +313,7 @@ func (s *stringOrList) UnmarshalYAML(value *yaml.Node) error {
 		}
 		return nil
 	}
-	return nil // unparseable → leave nil rather than fail the whole skill
+	return nil // unparseable -> leave nil rather than fail the whole skill
 }
 
 // parseList splits a scalar list value ("a, b" or "[a, b]", quotes optional).

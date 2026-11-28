@@ -38,7 +38,7 @@ func TestBuiltinToolSeeds(t *testing.T) {
 		t.Errorf("add_task_scope not seeded / has no agent binding: %v", ts.Agents)
 	}
 	// SDK generic tools (incl. sleep, now part of DefaultTools) are deliberately NOT
-	// seeded — every agent owns them; they flow through ToolResolve untouched.
+	// seeded -- every agent owns them; they flow through ToolResolve untouched.
 	for _, k := range []string{"Bash", "Read", "Write", "Edit", "Grep", "sleep"} {
 		if _, ok := byKey[k]; ok {
 			t.Errorf("SDK tool %q should not be seeded", k)
@@ -66,7 +66,7 @@ func TestDecorateToolInjectsDefaults(t *testing.T) {
 		t.Errorf("description = %q", dec.Description())
 	}
 
-	// limit omitted → default 3 injected; q kept.
+	// limit omitted -> default 3 injected; q kept.
 	if _, err := dec.Call(context.Background(), json.RawMessage(`{"q":"x"}`), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestDecorateToolInjectsDefaults(t *testing.T) {
 		t.Errorf("injected = %v, want limit=3 q=x", seen)
 	}
 
-	// limit provided → default does NOT override.
+	// limit provided -> default does NOT override.
 	if _, err := dec.Call(context.Background(), json.RawMessage(`{"limit":9}`), nil); err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools = append(tools, s.ptrCorrelateTools()...)   // PTR/A/AAAA correlation into the asset graph (worker-bound)
 	tools = append(tools, cloudReconTools()...)       // cloud range map / DNS conventions / bucket probe / code leaks (worker-bound)
 	tools = append(tools, connectorTools()...)        // passive OSINT connectors, rate-gated + cached (worker-bound)
-	tools = append(tools, s.bannerCVETools()...)      // banner→corpus→nuclei candidates + confirmed-only persistence (worker-bound)
+	tools = append(tools, s.bannerCVETools()...)      // banner->corpus->nuclei candidates + confirmed-only persistence (worker-bound)
 	tools = append(tools, s.authzDiffTools()...)      // multi-identity authorization differential (worker-bound)
 	tools = append(tools, s.httpPostureTools()...)    // HTTP cookie/CORS/clickjacking/HSTS matrix (worker-bound)
 	tools = append(tools, s.sshBruteTool())           // credentialed SSH spray, argv-only (worker-bound)
@@ -62,7 +62,7 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 		return tools, nil
 	}
 	tools = append(tools, custom...)
-	// deferred custom tools → name -> its bound agent keys. ToolAugment turns a
+	// deferred custom tools -> name -> its bound agent keys. ToolAugment turns a
 	// name into a deferred entry only for agents it's actually bound to (so we don't
 	// advertise a tool the per-agent binding will drop from the callable set).
 	deferred := map[string][]string{}
@@ -76,7 +76,7 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 }
 
 // orchestrationTools returns the cross-task tool set. Bound per-agent via the
-// tools table (default: no binding — opt-in for orchestration agents).
+// tools table (default: no binding -- opt-in for orchestration agents).
 func (s *Server) orchestrationTools() []actool.CoreTool {
 	return []actool.CoreTool{
 		s.toolListTasks(),
@@ -159,7 +159,7 @@ func wrTool(name, desc string, schema map[string]any, run func(context.Context, 
 }
 
 // delegateToTask resolves the `task_id` in the input, builds a ToolSet bound to
-// that task's store, strips task_id, and calls the chosen per-task tool — so the
+// that task's store, strips task_id, and calls the chosen per-task tool -- so the
 // cross-task read reuses the exact in-task logic against another task.
 func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick func(*agent.ToolSet) actool.CoreTool) (actool.Result, error) {
 	var head struct {
@@ -182,7 +182,7 @@ func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick fu
 		tsx.SetAssetStore(s.m.Assets(), s.m.Assets().Companies())
 	}
 	tsx.SetNotify(t.Notify)         // generic wake-up (write tools that have no dedicated callback use this; read tools are no-op)
-	tsx.SetNotifyHint(t.NotifyHint) // add_hint → records "user added N strategic hints: …", triggers and wakes the planner
+	tsx.SetNotifyHint(t.NotifyHint) // add_hint -> records "user added N strategic hints: ...", triggers and wakes the planner
 	return pick(tsx).Call(ctx, inner, nil)
 }
 
@@ -190,7 +190,7 @@ func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick fu
 
 func (s *Server) toolListTasks() actool.CoreTool {
 	return roTool("list_tasks",
-		"List all tasks (id/description/goal/status/runtime/parent task/LLM profile) so the orchestrator agent can see the whole picture, spot tasks stuck too long, and know which LLM each uses. Runtime: running = created→now, terminal = created→last activity (seconds). llm_profile: the profile name used by the task's planner/worker; (active profile) = follows the global active profile.",
+		"List all tasks (id/description/goal/status/runtime/parent task/LLM profile) so the orchestrator agent can see the whole picture, spot tasks stuck too long, and know which LLM each uses. Runtime: running = created->now, terminal = created->last activity (seconds). llm_profile: the profile name used by the task's planner/worker; (active profile) = follows the global active profile.",
 		objSchema(map[string]any{}),
 		func(context.Context, json.RawMessage) (actool.Result, error) {
 			lastAct, _ := s.m.PG().LastActivityAll()
@@ -380,7 +380,7 @@ func (s *Server) toolListTaskFindings() actool.CoreTool {
 
 func (s *Server) toolAddHint() actool.CoreTool {
 	return wrTool("add_task_hint", "Inject a strategic hint into a given task (its planner reads it on the next intent generation).\n"+
-		"★Prefer batches: put several hints in the hints array and submit once (returns an ids array of the same length/order; failed items have id=0); for a single hint omit hints and use top-level text.",
+		"*Prefer batches: put several hints in the hints array and submit once (returns an ids array of the same length/order; failed items have id=0); for a single hint omit hints and use top-level text.",
 		objSchema(map[string]any{
 			"task_id":      strParam("Task id"),
 			"hints":        map[string]any{"type": "array", "description": "[Prefer this] Hint array; each element has the same fields as the top level (text/asset_ids/traffic_refs).", "items": objSchema(map[string]any{"text": strParam("Hint content"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": agent.HintTrafficSchema()})},
@@ -483,7 +483,7 @@ func (s *Server) deriveTaskStatus(t *Task) string {
 }
 
 // orchestrationToolSeeds seeds the cross-task tools into the tools table so they
-// are bindable per-agent (default: bound to nobody — opt-in for orchestration
+// are bindable per-agent (default: bound to nobody -- opt-in for orchestration
 // agents). First-insert only, like the traffic seeds.
 func (s *Server) seedOrchestrationTools() {
 	// task-op + platform tools default-bind to the built-in Auto agent (Auto is purpose-built for
@@ -511,7 +511,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedWorkerReadbackRebind()     // repair earlier bad migration: re-add search_all_worker_traces/get_worker_trace/node_detail to worker (one-shot)
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
-	s.reseedGoalsPrompt()             // goals prompt: add "extract operational constraints" step → append new default to old DBs (one-shot)
+	s.reseedGoalsPrompt()             // goals prompt: add "extract operational constraints" step -> append new default to old DBs (one-shot)
 	s.reseedMainAgentPrompt()         // mainagent prompt: add "ask back after goal achieved via add_intent" guidance (one-shot)
 	s.reseedPlannerPrompt()           // planner prompt: rewrite "0 intents" justification + add quantified acceptance check (one-shot)
 	s.reseedWorkerPrompt()            // worker prompt: add evidence threshold for negative conclusions (one-shot)
@@ -519,13 +519,13 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradeReporterTriggerMessage() // backfill migration for old DBs: teach reporter to pass back evidence_version (one-shot)
 	s.seedFindingTrafficTools()       // add optional evidence params and read-only evidence tool, preserving user config
 	s.seedFindingWorkflowTools()
-	// Note: pentest's default tool bindings need no migration — BuiltinToolSeeds already seeds
+	// Note: pentest's default tool bindings need no migration -- BuiltinToolSeeds already seeds
 	// list_assets/insert_assets/report_finding/list_findings/list_companies together with pentest
 	// at fresh initialization (the project has no old DBs, so no migration needed).
 }
 
 // refreshBuiltinToolSchemas propagates code schema/description changes on the
-// orchestration + platform tools into already-seeded rows ONCE per version flag —
+// orchestration + platform tools into already-seeded rows ONCE per version flag --
 // SeedTool is first-insert-only, so a new param (e.g. llm_profile on spawn_task) never
 // reaches an old DB otherwise. Preserves each tool's agent binding + enabled flag.
 // Bump the flag whenever these tools' schemas/descriptions change in code.
@@ -564,8 +564,8 @@ func (s *Server) refreshBuiltinToolSchemas() {
 
 // unbindGoalMetDefault removes goal_met's default "planner" binding ONCE (guarded by
 // a settings flag), so existing DBs match the new default of NO agent. goal_met bypasses
-// per-goal prove_goal to declare the whole task done — powerful/risky and redundant with
-// the prove_goal→auto-complete path — so it ships unbound; users can re-bind it per agent
+// per-goal prove_goal to declare the whole task done -- powerful/risky and redundant with
+// the prove_goal->auto-complete path -- so it ships unbound; users can re-bind it per agent
 // in the UI. A user's own binding to another agent is untouched (we only strip planner).
 func (s *Server) unbindGoalMetDefault() {
 	const flag = "goal_met_unbind_default_v1"
@@ -579,7 +579,7 @@ func (s *Server) unbindGoalMetDefault() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
-// reseedGoalsPrompt refreshes the goals decomposer prompt to current code defaults — because the default
+// reseedGoalsPrompt refreshes the goals decomposer prompt to current code defaults -- because the default
 // body added the "extract operational constraints (set_constraints) before decomposing goals" step, and SeedPromptIfEmpty
 // is first-insert only. This appends a new version and switches to it (ResetPromptToDefault);
 // older versions remain in history and can be restored if customized. Guarded by settings flag (one-shot);
@@ -609,7 +609,7 @@ func (s *Server) reseedGoalsPrompt() {
 	log.Printf("[prompts] goals prompt appended new default version (adds abstract-operation constraint step, one-time)")
 }
 
-// reseedMainAgentPrompt refreshes the mainagent prompt to current code defaults — the default body added guidance
+// reseedMainAgentPrompt refreshes the mainagent prompt to current code defaults -- the default body added guidance
 // to "ask the operator whether to register as a formal goal when add_intent directly dispatches after all goals are met",
 // and SeedPromptIfEmpty is first-insert only. Appends a new version and switches to it (ResetPromptToDefault);
 // older versions remain in history. Guarded by settings flag (one-shot). Fresh DBs need no migration.
@@ -638,7 +638,7 @@ func (s *Server) reseedMainAgentPrompt() {
 	log.Printf("[prompts] mainagent prompt appended new default version (asks back to create goals after goal achieved, one-time)")
 }
 
-// reseedPlannerPrompt refreshes the planner prompt to current code defaults — default body was streamlined,
+// reseedPlannerPrompt refreshes the planner prompt to current code defaults -- default body was streamlined,
 // "restraint" demoted to deduplication only, added "depth over coverage", "hard floor: must generate intents if goals unmet and no running work",
 // and added an upper bound on rechecking negative conclusions.
 // Bump flag (currently v2) whenever defaults have material changes to refresh existing DBs. SeedPromptIfEmpty is first-insert only,
@@ -668,7 +668,7 @@ func (s *Server) reseedPlannerPrompt() {
 	log.Printf("[prompts] planner prompt appended new default version (streamlined refactor + restrained downgrade dedup + depth-first + negative recheck upper bound, one-time)")
 }
 
-// reseedWorkerPrompt refreshes the worker prompt to current code defaults — removed exploratory phrasing for negative conclusions,
+// reseedWorkerPrompt refreshes the worker prompt to current code defaults -- removed exploratory phrasing for negative conclusions,
 // decoupled confidence (observed/inferred) from exhausting methods, and tightened facts array to rare exceptions.
 // Bump flag to v3 so existing DBs refresh. Guarded by settings flag (one-shot). Fresh DBs need no migration.
 func (s *Server) reseedWorkerPrompt() {
@@ -713,7 +713,7 @@ const reporterToolCallMessageV1 = "A finding was just registered by report_findi
 
 // upgradeReporterTriggerMessage refreshes reporter trigger messages that still have default text in existing DBs.
 // seedReporterAgent is guarded by reporter_agent_seed_v1 and only writes triggers when creating agents, so
-// upgraded DBs would not receive updated text — tool schema was upgraded with evidence_version by seedFindingTrafficTools,
+// upgraded DBs would not receive updated text -- tool schema was upgraded with evidence_version by seedFindingTrafficTools,
 // but nothing told reporter to use it. One-shot migration, only overwrites unmodified text.
 func (s *Server) upgradeReporterTriggerMessage() {
 	const flag = "reporter_trigger_evidence_version_v1"
@@ -747,7 +747,7 @@ const reporterAgentName = "Report Writer"
 const reporterAgentDescription = "Write a detailed vulnerability report: triggered automatically when a vulnerability is found, it reviews the evidence and execution history, then writes a Markdown report and records it on that vulnerability."
 
 // seedReporterAgent pre-configures a "Report Writer" custom agent (builtin=false, editable/deletable in UI):
-// binds update_finding_report + task inspection tools, and attaches a trigger fired on report_finding —
+// binds update_finding_report + task inspection tools, and attaches a trigger fired on report_finding --
 // whenever a finding is recorded, it is invoked to write a detailed report. One-shot (guarded by settings flag).
 // Depends on orchestration tools being seeded in DB earlier in this function.
 func (s *Server) seedReporterAgent() {
@@ -758,7 +758,7 @@ func (s *Server) seedReporterAgent() {
 	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // only attempt once regardless of success
 
 	if exist, _ := s.m.pg.GetAgentByKey("reporter"); exist != nil {
-		return // key already taken (user created manually) — do not overwrite
+		return // key already taken (user created manually) -- do not overwrite
 	}
 	a, err := s.m.pg.CreateAgent("reporter", reporterAgentName, reporterAgentDescription)
 	if err != nil {
@@ -768,7 +768,7 @@ func (s *Server) seedReporterAgent() {
 	if err := s.m.pg.SeedPromptIfEmpty(a.ID, agent.ReporterDefaultPrompt); err != nil {
 		log.Printf("[reporter] failed to seed prompt: %v", err)
 	}
-	// Trigger run policy: parallel + none — one report per finding, concurrent runs.
+	// Trigger run policy: parallel + none -- one report per finding, concurrent runs.
 	// merge must be none: otherwise (default all) multiple findings would be merged into a single run.
 	// maxParallel=5: at most 5 concurrent report sessions to avoid sudden LLM bursts.
 	if err := s.m.pg.SetAgentTriggerBehavior("reporter", "parallel", "none", 5); err != nil {
@@ -811,8 +811,8 @@ func (s *Server) seedAutoReportFindingBinding() {
 }
 
 // seedPlannerDefaultBindings adds "planner" to report_finding's binding ONCE
-// (guarded by a settings flag), so existing DBs — whose report_finding row was
-// seeded as worker-only — also let the planner record findings. Fresh DBs already
+// (guarded by a settings flag), so existing DBs -- whose report_finding row was
+// seeded as worker-only -- also let the planner record findings. Fresh DBs already
 // get it via PlannerTools(); this only backfills without overriding a user unbind.
 func (s *Server) seedPlannerDefaultBindings() {
 	const flag = "planner_report_finding_v1"
@@ -827,8 +827,8 @@ func (s *Server) seedPlannerDefaultBindings() {
 }
 
 // seedPlannerListAssetsBinding adds "planner" to list_assets's binding ONCE
-// (guarded by a settings flag), so existing DBs — whose list_assets row was seeded
-// as auto/pentest-only — also let the planner query the asset store by DSL. Fresh
+// (guarded by a settings flag), so existing DBs -- whose list_assets row was seeded
+// as auto/pentest-only -- also let the planner query the asset store by DSL. Fresh
 // DBs already get it via PlannerTools(); this only backfills without overriding a
 // user unbind.
 func (s *Server) seedPlannerListAssetsBinding() {
@@ -845,7 +845,7 @@ func (s *Server) seedPlannerListAssetsBinding() {
 
 // seedCompanyScopeRebind changes add_company_scope's default binding ONCE on
 // existing DBs (guarded by a settings flag): the tool moves off worker and onto
-// planner — defining a company's asset scope is a planning/main/auto concern, not
+// planner -- defining a company's asset scope is a planning/main/auto concern, not
 // something a worker does mid-exploration. Fresh DBs already get planner via
 // PlannerTools() and lack worker via WorkerTools(); this only backfills old rows.
 // One-shot + flag-guarded so a user who later re-binds worker isn't overridden.
@@ -867,14 +867,14 @@ func (s *Server) seedCompanyScopeRebind() {
 
 // seedWorkerReadToolsUnbind strips the read-context tools off worker's default
 // binding ONCE on existing DBs (guarded by a settings flag): a worker executes one
-// intent and writes back — reading facts/companies and listing all workers' traces is
+// intent and writes back -- reading facts/companies and listing all workers' traces is
 // a planning/main concern, not the executor's. Fresh DBs already lack these via
 // WorkerTools(); this only backfills old rows without overriding a user who
 // deliberately re-binds worker. Each RemoveAgentFromTool is per-tool +
 // membership-guarded, so planner/mainagent bindings of the same tool are untouched.
 //
 // NOTE: search_all_worker_traces / get_worker_trace / node_detail are intentionally NOT
-// unbound — worker owns them for cross-work look-back + node drill-down (see WorkerTools).
+// unbound -- worker owns them for cross-work look-back + node drill-down (see WorkerTools).
 // They used to be in this list back when worker lacked them; seedWorkerReadbackRebind
 // repairs DBs whose old run stripped them.
 func (s *Server) seedWorkerReadToolsUnbind() {
@@ -938,7 +938,7 @@ func (s *Server) seedWorkerReadbackRebind() {
 
 // seedAutoDefaultBindings adds "auto" to the task-op + platform tools' bindings
 // ONCE (guarded by a settings flag), so existing DBs whose tool rows were seeded
-// before Auto existed still give Auto its default toolset — without re-adding it
+// before Auto existed still give Auto its default toolset -- without re-adding it
 // after a user deliberately unbinds.
 func (s *Server) seedAutoDefaultBindings() {
 	const flag = "auto_default_bindings_v3" // v3: replace legacy asset tool name, add insert_assets/add_company_scope

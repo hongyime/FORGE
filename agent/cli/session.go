@@ -10,7 +10,7 @@ import (
 )
 
 // ThreadStore persists CLI thread anchors keyed by (profile, session). It is
-// satisfied by *db.DB (SaveCLIThread / CLIThread) exactly — the adapter stays
+// satisfied by *db.DB (SaveCLIThread / CLIThread) exactly -- the adapter stays
 // free of the db package, the server wires the concrete store in.
 type ThreadStore interface {
 	SaveCLIThread(profileID int64, sessionKey, threadID string) error
@@ -18,8 +18,8 @@ type ThreadStore interface {
 }
 
 // sessionState is the single-layer projection record per session key
-// (design record §6): the thread id plus the exact context FORGE last fed
-// through a fresh projection. Resume is allowed only against this record —
+// (design record section 6): the thread id plus the exact context FORGE last fed
+// through a fresh projection. Resume is allowed only against this record --
 // never against the CLI's internal thread history, which is a second layer
 // we do not trust.
 type sessionState struct {
@@ -31,7 +31,7 @@ type sessionState struct {
 
 // stateFor resolves the persistent session record for one session key.
 // An empty key means the caller runs outside any tracked session
-// (e.g. one-shot tests/utilities): the state stays ephemeral — every call
+// (e.g. one-shot tests/utilities): the state stays ephemeral -- every call
 // is a fresh full projection and nothing is anchored. Sharing one global
 // key would couple unrelated turns, so empty keys never map to shared state.
 func (p *Codex) stateFor(sid string) *sessionState {
@@ -52,7 +52,7 @@ func (p *Codex) stateFor(sid string) *sessionState {
 		if tid, ok, err := p.opts.Threads.CLIThread(p.opts.ProfileID, sid); err == nil && ok {
 			st.threadID = tid
 		}
-		// Persistence read failure → memory-only for this session; the next
+		// Persistence read failure -> memory-only for this session; the next
 		// run re-anchors on thread.started.
 	}
 	p.sessions[sid] = st
@@ -94,7 +94,7 @@ func canResume(state *sessionState, sys string, msgs []llm.Message) bool {
 
 // buildPrompt renders the prompt for one attempt and decides the mode:
 // resume ships only the delta message; fresh ships the full projection.
-// The decision is deterministic from the stored record (design record §6).
+// The decision is deterministic from the stored record (design record section 6).
 func buildPrompt(state *sessionState, sys string, msgs []llm.Message, maxPrompt int) (prompt string, resumeMode bool, err error) {
 	if canResume(state, sys, msgs) && len(msgs) > 0 {
 		if p := projectMessage(msgs[len(msgs)-1]); p != "" {
@@ -103,7 +103,7 @@ func buildPrompt(state *sessionState, sys string, msgs []llm.Message, maxPrompt 
 			}
 			return p, true, nil
 		}
-		// Degenerate delta (empty projection) — fall through to fresh full
+		// Degenerate delta (empty projection) -- fall through to fresh full
 		// projection instead of feeding nothing to the CLI.
 	}
 	prompt, _ = freshPrompt(sys, msgs)
@@ -138,7 +138,7 @@ func freshPrompt(sys string, msgs []llm.Message) (string, int) {
 // calls are text-only; thinking blocks are skipped (single-layer context
 // principle: the CLI thread needs the conversational record, not FORGE's
 // internal reasoning replay). Unknown blocks fall back to their JSON form so
-// the projection stays injective — two different histories never collide.
+// the projection stays injective -- two different histories never collide.
 func projectMessage(m llm.Message) string {
 	var parts []string
 	for _, blk := range m.Content {
@@ -230,7 +230,7 @@ func blockEqual(a, b llm.ContentBlock) bool {
 // isResumeMiss recognizes the resume-target-not-found failure so the caller
 // can downgrade to a fresh projection exactly once. Signatures are matched
 // against our own classification evidence only (stderr tail + declared CLI
-// error message) — never against arbitrary model text.
+// error message) -- never against arbitrary model text.
 func isResumeMiss(rr runResult, tp *turnParse) bool {
 	if rr.exitErr == nil {
 		return false

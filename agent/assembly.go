@@ -13,7 +13,7 @@ import (
 // DeferredInfo carries the deferred-tools wiring an agent needs to build its
 // Options: the MCP tool names whose schemas are withheld, the subset listed in the
 // global system-prompt block (non-skill-gated), and the shared session unlock set.
-// UnlockSkill unlocks a named skill's MCPs — hosts call it to rebuild the unlock set
+// UnlockSkill unlocks a named skill's MCPs -- hosts call it to rebuild the unlock set
 // from history on a resumed session (design doc C2).
 type DeferredInfo struct {
 	FindingGuidance string            // derived from the final permitted tools, including DB overrides
@@ -24,18 +24,18 @@ type DeferredInfo struct {
 }
 
 // ToolAugment, if set, returns the EXTRA tools an agent should see beyond its
-// built-in base set — the agent's visible skills (packed into one Skill meta-tool)
+// built-in base set -- the agent's visible skills (packed into one Skill meta-tool)
 // and visible MCP servers (expanded to mcp__server__tool). It also returns the
 // DeferredInfo describing how those MCP tools are deferred/gated. The server wires
 // it to the PG agent_visibility table. cleanup releases any spawned MCP clients.
 //
-// When nil, agents run with only their built-in tools — behavior is unchanged
+// When nil, agents run with only their built-in tools -- behavior is unchanged
 // until a user assigns a skill/MCP to the agent in the UI.
 var ToolAugment func(ctx context.Context, agentKey string) (extra []actool.CoreTool, def DeferredInfo, cleanup func())
 
 // AugmentTools returns base plus the agent's visible skill/MCP tools, the
 // DeferredInfo, and a cleanup func the caller must defer (closes MCP clients).
-// Built-in base tools are kept as-is — never filtered.
+// Built-in base tools are kept as-is -- never filtered.
 func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) ([]actool.CoreTool, DeferredInfo, func()) {
 	var (
 		def     DeferredInfo
@@ -61,8 +61,8 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 		out = ToolResolve(ctx, agentKey, out)
 	}
 	out, def.FindingGuidance = findingWorkflowTools(agentKey, out)
-	// Register lowercase/snake_case aliases for the CamelCase built-ins (Bash →
-	// bash, WebFetch → web_fetch) and defer them, so a model that drifts to the
+	// Register lowercase/snake_case aliases for the CamelCase built-ins (Bash ->
+	// bash, WebFetch -> web_fetch) and defer them, so a model that drifts to the
 	// model-conventional spelling still hits the handler while the model keeps
 	// seeing only the official names. See issue #19.
 	out, def.Deferred = addToolAliases(out, def.Deferred)
@@ -74,7 +74,7 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 
 // guardPanic turns a panicking tool handler into an ordinary tool error. The
 // harness runs each tool on its own goroutine, so a panic inside a handler can't
-// be recovered by the caller that started the run — it takes the whole process
+// be recovered by the caller that started the run -- it takes the whole process
 // down, and on restart the agent replays the same call and crashes again. Applied
 // last, so it covers every tool the agent can reach: domain, SDK, MCP and skill.
 func guardPanic(t actool.CoreTool) actool.CoreTool { return &guardedTool{CoreTool: t} }

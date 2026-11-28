@@ -90,7 +90,7 @@ func TestFSListSkillsListsShippedPacksFromDistRuntime(t *testing.T) {
 }
 
 // hasFrontmatter reports whether the file opens with a YAML block whose first key
-// is name — the shape skill.LoadDir parses.
+// is name -- the shape skill.LoadDir parses.
 func hasFrontmatter(path string) bool {
 	data, err := os.ReadFile(path)
 	if err != nil {

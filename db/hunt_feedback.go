@@ -53,7 +53,7 @@ func findDuplicateFindingTx(tx *sql.Tx, in RecordFindingInput) (findingID, nodeI
 	return findingID, nodeID, nil
 }
 
-// maskedHintValue confines a credential hint to the persisted "…last4" shape.
+// maskedHintValue confines a credential hint to the persisted "...last4" shape.
 // SaveProfile already stores that form; re-masking at the sink is defense in
 // depth so a legacy row or a mistaken caller can never put a raw key into the
 // graph, prompt, or activity.
@@ -62,7 +62,7 @@ func maskedHintValue(hint string) string {
 	if len(r) <= 8 {
 		return string(r)
 	}
-	return "…" + string(r[len(r)-4:])
+	return "..." + string(r[len(r)-4:])
 }
 
 // MaskedProfileSignal is the safe, prompt-visible shape of an LLM profile: no

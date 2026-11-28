@@ -1,7 +1,7 @@
 import * as React from "react";
 
 const MOBILE_BREAKPOINT = 768;
-// 사이드바가 펼쳐진 채 본문 폭이 좁아지면 표·카드가 겹친다(768~1279px 구간).
+// 사이드바가 펼쳐진 채 본문 폭이 좁아지면 표.카드가 겹친다(768~1279px 구간).
 // 이 너비 미만에서는 사이드바를 아이콘 모드로 자동 접어 본문 폭을 확보한다.
 export const TABLET_BREAKPOINT = 1280;
 

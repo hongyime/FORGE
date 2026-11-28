@@ -44,7 +44,7 @@ func NewCapture(ctx context.Context) (context.Context, *Capture) {
 }
 
 // CaptureFrom returns the Capture attached to ctx, or nil when raw capture is
-// off. Callers must tolerate nil — recording is a toggle, and non-recorded
+// off. Callers must tolerate nil -- recording is a toggle, and non-recorded
 // providers dial through the same transport.
 func CaptureFrom(ctx context.Context) *Capture {
 	if ctx == nil {
@@ -109,7 +109,7 @@ func (c *Capture) RawResponse() string {
 	}
 	var b strings.Builder
 	for i, a := range c.attempts {
-		fmt.Fprintf(&b, "===== attempt %d/%d — HTTP %d =====\n", i+1, len(c.attempts), a.status)
+		fmt.Fprintf(&b, "===== attempt %d/%d -- HTTP %d =====\n", i+1, len(c.attempts), a.status)
 		body := a.body.String()
 		b.WriteString(body)
 		if !strings.HasSuffix(body, "\n") {
@@ -125,8 +125,8 @@ type Attempt struct {
 	Body   string
 }
 
-// Attempts returns every round trip in order. Unlike RawResponse — which drops
-// the header line for a lone attempt so the bytes stay replayable — this always
+// Attempts returns every round trip in order. Unlike RawResponse -- which drops
+// the header line for a lone attempt so the bytes stay replayable -- this always
 // carries the status code, for callers that must report "HTTP 401 + body".
 func (c *Capture) Attempts() []Attempt {
 	if c == nil {

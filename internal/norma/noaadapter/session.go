@@ -15,7 +15,7 @@ import (
 type Options struct {
 	// ArchiveBaseDir is where archives and state live. REQUIRED: noa refuses to
 	// guess. The archive is the only route back to compressed originals, so
-	// where it lands must be the host's explicit decision — never a silent
+	// where it lands must be the host's explicit decision -- never a silent
 	// fallback to a temp directory that may be swept away.
 	ArchiveBaseDir string
 	// SessionID names the subdirectory under ArchiveBaseDir.
@@ -37,14 +37,14 @@ type Options struct {
 }
 
 // ErrNoArchiveDir is returned when ArchiveBaseDir is empty.
-var ErrNoArchiveDir = errors.New("noaadapter: ArchiveBaseDir is required — compression must not run without a durable place for the originals")
+var ErrNoArchiveDir = errors.New("noaadapter: ArchiveBaseDir is required -- compression must not run without a durable place for the originals")
 
 // Session is the state the compactor and the Compress tool share.
 //
 // They are two entry points into one system and must see the same data:
 //
 //   - state: the tool creates blocks, the view hides them. If they diverge, the
-//     model compresses into a void — the panel reports success and the next
+//     model compresses into a void -- the panel reports success and the next
 //     request still carries the full history.
 //   - lastView: the refs the model used were resolved against the array the
 //     view produced. Re-deriving it in the tool could yield a different array
@@ -132,7 +132,7 @@ func newSession(o Options) (*Session, error) {
 	if err != nil {
 		// A damaged state file is recoverable: blocks can be replayed from the
 		// transcript. Starting fresh beats refusing to run.
-		s.warn("state: " + err.Error() + " — starting from an empty state")
+		s.warn("state: " + err.Error() + " -- starting from an empty state")
 		st = noa.CreateInitialState(o.SessionID, root)
 	}
 	if len(st.Blocks) == 0 && len(o.ParentSessionIDs) > 0 {
@@ -213,7 +213,7 @@ func (s *Session) View(msgs []llm.Message) []llm.Message {
 		s.nudgedLastTurn = true
 	}
 	// lastView is what the model's refs will be resolved against, so it must be
-	// the array the model actually sees — nudge included.
+	// the array the model actually sees -- nudge included.
 	s.lastView = view
 
 	out := Reassemble(view, msgs, sc, ReassembleOptions{State: &s.state, Tag: true})
@@ -252,7 +252,7 @@ func (s *Session) nudgeAllowed(tokenCount int) bool {
 //     the model deserves a fresh start.
 //   - A nudge that drew no Compress call at all counts as a failure. Upstream
 //     only counts calls that FAILED, which leaves the cheapest way to ignore a
-//     nudge — not calling the tool — entirely uncounted, and an emergency nudge
+//     nudge -- not calling the tool -- entirely uncounted, and an emergency nudge
 //     then repeats on every request forever.
 //
 // Callers hold the lock.
@@ -308,8 +308,8 @@ func lastAssistantCalledCompress(msgs []llm.Message) bool {
 
 // resolveTokenCount decides what this turn's context size is.
 //
-// The base is the size of the PRUNED view — the request that will actually be
-// sent — not the raw history. Counting the raw history is the pressure ladder's
+// The base is the size of the PRUNED view -- the request that will actually be
+// sent -- not the raw history. Counting the raw history is the pressure ladder's
 // original sin: it holds everything prune replaces with a summary and every
 // orphan prune strips, so the figure only ever grows and a compression that
 // removes tens of thousands of tokens from the request leaves it unchanged. The
@@ -318,8 +318,8 @@ func lastAssistantCalledCompress(msgs []llm.Message) bool {
 // view instead.
 //
 // The provider's reported input size is then applied as a raise-only FLOOR, not
-// as something the estimate can outvote. It is authoritative — it describes the
-// array the provider actually received — and it includes overhead the
+// as something the estimate can outvote. It is authoritative -- it describes the
+// array the provider actually received -- and it includes overhead the
 // projection omits (system prompt, tool definitions). A gap between the two
 // means the estimate is MISSING real tokens, so the safe response is to raise
 // to the provider's number, never to discard it as "drift". Callers hold the
@@ -343,7 +343,7 @@ func (s *Session) resolveTokenCount(cores []noa.CoreMessage) int {
 // estimateProjectedTokens sizes the view that will actually be SENT: the pruned
 // projection, with covered content hidden and orphans stripped.
 //
-// Sizing the sent view rather than raw history is the whole point — the raw
+// Sizing the sent view rather than raw history is the whole point -- the raw
 // array still contains everything prune removes, so counting it pins the figure
 // high forever and drives compression that reclaims nothing.
 func estimateProjectedTokens(cores []noa.CoreMessage, state noa.CompressionState, cfg noa.Config) int {

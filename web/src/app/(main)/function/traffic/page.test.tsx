@@ -48,7 +48,7 @@ describe("TrafficPage", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Stopped · 0 recorded exchanges")).toBeInTheDocument();
+    expect(await screen.findByText("Stopped . 0 recorded exchanges")).toBeInTheDocument();
     expect(screen.getByText("No matching traffic.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.traffic).toHaveBeenCalledWith(0, 100);

@@ -1,7 +1,7 @@
 /**
  * i18n key helpers.
  *
- * `extractMessageKeys` statically reads every `t("…")` call in `src/` and pairs
+ * `extractMessageKeys` statically reads every `t("...")` call in `src/` and pairs
  * it with the namespace of its `useTranslations`/`getTranslations` binding.
  * `flattenKeys` + `diffKeys` compare that usage against the shipped catalog, so
  * the CLI checker and the Vitest guard share one definition of "missing".
@@ -100,7 +100,7 @@ export interface ExtractedKeys {
 
 /**
  * Statically extracts every translation key used in `srcDir`.
- * Han-only strings are not candidates: only `t("…")` calls on a translator
+ * Han-only strings are not candidates: only `t("...")` calls on a translator
  * binding count.
  */
 export function extractMessageKeys(srcDir: string): ExtractedKeys {

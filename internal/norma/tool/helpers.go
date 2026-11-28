@@ -23,7 +23,7 @@ var spillSeq atomic.Int64
 // Capture bounds a tool's textual output for the model. When the output exceeds
 // the limit (ToolContext.MaxOutputChars, default 30000) and the host configured
 // an OutputDir, the FULL output is written to a file there and a tight head + a
-// pointer to that file is returned — so the model can read slices on demand
+// pointer to that file is returned -- so the model can read slices on demand
 // (grep/sed) instead of losing the overflow. Without an OutputDir it falls back
 // to a head+tail truncation (the overflow is discarded). Tools that produce
 // potentially large output should return Capture(tc, output) rather than the raw
@@ -51,7 +51,7 @@ func Capture(tc *ToolContext, s string) string {
 }
 
 // alreadyCaptured reports whether s already carries a marker Capture leaves
-// behind — a spill pointer or a head+tail truncation notice. It is how a global
+// behind -- a spill pointer or a head+tail truncation notice. It is how a global
 // post-tool net recognises output a tool already ran through Capture itself.
 //
 // A false negative (legitimate text that happens to contain a marker) only means

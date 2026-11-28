@@ -44,7 +44,7 @@ func RenderSummaryMessage(b CompressionBlock) CoreMessage {
 	var sb strings.Builder
 	sb.WriteString(SummaryHeader)
 	if b.Topic != "" {
-		sb.WriteString(" — ")
+		sb.WriteString(" -- ")
 		sb.WriteString(b.Topic)
 	}
 	if s := strings.TrimSpace(b.Summary); s != "" {
@@ -72,13 +72,13 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 	// Reconcile the coverage set for integrity BEFORE anything is dropped.
 	// CoveredMessageIDs is the union over every active block's effective span, so
 	// it can slice a unit that a single block's compress-time turn-integrity check
-	// (run on that block's DIRECT ids) never saw whole — across two blocks, or
+	// (run on that block's DIRECT ids) never saw whole -- across two blocks, or
 	// after a tier promotion changed a block's effective coverage. Two units must
 	// stay wholly in or wholly out of coverage, or the rebuilt request is rejected:
-	//   - a thinking turn — an assistant act kept while its reasoning run is hidden
+	//   - a thinking turn -- an assistant act kept while its reasoning run is hidden
 	//     leaves a tool_calls message with no reasoning_content, which strict
 	//     thinking providers 400 on;
-	//   - a Compress exchange — its call is exempt from orphan stripping, so a
+	//   - a Compress exchange -- its call is exempt from orphan stripping, so a
 	//     half-covered pair leaves an assistant tool_calls with no tool result.
 	// Both only ever un-cover messages, so neither can create a new split, and a
 	// single pass reaches a fixed point.
@@ -113,7 +113,7 @@ func prune(io NodeIO, _ PipelineContext) NodeIO {
 	for _, b := range ActiveBlocks(io.State) {
 		insertAt := 0
 		if i, ok := indexOf[SummaryMessageID(b.BlockID)]; ok {
-			// The summary is already in view — keep it where it is, so the byte
+			// The summary is already in view -- keep it where it is, so the byte
 			// layout stays stable across turns and the prefix cache holds.
 			insertAt = i
 			anchoredSummaryIDs[SummaryMessageID(b.BlockID)] = true
@@ -259,7 +259,7 @@ func stripOrphanedReasoning(msgs []CoreMessage) []CoreMessage {
 // carries the reasoning_content it was produced with. If coverage hides the run
 // while an act of the same turn survives, the rebuilt assistant message loses
 // that content and the request 400s ("reasoning_content ... must be passed back").
-// Widening the other way — hiding the act too — would drop work the model still
+// Widening the other way -- hiding the act too -- would drop work the model still
 // needs, so the run is freed to stay beside its act, not the act cut to match a
 // hidden run.
 //
@@ -291,7 +291,7 @@ func keepReasoningForVisibleTurns(msgs []CoreMessage, covered map[string]bool) {
 // coverage caught only one of them.
 //
 // AdjustBoundariesForToolPairs deliberately excludes Compress from range
-// widening — it is hard-protected and never itself compressed — so a range
+// widening -- it is hard-protected and never itself compressed -- so a range
 // boundary can fall between a Compress call and its result and leave the union
 // covering just one side. Because stripOrphanedToolCalls exempts the Compress
 // call, a covered-away result would strand that call as an unpaired tool_calls
@@ -317,7 +317,7 @@ func keepCompressPairsWhole(msgs []CoreMessage, covered map[string]bool) {
 		cID, okCall := callMsgID[tcid]
 		rID, okResult := resultMsgID[tcid]
 		if !okCall || !okResult {
-			continue // a missing half — left to the send guard
+			continue // a missing half -- left to the send guard
 		}
 		if covered[cID] != covered[rID] {
 			delete(covered, cID)

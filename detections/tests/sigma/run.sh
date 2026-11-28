@@ -18,12 +18,12 @@
 #                                     because it references its atomic base rule by id
 #
 # Unlike a live event-matching harness (which needs a backend that normalizes the
-# generic webserver/proxy/application fields — see ../README.md), this is the
+# generic webserver/proxy/application fields -- see ../README.md), this is the
 # structural + compilation validation the Sigma README documents, made executable.
 #
 # Usage:   detections/tests/sigma/run.sh
 # Env:     PYTHON_IMAGE      (default python:3.12-slim)
-#          SIGMA_CLI_VERSION (default 3.1.0 — the pinned reference version)
+#          SIGMA_CLI_VERSION (default 3.1.0 -- the pinned reference version)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

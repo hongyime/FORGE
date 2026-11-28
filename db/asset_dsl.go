@@ -25,8 +25,8 @@ func andNode(cs []*astNode) *astNode { return &astNode{kind: "and", children: cs
 func orNode(cs []*astNode) *astNode  { return &astNode{kind: "or", children: cs} }
 func leafNode(e Expr) *astNode       { return &astNode{kind: "leaf", expr: &e} }
 
-// knownStringFields maps DSL field name → SQL column name.
-// NOTE: "type" is intentionally excluded — it is a separate parameter, not a DSL field.
+// knownStringFields maps DSL field name -> SQL column name.
+// NOTE: "type" is intentionally excluded -- it is a separate parameter, not a DSL field.
 var knownStringFields = map[string]string{
 	"domain":       "domain",
 	"root_domain":  "root_domain",
@@ -45,14 +45,14 @@ var knownStringFields = map[string]string{
 	"record_type":  "record_type",
 }
 
-// knownArrayFields maps DSL field name → SQL column name (array).
+// knownArrayFields maps DSL field name -> SQL column name (array).
 var knownArrayFields = map[string]string{
 	"technology":   "technologies",
 	"technologies": "technologies",
 	"tech":         "technologies",
 }
 
-// knownNumericFields maps DSL field name → SQL column name (integer).
+// knownNumericFields maps DSL field name -> SQL column name (integer).
 var knownNumericFields = map[string]string{
 	"port":        "port",
 	"status_code": "status_code",
@@ -67,7 +67,7 @@ func isKnownField(f string) bool {
 	return s || a || n || f == "company_id" || f == "task_id"
 }
 
-// ── tokeniser ────────────────────────────────────────────────────────────────
+// -- tokeniser ----------------------------------------------------------------
 
 const (
 	tkField = "FIELD"
@@ -128,7 +128,7 @@ func tokenize(s string) ([]tok, error) {
 	return tokens, nil
 }
 
-// ── parser ───────────────────────────────────────────────────────────────────
+// -- parser -------------------------------------------------------------------
 //
 // Grammar (AND binds tighter than OR):
 //   expr     = or_expr
@@ -207,14 +207,14 @@ func (p *dslParser) parseAtom() (*astNode, error) {
 			return nil, err
 		}
 		if p.peek().kind != tkRP {
-			return nil, fmt.Errorf("DSL 语法错误：缺少右括号 ')'")
+			return nil, fmt.Errorf("DSL 语法错误:缺少右括号 ')'")
 		}
 		p.consume()
 		return node, nil
 	case tkEOF:
-		return nil, fmt.Errorf("DSL 语法错误：表达式不完整")
+		return nil, fmt.Errorf("DSL 语法错误:表达式不完整")
 	default:
-		return nil, fmt.Errorf("DSL 语法错误：意外的 token '%s'", t.kind)
+		return nil, fmt.Errorf("DSL 语法错误:意外的 token '%s'", t.kind)
 	}
 }
 
@@ -244,12 +244,12 @@ func ParseDSL(s string) (*astNode, error) {
 		return nil, err
 	}
 	if p.peek().kind != tkEOF {
-		return nil, fmt.Errorf("DSL 语法错误：意外的内容 '%s'", p.peek().kind)
+		return nil, fmt.Errorf("DSL 语法错误:意外的内容 '%s'", p.peek().kind)
 	}
 	return node, nil
 }
 
-// ── SQL builder ──────────────────────────────────────────────────────────────
+// -- SQL builder --------------------------------------------------------------
 
 // fullTextCols are searched for bare-text tokens.
 var fullTextCols = []string{
@@ -259,7 +259,7 @@ var fullTextCols = []string{
 
 type whereBuilder struct {
 	args []any
-	base int // placeholders are numbered base+1, base+2, …; 0 = the usual $1, $2, …
+	base int // placeholders are numbered base+1, base+2, ...; 0 = the usual $1, $2, ...
 }
 
 func (b *whereBuilder) next(v any) string {
@@ -397,7 +397,7 @@ func buildDSLWhereBase(node *astNode, base int) (string, []any, error) {
 	return clause, b.args, nil
 }
 
-// ── helpers (shared with parser) ─────────────────────────────────────────────
+// -- helpers (shared with parser) ---------------------------------------------
 
 // tryParseFieldExpr tries to parse "field op value" at pos.
 func tryParseFieldExpr(s string, pos int) (Expr, int, bool) {
@@ -463,7 +463,7 @@ func isIdentChar(c byte) bool {
 	return isIdentStart(c) || (c >= '0' && c <= '9')
 }
 
-// ── QueryDSL ─────────────────────────────────────────────────────────────────
+// -- QueryDSL -----------------------------------------------------------------
 
 // ValidateDSL parses and compiles a DSL expression without touching the
 // database. HTTP callers use it to distinguish client syntax errors from query
@@ -478,7 +478,7 @@ func ValidateDSL(dsl string) error {
 }
 
 // CountDSL returns the total number of assets matching a DSL expression (and optional
-// type), for server-side pagination — same WHERE as QueryDSL, without LIMIT/OFFSET.
+// type), for server-side pagination -- same WHERE as QueryDSL, without LIMIT/OFFSET.
 // taskID > 0 scopes the count to assets attached to that task.
 func (s *AssetStore) CountDSL(dsl, typ string, taskID int64) (int, error) {
 	node, err := ParseDSL(dsl)
@@ -550,7 +550,7 @@ func (s *AssetStore) QueryDSL(dsl, typ string, taskID int64, limit, offset int) 
 }
 
 // QueryDSLInScope is QueryDSL restricted to assets that BELONG to taskID's (and its
-// direct source tasks') declared scope — membership, not literal value: a
+// direct source tasks') declared scope -- membership, not literal value: a
 // root_domain scope returns every subdomain / service / endpoint under it. This is
 // the agent-facing list_assets path, so an agent queries the task's relevant assets
 // instead of the whole shared库. taskID<=0 (non-task contexts: Auto / pentest / chat)

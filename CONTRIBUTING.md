@@ -11,10 +11,10 @@ Thanks for your interest in contributing!
 
 ## Guidelines
 
-- Keep PRs focused — one logical change per PR
+- Keep PRs focused -- one logical change per PR
 - No commented-out code or leftover debug statements
 - Update documentation if behaviour changes
-- Secrets must never be committed — TruffleHog scans every PR
+- Secrets must never be committed -- TruffleHog scans every PR
 
 ## Catalog reconciliation
 

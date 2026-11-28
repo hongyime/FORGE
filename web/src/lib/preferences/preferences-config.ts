@@ -1,13 +1,13 @@
 /**
  * How each preference should be saved.
  *
- * "client-cookie"  → write cookie on the browser only.
- * "server-cookie"  → write cookie through a Server Action.
- * "localStorage"   → save only on the client (non-layout stuff).
- * "none"           → no saving, resets on reload.
+ * "client-cookie"  -> write cookie on the browser only.
+ * "server-cookie"  -> write cookie through a Server Action.
+ * "localStorage"   -> save only on the client (non-layout stuff).
+ * "none"           -> no saving, resets on reload.
  *
  * Layout-critical prefs (sidebar_variant / sidebar_collapsible)
- * must stay consistent during SSR → so they can’t use localStorage.
+ * must stay consistent during SSR -> so they can't use localStorage.
  * Others are flexible and can use any persistence.
  */
 
@@ -34,7 +34,7 @@ export type PreferenceValueMap = {
 export type PreferenceKey = keyof PreferenceValueMap;
 
 /**
- * Layout-critical keys → these affect SSR UI (sidebar shape)
+ * Layout-critical keys -> these affect SSR UI (sidebar shape)
  * so they must be accessible on the server.
  */
 export const LAYOUT_CRITICAL_KEYS = ["sidebar_variant", "sidebar_collapsible"] as const;
@@ -53,8 +53,8 @@ type LayoutCriticalPersistence = Exclude<PreferencePersistence, "localStorage">;
 
 /**
  * Final config:
- * - layout-critical keys → restricted persistence
- * - non-critical keys → can use any persistence
+ * - layout-critical keys -> restricted persistence
+ * - non-critical keys -> can use any persistence
  */
 type PreferencePersistenceConfig = {
   [K in LayoutCriticalKey]: LayoutCriticalPersistence;
@@ -85,6 +85,6 @@ export const PREFERENCE_PERSISTENCE: PreferencePersistenceConfig = {
   font: "client-cookie",
   content_layout: "client-cookie",
   navbar_style: "client-cookie",
-  sidebar_variant: "client-cookie", // layout-critical → cannot be "localStorage"
-  sidebar_collapsible: "client-cookie", // layout-critical → cannot be "localStorage"
+  sidebar_variant: "client-cookie", // layout-critical -> cannot be "localStorage"
+  sidebar_collapsible: "client-cookie", // layout-critical -> cannot be "localStorage"
 };

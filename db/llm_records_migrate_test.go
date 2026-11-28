@@ -7,11 +7,11 @@ import (
 // The raw-body columns were added after release, so existing installs only get
 // them through llmRecordsMigrate. This runs the real migration against the dev
 // PG on a table stripped back to its pre-upgrade shape, inside a transaction
-// that is always rolled back — PG does transactional DDL, so nothing persists.
+// that is always rolled back -- PG does transactional DDL, so nothing persists.
 func TestLLMRecordsMigrateAddsRawColumnsToOldTable(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		t.Skipf("postgres unavailable (%v) -- skipping", err)
 	}
 	defer d.Close()
 	if err := d.EnsureLLMRecordsTable(); err != nil {

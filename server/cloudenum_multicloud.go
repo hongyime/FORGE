@@ -362,7 +362,7 @@ func (s *Server) gcpEnumProbe() cloudEnumProbeResult {
 
 func (s *Server) azureEnumTool() actool.CoreTool {
 	return wrTool("azure_enum",
-		"Enumerate the target Azure subscription through the optional azure-enumerator binary (read-only Get/List APIs). Configure Azure credentials (tenant_id / client_id / client_secret, optional subscription_id) in system settings first — they are encrypted at rest (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs. Record key conclusions with record_fact / report_finding and set provenance=azure-enumerator. services is a comma-separated list (e.g. compute,storage,iam) or all; speed is slow, normal or fast (default normal).",
+		"Enumerate the target Azure subscription through the optional azure-enumerator binary (read-only Get/List APIs). Configure Azure credentials (tenant_id / client_id / client_secret, optional subscription_id) in system settings first -- they are encrypted at rest (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs. Record key conclusions with record_fact / report_finding and set provenance=azure-enumerator. services is a comma-separated list (e.g. compute,storage,iam) or all; speed is slow, normal or fast (default normal).",
 		objSchema(map[string]any{
 			"services": strParam("comma-separated Azure service names (e.g. compute,storage,iam) or all"),
 			"speed":    map[string]any{"type": "string", "enum": []string{"slow", "normal", "fast"}, "description": "enumeration speed (default normal)"},
@@ -383,7 +383,7 @@ func (s *Server) azureEnumTool() actool.CoreTool {
 
 func (s *Server) gcpEnumTool() actool.CoreTool {
 	return wrTool("gcp_enum",
-		"Enumerate the target GCP project through the optional gcp-enumerator binary (read-only Get/List APIs). Configure GCP credentials (access_token, optional project_id) in system settings first — they are encrypted at rest (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs. Record key conclusions with record_fact / report_finding and set provenance=gcp-enumerator. services is a comma-separated list (e.g. compute,storage,iam) or all; speed is slow, normal or fast (default normal).",
+		"Enumerate the target GCP project through the optional gcp-enumerator binary (read-only Get/List APIs). Configure GCP credentials (access_token, optional project_id) in system settings first -- they are encrypted at rest (AES-256-GCM), only hints are shown, and they never enter this tool's parameters or logs. Record key conclusions with record_fact / report_finding and set provenance=gcp-enumerator. services is a comma-separated list (e.g. compute,storage,iam) or all; speed is slow, normal or fast (default normal).",
 		objSchema(map[string]any{
 			"services": strParam("comma-separated GCP service names (e.g. compute,storage,iam) or all"),
 			"speed":    map[string]any{"type": "string", "enum": []string{"slow", "normal", "fast"}, "description": "enumeration speed (default normal)"},

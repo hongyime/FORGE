@@ -15,7 +15,7 @@ import (
 // top-level `instructions`, history is a flat `input` array of items
 // (message / function_call / function_call_output), tools are flattened, the
 // output cap is `max_output_tokens`, reasoning strength is `reasoning.effort`,
-// and streaming uses many named SSE events (response.output_text.delta, …)
+// and streaming uses many named SSE events (response.output_text.delta, ...)
 // instead of choices[].delta. It translates all of that to and from the neutral
 // content-block model so the harness is unchanged.
 //
@@ -286,8 +286,8 @@ func (u orUsage) norm() Usage {
 }
 
 // parseResponsesResponse decodes a non-streaming /v1/responses body into the
-// neutral Message: output message text → text block, reasoning summary →
-// thinking block, function_call → tool_use block (ID = call_id).
+// neutral Message: output message text -> text block, reasoning summary ->
+// thinking block, function_call -> tool_use block (ID = call_id).
 func parseResponsesResponse(raw []byte) (Message, string, Usage, error) {
 	var r struct {
 		Output []struct {
@@ -337,8 +337,8 @@ func parseResponsesResponse(raw []byte) (Message, string, Usage, error) {
 		case "reasoning":
 			// A reasoning item carries its thinking in `summary` (summary_text parts)
 			// and/or in `content` (reasoning_text parts). The streaming path already
-			// accepts both — response.reasoning_summary_text.delta and
-			// response.reasoning_text.delta — so read both here too; taking only
+			// accepts both -- response.reasoning_summary_text.delta and
+			// response.reasoning_text.delta -- so read both here too; taking only
 			// `summary` drops the whole turn's thinking on models that fill `content`.
 			var think strings.Builder
 			for _, s := range item.Summary {

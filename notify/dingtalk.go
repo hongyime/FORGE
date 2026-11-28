@@ -18,11 +18,11 @@ import (
 //
 // Platform characteristics (which drive the implementation choices):
 //   - Single robot rate limit is 20 messages/minute; excess is silently dropped (HTTP may
-//     still return 200), so rate limiting must be enforced client-side — see DefaultRatePerMin.
+//     still return 200), so rate limiting must be enforced client-side -- see DefaultRatePerMin.
 //   - Three security modes: HMAC signing / custom keyword / IP whitelist. Signing is the only
 //     option that does not depend on message content, so only signing is supported (plus
 //     bare webhooks with no security enabled).
-//   - Both success and failure return HTTP 200; the errcode in the body distinguishes them —
+//   - Both success and failure return HTTP 200; the errcode in the body distinguishes them --
 //     not checking errcode would record a failed delivery as successful.
 type dingTalkChannel struct{}
 
@@ -97,7 +97,7 @@ func (c dingTalkChannel) Send(ctx context.Context, cfg map[string]any, m Message
 		return 0, fmt.Errorf("failed to parse DingTalk response: %w (%s)", err, snippet(raw))
 	}
 	if res.ErrCode != 0 {
-		// 301000 is signature verification failure; 310000 is keyword mismatch — both are
+		// 301000 is signature verification failure; 310000 is keyword mismatch -- both are
 		// config errors that won't self-heal on retry.
 		return 0, Permanent(fmt.Errorf("DingTalk returned an error (%d): %s", res.ErrCode, res.ErrMsg))
 	}

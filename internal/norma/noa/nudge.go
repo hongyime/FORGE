@@ -301,7 +301,7 @@ func stampNudge(state *CompressionState, cfg Config, tokenCount int, d NudgeDeci
 	baseline := state.Nudge.LastPerMessageNudgeTokens
 	g := resolveAdaptiveGrowth(cfg.ModelContextLimit, cfg.Nudge)
 
-	// The context collapsed by a full growth step — a compression landed, or the
+	// The context collapsed by a full growth step -- a compression landed, or the
 	// host trimmed history. Comparing against the old baseline would report
 	// negative growth forever, so re-anchor to the new scale.
 	if baseline > 0 && tokenCount < baseline-g {

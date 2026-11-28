@@ -28,7 +28,7 @@ func TestMarkdownTitleEnglish(t *testing.T) {
 	got := markdownTitle(Message{Batch: true, Items: hanFreeItems(3)})
 	assertEnglish(t, "markdownTitle(batch)", got)
 	if !strings.Contains(got, "Vulnerability Summary") || !strings.Contains(got, "3 total") {
-		t.Errorf("batch title should be 'Vulnerability Summary · 3 total', got %q", got)
+		t.Errorf("batch title should be 'Vulnerability Summary . 3 total', got %q", got)
 	}
 	empty := markdownTitle(Message{})
 	assertEnglish(t, "markdownTitle(empty)", empty)
@@ -88,7 +88,7 @@ func TestWriteItemLabelsEnglish(t *testing.T) {
 
 	assertEnglish(t, "writeItem(single)", got)
 	for _, want := range []string{
-		"**Status change**: Pending → Fixed",
+		"**Status change**: Pending -> Fixed",
 		"**Type**: SQLi",
 		"**Assets**: a.example.com",
 		"**Summary**: SQL injection via q param",

@@ -282,7 +282,7 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 		}
 		name := strings.TrimSpace(req.Name)
 		if name == "" {
-			name = value + " — " + rules.ClassifyGoal(proseGoal)
+			name = value + " -- " + rules.ClassifyGoal(proseGoal)
 		}
 		desc := fmt.Sprintf("Intake target %s (%s): %s", value, kind, proseGoal)
 		// A prose goal (for example "recon") is shared by unrelated targets, so

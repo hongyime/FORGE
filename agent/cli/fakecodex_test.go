@@ -15,7 +15,7 @@ import (
 // The integration tests turn this test binary itself into the fake codex CLI.
 // Dispatch keys on the child argv's first token (fixed by codexExecArgs:
 // "--version", "login", "exec") because the allowlisted child environment
-// would strip any marker variable anyway — that stripping is separately
+// would strip any marker variable anyway -- that stripping is separately
 // asserted by the child-env test. The runner spawns us without a shell, so
 // these tokens always land in os.Args[1] verbatim.
 
@@ -43,7 +43,7 @@ const (
 
 // fakeForbiddenEnv lists the keys the runner must NEVER forward to the child.
 // Every fake invocation audits these; a leak exits 3 and fails every test
-// that reached the child (C contract / audit §9).
+// that reached the child (C contract / audit section 9).
 var fakeForbiddenEnv = []string{"FORGE_TEST_SECRET", "OPENAI_API_KEY", "CODEX_AUTH_TOKEN"}
 
 // TestMain dispatches: when the test binary is re-executed as the fake CLI,
@@ -322,7 +322,7 @@ func runFakeExecTurn(sc fakeInvocation) int {
 	}
 	switch sc.model {
 	case "fake-huge":
-		// Valid but tolerated-unknown JSON lines (§11): only the cumulative
+		// Valid but tolerated-unknown JSON lines (section 11): only the cumulative
 		// stdout bound can stop this flood, never a parse abort.
 		for i := 0; i < 64; i++ {
 			emitJSONLine(w, map[string]any{"type": "debug-note", "data": strings.Repeat("x", 1000)})

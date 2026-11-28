@@ -55,10 +55,10 @@ func TestAutoProvisionStatusReason(t *testing.T) {
 func TestAutoProvisionDiscoversWorkingCLI(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping auto provision test", err)
+		t.Skipf("database unavailable (%v) -- skipping auto provision test", err)
 	}
 	if m.pg == nil {
-		t.Skip("postgres unavailable — skipping auto provision test")
+		t.Skip("postgres unavailable -- skipping auto provision test")
 	}
 	defer m.Close()
 	cleanup := func() {
@@ -166,10 +166,10 @@ func TestAutoProvisionDiscoversWorkingCLI(t *testing.T) {
 func TestEnrollReadyCLIFallbacksAllWorkingCLIs(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("database unavailable (%v) — skipping fallback enroll test", err)
+		t.Skipf("database unavailable (%v) -- skipping fallback enroll test", err)
 	}
 	if m.pg == nil {
-		t.Skip("postgres unavailable — skipping fallback enroll test")
+		t.Skip("postgres unavailable -- skipping fallback enroll test")
 	}
 	defer m.Close()
 	cleanup := func() {

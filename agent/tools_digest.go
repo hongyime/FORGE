@@ -1,10 +1,10 @@
 package agent
 
-// cold-digest §6: graph_overview folding + the restore tools.
+// cold-digest section 6: graph_overview folding + the restore tools.
 //
-//	coldDigestsRecent — builds the folded cold region for graph_overview:
+//	coldDigestsRecent -- builds the folded cold region for graph_overview:
 //	  cold_digests (flat {id, body, member_count}), newest-member first, capped.
-//	expand_digest(id)  — level-1 restore: a digest's member compact list.
+//	expand_digest(id)  -- level-1 restore: a digest's member compact list.
 
 import (
 	"context"
@@ -16,9 +16,9 @@ import (
 	actool "forge/internal/norma/tool"
 )
 
-// digestMemberEntry builds the compact per-member view expand_digest returns —
-// same shape as recent_facts / recent_done_intents (§6.1 middle level). store is
-// the digest's OWNING store (the current task, or a read-only source task §2).
+// digestMemberEntry builds the compact per-member view expand_digest returns --
+// same shape as recent_facts / recent_done_intents (section 6.1 middle level). store is
+// the digest's OWNING store (the current task, or a read-only source task section 2).
 func (t *ToolSet) digestMemberEntry(store *db.ExplorationStore, id int64) map[string]any {
 	n, _ := store.GetNode(id)
 	if n == nil {
@@ -36,12 +36,12 @@ func (t *ToolSet) digestMemberEntry(store *db.ExplorationStore, id int64) map[st
 }
 
 // coldDigestsRecent returns a store's active digests as flat bodies for
-// graph_overview, ordered by the recency of their freshest member (max member id ≈
-// latest cooled node — a digest near the live frontier is likelier relevant), and
+// graph_overview, ordered by the recency of their freshest member (max member id ~=
+// latest cooled node -- a digest near the live frontier is likelier relevant), and
 // capped at `cap`. Overflow digest ids are returned separately (moreIDs) so they
-// stay reachable via expand_digest even when not shown inline — cold_digests is the
+// stay reachable via expand_digest even when not shown inline -- cold_digests is the
 // only exit for folded cold nodes. Shared by the current task overview and the
-// read-only related-task overview (§2 cross-task reuse).
+// read-only related-task overview (section 2 cross-task reuse).
 func coldDigestsRecent(store *db.ExplorationStore, cap int) (shown []map[string]any, moreIDs []int64) {
 	ads, err := store.ActiveDigests()
 	if err != nil || len(ads) == 0 {
@@ -50,7 +50,7 @@ func coldDigestsRecent(store *db.ExplorationStore, cap int) (shown []map[string]
 	type dg struct {
 		id        int64
 		entry     map[string]any
-		freshness int64 // max member id (ids are monotonic ≈ creation time)
+		freshness int64 // max member id (ids are monotonic ~= creation time)
 	}
 	items := make([]dg, 0, len(ads))
 	for _, d := range ads {
@@ -58,7 +58,7 @@ func coldDigestsRecent(store *db.ExplorationStore, cap int) (shown []map[string]
 			Body string `json:"body"`
 		}
 		_ = json.Unmarshal(d.Payload, &p)
-		ms, _ := store.DigestMembers(d.ID) // sorted asc → last = freshest
+		ms, _ := store.DigestMembers(d.ID) // sorted asc -> last = freshest
 		var fresh int64
 		if len(ms) > 0 {
 			fresh = ms[len(ms)-1]
@@ -81,10 +81,10 @@ func coldDigestsRecent(store *db.ExplorationStore, cap int) (shown []map[string]
 }
 
 // hiddenMembersFor returns a predicate telling whether a member is hidden (folded
-// into an active digest AND still cold) in the given store — so a source task's
-// overview folds exactly the way that task folds itself (§2 cross-task: "当前任务
-// 什么展示逻辑，关联任务就什么逻辑"). A revived (now hot) covered member is NOT
-// hidden (§6 render-time revival check). Returns a never-hidden predicate when the
+// into an active digest AND still cold) in the given store -- so a source task's
+// overview folds exactly the way that task folds itself (section 2 cross-task: "当前任务
+// 什么展示逻辑,关联任务就什么逻辑"). A revived (now hot) covered member is NOT
+// hidden (section 6 render-time revival check). Returns a never-hidden predicate when the
 // store has no digests.
 func hiddenMembersFor(store *db.ExplorationStore) func(int64) bool {
 	covered, err := store.CoveredMembers()
@@ -99,7 +99,7 @@ func hiddenMembersFor(store *db.ExplorationStore) func(int64) bool {
 }
 
 // resolveDigest finds a digest node by id in the current task, else in a direct
-// source task (read-only, §2). Returns the node, its owning store, and the source
+// source task (read-only, section 2). Returns the node, its owning store, and the source
 // task id (0 = current task).
 func (t *ToolSet) resolveDigest(id int64) (*db.Node, *db.ExplorationStore, int64) {
 	if n, _ := t.ts.GetNode(id); n != nil && n.Kind == db.KindDigest {
@@ -114,7 +114,7 @@ func (t *ToolSet) resolveDigest(id int64) (*db.Node, *db.ExplorationStore, int64
 	return nil, nil, 0
 }
 
-// expandDigest returns a digest's covered members as a compact list (§6.1). It is
+// expandDigest returns a digest's covered members as a compact list (section 6.1). It is
 // a distinct tool from node_detail because it returns a LIST of members, not one
 // node's full detail.
 func (t *ToolSet) expandDigest() actool.CoreTool {
@@ -144,7 +144,7 @@ func (t *ToolSet) expandDigest() actool.CoreTool {
 			list := make([]map[string]any, 0, len(members))
 			for _, m := range members {
 				entry := t.digestMemberEntry(store, m)
-				if srcTaskID > 0 { // 关联任务的成员：只读，带继承标记（§2）
+				if srcTaskID > 0 { // 关联任务的成员:只读,带继承标记(section 2)
 					entry["inherited"] = true
 					entry["source_task_id"] = srcTaskID
 				}

@@ -3,7 +3,7 @@
 // pre-authorized targets. The transport and multiplexing are chisel's: the
 // WebSocket is wrapped with chisel's cnet.WebSocketConn and the streams are
 // SSH channels on the chisel protocol version, exactly as chisel's own server
-// and client do. Authentication is the only gate — there is no approval lookup
+// and client do. Authentication is the only gate -- there is no approval lookup
 // before a dial. That is deliberate: the operator decided tunnels never require
 // approval, so the controls are authentication, an automatic feed-scope
 // decision, the per-task stream cap, and the activity record. Do not add an

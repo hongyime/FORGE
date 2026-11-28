@@ -13,7 +13,7 @@ import (
 // EnrollReadyCLIFallbacks keeps the failover chain in sync with the host's
 // logged-in CLIs. On every ingest tick it enrolls each local CLI that is
 // present, supported, ready (deep readiness probe says logged in) and not
-// already enrolled, as a NON-default kind=cli fallback profile — so a CLI the
+// already enrolled, as a NON-default kind=cli fallback profile -- so a CLI the
 // operator logs into later (e.g. `claude login`) joins the chain within one tick
 // with no manual step. Adapters the operator explicitly disabled in the UI are
 // suppressed (see cliFallbackSuppressed) and never re-added.

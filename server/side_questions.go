@@ -32,7 +32,7 @@ const (
 	sideErrServiceUnavailable = "The side-question service is unavailable."
 	sideErrTaskArchived       = "The task is archived or being deleted."
 	sideErrWorkerDeleted      = "The Worker was deleted."
-	sideErrBadQuestion        = "The question must be 1–4000 characters and sent with a valid request ID."
+	sideErrBadQuestion        = "The question must be 1-4000 characters and sent with a valid request ID."
 	sideErrTaskArchiving      = "The task is being archived or deleted."
 	sideErrRequestIDReused    = "The same request ID cannot be used for different questions."
 	sideErrNoSnapshot         = "There is no context snapshot yet. Run the main agent first."

@@ -9,7 +9,7 @@
 // forwards operator secrets or DB credentials, and a three-state readiness
 // probe that treats command presence, adapter support and account readiness
 // as independent facts. Device credentials stay inside the CLI's own store;
-// FORGE never reads or persists them (audit §9).
+// FORGE never reads or persists them (audit section 9).
 package cli
 
 import (
@@ -31,12 +31,12 @@ import (
 // AdapterCodex identifies the Codex CLI adapter.
 const AdapterCodex = "codex"
 
-// Hard bounds from the C contract (§5.1 of the design record). These also act
+// Hard bounds from the C contract (section 5.1 of the design record). These also act
 // as the compile-time constant forms of the Options defaults.
 const (
-	defaultMaxPromptBytes = 4 << 20  // prompt ≤ 4MB
-	defaultMaxStdoutBytes = 16 << 20 // stdout ≤ 16MB
-	defaultMaxStderrBytes = 4 << 20  // stderr ≤ 4MB
+	defaultMaxPromptBytes = 4 << 20  // prompt <= 4MB
+	defaultMaxStdoutBytes = 16 << 20 // stdout <= 16MB
+	defaultMaxStderrBytes = 4 << 20  // stderr <= 4MB
 	streamChunkBytes      = 1 << 10  // synthetic stream: ~1KB content chunks
 	defaultSpawnAttempts  = 3        // mirrors llm.Config.MaxRetries default
 	defaultSpawnInterval  = 500 * time.Millisecond
@@ -44,23 +44,23 @@ const (
 	defaultTurnTimeout    = 120 * time.Second
 )
 
-// Failure taxonomy (design record §7). Every terminal adapter failure maps to
+// Failure taxonomy (design record section 7). Every terminal adapter failure maps to
 // one of these sentinels so the pool can decide pause/score/failover per class
 // without string matching against CLI output at the orchestration layer. The
 // concrete errors carry a short excerpt of *our own* classification input
 // (stderr tail or a declared CLI error message) for diagnostics; probe results
-// never persist any CLI output (§3).
+// never persist any CLI output (section 3).
 var (
 	// ErrCapabilityUnsupported: the request needs a surface the adapter does
 	// not have (non-empty tool schemas today). Pool must fail over to an
-	// HTTP profile — native tool-calling stays HTTP-bound.
+	// HTTP profile -- native tool-calling stays HTTP-bound.
 	ErrCapabilityUnsupported = errors.New("cli: capability not supported (no function-calling surface)")
 	// ErrAuthFailed: CLI reported not logged in / unauthorized. Profile pause
 	// class; credentials live in the CLI's own store, never here.
 	ErrAuthFailed = errors.New("cli: authentication failed (CLI not logged in)")
 	// ErrQuotaExhausted: usage-limit / quota exhaustion reported by the CLI.
 	ErrQuotaExhausted = errors.New("cli: usage limit or quota exhausted")
-	// ErrAdapterIncompatible: argv drift or unparseable version — the installed
+	// ErrAdapterIncompatible: argv drift or unparseable version -- the installed
 	// CLI does not honor the documented exec interface. Never retried silently.
 	ErrAdapterIncompatible = errors.New("cli: adapter incompatible with installed CLI")
 	// ErrOutputMalformed: broken JSONL, missing thread.started, or an
@@ -118,7 +118,7 @@ type Options struct {
 	RatePerMinute float64
 	// SpawnAttempts bounds spawn retries, mapping llm retry "connect"
 	// semantics: 0 = default (3), negative = disabled. Only a failed process
-	// Start is retried — classified failures never re-run.
+	// Start is retried -- classified failures never re-run.
 	SpawnAttempts int
 	// SpawnInterval, when > 0, becomes the fixed wait between spawn retries;
 	// 0 keeps the default 500ms.
@@ -183,7 +183,7 @@ func (p *Codex) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Me
 	return p.turn(ctx, req, nil)
 }
 
-// Stream yields a synthetic event sequence per the design record (§4): the
+// Stream yields a synthetic event sequence per the design record (section 4): the
 // CLI has no token stream, so text is emitted in a few ~1KB chunks exactly
 // once, when the process finishes. No per-token cadence is simulated.
 // Iteration semantics match norma: a terminal error is delivered as
@@ -239,7 +239,7 @@ func (p *Codex) turn(ctx context.Context, req llm.CompletionRequest, emit func(l
 	state := p.stateFor(sid)
 	if state == nil {
 		// Stateless call: the context carries no session identity, so
-		// stateFor returns nil. Run the turn on throwaway state — it keeps
+		// stateFor returns nil. Run the turn on throwaway state -- it keeps
 		// attemptLoop's threadID deref valid while staying invisible:
 		// commitState mutates only this object, so nothing is cached and
 		// no session anchor is reused; every stateless turn projects fresh.
@@ -277,7 +277,7 @@ func (p *Codex) turn(ctx context.Context, req llm.CompletionRequest, emit func(l
 
 // attemptLoop runs the spawn-retry ladder for one mode, then downgrades a
 // stale-resume miss to a fresh full projection exactly once (spawn budget
-// preserved — the downgrade is a context fix, not a retry).
+// preserved -- the downgrade is a context fix, not a retry).
 func (p *Codex) attemptLoop(
 	ctx context.Context,
 	dir, sys string,
@@ -379,7 +379,7 @@ func (p *Codex) attemptWithRetries(
 
 // emitSynthetic maps a finished turn onto norma's event vocabulary. Message
 // start opens the sequence, the full text is chunked once (CLI text arrives
-// at process end — never per-token), then the delta carries the stop reason
+// at process end -- never per-token), then the delta carries the stop reason
 // and honest usage (zero when the CLI supplied none).
 func (p *Codex) emitSynthetic(emit func(llm.StreamEvent), text string, usage llm.Usage, usageSeen bool) {
 	if emit == nil {
@@ -438,7 +438,7 @@ func (o Options) spawnIntervalMillis() time.Duration {
 }
 
 // rootDir keeps cross-attempt scratch state contained: empty RootDir falls
-// back to os.TempDir — never the agent's working tree.
+// back to os.TempDir -- never the agent's working tree.
 func (o Options) rootDir() string {
 	if d := strings.TrimSpace(o.RootDir); d != "" {
 		return d

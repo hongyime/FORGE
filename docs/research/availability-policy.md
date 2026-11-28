@@ -1,4 +1,4 @@
-# Availability testing policy for autonomous FORGE — research (todo 43)
+# Availability testing policy for autonomous FORGE -- research (todo 43)
 
 Date: 2026-11-01. Research/policy only. Decision: **keep the gap for now**
 (no availability checks are built in this wave), with a gate design recorded

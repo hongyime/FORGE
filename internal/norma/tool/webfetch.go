@@ -24,7 +24,7 @@ type WebFetchConfig struct {
 	Proxy string
 	// CACert, when set, is a path to a PEM CA certificate added to the system
 	// trust pool. This lets WebFetch *verify* HTTPS fetched through a MITM/recording
-	// proxy that re-signs certificates with its own CA — the proper alternative to
+	// proxy that re-signs certificates with its own CA -- the proper alternative to
 	// InsecureTLS, keeping verification on for every other connection. Preferred
 	// over InsecureTLS; ignored when InsecureTLS is set.
 	CACert string
@@ -36,15 +36,15 @@ type WebFetchConfig struct {
 // NewWebFetch builds the WebFetch tool: fetches a URL over HTTP(S) and returns
 // its content as Markdown (HTML is parsed and rendered; non-HTML is returned
 // as-is). With extract=true it also appends a RECON section that preserves the
-// signal HTML→Markdown normally discards — comments, <script> sources, inline
-// endpoints, forms/inputs (including hidden) and meta tags — useful for security
+// signal HTML->Markdown normally discards -- comments, <script> sources, inline
+// endpoints, forms/inputs (including hidden) and meta tags -- useful for security
 // reconnaissance. cfg optionally routes requests through a proxy and/or skips
 // TLS verification (see WebFetchConfig). It is network-facing, so it is not part
 // of DefaultTools and requires permission to run.
 func NewWebFetch(cfg WebFetchConfig) CoreTool {
 	return Build(Spec{
 		Name:        "WebFetch",
-		Description: "Fetches an HTTP(S) HTML page, documentation page, or API response and returns it as Markdown. Do not use this tool for static assets, including JavaScript, CSS, source maps, images, fonts, audio, or video—even if their URLs are found in a fetched page or explicitly requested. Fetch the owning page instead. Set `extract=true` to list comments, scripts, stylesheets, endpoints, forms, links, and meta tags. Listed asset URLs are for inspection only and must not be fetched. Large responses may be truncated. This makes an external network request.",
+		Description: "Fetches an HTTP(S) HTML page, documentation page, or API response and returns it as Markdown. Do not use this tool for static assets, including JavaScript, CSS, source maps, images, fonts, audio, or video--even if their URLs are found in a fetched page or explicitly requested. Fetch the owning page instead. Set `extract=true` to list comments, scripts, stylesheets, endpoints, forms, links, and meta tags. Listed asset URLs are for inspection only and must not be fetched. Large responses may be truncated. This makes an external network request.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -98,8 +98,8 @@ func newFetchClient(cfg WebFetchConfig) *http.Client {
 }
 
 // proxyLikelyErr reports whether a fetch error is the kind a recording/MITM proxy
-// introduces — a closed tunnel (EOF / connection reset), a failed CONNECT, or a
-// TLS/HTTP2 mismatch — so a direct (no-proxy) retry may succeed. Name-resolution
+// introduces -- a closed tunnel (EOF / connection reset), a failed CONNECT, or a
+// TLS/HTTP2 mismatch -- so a direct (no-proxy) retry may succeed. Name-resolution
 // failures and caller cancellation/timeout are target- or caller-side problems a
 // direct retry won't fix, so those return false (no retry).
 func proxyLikelyErr(err error) bool {
@@ -177,7 +177,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 			return Errorf("Error: url must start with http:// or https://"), nil
 		}
 		if ext := staticAssetExt(in.URL); ext != "" {
-			return Errorf("Error: WebFetch does not fetch static assets (" + ext + " file). It reads HTML pages, documentation, and API responses — not linked resources like scripts, styles, images, or fonts. Fetch the page that references this asset instead."), nil
+			return Errorf("Error: WebFetch does not fetch static assets (" + ext + " file). It reads HTML pages, documentation, and API responses -- not linked resources like scripts, styles, images, or fonts. Fetch the page that references this asset instead."), nil
 		}
 		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -188,7 +188,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 		req.Header.Set("user-agent", "norma/0.4")
 		resp, err := client.Do(req)
 		// One direct retry when the proxied attempt failed for a proxy-caused reason.
-		// A non-proxy error (bad host, caller timeout/cancel) is returned as-is — a
+		// A non-proxy error (bad host, caller timeout/cancel) is returned as-is -- a
 		// direct retry wouldn't fix it. The direct response is NOT captured by the proxy.
 		if err != nil && direct != nil && proxyLikelyErr(err) {
 			if r2, e2 := http.NewRequestWithContext(cctx, http.MethodGet, in.URL, nil); e2 == nil {
@@ -207,7 +207,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxFetchBytes))
 
 		header := fmt.Sprintf("[%d %s] %s\n", resp.StatusCode, http.StatusText(resp.StatusCode), in.URL)
-		// Cheap fingerprint signal that HTML→Markdown would otherwise hide.
+		// Cheap fingerprint signal that HTML->Markdown would otherwise hide.
 		if sv := resp.Header.Get("Server"); sv != "" {
 			header += "Server: " + sv + "\n"
 		}
@@ -238,7 +238,7 @@ func webFetchRunner(cfg WebFetchConfig) func(context.Context, json.RawMessage, *
 var (
 	reWS         = regexp.MustCompile(`[ \t]+`)
 	reLineTrim   = regexp.MustCompile(` *\n *`) // strip spaces hugging a newline
-	reBlankLines = regexp.MustCompile(`\n{2,}`) // collapse blank lines → one newline
+	reBlankLines = regexp.MustCompile(`\n{2,}`) // collapse blank lines -> one newline
 	// reEndpoint matches quoted absolute URLs and root-relative paths in inline JS.
 	reEndpoint = regexp.MustCompile("[\"'`](https?://[^\"'`\\s]+|/[A-Za-z0-9._~$&'()*+,;=:@%/?#\\[\\]-]{2,})[\"'`]")
 )
@@ -253,7 +253,7 @@ func htmlToMarkdown(doc *html.Node) string {
 	renderNode(&b, doc)
 	s := reWS.ReplaceAllString(b.String(), " ")
 	s = reLineTrim.ReplaceAllString(s, "\n")   // drop indentation / trailing spaces per line
-	s = reBlankLines.ReplaceAllString(s, "\n") // no blank lines — compact, token-lean output
+	s = reBlankLines.ReplaceAllString(s, "\n") // no blank lines -- compact, token-lean output
 	return strings.TrimSpace(s)
 }
 
@@ -397,7 +397,7 @@ func extractRecon(doc *html.Node) string {
 	return b.String()
 }
 
-// describeForm summarizes a <form> as "METHOD action → name(type[=value]) …".
+// describeForm summarizes a <form> as "METHOD action -> name(type[=value]) ...".
 // Hidden inputs keep their value (CSRF tokens, parameter defaults matter in recon).
 func describeForm(form *html.Node) string {
 	method := strings.ToUpper(attr(form, "method"))
@@ -428,7 +428,7 @@ func describeForm(form *html.Node) string {
 		}
 	}
 	walk(form)
-	return fmt.Sprintf("%s %s → %s", method, attr(form, "action"), strings.Join(inputs, " "))
+	return fmt.Sprintf("%s %s -> %s", method, attr(form, "action"), strings.Join(inputs, " "))
 }
 
 // --- small helpers ---
@@ -455,7 +455,7 @@ func textOnly(b *strings.Builder, n *html.Node) {
 func oneLine(s string, max int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > max {
-		return s[:max] + "…"
+		return s[:max] + "..."
 	}
 	return s
 }
@@ -487,5 +487,5 @@ func capSlice(in []string, n int) []string {
 	if len(in) <= n {
 		return in
 	}
-	return append(in[:n:n], fmt.Sprintf("… (%d more)", len(in)-n))
+	return append(in[:n:n], fmt.Sprintf("... (%d more)", len(in)-n))
 }

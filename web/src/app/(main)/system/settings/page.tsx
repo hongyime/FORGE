@@ -33,7 +33,7 @@ export default function SettingsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
         <h1 className="font-semibold text-xl tracking-tight">{t("title")}</h1>
-        <p className="text-muted-foreground text-sm">{t("subtitle")} · Read-only status</p>
+        <p className="text-muted-foreground text-sm">{t("subtitle")} . Read-only status</p>
       </div>
       {error && (
         <p role="alert" className="text-destructive text-sm">
@@ -54,11 +54,11 @@ export default function SettingsPage() {
               <State label="LLM recording" enabled={settings.llm_record} />
               <State label="Web search" enabled={settings.web_search_enabled} />
               <div className="pt-3 text-muted-foreground text-sm">
-                Workers: {settings.workers ?? "default"} · Search backend: {settings.web_search_backend}
+                Workers: {settings.workers ?? "default"} . Search backend: {settings.web_search_backend}
               </div>
             </>
           ) : (
-            <p className="text-muted-foreground">Loading settings…</p>
+            <p className="text-muted-foreground">Loading settings...</p>
           )}
         </CardContent>
       </Card>

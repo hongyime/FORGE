@@ -83,7 +83,7 @@ func newSkillZipReader(buf []byte) (*zip.Reader, error) {
 	return zr, nil
 }
 
-// skillZipEntry pairs a zip entry with its decoded (UTF-8) name — f.Name may hold
+// skillZipEntry pairs a zip entry with its decoded (UTF-8) name -- f.Name may hold
 // raw GBK bytes, see zipEntryName.
 type skillZipEntry struct {
 	f    *zip.File
@@ -109,7 +109,7 @@ func skillZipEntries(zr *zip.Reader) []skillZipEntry {
 }
 
 // zipEntryName returns the entry path as UTF-8. Windows 의 7-Zip / WinRAR / 파일 탐색기는
-// UTF-8 플래그 비트를 세우지 않으면 한글·중국어 파일명을 GBK 로 zip 에 기록하고, Go 는 그
+// UTF-8 플래그 비트를 세우지 않으면 한글.중국어 파일명을 GBK 로 zip 에 기록하고, Go 는 그
 // 바이트를 그대로 보존한다. 그러면 이름이 올바른 UTF-8 도 아니고 경로 검증도 통과하지
 // 못하므로, 여기서 GBK 로 대체 디코딩한다.
 func zipEntryName(f *zip.File) string {

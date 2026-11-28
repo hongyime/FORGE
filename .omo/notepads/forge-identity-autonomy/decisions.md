@@ -1,4 +1,4 @@
-# Decisions — forge-identity-autonomy
+# Decisions -- forge-identity-autonomy
 
 Architectural choices and rationales discovered during work on this plan.
 

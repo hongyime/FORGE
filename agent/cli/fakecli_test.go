@@ -13,7 +13,7 @@ import (
 // textFakeSubcommands are the first argv tokens of the extended adapters' turn
 // invocations. "--version" is shared with the codex fake and handled there.
 // claude and pi share "--print", gemini and copilot share "-p": the fake does
-// not need to know which adapter invoked it — it echoes the argv so each
+// not need to know which adapter invoked it -- it echoes the argv so each
 // adapter test can assert its own flag contract.
 func isTextFakeSubcommand(arg string) bool {
 	switch arg {

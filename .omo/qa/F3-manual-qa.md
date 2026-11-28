@@ -1,8 +1,8 @@
-# F3 — Real manual QA
+# F3 -- Real manual QA
 
 Environment: Windows 11, `forge` binary built with `-tags embedui` (frontend embedded), PostgreSQL 16 in container `forge-pg-test`, server on `127.0.0.1:8799`, Chromium 1243 (headless) driven through `playwright-core`.
 
-## 1. Full Go suite — fresh database
+## 1. Full Go suite -- fresh database
 
 A first full run against the long-lived dev DB produced 6 failures; each passes in isolation, and the whole suite is green on a **fresh** database. That proves the failures were accumulated dev-DB state, not regressions from this plan.
 
@@ -29,9 +29,9 @@ Dev-DB rerun (contaminated) artifact, kept for transparency: `.omo/qa/F3-full.tx
 
 | Command | Result |
 |---|---|
-| `npm run check` | exit 0 — 0 errors, 117 warnings (baseline 124, so warnings **decreased**) |
-| `npm run check:i18n` | exit 0 — all 5 locales match (2628 keys) |
-| `npm run test` (vitest) | exit 0 — 7 files, 29 tests passed |
+| `npm run check` | exit 0 -- 0 errors, 117 warnings (baseline 124, so warnings **decreased**) |
+| `npm run check:i18n` | exit 0 -- all 5 locales match (2628 keys) |
+| `npm run test` (vitest) | exit 0 -- 7 files, 29 tests passed |
 | `npm run build:static` | exit 0 |
 | `bash scripts/verify-protected-files.sh` | exit 0 |
 
@@ -50,7 +50,7 @@ IS-4 / IS-5 probes:
 ```
 duplicate example.com domain nodes = 1   (Example.COM + example.com collapsed)
 CDN node in nodes = 0
-CDN node in rejected = 1                 (assets.cloudfront.net → cdn_or_shared_host)
+CDN node in rejected = 1                 (assets.cloudfront.net -> cdn_or_shared_host)
 edges with evidence ref = 14
 nodes with first/last seen = 11
 ```
@@ -59,9 +59,9 @@ Artifacts: `.omo/qa/14-ioc.json`, `.omo/qa/14-dup.txt`
 
 Other endpoints:
 
-- `GET /api/tasks/65/case` → timeline rows carry `id` (and `tool`) — `.omo/qa/15-case.json`
-- `GET /api/tasks/65/evidence/file?path=scans%2Flogin.txt` → `200`, 66 bytes, `text/plain`, `nosniff` — `.omo/qa/18-file.bin`
-- `GET ...?path=..%2F..%2Fetc%2Fpasswd` → **400** — `.omo/qa/18-traversal.txt`
+- `GET /api/tasks/65/case` -> timeline rows carry `id` (and `tool`) -- `.omo/qa/15-case.json`
+- `GET /api/tasks/65/evidence/file?path=scans%2Flogin.txt` -> `200`, 66 bytes, `text/plain`, `nosniff` -- `.omo/qa/18-file.bin`
+- `GET ...?path=..%2F..%2Fetc%2Fpasswd` -> **400** -- `.omo/qa/18-traversal.txt`
 
 ## 4. Browser QA (real embedded UI, real login, real backend)
 

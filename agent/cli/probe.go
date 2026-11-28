@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-// ProbeResult is the three-state readiness report (C contract §3): presence,
+// ProbeResult is the three-state readiness report (C contract section 3): presence,
 // adapter support and account readiness are independent facts. Hint states
-// only what FORGE itself concluded — CLI output is never persisted or echoed.
+// only what FORGE itself concluded -- CLI output is never persisted or echoed.
 type ProbeResult struct {
 	Present   bool
 	Supported bool
@@ -23,7 +23,7 @@ type ProbeResult struct {
 }
 
 var versionRe = regexp.MustCompile(`(?i)codex[-_ ]?cli\s+v?(\d+\.\d+(?:\.\d+)?)`)
-var opencodeCredentialRe = regexp.MustCompile(`(?mi)^\s*(?:[│|]\s*)?(?:[●*]\s+)?[[:alnum:]][^\r\n]*\s+(oauth|api)\s*$`)
+var opencodeCredentialRe = regexp.MustCompile(`(?mi)^\s*(?:[||]\s*)?(?:[**]\s+)?[[:alnum:]][^\r\n]*\s+(oauth|api)\s*$`)
 
 // probeTimeout bounds each probe child run.
 const probeTimeout = 30 * time.Second
@@ -59,14 +59,14 @@ func Probe(ctx context.Context, opts Options) ProbeResult {
 }
 
 // probeCodex inspects the installed codex CLI with two read-only runs
-// (--version and login status) — no model turn, no account mutation.
+// (--version and login status) -- no model turn, no account mutation.
 func probeCodex(ctx context.Context, opts Options) ProbeResult {
 	res := ProbeResult{Adapter: AdapterCodex}
 	exe, lead, err := opts.resolveLaunch()
 	if err != nil {
 		if errors.Is(err, ErrAdapterIncompatible) {
 			res.Present = true
-			res.Hint = "codex resolves to a shell shim with no resolvable target; install the native codex binary (or point cli_exe_path at it) — shims are never executed"
+			res.Hint = "codex resolves to a shell shim with no resolvable target; install the native codex binary (or point cli_exe_path at it) -- shims are never executed"
 			return res
 		}
 		res.Hint = "codex not found in PATH; install the CLI or set cli_exe_path on the profile"
@@ -141,7 +141,7 @@ func probeText(ctx context.Context, opts Options, spec AdapterSpec) ProbeResult 
 	if err != nil {
 		if errors.Is(err, ErrAdapterIncompatible) {
 			res.Present = true
-			res.Hint = fmt.Sprintf("%s resolves to a shell shim with no resolvable target; install the native binary (or point cli_exe_path at it) — shims are never executed", spec.Name)
+			res.Hint = fmt.Sprintf("%s resolves to a shell shim with no resolvable target; install the native binary (or point cli_exe_path at it) -- shims are never executed", spec.Name)
 			return res
 		}
 		res.Hint = fmt.Sprintf("%s not found in PATH; install the CLI or set cli_exe_path on the profile", spec.Name)

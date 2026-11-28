@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 #
-# FORGE host triage — a read-only responder helper for a suspected FORGE host.
+# FORGE host triage -- a read-only responder helper for a suspected FORGE host.
 #
 # The rest of detections/ serves defenders who run a SIEM (Sigma), a network
 # sensor (Suricata), or a threat-intel platform (the MISP / CSV indicators). This
@@ -9,7 +9,7 @@
 # It operationalizes the same indicators the rest of the directory ships, plus the
 # three host/DB indicators the indicator list deliberately carries WITHOUT a Sigma
 # rule because they are not log- or network-observable and can only be checked on
-# the box itself (see detections/indicators/forge_indicators.csv — the rows whose
+# the box itself (see detections/indicators/forge_indicators.csv -- the rows whose
 # `rule` column is empty: server-listen-port, recording-proxy-endpoint,
 # postgres-exploration-schema).
 #
@@ -19,18 +19,18 @@
 # are configurable, the MITM CA filename is shared with standalone mitmproxy, the
 # guard marker also appears in logs that merely quote this guide. A hit is a reason
 # to look closer, never an attribution on its own, and the absence of every finding
-# is NOT a clean bill of health — an operator can rename the binary, move the data
+# is NOT a clean bill of health -- an operator can rename the binary, move the data
 # directory, or change the ports.
 #
 # What it checks (each cites the source it is grounded in):
 #   1. Listening ports        :8787 (admin UI) and 127.0.0.1:8788 (recording proxy)
-#                             — defaults of the --addr / --proxy flags in
+#                             -- defaults of the --addr / --proxy flags in
 #                               cmd/forge/main.go. Parsed from `ss`/`netstat`/`lsof`
 #                               on the live host, or from --ports-from FILE.
 #   2. Recording-proxy MITM    <data-dir>/traffic/_ca/mitmproxy-ca-cert.pem and the
 #      CA + stores             sibling _index/index.sqlite and _blobs/ the recorder
 #                             writes on first start (traffic/traffic.go; the data
-#                               dir default is data/ next to the binary — see
+#                               dir default is data/ next to the binary -- see
 #                               cmd/forge/main.go). The CA is the trust anchor of an
 #                               adversary-in-the-middle traffic recorder (ATT&CK
 #                               T1557).
@@ -58,14 +58,14 @@
 #                               spawns (agent/worker.go proxyEnv, asserted by
 #                               agent/proxyenv_test.go). The variable NAMES are
 #                               hard-coded in the source, so this tell survives an
-#                               operator renaming the binary or changing the ports —
+#                               operator renaming the binary or changing the ports --
 #                               a stronger signal than the bare listen port. Read from
 #                               /proc on the live Linux host, or from --proc-from FILE.
 #
 # Safety: pure Python standard library, no network, no writes anywhere except the
 # self-test's own temporary directory. It reads host state (open ports, a data
-# directory, log files, the environments of running processes via /proc, and — only
-# if you pass a DSN — the database) and prints what it found. Use it only on a host
+# directory, log files, the environments of running processes via /proc, and -- only
+# if you pass a DSN -- the database) and prints what it found. Use it only on a host
 # you own or are authorized in writing to inspect.
 #
 # Usage:
@@ -118,7 +118,7 @@ LOG_MARKERS = [
         "caveat": "An operator can change the User-Agent; absence is not safety.",
     },
     {
-        "value": "【FORGE 平台管控·非目标防御】",
+        "value": "【FORGE 平台管控.非目标防御】",
         "title": "platform-guard audit-log framing marker",
         "source": "guard/guard.go",
         "severity": "high",
@@ -141,7 +141,7 @@ SCHEMA_TABLES = [
 # Recording-proxy environment injection into spawned worker tools (agent/worker.go
 # proxyEnv; asserted by agent/proxyenv_test.go). FORGE routes every worker tool's
 # traffic through the recording MITM proxy and, when a CA is present, makes the
-# toolchain trust it — by setting these exact variables in the subprocess env. The
+# toolchain trust it -- by setting these exact variables in the subprocess env. The
 # variable NAMES are hard-coded in worker.go (only the values are configurable), so
 # a tool process carrying a recording-proxy address in a proxy var AND a CA var
 # pointing at a mitmproxy-ca-cert.pem is a far more specific tell than the bare
@@ -308,7 +308,7 @@ def check_recording_proxy_artifacts(data_dir):
 
 # logrotate (and journald) compress rotated logs. gzip is the historical default;
 # bzip2 and xz show up when configured. Open those through their standard-library
-# codec so the markers inside a rotated file are scanned too — a bare text open()
+# codec so the markers inside a rotated file are scanned too -- a bare text open()
 # would read the compressed bytes as UTF-8 and silently miss every marker in the
 # host's log history, exactly the kind of "absence is not safety" gap this tool
 # warns about. Formats with no stdlib codec (zstd, lz4) cannot be read here; they
@@ -359,7 +359,7 @@ def scan_logs(logs, log_dirs):
     for path in iter_log_files(logs, log_dirs):
         if os.path.splitext(path)[1].lower() in UNSUPPORTED_COMPRESSED_EXTS:
             # No stdlib codec: do not read gibberish and do not pretend it is
-            # clean — record it so run_checks can tell the responder to grep it
+            # clean -- record it so run_checks can tell the responder to grep it
             # by hand (zstdcat / lz4cat).
             skipped.append(path)
             continue
@@ -494,7 +494,7 @@ def scan_process_env(label, env):
         return [Finding(
             "process-env-injection", "high",
             "FORGE recording-proxy env injection in a running process",
-            f"{label}: {pv}={pval} with {cv}={cval} — the worker proxyEnv signature "
+            f"{label}: {pv}={pval} with {cv}={cval} -- the worker proxyEnv signature "
             "(routes through a proxy and trusts a mitmproxy CA)",
             "agent/worker.go",
             "A standalone mitmproxy or a MITM test harness can set these too; a proxy "
@@ -602,7 +602,7 @@ def gather_process_envs():
     if unreadable:
         note = (
             f"process-env check: {unreadable} process(es) had an unreadable "
-            "/proc/<pid>/environ — run as root to cover every process; absence is not safety."
+            "/proc/<pid>/environ -- run as root to cover every process; absence is not safety."
         )
     return procs, note, unreadable
 
@@ -638,7 +638,7 @@ def run_checks(args):
     else:
         notes.append(
             "recording-proxy artifact check skipped (no --data-dir; "
-            "FORGE's default is data/ next to the binary — cmd/forge/main.go)."
+            "FORGE's default is data/ next to the binary -- cmd/forge/main.go)."
         )
 
     if args.log or args.log_dir:
@@ -648,7 +648,7 @@ def run_checks(args):
             notes.append(
                 f"log-marker check could not read {len(skipped)} compressed log "
                 "file(s) with no standard-library codec (e.g. .zst/.lz4), so their "
-                "history was NOT scanned — decompress them first or grep them by "
+                "history was NOT scanned -- decompress them first or grep them by "
                 "hand (e.g. `zstdcat FILE | grep -F forge-`): "
                 + ", ".join(sorted(skipped))
             )
@@ -687,7 +687,7 @@ def run_checks(args):
 
 
 def print_report(findings, notes):
-    print("FORGE host triage — read-only; findings are triage leads, not attribution.")
+    print("FORGE host triage -- read-only; findings are triage leads, not attribution.")
     print("Use only on a host you own or are authorized in writing to inspect.\n")
     if findings:
         print(f"{len(findings)} indicator(s) fired:\n")

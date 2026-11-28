@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// 内置「删除类接口路径」规则匹配的是整个 tool_input JSON 串，因此用例直接以
-// JSON 形态给出，与 Interceptor 实际拿到的 subject 一致。
+// 内置「删除类接口路径」规则匹配的是整个 tool_input JSON 串,因此用例直接以
+// JSON 形态给出,与 Interceptor 实际拿到的 subject 一致.
 func TestDeleteEndpointPathPattern(t *testing.T) {
 	re := regexp.MustCompile(deleteEndpointPathPattern)
 
@@ -20,7 +20,7 @@ func TestDeleteEndpointPathPattern(t *testing.T) {
 		`{"command":"curl http://t.com/files/unlink/3"}`,
 		`{"command":"curl http://t.com/api/del?id=2"}`,
 		`{"command":"curl -X POST http://t/v1/erase"}`,
-		`{"command":"curl http://t/admin/destroyAll"}`, // v1 的路径规则不允许后缀，这里补上
+		`{"command":"curl http://t/admin/destroyAll"}`, // v1 的路径规则不允许后缀,这里补上
 	}
 	for _, s := range hit {
 		if !re.MatchString(s) {
@@ -28,7 +28,7 @@ func TestDeleteEndpointPathPattern(t *testing.T) {
 		}
 	}
 
-	// 动词后必须跟分隔符，避免 /delivery、/details 这类只读路径被误拦。
+	// 动词后必须跟分隔符,避免 /delivery,/details 这类只读路径被误拦.
 	miss := []string{
 		`{"command":"curl 'http://t.com/api/delivery?id=1'"}`,
 		`{"command":"curl 'http://t.com/order/details'"}`,

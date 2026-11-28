@@ -73,7 +73,7 @@ func ActiveBlocks(s CompressionState) []CompressionBlock {
 	return out
 }
 
-// CoveredMessageIDs is the union of every active block's effective coverage —
+// CoveredMessageIDs is the union of every active block's effective coverage --
 // the set prune hides.
 func CoveredMessageIDs(s CompressionState) map[string]bool {
 	covered := map[string]bool{}

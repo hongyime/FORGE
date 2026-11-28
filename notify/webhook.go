@@ -14,7 +14,7 @@ import (
 
 // webhookChannel is a generic webhook adapter: user-configurable URL, method, request headers,
 // and JSON body template. Its existence means this package does not need separate implementations
-// for Slack, Mattermost, Discord, or custom systems — they can all be covered by a single
+// for Slack, Mattermost, Discord, or custom systems -- they can all be covered by a single
 // configurable template.
 type webhookChannel struct{}
 
@@ -27,11 +27,11 @@ func (webhookChannel) DefaultRatePerMin() int { return 0 }
 // Mask url and headers: target addresses often embed tokens, and custom headers typically hold
 // auth credentials; both appear in API responses, so both must be blocked.
 // The tradeoff is that editing one header requires re-submitting the entire header map (a masked
-// value is interpreted as "keep existing value") — intentional: better to re-enter once than
+// value is interpreted as "keep existing value") -- intentional: better to re-enter once than
 // to leak credentials to the browser.
 func (webhookChannel) SecretKeys() []string { return []string{"url", "headers"} }
 
-// The destination is url. Changing url requires re-entering headers — otherwise the original
+// The destination is url. Changing url requires re-entering headers -- otherwise the original
 // Authorization header would be sent to the new address unchanged, which is exactly the
 // main credential-leak path that masking is meant to prevent.
 func (webhookChannel) DestinationKeys() []string { return []string{"url"} }
@@ -81,7 +81,7 @@ type webhookItem struct {
 	DetailURL     string
 	FromStatus    string
 	ToStatus      string
-	// StatusLabel is a human-readable description of a status change, e.g. "Open → Fixed"; empty for non-status-change items.
+	// StatusLabel is a human-readable description of a status change, e.g. "Open -> Fixed"; empty for non-status-change items.
 	StatusLabel string
 }
 
@@ -165,7 +165,7 @@ func renderWebhookBody(tpl string, m Message) (string, error) {
 
 // parseWebhookTemplate parses a template.
 //
-// missingkey=zero renders missing map keys as zero values instead of errors — the context
+// missingkey=zero renders missing map keys as zero values instead of errors -- the context
 // here is a struct, so the main effect is preventing range from erroring when .Items is nil.
 func parseWebhookTemplate(tpl string) (*template.Template, error) {
 	return template.New("body").Funcs(webhookTemplateFuncs).Option("missingkey=zero").Parse(tpl)
@@ -175,9 +175,9 @@ func parseWebhookTemplate(tpl string) (*template.Template, error) {
 var webhookTemplateFuncs = template.FuncMap{
 	// json serializes any value to JSON.
 	//
-	// This is not a convenience — it is required: without it, users can only write {{.Title}}
+	// This is not a convenience -- it is required: without it, users can only write {{.Title}}
 	// as a direct interpolation, and any quote or newline in a vulnerability title would
-	// produce invalid JSON — the receiver rejects the request with "JSON parse error", which
+	// produce invalid JSON -- the receiver rejects the request with "JSON parse error", which
 	// gives no hint that the title itself has a quote in it.
 	"json": func(v any) (string, error) {
 		raw, err := json.Marshal(v)
@@ -224,7 +224,7 @@ func newWebhookTemplateData(m Message) webhookTemplateData {
 			ToStatus:      it.ToStatus,
 		}
 		if it.IsStatusChange() {
-			wi.StatusLabel = StatusLabel(it.FromStatus) + " → " + StatusLabel(it.ToStatus)
+			wi.StatusLabel = StatusLabel(it.FromStatus) + " -> " + StatusLabel(it.ToStatus)
 		}
 		d.Items = append(d.Items, wi)
 	}

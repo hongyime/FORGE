@@ -37,8 +37,8 @@ func (c *fofa) Configured() bool {
 
 // Lookup searches FOFA for a target (IP, CIDR, or domain) and returns matching
 // hosts. The target is embedded in a FOFA query expression:
-//   - IP/CIDR → ip="<target>"
-//   - domain  → domain="<target>"
+//   - IP/CIDR -> ip="<target>"
+//   - domain  -> domain="<target>"
 func (c *fofa) Lookup(ctx context.Context, target string) (Result, error) {
 	if err := c.preflight(target); err != nil {
 		return Result{}, err

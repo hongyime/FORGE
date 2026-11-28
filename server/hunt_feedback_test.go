@@ -212,7 +212,7 @@ func TestHuntCredentialFeedbackMaskedProfile(t *testing.T) {
 	if err := json.Unmarshal(body, &created); err != nil {
 		t.Fatalf("decode create response: %v", err)
 	}
-	wantHint := "…" + fakeDiscoveredKey[len(fakeDiscoveredKey)-4:]
+	wantHint := "..." + fakeDiscoveredKey[len(fakeDiscoveredKey)-4:]
 	if created.ID == 0 || created.Name != name || created.Hint != wantHint || !created.Activated {
 		t.Fatalf("unexpected create response: id=%d name=%v hint=%v activated=%v",
 			created.ID, created.Name == name, created.Hint == wantHint, created.Activated)

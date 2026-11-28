@@ -35,19 +35,19 @@ these services is reached through a foothold shell.
 
 Every recipe follows the same shape:
 
-1. **Guard** — `bash` step that loops over every service binary it depends on
+1. **Guard** -- `bash` step that loops over every service binary it depends on
    and prints `guard=<id> tools=...`, or `skip=<id> missing=<tools>` followed by
    `exit 0`. Every later step repeats a
    `command -v <tool> ... || { echo "skip=<id> missing=<tool>"; exit 0; }` guard,
    so a missing binary skips that step cleanly instead of failing the run.
-2. **Discovery** — one read-only probe: `nmap -Pn -sV --version-light` with
+2. **Discovery** -- one read-only probe: `nmap -Pn -sV --version-light` with
    `timeout 120` for the network services, or a `curl --max-time` read for
    Elasticsearch.
-3. **Bounded attempt** — empty-password, trust-auth, anonymous or weak-credential
+3. **Bounded attempt** -- empty-password, trust-auth, anonymous or weak-credential
    probe with an explicit command timeout and a low thread count. A hydra spray
    reads a short generated candidate list, writes hydra's own output to a `0600`
    temp file, prints only `<service>_cred_hits=<n>`, and removes both files.
-4. **Planner handoff** — `needs_llm: true` step that names the one write or
+4. **Planner handoff** -- `needs_llm: true` step that names the one write or
    decision still to take, the bound on it, and the inverse to record before it.
 
 No recipe exceeds 300 seconds per step. No recipe prints a raw credential: the
@@ -57,25 +57,25 @@ a confirmed credential is recorded as a masked hint through `report_finding`.
 
 ## Credentialed and state-changing services
 
-- `mssql-xp-cmdshell` — nmap instance metadata plus one empty-password
+- `mssql-xp-cmdshell` -- nmap instance metadata plus one empty-password
   `sa` `SELECT @@version` through `mssqlclient.py -no-pass`; enabling and running
   `xp_cmdshell` is a planner decision whose inverse
   (`sp_configure xp_cmdshell 0` plus `RECONFIGURE`) must be recorded first.
-- `mysql-weak-creds` — empty-password root probe and a two-thread `hydra` spray
+- `mysql-weak-creds` -- empty-password root probe and a two-thread `hydra` spray
   with a redacted result, then the planner decides on at most one bounded write
   (`INTO OUTFILE` file delete or UDF uninstall recorded as the inverse).
-- `postgres-trust-copy` — `psql --no-password` trust-auth probe; the planner runs
+- `postgres-trust-copy` -- `psql --no-password` trust-auth probe; the planner runs
   one `COPY ... PROGRAM` proof, which executes a process and leaves no file.
-- `oracle-default-accounts` — nmap TNS version and `odat sidguesser` SID
+- `oracle-default-accounts` -- nmap TNS version and `odat sidguesser` SID
   enumeration (odat is absent from the image today, so this step skips); the
   planner runs one bounded `odat passwordguesser` against a discovered SID. No
   UDF, no user creation, no password change.
-- `redis-unauth-config` — PING, `INFO server` and `CONFIG GET dir` confirm
+- `redis-unauth-config` -- PING, `INFO server` and `CONFIG GET dir` confirm
   unauthenticated access; any `CONFIG SET` write is a planner step that records
   the original values as its inverse.
-- `mongodb-unauth-dump` — lists database names only (no documents); a bounded
+- `mongodb-unauth-dump` -- lists database names only (no documents); a bounded
   evidence-store dump is a planner step.
-- `elasticsearch-open-api` — cluster banner, a bounded `_cat/indices` summary,
+- `elasticsearch-open-api` -- cluster banner, a bounded `_cat/indices` summary,
   and a bounded nuclei run over the self-authored forge template pack; `_search`
   reads are planner steps with a size cap.
 
@@ -111,7 +111,7 @@ Version-based follow-up already shipped in this pack:
 
 - `banner-exploit-try`
 
-Windows and miscellaneous service rows (tickets 11–12):
+Windows and miscellaneous service rows (tickets 11-12):
 
 - `rdp-spray`
 - `smb-null-ms17-010`

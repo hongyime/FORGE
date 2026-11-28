@@ -64,7 +64,7 @@ func TestDestinationChangedErrorEnglish(t *testing.T) {
 func TestRejectMaskedInContainersEnglish(t *testing.T) {
 	_, err := PrepareConfigUpdate("webhook",
 		map[string]any{},
-		map[string]any{"headers": map[string]any{"Authorization": MaskedPrefix + ":…abc123"}},
+		map[string]any{"headers": map[string]any{"Authorization": MaskedPrefix + ":...abc123"}},
 	)
 	if err == nil {
 		t.Fatal("a masking marker inside a structured value should be rejected")

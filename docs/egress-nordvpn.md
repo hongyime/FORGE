@@ -25,8 +25,8 @@ These commands and the DNS syntax are the NordVPN Linux CLI help documented at
 
 ## Why the tunnel and the proxy are different paths
 
-- The NordVPN tunnel is a host-level route. Every process on the machine —
-  including raw-socket tools such as nmap, sqlmap, hydra and nuclei — leaves via
+- The NordVPN tunnel is a host-level route. Every process on the machine --
+  including raw-socket tools such as nmap, sqlmap, hydra and nuclei -- leaves via
   the tunnel.
 - FORGE's `global_proxy` / `web_search_proxy` settings are SOCKS5/HTTP proxy
   settings consumed by HTTP-ish paths only (the Bash tool's proxy environment,
@@ -41,12 +41,12 @@ secondary layer for HTTP-shaped tooling.
 `FORGE_EGRESS_GATE` selects the mode (`off`, `warn`, `enforce`); the persisted
 `egress_gate` setting is the durable equivalent. The default is `warn`.
 
-- `off` — no probe is made.
-- `warn` — the gate probes `https://api.ipify.org?format=json` (5 s, no
+- `off` -- no probe is made.
+- `warn` -- the gate probes `https://api.ipify.org?format=json` (5 s, no
   retries), and a second probe through the configured proxy when one is set.
   Failures and baseline matches record `kind=egress_warn` with a hashed IP (or
   the `unavailable` marker) and admission continues.
-- `enforce` — refuses when the direct probe equals
+- `enforce` -- refuses when the direct probe equals
   `FORGE_EGRESS_RESIDENTIAL_BASELINE` (the tunnel is down and traffic would leak)
   even with the tunnel attestation set. Otherwise it requires either an effective
   proxy (proxy IP differs from the direct IP) or the explicit operator

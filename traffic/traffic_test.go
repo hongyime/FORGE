@@ -183,8 +183,8 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 	}
 }
 
-// TestDeleteHostsExact verifies the batch delete: exact host match only — a
-// host whose name contains another as a substring is untouched — duplicates in
+// TestDeleteHostsExact verifies the batch delete: exact host match only -- a
+// host whose name contains another as a substring is untouched -- duplicates in
 // the batch are harmless, and the per-host trees are removed.
 func TestDeleteHostsExact(t *testing.T) {
 	dir := t.TempDir()
@@ -433,7 +433,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 	seed("1-0003", "c.example.com", hc) // shares blobC with d
 	seed("1-0004", "d.example.com", hc)
 
-	// Delete a: blobA orphaned → removed; blobB/blobC still referenced → kept.
+	// Delete a: blobA orphaned -> removed; blobB/blobC still referenced -> kept.
 	if n, err := tr.DeleteHost("a.example"); err != nil || n != 1 {
 		t.Fatalf("DeleteHost(a.example)=%d, err=%v; want 1, nil", n, err)
 	}
@@ -455,7 +455,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 		t.Fatalf("shared blobC removed after deleting one sharer: %v", err)
 	}
 
-	// Delete d: last reference gone → blobC collected.
+	// Delete d: last reference gone -> blobC collected.
 	if n, err := tr.DeleteHost("d.example"); err != nil || n != 1 {
 		t.Fatalf("DeleteHost(d.example)=%d, err=%v; want 1, nil", n, err)
 	}

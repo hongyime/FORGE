@@ -6,10 +6,10 @@ import (
 	"time"
 )
 
-// SkillUsage is one Skill() invocation — the always-on skill call ledger. Written
+// SkillUsage is one Skill() invocation -- the always-on skill call ledger. Written
 // from the Skill meta-tool's OnInvoke hook (server/assembly.go), one row per load.
 // Carries only dimensions (which skill, which agent, which task/session), never the
-// caller's args text — args_len is kept so an "empty vs substantial context" split
+// caller's args text -- args_len is kept so an "empty vs substantial context" split
 // is still possible without storing prompt content, mirroring llm_usage.
 //
 // Rows deliberately outlive their task: skill_usage has no foreign keys, so deleting
@@ -53,7 +53,7 @@ type SkillStat struct {
 }
 
 // SkillStats aggregates the whole ledger grouped by skill, most-used first. Skills
-// that were never invoked are absent — callers merge against the skill list on disk.
+// that were never invoked are absent -- callers merge against the skill list on disk.
 // Only resolved calls count; misses are reported separately by MissingSkillStats.
 func (d *DB) SkillStats() ([]SkillStat, error) {
 	// agent keys come back as one comma-joined string rather than text[]: the pgx
@@ -101,7 +101,7 @@ ORDER BY COUNT(*) DESC, skill`)
 }
 
 // MissingSkillStats returns the skill names agents asked for that do not exist,
-// most-requested first — the "wished it existed" gap list. Names come from the model
+// most-requested first -- the "wished it existed" gap list. Names come from the model
 // so they are shown as-is (already length-capped at insert time).
 func (d *DB) MissingSkillStats(limit int) ([]SkillStat, error) {
 	if limit <= 0 || limit > 200 {

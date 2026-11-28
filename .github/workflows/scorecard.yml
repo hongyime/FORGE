@@ -1,7 +1,7 @@
 name: OSSF Scorecard
 
 # COST-OPTIMISED (2026-07-04):
-# - Removed push trigger — Scorecard doesn't need to run on every push. Monthly is fine.
+# - Removed push trigger -- Scorecard doesn't need to run on every push. Monthly is fine.
 # - Concurrency to cancel stacked runs.
 # - Shifted to first of month, off Monday spike.
 on:

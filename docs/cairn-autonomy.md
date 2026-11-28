@@ -16,7 +16,7 @@ blackboard; the code calls it the blackboard loop in `server/engine.go`
 | Blackboard | `exploration_nodes` + `exploration_edges`, one exploration per task (`db/schema.sql`) |
 | Goal | `kind='goal'`, state `open` / `met` / `abandoned` |
 | Reasoner output | planner emits `kind='intent'` via `add_intent` / the rule layer |
-| Explorer work unit | one worker claims one intent (`ClaimIntent`: `open` → `running`) |
+| Explorer work unit | one worker claims one intent (`ClaimIntent`: `open` -> `running`) |
 | Explorer result | `kind='fact'` (`confirmed` / `dismissed` / `origin`) and `kind='finding'` (`confirmed` / `dismissed`) |
 | Hint / steering | `kind='hint'` (`active` / `consumed`) |
 | Folded context | `kind='digest'` (`active` / `superseded`) |
@@ -24,7 +24,7 @@ blackboard; the code calls it the blackboard loop in `server/engine.go`
 | Relations | `spawns`, `derived_from`, `yields`, `proves`, `covers` |
 | Reason/Explore split | planner assigns 0..N intents; workers claim exactly one, execute, write back |
 | Stigmergy | workers leave facts/findings/assets in the graph; the graph-change debounce wakes the planner, whose next round reads that state |
-| No agent-to-agent messaging | no planner↔worker direct channel. Workers may *read* each other's recorded activity via `search_all_worker_traces` / `get_worker_trace`; that is shared-state retrieval, not messaging |
+| No agent-to-agent messaging | no planner<->worker direct channel. Workers may *read* each other's recorded activity via `search_all_worker_traces` / `get_worker_trace`; that is shared-state retrieval, not messaging |
 
 Intent state is richer than the minimum Cairn lifecycle: `open`, `running`,
 `paused`, `done`, `blocked`, `exhausted`, `stopped`, `deleted` (soft delete).
@@ -33,21 +33,21 @@ Facts carry `origin` for the task root, findings only `confirmed` / `dismissed`.
 The loop is closed by database events, not by callbacks between agents:
 
 ```
-planner round ──emits──▶ open intents ──claimed──▶ one worker per intent
-      ▲                                              │
-      └──────── graph-change wake ◀── fact/finding/asset write-back
+planner round --emits--> open intents --claimed--> one worker per intent
+      ^                                              |
+      `--------- graph-change wake <-- fact/finding/asset write-back
 ```
 
 ## 2. Open goals
 
 Two paths can mint a new goal node inside the task scope:
 
-1. **`propose_goal` (planner tool)** — the planner can turn a confirmed finding
+1. **`propose_goal` (planner tool)** -- the planner can turn a confirmed finding
    or an uncovered area into a new open goal. The node payload carries
    `decision_source: "planner"` and `proposal_reason`; an activity record of
    kind `goal_proposed` stores the goal id and reason. Duplicate goal text is
    skipped.
-2. **Goal rules (`agent/rules/*.yaml`)** — a rule action may be a `goal`
+2. **Goal rules (`agent/rules/*.yaml`)** -- a rule action may be a `goal`
    instead of a `skill`/`tool`. Example: `findings-followup-goal.yaml` mints
    *"Verify and document the exploitability of each confirmed finding within
    the task scope"* once a task has a confirmed finding. The goal node carries
@@ -125,10 +125,10 @@ target record, and running tasks finish when the switch is turned off.
 
 ## 6. Where to look
 
-- `db/schema.sql` — exploration node kinds/states, edges, activity, target leases.
-- `server/engine.go` — planner/worker blackboard loop and graph-change wake.
-- `agent/planner.go` — Reasoner-side tools, including `propose_goal`.
-- `server/rule_layer.go` — deterministic rule evaluation and goal minting.
-- `agent/rules/*.yaml` — seeded rules, including `findings-followup-goal.yaml`.
-- `server/feed.go` — target list writer and the `target_auto_add` audit row.
-- `enrich/enrich.go` — discovery sink that reports newly inserted targets.
+- `db/schema.sql` -- exploration node kinds/states, edges, activity, target leases.
+- `server/engine.go` -- planner/worker blackboard loop and graph-change wake.
+- `agent/planner.go` -- Reasoner-side tools, including `propose_goal`.
+- `server/rule_layer.go` -- deterministic rule evaluation and goal minting.
+- `agent/rules/*.yaml` -- seeded rules, including `findings-followup-goal.yaml`.
+- `server/feed.go` -- target list writer and the `target_auto_add` audit row.
+- `enrich/enrich.go` -- discovery sink that reports newly inserted targets.

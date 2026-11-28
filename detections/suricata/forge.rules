@@ -8,7 +8,7 @@
 #    (2) the norma SDK's WebFetch User-Agent "norma/0.4" (internal/norma/tool/webfetch.go).
 #    The recording proxy (traffic/traffic.go) does not modify request headers, so both
 #    UAs reach the target on the wire. Other worker tools (curl, nmap, etc.) use their own
-#    default User-Agents — detect those with generic scanner signatures and ../sigma/.
+#    default User-Agents -- detect those with generic scanner signatures and ../sigma/.
 #  - The enrich User-Agent is only visible where traffic is plaintext HTTP or inspected
 #    at a TLS-terminating proxy / WAF. End-to-end TLS encrypts it.
 #  - A static User-Agent can be changed by the operator; its absence does NOT imply safety.

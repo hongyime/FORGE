@@ -15,7 +15,7 @@ const weComMarkdownLimit = 4096
 // weComChannel implements the WeCom (Enterprise WeChat) group robot.
 //
 // Platform characteristics:
-//   - Auth is solely via a key in the webhook URL; signing is not supported — the URL itself
+//   - Auth is solely via a key in the webhook URL; signing is not supported -- the URL itself
 //     is the entire credential.
 //   - markdown content limit is 4096 bytes (not characters). A Chinese character is 3 bytes,
 //     so only ~1365 characters of body are available. Client-side truncation is mandatory;
@@ -50,7 +50,7 @@ func (c weComChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 	if err := c.Validate(cfg); err != nil {
 		return 0, Permanent(err)
 	}
-	// A digest batch can be long (50 items × one line each + prefix); 4096 bytes is easy to exceed.
+	// A digest batch can be long (50 items x one line each + prefix); 4096 bytes is easy to exceed.
 	// Truncation happens here rather than relying on a platform error: a rejected message loses
 	// the entire batch, while truncation delivers at least the first few items.
 	content, kept := markdownBody(m, weComMarkdownLimit)
@@ -70,13 +70,13 @@ func (c weComChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 		return 0, fmt.Errorf("failed to parse WeCom response: %w (%s)", err, snippet(raw))
 	}
 	if res.ErrCode != 0 {
-		// 45009 is "API call count exceeded" — the platform's rate-limit window rolls over,
+		// 45009 is "API call count exceeded" -- the platform's rate-limit window rolls over,
 		// so backoff-retry is effective. Reaching this means client-side rate_per_min was too
 		// aggressive; retry is a backstop, not the fix (lower the channel's rate limit instead).
 		if res.ErrCode == 45009 {
 			return 0, fmt.Errorf("WeCom rate limit reached (%d): %s", res.ErrCode, res.ErrMsg)
 		}
-		// 93000 is an invalid webhook key — permanent failure; retry won't self-heal.
+		// 93000 is an invalid webhook key -- permanent failure; retry won't self-heal.
 		return 0, Permanent(fmt.Errorf("WeCom returned an error (%d): %s", res.ErrCode, res.ErrMsg))
 	}
 	return kept, nil

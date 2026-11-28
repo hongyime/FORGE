@@ -14,8 +14,8 @@ import (
 
 const maxTaskCategoryRequestBytes = 16 << 10
 
-// 작업 분류 API 가 사용자에게 돌려주는 오류 응답 문구. 명령·필드명(task_ids·
-// category_id·id)·enum 은 원문 그대로 두고, 사람이 읽는 메시지만 영어 기본값으로 둔다.
+// 작업 분류 API 가 사용자에게 돌려주는 오류 응답 문구. 명령.필드명(task_ids.
+// category_id.id).enum 은 원문 그대로 두고, 사람이 읽는 메시지만 영어 기본값으로 둔다.
 const (
 	errTaskCatRequestTooLarge = "The request body is too large"
 	errTaskCatNameEmpty       = "The category name cannot be empty"
@@ -133,8 +133,8 @@ func (s *Server) pgDeleteTaskCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 // parseCategoryIDField reads the category_id field shared by the single-task and
-// batch endpoints. The field is required but may be null — that clears the
-// category — so it arrives as RawMessage instead of *int64, which cannot tell
+// batch endpoints. The field is required but may be null -- that clears the
+// category -- so it arrives as RawMessage instead of *int64, which cannot tell
 // an explicit null from an omitted key.
 func parseCategoryIDField(w http.ResponseWriter, raw json.RawMessage) (*int64, bool) {
 	if len(raw) == 0 {

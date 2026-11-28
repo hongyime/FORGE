@@ -1,65 +1,65 @@
-# FORGE detection rules (Sigma / host · log · SIEM)
+# FORGE detection rules (Sigma / host . log . SIEM)
 
 The host, log, and SIEM layer of the FORGE detection set. These [Sigma](https://sigmahq.io) rules
-formalize the pseudo-rules in the defense guide ([Korean](../../docs/defense-ko.md) ·
+formalize the pseudo-rules in the defense guide ([Korean](../../docs/defense-ko.md) .
 [English](../../docs/defense-en.md), section 4) into a vendor-neutral format you convert to your own
 SIEM or EDR query language. Every indicator is grounded in a string or behaviour verified in this
 repository's source, not inferred. The network layer lives under [`../suricata/`](../suricata/); the
-full detection set — the ATT&CK coverage layer, the indicator CSV / MISP export, and the host-triage
-script — is indexed in [`../README.md`](../README.md).
+full detection set -- the ATT&CK coverage layer, the indicator CSV / MISP export, and the host-triage
+script -- is indexed in [`../README.md`](../README.md).
 
 ## Atomic rules
 
 One rule, one observable fact. Convert them individually or as part of the whole tree.
 
-- **[`forge_enrich_user_agent.yml`](forge_enrich_user_agent.yml)** — *FORGE Asset Enrichment Probe
+- **[`forge_enrich_user_agent.yml`](forge_enrich_user_agent.yml)** -- *FORGE Asset Enrichment Probe
   User-Agent*. Inbound `forge-enrich/1.0` User-Agent from asset enrichment (`enrich/enrich.go`).
   Target-side, supporting indicator. `level: high`.
-- **[`forge_guard_audit_framing.yml`](forge_guard_audit_framing.yml)** — *FORGE Platform Guard
+- **[`forge_guard_audit_framing.yml`](forge_guard_audit_framing.yml)** -- *FORGE Platform Guard
   Audit-Log Framing*. The platform-guard control marker written to the audit log on a blocked tool
   call (`guard/guard.go`). Host/forensic indicator. `level: high`.
-- **[`forge_recording_proxy_ca.yml`](forge_recording_proxy_ca.yml)** — *FORGE Recording-Proxy MITM CA
+- **[`forge_recording_proxy_ca.yml`](forge_recording_proxy_ca.yml)** -- *FORGE Recording-Proxy MITM CA
   Certificate Artifact*. Creation of the recording proxy's MITM CA file under the
   `_ca/mitmproxy-ca-cert.pem` layout (`traffic/traffic.go`). Host/forensic artifact; the bare filename
   is shared with standalone mitmproxy, so it is a hunting lead. `level: medium`.
-- **[`destructive_command_hunting.yml`](destructive_command_hunting.yml)** — *Destructive Command
+- **[`destructive_command_hunting.yml`](destructive_command_hunting.yml)** -- *Destructive Command
   Execution (FORGE Guard-List Hunting)*. Destructive shell/DB commands mirroring the FORGE guard's
   built-in deny list (`db/db.go` seed). Generic hunting lead, **not** an FORGE signature. `level: medium`.
 
-## Correlation rules (behaviour) — [`correlation/`](correlation/)
+## Correlation rules (behaviour) -- [`correlation/`](correlation/)
 
 Static strings can be changed; behaviour is harder to hide. These Sigma **correlation** rules encode the
-behaviour-based layer of the defense guide (sections 4.1–4.2 and 4.4). Each references an atomic rule
+behaviour-based layer of the defense guide (sections 4.1-4.2 and 4.4). Each references an atomic rule
 above by its `id`, so **convert the whole `sigma/` tree, not a single correlation file**, or the
 reference will not resolve (the [Sigma test](../tests/sigma/) asserts exactly this dependency).
 
-- **[`correlation/forge_enrich_scan_velocity.yml`](correlation/forge_enrich_scan_velocity.yml)** —
+- **[`correlation/forge_enrich_scan_velocity.yml`](correlation/forge_enrich_scan_velocity.yml)** --
   *Enrichment Scan Velocity*. A burst of `forge-enrich/1.0` probes from one source in a short window
-  (enrichment runs at concurrency 4 with no rate limit) — the velocity the single-request rule misses.
+  (enrichment runs at concurrency 4 with no rate limit) -- the velocity the single-request rule misses.
   `event_count`, `level: high`.
-- **[`correlation/forge_enrich_fanout.yml`](correlation/forge_enrich_fanout.yml)** — *Enrichment
+- **[`correlation/forge_enrich_fanout.yml`](correlation/forge_enrich_fanout.yml)** -- *Enrichment
   Fan-Out*. One source carrying the enrichment User-Agent to many *distinct* hosts: machine-speed breadth
   across an asset list, where the distinct-host count, not request volume, is the tell. `value_count`,
   `level: high`.
-- **[`correlation/forge_guard_block_burst.yml`](correlation/forge_guard_block_burst.yml)** —
-  *Guard-Block Burst*. Repeated platform-guard control markers on one host — an actively engaged FORGE
+- **[`correlation/forge_guard_block_burst.yml`](correlation/forge_guard_block_burst.yml)** --
+  *Guard-Block Burst*. Repeated platform-guard control markers on one host -- an actively engaged FORGE
   run tripping its own guard, not a document that merely quotes the marker. `event_count`, `level: high`.
 - **[`correlation/forge_guard_marker_then_destructive.yml`](correlation/forge_guard_marker_then_destructive.yml)**
-  — *Guard Marker With Destructive Command*. The guard marker and a destructive command co-occurring on
-  one host within a window (defense guide §4.2, multi-stage): combining an FORGE-specific marker with the
+  -- *Guard Marker With Destructive Command*. The guard marker and a destructive command co-occurring on
+  one host within a window (defense guide section 4.2, multi-stage): combining an FORGE-specific marker with the
   otherwise-generic destructive-command signal raises specificity. `temporal`, `level: high`.
 
-Thresholds and windows are conservative defaults — tune them to your baseline. The pure web multi-stage
-case (enumerate → probe → authenticate) still needs base rules specific to your environment, because that
+Thresholds and windows are conservative defaults -- tune them to your baseline. The pure web multi-stage
+case (enumerate -> probe -> authenticate) still needs base rules specific to your environment, because that
 pattern does not reduce to a single FORGE-unique User-Agent; a generic behavioural base template to start
-from is in the [defense guide §4.2](../../docs/defense-en.md), kept out of this tested tree because it
+from is in the [defense guide section 4.2](../../docs/defense-en.md), kept out of this tested tree because it
 cannot be grounded in FORGE source.
 
-## Scope and honesty — read before deploying
+## Scope and honesty -- read before deploying
 
 - **Static indicators can be changed.** An operator can set a different User-Agent or clean up the CA
   file, so the absence of an atomic indicator does **not** mean safety. The durable signal is the
-  behaviour the `correlation/` rules key on — one source chaining recon → enumeration → probing →
+  behaviour the `correlation/` rules key on -- one source chaining recon -> enumeration -> probing ->
   auth/injection attempts, adapting to responses, running without pause.
 - **The destructive-command rule is generic hunting.** It mirrors FORGE's guard deny list, but the same
   commands are run by legitimate administrators. Treat a hit as a lead, allow-list your environment, and

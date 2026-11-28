@@ -37,7 +37,7 @@ func (s *Server) tunnelTools() []actool.CoreTool {
 
 func (s *Server) tunnelTool() actool.CoreTool {
 	return wrTool("tunnel",
-		"Managed in-process TCP/UDP relay for the current authorized task, equivalent to `tunnel listen <local> tcp|udp <host>:<port>`. Binds a local listener, opens one tunnel stream per accepted session to the remote target through the FORGE WebSocket endpoint, and copies bytes both ways until the session closes, max_sessions is reached, duration_seconds elapses, or the call is cancelled (which closes the listener and every remote stream). Requires FORGE_TUNNEL_TOKEN (operator JWT) and optionally FORGE_TUNNEL_URL (default ws://127.0.0.1:8787/api/tunnel/ws) in the server environment; the token is never returned. Returns byte/session counters only — no payload or credential text. No external binary and no shell are used.",
+		"Managed in-process TCP/UDP relay for the current authorized task, equivalent to `tunnel listen <local> tcp|udp <host>:<port>`. Binds a local listener, opens one tunnel stream per accepted session to the remote target through the FORGE WebSocket endpoint, and copies bytes both ways until the session closes, max_sessions is reached, duration_seconds elapses, or the call is cancelled (which closes the listener and every remote stream). Requires FORGE_TUNNEL_TOKEN (operator JWT) and optionally FORGE_TUNNEL_URL (default ws://127.0.0.1:8787/api/tunnel/ws) in the server environment; the token is never returned. Returns byte/session counters only -- no payload or credential text. No external binary and no shell are used.",
 		objSchema(map[string]any{
 			"action": map[string]any{
 				"type":        "string",

@@ -50,8 +50,8 @@ type TaskDTO struct {
 	Tokens             TokenTotalDTO      `json:"tokens"` // whole-task token consumption
 	GoalsTotal         int                `json:"goals_total"`
 	GoalsMet           int                `json:"goals_met"`
-	InFlight           int                `json:"in_flight"`                // 运行中 Worker 数（state=running 的意图）
-	Findings           FindingSeverityDTO `json:"findings"`                 // 该任务已登记的漏洞数（findings 表，按严重度分档）
+	InFlight           int                `json:"in_flight"`                // 运行中 Worker 数(state=running 的意图)
+	Findings           FindingSeverityDTO `json:"findings"`                 // 该任务已登记的漏洞数(findings 表,按严重度分档)
 	ReconCompleted     bool               `json:"recon_completed"`          // recon completion, independent of confirmed findings
 	LLMProfileID       *int64             `json:"llm_profile_id,omitempty"` // LLM profile used for this task; nil = default
 	LLMProfileIDs      []int64            `json:"llm_profile_ids"`
@@ -64,7 +64,7 @@ type TaskDTO struct {
 	CoverageEnabled    bool               `json:"coverage_enabled"` // 资产覆盖度功能开关(创建时定)
 }
 
-// FindingSeverityDTO 是任务列表里按严重度分档的漏洞计数（严重/高/中/低）。
+// FindingSeverityDTO 是任务列表里按严重度分档的漏洞计数(严重/高/中/低).
 type FindingSeverityDTO struct {
 	Critical int `json:"critical"`
 	High     int `json:"high"`
@@ -175,7 +175,7 @@ func trafficDTOs(ex []traffic.ExchangeMeta) []TrafficExchangeDTO {
 	return out
 }
 
-// ---- TaskNode (frontend "TaskNode") — frontier, intents, exploration graph nodes ----
+// ---- TaskNode (frontend "TaskNode") -- frontier, intents, exploration graph nodes ----
 
 type TaskNodeDTO struct {
 	ID           string `json:"id"`
@@ -208,7 +208,7 @@ func taskNodeDTO(n *db.Node) TaskNodeDTO {
 	return d
 }
 
-// GoalDTO is a goal node with its payload unpacked into text/vulnclass — the shape
+// GoalDTO is a goal node with its payload unpacked into text/vulnclass -- the shape
 // the 总览「目标管理」UI works with (vs TaskNodeDTO which carries raw payload JSON).
 type GoalDTO struct {
 	ID                 string  `json:"id"`
@@ -269,7 +269,7 @@ func taskNodeDTOs(in []*db.Node) []TaskNodeDTO {
 	return out
 }
 
-// ---- Edge (frontend "Edge") — exploration edges and asset edges ----
+// ---- Edge (frontend "Edge") -- exploration edges and asset edges ----
 
 type EdgeDTO struct {
 	Src string `json:"src"`
@@ -320,7 +320,7 @@ type FindingDTO struct {
 	TrafficBindings       []db.FindingTrafficBinding `json:"traffic_bindings,omitempty"`
 
 	ID               string `json:"id"`
-	FindingID        string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	FindingID        string `json:"finding_id,omitempty"` // standalone findings-table id -- the handle for status updates
 	VulnClass        string `json:"vulnclass"`
 	Name             string `json:"name,omitempty"` // 漏洞名称;为空时前端回退展示 vulnclass
 	Severity         string `json:"severity"`       // critical | high | medium | low
@@ -412,7 +412,7 @@ func findingDTO(n *db.Node) FindingDTO {
 
 // findingDTOsForTask converts a task's finding nodes to DTOs, stamping each with
 // the owning task's id/description so the global 发现 page can group across tasks.
-// meta maps node id → the standalone findings row (id + status + asset ids), so the
+// meta maps node id -> the standalone findings row (id + status + asset ids), so the
 // per-task view shows the same triage state and anchored assets as the global page;
 // nodes with no row keep the 'pending' default and no finding_id (not editable).
 // assets pre-resolves the anchored asset rows for label rendering.
@@ -549,7 +549,7 @@ func activityDTOs(in []db.Activity) []ActivityDTO {
 	return out
 }
 
-// ---- Agent (frontend "Agent") — string id ----
+// ---- Agent (frontend "Agent") -- string id ----
 
 type AgentDTO struct {
 	ID               string `json:"id"`
@@ -564,11 +564,11 @@ type AgentDTO struct {
 	WebSearch        bool   `json:"web_search"`
 	InteractiveShell bool   `json:"interactive_shell"`
 	LLMProfileID     *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
-	// P3 触发后处理策略(仅自定义 agent 有意义)。
+	// P3 触发后处理策略(仅自定义 agent 有意义).
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
-	// binding counts (populated only by the list endpoint) — shown on agent cards.
+	// binding counts (populated only by the list endpoint) -- shown on agent cards.
 	McpCount   int `json:"mcp_count"`
 	SkillCount int `json:"skill_count"`
 	ToolCount  int `json:"tool_count"`
@@ -602,7 +602,7 @@ func agentDTOs(in []*db.Agent) []AgentDTO {
 	return out
 }
 
-// ---- LLMProfile (frontend "LLMProfile") — string id ----
+// ---- LLMProfile (frontend "LLMProfile") -- string id ----
 
 type LLMProfileDTO struct {
 	ID         string `json:"id"`
@@ -612,8 +612,8 @@ type LLMProfileDTO struct {
 	Proxy      string `json:"proxy,omitempty"`
 	Model      string `json:"model"`
 	APIKeyHint string `json:"api_key_hint,omitempty"`
-	// 提供方类别(工作包 C 的显式分类)："cli"=本地 CLI 适配器(HTTP 凭证绝不入库,
-	// 运行时经本机 codex 子进程执行);""/"http"=历史 HTTP 兼容档案。
+	// 提供方类别(工作包 C 的显式分类):"cli"=本地 CLI 适配器(HTTP 凭证绝不入库,
+	// 运行时经本机 codex 子进程执行);""/"http"=历史 HTTP 兼容档案.
 	Kind string `json:"kind"`
 	// CLI profiles contain an adapter, executable override and opaque mounted
 	// credential-source ID; no credential path is returned to the browser.
@@ -632,23 +632,23 @@ type LLMProfileDTO struct {
 	ThinkingType                string     `json:"thinking_type"`
 	ReasoningEffort             string     `json:"reasoning_effort"`
 	IsDefault                   bool       `json:"is_default"`
-	// 轮询(故障转移)参数：priority 越大越先被选中(激活配置恒为链首)；
-	// pool_exclude=true 则不作为故障转移目标，但仍可被 agent/任务显式绑定。
+	// 轮询(故障转移)参数:priority 越大越先被选中(激活配置恒为链首);
+	// pool_exclude=true 则不作为故障转移目标,但仍可被 agent/任务显式绑定.
 	Priority    int  `json:"priority"`
 	PoolExclude bool `json:"pool_exclude"`
-	// 收发模式：true=流式(SSE) | false=非流式。没有 omitempty —— false 必须出现在
-	// 响应里，否则前端读不到「非流式」，开关会回落成默认的流式。
+	// 收发模式:true=流式(SSE) | false=非流式.没有 omitempty ---- false 必须出现在
+	// 响应里,否则前端读不到「非流式」,开关会回落成默认的流式.
 	Streaming bool `json:"streaming"`
-	// 单次回复输出上限(0=不发送，由服务端默认值决定)，以及它用哪个请求字段名
-	// (''=max_tokens | 'max_completion_tokens'，仅 openai 格式有意义)。
+	// 单次回复输出上限(0=不发送,由服务端默认值决定),以及它用哪个请求字段名
+	// (''=max_tokens | 'max_completion_tokens',仅 openai 格式有意义).
 	MaxTokens      int    `json:"max_tokens"`
 	MaxTokensField string `json:"max_tokens_field"`
-	// 自定义会话头名：非空时每次请求带该 HTTP 头，头值=当前会话/意图的 session id。
-	// ''=不发送。用于按 session-id 头做提示缓存/粘性路由的网关。
+	// 自定义会话头名:非空时每次请求带该 HTTP 头,头值=当前会话/意图的 session id.
+	// ''=不发送.用于按 session-id 头做提示缓存/粘性路由的网关.
 	SessionHeaderKey string `json:"session_header_key"`
-	// 本配置对重试的覆盖(建连/空响应/同 provider 安全窗口)。每项 attempts:
-	// 0=继承全局策略 | -1=关闭该层重试 | >0=次数；interval_ms: 0=用默认指数退避 |
-	// >0=改用该固定毫秒间隔。全 0 = 完全跟随全局，即历史行为。
+	// 本配置对重试的覆盖(建连/空响应/同 provider 安全窗口).每项 attempts:
+	// 0=继承全局策略 | -1=关闭该层重试 | >0=次数;interval_ms: 0=用默认指数退避 |
+	// >0=改用该固定毫秒间隔.全 0 = 完全跟随全局,即历史行为.
 	Retry db.RetryOverride `json:"retry"`
 }
 

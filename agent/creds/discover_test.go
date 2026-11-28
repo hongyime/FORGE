@@ -121,7 +121,7 @@ func TestCredsDiscoverMasksAndDedupes(t *testing.T) {
 	}
 
 	claude := findingBySource(t, rep, ".claude.json")
-	wantHint := fakeClaudeKey[:4] + "…" + fakeClaudeKey[len(fakeClaudeKey)-4:] +
+	wantHint := fakeClaudeKey[:4] + "..." + fakeClaudeKey[len(fakeClaudeKey)-4:] +
 		fmt.Sprintf(" (len=%d)", len(fakeClaudeKey))
 	if claude.Hint != wantHint {
 		t.Fatalf("claude hint=%q, want %q", claude.Hint, wantHint)

@@ -58,7 +58,7 @@ reconfigures a sensor.
 
 ## Placeholders
 
-- `{host}` — an in-scope host identifier.
+- `{host}` -- an in-scope host identifier.
 
 ## Provenance
 

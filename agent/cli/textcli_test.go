@@ -213,7 +213,7 @@ func TestOpencodeAuthRejectsUnstructuredTokenText(t *testing.T) {
 	if opencodeAuthReady("token available for google") {
 		t.Fatal("generic token text must not count as an authenticated opencode credential")
 	}
-	if !opencodeAuthReady("●  OpenAI oauth\n●  Z.AI Coding Plan api") {
+	if !opencodeAuthReady("*  OpenAI oauth\n*  Z.AI Coding Plan api") {
 		t.Fatal("structured opencode credential rows should count as authenticated")
 	}
 }

@@ -73,7 +73,7 @@ func classifyDiscoveryVersion(d *Discovery, name, out string, spec AdapterSpec, 
 			return
 		}
 		d.Version = name + " " + v
-		d.Hint = fmt.Sprintf("%s is installed but not adapted by FORGE; discovery only — no model turns are routed to it", name)
+		d.Hint = fmt.Sprintf("%s is installed but not adapted by FORGE; discovery only -- no model turns are routed to it", name)
 	}
 }
 

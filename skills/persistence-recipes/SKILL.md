@@ -37,7 +37,7 @@ target list are the only admission boundary.
 | `persist-webshell` | web-shell placement with an execution proof | low-priv-creds | persistence | 5 | target |
 | `persist-bind-listener` | bind listener through the managed tunnel tool | low-priv-creds | persistence, foothold | 4 | target + local |
 | `persist-cloud-reference` | pointer to the cloud packs' persistence recipes | none | persistence | 3 | local |
-| `persist-restore` | companion restore for every persistence inverse | none | — | 3 | target |
+| `persist-restore` | companion restore for every persistence inverse | none | -- | 3 | target |
 
 `lateral-service-pivot` declares `entry: none` because it only measures an
 internal segment already reachable from the foothold. `persist-cloud-reference`
@@ -110,22 +110,22 @@ pack never bundles, downloads or executes a third-party payload.
 
 ## Placeholders
 
-- `{host}` / `{task_id}` — the authorized target and the task-scoped marker every
+- `{host}` / `{task_id}` -- the authorized target and the task-scoped marker every
   persisted artifact carries.
-- `{ssh_target}` — `user@host` for the planted-key channel; `{ssh_key_dir}` — the
+- `{ssh_target}` -- `user@host` for the planted-key channel; `{ssh_key_dir}` -- the
   `0700` directory that holds the generated keypair.
-- `{cred_file}` — a `0600` handle holding the harvested credential; `{username}`
-  — the account bound to that handle; `{service}` — the service family to probe
+- `{cred_file}` -- a `0600` handle holding the harvested credential; `{username}`
+  -- the account bound to that handle; `{service}` -- the service family to probe
   (`ssh`, `smb`, `winrm`).
-- `{internal_host}` / `{internal_port}` — the internal segment the pivot probe
+- `{internal_host}` / `{internal_port}` -- the internal segment the pivot probe
   measures.
-- `{task_command}` — the command a scheduled task runs; `{cron_command}` — the
-  command a cron entry schedules; `{service_bin}` — the binary a service unit
-  runs; `{wmi_payload}` — the command line a WMI consumer runs.
-- `{web_root}` — the document root a web shell is written under;
-  `{webshell_url}` — the URL the execution proof requests.
-- `{bind_addr}` / `{bind_port}` — the internal address and port of the bind
-  listener; `{bind_target}` — the `host:port` the managed tunnel relays it to.
+- `{task_command}` -- the command a scheduled task runs; `{cron_command}` -- the
+  command a cron entry schedules; `{service_bin}` -- the binary a service unit
+  runs; `{wmi_payload}` -- the command line a WMI consumer runs.
+- `{web_root}` -- the document root a web shell is written under;
+  `{webshell_url}` -- the URL the execution proof requests.
+- `{bind_addr}` / `{bind_port}` -- the internal address and port of the bind
+  listener; `{bind_target}` -- the `host:port` the managed tunnel relays it to.
 
 ## Provenance
 

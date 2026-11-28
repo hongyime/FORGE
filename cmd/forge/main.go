@@ -92,7 +92,7 @@ func run() int {
 	server.StartLogCapture()
 
 	// surface which config file the binary reads (absolute, so `go run`'s relative
-	// "config.json" — resolved against the CWD — is unambiguous).
+	// "config.json" -- resolved against the CWD -- is unambiguous).
 	cfgPath := config.Path()
 	if abs, e := filepath.Abs(cfgPath); e == nil {
 		cfgPath = abs

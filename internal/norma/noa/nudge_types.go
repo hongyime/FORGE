@@ -10,7 +10,7 @@ type RangeInfo struct {
 	// Tokens and Chars size the span; Chars drives the per-batch minimum.
 	Tokens int
 	Chars  int
-	// ToolPct and TextPct are rounded percentages of the span's composition —
+	// ToolPct and TextPct are rounded percentages of the span's composition --
 	// a tool-heavy span is usually the cheapest thing to compress.
 	ToolPct int
 	TextPct int
@@ -68,7 +68,7 @@ type NudgeBreakdown struct {
 // without touching the decision logic.
 type NudgeDecision struct {
 	ShouldInject bool
-	// Reason carries the decision diagnostics whether or not it injected —
+	// Reason carries the decision diagnostics whether or not it injected --
 	// a suppressed nudge is often the thing being debugged.
 	Reason string
 	// Tier is the tier being asked for; 0 when nothing is injected.
@@ -80,9 +80,9 @@ type NudgeDecision struct {
 	ActiveBlockSpans   []BlockSpan
 	// TierTargetBlocks are the blocks a tier-2/3 nudge asks to consolidate.
 	//
-	// Deviation from docs §6.5, which types this []string: the renderer
-	// (§6.7 formatTierTargetBlocks) prints each block's message count, token
-	// delta and topic, none of which an id alone carries. §6.7 is the binding
+	// Deviation from docs section 6.5, which types this []string: the renderer
+	// (section 6.7 formatTierTargetBlocks) prints each block's message count, token
+	// delta and topic, none of which an id alone carries. section 6.7 is the binding
 	// requirement.
 	TierTargetBlocks []CompressionBlock
 

@@ -47,7 +47,7 @@ echo "== 3/4  each atomic indicator survives into the compiled query =="
 # robust across splunk-backend releases. These strings come straight from the
 # rule bodies, which are grounded in this repository's source. The last one is
 # the recording-proxy CA filename, grounded in traffic/traffic.go.
-for ind in 'forge-enrich/1.0' '【FORGE 平台管控·非目标防御】' 'mitmproxy-ca-cert.pem'; do
+for ind in 'forge-enrich/1.0' '【FORGE 平台管控.非目标防御】' 'mitmproxy-ca-cert.pem'; do
   if printf '%s' "$tree_out" | grep -qF "$ind"; then
     pass "indicator present: $ind"
   else
@@ -74,7 +74,7 @@ if sigma convert -t splunk --without-pipeline \
      /sigma/correlation/forge_enrich_scan_velocity.yml >/dev/null 2>&1; then
   bad  "a correlation rule converted alone (its base-rule reference is not enforced)"
 else
-  pass "correlation rule fails to convert alone — it requires its atomic base rule"
+  pass "correlation rule fails to convert alone -- it requires its atomic base rule"
 fi
 
 echo
