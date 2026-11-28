@@ -65,17 +65,17 @@ Reasons in the output:
 
 ## Deliberate term choices
 
-- Bare `360` and bare `密码` are not terms; they generate large numbers of
+- Bare `360` and bare `password` are not terms; they generate large numbers of
   false positives (company name, password-reset web bugs). Specific compounds
-  such as `360杀毒`, `浏览器密码`, `密码本`, `密码hash` are used instead.
-- `越权` / `垂直越权` / `水平越权` are treated as the web-layer form of
+  such as `360 antivirus`, `browser password`, `password book`, and `password hash` are used instead.
+- `authorization bypass` / `vertical authorization bypass` / `horizontal authorization bypass` are treated as the web-layer form of
   privilege escalation. The corpus is dominated by web/IDOR reports, so this
   keeps the area meaningful; it is a documented taxonomy choice, not a claim
   that every IDOR is local root escalation.
 - `sandbox-detection` also accepts anti-VM / environment-detection signals
-  (`虚拟机`, `设备指纹`, `行为分析`, `人机识别`). The corpus contains little
+  (`virtual machine`, `device fingerprint`, `behavior analysis`, `human verification`). The corpus contains little
   malware-sandbox literature, and these are the closest available signals.
-- `tunneling` includes internal-network penetration (`内网渗透`) and port
+- `tunneling` includes internal-network assessment and port
   forwarding/proxy terms. A network-programming reference that covers local
   port forwarding can therefore appear in this area.
 

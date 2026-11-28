@@ -53,7 +53,7 @@ hold the same description:
 4. No stemming and no stopword list: both would need a versioned table and
    would make rebuild stability depend on that table.
 
-Example: `SQL注入检测` -> `sql`, `注入`, `入检`, `检测`.
+Example: `SQL injection detection` -> `sql`, `injection`, `detection`.
 
 ## Index
 
@@ -67,7 +67,7 @@ sorted by code point and postings are stored sorted by document id:
  "params":{"b":0.75,"k1":1.2,"min_df":2},
  "schema":1,
  "stats":{"avgdl":964.910068,"docs":1023,"postings":272922,"terms":43429,"tokens":987103},
- "terms":{"注入":{"idf":4.12,"postings":[[0,2],[5,1]]}}}
+ "terms":{"injection":{"idf":4.12,"postings":[[0,2],[5,1]]}}}
 ```
 
 `idf` is `ln(1 + (N - df + 0.5) / (df + 0.5))`, rounded to 6 decimals.
