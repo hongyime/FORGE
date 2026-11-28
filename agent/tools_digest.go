@@ -143,7 +143,7 @@ func (t *ToolSet) expandDigest() actool.CoreTool {
 			list := make([]map[string]any, 0, len(members))
 			for _, m := range members {
 				entry := t.digestMemberEntry(store, m)
-				if srcTaskID > 0 { // 关联任务的成员:只读,带继承标记(section 2)
+				if srcTaskID > 0 { // related-task member: read-only and marked inherited (section 2)
 					entry["inherited"] = true
 					entry["source_task_id"] = srcTaskID
 				}

@@ -9,10 +9,10 @@ import (
 )
 
 type ToolSeed struct {
-	Key    string         // = CoreTool.Name(),主键,不可改
-	Desc   string         // 顶层描述(可在 UI 覆盖)
-	Schema map[string]any // 参数 JSON-Schema(结构只读,description/default 可在 UI 改)
-	Agents []string       // 默认绑定的 agent key(worker/planner/mainagent)
+	Key    string         // = CoreTool.Name(), primary key, immutable
+	Desc   string         // top-level description (overridable in the UI)
+	Schema map[string]any // parameter JSON Schema (structure read-only; description/default overridable in UI)
+	Agents []string       // default agent bindings (worker/planner/mainagent)
 }
 
 //
@@ -63,7 +63,7 @@ func BuiltinToolSeeds() []ToolSeed {
 		a := m[k]
 		agents := a.agents
 		if defaultUnbound[k] {
-			agents = []string{} // 入目录,可手动绑,但默认不给任何 agent(存 [] 而非 null,与其它工具一致)
+			agents = []string{} // add to catalog for manual binding, but bind no agent by default (store [] rather than null)
 		}
 		out = append(out, ToolSeed{
 			Key:    k,

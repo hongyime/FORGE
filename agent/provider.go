@@ -239,7 +239,7 @@ func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
 		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		APIKey:  strings.TrimSpace(apiKey),
 		Proxy:   strings.TrimSpace(proxy),
-		Stream:  true, // 默认流式;调用方按 profile 覆盖
+		Stream:  true, // streaming by default; caller overrides from profile
 	}
 	switch strings.TrimSpace(provider) {
 	case "openai":
@@ -376,7 +376,7 @@ func IsQuotaExhaustedMessage(message string) bool {
 		"exceeded your current quota", "billing_hard_limit_reached",
 		"billing hard limit", "billing_not_active", "credit balance", "insufficient credit",
 		"insufficient balance", "balance is too low", "payment required", "status 402",
-		"余额不足", "额度不足", "额度已用尽", "欠费",
+		"insufficient balance", "quota exhausted", "quota used", "payment overdue",
 	}
 	for _, marker := range markers {
 		if strings.Contains(message, marker) {
@@ -470,7 +470,7 @@ func quotaAwareHTTPClient(proxy, sessionHeaderKey string) (*http.Client, error) 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	proxy = strings.TrimSpace(proxy)
 	if proxy == "" {
-		transport.Proxy = nil // 留空=直连,不回退 HTTP_PROXY/HTTPS_PROXY 环境变量
+		transport.Proxy = nil // empty means direct connection; do not fall back to HTTP_PROXY/HTTPS_PROXY
 	} else {
 		proxyURL, err := url.Parse(proxy)
 		if err != nil {
