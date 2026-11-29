@@ -1,0 +1,252 @@
+package noa
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestReferencesRemainStableAndProtectedMessagesAreUnaddressable(t *testing.T) {
+	if got := IndexToRef(MinRefIndex); got != "m00001" {
+		t.Fatalf("first ref = %q", got)
+	}
+	if got := IndexToRef(MaxRefIndex); got != "m99999" {
+		t.Fatalf("last ref = %q", got)
+	}
+	for _, ref := range []string{"", "m0", "m100000", "x00001"} {
+		if _, ok := RefToIndex(ref); ok {
+			t.Fatalf("invalid ref %q parsed", ref)
+		}
+	}
+	if got, ok := RefToIndex(" M5 "); !ok || got != 5 {
+		t.Fatalf("padded ref parsed as %d, %v", got, ok)
+	}
+
+	existing := MessageRefMap{
+		ByRaw: map[string]string{"old": "m00002"},
+		ByRef: map[string]string{"m00002": "old"},
+	}
+	result := AssignRefs([]CoreMessage{
+		{ID: "new"},
+		{ID: "protected", ToolName: "vault"},
+		{ID: "skip"},
+		{ID: "old"},
+	}, AssignRefsOptions{
+		Existing:    existing,
+		NextIndex:   1,
+		IsProtected: func(m CoreMessage) bool { return m.ID == "protected" },
+		ShouldSkip:  func(m CoreMessage) bool { return m.ID == "skip" },
+	})
+	if result.NewlyAssigned != 1 || result.NextIndex != 2 {
+		t.Fatalf("assignment result = %+v", result)
+	}
+	if got := result.Map.ByRaw["new"]; got != "m00001" {
+		t.Fatalf("new ref = %q", got)
+	}
+	if got := result.Map.ByRaw["protected"]; got != BlockedRef {
+		t.Fatalf("protected ref = %q", got)
+	}
+	if _, ok := result.Map.ByRaw["skip"]; ok {
+		t.Fatal("skipped message received a ref")
+	}
+	if got := result.Map.ByRaw["old"]; got != "m00002" {
+		t.Fatalf("old ref was reassigned to %q", got)
+	}
+	if got := HighestUsedIndex(result.Map); got != 2 {
+		t.Fatalf("highest used index = %d", got)
+	}
+}
+
+func TestStateHelpersPreserveCoverageAndCloneIsolation(t *testing.T) {
+	state := CreateInitialState("session", "/archive")
+	if state.NextBlockID != 1 || state.MessageRefs.ByRaw == nil || state.Nudge.LastShownByTier == nil {
+		t.Fatalf("initial state not initialized: %+v", state)
+	}
+	if got := AllocateBlockID(&state); got != "b1" {
+		t.Fatalf("first block id = %q", got)
+	}
+	if got := AllocateBlockID(&state); got != "b2" {
+		t.Fatalf("second block id = %q", got)
+	}
+	for _, in := range []string{"b0003", "3", " B4(T2) "} {
+		if got, ok := ParseBlockID(in); !ok || got == "" {
+			t.Fatalf("block id %q parsed as %q, %v", in, got, ok)
+		}
+	}
+	if _, ok := ParseBlockID("b0"); ok {
+		t.Fatal("zero block id parsed")
+	}
+
+	state.Blocks = []CompressionBlock{
+		{BlockID: "b1", Active: true, EffectiveMessageIDs: []string{"m1", "m2"}},
+		{BlockID: "b2", Active: false, EffectiveMessageIDs: []string{"m2", "m3"}},
+	}
+	state.MessageRefs.ByRaw["m1"] = "m00001"
+	state.MessageRefs.ByRef["m00001"] = "m1"
+	state.TokenSnapshot["m00001"] = 9
+	state.Nudge.LastShownByTier[1] = 100
+	if got := CoveredMessageIDs(state); len(got) != 2 || !got["m1"] || !got["m2"] {
+		t.Fatalf("covered ids = %#v", got)
+	}
+	if got := ActiveBlocks(state); len(got) != 1 || got[0].BlockID != "b1" {
+		t.Fatalf("active blocks = %#v", got)
+	}
+	clone := CloneState(state)
+	clone.Blocks[0].EffectiveMessageIDs[0] = "changed"
+	clone.MessageRefs.ByRaw["m1"] = "changed"
+	clone.TokenSnapshot["m00001"] = 0
+	clone.Nudge.LastShownByTier[1] = 0
+	if state.Blocks[0].EffectiveMessageIDs[0] != "m1" || state.MessageRefs.ByRaw["m1"] != "m00001" || state.TokenSnapshot["m00001"] != 9 || state.Nudge.LastShownByTier[1] != 100 {
+		t.Fatal("CloneState shared mutable state")
+	}
+}
+
+func TestConfigProtectionAndTokenInvariants(t *testing.T) {
+	cfg := DefaultConfig(100_000)
+	if warnings := ValidateConfig(cfg); len(warnings) != 0 {
+		t.Fatalf("default config warnings = %v", warnings)
+	}
+	if got := cfg.minPressureBenefit(); got != 5_000 {
+		t.Fatalf("minimum pressure benefit = %d", got)
+	}
+	override := 17
+	cfg.Nudge.MinPressureBenefitTokens = &override
+	if got := cfg.minPressureBenefit(); got != 17 {
+		t.Fatalf("overridden pressure benefit = %d", got)
+	}
+	broken := cfg
+	broken.ModelContextLimit = 0
+	broken.Nudge.MinContextLimitPct = 0.9
+	broken.Nudge.MaxContextLimitPct = 0.8
+	broken.Nudge.EmergencyThresholdPct = 0.7
+	broken.Truncate.Threshold = 2
+	broken.Tiers.Tier2Trigger = 0
+	broken.Tiers.Tier3Trigger = 0
+	broken.Tiers.MaxTier = 4
+	broken.Compress.MinSummaryLength = broken.Compress.MaxSummaryLength
+	broken.MaxCompressAttempts = 0
+	if warnings := ValidateConfig(broken); len(warnings) < 8 {
+		t.Fatalf("broken config emitted only %d warnings: %v", len(warnings), warnings)
+	}
+
+	cfg.ProtectedTools = []string{"vault*"}
+	cfg.IsToolProtected = func(name string) bool { return name == "host" }
+	for _, m := range []CoreMessage{{ToolName: CompressToolName}, {ToolName: "VaUlTRead"}, {ToolName: "host"}} {
+		if !IsMessageProtected(m, cfg) {
+			t.Fatalf("%q should be protected", m.ToolName)
+		}
+	}
+	if IsMessageProtected(CoreMessage{ToolName: "other"}, cfg) || IsMessageProtected(CoreMessage{}, cfg) {
+		t.Fatal("unconfigured tool became protected")
+	}
+	if !MatchToolPattern("READ*", "readFile") || MatchToolPattern("read*", "grep") || MatchToolPattern("", "read") {
+		t.Fatal("tool pattern matching violated exact/prefix contract")
+	}
+	if !IsNeverPreserveRecentTool(CoreMessage{ToolName: "grep"}) || IsNeverPreserveRecentTool(CoreMessage{ToolName: "vault"}) {
+		t.Fatal("recent-tool classification incorrect")
+	}
+	if got := DefaultCountTokens("abcd一あ가😀"); got != 5 {
+		t.Fatalf("mixed token count = %d", got)
+	}
+	if got := EstimateTokensFast("😀😀😀😀😀"); got != 2 {
+		t.Fatalf("fast token count = %d", got)
+	}
+	if got := CountMessageTokens(CoreMessage{Text: "abcd"}, nil); got != 1 {
+		t.Fatalf("default message count = %d", got)
+	}
+	if got := CountMessageTokens(CoreMessage{Text: "ignored"}, func(string) int { return 7 }); got != 7 {
+		t.Fatalf("injected counter = %d", got)
+	}
+}
+
+func TestTurnAndPairIntegrityNeverSplitProviderExchanges(t *testing.T) {
+	msgs := []CoreMessage{
+		{ID: "r", Role: RoleAssistant, ContentType: CTReasoning},
+		{ID: "call", Role: RoleAssistant, ContentType: CTToolCall, ToolCallID: "c"},
+		{ID: "result", Role: RoleTool, ContentType: CTToolResult, ToolCallID: "c"},
+		{ID: "text", Role: RoleUser, ContentType: CTText},
+	}
+	groups := ComputeTurnGroups(msgs)
+	if len(groups) != 1 || !slices.Equal(groups[0].indices(), []int{0, 1, 2}) {
+		t.Fatalf("turn groups = %#v", groups)
+	}
+	folded, withdrawn := WithdrawSplitTurns(msgs, map[string]bool{"r": true})
+	if len(folded) != 0 || !slices.Equal(withdrawn, []string{"r"}) {
+		t.Fatalf("split turn was not withdrawn: %#v %#v", folded, withdrawn)
+	}
+	if got, _ := WithdrawSplitTurns(msgs, map[string]bool{"r": true, "call": true, "result": true}); len(got) != 3 {
+		t.Fatal("fully folded turn should remain foldable")
+	}
+
+	if start, end := AdjustBoundariesForToolPairs(1, 1, msgs, 2); start != 1 || end != 2 {
+		t.Fatalf("tool pair bounds = %d,%d", start, end)
+	}
+	if start, end := AdjustBoundariesForReasoningPairs(1, 1, msgs); start != 0 || end != 1 {
+		t.Fatalf("reasoning bounds = %d,%d", start, end)
+	}
+	if start, end := ApplyPairBoundaryAdjustments(1, 1, msgs); start != 0 || end != 2 {
+		t.Fatalf("combined bounds = %d,%d", start, end)
+	}
+	if start, end := AdjustBoundariesForToolPairs(-1, 1, msgs, 2); start != -1 || end != 1 {
+		t.Fatalf("invalid bounds changed to %d,%d", start, end)
+	}
+}
+
+func TestBoundariesTierAndTruncationRespectDataOwnership(t *testing.T) {
+	state := CreateInitialState("s", "/a")
+	state.MessageRefs = MessageRefMap{ByRaw: map[string]string{"one": "m00001", "two": "m00002"}, ByRef: map[string]string{"m00001": "one", "m00002": "two"}}
+	state.Blocks = []CompressionBlock{{BlockID: "b1", Tier: 1, Active: true, EffectiveMessageIDs: []string{"one"}}}
+	msgs := []CoreMessage{
+		{ID: SummaryMessageID("b1"), Role: RoleUser, ContentType: CTText, Text: SummaryHeader},
+		{ID: "two", Role: RoleUser, ContentType: CTText, Text: "keep"},
+	}
+	rangeByBlock, err := ResolveBoundaries("b1", "m00002", msgs, state)
+	if err != nil || rangeByBlock.Kind != BoundaryBlock || rangeByBlock.StartIndex != 0 || rangeByBlock.EndIndex != 1 || !slices.Equal(rangeByBlock.MessageIDs, []string{"two"}) || !slices.Equal(rangeByBlock.NestedBlockIDs, []string{"b1"}) {
+		t.Fatalf("block range = %#v, err=%v", rangeByBlock, err)
+	}
+	if _, err := ResolveBoundaries("nope", "m1", msgs, state); err == nil || err.Kind != NotFoundInvalid {
+		t.Fatalf("invalid boundary err = %#v", err)
+	}
+	if got, ok := ParseBoundary("M2"); !ok || got.kind != BoundaryMessage || got.raw != "m00002" {
+		t.Fatalf("message boundary = %#v, %v", got, ok)
+	}
+
+	decision := DecideTier(ResolvedRange{Kind: BoundaryBlock, NestedBlockIDs: []string{"b1"}}, state, DefaultConfig(1000))
+	if decision.TargetTier != 1 || decision.OutputTier != 2 || !slices.Equal(decision.ConsumedBlockIDs, []string{"b1"}) || IsTerminalRewrite(decision, 0, DefaultConfig(1000)) {
+		t.Fatalf("tier decision = %#v", decision)
+	}
+	terminal := TierDecision{TargetTier: 3, OutputTier: 3}
+	if !IsTerminalRewrite(terminal, 0, DefaultConfig(1000)) || IsTerminalRewrite(terminal, 1, DefaultConfig(1000)) {
+		t.Fatal("terminal rewrite guard incorrect")
+	}
+
+	large := strings.Repeat("x", 5_001)
+	config := DefaultConfig(1_000)
+	config.Truncate.Threshold = 0.5
+	config.PreserveRecentMessages = 0
+	result := TruncateLargeToolOutputs([]CoreMessage{{ID: "tool", ContentType: CTToolResult, Text: large}}, 1_000, config, func(s string) int { return len(s) })
+	if result.TruncatedCount != 1 || result.SavedTokens <= 0 || !strings.Contains(result.Messages[0].Text, TruncationMarker) || result.Messages[0].Text == large {
+		t.Fatalf("truncate result = %+v", result)
+	}
+}
+
+func TestArchiveRenderingKeepsOriginalContentAndSafeFences(t *testing.T) {
+	rendered := string(RenderArchive(ArchiveRenderInput{
+		BlockID: "b1", Tier: 1, SessionID: "s", CreatedAt: "now", StartRef: "m00001", EndRef: "m00002", Topic: "topic", Summary: "summary",
+		Entries: []ArchiveEntry{
+			{Message: &CoreMessage{Role: RoleAssistant, ContentType: CTToolCall, ToolName: "tool", Text: "```json\n{}\n```"}, Ref: "m00001"},
+			{Message: &CoreMessage{Role: RoleUser, ContentType: CTText, Text: "original"}, Ref: "m00002"},
+		}, OriginalTokens: 12,
+	}))
+	for _, want := range []string{"block: b1", "# Archive b1", "summary", "original", "````json", "````"} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("archive missing %q:\n%s", want, rendered)
+		}
+	}
+	if got := ArchiveFileName("b1", "m00001", "m00002"); got != "b1_m00001-m00002.md" {
+		t.Fatalf("archive filename = %q", got)
+	}
+	if got := ArchiveTierDir(2); got != "tier2" {
+		t.Fatalf("archive tier directory = %q", got)
+	}
+}
