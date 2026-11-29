@@ -69,9 +69,13 @@ func TestOAuthProfileResolutionFailsClosed(t *testing.T) {
 }
 
 func TestUnsupportedOAuthAdapterFailsClosed(t *testing.T) {
-	_, err := (&Server{}).oauthProviderForProfile(&db.LLMProfile{ID: 1, Kind: "oauth", CredentialSourceRef: "kiro-cli", CredentialVerificationState: "ready"})
-	if !errors.Is(err, db.ErrOAuthReLoginRequired) {
-		t.Fatalf("unsupported direct OAuth adapter error = %v", err)
+	for _, adapter := range []string{"opencode", "pi", "agy", "kiro-cli"} {
+		t.Run(adapter, func(t *testing.T) {
+			_, err := (&Server{}).oauthProviderForProfile(&db.LLMProfile{ID: 1, Kind: "oauth", CredentialSourceRef: adapter, CredentialVerificationState: "ready"})
+			if !errors.Is(err, db.ErrOAuthReLoginRequired) {
+				t.Fatalf("unsupported direct OAuth adapter error = %v", err)
+			}
+		})
 	}
 }
 
