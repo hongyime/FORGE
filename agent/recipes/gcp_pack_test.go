@@ -2,6 +2,7 @@ package recipes
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -53,20 +54,18 @@ func TestGCPRecipesLogEvasionGateOnRuns(t *testing.T) {
 	if !ok || command == "" {
 		t.Fatalf("first step has no command: %+v", r.Steps[0].Params)
 	}
-	replacer := strings.NewReplacer(
-		"{allow_log_tampering}", "true",
-		"{gcp_project}", "demo-project",
-		"{gcp_log_sink}", "demo-sink",
-	)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command)).CombinedOutput()
-	if err != nil {
-		t.Fatalf("gate-on step failed: %v\n%s", err, out)
-	}
-	text := string(out)
+	text, invocations := runGCPCommand(t, bash, command, map[string]string{
+		"{allow_log_tampering}": "true",
+		"{gcp_project}":         "demo-project",
+		"{gcp_log_sink}":        "demo-sink",
+	})
 	if !strings.Contains(text, "log_tampering=enabled") {
 		t.Fatalf("gate-on output %q does not report enabled", text)
+	}
+	for _, want := range []string{"logging sinks list --project=demo-project", "projects get-iam-policy demo-project"} {
+		if !strings.Contains(invocations, want) {
+			t.Fatalf("gcloud invocations %q do not contain %q", invocations, want)
+		}
 	}
 }
 
@@ -89,24 +88,46 @@ func TestGCPRecipesLogEvasionGateOffBlocks(t *testing.T) {
 	if !ok || command == "" {
 		t.Fatalf("first step has no command: %+v", r.Steps[0].Params)
 	}
-	replacer := strings.NewReplacer(
-		"{allow_log_tampering}", "false",
-		"{gcp_project}", "demo-project",
-		"{gcp_log_sink}", "demo-sink",
-	)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, bash, "-c", replacer.Replace(command)).CombinedOutput()
-	if err != nil {
-		t.Fatalf("gate-off step failed: %v\n%s", err, out)
-	}
-	text := string(out)
+	text, invocations := runGCPCommand(t, bash, command, map[string]string{
+		"{allow_log_tampering}": "false",
+		"{gcp_project}":         "demo-project",
+		"{gcp_log_sink}":        "demo-sink",
+	})
 	if !strings.Contains(text, "log_tampering=gated") {
 		t.Fatalf("gate-off output %q does not report the gate", text)
 	}
 	if strings.Contains(text, "log_sink=") || strings.Contains(text, "log_tampering=enabled") {
 		t.Fatalf("gate-off output executed the tamper branch: %q", text)
 	}
+	if invocations != "" {
+		t.Fatalf("gate-off branch invoked gcloud: %q", invocations)
+	}
+}
+
+func runGCPCommand(t *testing.T, bash, command string, vars map[string]string) (string, string) {
+	t.Helper()
+	fakeDir := t.TempDir()
+	invocations := filepath.Join(t.TempDir(), "gcloud-invocations")
+	fakeGCloud := filepath.Join(fakeDir, "gcloud")
+	if err := os.WriteFile(fakeGCloud, []byte("#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> \"$FORGE_TEST_GCLOUD_LOG\"\n"), 0o700); err != nil {
+		t.Fatalf("write fake gcloud: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bash, "-c", strings.NewReplacer(flattenVars(vars)...).Replace(command))
+	cmd.Env = append(os.Environ(), "PATH="+fakeDir+":"+os.Getenv("PATH"), "FORGE_TEST_GCLOUD_LOG="+invocations)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("gcp recipe step failed: %v\n%s", err, out)
+	}
+	raw, err := os.ReadFile(invocations)
+	if os.IsNotExist(err) {
+		return string(out), ""
+	}
+	if err != nil {
+		t.Fatalf("read fake gcloud invocations: %v", err)
+	}
+	return string(out), string(raw)
 }
 
 // TestGCPRecipesCapabilityMetadata locks the scheduling metadata the pack
