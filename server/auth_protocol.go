@@ -40,6 +40,12 @@ func (s *Server) recordJWTAlgConfusion(ctx context.Context, taskID int64, output
 	if !ok || task.Store == nil {
 		return 0, nil
 	}
+	var assetIDs []int64
+	if as := s.m.Assets(); as != nil {
+		if assets, aerr := as.QueryByTask(taskID, "", 100, 0); aerr == nil {
+			assetIDs = typedReconAnchors(assets)
+		}
+	}
 	count := 0
 	for _, line := range parseJWTAlgConfusion(output) {
 		_, err := task.Store.RecordFinding(ctx, db.RecordFindingInput{
@@ -48,6 +54,7 @@ func (s *Server) recordJWTAlgConfusion(ctx context.Context, taskID int64, output
 			Severity: db.SeverityHigh,
 			Summary:  "jwt_tool reported an algorithm-confusion / alg:none acceptance",
 			Evidence: report.MaskSecrets(line), Worker: "jwt_tool",
+			AssetIDs: assetIDs,
 		})
 		if err != nil {
 			return count, err

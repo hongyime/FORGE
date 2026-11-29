@@ -104,6 +104,11 @@ func TestHTTPPostureBoundedRequests(t *testing.T) {
 
 func TestJWTAlgConfusionDetected(t *testing.T) {
 	s, task, taskID := authProtocolTask(t)
+	if _, err := s.m.Assets().UpsertHTTPService(db.UpsertHTTPServiceReq{
+		URL: "https://jwt.example.test", TaskID: taskID,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	const rawToken = "SECRETTOKEN123456"
 	output := "VULNERABLE: alg:none accepted token=" + rawToken
 	count, err := s.recordJWTAlgConfusion(context.Background(), taskID, output)

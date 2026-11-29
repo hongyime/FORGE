@@ -24,14 +24,13 @@ import (
 //
 
 type notifyFixture struct {
-	s       *Server
-	pg      *db.DB
-	request func(method, path, body string) *httptest.ResponseRecorder
-	n       *Notifier
-
-	taskID int64
-	expID  int64
-
+	s           *Server
+	pg          *db.DB
+	request     func(method, path, body string) *httptest.ResponseRecorder
+	n           *Notifier
+	taskID      int64
+	expID       int64
+	assetID     int64
 	cleanupMark int64
 }
 
@@ -52,7 +51,17 @@ func newNotifyFixture(t *testing.T) *notifyFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { pg.Exec(`DELETE FROM tasks WHERE id=$1`, taskID) })
+	assetID, err := s.m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("notify-%d.example", taskID),
+		TaskID: taskID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pg.Exec(`DELETE FROM tasks WHERE id=$1`, taskID)
+		_, _ = s.m.Assets().DeleteByIDs([]int64{assetID})
+	})
 
 	var mark int64
 	if err := pg.QueryRow(`SELECT COALESCE(max(id),0) FROM notification_events`).Scan(&mark); err != nil {
@@ -65,7 +74,7 @@ func newNotifyFixture(t *testing.T) *notifyFixture {
 		t.Fatal(err)
 	}
 
-	f := &notifyFixture{s: s, pg: pg, request: request, n: newNotifier(s), taskID: taskID, expID: task.ExpID, cleanupMark: mark}
+	f := &notifyFixture{s: s, pg: pg, request: request, n: newNotifier(s), taskID: taskID, expID: task.ExpID, assetID: assetID, cleanupMark: mark}
 	t.Cleanup(func() {
 		if _, err := pg.Exec(`DELETE FROM notification_events WHERE id > $1`, f.cleanupMark); err != nil {
 			t.Logf("\u6E05\u7406\u901A\u77E5\u4E8B\u4EF6\u5931\u8D25: %v", err)
@@ -89,6 +98,7 @@ func (f *notifyFixture) record(t *testing.T, vulnclass, severity string) int64 {
 		Severity:      severity,
 		Summary:       vulnclass + " \u7684\u6458\u8981",
 		Evidence:      "poc",
+		AssetIDs:      []int64{f.assetID},
 	}, nil)
 	if err != nil {
 		t.Fatalf("\u8BB0\u5F55\u6F0F\u6D1E\u5931\u8D25: %v", err)

@@ -419,12 +419,12 @@ func TestFindingEvidenceHookThroughEvidenceStore(t *testing.T) {
 		t.Fatalf("CreateTask failed: %v", err)
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
-	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "hook-traffic.example.com"})
+	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("hook-flow-%d.example", tid),
+		TaskID: tid,
+	})
 	if err != nil {
 		t.Fatalf("UpsertRootDomain failed: %v", err)
-	}
-	if _, err := m.Assets().AttachAssetsToTask(tid, []int64{assetID}, "finding hook test"); err != nil {
-		t.Fatalf("AttachAssetsToTask failed: %v", err)
 	}
 
 	tr := m.Traffic()
@@ -516,12 +516,12 @@ func TestFindingEvidenceHookPostCommitOrdering(t *testing.T) {
 		t.Fatalf("CreateTask failed: %v", err)
 	}
 	tid, _ := strconv.ParseInt(task.ID, 10, 64)
-	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{Domain: "post-commit.example.com"})
+	assetID, err := m.Assets().UpsertRootDomain(db.UpsertRootDomainReq{
+		Domain: fmt.Sprintf("hook-order-%d.example", tid),
+		TaskID: tid,
+	})
 	if err != nil {
 		t.Fatalf("UpsertRootDomain failed: %v", err)
-	}
-	if _, err := m.Assets().AttachAssetsToTask(tid, []int64{assetID}, "finding hook test"); err != nil {
-		t.Fatalf("AttachAssetsToTask failed: %v", err)
 	}
 
 	var hookCalled bool
@@ -593,6 +593,7 @@ func TestFindingEvidenceHookPostCommitOrdering(t *testing.T) {
 		VulnClass:     "xss",
 		Summary:       "Should rollback",
 		Evidence:      `{"matched_at": "https://should-rollback.example.com/xss"}`,
+		AssetIDs:      []int64{assetID},
 	}
 	_, rerr := s.evidenceStore().Record(ctx, badInput, nil)
 	if rerr == nil {

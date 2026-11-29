@@ -239,15 +239,15 @@ func TestCampaignDequeuesBeyondLegacyBudget(t *testing.T) {
 	if !s.runTypedGoalEngine(context.Background(), task) {
 		t.Fatal("typed engine did not run")
 	}
-	if got := len(runner.firstCalls()); got != 6*7 {
-		t.Fatalf("phase calls=%d, want 6 iterations", got)
+	if got := len(runner.firstCalls()); got != 7*7 {
+		t.Fatalf("phase calls=%d, want 7 iterations (initial goal + 6 queued)", got)
 	}
 	iterations, err := s.m.PG().ListLadderIterations(taskID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(iterations) != 6 {
-		t.Fatalf("iterations=%d, want all 6 queued targets", len(iterations))
+	if len(iterations) != 7 {
+		t.Fatalf("iterations=%d, want initial goal plus all 6 queued targets", len(iterations))
 	}
 	if iterations[len(iterations)-1].Outcome != "exhausted" {
 		t.Fatalf("last outcome=%s", iterations[len(iterations)-1].Outcome)
@@ -265,13 +265,13 @@ func TestCampaignDequeuesBeyondLegacyBudget(t *testing.T) {
 			queued++
 		}
 	}
-	if queued != 1 {
-		t.Fatalf("queued=%d, want the fifth target still waiting", queued)
+	if queued != 0 {
+		t.Fatalf("queued=%d, want all queued targets drained without legacy budget cap", queued)
 	}
 	if s.engine.Started(task.ID) {
 		t.Fatal("planner closed the loop")
 	}
-	manifest, err := s.m.PG().LoadEvidenceManifest(taskID, 6)
+	manifest, err := s.m.PG().LoadEvidenceManifest(taskID, 7)
 	if err != nil || manifest == nil || !manifest.Sealed {
 		t.Fatalf("manifest=%v err=%v", manifest, err)
 	}
@@ -396,6 +396,7 @@ func TestTacticalSkipRestartAndSAML(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	seedTypedGoalScope(t, s, taskID, "example.com")
 	seedTypedPostFootholdFact(t, task)
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
 		t.Fatal(err)
@@ -474,6 +475,7 @@ func TestTacticalSkipRestartAndSAML(t *testing.T) {
 func TestExploitHillClimbRetriesThenReenters(t *testing.T) {
 	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
+	seedTypedGoalScope(t, s, taskID, "example.com")
 	seedTypedExploitEndpointFact(t, task)
 	seedTypedExploitFinding(t, task)
 	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {

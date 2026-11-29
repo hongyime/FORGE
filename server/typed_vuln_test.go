@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,26 +116,28 @@ steps:
 }
 
 func TestTypedVulnSkipsWithoutCandidates(t *testing.T) {
-	s, task, _, cleanup := typedGoalFixture(t, "example.com")
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
 
 	evidence, err := s.runTypedVuln(context.Background(), task, "domain")
 	if err != nil {
-		t.Fatalf("run typed vuln without candidates: %v", err)
+		t.Fatalf("run typed vuln without scope: %v", err)
 	}
-	if len(evidence) != 1 || evidence[0] != "vuln completed findings=0 candidates=0" {
-		t.Fatalf("evidence = %v, want Phase 3 completion evidence", evidence)
-	}
-	facts, err := task.Store.ListByKind(db.KindFact, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(facts) != 1 || facts[0].State != "confirmed" || len(facts[0].Payload) == 0 {
-		t.Fatalf("formal Phase 3 nodes = %#v, want one confirmed candidate fact", facts)
+	if want := phaseSkipEvidence(phase.PhaseVuln, GateReasonNoScope); len(evidence) != 1 || evidence[0] != want {
+		t.Fatalf("evidence = %v, want %q", evidence, want)
 	}
 
-	// An enumerated service with no corpus candidate still reaches the runner and
-	// records the candidate-level skip.
+	seedTypedGoalScope(t, s, taskID, "example.com")
+	evidence, err = s.runTypedVuln(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed vuln without enumeration: %v", err)
+	}
+	if want := phaseSkipEvidence(phase.PhaseVuln, GateReasonNoEnumeration); len(evidence) != 1 || evidence[0] != want {
+		t.Fatalf("evidence = %v, want %q", evidence, want)
+	}
+
+	// An enumerated service with no corpus candidate reaches the runner, records
+	// the confirmed Phase 3 candidate fact, and returns clean completion evidence.
 	seedTypedEnumReconFact(t, task, "22/tcp open ssh OpenSSH 8.9p1")
 	stubBannerCorpus(t, func(string, int) (corpusSearchResponse, error) {
 		return corpusSearchResponse{}, nil
@@ -145,6 +148,21 @@ func TestTypedVulnSkipsWithoutCandidates(t *testing.T) {
 	}
 	if len(evidence) != 1 || evidence[0] != "vuln completed findings=0 candidates=0" {
 		t.Fatalf("evidence = %v, want Phase 3 completion evidence", evidence)
+	}
+	facts, err := task.Store.ListByKind(db.KindFact, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var candidateFact *db.Node
+	for _, f := range facts {
+		var payload map[string]any
+		if err := json.Unmarshal(f.Payload, &payload); err == nil &&
+			payload["phase"] == "vuln" && payload["status"] == "candidate" {
+			candidateFact = f
+		}
+	}
+	if candidateFact == nil || candidateFact.State != "confirmed" || len(candidateFact.Payload) == 0 {
+		t.Fatalf("formal Phase 3 nodes = %#v, want one confirmed candidate fact", facts)
 	}
 	if n := s.engine.TotalLLMCalls(task.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)
