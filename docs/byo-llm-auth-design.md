@@ -1,16 +1,17 @@
 # Bring-your-own LLM authentication design
 
-Status: proposal. This document describes a follow-up implementation; it does
-not change a provider, credential, pool breaker, or container runtime.
+Status: implemented for direct Claude, Codex, Gemini, and Copilot OAuth
+profiles. OpenCode, Pi, Antigravity (AgY), and Kiro remain host-CLI profiles
+until their full provider contracts have stable fixtures.
 
 ## Decision
 
-FORGE should use the operator's own provider identity. The preferred first
-path is an already-authenticated provider CLI on the FORGE host, with the CLI
-owning its token and refresh lifecycle. API-key and FORGE-managed OAuth paths
-remain supported only as explicit alternatives. A provider account must never
-be inferred from a binary being present, and a raw CLI token must never enter
-FORGE's database, logs, prompts, exports, or diagnostics.
+FORGE uses the operator's own provider identity. An already-authenticated host
+CLI remains the preferred path for adapters without a stable direct protocol.
+Claude, Codex, Gemini, and Copilot may instead use explicit FORGE-managed OAuth
+profiles. API-key profiles remain an explicit alternative. A provider account
+must never be inferred from a binary being present, and a raw CLI token must
+never enter FORGE's database, logs, prompts, exports, or diagnostics.
 
 This follows the operating model documented by T3 Code at commit
 `6c9adfb2739205244b84e607736f6fd8b4611e69`: its provider control plane uses
@@ -64,9 +65,12 @@ profile and is the only source of credential material in a CLI child process.
 
 | Provider route | Operator sign-in | FORGE execution and account attribution |
 | --- | --- | --- |
-| Codex | `codex login`, optionally under a selected `CODEX_HOME`. | `codex exec` reads that selected home. Attribute the turn to its profile and masked account fingerprint; subscription usage remains with the ChatGPT account. |
-| Claude Code | `CLAUDE_CONFIG_DIR=<dir> claude auth login`. | Run `claude` with that same config directory. Attribute to the selected Claude account and its subscription/API route. |
+| Codex | `codex login`, optionally under a selected `CODEX_HOME`. | A direct OAuth profile is supported; the selected host CLI remains an explicit alternative. |
+| Claude Code | `CLAUDE_CONFIG_DIR=<dir> claude auth login`. | A direct OAuth profile is supported; the selected host CLI remains an explicit alternative. |
+| Gemini | The provider's explicit OAuth enrollment. | A direct OAuth profile is supported. |
+| Copilot | The provider's explicit OAuth enrollment. | A direct OAuth profile is supported. |
 | OpenCode | `opencode auth login`. | Run the configured OpenCode instance and retain only its account/provider label. It may itself route to a user-selected upstream. |
+| Pi | `pi` login flow. | Run the configured Pi instance; its provider selection remains adapter-owned. |
 | Antigravity | Explicit Google sign-in or an explicit enterprise/API-key method. | Treat the native agent as the token owner; browser callbacks are tied to one pending enrollment and account confirmation, not a successful HTTP callback alone. |
 | Future CLI adapters (Cursor Agent, Grok, fx) | Their documented local login command. | Add an adapter only after it has a non-interactive readiness probe, bounded runner, cancellation, secret masking, and usage/error mapping. |
 
@@ -82,6 +86,16 @@ refresh or chat API contract; static binary inspection exposed no endpoint
 identifiers. Decision D1: retain Kiro as a host-CLI provider. Its read-only
 `data.sqlite3` mount must be copied into the per-turn runtime, rather than
 adding a direct-OAuth route in T4.
+
+### Direct OAuth operation
+
+Direct OAuth enrollment is an explicit authenticated management action. The
+operator completes the provider's browser or device flow, then enrolls only
+that provider's completed token bundle for Claude, Codex, Gemini, or Copilot.
+FORGE encrypts the bundle at rest and never returns it through an API, log,
+prompt, export, or diagnostic. Every verification and task preflight uses a
+small live probe. An expired or rejected OAuth profile reports a re-login
+error and never falls through to an API-key or CLI profile.
 
 No prompt, model call, or provider refresh is permitted merely to discover
 credentials. Discovery establishes binary/version/config presence. An explicit

@@ -111,6 +111,20 @@ sets its warning acknowledgement; failed and unbound profiles never route.
 Revoking a source/profile immediately removes it from FORGE routing, but a
 Compose redeploy is still required to remove the static mount.
 
+### Direct OAuth profiles
+
+FORGE supports direct OAuth profiles for Claude, Codex, Gemini, and Copilot.
+The operator completes the provider's browser or device sign-in first, then
+uses the authenticated LLM management API to enroll the completed bundle.
+FORGE encrypts that bundle at rest and never returns it through profiles, logs,
+prompts, exports, or diagnostics. Verification and task admission use a
+10-token live probe; an expired or rejected profile reports a re-login error
+and never silently falls back to an API key or host CLI.
+
+OpenCode, Pi, AgY, and Kiro remain host-CLI providers. Their provider-owned
+login, refresh, request, streaming, cancellation, and error contracts must be
+captured and fixture-tested before a direct OAuth adapter can be enabled.
+
 ### AgY host broker
 
 AgY keeps its signed-in session in the desktop secret service, not in its
