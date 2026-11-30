@@ -370,3 +370,62 @@ func TestTaskManagerForegroundAndNotificationContracts(t *testing.T) {
 		t.Fatal("timed-out foreground task did not stop")
 	}
 }
+
+func TestGlobAndGrepFallbackContracts(t *testing.T) {
+	t.Setenv("NORMA_DISABLE_RIPGREP", "1")
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "nested"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "node_modules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		"a.go":                    "before\nAlpha\nbeta\nAlpha\n",
+		"nested/b.py":             "alpha\npython\n",
+		"notes.txt":               "Alpha note\n",
+		"node_modules/ignored.go": "Alpha ignored\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, path), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tc := &ToolContext{WorkingDir: root}
+	if got, err := NewGlob().Call(t.Context(), []byte("{"), tc); err == nil || got.IsError {
+		t.Fatalf("malformed glob = %#v, %v", got, err)
+	}
+	if got := callTool(t, NewGlob(), `{"pattern":"**/*.go"}`, tc); got.IsError || !strings.Contains(got.Flatten(), filepath.Join(root, "a.go")) || strings.Contains(got.Flatten(), "ignored.go") {
+		t.Fatalf("glob result = %#v", got)
+	}
+	if got := callTool(t, NewGlob(), `{"pattern":"*.missing"}`, tc); got.IsError || got.Flatten() != "No files found" {
+		t.Fatalf("empty glob = %#v", got)
+	}
+	for _, c := range []struct{ pattern, path string }{{"*.go", "nested/a.go"}, {"**/*.go", "nested/a.go"}, {"a?go", "a.go"}, {"*.go", "a.txt"}} {
+		if got := matchGlob(c.pattern, c.path); got != (c.path != "a.txt") {
+			t.Fatalf("matchGlob(%q, %q) = %v", c.pattern, c.path, got)
+		}
+	}
+
+	grep := NewGrep()
+	if got, err := grep.Call(t.Context(), []byte("{"), tc); err == nil || got.IsError {
+		t.Fatalf("malformed grep = %#v, %v", got, err)
+	}
+	if got := callTool(t, grep, `{"pattern":"["}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "invalid regex") {
+		t.Fatalf("invalid regex = %#v", got)
+	}
+	if got := callTool(t, grep, `{"pattern":"alpha","-i":true,"type":"go","output_mode":"content","-C":1}`, tc); got.IsError || !strings.Contains(got.Flatten(), "a.go:2:Alpha") || !strings.Contains(got.Flatten(), "a.go-1-before") || strings.Contains(got.Flatten(), "ignored.go") {
+		t.Fatalf("content grep = %#v", got)
+	}
+	if got := callTool(t, grep, `{"pattern":"alpha","-i":true,"output_mode":"count"}`, tc); got.IsError || got.Flatten() != "a.go: 2\nnested/b.py: 1\nnotes.txt: 1\n" {
+		t.Fatalf("count grep = %q", got.Flatten())
+	}
+	if got := callTool(t, grep, `{"pattern":"Alpha\\nbeta","multiline":true,"output_mode":"files_with_matches"}`, tc); got.IsError || got.Flatten() != "a.go\n" {
+		t.Fatalf("multiline grep = %#v", got)
+	}
+	if got := callTool(t, grep, `{"pattern":"alpha","-i":true,"output_mode":"content","head_limit":1,"offset":1}`, tc); got.IsError || !strings.Contains(got.Flatten(), "a.go:4:Alpha") || !strings.Contains(got.Flatten(), "more result") {
+		t.Fatalf("paged grep = %#v", got)
+	}
+	if got := callTool(t, grep, `{"pattern":"absent"}`, tc); got.IsError || got.Flatten() != "No matches found" {
+		t.Fatalf("empty grep = %#v", got)
+	}
+}
