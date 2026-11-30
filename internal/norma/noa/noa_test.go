@@ -332,6 +332,17 @@ func TestTurnAndPairIntegrityNeverSplitProviderExchanges(t *testing.T) {
 	if start, end := AdjustBoundariesForToolPairs(-1, 1, msgs, 2); start != -1 || end != 1 {
 		t.Fatalf("invalid bounds changed to %d,%d", start, end)
 	}
+	tail := []CoreMessage{
+		{ID: "r1", ContentType: CTReasoning}, {ID: "r2", ContentType: CTReasoning},
+		{ID: "text", Role: RoleAssistant, ContentType: CTText}, {ID: "call", Role: RoleAssistant, ContentType: CTToolCall, ToolCallID: "c"},
+		{ID: "result", ContentType: CTToolResult, ToolCallID: "c"}, {ID: "later", Role: RoleUser, ContentType: CTText},
+	}
+	if start, end := AdjustBoundariesForReasoningPairs(0, 0, tail); start != 0 || end != 3 {
+		t.Fatalf("reasoning tail bounds = %d,%d", start, end)
+	}
+	if start, end := AdjustBoundariesForReasoningPairs(2, 2, tail); start != 0 || end != 2 {
+		t.Fatalf("reasoning head bounds = %d,%d", start, end)
+	}
 }
 
 func TestBoundariesTierAndTruncationRespectDataOwnership(t *testing.T) {
