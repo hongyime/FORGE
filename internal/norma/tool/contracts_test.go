@@ -677,6 +677,66 @@ func TestRipgrepBackendContracts(t *testing.T) {
 	}
 }
 
+func TestShellSessionStateContracts(t *testing.T) {
+	t.Setenv("FORGE_SHELL_STALE_READ_THRESHOLD", "2")
+	t.Setenv("AGENT_CORE_DISABLE_INTERACTIVE_SHELL", "yes")
+	if !InteractiveShellDisabled() {
+		t.Fatal("interactive shell disable flag was ignored")
+	}
+	if got, ok := keyToBytes(" CTRL+A "); !ok || got != "\x01" {
+		t.Fatalf("ctrl key = %q, %v", got, ok)
+	}
+	if got, ok := keyToBytes("escape"); !ok || got != "\x1b" {
+		t.Fatalf("named key = %q, %v", got, ok)
+	}
+	if _, ok := keyToBytes("unknown"); ok || string(hexToBytes([]string{"0x41", "42", "bad"})) != "AB" {
+		t.Fatal("key/hex parsing is wrong")
+	}
+
+	resetShellLimitCounters()
+	s := &ptySession{rows: 2, cols: 8, state: "running", notifyCh: make(chan struct{}, 2), done: make(chan struct{})}
+	s.append([]byte("one\ntwo\nthree"))
+	if out, cursor, omitted := s.readSince(0, 1, 0, false); out != "one\n" || cursor != 4 || omitted {
+		t.Fatalf("line page = %q, %d, %v", out, cursor, omitted)
+	}
+	if out, cursor, omitted := s.readSince(-100, 0, 3, false); out != "one" || cursor != 3 || !omitted {
+		t.Fatalf("byte page = %q, %d, %v", out, cursor, omitted)
+	}
+	if out, cursor, omitted := s.readSince(4, 0, 0, true); out != "two\nthree" || cursor != s.total || omitted {
+		t.Fatalf("drain page = %q, %d, %v", out, cursor, omitted)
+	}
+	if grid, rows, cols, _, _ := s.screen(); rows != 2 || cols != 8 || !strings.Contains(grid, "th\nree") {
+		t.Fatalf("screen = %q, %d, %d", grid, rows, cols)
+	}
+	if s.staleHint("same") != "" || !strings.Contains(s.staleHint("same"), "[STALE] 2 identical") || ShellLimitCounters().StaleWarned != 1 {
+		t.Fatalf("stale hint = %q, %#v", s.staleHint("same"), ShellLimitCounters())
+	}
+	s.resetStale()
+	if s.staleHint("changed") != "" {
+		t.Fatal("reset stale state was ignored")
+	}
+	if got := s.waitComplete(t.Context(), time.Second, 0, time.Second, nil, "three"); got != "sentinel" {
+		t.Fatalf("completion sentinel = %q", got)
+	}
+	close(s.done)
+	if got := s.waitComplete(t.Context(), time.Second, 0, time.Second, nil, ""); got != "exited" {
+		t.Fatalf("completion exit = %q", got)
+	}
+	if !s.running() || s.exit() != nil || s.readCursor() != 0 {
+		t.Fatalf("initial session state wrong")
+	}
+	s.setReadCursor(9)
+	if s.readCursor() != 9 || s.tailStr(5) != "three" || nthByte([]byte("a\nb\n"), '\n', 2) != 3 {
+		t.Fatal("session cursor/tail helpers are wrong")
+	}
+
+	manager := &Manager{sessions: map[string]*ptySession{"old": {state: "exited", exitedAt: time.Now().Add(-2 * sessRereadMs * time.Millisecond)}, "idle": {state: "running", lastOut: time.Now().Add(-2 * sessDefIdleMs * time.Millisecond)}}}
+	manager.reapSessions()
+	if len(manager.sessions) != 0 {
+		t.Fatalf("stale sessions not reaped: %#v", manager.sessions)
+	}
+}
+
 func TestShellOutputHelperContracts(t *testing.T) {
 	t.Setenv("FORGE_SHELL_AUTO_BACKGROUND_SECONDS", "1")
 	t.Setenv("FORGE_SHELL_INLINE_OUTPUT_BYTES", "1024")
