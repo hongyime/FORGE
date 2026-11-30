@@ -1,0 +1,135 @@
+package noaadapter
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"forge/internal/norma/llm"
+	"forge/internal/norma/noa"
+)
+
+func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
+	id := DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "")
+	if id != DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "") || id == DeriveMessageID(noa.RoleAssistant, noa.CTText, "body", "", "") {
+		t.Fatalf("message identity is not stable and role-sensitive: %q", id)
+	}
+	counter := NewClusterCounter()
+	if got := []string{counter.Next(id), counter.Next(id), counter.Next(id)}; strings.Join(got, ",") != id+","+id+"_1,"+id+"_2" {
+		t.Fatalf("cluster ids = %v", got)
+	}
+	core := noa.CoreMessage{ContentType: noa.CTToolResult, ToolName: "Bash"}
+	tag := RefTag("m00001", core, 1234)
+	body := AppendRefTag("body\n", tag)
+	if got := StripRefTag(body); got != "body\n" || MessageRef(llm.UserText(body)) != "m00001" || !strings.Contains(tag, `src="Bash"`) {
+		t.Fatalf("tag round trip = %q / %q", got, tag)
+	}
+	snapshot := map[string]int{}
+	first := tokenForRef(snapshot, "m00001", "one two three")
+	if got := tokenForRef(snapshot, "m00001", strings.Repeat("changed ", 100)); got != first {
+		t.Fatalf("frozen token count = %d, want %d", got, first)
+	}
+	for _, tc := range []struct {
+		msg  string
+		want int
+	}{
+		{"maximum context length is 12345", 12345}, {"context window of 45678", 45678}, {"max tokens allowed: 9999", 9999}, {"limited to 7777 tokens", 7777}, {"unrelated", 0},
+	} {
+		if got := ParseOverflowWindow(tc.msg); got != tc.want {
+			t.Errorf("ParseOverflowWindow(%q) = %d, want %d", tc.msg, got, tc.want)
+		}
+	}
+	var overflow overflowState
+	overflow.arm(1000)
+	if got := overflow.armedFloor(); got != 950 {
+		t.Fatalf("armed floor = %d", got)
+	}
+	overflow.learn(2000)
+	if got := overflow.armedFloor(); got != 1900 {
+		t.Fatalf("learned floor = %d", got)
+	}
+	overflow.disarm()
+	if got := overflow.armedFloor(); got != 0 {
+		t.Fatalf("disarmed floor = %d", got)
+	}
+
+	d := NewDeadRangeTracker()
+	ranges := []noa.CompressRange{{StartRef: " M00002 ", EndRef: "m00003"}}
+	state := noa.CreateInitialState("s", "r")
+	state.Blocks = []noa.CompressionBlock{{BlockID: "b1", Tier: 1, Active: true, StartRef: "m00001", EndRef: "m00002"}}
+	if got := d.Check(ranges, state); got != "" {
+		t.Fatalf("first range check = %q", got)
+	}
+	d.Record([]noa.CompressRange{{StartRef: "m00002", EndRef: "m00003"}})
+	d.Record(ranges)
+	if got := d.Check(ranges, state); !strings.Contains(got, "already failed") || !strings.Contains(got, "b1(T1)=m00001-m00002") {
+		t.Fatalf("dead-range rejection = %q", got)
+	}
+	d.Reset()
+	if got := d.Check(ranges, state); got != "" {
+		t.Fatalf("reset range check = %q", got)
+	}
+}
+
+func TestArchivesStateStoreAndInheritance(t *testing.T) {
+	root := t.TempDir()
+	archiver := NewFileArchiver(root)
+	abs, rel, err := archiver.Write(1, "b1", "m00001", "m00002", []byte("original"))
+	if err != nil || !strings.Contains(filepath.ToSlash(rel), "tier1/") {
+		t.Fatalf("archive write = %q, %q, %v", abs, rel, err)
+	}
+	if data, err := os.ReadFile(abs); err != nil || string(data) != "original" {
+		t.Fatalf("archive content = %q, %v", data, err)
+	}
+	if err := archiver.Remove(abs); err != nil || archiver.Remove(abs) != nil {
+		t.Fatalf("archive remove = %v", err)
+	}
+	reuse := NewReuseArchiver(root)
+	abs, rel, err = reuse.Write(1, "b1", "m00001", "m00002", []byte("first"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = reuse.Write(1, "b1", "m00001", "m00002", []byte("replacement")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(abs); err != nil || string(data) != "first" {
+		t.Fatalf("reuse archive content = %q, %v", data, err)
+	}
+	if err := reuse.Remove(abs); err != nil {
+		t.Fatal(err)
+	}
+
+	parentRoot := filepath.Join(root, "parent")
+	st := noa.CreateInitialState("parent", parentRoot)
+	st.MessageRefs.ByRaw["raw"] = "m00001"
+	st.MessageRefs.ByRef["m00001"] = "raw"
+	st.TokenSnapshot["m00001"] = 12
+	st.Nudge.LastShownByTier[1] = 42
+	st.Stats = noa.Stats{TokensCompressed: 99, CompressionCount: 1}
+	st.Blocks = []noa.CompressionBlock{{BlockID: "b1", Tier: 1, Summary: "summary", Active: true, ArchivePath: abs, ArchiveRel: rel, StartRef: "m00001", EndRef: "m00002"}}
+	store := NewStateStore(parentRoot)
+	if err := store.Save(st); err != nil || !store.Exists() {
+		t.Fatalf("state save = %v, exists=%v", err, store.Exists())
+	}
+	loaded, err := NewStateStore(parentRoot).Load("ignored", "ignored")
+	if err != nil || loaded.SessionID != "parent" || loaded.NextBlockID != 1 || len(loaded.Blocks) != 1 || loaded.TokenSnapshot["m00001"] != 12 || loaded.Nudge.LastShownByTier[1] != 42 {
+		t.Fatalf("loaded state = %#v, %v", loaded, err)
+	}
+	child, from, ok := InheritState(InheritOptions{ArchiveBaseDir: root, SessionID: "child", ParentIDs: []string{"missing", "parent"}})
+	if !ok || from != "parent" || child.SessionID != "child" || child.ArchiveRoot != filepath.Join(root, "child") || len(child.Blocks) != 1 || child.Stats != (noa.Stats{}) {
+		t.Fatalf("inherited state = %#v, from=%q, ok=%v", child, from, ok)
+	}
+	if _, _, ok := InheritState(InheritOptions{ArchiveBaseDir: root, SessionID: "fresh", ParentIDs: []string{"fresh"}}); ok {
+		t.Fatal("self parent unexpectedly inherited state")
+	}
+
+	memory := NewStateStore("")
+	if err := memory.Save(st); err != nil {
+		t.Fatal(err)
+	}
+	copy, err := memory.Load("other", "other")
+	if err != nil || copy.SessionID != "parent" {
+		t.Fatalf("memory-only state = %#v, %v", copy, err)
+	}
+}
