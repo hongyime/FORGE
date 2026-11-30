@@ -185,7 +185,7 @@ func TestConfigProtectionAndTokenInvariants(t *testing.T) {
 	if !IsNeverPreserveRecentTool(CoreMessage{ToolName: "grep"}) || IsNeverPreserveRecentTool(CoreMessage{ToolName: "vault"}) {
 		t.Fatal("recent-tool classification incorrect")
 	}
-	if got := DefaultCountTokens("abcd一あ가😀"); got != 5 {
+	if got := DefaultCountTokens("abcd\u4e00\u3042\uac00\U0001F600"); got != 5 {
 		t.Fatalf("mixed token count = %d", got)
 	}
 	for _, tc := range []struct {
@@ -200,7 +200,7 @@ func TestConfigProtectionAndTokenInvariants(t *testing.T) {
 			t.Fatalf("isCJK(%U) = %v, want %v", tc.rune, got, tc.cjk)
 		}
 	}
-	if got := EstimateTokensFast("😀😀😀😀😀"); got != 2 {
+	if got := EstimateTokensFast("\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600"); got != 2 {
 		t.Fatalf("fast token count = %d", got)
 	}
 	if got := CountMessageTokens(CoreMessage{Text: "abcd"}, nil); got != 1 {
@@ -308,7 +308,7 @@ func TestHideCompressCallsPreservesOnlyUsefulHistory(t *testing.T) {
 	if content, ok := obj["content"].(string); !ok || !strings.Contains(content, "...") || strings.Contains(content, long) {
 		t.Fatalf("string-shaped content changed shape or was not compacted: %#v", obj)
 	}
-	if got, cut := stubSummary(strings.Repeat("界", SummaryStubChars)); cut || got != strings.Repeat("界", SummaryStubChars) {
+	if got, cut := stubSummary(strings.Repeat("\u754c", SummaryStubChars)); cut || got != strings.Repeat("\u754c", SummaryStubChars) {
 		t.Fatalf("boundary summary = %q, cut=%v", got, cut)
 	}
 }

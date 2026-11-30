@@ -91,7 +91,7 @@ export default function LLMPage() {
           <Badge variant="outline">{pool?.host_cli_selection === "manual" ? "Manually pinned" : "Automatic CLI"}</Badge>
           {pool?.host_cli_selection === "manual" && (
             <Button variant="outline" size="sm" onClick={useAutomaticCLI} disabled={resetting}>
-              {resetting ? "Restoring…" : "Use automatic CLI"}
+              {resetting ? "Restoring..." : "Use automatic CLI"}
             </Button>
           )}
         </CardContent>

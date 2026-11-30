@@ -2,7 +2,7 @@
 
 Date: 2026-11-30
 Author: Codex
-Status: APPROVED by owner instruction “full send”
+Status: APPROVED by owner instruction "full send"
 
 ## Problem
 
@@ -51,7 +51,7 @@ under `skills/`. CI must enforce that threshold deterministically.
 
 ## Execution state
 
-- **T1–T4: in progress.** Add behavioral tests package by package; do not add a
+- **T1-T4: in progress.** Add behavioral tests package by package; do not add a
   package to the enforced set until a strict, clean-archive mutation result at
   the same revision is at least 90%.
 - **T5: pending.** The final matrix must run every owned Go package at one
