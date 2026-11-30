@@ -1,7 +1,9 @@
 package noaadapter
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +13,24 @@ import (
 	"forge/internal/norma/llm"
 	"forge/internal/norma/noa"
 )
+
+func TestCompactorPreOverflowAndSizing(t *testing.T) {
+	s, err := newSession(Options{ArchiveBaseDir: t.TempDir(), SessionID: "s", ModelContextLimit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Compactor{sess: s}
+	msgs := []llm.Message{{Role: llm.RoleUser, Content: []llm.ContentBlock{{Type: llm.BlockText, Text: "1234"}, {Type: llm.BlockThinking, Thinking: "5678"}, {Type: llm.BlockToolUse, Input: []byte("abcd")}, {Type: llm.BlockToolResult, Content: []llm.ContentBlock{llm.TextBlock("wxyz")}}}}}
+	if got := c.Pre(context.Background(), msgs, 77); len(got) != 1 || s.providerTokens != 77 {
+		t.Fatalf("Pre = %#v, provider tokens=%d", got, s.providerTokens)
+	}
+	if !c.IsOverflow(errors.New("maximum context length exceeded")) || c.IsOverflow(errors.New("network down")) {
+		t.Fatal("overflow recognition is wrong")
+	}
+	if got := estimateMessages(msgs); got != 4 {
+		t.Fatalf("estimateMessages = %d, want 4", got)
+	}
+}
 
 func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
 	id := DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "")
