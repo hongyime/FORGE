@@ -611,3 +611,50 @@ func TestShellOutputHelperContracts(t *testing.T) {
 		t.Fatal("millisecond conversion is wrong")
 	}
 }
+
+func TestBashExecutionContracts(t *testing.T) {
+	t.Setenv("FORGE_SHELL_INLINE_OUTPUT_BYTES", "1024")
+	t.Setenv("FORGE_SHELL_HARD_OUTPUT_BYTES", "1024")
+	resetShellLimitCounters()
+	bash := NewBash()
+	if got, err := bash.Call(t.Context(), []byte("{"), nil); err == nil || got.IsError {
+		t.Fatalf("malformed bash = %#v, %v", got, err)
+	}
+	if got := callTool(t, bash, `{"command":" "}`, nil); !got.IsError || got.Flatten() != "Error: command is required" {
+		t.Fatalf("blank bash = %#v", got)
+	}
+	if got := callTool(t, bash, `{"command":"printf $FIXTURE"}`, &ToolContext{Env: []string{"FIXTURE=success"}}); got.IsError || got.Flatten() != "success" {
+		t.Fatalf("successful bash = %#v", got)
+	}
+	if got := callTool(t, bash, `{"command":"true"}`, nil); got.IsError || got.Flatten() != "(command produced no output)" {
+		t.Fatalf("empty bash = %#v", got)
+	}
+	if got := callTool(t, bash, `{"command":"printf fail; exit 7"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "fail") || !strings.Contains(got.Flatten(), "exit code 7") {
+		t.Fatalf("failed bash = %#v", got)
+	}
+	if got := callTool(t, bash, `{"command":"yes x"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "output killed after 1024 bytes") || ShellLimitCounters().HardKilled == 0 {
+		t.Fatalf("hard limited bash = %#v, %#v", got, ShellLimitCounters())
+	}
+
+	manager, err := NewManager(t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(manager.Cleanup)
+	tc := &ToolContext{Tasks: manager}
+	if got := callTool(t, bash, `{"command":"printf managed"}`, tc); got.IsError || got.Flatten() != "managed" || len(manager.List()) != 0 {
+		t.Fatalf("managed bash = %#v, %#v", got, manager.List())
+	}
+	if got := callTool(t, bash, `{"command":"printf background","run_in_background":true}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Running in background as task_2") {
+		t.Fatalf("background bash = %#v", got)
+	}
+	if _, ok := manager.Wait(t.Context(), "task_2", time.Second); !ok {
+		t.Fatal("background bash did not finish")
+	}
+	if got, err := runBashManaged(t.Context(), tc, "echo delayed; sleep 1", time.Millisecond, false); err != nil || got.IsError || !strings.Contains(got.Flatten(), "moved to background") || ShellLimitCounters().AutoBackgrounded == 0 {
+		t.Fatalf("automatic background = %#v, %v, %#v", got, err, ShellLimitCounters())
+	}
+	if got, err := runBashManaged(t.Context(), tc, "sleep 1", time.Millisecond, false); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "timed out") {
+		t.Fatalf("non-backgroundable timeout = %#v, %v", got, err)
+	}
+}
