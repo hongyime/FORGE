@@ -329,3 +329,44 @@ func TestBackgroundTaskToolContracts(t *testing.T) {
 		t.Fatalf("minimum sleep = %#v, %v", got, err)
 	}
 }
+
+func TestTaskManagerForegroundAndNotificationContracts(t *testing.T) {
+	manager, err := NewManager(t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(manager.Cleanup)
+
+	foreground, finished, output, err := manager.RunForeground(t.Context(), SpawnSpec{Command: "printf foreground"}, time.Second)
+	if err != nil || !finished || output != "foreground" || foreground.Status != TaskCompleted {
+		t.Fatalf("foreground = %#v, %v, %q, %v", foreground, finished, output, err)
+	}
+	manager.Forget(foreground.ID)
+
+	notify, err := manager.Spawn(SpawnSpec{Command: "printf notification", Kind: KindMonitor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := manager.Wait(t.Context(), notify.ID, time.Second); !ok {
+		t.Fatal("notification task did not finish")
+	}
+	manager.Background(notify.ID)
+	notes := manager.DrainNotifications()
+	if len(notes) != 1 || notes[0].TaskID != notify.ID || notes[0].Status != TaskCompleted || !strings.Contains(notes[0].String(), "<task-type>monitor</task-type>") || manager.DrainNotifications() != nil {
+		t.Fatalf("notifications = %#v", notes)
+	}
+	if tail, err := tailFile(notify.OutputPath, 4); err != nil || !strings.HasSuffix(tail, "tion") || !strings.Contains(tail, "earlier output omitted") {
+		t.Fatalf("truncated tail = %q, %v", tail, err)
+	}
+
+	slow, finished, _, err := manager.RunForeground(t.Context(), SpawnSpec{Command: "sleep 5"}, time.Millisecond)
+	if err != nil || finished || slow.Status != TaskRunning {
+		t.Fatalf("foreground timeout = %#v, %v, %v", slow, finished, err)
+	}
+	if !manager.Kill(slow.ID) {
+		t.Fatal("failed to stop timed-out foreground task")
+	}
+	if _, ok := manager.Wait(t.Context(), slow.ID, time.Second); !ok {
+		t.Fatal("timed-out foreground task did not stop")
+	}
+}
