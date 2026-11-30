@@ -12,6 +12,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"forge/internal/norma/permission"
+	actool "forge/internal/norma/tool"
 )
 
 func TestLegacySSEClientDiscoverAndCall(t *testing.T) {
@@ -229,5 +232,28 @@ func TestToolsRejectsMalformedRemotePayload(t *testing.T) {
 	c := &Client{url: srv.URL, http: srv.Client(), protocol: protocolVersion}
 	if tools, err := c.Tools(context.Background()); err == nil || tools != nil {
 		t.Fatalf("malformed tools response = %#v, %v", tools, err)
+	}
+}
+
+func TestWrappedRemoteToolContracts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req rpcRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		payload, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`{"content":[{"type":"text","text":"one"},{"type":"text","text":" two"}]}`)})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+	c := &Client{server: "remote", url: srv.URL, http: srv.Client(), protocol: protocolVersion}
+	w := c.wrap(remoteTool{Name: "echo"})
+	if got := w.InputSchema()["type"]; got != "object" {
+		t.Fatalf("default schema = %#v", w.InputSchema())
+	}
+	if d := w.CheckPermissions(context.Background(), nil, permission.Context{}); d.Behavior != permission.Ask || d.Message != "call MCP tool mcp__remote__echo?" {
+		t.Fatalf("permission = %#v", d)
+	}
+	result, err := w.Call(context.Background(), json.RawMessage(`{"x":1}`), &actool.ToolContext{})
+	if err != nil || result.IsError || result.Flatten() != "one two" {
+		t.Fatalf("wrapped result = %#v, %v", result, err)
 	}
 }
