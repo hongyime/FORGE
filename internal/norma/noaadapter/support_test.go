@@ -32,6 +32,18 @@ func TestCompactorPreOverflowAndSizing(t *testing.T) {
 	}
 }
 
+func TestMaterializeRequiresArchiveAndPreservesEmptyState(t *testing.T) {
+	msgs := []llm.Message{llm.UserText("history")}
+	got, err := Materialize(msgs, Options{})
+	if err != ErrNoArchiveDir || len(got) != 1 || got[0].Text() != "history" {
+		t.Fatalf("missing archive Materialize = %#v, %v", got, err)
+	}
+	got, err = Materialize(msgs, Options{ArchiveBaseDir: t.TempDir(), SessionID: "s"})
+	if err != nil || len(got) != 1 || got[0].Text() != "history" {
+		t.Fatalf("empty state Materialize = %#v, %v", got, err)
+	}
+}
+
 func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
 	id := DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "")
 	if id != DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "") || id == DeriveMessageID(noa.RoleAssistant, noa.CTText, "body", "", "") {
