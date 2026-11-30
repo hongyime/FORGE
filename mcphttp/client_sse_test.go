@@ -131,3 +131,50 @@ func TestHeaderAndSSEEndpointValidation(t *testing.T) {
 		t.Fatal("truncated SSE stream accepted")
 	}
 }
+
+func TestStreamableHTTPClientSessionLifecycle(t *testing.T) {
+	var methods []string
+	var sessionHeaders []string
+	var deleted bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			deleted = r.Header.Get("Mcp-Session-Id") == "session-1"
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		var req rpcRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		methods = append(methods, req.Method)
+		sessionHeaders = append(sessionHeaders, r.Header.Get("Mcp-Session-Id"))
+		if req.ID == 0 {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		if req.Method == "initialize" {
+			w.Header().Set("Mcp-Session-Id", "session-1")
+		}
+		result := json.RawMessage(`{"content":[{"type":"text","text":"pong"}]}`)
+		response, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: result})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer srv.Close()
+
+	client, err := New(context.Background(), "remote", srv.URL, map[string]string{"Authorization": "Bearer token"}, false)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	got, err := client.Call(context.Background(), "ping", map[string]any{"value": 1})
+	if err != nil || got != "pong" {
+		t.Fatalf("Call = %q, %v", got, err)
+	}
+	if err := client.Close(); err != nil || !deleted {
+		t.Fatalf("Close = %v, deleted=%v", err, deleted)
+	}
+	if got := strings.Join(methods, ","); got != "initialize,notifications/initialized,tools/call" || sessionHeaders[0] != "" || sessionHeaders[1] != "session-1" || sessionHeaders[2] != "session-1" {
+		t.Fatalf("methods=%q sessions=%#v", got, sessionHeaders)
+	}
+}
