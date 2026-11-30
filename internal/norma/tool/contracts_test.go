@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func callTool(t *testing.T, tool CoreTool, raw string, tc *ToolContext) Result {
@@ -246,5 +247,59 @@ func TestFileEditAndListToolContracts(t *testing.T) {
 	}
 	if got := callTool(t, NewLS(), `{"path":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "Error listing") {
 		t.Fatalf("missing list = %#v", got)
+	}
+}
+
+func TestBackgroundTaskToolContracts(t *testing.T) {
+	manager, err := NewManager(t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(manager.Cleanup)
+	tc := &ToolContext{Tasks: manager}
+
+	monitor := NewMonitor()
+	if got, err := monitor.Call(t.Context(), []byte("{"), tc); err == nil || got.IsError {
+		t.Fatalf("malformed monitor = %#v, %v", got, err)
+	}
+	if got := callTool(t, monitor, `{"command":" "}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "command is required") {
+		t.Fatalf("blank monitor = %#v", got)
+	}
+	if got := callTool(t, monitor, `{"command":"printf monitor"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "not enabled") {
+		t.Fatalf("disabled monitor = %#v", got)
+	}
+	if got := callTool(t, monitor, `{"command":"printf monitor","description":"watch"}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Started monitor task_1") {
+		t.Fatalf("start monitor = %#v", got)
+	}
+	if info, ok := manager.Wait(t.Context(), "task_1", time.Second); !ok || info.Status != TaskCompleted || info.Kind != KindMonitor {
+		t.Fatalf("monitor completion = %#v, %v", info, ok)
+	}
+	if got := callTool(t, NewTaskList(), `{}`, tc); got.IsError || !strings.Contains(got.Flatten(), "task_1 [monitor] completed exit=0") {
+		t.Fatalf("task list = %#v", got)
+	}
+	if got := callTool(t, NewTaskOutput(), `{"task_id":"task_1"}`, tc); got.IsError || !strings.Contains(got.Flatten(), "[task task_1 | completed | exit 0]\nmonitor") {
+		t.Fatalf("task output = %#v", got)
+	}
+	if got := callTool(t, NewTaskOutput(), `{"task_id":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "unknown task") {
+		t.Fatalf("missing output = %#v", got)
+	}
+
+	if got := callTool(t, NewTaskStop(), `{"task_id":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "unknown task") {
+		t.Fatalf("missing stop = %#v", got)
+	}
+	if _, err := manager.Spawn(SpawnSpec{Command: "sleep 5"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(t, NewTaskStop(), `{}`, tc); got.IsError || got.Flatten() != "Stopped 1 running task(s)." {
+		t.Fatalf("stop all = %#v", got)
+	}
+	if _, ok := manager.Wait(t.Context(), "task_2", time.Second); !ok {
+		t.Fatal("killed task did not finish")
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, err := NewSleep().Call(ctx, []byte(`{"seconds":0}`), nil); err != nil || got.IsError || got.Flatten() != "sleep interrupted" {
+		t.Fatalf("cancelled sleep = %#v, %v", got, err)
 	}
 }
