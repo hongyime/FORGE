@@ -737,6 +737,51 @@ func TestShellSessionStateContracts(t *testing.T) {
 	}
 }
 
+func TestShellToolValidationAndReadContracts(t *testing.T) {
+	manager := &Manager{sessions: map[string]*ptySession{}}
+	tc := &ToolContext{Tasks: manager}
+	open := NewShellOpen()
+	for _, raw := range []string{`{}`, `{"command":"echo","mode":"bad"}`, `{"command":"echo","mode":"monitor"}`, `{"command":"echo","mode":"monitor","watch":["["]}`, `{"command":"echo","prompt_regex":"["}`} {
+		if got := callTool(t, open, raw, tc); !got.IsError {
+			t.Fatalf("invalid shell open %s = %#v", raw, got)
+		}
+	}
+	if got := callTool(t, NewShellOpen(), `{"command":"echo"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "requires the background task manager") {
+		t.Fatalf("disabled manager open = %#v", got)
+	}
+
+	s := &ptySession{id: "sh_1", command: "fixture", rows: 2, cols: 8, mode: "hands-free", state: "running", notifyCh: make(chan struct{}, 1), done: make(chan struct{})}
+	s.append([]byte("hello\nworld\n"))
+	manager.sessions[s.id] = s
+	if got := callTool(t, NewShellRead(), `{"session_id":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "session not found") {
+		t.Fatalf("missing shell read = %#v", got)
+	}
+	if got := callTool(t, NewShellRead(), `{"session_id":"sh_1","max_lines":1}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"output":"hello\n"`) || !strings.Contains(got.Flatten(), `"cursor":6`) {
+		t.Fatalf("stream shell read = %#v", got)
+	}
+	if got := callTool(t, NewShellRead(), `{"session_id":"sh_1","view":"screen"}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"view":"screen"`) || !strings.Contains(got.Flatten(), "world") {
+		t.Fatalf("screen shell read = %#v", got)
+	}
+	if got := callTool(t, NewShellSend(), `{"session_id":"sh_1"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "no input to send") {
+		t.Fatalf("empty shell send = %#v", got)
+	}
+	if got := callTool(t, NewShellSend(), `{"session_id":"sh_1","keys":["wat"]}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "unknown key") {
+		t.Fatalf("unknown shell key = %#v", got)
+	}
+	if got := callTool(t, NewShellList(), `{}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"session_id":"sh_1"`) || !strings.Contains(got.Flatten(), `"state":"running"`) {
+		t.Fatalf("shell list = %#v", got)
+	}
+	if got := callTool(t, NewShellClose(), `{"session_id":"sh_1"}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"closed":"sh_1"`) || len(manager.sessions) != 0 {
+		t.Fatalf("shell close = %#v, %#v", got, manager.sessions)
+	}
+	if got := callTool(t, NewShellClose(), `{"session_id":"sh_1"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "session not found") {
+		t.Fatalf("missing shell close = %#v", got)
+	}
+	if fmtExit(nil) != "?" || exitOrNil(nil) != nil {
+		t.Fatal("exit helpers are wrong")
+	}
+}
+
 func TestShellOutputHelperContracts(t *testing.T) {
 	t.Setenv("FORGE_SHELL_AUTO_BACKGROUND_SECONDS", "1")
 	t.Setenv("FORGE_SHELL_INLINE_OUTPUT_BYTES", "1024")
