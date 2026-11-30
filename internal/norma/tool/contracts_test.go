@@ -325,4 +325,7 @@ func TestBackgroundTaskToolContracts(t *testing.T) {
 	if got, err := NewSleep().Call(ctx, []byte(`{"seconds":0}`), nil); err != nil || got.IsError || got.Flatten() != "sleep interrupted" {
 		t.Fatalf("cancelled sleep = %#v, %v", got, err)
 	}
+	if got, err := NewSleep().Call(t.Context(), []byte(`{"seconds":0}`), nil); err != nil || got.IsError || got.Flatten() != "slept 1s" {
+		t.Fatalf("minimum sleep = %#v, %v", got, err)
+	}
 }
