@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"forge/internal/norma/agentcore"
 	"forge/internal/norma/llm"
 	"forge/internal/norma/noa"
 )
@@ -70,6 +71,54 @@ func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
 	d.Reset()
 	if got := d.Check(ranges, state); got != "" {
 		t.Fatalf("reset range check = %q", got)
+	}
+}
+
+func TestSessionConfigurationAccountingAndEnable(t *testing.T) {
+	if _, err := newSession(Options{}); err != ErrNoArchiveDir {
+		t.Fatalf("newSession without archive = %v", err)
+	}
+	root := t.TempDir()
+	var warnings []string
+	s, err := newSession(Options{ArchiveBaseDir: root, SessionID: "session", ModelContextLimit: 1234, OnWarn: func(msg string) { warnings = append(warnings, msg) }})
+	if err != nil || s.ArchiveRoot() != filepath.Join(root, "session") || s.Config().ModelContextLimit != 1234 {
+		t.Fatalf("newSession = %#v, %v", s, err)
+	}
+	copy := s.State()
+	copy.MessageRefs.ByRaw["mutated"] = "m00001"
+	if _, ok := s.State().MessageRefs.ByRaw["mutated"]; ok {
+		t.Fatal("State returned an alias rather than a copy")
+	}
+	if !isRealUserTurn(llm.UserText("person")) || isRealUserTurn(llm.Message{Role: llm.RoleUser, Content: []llm.ContentBlock{{Type: llm.BlockToolResult}}}) || isRealUserTurn(llm.Message{}) {
+		t.Fatal("real-user turn classification is wrong")
+	}
+	if !lastAssistantCalledCompress([]llm.Message{{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, Name: noa.CompressToolName}}}}) || lastAssistantCalledCompress([]llm.Message{{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, Name: "Bash"}}}}) {
+		t.Fatal("Compress-call recognition is wrong")
+	}
+	s.noteProviderTokens(500)
+	if got := s.resolveTokenCount(nil); got != 500 {
+		t.Fatalf("provider token floor = %d", got)
+	}
+	s.lastCompressAt = s.state.Stats.CompressionCount + 1
+	if got := s.resolveTokenCount(nil); got != 0 {
+		t.Fatalf("stale provider token floor = %d", got)
+	}
+	s.attempts = s.cfg.MaxCompressAttempts
+	s.suppressedAtTokens = 100
+	if s.nudgeAllowed(100) {
+		t.Fatal("suppressed nudge was allowed without growth")
+	}
+	if !s.nudgeAllowed(100+noa.NudgeGrowthFloor(s.cfg)) || s.attempts != 0 {
+		t.Fatal("nudge suppression did not reset after growth")
+	}
+
+	opts := agentcore.Options{SystemPrompt: []string{"host"}}
+	wired, err := EnableWithSession(&opts, Options{ArchiveBaseDir: root, SessionID: "wired"})
+	if err != nil || wired == nil || opts.Compactor == nil || len(opts.Tools) != 1 || opts.Tools[0].Name() != noa.CompressToolName || len(opts.AppendSystemPrompt) != 1 || opts.DynamicBoundary != 2 {
+		t.Fatalf("Enable wiring: opts=%#v, session=%#v, err=%v", opts, wired, err)
+	}
+	if _, err := EnableWithSession(&agentcore.Options{}, Options{}); err != ErrNoArchiveDir {
+		t.Fatalf("Enable without archive = %v", err)
 	}
 }
 
