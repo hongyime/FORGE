@@ -414,6 +414,10 @@ func TestArchiveRenderingKeepsOriginalContentAndSafeFences(t *testing.T) {
 	if got := ArchiveTierDir(2); got != "tier2" {
 		t.Fatalf("archive tier directory = %q", got)
 	}
+	withoutContent := string(RenderArchive(ArchiveRenderInput{BlockID: "b-empty", Tier: 1, StartRef: "m00001", EndRef: "m00001", Entries: []ArchiveEntry{{}}}))
+	if strings.Contains(withoutContent, "tool_use") || strings.Contains(withoutContent, "### m00001") {
+		t.Fatalf("empty archive entry should not render content: %q", withoutContent)
+	}
 }
 
 func TestNestedArchiveRenderingKeepsLinksAndMessageShapes(t *testing.T) {
@@ -552,8 +556,8 @@ func TestCompressionDiagnosticsAndAssemblyHelpers(t *testing.T) {
 }
 
 func TestCompressionPanelContractsExposeFailuresAndPartialCoverage(t *testing.T) {
-	if FormatTokens(999) != "999" || FormatTokens(1_500) != "1.5K" || FormatTokens(10_500) != "11K" {
-		t.Fatalf("token formatting changed: %q / %q / %q", FormatTokens(999), FormatTokens(1_500), FormatTokens(10_500))
+	if FormatTokens(999) != "999" || FormatTokens(1_000) != "1.0K" || FormatTokens(9_999) != "10.0K" || FormatTokens(10_000) != "10K" || FormatTokens(10_500) != "11K" {
+		t.Fatalf("token formatting changed at display boundaries")
 	}
 	empty := FormatPanel(PanelInput{Result: ApplyResult{Errors: []string{"bad range"}, Warnings: []string{"retry"}}})
 	if !strings.Contains(empty, "0 blocks created") || !strings.Contains(empty, "error: bad range") || !strings.Contains(empty, "warn: retry") {

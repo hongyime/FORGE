@@ -127,6 +127,10 @@ func TestCompressionParserRecoveryContracts(t *testing.T) {
 	if entries, ok := salvageContentEntries("no array here"); ok || entries != nil {
 		t.Fatalf("invalid salvage = %#v, %v", entries, ok)
 	}
+	escaped, ok := salvageContentEntries(`{"content":[{"startId":"m1","endId":"m2","summary":"escaped \"quote\" and \\ slash"},{"startId":"m3"`)
+	if !ok || len(escaped) != 1 || escaped[0]["summary"] != `escaped "quote" and \ slash` {
+		t.Fatalf("escaped salvage = %#v, %v", escaped, ok)
+	}
 	parsed = ParseCompressArgs([]byte(`{"content":[{"startId":"m1","endId":"m2","summary":"kept"},{"startId":"m3"`))
 	if !parsed.Diagnostics.Salvaged || !parsed.Diagnostics.Ok || len(parsed.Ranges) != 1 || parsed.Ranges[0].StartRef != "m1" {
 		t.Fatalf("salvaged parser result = %#v", parsed)
