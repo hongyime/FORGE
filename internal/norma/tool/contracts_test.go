@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -633,6 +634,46 @@ func TestWebSearchHTTPProviderContracts(t *testing.T) {
 		if _, err := call(); err == nil {
 			t.Fatal("provider error response succeeded")
 		}
+	}
+}
+
+func TestRipgrepBackendContracts(t *testing.T) {
+	rg, err := exec.LookPath("rg")
+	if err != nil {
+		t.Skip("rg is required for ripgrep backend contract")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("Alpha\nBeta\nAlpha\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "b.txt"), []byte("alpha\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	limit := 1
+	for _, tc := range []struct {
+		name string
+		req  ripgrepReq
+		want string
+	}{
+		{"files", ripgrepReq{pattern: "alpha", root: root, mode: "files_with_matches", ignoreCase: true}, "./a.go\n./b.txt\n"},
+		{"count", ripgrepReq{pattern: "Alpha", root: root, mode: "count"}, "./a.go:2\n"},
+		{"content", ripgrepReq{pattern: "Alpha", root: root, mode: "content", showLines: true, before: 1, after: 1}, "./a.go:1:Alpha\n./a.go-2-Beta\n./a.go:3:Alpha\n"},
+		{"paged", ripgrepReq{pattern: "Alpha", root: root, mode: "content", showLines: true, headLimit: &limit, offset: 1}, "./a.go:3:Alpha\n"},
+		{"unknown-type", ripgrepReq{pattern: "alpha", root: root, mode: "files_with_matches", ignoreCase: true, typ: "txt"}, "./b.txt\n"},
+	} {
+		got, ok := runWithRipgrep(rg, tc.req, nil)
+		if !ok || got.IsError || got.Flatten() != tc.want {
+			t.Fatalf("%s ripgrep = %#v, ok=%v", tc.name, got, ok)
+		}
+	}
+	if got, ok := runWithRipgrep(rg, ripgrepReq{pattern: "missing", root: root}, nil); !ok || got.Flatten() != "No matches found" {
+		t.Fatalf("no-match ripgrep = %#v, ok=%v", got, ok)
+	}
+	if _, ok := runWithRipgrep(filepath.Join(root, "missing-rg"), ripgrepReq{pattern: "Alpha", root: root}, nil); ok {
+		t.Fatal("missing ripgrep binary did not request fallback")
+	}
+	if resolveRipgrep() == "" || npmGlobalRipgrep() != "" && !filepath.IsAbs(npmGlobalRipgrep()) {
+		t.Fatal("ripgrep resolution returned an invalid path")
 	}
 }
 
