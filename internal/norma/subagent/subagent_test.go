@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"iter"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"forge/internal/norma/llm"
 	"forge/internal/norma/tool"
+	"forge/internal/norma/transcript"
 )
 
 type replyProvider struct {
@@ -97,5 +100,25 @@ func TestAgentToolReportsProviderFailure(t *testing.T) {
 	res, err := NewTool(cfg).Call(context.Background(), json.RawMessage(`{"agent_type":"worker","prompt":"x"}`), &tool.ToolContext{})
 	if err != nil || !res.IsError || !strings.Contains(res.Flatten(), "subagent failed: provider down") {
 		t.Fatalf("failed Agent result = %#v, %v", res, err)
+	}
+}
+
+func TestRunPersistsSidechainWithoutParentSession(t *testing.T) {
+	root := t.TempDir()
+	cfg := Config{
+		Provider:   &replyProvider{},
+		Agents:     map[string]Definition{"worker": {}},
+		Transcript: transcript.NewStore(root),
+	}
+	if _, err := Run(context.Background(), cfg, "worker", "persist me", ""); err != nil {
+		t.Fatal(err)
+	}
+	paths, err := filepath.Glob(filepath.Join(root, "*", "subagents", "*.jsonl"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("sidechain paths = %v, %v", paths, err)
+	}
+	data, err := os.ReadFile(paths[0])
+	if err != nil || !strings.Contains(string(data), "persist me") || !strings.Contains(string(data), "child answer") {
+		t.Fatalf("sidechain = %q, %v", data, err)
 	}
 }
