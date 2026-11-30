@@ -178,3 +178,22 @@ func TestStreamableHTTPClientSessionLifecycle(t *testing.T) {
 		t.Fatalf("methods=%q sessions=%#v", got, sessionHeaders)
 	}
 }
+
+func TestStreamableResponseFailuresAndSSESelection(t *testing.T) {
+	response, err := parseSSE(strings.NewReader("data: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n\ndata: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ok\":true}}\n\n"), 2)
+	if err != nil || response == nil || response.ID != 2 || string(response.Result) != `{"ok":true}` {
+		t.Fatalf("SSE response = %#v, %v", response, err)
+	}
+	if _, err := parseSSE(strings.NewReader("data: not-json\n\n"), 1); err == nil {
+		t.Fatal("invalid SSE response accepted")
+	}
+
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "upstream unavailable", http.StatusServiceUnavailable)
+	}))
+	defer failing.Close()
+	client, err := New(context.Background(), "remote", failing.URL, nil, false)
+	if err == nil || client != nil || !strings.Contains(err.Error(), "mcp http 503: upstream unavailable") {
+		t.Fatalf("failed initialize = client=%v err=%v", client, err)
+	}
+}
