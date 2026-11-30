@@ -144,3 +144,10 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
   5. Endpoint promoter returns unmarshal and ExecContext errors
   6. Endpoint promoter calls PromoteDiscoveredEndpoints once before ticker
 - Verification: `go build ./cmd/forge` (PASS), `go test ./server` (139s, PASS)
+
+### 2026-11-30 — host CLI-first automatic discovery
+- Base SHA: 593223fcc2b8ae67e89af3e99021c1c0a5b9107c
+- Allowed files: `agent/cli/`, `db/config.go`, `server/`, `web/src/app/(main)/system/llm/`, `web/src/lib/`, `.agents/STATE.md`, `policy/protected-files.sha256`.
+- Do-not-touch: `references/`, `AGENTS.md`, target feeds, and the five pre-existing modified LOLBin recipe YAML files.
+- Acceptance: deterministic no-model-turn host CLI sync; automatic/manual selection persistence and reset API; native-host/Docker credential boundaries; inventory UI and focused tests.
+- Status: IN PROGRESS.

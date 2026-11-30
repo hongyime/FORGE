@@ -446,6 +446,20 @@ func (d *DB) UpdateLLMCredentialVerification(profileID int64, state, errorClass 
 	return d.UpdateLLMCredentialVerificationWithHint(profileID, state, errorClass, "")
 }
 
+// ReconcileCLIProfile records only the non-secret facts from a native status
+// command. It deliberately never accepts credential contents or a source path.
+func (d *DB) ReconcileCLIProfile(profileID int64, exePath, sourceRef, accountHint, state, errorClass string) error {
+	if profileID <= 0 || (state != "ready" && state != "failed") {
+		return errors.New("invalid CLI reconciliation")
+	}
+	_, err := d.Exec(`UPDATE llm_profiles SET cli_exe_path=$2, credential_source_ref=$3,
+credential_account_hint=CASE WHEN $4='' THEN credential_account_hint ELSE $4 END,
+credential_verification_state=$5, credential_verified_at=CASE WHEN $5='ready' THEN now() ELSE NULL END,
+credential_last_error=$6, allow_unverified_dispatch=false
+WHERE id=$1 AND kind='cli'`, profileID, exePath, sourceRef, accountHint, state, errorClass)
+	return err
+}
+
 // SetLLMAllowUnverifiedDispatch stores the explicit warning acknowledgement.
 // It is deliberately separate from profile save, so an edit cannot silently
 // authorize an unverified credential source.
@@ -811,6 +825,12 @@ func lockProfileReferenceRows(ctx context.Context, tx *sql.Tx, query string, pro
 
 // SetActiveProfile makes one profile the global default (single-default invariant).
 func (d *DB) SetActiveProfile(id int64) error {
+	return d.SetActiveProfileAndSetting(id, "", "")
+}
+
+// SetActiveProfileAndSetting changes the active profile and a selection setting
+// in one transaction. An empty key keeps the legacy SetActiveProfile behavior.
+func (d *DB) SetActiveProfileAndSetting(id int64, key, value string) error {
 	tx, err := d.Begin()
 	if err != nil {
 		return err
@@ -825,6 +845,12 @@ func (d *DB) SetActiveProfile(id int64) error {
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrLLMProfileNotFound
+	}
+	if key != "" {
+		if _, err := tx.Exec(`INSERT INTO settings(key, value) VALUES ($1, $2)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, key, value); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

@@ -24,6 +24,18 @@ type CredentialManifest struct {
 
 const defaultCredentialManifest = "/app/config/cli-credential-sources.json"
 
+// NativeCredentialSourceRef keeps host-mode profiles opaque: the CLI reads its
+// own normal login store through the inherited, allowlisted environment. Docker
+// profiles must use a manifest-backed read-only mount instead.
+const NativeCredentialSourceRef = "native-host"
+
+func nativeHostMode() bool {
+	_, err := os.Stat("/.dockerenv")
+	return os.IsNotExist(err)
+}
+
+func NativeHostMode() bool { return nativeHostMode() }
+
 func findCredentialManifest() string {
 	if _, err := os.Stat(defaultCredentialManifest); err == nil {
 		return defaultCredentialManifest
@@ -104,6 +116,15 @@ func validateCredentialSource(s CredentialSource) error {
 // the fixed, adapter-owned environment. It never reads the auth file.
 func (m CredentialManifest) ResolveCredentialSource(id, adapter string) (CredentialSource, []string, error) {
 	id, adapter = strings.TrimSpace(id), strings.TrimSpace(adapter)
+	if id == NativeCredentialSourceRef {
+		if !nativeHostMode() {
+			return CredentialSource{}, nil, fmt.Errorf("native credential source is unavailable in Docker")
+		}
+		if _, ok := credentialEnv(adapter, testHostFallbackPath(adapter)); !ok {
+			return CredentialSource{}, nil, fmt.Errorf("native credential source has unsupported adapter %q", adapter)
+		}
+		return CredentialSource{ID: NativeCredentialSourceRef, Adapter: adapter}, nil, nil
+	}
 	if id == "" || id == "unbound" {
 		return CredentialSource{}, nil, fmt.Errorf("credential source is unbound")
 	}

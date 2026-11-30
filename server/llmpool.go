@@ -222,6 +222,7 @@ func (s *Server) llmPoolStatus() map[string]any {
 		"cli_auto_fallback":   true,
 		"suppressed_adapters": []string{},
 		"chain":               []LLMPoolMemberStatus{},
+		"host_cli_selection":  "automatic",
 	}
 	if s.m == nil || s.m.pg == nil {
 		return out
@@ -229,6 +230,7 @@ func (s *Server) llmPoolStatus() map[string]any {
 	out["enabled"] = s.m.LLMPoolEnabled()
 	out["bind_fallback"] = s.m.LLMPoolBindFallback()
 	out["cli_auto_fallback"] = s.m.CLIAutoFallbackEnabled()
+	out["host_cli_selection"] = s.m.HostCLISelection()
 
 	// Suppressed adapters -- adapters the operator manually removed so the
 	// auto-enroller won't re-add them.

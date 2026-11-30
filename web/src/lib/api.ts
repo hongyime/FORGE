@@ -232,6 +232,7 @@ export interface CLIDiscovery {
   verified: boolean;
   needs_probe: boolean;
   ready: boolean;
+  signed_out: boolean;
   version: string;
   remediation?: string;
   probe_note?: string;
@@ -1091,6 +1092,7 @@ export const api = {
   }) => post<{ id: number }>("/llm/profiles", p),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
   activateLLMProfile: (id: string) => post<{ ok: boolean }>("/llm/profiles/active", { id: Number(id) }),
+  useAutomaticLLMCLI: () => post<LLMPoolStatus>("/llm/profiles/automatic", {}),
 
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
 

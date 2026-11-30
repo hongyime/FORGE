@@ -60,7 +60,5 @@ func (s *Server) runIngestOnce(parent context.Context) {
 			log.Printf("[ingest] credentials scanned=%d found=%d profiles_created=%d", rep.Scanned, rep.Found, len(created))
 		}
 	}
-	s.AutoProvisionProviders()
-	s.EnrollReadyCLIFallbacks()
-	s.AutoVerifyBootCLI(ctx)
+	s.SyncHostCLIProfiles(ctx)
 }

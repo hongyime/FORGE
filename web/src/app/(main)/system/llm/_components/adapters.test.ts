@@ -6,6 +6,7 @@ import {
   adapterEnrollAction,
   adapterRows,
   cliProfileReadiness,
+  inventoryProfileState,
   profileKindFields,
   REQUIRED_CLI_ADAPTERS,
 } from "./adapters";
@@ -74,6 +75,15 @@ describe("adapterRows", () => {
       expect(rows).toHaveLength(REQUIRED_CLI_ADAPTERS.length);
       expect(rows.every((r) => r.status === "unknown" && r.grayed)).toBe(true);
     }
+  });
+});
+
+describe("inventoryProfileState", () => {
+  it("labels active, enrolled, available, and absent adapters", () => {
+    expect(inventoryProfileState("codex", [{ cli_adapter: "codex", is_default: true }])).toBe("Active");
+    expect(inventoryProfileState("claude", [{ cli_adapter: "claude", is_default: false }])).toBe("Enrolled");
+    expect(inventoryProfileState("agy", [], discovery("agy", { ready: true }))).toBe("Available");
+    expect(inventoryProfileState("kiro-cli", [])).toBe("Not enrolled");
   });
 });
 

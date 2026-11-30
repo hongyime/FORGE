@@ -10,7 +10,7 @@ describe("read-only dashboard boundary", () => {
     ["function/findings/page.tsx", ["exportFindings", "findings"]],
     ["function/traffic/page.tsx", ["traffic"]],
     ["system/settings/page.tsx", ["settings"]],
-    ["system/llm/page.tsx", ["llmPool", "llmProfiles"]],
+    ["system/llm/page.tsx", ["cliDiscover", "llmPool", "llmProfiles", "useAutomaticLLMCLI"]],
     ["system/notify/page.tsx", ["notifyChannels", "notifyMeta"]],
   ] as const;
 

@@ -1132,6 +1132,7 @@ export interface LLMPoolStatus {
   enabled: boolean;
   bind_fallback: boolean;
   cli_auto_fallback: boolean;
+  host_cli_selection: "automatic" | "manual";
   suppressed_adapters: string[];
   chain: LLMPoolMember[];
 }

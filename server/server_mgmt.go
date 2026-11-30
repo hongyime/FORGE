@@ -2421,7 +2421,7 @@ func (s *Server) pgCredsProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	activate := body.Activate == nil || *body.Activate
 	if activate {
-		if err := pg.SetActiveProfile(id); err != nil {
+		if err := pg.SetActiveProfileAndSetting(id, settingHostCLISelection, "manual"); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
@@ -2588,13 +2588,29 @@ func (s *Server) pgActivateProfile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "CLI profile is not eligible for dispatch")
 		return
 	}
-	if err := pg.SetActiveProfile(body.ID); err != nil {
+	if err := pg.SetActiveProfileAndSetting(body.ID, settingHostCLISelection, "manual"); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
 	s.invalidateProfileAgents() // active change may affect pinned-task fallbacks
 	s.reapplyActiveProfile()    // switch the running engine to the newly activated profile
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// pgAutomaticCLIProfile removes a manual pin and immediately reconciles host
+// CLI status. If no signed-in CLI is available, the current active profile is
+// deliberately left alone for a later periodic sync.
+func (s *Server) pgAutomaticCLIProfile(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	if err := s.m.SetHostCLISelection("automatic"); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	s.SyncHostCLIProfiles(r.Context())
+	writeJSON(w, http.StatusOK, s.llmPoolStatus())
 }
 
 // pgLLMPoolStatus reports the failover (round-robin) switches, the resolved chain order

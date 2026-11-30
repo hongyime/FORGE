@@ -38,6 +38,19 @@ export interface CliProfileReadiness {
   detail?: string;
 }
 
+export type InventoryProfileState = "Active" | "Enrolled" | "Available" | "Not enrolled";
+
+export function inventoryProfileState(
+  adapter: string,
+  profiles: ReadonlyArray<{ cli_adapter?: string; is_default: boolean }>,
+  discovery?: CLIDiscovery,
+): InventoryProfileState {
+  const profile = profiles.find((p) => p.cli_adapter === adapter);
+  if (profile?.is_default) return "Active";
+  if (profile) return "Enrolled";
+  return discovery?.ready ? "Available" : "Not enrolled";
+}
+
 // CLI profiles have no API key, so their card health comes from discovery instead.
 export function cliProfileReadiness(
   adapter: string | undefined,

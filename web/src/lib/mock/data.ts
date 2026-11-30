@@ -3648,6 +3648,7 @@ export const llmPool: LLMPoolStatus = {
   enabled: true,
   bind_fallback: false,
   cli_auto_fallback: true,
+  host_cli_selection: "automatic",
   suppressed_adapters: [],
   chain: [
     {

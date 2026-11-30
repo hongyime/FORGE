@@ -1,128 +1,15 @@
 package server
 
 import (
-	"context"
-	"log"
+	"fmt"
 	"strings"
-	"time"
-
-	"forge/agent/cli"
-	"forge/db"
 )
 
-// EnrollReadyCLIFallbacks keeps the failover chain in sync with the host's
-// logged-in CLIs. On every ingest tick it enrolls each local CLI that is
-// present, supported, ready (deep readiness probe says logged in) and not
-// already enrolled, as a NON-default kind=cli fallback profile -- so a CLI the
-// operator logs into later (e.g. `claude login`) joins the chain within one tick
-// with no manual step. Adapters the operator explicitly disabled in the UI are
-// suppressed (see cliFallbackSuppressed) and never re-added.
-//
-// It is additive and idempotent: it never changes the active profile, never
-// deletes anything, and skips any adapter that already has a profile.
-func (s *Server) EnrollReadyCLIFallbacks() {
-	if s == nil || s.m == nil || s.m.PG() == nil {
-		return
-	}
-	if !s.m.CLIAutoFallbackEnabled() {
-		return
-	}
-	pg := s.m.PG()
+// EnrollReadyCLIFallbacks is retained for integrations that used the old name.
+// Selection and enrolment now share the one no-model-turn synchronization path.
+func (s *Server) EnrollReadyCLIFallbacks() { s.SyncHostCLIProfiles(s.ctx) }
 
-	profiles, err := pg.ListProfiles()
-	if err != nil {
-		return
-	}
-	enrolled := make(map[string]bool)
-	for _, p := range profiles {
-		if p.Kind == "cli" && p.CLIAdapter != "" {
-			enrolled[p.CLIAdapter] = true
-		}
-	}
-	suppressed := s.m.cliFallbackSuppressed()
-
-	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
-	defer cancel()
-	changed := false
-	manifest, _ := cli.LoadCredentialManifest("")
-	for _, d := range cli.Discover(ctx, true) { // deep=1: readiness is the gate
-		if !d.KnownAdapter || !d.Supported || !d.Present {
-			continue
-		}
-		if enrolled[d.Name] || suppressed[d.Name] {
-			continue
-		}
-		// Only enroll a CLI we can actually use now: a logged-out CLI would be a
-		// dead chain member. ready||verified mirrors the dashboard "ready" badge.
-		if !d.Ready && !d.Verified {
-			continue
-		}
-		sourceRef := d.CredentialSourceRef
-		if sourceRef == "" {
-			if src, ok := manifest.SourceForAdapter(d.Name); ok {
-				sourceRef = src.ID
-			}
-		}
-		if sourceRef == "" {
-			sourceRef = "unbound"
-		}
-		if _, err := pg.SaveProfile(&db.LLMProfile{
-			Name:                        "cli-" + d.Name,
-			Kind:                        "cli",
-			CLIAdapter:                  d.Name,
-			CLIExePath:                  d.Path,
-			Model:                       "default",
-			Streaming:                   true,
-			CredentialSource:            "cli_login",
-			CredentialSourceRef:         sourceRef,
-			CredentialAccountHint:       d.AccountHint,
-			CredentialVerificationState: "unverified",
-		}); err != nil {
-			continue // a racing manual enroll (unique fingerprint) is fine
-		}
-		log.Printf("[llm] auto-enrolled ready CLI fallback %s (unverified)", d.Name)
-		changed = true
-	}
-	active, _ := pg.ActiveProfile()
-	if active == nil || (active.Kind == "cli" && active.CredentialVerificationState != "ready" && !active.AllowUnverifiedDispatch) || (active.Kind != "cli" && strings.TrimSpace(active.APIKey) == "") {
-		if updatedProfiles, err := pg.ListProfiles(); err == nil {
-			preferred := []string{cli.AdapterCodex, "claude", "opencode", "agy", "copilot", "kiro-cli"}
-			byAdapter := make(map[string]*db.LLMProfile)
-			for _, p := range updatedProfiles {
-				if p.Kind == "cli" && (p.CredentialVerificationState == "ready" || p.AllowUnverifiedDispatch) {
-					byAdapter[p.CLIAdapter] = p
-				}
-			}
-			var chosen *db.LLMProfile
-			for _, name := range preferred {
-				if p, ok := byAdapter[name]; ok {
-					chosen = p
-					break
-				}
-			}
-			if chosen == nil && len(byAdapter) > 0 {
-				for _, p := range byAdapter {
-					chosen = p
-					break
-				}
-			}
-			if chosen != nil {
-				if err := pg.SetActiveProfile(chosen.ID); err == nil {
-					log.Printf("[llm] activated ready CLI profile %s as default", chosen.Name)
-					changed = true
-				}
-			}
-		}
-	}
-	if changed {
-		s.invalidateProfileAgents()
-		s.reapplyActiveProfile()
-		go s.reconcileConcurrency()
-	}
-}
-
-// CLIAutoFallbackEnabled reports whether the ingest ticker auto-enrolls ready
-// local CLIs as fallbacks. Default on.
+// CLIAutoFallbackEnabled reports whether legacy CLI auto-enrolment is enabled.
 func (m *Manager) CLIAutoFallbackEnabled() bool {
 	if m.pg == nil {
 		return false
@@ -130,8 +17,26 @@ func (m *Manager) CLIAutoFallbackEnabled() bool {
 	return m.pg.GetBool(settingCLIAutoFallback, true)
 }
 
-// cliFallbackSuppressed returns the set of adapters the operator disabled in the
-// UI, which the auto-enroller must not re-add.
+// HostCLISelection defaults to automatic. Any other persisted value is treated
+// as automatic so an old or corrupt setting cannot pin a provider indefinitely.
+func (m *Manager) HostCLISelection() string {
+	if m == nil || m.pg == nil {
+		return "automatic"
+	}
+	v, ok, err := m.pg.GetSetting(settingHostCLISelection)
+	if err == nil && ok && v == "manual" {
+		return "manual"
+	}
+	return "automatic"
+}
+
+func (m *Manager) SetHostCLISelection(mode string) error {
+	if mode != "automatic" && mode != "manual" {
+		return fmt.Errorf("invalid host CLI selection mode")
+	}
+	return m.pg.SetSetting(settingHostCLISelection, mode)
+}
+
 func (m *Manager) cliFallbackSuppressed() map[string]bool {
 	out := map[string]bool{}
 	if m.pg == nil {
@@ -146,8 +51,6 @@ func (m *Manager) cliFallbackSuppressed() map[string]bool {
 	return out
 }
 
-// suppressCLIFallback adds an adapter to the don't-auto-enroll list (called when
-// the operator deletes a cli profile in the UI). Idempotent.
 func (m *Manager) suppressCLIFallback(adapter string) {
 	adapter = strings.TrimSpace(adapter)
 	if m.pg == nil || adapter == "" {
@@ -165,8 +68,6 @@ func (m *Manager) suppressCLIFallback(adapter string) {
 	_ = m.pg.SetSetting(settingCLIFallbackSuppressed, strings.Join(names, ","))
 }
 
-// unsuppressCLIFallback removes an adapter from the don't-auto-enroll list
-// (called when the operator manually re-enrolls it). Idempotent.
 func (m *Manager) unsuppressCLIFallback(adapter string) {
 	adapter = strings.TrimSpace(adapter)
 	if m.pg == nil || adapter == "" {

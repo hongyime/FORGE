@@ -30,6 +30,7 @@ type Discovery struct {
 	Verified            bool   `json:"verified"`
 	NeedsProbe          bool   `json:"needs_probe"`
 	Ready               bool   `json:"ready"`
+	SignedOut           bool   `json:"signed_out"`
 	Version             string `json:"version"`
 	Remediation         string `json:"remediation,omitempty"`
 	ProbeNote           string `json:"probe_note,omitempty"`
@@ -156,7 +157,11 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		}
 		if m, err := LoadCredentialManifest(""); err == nil {
 			if src, ok := m.SourceForAdapter(name); ok {
-				d.CredentialSourceRef = src.ID
+				if pathExists(src.Path) || !nativeHostMode() {
+					d.CredentialSourceRef = src.ID
+				} else if d.Configured {
+					d.CredentialSourceRef = NativeCredentialSourceRef
+				}
 			}
 		}
 		d.Remediation = remediationFor(name)
@@ -241,6 +246,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		d.Remediation = ""
 		d.Hint = ""
 	case st.definitive:
+		d.SignedOut = true
 		d.NeedsProbe = false
 		d.Remediation = remediationFor(name)
 	default:

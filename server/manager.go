@@ -324,6 +324,7 @@ const (
 	// it here so the ticker does not re-add what the operator deliberately removed.
 	settingCLIAutoFallback       = "cli_auto_fallback_enabled"
 	settingCLIFallbackSuppressed = "cli_fallback_suppressed"
+	settingHostCLISelection      = "host_cli_selection"
 
 	settingConcurrencyOn    = "task_concurrency_enabled"
 	settingConcurrencyLimit = "task_concurrency_limit"
