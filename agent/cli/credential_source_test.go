@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestCredentialSourceRejectsWrongAdapterAndUnbound(t *testing.T) {
 	m := CredentialManifest{Sources: []CredentialSource{{ID: "codex-main", Adapter: "codex", Path: "/run/forge/codex/auth.json"}}}
@@ -28,5 +31,14 @@ func TestCredentialSourceEnvironmentIsAdapterOwned(t *testing.T) {
 		if !ok || len(env) != 1 || env[0] != tc.want {
 			t.Errorf("credentialEnv(%q) = %v, %v; want %q", tc.adapter, env, ok, tc.want)
 		}
+	}
+}
+
+func TestAgyNativeSessionEnvironmentIsNarrow(t *testing.T) {
+	env := appendAgyNativeSessionEnv([]string{"PATH=/bin"}, []string{
+		"DISPLAY=:0", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus", "XDG_RUNTIME_DIR=/run/user/1000", "OPENAI_API_KEY=secret",
+	})
+	if got, want := env, []string{"PATH=/bin", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus", "XDG_RUNTIME_DIR=/run/user/1000"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("AgY session env = %v, want %v", got, want)
 	}
 }

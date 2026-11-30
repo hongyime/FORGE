@@ -22,6 +22,7 @@ function discovery(name: string, overrides: Partial<CLIDiscovery> = {}): CLIDisc
     verified: true,
     needs_probe: false,
     ready: true,
+    signed_out: false,
     version: `${name} 1.0.0`,
     hint: "",
     ...overrides,

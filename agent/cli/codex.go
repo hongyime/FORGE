@@ -135,6 +135,23 @@ func buildChildEnv(o Options) []string {
 		}
 		out = append(out, sourceKV)
 	}
+	if o.Adapter == "agy" && nativeHostMode() {
+		out = appendAgyNativeSessionEnv(out, os.Environ())
+	}
+	return out
+}
+
+// appendAgyNativeSessionEnv passes only the desktop-session handles AgY needs
+// to reach its native login on a host. Docker keeps using the broker socket.
+func appendAgyNativeSessionEnv(out, environ []string) []string {
+	for _, want := range []string{"DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"} {
+		for _, kv := range environ {
+			if key, _, ok := strings.Cut(kv, "="); ok && key == want {
+				out = append(out, kv)
+				break
+			}
+		}
+	}
 	return out
 }
 
