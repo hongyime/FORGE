@@ -69,6 +69,12 @@ func TestNudgeFormattingContracts(t *testing.T) {
 	if got := FormatRanges(nil, nil); !strings.Contains(got, "No specific ranges") {
 		t.Fatalf("empty ranges = %q", got)
 	}
+	if got := FormatRanges(nil, []ProtectedRange{{StartRef: "m00004", EndRef: "m00004", Count: 1, Tokens: 20, Tools: []string{"Bash"}}}); !strings.Contains(got, "[PROTECTED: Bash -- not compressible]") {
+		t.Fatalf("protected-only ranges = %q", got)
+	}
+	if got := FormatRanges([]RangeInfo{{StartRef: "m00005", EndRef: "m00005", Count: 1, Tokens: 20, ToolPct: 10, TextPct: 90}}, nil); !strings.Contains(got, "[tool 10% | text 90%]") {
+		t.Fatalf("compressible-only ranges = %q", got)
+	}
 
 	spans := make([]BlockSpan, 10)
 	for i := range spans {
