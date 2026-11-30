@@ -261,3 +261,34 @@ func TestRateLimiterReservationAndCancellation(t *testing.T) {
 		t.Fatalf("immediate wait = %v, reports=%v", err, reported)
 	}
 }
+
+func TestResponsesRequestAndNonStreamingResponse(t *testing.T) {
+	p := &openaiResponsesProvider{cfg: Config{Model: "responses-model", ReasoningEffort: "high", APIKey: "secret"}}
+	body, err := p.buildBody(CompletionRequest{System: []string{"system"}, Messages: []Message{UserText("hi")}, MaxTokens: 17, Thinking: "disabled", Tools: []ToolSchema{{Name: "Read", Description: "read", InputSchema: map[string]any{"type": "object"}}}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got orReq
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "responses-model" || got.Instructions != "system" || got.MaxOutputTokens != 17 || got.Stream || got.Store || got.Reasoning != nil || len(got.Input) != 1 || len(got.Tools) != 1 {
+		t.Fatalf("Responses body = %#v", got)
+	}
+	request := httptest.NewRequest(http.MethodPost, "http://example.test", nil)
+	p.setHeaders(request)
+	if request.Header.Get("authorization") != "Bearer secret" || request.Header.Get("content-type") != "application/json" {
+		t.Fatalf("Responses headers = %#v", request.Header)
+	}
+	msg, stop, usage, err := parseResponsesResponse([]byte(`{"output":[{"type":"message","content":[{"type":"output_text","text":"answer"}]},{"type":"reasoning","summary":[{"type":"summary_text","text":"summary"}],"content":[{"type":"reasoning_text","text":" detail"}]},{"type":"function_call","call_id":"call","name":"Read","arguments":""}],"usage":{"input_tokens":9,"output_tokens":2,"input_tokens_details":{"cached_tokens":4}}}`))
+	if err != nil || stop != "tool_use" || usage != (Usage{InputTokens: 9, OutputTokens: 2, CacheReadTokens: 4}) || len(msg.Content) != 3 || msg.Content[0].Text != "answer" || msg.Content[1].Thinking != "summary detail" || string(msg.Content[2].Input) != "{}" {
+		t.Fatalf("Responses response = %#v, %q, %#v, %v", msg, stop, usage, err)
+	}
+	_, stop, _, err = parseResponsesResponse([]byte(`{"incomplete_details":{"reason":"max_output_tokens"}}`))
+	if err != nil || stop != "max_tokens" {
+		t.Fatalf("incomplete Responses stop = %q, %v", stop, err)
+	}
+	if _, _, _, err := parseResponsesResponse([]byte(`{"error":{"message":"denied"}}`)); err == nil || !strings.Contains(err.Error(), "denied") {
+		t.Fatalf("Responses error = %v", err)
+	}
+}
