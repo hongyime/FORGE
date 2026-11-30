@@ -3,6 +3,7 @@ package tool
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -271,6 +272,9 @@ func TestBackgroundTaskToolContracts(t *testing.T) {
 	if got := callTool(t, monitor, `{"command":"printf monitor","description":"watch"}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Started monitor task_1") {
 		t.Fatalf("start monitor = %#v", got)
 	}
+	if got := callTool(t, monitor, `{"command":"printf monitor"}`, &ToolContext{Tasks: manager, WorkingDir: filepath.Join(t.TempDir(), "missing")}); !got.IsError || !strings.Contains(got.Flatten(), "failed to start monitor") {
+		t.Fatalf("monitor start failure = %#v", got)
+	}
 	if info, ok := manager.Wait(t.Context(), "task_1", time.Second); !ok || info.Status != TaskCompleted || info.Kind != KindMonitor {
 		t.Fatalf("monitor completion = %#v, %v", info, ok)
 	}
@@ -283,6 +287,25 @@ func TestBackgroundTaskToolContracts(t *testing.T) {
 	if got := callTool(t, NewTaskOutput(), `{"task_id":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "unknown task") {
 		t.Fatalf("missing output = %#v", got)
 	}
+	if got := callTool(t, NewTaskOutput(), `{}`, tc); !got.IsError || got.Flatten() != "Error: task_id is required" {
+		t.Fatalf("empty output id = %#v", got)
+	}
+	if got := callTool(t, NewTaskOutput(), `{"task_id":"task_1"}`, nil); !got.IsError || got.Flatten() != "Error: background tasks are not enabled" {
+		t.Fatalf("disabled output = %#v", got)
+	}
+	if info, ok := manager.Get("task_1"); !ok || os.Remove(info.OutputPath) != nil {
+		t.Fatalf("remove task output = %#v, %v", info, ok)
+	}
+	if got := callTool(t, NewTaskOutput(), `{"task_id":"task_1"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "no such file") {
+		t.Fatalf("missing output file = %#v", got)
+	}
+	blocked, err := manager.Spawn(SpawnSpec{Command: "sleep 0.02; printf delayed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(t, NewTaskOutput(), fmt.Sprintf(`{"task_id":%q,"block":true,"timeout_ms":1000}`, blocked.ID), tc); got.IsError || !strings.Contains(got.Flatten(), "completed | exit 0]\ndelayed") {
+		t.Fatalf("blocked output = %#v", got)
+	}
 
 	if got := callTool(t, NewTaskStop(), `{"task_id":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "unknown task") {
 		t.Fatalf("missing stop = %#v", got)
@@ -293,7 +316,7 @@ func TestBackgroundTaskToolContracts(t *testing.T) {
 	if got := callTool(t, NewTaskStop(), `{}`, tc); got.IsError || got.Flatten() != "Stopped 1 running task(s)." {
 		t.Fatalf("stop all = %#v", got)
 	}
-	if _, ok := manager.Wait(t.Context(), "task_2", time.Second); !ok {
+	if _, ok := manager.Wait(t.Context(), "task_4", time.Second); !ok {
 		t.Fatal("killed task did not finish")
 	}
 
