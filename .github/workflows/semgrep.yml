@@ -1,8 +1,8 @@
 name: Semgrep
 
 # Free community SAST via Semgrep OSS engine + p/default + p/security-audit rulesets.
-# Uploads SARIF to GitHub Code Scanning tab (Security -> Code scanning alerts).
-# No paid account, no cloud dashboard -- purely local ruleset scan.
+# Uploads SARIF to GitHub Code Scanning tab (Security → Code scanning alerts).
+# No paid account, no cloud dashboard — purely local ruleset scan.
 # Docs: https://semgrep.dev/docs/semgrep-ci/sample-ci-configs#github-actions
 
 on:
@@ -38,7 +38,7 @@ on:
       - "**.php"
       - "**.html"
   schedule:
-    # Weekly Monday, staggered -- matches heartbeat cron style. Minute 17.
+    # Weekly Monday, staggered — matches heartbeat cron style. Minute 17.
     - cron: "17 10 * * 1"
   workflow_dispatch:
 
@@ -72,7 +72,7 @@ jobs:
             --sarif --output=semgrep.sarif \
             --error --skip-unknown-extensions --disable-version-check \
             --metrics=off \
-            || true   # never fail the workflow -- findings go to Code Scanning UI
+            || true   # never fail the workflow — findings go to Code Scanning UI
 
       - name: Upload SARIF to Code Scanning
         if: always()
