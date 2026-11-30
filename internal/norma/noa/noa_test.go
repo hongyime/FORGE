@@ -612,6 +612,52 @@ func TestRebuildReplaysOnlyRecordedSuccessfulCompression(t *testing.T) {
 	}
 }
 
+func TestRecommendationContractsProtectAndMergeDeterministically(t *testing.T) {
+	state := CreateInitialState("s", "/archive")
+	msgs := []CoreMessage{
+		{ID: "a", Role: RoleAssistant, ContentType: CTText, Text: "one"},
+		{ID: "guard-1", Role: RoleAssistant, ContentType: CTToolCall, ToolName: "Guard", Text: "two"},
+		{ID: "guard-2", Role: RoleAssistant, ContentType: CTToolCall, ToolName: "Guard", Text: "three"},
+		{ID: "user", Role: RoleUser, ContentType: CTText, Text: "four"},
+	}
+	for i, m := range msgs {
+		ref := IndexToRef(i + 1)
+		state.MessageRefs.ByRaw[m.ID], state.MessageRefs.ByRef[ref] = ref, m.ID
+	}
+	cfg := DefaultConfig(100)
+	cfg.PreserveRecentMessages, cfg.PreserveRecentTokens = 0, 1
+	protected := ComputeProtectedRefs(msgs, state, cfg)
+	if !protected["m00004"] || protected["m00001"] {
+		t.Fatalf("token-tail protection = %#v", protected)
+	}
+	cfg.ProtectedTools = []string{"guard"}
+	ranges, protectedRuns := BuildCompressibleRanges(msgs, state, cfg, nil, func(string) int { return 1 })
+	if len(protectedRuns) != 1 || protectedRuns[0].StartRef != "m00002" || protectedRuns[0].EndRef != "m00003" || protectedRuns[0].Count != 2 || !slices.Equal(protectedRuns[0].Tools, []string{"Guard"}) {
+		t.Fatalf("protected ranges = %#v", protectedRuns)
+	}
+	if len(ranges) != 2 || ranges[0].StartRef != "m00001" || ranges[1].EndRef != "m00004" {
+		t.Fatalf("compressible ranges = %#v", ranges)
+	}
+	grouped := groupCompressible([]scanned{
+		{ref: "m1", tokens: 1}, {ref: "m2", tokens: 1}, {ref: "m3", tokens: 1}, {ref: "m4", tokens: 1, isUser: true}, {ref: "m5", tokens: 1, gapBefore: true},
+	})
+	if len(grouped) != 3 || grouped[0].Count != 3 || grouped[1].UserMsgs != 1 || grouped[2].StartRef != "m5" {
+		t.Fatalf("grouped ranges = %#v", grouped)
+	}
+	merged := MergeRangesToThreshold([]RangeInfo{
+		{StartRef: "m1", EndRef: "m1", Count: 2, Tokens: 2, Chars: 2, ToolPct: 50},
+		{StartRef: "m2", EndRef: "m2", Count: 1, Tokens: 1, Chars: 2, ToolPct: 100, UserMsgs: 1},
+	}, 10)
+	if len(merged) != 1 || merged[0].Count != 3 || merged[0].ToolPct != 67 || merged[0].TextPct != 33 || merged[0].UserMsgs != 1 || len(ViableRanges(merged)) != 0 {
+		t.Fatalf("merged ranges = %#v", merged)
+	}
+	state.Blocks = []CompressionBlock{{BlockID: "late", Active: true, StartRef: "m00004", EndRef: "m00004"}, {BlockID: "early", Active: true, StartRef: "m00001", EndRef: "m00001"}}
+	spans := ActiveBlockSpans(state)
+	if len(spans) != 2 || spans[0].BlockID != "early" || spans[1].BlockID != "late" {
+		t.Fatalf("active spans = %#v", spans)
+	}
+}
+
 func TestParseCompressArgsRecoversSupportedProviderShapes(t *testing.T) {
 	valid := ParseCompressArgs([]byte(`{"topic":"release","summaryMaxChars":77,"content":[{"startId":"m1","endRef":"m2","summary":"kept"}]}`))
 	if !valid.Diagnostics.Ok || valid.Diagnostics.Kind != ParseOK || valid.TopLevelTopic != "release" || valid.SummaryMaxChars == nil || *valid.SummaryMaxChars != 77 || len(valid.Ranges) != 1 {
