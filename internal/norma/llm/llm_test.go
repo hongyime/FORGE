@@ -208,6 +208,41 @@ func TestOpenAIStreamAndCompleteOverHTTP(t *testing.T) {
 	}
 }
 
+func TestAnthropicStreamAndCompleteOverHTTP(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/messages" || r.Header.Get("x-api-key") != "key" || r.Header.Get("anthropic-version") != "v" {
+			t.Errorf("request = %s %#v", r.URL, r.Header)
+		}
+		var body anthropicReq
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		if body.Stream {
+			w.Header().Set("content-type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}\n\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\ndata: {\"type\":\"message_stop\"}\n\n")
+			return
+		}
+		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"complete"}],"stop_reason":"end_turn","usage":{"input_tokens":2,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	p := &anthropicProvider{cfg: Config{BaseURL: server.URL, APIKey: "key", APIVersion: "v", HTTPClient: server.Client()}}
+	var events []StreamEvent
+	for ev, err := range p.Stream(t.Context(), CompletionRequest{Messages: []Message{UserText("hi")}}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		events = append(events, ev)
+	}
+	if len(events) != 3 || events[0].Text != "hello" || events[1].StopReason != "end_turn" || events[1].Usage.OutputTokens != 1 || events[2].Type != SEMessageStop {
+		t.Fatalf("stream events = %#v", events)
+	}
+	msg, stop, usage, err := p.Complete(t.Context(), CompletionRequest{Messages: []Message{UserText("hi")}})
+	if err != nil || msg.Text() != "complete" || stop != "end_turn" || usage != (Usage{InputTokens: 2, OutputTokens: 1}) {
+		t.Fatalf("complete = %#v %q %#v %v", msg, stop, usage, err)
+	}
+}
+
 func TestOpenAIRequestAndResponseContracts(t *testing.T) {
 	p := &openaiProvider{cfg: Config{Model: "model", ThinkingType: "enabled", ReasoningEffort: "high", MaxTokensField: MaxTokensFieldCompletion}}
 	req := CompletionRequest{
