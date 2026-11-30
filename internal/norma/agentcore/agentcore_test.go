@@ -9,6 +9,7 @@ import (
 	"forge/internal/norma/compaction"
 	"forge/internal/norma/harness"
 	"forge/internal/norma/llm"
+	"forge/internal/norma/memory"
 	"forge/internal/norma/tool"
 )
 
@@ -184,6 +185,21 @@ func TestPromptFiresHooksAndInjectsContext(t *testing.T) {
 	}
 	if len(p.requests) != 2 || !strings.Contains(p.requests[0].Messages[len(p.requests[0].Messages)-1].Text(), "first\n\nhook context") || !strings.Contains(p.requests[1].Messages[len(p.requests[1].Messages)-1].Text(), "second\n\nhook context") {
 		t.Fatalf("hook-injected requests = %#v", p.requests)
+	}
+}
+
+func TestPromptAutoInjectsRelevantMemory(t *testing.T) {
+	store := memory.NewStore(t.TempDir())
+	if err := store.Save(memory.Memory{Name: "Forge policy", Description: "testing policy", Type: memory.TypeProject, Content: "Always retain evidence."}); err != nil {
+		t.Fatal(err)
+	}
+	p := &captureProvider{}
+	s := NewSession(Options{Provider: p, Memory: &MemoryOptions{Store: store, AutoInject: true}, DisableBackgroundTasks: true})
+	defer s.Close()
+	for range s.Prompt(context.Background(), "what is the forge policy?") {
+	}
+	if len(p.requests) != 1 || !strings.Contains(p.requests[0].Messages[len(p.requests[0].Messages)-1].Text(), "Always retain evidence.") {
+		t.Fatalf("memory request = %#v", p.requests)
 	}
 }
 
