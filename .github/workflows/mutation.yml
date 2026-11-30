@@ -50,7 +50,7 @@ jobs:
           MUTATION_TEST_CPU: "1"
         run: scripts/run-mutation-policy.sh quality/mutation-policy.json mutation-results
       - name: Upload mutation evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mutation-results-${{ github.sha }}
           path: mutation-results
