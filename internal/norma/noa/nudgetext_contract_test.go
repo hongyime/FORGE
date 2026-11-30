@@ -91,6 +91,16 @@ func TestNudgeFormattingContracts(t *testing.T) {
 	if got := FormatTierTargetBlocks(nil); !strings.Contains(got, "none") {
 		t.Fatalf("empty tier targets = %q", got)
 	}
+	protected := formatRangeLine(mergedRange{startRef: "m1", endRef: "m1", count: 1, tokens: 5, protectedTokens: 5, protectedTools: []string{"Vault"}})
+	if !strings.Contains(protected, "[PROTECTED: Vault -- not compressible]") {
+		t.Fatalf("protected range line = %q", protected)
+	}
+	mixed := formatRangeLine(mergedRange{startRef: "m1", endRef: "m2", count: 2, tokens: 10, compressibleTokens: 6, protectedTokens: 4, protectedTools: []string{"Vault"}, userMsgs: 2, dangerous: true})
+	for _, want := range []string{"[6 compressible | 4 protected: Vault]", "2 user msgs", "WARNING: Not recommended"} {
+		if !strings.Contains(mixed, want) {
+			t.Fatalf("mixed range missing %q: %q", want, mixed)
+		}
+	}
 }
 
 func TestCompressionParserRecoveryContracts(t *testing.T) {
