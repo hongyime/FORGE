@@ -243,6 +243,41 @@ func TestAnthropicStreamAndCompleteOverHTTP(t *testing.T) {
 	}
 }
 
+func TestResponsesStreamAndCompleteOverHTTP(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/responses" || r.Header.Get("authorization") != "Bearer key" {
+			t.Errorf("request = %s %#v", r.URL, r.Header)
+		}
+		var body orReq
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		if body.Stream {
+			w.Header().Set("content-type", "text/event-stream")
+			_, _ = io.WriteString(w, "event: response.output_text.delta\ndata: {\"delta\":\"hello\"}\n\nevent: response.completed\ndata: {\"response\":{\"usage\":{\"input_tokens\":2,\"output_tokens\":1}}}\n\n")
+			return
+		}
+		_, _ = io.WriteString(w, `{"output":[{"type":"message","content":[{"type":"output_text","text":"complete"}]}],"usage":{"input_tokens":2,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	p := &openaiResponsesProvider{cfg: Config{BaseURL: server.URL, APIKey: "key", HTTPClient: server.Client()}}
+	var events []StreamEvent
+	for ev, err := range p.Stream(t.Context(), CompletionRequest{Messages: []Message{UserText("hi")}}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		events = append(events, ev)
+	}
+	if len(events) != 2 || events[0].Text != "hello" || events[1].StopReason != "end_turn" || events[1].Usage != (Usage{InputTokens: 2, OutputTokens: 1}) {
+		t.Fatalf("stream events = %#v", events)
+	}
+	msg, stop, usage, err := p.Complete(t.Context(), CompletionRequest{Messages: []Message{UserText("hi")}})
+	if err != nil || msg.Text() != "complete" || stop != "end_turn" || usage != (Usage{InputTokens: 2, OutputTokens: 1}) {
+		t.Fatalf("complete = %#v %q %#v %v", msg, stop, usage, err)
+	}
+}
+
 func TestOpenAIRequestAndResponseContracts(t *testing.T) {
 	p := &openaiProvider{cfg: Config{Model: "model", ThinkingType: "enabled", ReasoningEffort: "high", MaxTokensField: MaxTokensFieldCompletion}}
 	req := CompletionRequest{
