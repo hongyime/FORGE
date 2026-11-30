@@ -1,14 +1,18 @@
 package mcp
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"forge/internal/norma/tool"
 )
@@ -54,6 +58,41 @@ func (s *scriptedTransport) methods() []string {
 type closeProbe struct{ closed bool }
 
 func (c *closeProbe) Close() error { c.closed = true; return nil }
+
+// TestMCPStdioHelper is executed in a child copy of this test binary. It is a
+// hermetic JSON-RPC server used only to exercise the subprocess transport.
+func TestMCPStdioHelper(t *testing.T) {
+	mode := os.Getenv("MCP_TEST_MODE")
+	if mode == "" {
+		return
+	}
+	if mode == "close" {
+		return
+	}
+	if mode == "hold" {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return
+	}
+	if mode != "serve" || os.Getenv("MCP_TEST_MARKER") != "present" {
+		os.Exit(7)
+	}
+	sc := bufio.NewScanner(os.Stdin)
+	for sc.Scan() {
+		var req rpcRequest
+		if err := json.Unmarshal(sc.Bytes(), &req); err != nil {
+			os.Exit(8)
+		}
+		if req.ID == 0 {
+			continue
+		}
+		response, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`{}`)})
+		_, _ = os.Stdout.Write(append(response, '\n'))
+	}
+}
+
+func mcpHelperCommand() []string {
+	return []string{"-test.run=TestMCPStdioHelper", "--"}
+}
 
 func TestInProcessTools(t *testing.T) {
 	tools := InProcessServer("files", []InProcessTool{
@@ -120,5 +159,47 @@ func TestConnectionErrors(t *testing.T) {
 	write.Close()
 	if _, err := c.call(context.Background(), "x", nil); err == nil || !strings.Contains(err.Error(), "connection closed") {
 		t.Fatalf("closed connection error = %v", err)
+	}
+}
+
+func TestStdioClientLifecycleContracts(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	client, err := NewStdioClient(ctx, "stdio", os.Args[0], map[string]string{
+		"MCP_TEST_MODE":   "serve",
+		"MCP_TEST_MARKER": "present",
+	}, mcpHelperCommand()...)
+	if err != nil {
+		t.Fatalf("NewStdioClient handshake: %v", err)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatalf("Close() = %v", err)
+	}
+
+	if client, err := NewStdioClient(ctx, "stdio", "/definitely/not/an/mcp-command", nil); err == nil || client != nil {
+		t.Fatalf("missing command = client %v, err %v", client, err)
+	}
+
+	failedCtx, failedCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer failedCancel()
+	client, err = NewStdioClient(failedCtx, "stdio", os.Args[0], map[string]string{"MCP_TEST_MODE": "close"}, mcpHelperCommand()...)
+	if err == nil || client != nil {
+		t.Fatalf("closed handshake = client %v, err %v", client, err)
+	}
+
+	cmd := exec.Command(os.Args[0], mcpHelperCommand()...)
+	cmd.Env = append(os.Environ(), "MCP_TEST_MODE=hold")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatalf("StdinPipe: %v", err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("helper start: %v", err)
+	}
+	if err := (&stdioCloser{cmd: cmd, stdin: stdin}).Close(); err != nil || cmd.ProcessState == nil {
+		t.Fatalf("stdio closer = %v, state=%v", err, cmd.ProcessState)
+	}
+	if err := (&stdioCloser{}).Close(); err != nil {
+		t.Fatalf("empty stdio closer = %v", err)
 	}
 }
