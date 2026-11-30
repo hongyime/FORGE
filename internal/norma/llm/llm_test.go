@@ -170,3 +170,38 @@ func TestAnthropicAndResponsesParsers(t *testing.T) {
 		t.Fatalf("Responses frame = %#v %v %v", ev, ok, err)
 	}
 }
+
+func TestAnthropicRequestConstruction(t *testing.T) {
+	p := &anthropicProvider{cfg: Config{Model: "claude", ThinkingType: "enabled", ReasoningEffort: "high"}}
+	body, err := p.buildBody(CompletionRequest{
+		System:          []string{" static ", "dynamic"},
+		DynamicBoundary: 1,
+		Messages: []Message{
+			{Role: RoleAssistant, Content: []ContentBlock{{Type: BlockThinking, Thinking: "plan", Signature: "sig"}}},
+			UserText("one"), UserText("two"),
+		},
+		MaxTokens: 0,
+		Stop:      []string{"stop"},
+		Tools:     []ToolSchema{{Name: "Read", Description: "read", InputSchema: map[string]any{"type": "object"}}},
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got anthropicReq
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "claude" || got.MaxTokens != 8192 || !got.Stream || len(got.System) != 2 || got.System[0].Text != "static" || got.System[0].CacheControl["type"] != "ephemeral" || len(got.Messages) != 2 || got.Messages[1].Text() != "onetwo" || got.Thinking == nil || got.OutputConfig == nil || len(got.Tools) != 1 {
+		t.Fatalf("Anthropic body = %#v", got)
+	}
+	body, err = p.buildBody(CompletionRequest{System: []string{"all"}, DynamicBoundary: 9, Messages: []Message{{Role: RoleAssistant, Content: []ContentBlock{{Type: BlockThinking, Thinking: "drop"}}}}, Thinking: "disabled"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Thinking == nil || got.Thinking.Type != "disabled" || len(got.Messages) != 0 || len(got.System) != 1 || got.System[0].CacheControl["type"] != "ephemeral" {
+		t.Fatalf("disabled-thinking body = %#v", got)
+	}
+}
