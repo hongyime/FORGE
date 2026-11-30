@@ -137,4 +137,22 @@ func TestResumeAndMessageCleanup(t *testing.T) {
 	}
 }
 
+func TestSessionBackgroundTaskToolsLifecycle(t *testing.T) {
+	s := NewSession(Options{Tools: []tool.CoreTool{tool.NewSleep()}})
+	if s.tasks == nil {
+		t.Fatal("background manager was not created")
+	}
+	for _, name := range []string{"TaskOutput", "TaskStop", "TaskList", "Monitor"} {
+		if !hasTool(s, name) {
+			t.Errorf("missing background tool %q", name)
+		}
+	}
+	if err := s.Close(); err != nil || s.tasks != nil {
+		t.Fatalf("Close() = %v, tasks=%#v", err, s.tasks)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("second Close() = %v", err)
+	}
+}
+
 var _ harness.Compactor = fakeCompactor{}
