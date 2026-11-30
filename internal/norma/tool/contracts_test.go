@@ -904,6 +904,19 @@ func TestBashExecutionContracts(t *testing.T) {
 	if got := callTool(t, bash, `{"command":"printf fail; exit 7"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "fail") || !strings.Contains(got.Flatten(), "exit code 7") {
 		t.Fatalf("failed bash = %#v", got)
 	}
+	for _, command := range []string{"rm -rf /", ":(){ :|:& };", "mkfs.ext4 /dev/sda", "dd if=x of=/dev/nvme0"} {
+		if d := bashPermissions(t.Context(), []byte(fmt.Sprintf(`{"command":%q}`, command)), permission.Context{}); string(d.Behavior) != "deny" {
+			t.Fatalf("unsafe command %q was not denied: %#v", command, d)
+		}
+	}
+	if d := bashPermissions(t.Context(), []byte(`{"command":"echo safe"}`), permission.Context{}); string(d.Behavior) != "allow" {
+		t.Fatalf("safe command was not allowed: %#v", d)
+	}
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, err := bash.Call(cancelled, []byte(`{"command":"sleep 1","timeout_ms":601000}`), nil); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "command cancelled") {
+		t.Fatalf("cancelled bash = %#v, %v", got, err)
+	}
 	if got := callTool(t, bash, `{"command":"yes x"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "output killed after 1024 bytes") || ShellLimitCounters().HardKilled == 0 {
 		t.Fatalf("hard limited bash = %#v, %#v", got, ShellLimitCounters())
 	}
@@ -914,13 +927,23 @@ func TestBashExecutionContracts(t *testing.T) {
 	}
 	t.Cleanup(manager.Cleanup)
 	tc := &ToolContext{Tasks: manager}
+	if got, err := runBashManaged(t.Context(), &ToolContext{Tasks: manager, WorkingDir: filepath.Join(t.TempDir(), "missing")}, "printf nope", time.Second, false); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "failed to start") {
+		t.Fatalf("managed start failure = %#v, %v", got, err)
+	}
 	if got := callTool(t, bash, `{"command":"printf managed"}`, tc); got.IsError || got.Flatten() != "managed" || len(manager.List()) != 0 {
 		t.Fatalf("managed bash = %#v, %#v", got, manager.List())
 	}
-	if got := callTool(t, bash, `{"command":"printf background","run_in_background":true}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Running in background as task_2") {
+	if got, err := runBashManaged(t.Context(), tc, "false", time.Second, false); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "(no output)") || !strings.Contains(got.Flatten(), "exit code 1") {
+		t.Fatalf("managed failure = %#v, %v", got, err)
+	}
+	if got := callTool(t, bash, `{"command":"printf background","run_in_background":true}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Running in background as task_") {
 		t.Fatalf("background bash = %#v", got)
 	}
-	if _, ok := manager.Wait(t.Context(), "task_2", time.Second); !ok {
+	tasks := manager.List()
+	if len(tasks) == 0 {
+		t.Fatal("background bash was not tracked")
+	}
+	if _, ok := manager.Wait(t.Context(), tasks[len(tasks)-1].ID, time.Second); !ok {
 		t.Fatal("background bash did not finish")
 	}
 	if got, err := runBashManaged(t.Context(), tc, "echo delayed; sleep 1", time.Millisecond, false); err != nil || got.IsError || !strings.Contains(got.Flatten(), "moved to background") || ShellLimitCounters().AutoBackgrounded == 0 {
@@ -928,5 +951,8 @@ func TestBashExecutionContracts(t *testing.T) {
 	}
 	if got, err := runBashManaged(t.Context(), tc, "sleep 1", time.Millisecond, false); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "timed out") {
 		t.Fatalf("non-backgroundable timeout = %#v, %v", got, err)
+	}
+	if autoBackgroundAllowed("/usr/bin/sleep 1") || !autoBackgroundAllowed("/usr/bin/echo ok") {
+		t.Fatal("auto-background command classification is wrong")
 	}
 }
