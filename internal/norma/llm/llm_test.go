@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -235,5 +236,28 @@ func TestDoStreamRetriesOnlyTransientFailures(t *testing.T) {
 	_, err = doStream(t.Context(), Config{HTTPClient: bad.Client(), MaxRetries: 3}, bad.URL, nil, func(*http.Request) {}, "test")
 	if err == nil || !strings.Contains(err.Error(), "status 400: bad") {
 		t.Fatalf("non-retryable error = %v", err)
+	}
+}
+
+func TestRateLimiterReservationAndCancellation(t *testing.T) {
+	if newRateLimiter(RateLimit{}) != nil {
+		t.Fatal("unlimited limiter should be nil")
+	}
+	b := newBucket(10, 1)
+	if got := b.reserve(); got != 0 {
+		t.Fatalf("first reservation = %v", got)
+	}
+	if got := b.reserve(); got <= 0 || got > 110*time.Millisecond {
+		t.Fatalf("second reservation = %v", got)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := (&rateLimiter{sec: newBucket(1, 0)}).Wait(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled wait = %v", err)
+	}
+	var reported []time.Duration
+	l := newRateLimiter(RateLimit{PerSecond: 100, Burst: 1, OnWait: func(d time.Duration) { reported = append(reported, d) }})
+	if err := l.Wait(t.Context()); err != nil || len(reported) != 1 || reported[0] != 0 {
+		t.Fatalf("immediate wait = %v, reports=%v", err, reported)
 	}
 }
