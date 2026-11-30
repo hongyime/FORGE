@@ -68,8 +68,15 @@ func TestInstalledScannersUseRecordingProxyPersona(t *testing.T) {
 		}
 	}
 	var exchanges int
-	if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM exchanges WHERE host=?`, hostOnly(target.addr)).Scan(&exchanges); err != nil {
-		t.Fatal(err)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := tr.DB().QueryRow(`SELECT COUNT(*) FROM exchanges WHERE host=?`, hostOnly(target.addr)).Scan(&exchanges); err != nil {
+			t.Fatal(err)
+		}
+		if exchanges >= 2 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	if exchanges < 2 {
 		t.Fatalf("recorded exchanges = %d, want at least 2", exchanges)

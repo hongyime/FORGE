@@ -51,7 +51,9 @@ func TestLOLBinsWindowsDiscoveryOverSSH(t *testing.T) {
 
 	for _, r := range set.Recipes() {
 		t.Run(r.ID, func(t *testing.T) {
-			testCtx, testCancel := context.WithTimeout(context.Background(), 10*time.Second)
+			// Allow SSH setup and the bounded remote command to complete under
+			// normal runner load; the transport still caps the command at 3s.
+			testCtx, testCancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer testCancel()
 			res, err := RunWithTransport(testCtx, &recordingInvoker{}, windowsSSHTransport{target: target}, r, map[string]any{"host": "prawn-t14"})
 			if err != nil {
