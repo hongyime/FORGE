@@ -216,3 +216,18 @@ func TestProgrammaticCallPreservesMCPErrorText(t *testing.T) {
 		t.Fatalf("Call error = %q, %v", got, err)
 	}
 }
+
+func TestToolsRejectsMalformedRemotePayload(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req rpcRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		payload, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`[]`)})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+	c := &Client{url: srv.URL, http: srv.Client(), protocol: protocolVersion}
+	if tools, err := c.Tools(context.Background()); err == nil || tools != nil {
+		t.Fatalf("malformed tools response = %#v, %v", tools, err)
+	}
+}
