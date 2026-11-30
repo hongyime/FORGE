@@ -12,6 +12,7 @@ import (
 	"forge/internal/norma/agentcore"
 	"forge/internal/norma/llm"
 	"forge/internal/norma/noa"
+	"forge/internal/norma/tool"
 )
 
 func TestCompactorPreOverflowAndSizing(t *testing.T) {
@@ -104,6 +105,57 @@ func TestRunCompressEarlyOutcomes(t *testing.T) {
 	tool := newCompressTool(s)
 	if tool.Name() != noa.CompressToolName || tool.IsReadOnly(nil) || tool.IsConcurrencySafe(nil) {
 		t.Fatal("Compress tool behavior flags are wrong")
+	}
+}
+
+func TestRunCompressCreatesBlockAndCarriesCallID(t *testing.T) {
+	cfg := noa.DefaultConfig(1000)
+	cfg.Compress.MinCompressRange = 1
+	cfg.Compress.MinSummaryLength = 1
+	cfg.PreserveRecentMessages = 0
+	cfg.PreserveRecentTokens = 0
+	s, err := newSession(Options{ArchiveBaseDir: t.TempDir(), SessionID: "s", Config: &cfg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.View([]llm.Message{llm.UserText("first history"), llm.UserText("second history")})
+	r, err := runCompress(s, []byte(`{"content":[{"startId":"m00001","endId":"m00002","summary":"summary"}]}`), &tool.ToolContext{ToolUseID: "call-1"})
+	if err != nil || r.IsError || !strings.Contains(r.Flatten(), "b1") {
+		t.Fatalf("Compress = %#v, %v", r, err)
+	}
+	blocks := s.State().Blocks
+	if len(blocks) != 1 || blocks[0].CompressCallID != "call-1" {
+		t.Fatalf("blocks = %#v", blocks)
+	}
+}
+
+func TestRebuildAndSessionRecoveryPaths(t *testing.T) {
+	if _, err := RebuildFromHistory(nil, Options{}); err != ErrNoArchiveDir {
+		t.Fatalf("Rebuild without archive = %v", err)
+	}
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "broken"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "broken", "state.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent := noa.CreateInitialState("parent", filepath.Join(root, "parent"))
+	parent.Blocks = []noa.CompressionBlock{{BlockID: "b1"}}
+	if err := NewStateStore(filepath.Join(root, "parent")).Save(parent); err != nil {
+		t.Fatal(err)
+	}
+	cfg := noa.DefaultConfig(1000)
+	cfg.MaxCompressAttempts = 0
+	var warnings []string
+	s, err := newSession(Options{ArchiveBaseDir: root, SessionID: "broken", ParentSessionIDs: []string{"parent"}, Config: &cfg, OnWarn: func(s string) { warnings = append(warnings, s) }})
+	if err != nil || len(s.State().Blocks) != 1 || len(warnings) < 3 {
+		t.Fatalf("recovered session = %#v, warnings=%v, err=%v", s, warnings, err)
+	}
+
+	rebuilt, err := RebuildFromHistory([]llm.Message{{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, Name: noa.CompressToolName, Input: []byte("not-json")}}}}, Options{ArchiveBaseDir: root, SessionID: "rebuilt"})
+	if err != nil || rebuilt.State().SessionID != "rebuilt" || !NewStateStore(rebuilt.ArchiveRoot()).Exists() {
+		t.Fatalf("rebuilt session = %#v, %v", rebuilt, err)
 	}
 }
 
