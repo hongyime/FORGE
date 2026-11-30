@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -12,6 +13,18 @@ import (
 	"testing"
 	"time"
 )
+
+type countingProvider struct{ calls int }
+
+func (p *countingProvider) Stream(_ context.Context, _ CompletionRequest) iter.Seq2[StreamEvent, error] {
+	p.calls++
+	return func(yield func(StreamEvent, error) bool) { yield(StreamEvent{Type: SETextDelta, Text: "ok"}, nil) }
+}
+
+func (p *countingProvider) Complete(_ context.Context, _ CompletionRequest) (Message, string, Usage, error) {
+	p.calls++
+	return Message{Role: RoleAssistant, Content: []ContentBlock{TextBlock("ok")}}, "end_turn", Usage{}, nil
+}
 
 func TestAccumulatorBuildsMessages(t *testing.T) {
 	a := NewAccumulator()
@@ -259,6 +272,19 @@ func TestRateLimiterReservationAndCancellation(t *testing.T) {
 	l := newRateLimiter(RateLimit{PerSecond: 100, Burst: 1, OnWait: func(d time.Duration) { reported = append(reported, d) }})
 	if err := l.Wait(t.Context()); err != nil || len(reported) != 1 || reported[0] != 0 {
 		t.Fatalf("immediate wait = %v, reports=%v", err, reported)
+	}
+	p := &countingProvider{}
+	if got := RateLimited(p, RateLimit{}); got != p {
+		t.Fatal("unlimited wrapper should preserve provider")
+	}
+	wrapped := RateLimited(p, RateLimit{PerSecond: 1000, Burst: 1})
+	for ev, err := range wrapped.Stream(t.Context(), CompletionRequest{}) {
+		if err != nil || ev.Text != "ok" {
+			t.Fatalf("wrapped stream = %#v, %v", ev, err)
+		}
+	}
+	if msg, _, _, err := wrapped.Complete(t.Context(), CompletionRequest{}); err != nil || msg.Text() != "ok" || p.calls != 2 {
+		t.Fatalf("wrapped complete = %#v, calls=%d, err=%v", msg, p.calls, err)
 	}
 }
 
