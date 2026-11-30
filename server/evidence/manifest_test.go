@@ -3,6 +3,7 @@ package evidence
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -209,6 +210,66 @@ func TestExecutionManifestTransactionRollback(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("expected 0 rows after rollback, got %d", count)
+	}
+}
+
+type dialectSpyTx struct {
+	queries  []string
+	postgres bool
+}
+
+type stubSQLResult struct{}
+
+func (stubSQLResult) LastInsertId() (int64, error) { return 1, nil }
+func (stubSQLResult) RowsAffected() (int64, error) { return 1, nil }
+
+func (s *dialectSpyTx) ExecContext(_ context.Context, query string, _ ...any) (sql.Result, error) {
+	flat := strings.Join(strings.Fields(query), " ")
+	s.queries = append(s.queries, flat)
+	if s.postgres {
+		if strings.Contains(flat, "current_database()") {
+			return stubSQLResult{}, nil
+		}
+		if strings.Contains(flat, "AUTOINCREMENT") || strings.Contains(flat, "VALUES (?, ?") || strings.Contains(flat, "ADD COLUMN target TEXT NOT NULL DEFAULT") {
+			return nil, errors.New(`syntax error at or near ","`)
+		}
+		return stubSQLResult{}, nil
+	}
+	if strings.Contains(flat, "current_database()") || strings.Contains(flat, "BIGSERIAL") || strings.Contains(flat, "VALUES ($1") {
+		return nil, errors.New("unsupported dialect")
+	}
+	return stubSQLResult{}, nil
+}
+
+func TestEnsureTableUsesPostgresDdlOnly(t *testing.T) {
+	tx := &dialectSpyTx{postgres: true}
+	if err := EnsureTable(context.Background(), tx); err != nil {
+		t.Fatalf("ensure postgres table: %v", err)
+	}
+	for _, query := range tx.queries {
+		if strings.Contains(query, "AUTOINCREMENT") || strings.Contains(query, "ADD COLUMN target TEXT NOT NULL DEFAULT ''") {
+			t.Fatalf("sqlite-only DDL sent to postgres: %q", query)
+		}
+	}
+}
+
+func TestWriteTxUsesPostgresPlaceholdersOnly(t *testing.T) {
+	m := ExecutionManifest{
+		Tool:         "nmap",
+		ArgumentHash: "arg",
+		StdoutHash:   "out",
+		StderrHash:   "err",
+		StartedAt:    time.Now().UTC(),
+		EndedAt:      time.Now().UTC(),
+	}
+	tx := &dialectSpyTx{postgres: true}
+	if err := m.WriteTx(context.Background(), tx); err != nil {
+		t.Fatalf("write postgres manifest: %v", err)
+	}
+	for _, query := range tx.queries {
+		if strings.Contains(query, "VALUES (?, ?") {
+			t.Fatalf("sqlite placeholder sent to postgres: %q", query)
+		}
 	}
 }
 

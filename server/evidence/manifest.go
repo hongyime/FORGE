@@ -83,6 +83,16 @@ func NewManifest(tool, version string, args []string, stdout, stderr []byte, sta
 	}
 }
 
+// postgresDialect reports whether tx accepts PostgreSQL syntax. The probe is a
+// valid PostgreSQL query that fails on SQLite without emitting a server log.
+func postgresDialect(ctx context.Context, tx DBTx) bool {
+	if tx == nil {
+		return false
+	}
+	_, err := tx.ExecContext(ctx, `SELECT current_database()`)
+	return err == nil
+}
+
 // EnsureTable creates the execution_manifests table if it does not exist.
 func EnsureTable(ctx context.Context, db DBTx) error {
 	queries := []string{
@@ -123,18 +133,27 @@ func EnsureTable(ctx context.Context, db DBTx) error {
 		)`,
 	}
 
-	var firstErr error
-	for _, q := range queries {
-		if _, err := db.ExecContext(ctx, q); err == nil {
-			_, _ = db.ExecContext(ctx, `ALTER TABLE execution_manifests ADD COLUMN target TEXT NOT NULL DEFAULT ''`)
-			_, _ = db.ExecContext(ctx, `ALTER TABLE execution_manifests ADD COLUMN token_cost BIGINT NOT NULL DEFAULT 0`)
-			_, _ = db.ExecContext(ctx, `ALTER TABLE execution_manifests ADD COLUMN finding_count INTEGER NOT NULL DEFAULT 0`)
-			return nil
-		} else if firstErr == nil {
-			firstErr = err
+	ddl := queries[0]
+	alters := []string{
+		`ALTER TABLE execution_manifests ADD COLUMN target TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE execution_manifests ADD COLUMN token_cost BIGINT NOT NULL DEFAULT 0`,
+		`ALTER TABLE execution_manifests ADD COLUMN finding_count INTEGER NOT NULL DEFAULT 0`,
+	}
+	if postgresDialect(ctx, db) {
+		ddl = queries[1]
+		alters = []string{
+			`ALTER TABLE execution_manifests ADD COLUMN IF NOT EXISTS target TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE execution_manifests ADD COLUMN IF NOT EXISTS token_cost BIGINT NOT NULL DEFAULT 0`,
+			`ALTER TABLE execution_manifests ADD COLUMN IF NOT EXISTS finding_count INTEGER NOT NULL DEFAULT 0`,
 		}
 	}
-	return firstErr
+	if _, err := db.ExecContext(ctx, ddl); err != nil {
+		return err
+	}
+	for _, q := range alters {
+		_, _ = db.ExecContext(ctx, q)
+	}
+	return nil
 }
 
 // WriteTx writes m within an active database transaction.
@@ -149,38 +168,29 @@ func (m *ExecutionManifest) WriteTx(ctx context.Context, tx DBTx) error {
 		return errors.New("execution manifest: timestamps are required")
 	}
 
-	// Try SQLite-style parameter markers first, then PostgreSQL-style ($1..$13).
-	queryQMark := `INSERT INTO execution_manifests (
+	query := `INSERT INTO execution_manifests (
 		task_id, step_index, tool, version,
 		argument_hash, stdout_hash, stderr_hash,
 		started_at, ended_at, exit_status,
 		target, token_cost, finding_count
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	if postgresDialect(ctx, tx) {
+		query = `INSERT INTO execution_manifests (
+			task_id, step_index, tool, version,
+			argument_hash, stdout_hash, stderr_hash,
+			started_at, ended_at, exit_status,
+			target, token_cost, finding_count
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
+	}
 
-	res, err := tx.ExecContext(ctx, queryQMark,
+	res, err := tx.ExecContext(ctx, query,
 		m.TaskID, m.StepIndex, m.Tool, m.Version,
 		m.ArgumentHash, m.StdoutHash, m.StderrHash,
 		m.StartedAt.UTC(), m.EndedAt.UTC(), m.ExitStatus,
 		m.Target, m.TokenCost, m.FindingCount,
 	)
 	if err != nil {
-		queryDollar := `INSERT INTO execution_manifests (
-			task_id, step_index, tool, version,
-			argument_hash, stdout_hash, stderr_hash,
-			started_at, ended_at, exit_status,
-			target, token_cost, finding_count
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
-
-		resDollar, errDollar := tx.ExecContext(ctx, queryDollar,
-			m.TaskID, m.StepIndex, m.Tool, m.Version,
-			m.ArgumentHash, m.StdoutHash, m.StderrHash,
-			m.StartedAt.UTC(), m.EndedAt.UTC(), m.ExitStatus,
-			m.Target, m.TokenCost, m.FindingCount,
-		)
-		if errDollar != nil {
-			return fmt.Errorf("write execution manifest: %w", err)
-		}
-		res = resDollar
+		return fmt.Errorf("write execution manifest: %w", err)
 	}
 
 	if id, err := res.LastInsertId(); err == nil && id > 0 {
