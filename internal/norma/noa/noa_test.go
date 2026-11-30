@@ -188,6 +188,18 @@ func TestConfigProtectionAndTokenInvariants(t *testing.T) {
 	if got := DefaultCountTokens("abcd一あ가😀"); got != 5 {
 		t.Fatalf("mixed token count = %d", got)
 	}
+	for _, tc := range []struct {
+		rune rune
+		cjk  bool
+	}{
+		{0x4DFF, false}, {0x4E00, true}, {0x9FFF, true}, {0xA000, false},
+		{0x303F, false}, {0x3040, true}, {0x30FF, true}, {0x3100, false},
+		{0xABFF, false}, {0xAC00, true}, {0xD7AF, true}, {0xD7B0, false},
+	} {
+		if got := isCJK(tc.rune); got != tc.cjk {
+			t.Fatalf("isCJK(%U) = %v, want %v", tc.rune, got, tc.cjk)
+		}
+	}
 	if got := EstimateTokensFast("😀😀😀😀😀"); got != 2 {
 		t.Fatalf("fast token count = %d", got)
 	}
