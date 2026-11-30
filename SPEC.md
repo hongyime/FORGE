@@ -49,6 +49,23 @@ under `skills/`. CI must enforce that threshold deterministically.
 - T6: Add a pinned, sharded nightly 90% Gremlins gate and a changed-package PR
   subset. Files: `.github/workflows/build-and-test.yml`, `scripts/`.
 
+## Execution state
+
+- **T1–T4: in progress.** Add behavioral tests package by package; do not add a
+  package to the enforced set until a strict, clean-archive mutation result at
+  the same revision is at least 90%.
+- **T5: pending.** The final matrix must run every owned Go package at one
+  revision and aggregate its retained result JSON files. DB-backed shards must
+  receive unique disposable database names.
+- **T6a: complete at `8dce5a0b`.** `.github/workflows/mutation.yml` runs a
+  changed-package PR ratchet and a nightly run over every package with a
+  recorded 90% floor. The policy currently records `internal/norma/tool`,
+  `llm`, `agentcore`, `noaadapter`, `skill`, and `subagent`.
+- **T6b: pending.** Once every owned package is measured, replace the recorded
+  subset with the full sharded matrix and fail the nightly workflow unless the
+  retained one-revision aggregate is at least 90%. Do not lower this target or
+  use statement coverage as a substitute.
+
 ## Verification
 
 | Check | Evidence |
