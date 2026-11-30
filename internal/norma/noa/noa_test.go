@@ -1,10 +1,49 @@
 package noa
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 )
+
+type memoryArchiver struct {
+	failAt  int
+	writes  []string
+	removed []string
+}
+
+func (a *memoryArchiver) Write(_ Tier, blockID, _, _ string, _ []byte) (string, string, error) {
+	if a.failAt > 0 && len(a.writes)+1 == a.failAt {
+		return "", "", fmt.Errorf("archive unavailable")
+	}
+	path := "/archive/" + blockID + ".md"
+	a.writes = append(a.writes, path)
+	return path, blockID + ".md", nil
+}
+
+func (a *memoryArchiver) Remove(path string) error {
+	a.removed = append(a.removed, path)
+	return nil
+}
+
+func compressionFixture() ([]CoreMessage, CompressionState, Config) {
+	msgs := []CoreMessage{
+		{ID: "one", Role: RoleAssistant, ContentType: CTText, Text: "first source material"},
+		{ID: "two", Role: RoleAssistant, ContentType: CTText, Text: "second source material"},
+		{ID: "three", Role: RoleAssistant, ContentType: CTText, Text: "third source material"},
+	}
+	state := CreateInitialState("s", "/archive")
+	for i, m := range msgs {
+		ref := IndexToRef(i + 1)
+		state.MessageRefs.ByRaw[m.ID] = ref
+		state.MessageRefs.ByRef[ref] = m.ID
+	}
+	cfg := DefaultConfig(1_000)
+	cfg.PreserveRecentMessages, cfg.PreserveRecentTokens = 0, 0
+	cfg.Compress.MinCompressRange, cfg.Compress.MinSummaryLength = 1, 1
+	return msgs, state, cfg
+}
 
 func TestReferencesRemainStableAndProtectedMessagesAreUnaddressable(t *testing.T) {
 	if got := IndexToRef(MinRefIndex); got != "m00001" {
@@ -248,6 +287,58 @@ func TestArchiveRenderingKeepsOriginalContentAndSafeFences(t *testing.T) {
 	}
 	if got := ArchiveTierDir(2); got != "tier2" {
 		t.Fatalf("archive tier directory = %q", got)
+	}
+}
+
+func TestApplyCompressionCommitsOnlyAfterDurableArchivesAndPrunesSafely(t *testing.T) {
+	msgs, state, cfg := compressionFixture()
+	archiver := &memoryArchiver{}
+	result := ApplyCompression(ApplyInput{
+		Ranges:   []CompressRange{{StartRef: "m1", EndRef: "m2", Summary: "summary", Topic: "topic"}},
+		Messages: msgs, State: state, Config: cfg, CallID: "compress-call", Archiver: archiver, CreatedAt: "now", Now: 1,
+	})
+	if len(result.Errors) != 0 || len(result.BlocksCreated) != 1 || len(archiver.writes) != 1 {
+		t.Fatalf("compression result = %#v, writes=%#v", result, archiver.writes)
+	}
+	block := result.BlocksCreated[0]
+	if block.BlockID != "b1" || block.Tier != 1 || !slices.Equal(block.DirectMessageIDs, []string{"one", "two"}) || block.ArchivePath == "" || result.State.Stats.CompressionCount != 1 {
+		t.Fatalf("created block = %#v", block)
+	}
+	pruned := prune(NodeIO{Messages: append([]CoreMessage{{ID: "task", Role: RoleUser, ContentType: CTText, Text: "do work"}}, msgs...), State: result.State}, PipelineContext{})
+	if len(pruned.Messages) != 3 || pruned.Messages[0].ID != "task" || !isRenderedSummaryMessage(pruned.Messages[1]) || pruned.Messages[2].ID != "three" {
+		t.Fatalf("pruned view = %#v", pruned.Messages)
+	}
+
+	withoutArchive := ApplyCompression(ApplyInput{Ranges: []CompressRange{{StartRef: "m1", EndRef: "m2", Summary: "summary"}}, Messages: msgs, State: state, Config: cfg})
+	if len(withoutArchive.Errors) != 1 || len(withoutArchive.BlocksCreated) != 0 || len(withoutArchive.State.Blocks) != 0 {
+		t.Fatalf("missing archive should refuse atomically: %#v", withoutArchive)
+	}
+
+	failing := &memoryArchiver{failAt: 2}
+	rolledBack := ApplyCompression(ApplyInput{
+		Ranges:   []CompressRange{{StartRef: "m1", EndRef: "m1", Summary: "one"}, {StartRef: "m2", EndRef: "m2", Summary: "two"}},
+		Messages: msgs, State: state, Config: cfg, Archiver: failing,
+	})
+	if len(rolledBack.BlocksCreated) != 0 || len(rolledBack.State.Blocks) != 0 || len(failing.writes) != 1 || !slices.Equal(failing.removed, failing.writes) {
+		t.Fatalf("archive failure was not rolled back: %#v writes=%#v removed=%#v", rolledBack, failing.writes, failing.removed)
+	}
+}
+
+func TestApplyCompressionRejectsSmallAndOverlappingBatchesDeterministically(t *testing.T) {
+	msgs, state, cfg := compressionFixture()
+	archiver := &memoryArchiver{}
+	cfg.Compress.MinCompressRange = 1_000
+	small := ApplyCompression(ApplyInput{Ranges: []CompressRange{{StartRef: "m1", EndRef: "m1", Summary: "summary"}}, Messages: msgs, State: state, Config: cfg, Archiver: archiver})
+	if len(small.Errors) != 1 || !strings.Contains(small.Errors[0], "too small") || len(archiver.writes) != 0 {
+		t.Fatalf("small batch = %#v", small)
+	}
+	cfg.Compress.MinCompressRange = 1
+	overlap := ApplyCompression(ApplyInput{
+		Ranges:   []CompressRange{{StartRef: "m1", EndRef: "m2", Summary: "first"}, {StartRef: "m2", EndRef: "m3", Summary: "second"}},
+		Messages: msgs, State: state, Config: cfg, Archiver: archiver,
+	})
+	if len(overlap.Errors) != 0 || len(overlap.BlocksCreated) != 1 || !slices.Equal(overlap.BlocksCreated[0].DirectMessageIDs, []string{"one", "two"}) || len(overlap.Warnings) != 1 || !strings.Contains(overlap.Warnings[0], "overlaps") {
+		t.Fatalf("overlap result = %#v", overlap)
 	}
 }
 
