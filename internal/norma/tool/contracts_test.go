@@ -759,7 +759,7 @@ func TestShellToolValidationAndReadContracts(t *testing.T) {
 	if got := callTool(t, NewShellRead(), `{"session_id":"sh_1","max_lines":1}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"output":"hello\n"`) || !strings.Contains(got.Flatten(), `"cursor":6`) {
 		t.Fatalf("stream shell read = %#v", got)
 	}
-	if got := callTool(t, NewShellRead(), `{"session_id":"sh_1","view":"screen"}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"view":"screen"`) || !strings.Contains(got.Flatten(), "world") {
+	if got := callTool(t, NewShellRead(), `{"session_id":"sh_1","view":"screen"}`, tc); got.IsError || !strings.Contains(got.Flatten(), `"view":"screen"`) || !strings.Contains(got.Flatten(), `"screen":"ld\n\n"`) {
 		t.Fatalf("screen shell read = %#v", got)
 	}
 	if got := callTool(t, NewShellSend(), `{"session_id":"sh_1"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "no input to send") {
