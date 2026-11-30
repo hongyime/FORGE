@@ -250,3 +250,130 @@ func TestArchiveRenderingKeepsOriginalContentAndSafeFences(t *testing.T) {
 		t.Fatalf("archive tier directory = %q", got)
 	}
 }
+
+func TestParseCompressArgsRecoversSupportedProviderShapes(t *testing.T) {
+	valid := ParseCompressArgs([]byte(`{"topic":"release","summaryMaxChars":77,"content":[{"startId":"m1","endRef":"m2","summary":"kept"}]}`))
+	if !valid.Diagnostics.Ok || valid.Diagnostics.Kind != ParseOK || valid.TopLevelTopic != "release" || valid.SummaryMaxChars == nil || *valid.SummaryMaxChars != 77 || len(valid.Ranges) != 1 {
+		t.Fatalf("valid parse = %#v", valid)
+	}
+	if got := valid.Ranges[0]; got.StartRef != "m1" || got.EndRef != "m2" || got.Topic != "release" || got.Summary != "kept" {
+		t.Fatalf("valid range = %#v", got)
+	}
+
+	stringified := ParseCompressArgs([]byte("```json\n{\"content\": \"[{\\\"startRef\\\":\\\"m3\\\",\\\"endRef\\\":\\\"m4\\\",\\\"summary\\\":\\\"recovered\\\"},]\"}\n```"))
+	if !stringified.Diagnostics.Ok || len(stringified.Ranges) != 1 || stringified.Ranges[0].StartRef != "m3" {
+		t.Fatalf("stringified trailing-comma parse = %#v", stringified)
+	}
+
+	partial := ParseCompressArgs([]byte(`{"content":[{"startId":"m1","endId":"m2","summary":"ok"},{"startId":"m3"}]}`))
+	if !partial.Diagnostics.Ok || partial.Diagnostics.InvalidItems != 1 || len(partial.Ranges) != 1 {
+		t.Fatalf("partial parse = %#v", partial)
+	}
+	for _, tc := range []struct {
+		raw  string
+		kind CompressParseKind
+	}{
+		{"", ParseEmptyInput},
+		{"null", ParseEmptyInput},
+		{"[]", ParseMalformedJSON},
+		{"{}", ParseMissingContent},
+		{"{\"content\":{}}", ParseContentNotList},
+		{"{", ParseMalformedJSON},
+	} {
+		got := ParseCompressArgs([]byte(tc.raw))
+		if got.Diagnostics.Ok || got.Diagnostics.Kind != tc.kind || len(got.Ranges) != 0 {
+			t.Fatalf("ParseCompressArgs(%q) = %#v", tc.raw, got)
+		}
+	}
+}
+
+func TestRecommendationAndNudgesRespectProtectionCadenceAndPressure(t *testing.T) {
+	text := strings.Repeat("x", 1_000)
+	msgs := []CoreMessage{
+		{ID: "one", Role: RoleAssistant, ContentType: CTText, Text: text},
+		{ID: "two", Role: RoleAssistant, ContentType: CTToolResult, ToolName: "Read", Text: text},
+		{ID: "three", Role: RoleUser, ContentType: CTText, Text: text},
+		{ID: "four", Role: RoleAssistant, ContentType: CTText, Text: text},
+		{ID: "five", Role: RoleAssistant, ContentType: CTText, Text: text},
+	}
+	state := CreateInitialState("s", "/a")
+	for i, m := range msgs {
+		ref := IndexToRef(i + 1)
+		state.MessageRefs.ByRaw[m.ID] = ref
+		state.MessageRefs.ByRef[ref] = m.ID
+	}
+	cfg := DefaultConfig(1_000)
+	cfg.PreserveRecentMessages = 1
+	cfg.PreserveRecentTokens = 0
+	cfg.Compress.MinCompressRange = 1
+	protected := ComputeProtectedRefs(msgs, state, cfg)
+	if !protected["m00003"] || !protected["m00005"] || protected["m00002"] {
+		t.Fatalf("protected refs = %#v", protected)
+	}
+	ranges, protectedRuns := BuildCompressibleRanges(msgs, state, cfg, protected, func(s string) int { return len(s) / 4 })
+	if len(ranges) != 2 || ranges[0].StartRef != "m00001" || ranges[0].EndRef != "m00002" || ranges[0].ToolPct != 50 || len(protectedRuns) != 0 {
+		t.Fatalf("range partition = %#v; protected = %#v", ranges, protectedRuns)
+	}
+	rec := BuildRecommendation(msgs, state, cfg, func(s string) int { return len(s) / 4 })
+	if rec.NothingToCompress || len(rec.CompressibleRanges) != 2 || rec.CompressibleRanges[0].Tokens != 500 || rec.CompressibleRanges[1].StartRef != "m00004" {
+		t.Fatalf("recommendation = %#v", rec)
+	}
+
+	cfg.PreserveRecentMessages, cfg.PreserveRecentTokens = 0, 0
+	cfg.Nudge.GrowthRatio, cfg.Nudge.GrowthFloor, cfg.Nudge.GrowthCap = 0.1, 10, 100
+	cfg.Nudge.MinGrowthFloor, cfg.Nudge.MinGrowthRatio = 10, 0.1
+	minimum := 20
+	cfg.Nudge.MinPressureBenefitTokens = &minimum
+	pressure := DecideNudge(DecideNudgeInput{Messages: msgs, State: state, Config: cfg, TokenCount: 800, Recommendation: rec, CountTokens: func(s string) int { return len(s) / 4 }})
+	if !pressure.ShouldInject || pressure.Tier != 1 || !pressure.Breakdown.OverLimit {
+		t.Fatalf("pressure nudge = %#v", pressure)
+	}
+	state.Nudge.LastNudgeShownTokens = 695
+	state.Nudge.LastPerMessageNudgeTokens = 695
+	belowCadence := DecideNudge(DecideNudgeInput{Messages: msgs, State: state, Config: cfg, TokenCount: 700, Recommendation: rec, CountTokens: func(s string) int { return len(s) / 4 }})
+	if belowCadence.ShouldInject || !strings.Contains(belowCadence.Reason, "below cadence") {
+		t.Fatalf("cadence nudge = %#v", belowCadence)
+	}
+
+	breakdown := ComputeContextBreakdown([]CoreMessage{
+		{Text: SummaryHeader + " summary"},
+		{ContentType: CTToolResult, Text: "tool"},
+		{Text: "```go\ncode\n```"},
+		{Text: "plain"},
+	}, func(s string) int { return len(s) })
+	if breakdown["summaries"] == 0 || breakdown["tool"] != 4 || breakdown["code"] == 0 || breakdown["text"] != 5 {
+		t.Fatalf("context breakdown = %#v", breakdown)
+	}
+}
+
+func TestProcessTurnProjectsRefsAndInjectsOnlyForUsefulPressure(t *testing.T) {
+	msgs := make([]CoreMessage, 0, 5)
+	for i := 0; i < 5; i++ {
+		msgs = append(msgs, CoreMessage{ID: IndexToRef(i + 1), Role: RoleAssistant, ContentType: CTText, Text: strings.Repeat("x", 1_000)})
+	}
+	cfg := DefaultConfig(1_000)
+	cfg.PreserveRecentMessages, cfg.PreserveRecentTokens = 0, 0
+	cfg.Compress.MinCompressRange = 1
+	cfg.Nudge.GrowthRatio, cfg.Nudge.GrowthFloor, cfg.Nudge.GrowthCap = 0.1, 10, 100
+	cfg.Nudge.MinGrowthFloor, cfg.Nudge.MinGrowthRatio = 10, 0.1
+	minimum := 20
+	cfg.Nudge.MinPressureBenefitTokens = &minimum
+	result := ProcessTurn(ProcessTurnInput{
+		Messages: msgs, State: CreateInitialState("s", "/a"), Config: cfg, TokenCount: 800,
+		CountTokens: func(s string) int { return len(s) / 4 },
+	})
+	if result.Nudge == nil || !result.Nudge.ShouldInject || result.Nudge.Tier != 1 {
+		t.Fatalf("pressure projection nudge = %#v", result.Nudge)
+	}
+	if len(result.State.MessageRefs.ByRaw) != len(msgs) || result.State.Nudge.LastNudgeShownTokens != 800 {
+		t.Fatalf("projected state = %#v", result.State)
+	}
+	for _, m := range msgs {
+		if _, ok := result.State.MessageRefs.ByRaw[m.ID]; !ok {
+			t.Fatalf("message %q did not get a ref", m.ID)
+		}
+	}
+	if got := ProjectedTokenCount(msgs, result.State, cfg, func(s string) int { return len(s) / 4 }); got != 1_250 {
+		t.Fatalf("projected token count = %d", got)
+	}
+}
