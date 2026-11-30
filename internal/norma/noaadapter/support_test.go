@@ -32,6 +32,33 @@ func TestCompactorPreOverflowAndSizing(t *testing.T) {
 	}
 }
 
+func TestCompactorReactiveVerifiesShrinkAndFloor(t *testing.T) {
+	s, err := newSession(Options{ArchiveBaseDir: t.TempDir(), SessionID: "s", ModelContextLimit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Compactor{sess: s}
+	if _, retry := c.Reactive(context.Background(), nil); !retry {
+		t.Fatal("empty request should be safe to retry")
+	}
+	s.lastSentTokens = 10
+	if _, retry := c.Reactive(context.Background(), nil); !retry {
+		t.Fatal("smaller request should be safe to retry")
+	}
+	s.lastSentTokens = 1
+	if _, retry := c.Reactive(context.Background(), []llm.Message{llm.UserText("1234")}); retry || s.emergencyFloor != 0 {
+		t.Fatal("unchanged request must fail cleanly and disarm")
+	}
+
+	tiny, err := newSession(Options{ArchiveBaseDir: t.TempDir(), SessionID: "tiny", ModelContextLimit: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, retry := (&Compactor{sess: tiny}).Reactive(context.Background(), []llm.Message{llm.UserText(strings.Repeat("x", 80))}); retry || tiny.emergencyFloor != 0 {
+		t.Fatal("request above the learned floor must fail cleanly and disarm")
+	}
+}
+
 func TestMaterializeRequiresArchiveAndPreservesEmptyState(t *testing.T) {
 	msgs := []llm.Message{llm.UserText("history")}
 	got, err := Materialize(msgs, Options{})
