@@ -508,6 +508,38 @@ func TestCompressionDiagnosticsAndAssemblyHelpers(t *testing.T) {
 	}
 }
 
+func TestCompressionPanelContractsExposeFailuresAndPartialCoverage(t *testing.T) {
+	if FormatTokens(999) != "999" || FormatTokens(1_500) != "1.5K" || FormatTokens(10_500) != "11K" {
+		t.Fatalf("token formatting changed: %q / %q / %q", FormatTokens(999), FormatTokens(1_500), FormatTokens(10_500))
+	}
+	empty := FormatPanel(PanelInput{Result: ApplyResult{Errors: []string{"bad range"}, Warnings: []string{"retry"}}})
+	if !strings.Contains(empty, "0 blocks created") || !strings.Contains(empty, "error: bad range") || !strings.Contains(empty, "warn: retry") {
+		t.Fatalf("empty panel = %q", empty)
+	}
+	state := CreateInitialState("s", "/archive")
+	state.MessageRefs = MessageRefMap{ByRaw: map[string]string{"covered": "m00001", "live": "m00002"}, ByRef: map[string]string{"m00001": "covered", "m00002": "live"}}
+	state.Blocks = []CompressionBlock{{BlockID: "b2", Tier: 2, Active: true}}
+	panel := FormatPanel(PanelInput{
+		BeforeTokens: 2_000,
+		AfterTokens:  500,
+		Result: ApplyResult{
+			State:             state,
+			BlocksCreated:     []CompressionBlock{{BlockID: "b1", Tier: 1, StartRef: "m00001", EndRef: "m00002", ArchivePath: "/archive/b1.md", EffectiveMessageIDs: []string{"covered"}}},
+			SurvivingBlockIDs: []string{"b2", "missing"},
+			Errors:            []string{"partial"},
+			Warnings:          []string{"protected"},
+		},
+	})
+	for _, want := range []string{"2.0K -> 500 tokens (~1.5K reclaimed)", "b1(T1)=m00001-m00002*", "b2(T2), missing", "error: partial", "warn: protected"} {
+		if !strings.Contains(panel, want) {
+			t.Fatalf("panel missing %q: %s", want, panel)
+		}
+	}
+	if PanelBlockCount(panel) != 1 || spanHasUncovered(CompressionBlock{StartRef: "bad", EndRef: "m00002"}, state, nil) {
+		t.Fatalf("panel count/span = %d / %v", PanelBlockCount(panel), spanHasUncovered(CompressionBlock{StartRef: "bad", EndRef: "m00002"}, state, nil))
+	}
+}
+
 func TestParseCompressArgsRecoversSupportedProviderShapes(t *testing.T) {
 	valid := ParseCompressArgs([]byte(`{"topic":"release","summaryMaxChars":77,"content":[{"startId":"m1","endRef":"m2","summary":"kept"}]}`))
 	if !valid.Diagnostics.Ok || valid.Diagnostics.Kind != ParseOK || valid.TopLevelTopic != "release" || valid.SummaryMaxChars == nil || *valid.SummaryMaxChars != 77 || len(valid.Ranges) != 1 {
