@@ -1,6 +1,7 @@
 package noa
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -195,6 +196,108 @@ func TestConfigProtectionAndTokenInvariants(t *testing.T) {
 	}
 	if got := CountMessageTokens(CoreMessage{Text: "ignored"}, func(string) int { return 7 }); got != 7 {
 		t.Fatalf("injected counter = %d", got)
+	}
+}
+
+func TestPromptContractsKeepResidentSectionsAndCompressionGuidance(t *testing.T) {
+	defaultPrompt := BuildSystemPrompt(Sections{})
+	for _, want := range []string{
+		SystemPromptHeader,
+		"NOA TAGS",
+		"COMPRESSION SUMMARIES IN CONTEXT",
+		"THE ARCHIVE",
+		"<noa-ref id=\"m00042\"",
+	} {
+		if !strings.Contains(defaultPrompt, want) {
+			t.Fatalf("default resident prompt missing %q", want)
+		}
+	}
+	override, removed := "custom tags", ""
+	prompt := BuildSystemPrompt(Sections{NoaTags: &override, SummariesInContext: &removed})
+	if !strings.Contains(prompt, "custom tags") || strings.Contains(prompt, "COMPRESSION SUMMARIES IN CONTEXT") || !strings.Contains(prompt, "THE ARCHIVE") {
+		t.Fatalf("section overrides produced %q", prompt)
+	}
+
+	rules := strings.Join([]string{CompressPhilosophy, HowToCompressRules, Tier2Rules, Tier3Rules}, "\n")
+	for _, want := range []string{
+		"Compression Philosophy:",
+		"HOW TO COMPRESS",
+		"THE ARCHIVE CHANGES THE COST OF FORGETTING",
+		"TIER 2 COMPRESSION -- DISTILLATION",
+		"TIER 3 COMPRESSION -- ULTRA-CONDENSATION",
+		"Never ask the user to re-paste history",
+	} {
+		if !strings.Contains(rules, want) {
+			t.Fatalf("compression guidance missing %q", want)
+		}
+	}
+}
+
+func TestHideCompressCallsPreservesOnlyUsefulHistory(t *testing.T) {
+	long := strings.Repeat("x", SummaryStubChars+5)
+	compact := `prefix {"content":[{"summary":"` + long + `"}]}`
+	io := NodeIO{
+		State: CompressionState{Blocks: []CompressionBlock{
+			{CompressCallID: "active", Active: true},
+			{CompressCallID: "old", Active: false},
+		}},
+		Messages: []CoreMessage{
+			{ID: "call-active", ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "active", Text: compact},
+			{ID: "result-active", ContentType: CTToolResult, ToolCallID: "active"},
+			{ID: "call-old", ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "old", Text: compact},
+			{ID: "result-old", ContentType: CTToolResult, ToolCallID: "old"},
+			{ID: "orphan-1", ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "orphan-1", Text: compact},
+			{ID: "orphan-2", ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "orphan-2", Text: compact},
+			{ID: "orphan-3", ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "orphan-3", Text: compact},
+			{ID: "other", ContentType: CTText, Text: "keep"},
+		},
+	}
+	got := hideCompressCalls(io, PipelineContext{})
+	seen := map[string]CoreMessage{}
+	for _, m := range got.Messages {
+		seen[m.ID] = m
+	}
+	if _, ok := seen["call-old"]; ok {
+		t.Fatal("inactive compression call remained")
+	}
+	if _, ok := seen["result-old"]; ok {
+		t.Fatal("inactive compression result remained")
+	}
+	if _, ok := seen["orphan-1"]; ok {
+		t.Fatal("oldest orphan remained beyond retention limit")
+	}
+	for _, id := range []string{"call-active", "result-active", "orphan-2", "orphan-3", "other"} {
+		if _, ok := seen[id]; !ok {
+			t.Fatalf("expected %s to remain: %#v", id, got.Messages)
+		}
+	}
+	if !strings.Contains(seen["call-active"].Text, "...") || strings.Contains(seen["call-active"].Text, long) {
+		t.Fatalf("active call was not compacted: %q", seen["call-active"].Text)
+	}
+
+	for _, text := range []string{"plain text", "prefix {bad", `{"other":[]}`, `{"content":"not json"}`, `{"content":1}`, `{"content":[{"summary":"short"}]}`} {
+		if got := compactCompressText(text); got != text {
+			t.Fatalf("fallback altered %q to %q", text, got)
+		}
+	}
+	inner, err := json.Marshal([]map[string]string{{"summary": long}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encodedBytes, err := json.Marshal(map[string]string{"content": string(inner)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded := string(encodedBytes)
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(compactCompressText(encoded)), &obj); err != nil {
+		t.Fatal(err)
+	}
+	if content, ok := obj["content"].(string); !ok || !strings.Contains(content, "...") || strings.Contains(content, long) {
+		t.Fatalf("string-shaped content changed shape or was not compacted: %#v", obj)
+	}
+	if got, cut := stubSummary(strings.Repeat("界", SummaryStubChars)); cut || got != strings.Repeat("界", SummaryStubChars) {
+		t.Fatalf("boundary summary = %q, cut=%v", got, cut)
 	}
 }
 
