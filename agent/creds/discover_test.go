@@ -212,3 +212,29 @@ func TestCredsDiscoverAllStagesOff(t *testing.T) {
 		t.Fatalf("empty report must serialize as arrays, got %s", blob)
 	}
 }
+
+func TestCredentialPathGuardsAndFileClassification(t *testing.T) {
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "safe"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := safeJoin(home, "safe"); err != nil || got != filepath.Join(home, "safe") {
+		t.Fatalf("safeJoin = %q, %v", got, err)
+	}
+	for _, rel := range []string{"", ".", "../outside"} {
+		if _, err := safeJoin(home, rel); !errors.Is(err, errPathRejected) {
+			t.Fatalf("unsafe path %q accepted: %v", rel, err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(home, "safe"), filepath.Join(home, "link")); err == nil {
+		if _, err := safeJoin(home, "link"); !errors.Is(err, errPathRejected) {
+			t.Fatalf("symlink accepted: %v", err)
+		}
+	}
+	if !allowedTreeFile("AUTH.JSON") || allowedTreeFile("payload.exe") || !skipDir("NODE_MODULES") || skipDir("config") {
+		t.Fatal("file classification changed")
+	}
+	if !looksText([]byte("plain")) || looksText([]byte{'a', 0, 'b'}) {
+		t.Fatal("text detection changed")
+	}
+}
