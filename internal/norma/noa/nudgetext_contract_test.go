@@ -211,8 +211,10 @@ func TestNudgePolicyTierAndCadenceContracts(t *testing.T) {
 		t.Fatalf("tier-three growth decision = %#v", d)
 	}
 
+	computeCfg := cfg
+	computeCfg.Compress.MinCompressRange = 1
 	pending := computeTierPending(DecideNudgeInput{
-		Config:         cfg,
+		Config:         computeCfg,
 		Recommendation: Recommendation{CompressibleRanges: []RangeInfo{{Chars: 1, Tokens: 12}}},
 		State: CompressionState{Blocks: []CompressionBlock{
 			{BlockID: "b1", Tier: 1, Active: true, Summary: "aaa"},
