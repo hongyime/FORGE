@@ -162,3 +162,7 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
 - Do-not-touch: `references/`, `AGENTS.md`, target feeds, production traffic controls, and the five pre-existing modified LOLBin recipe YAML files.
 - Acceptance: remove the confirmed asynchronous-persistence race and preserve bounded attached-runner behavior; both integration tests and the full Go suite pass.
 - Status: DIAGNOSED. Root cause and verification plan are recorded in `.agents/diagnosis/2026-11-30-integration-test-timing.md`.
+
+### 2026-11-30 — integration timing repair completion
+- Status: COMPLETE. Scanner assertion now waits for the asynchronous capture store; Windows recipe contexts allow normal SSH setup while retaining the three-second remote command bound.
+- Verification: `go test -count=1 -v ./traffic -run '^TestInstalledScannersUseRecordingProxyPersona$'` PASS; all 15 Windows LOLBin recipes PASS over the attached runner; `go test -count=1 ./...` PASS (`agent/recipes` 58.166s, `traffic` 35.360s, `server` 230.260s).
