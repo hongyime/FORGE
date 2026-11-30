@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-go@v6
         with: {go-version: "1.27.x", check-latest: true}
       - name: Install pinned Gremlins
-        run: go install github.com/go-gremlins/gremlins@v0.6.0
+        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
       - name: Enforce changed ratchet packages
         run: |
           set -euo pipefail
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-go@v6
         with: {go-version: "1.27.x", check-latest: true}
       - name: Install pinned Gremlins
-        run: go install github.com/go-gremlins/gremlins@v0.6.0
+        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
       - name: Enforce all recorded package floors
         env:
           FORGE_SKIP_VPN_CHECK: "1"
