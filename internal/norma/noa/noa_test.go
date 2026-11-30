@@ -445,6 +445,69 @@ func TestApplyCompressionRejectsSmallAndOverlappingBatchesDeterministically(t *t
 	}
 }
 
+func TestCompressionDiagnosticsAndAssemblyHelpers(t *testing.T) {
+	msgs, state, cfg := compressionFixture()
+	cfg.Compress.MinCompressRange = 1_000
+	unknown := ApplyCompression(ApplyInput{
+		Ranges:   []CompressRange{{StartRef: "m99999", EndRef: "m99999", Summary: "summary"}},
+		Messages: msgs, State: state, Config: cfg, Archiver: &memoryArchiver{},
+	})
+	if len(unknown.Errors) != 1 || !strings.Contains(unknown.Errors[0], "every ref is unknown") || !strings.Contains(unknown.Errors[0], "highest ref=m00003") {
+		t.Fatalf("unknown range diagnostics = %#v", unknown)
+	}
+
+	state.Blocks = []CompressionBlock{{BlockID: "b1", Active: true, StartRef: "m00001", EndRef: "m00001", EffectiveMessageIDs: []string{"one"}}}
+	consumed := ApplyCompression(ApplyInput{
+		Ranges:   []CompressRange{{StartRef: "m1", EndRef: "m1", Summary: "summary"}},
+		Messages: msgs[1:], State: state, Config: cfg, Archiver: &memoryArchiver{},
+	})
+	if len(consumed.Errors) != 1 || !strings.Contains(consumed.Errors[0], "already compressed") || !strings.Contains(consumed.Errors[0], "Active blocks: b1..b1") {
+		t.Fatalf("consumed range diagnostics = %#v", consumed)
+	}
+
+	protectedCfg := cfg
+	protectedCfg.Compress.MinCompressRange = 1
+	protectedCfg.PreserveRecentMessages = len(msgs)
+	_, protectedState, _ := compressionFixture()
+	protected := ApplyCompression(ApplyInput{
+		Ranges:   []CompressRange{{StartRef: "m1", EndRef: "m1", Summary: "summary"}},
+		Messages: msgs, State: protectedState, Config: protectedCfg, Archiver: &memoryArchiver{},
+	})
+	if len(protected.Errors) != 1 || !strings.Contains(protected.Errors[0], "entirely within the protected zone") {
+		t.Fatalf("protected range = %#v", protected)
+	}
+
+	boundCfg := DefaultConfig(100)
+	boundCfg.Compress.MinSummaryLength, boundCfg.Compress.MaxSummaryLength = 2, 3
+	for _, req := range []CompressRange{{Summary: ""}, {Summary: "x"}, {Summary: "long"}} {
+		if err := validateSummary(req, boundCfg, 1, 0); err == nil {
+			t.Fatalf("invalid summary accepted: %#v", req)
+		}
+	}
+	max := 4
+	if err := validateSummary(CompressRange{Summary: "long", SummaryMaxChars: &max}, boundCfg, 1, 0); err != nil {
+		t.Fatalf("summaryMaxChars override rejected: %v", err)
+	}
+	if err := validateSummary(CompressRange{Summary: "ok"}, boundCfg, 0, 0); err == nil || !strings.Contains(err.Error(), "no compressible") {
+		t.Fatalf("empty range validation = %v", err)
+	}
+
+	refs := MessageRefMap{ByRaw: map[string]string{"late": "m00002", "early": "m00001", "blocked": BlockedRef, "bad": "nope"}}
+	ordered := sortedByRef(map[string]bool{"late": true, "early": true, "blocked": true, "bad": true}, refs)
+	if !slices.Equal(ordered[:2], []string{"early", "late"}) || !slices.Contains(ordered[2:], "blocked") || !slices.Contains(ordered[2:], "bad") {
+		t.Fatalf("ref ordering = %#v", ordered)
+	}
+	if lo, hi := refSpan([]string{"blocked", "late", "bad", "early"}, refs); lo != "m00001" || hi != "m00002" {
+		t.Fatalf("ref span = %q..%q", lo, hi)
+	}
+	entries := archiveEntries([]CoreMessage{
+		{ID: "early", Text: "first"}, {ID: SummaryMessageID("b1"), Text: "summary"}, {ID: "late", Text: "last"},
+	}, 0, 2, map[string]bool{"early": true, "late": true}, []CompressionBlock{{BlockID: "b1", Summary: "summary"}}, CompressionState{MessageRefs: refs})
+	if len(entries) != 3 || entries[0].Message == nil || entries[1].Block == nil || entries[2].Ref != "m00002" {
+		t.Fatalf("archive entries = %#v", entries)
+	}
+}
+
 func TestParseCompressArgsRecoversSupportedProviderShapes(t *testing.T) {
 	valid := ParseCompressArgs([]byte(`{"topic":"release","summaryMaxChars":77,"content":[{"startId":"m1","endRef":"m2","summary":"kept"}]}`))
 	if !valid.Diagnostics.Ok || valid.Diagnostics.Kind != ParseOK || valid.TopLevelTopic != "release" || valid.SummaryMaxChars == nil || *valid.SummaryMaxChars != 77 || len(valid.Ranges) != 1 {
