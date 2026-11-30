@@ -36,6 +36,21 @@ func (fakeCompactor) Reactive(_ context.Context, msgs []llm.Message) ([]llm.Mess
 }
 func (fakeCompactor) IsOverflow(error) bool { return false }
 
+type promptHooks struct{ starts, submits int }
+
+func (h *promptHooks) FireSessionStart(context.Context) { h.starts++ }
+func (h *promptHooks) FireUserPromptSubmit(context.Context, string) string {
+	h.submits++
+	return "hook context"
+}
+func (*promptHooks) PreToolUse(context.Context, string, []byte) (bool, string, []byte) {
+	return false, "", nil
+}
+func (*promptHooks) PostToolUse(context.Context, string, []byte, []byte, bool) {}
+func (*promptHooks) Stop(context.Context, []llm.Message) (bool, []string, string) {
+	return false, nil, ""
+}
+
 func hasTool(s *Session, name string) bool {
 	_, ok := s.registry.Get(name)
 	return ok
@@ -152,6 +167,23 @@ func TestSessionBackgroundTaskToolsLifecycle(t *testing.T) {
 	}
 	if err := s.Close(); err != nil {
 		t.Fatalf("second Close() = %v", err)
+	}
+}
+
+func TestPromptFiresHooksAndInjectsContext(t *testing.T) {
+	p := &captureProvider{}
+	h := &promptHooks{}
+	s := NewSession(Options{Provider: p, Hooks: h, DisableBackgroundTasks: true})
+	defer s.Close()
+	for range s.Prompt(context.Background(), "first") {
+	}
+	for range s.Prompt(context.Background(), "second") {
+	}
+	if h.starts != 1 || h.submits != 2 {
+		t.Fatalf("hook calls starts=%d submits=%d", h.starts, h.submits)
+	}
+	if len(p.requests) != 2 || !strings.Contains(p.requests[0].Messages[len(p.requests[0].Messages)-1].Text(), "first\n\nhook context") || !strings.Contains(p.requests[1].Messages[len(p.requests[1].Messages)-1].Text(), "second\n\nhook context") {
+		t.Fatalf("hook-injected requests = %#v", p.requests)
 	}
 }
 
