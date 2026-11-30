@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"reflect"
@@ -114,5 +115,58 @@ func TestProviderHelpers(t *testing.T) {
 	}
 	if isRetryableStatus(400) || isRetryableStatus(501) || expBackoff(10) != 8*time.Second {
 		t.Fatal("retryability/backoff is wrong")
+	}
+}
+
+func TestOpenAIRequestAndResponseContracts(t *testing.T) {
+	p := &openaiProvider{cfg: Config{Model: "model", ThinkingType: "enabled", ReasoningEffort: "high", MaxTokensField: MaxTokensFieldCompletion}}
+	req := CompletionRequest{
+		System:    []string{"system"},
+		Messages:  []Message{{Role: RoleAssistant, Content: []ContentBlock{{Type: BlockToolUse, ID: "call", Name: "Bash", Input: []byte(`{"cmd":"pwd"}`)}}}, {Role: RoleUser, Content: []ContentBlock{ToolResultText("call", "result", false)}}},
+		MaxTokens: 99,
+		Tools:     []ToolSchema{{Name: "Bash", Description: "shell", InputSchema: map[string]any{"type": "object"}}},
+	}
+	body, err := p.buildBody(req, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got oaReq
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "model" || got.MaxTokens != 0 || got.MaxCompletionTokens != 99 || got.StreamOptions == nil || !got.StreamOptions.IncludeUsage || got.Thinking == nil || got.Thinking.Type != "enabled" || got.ReasoningEffort != "high" || len(got.Messages) != 3 || got.Messages[1].ReasoningContent != reasoningElidedPlaceholder || len(got.Messages[1].ToolCalls) != 1 || len(got.Tools) != 1 {
+		t.Fatalf("OpenAI body = %#v", got)
+	}
+	msg, stop, usage, err := parseOpenAIResponse([]byte(`{"choices":[{"message":{"content":"answer","reasoning":"thought","tool_calls":[{"id":"c","type":"function","function":{"name":"Read","arguments":""}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":10,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":3}}}`))
+	if err != nil || stop != "tool_use" || usage != (Usage{InputTokens: 10, OutputTokens: 2, CacheReadTokens: 3}) || len(msg.Content) != 3 || msg.Content[0].Thinking != "thought" || string(msg.Content[2].Input) != "{}" {
+		t.Fatalf("OpenAI response = %#v, %q, %#v, %v", msg, stop, usage, err)
+	}
+	evs, finish, streamed, hasUsage := parseOpenAIFrame(`{"choices":[{"delta":{"content":"x","reasoning_text":"r","tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"Read","arguments":"{"}}]},"finish_reason":"length"}],"usage":{"prompt_tokens":1,"completion_tokens":2}}`, map[int]bool{})
+	if len(evs) != 4 || evs[0].Type != SEThinkingDelta || evs[1].Type != SETextDelta || evs[2].Type != SEToolUseStart || evs[3].Type != SEToolInputJSON || finish != "max_tokens" || !hasUsage || streamed.OutputTokens != 2 {
+		t.Fatalf("OpenAI frame = %#v %q %#v %v", evs, finish, streamed, hasUsage)
+	}
+}
+
+func TestAnthropicAndResponsesParsers(t *testing.T) {
+	msg, stop, usage, err := parseAnthropicResponse([]byte(`{"content":[{"type":"thinking","thinking":"plan","signature":"sig"},{"type":"text","text":"answer"},{"type":"tool_use","id":"c","name":"Read","input":{"path":"x"}}],"stop_reason":"tool_use","usage":{"input_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4,"output_tokens":5}}`))
+	if err != nil || stop != "tool_use" || usage != (Usage{InputTokens: 9, OutputTokens: 5, CacheReadTokens: 3, CacheWriteTokens: 4}) || len(msg.Content) != 3 || msg.Content[0].Signature != "sig" {
+		t.Fatalf("Anthropic response = %#v %q %#v %v", msg, stop, usage, err)
+	}
+	filtered := filterThinkingBlocks([]Message{{Role: RoleAssistant, Content: []ContentBlock{{Type: BlockThinking, Thinking: "only"}}}, UserText("one"), UserText("two")}, false)
+	if len(filtered) != 2 || len(mergeAdjacentSameRole(filtered)) != 1 || mergeAdjacentSameRole(filtered)[0].Text() != "onetwo" {
+		t.Fatalf("Anthropic history filtering = %#v", filtered)
+	}
+	ev, ok, err := parseAnthropicFrame(`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":10,"output_tokens":2}}`)
+	if err != nil || !ok || ev.Type != SEMessageDelta || ev.Usage != (Usage{OutputTokens: 2}) {
+		t.Fatalf("Anthropic frame = %#v %v %v", ev, ok, err)
+	}
+
+	input := toResponsesInput([]Message{{Role: RoleUser, Content: []ContentBlock{TextBlock("before"), {Type: BlockToolUse, ID: "c", Name: "Read", Input: []byte(`{"x":1}`)}, TextBlock("after")}}})
+	if len(input) != 3 || input[0].Content != "before" || input[1].Type != "function_call" || input[2].Content != "after" {
+		t.Fatalf("Responses input = %#v", input)
+	}
+	ev, ok, err = parseResponsesFrame("", `{"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":3,"output_tokens":4,"input_tokens_details":{"cached_tokens":1}}}}`)
+	if err != nil || !ok || ev.StopReason != "max_tokens" || ev.Usage != (Usage{InputTokens: 3, OutputTokens: 4, CacheReadTokens: 1}) {
+		t.Fatalf("Responses frame = %#v %v %v", ev, ok, err)
 	}
 }
