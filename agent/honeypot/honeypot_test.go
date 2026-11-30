@@ -29,3 +29,24 @@ func TestAssessCombinedSignals(t *testing.T) {
 		t.Fatalf("combined signals not flagged: %+v", v)
 	}
 }
+
+func TestAssessPortAndLatencyThresholds(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		obs  Observation
+		want int
+	}{
+		{"ports-below", Observation{OpenPorts: 99}, 0},
+		{"ports-many", Observation{OpenPorts: 100}, 20},
+		{"ports-implausible", Observation{OpenPorts: 500}, 30},
+		{"latency-below", Observation{LatencyMS: 2999}, 0},
+		{"latency-high", Observation{LatencyMS: 3000}, 20},
+		{"latency-tarpit", Observation{LatencyMS: 10000}, 30},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Assess(tc.obs); got.Score != tc.want || got.Flagged != (tc.want >= threshold) {
+				t.Fatalf("Assess(%+v) = %+v, want score %d", tc.obs, got, tc.want)
+			}
+		})
+	}
+}
