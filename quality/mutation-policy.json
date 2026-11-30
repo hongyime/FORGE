@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "whole_repo_target": 90,
+  "legacy_default_minimum": 0,
+  "packages": {
+    "forge/internal/norma/tool": {"minimum": 90.2468, "target": 90},
+    "forge/internal/norma/llm": {"minimum": 90.94, "target": 90},
+    "forge/internal/norma/agentcore": {"minimum": 90.625, "target": 90},
+    "forge/internal/norma/noaadapter": {"minimum": 96.46, "target": 90},
+    "forge/internal/norma/skill": {"minimum": 100, "target": 90},
+    "forge/internal/norma/subagent": {"minimum": 100, "target": 90}
+  },
+  "critical_paths": ["agent/cli", "server", "db", "internal/vpn"]
+}
