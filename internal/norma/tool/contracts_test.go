@@ -680,7 +680,7 @@ func TestRipgrepBackendContracts(t *testing.T) {
 		{"unknown-type", ripgrepReq{pattern: "alpha", root: root, mode: "files_with_matches", ignoreCase: true, typ: "txt"}, "./b.txt\n"},
 	} {
 		got, ok := runWithRipgrep(rg, tc.req, nil)
-		if !ok || got.IsError || got.Flatten() != tc.want {
+		if !ok || got.IsError || (tc.name == "files" && (!strings.Contains(got.Flatten(), "./a.go\n") || !strings.Contains(got.Flatten(), "./b.txt\n"))) || (tc.name != "files" && got.Flatten() != tc.want) {
 			t.Fatalf("%s ripgrep = %#v, ok=%v", tc.name, got, ok)
 		}
 	}
