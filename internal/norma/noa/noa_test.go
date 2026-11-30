@@ -540,6 +540,55 @@ func TestCompressionPanelContractsExposeFailuresAndPartialCoverage(t *testing.T)
 	}
 }
 
+func TestPruningKeepsProviderValidExchangesAndStableAnchors(t *testing.T) {
+	msgs := []CoreMessage{
+		{ID: "task", Role: RoleUser, ContentType: CTText, Text: "keep task"},
+		{ID: "covered", Role: RoleAssistant, ContentType: CTText, Text: "old"},
+	}
+	state := CreateInitialState("s", "/archive")
+	state.Blocks = []CompressionBlock{
+		{BlockID: "b2", Active: true, EffectiveMessageIDs: []string{"covered"}, Summary: "second"},
+		{BlockID: "b1", Active: true, EffectiveMessageIDs: []string{"covered"}, Summary: "first"},
+	}
+	pruned := prune(NodeIO{Messages: msgs, State: state}, PipelineContext{})
+	if len(pruned.Messages) != 3 || pruned.Messages[0].ID != "task" || pruned.Messages[1].ID != SummaryMessageID("b1") || pruned.Messages[2].ID != SummaryMessageID("b2") {
+		t.Fatalf("pruned summary order = %#v", pruned.Messages)
+	}
+
+	exchanges := []CoreMessage{
+		{ID: "reason-gone", ContentType: CTReasoning},
+		{ID: "text", Role: RoleUser, ContentType: CTText},
+		{ID: "reason-live", ContentType: CTReasoning},
+		{ID: "call-live", Role: RoleAssistant, ContentType: CTToolCall, ToolName: "Read", ToolCallID: "ok"},
+		{ID: "call-orphan", Role: RoleAssistant, ContentType: CTToolCall, ToolName: "Read", ToolCallID: "missing"},
+		{ID: "compress", Role: RoleAssistant, ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "compress"},
+		{ID: "result-compress", ContentType: CTToolResult, ToolCallID: "compress"},
+		{ID: "result-orphan", ContentType: CTToolResult, ToolCallID: "orphan"},
+		{ID: "result-live", ContentType: CTToolResult, ToolCallID: "ok"},
+	}
+	kept := stripOrphanedReasoning(stripOrphanedToolResults(stripOrphanedToolCalls(exchanges)))
+	ids := make([]string, 0, len(kept))
+	for _, m := range kept {
+		ids = append(ids, m.ID)
+	}
+	if !slices.Equal(ids, []string{"text", "reason-live", "call-live", "compress", "result-compress", "result-live"}) {
+		t.Fatalf("exchange cleanup = %#v", ids)
+	}
+
+	covered := map[string]bool{"reason-live": true, "compress": true}
+	keepReasoningForVisibleTurns(exchanges, covered)
+	if covered["reason-live"] {
+		t.Fatal("reasoning paired with visible call remained covered")
+	}
+	keepCompressPairsWhole(exchanges, covered)
+	if covered["compress"] || covered["result-compress"] {
+		t.Fatalf("compress pair remained split: %#v", covered)
+	}
+	if !isAssistantAct(exchanges[3]) || isAssistantAct(exchanges[0]) {
+		t.Fatal("assistant act classification changed")
+	}
+}
+
 func TestParseCompressArgsRecoversSupportedProviderShapes(t *testing.T) {
 	valid := ParseCompressArgs([]byte(`{"topic":"release","summaryMaxChars":77,"content":[{"startId":"m1","endRef":"m2","summary":"kept"}]}`))
 	if !valid.Diagnostics.Ok || valid.Diagnostics.Kind != ParseOK || valid.TopLevelTopic != "release" || valid.SummaryMaxChars == nil || *valid.SummaryMaxChars != 77 || len(valid.Ranges) != 1 {
