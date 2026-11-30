@@ -44,6 +44,23 @@ func TestMaterializeRequiresArchiveAndPreservesEmptyState(t *testing.T) {
 	}
 }
 
+func TestCompressParseErrorsAndResults(t *testing.T) {
+	d := noa.CompressParseDiagnostics{Kind: noa.ParseMissingContent, InvalidItems: 2, InvalidReasons: []string{"missing startId", "missing summary"}, RawPrefix: "{}"}
+	msg := formatParseError(d)
+	if !strings.Contains(msg, "no `content` field") || !strings.Contains(msg, "2 entries were dropped") || !strings.Contains(msg, "Received (first 2 chars): {}") {
+		t.Fatalf("parse error = %q", msg)
+	}
+	if plural(1, "one", "many") != "one" || plural(2, "one", "many") != "many" {
+		t.Fatal("plural selection is wrong")
+	}
+	if r := textResult("ok"); r.IsError || r.Flatten() != "ok" {
+		t.Fatalf("text result = %#v", r)
+	}
+	if r := errorResult("bad"); !r.IsError || r.Flatten() != "bad" {
+		t.Fatalf("error result = %#v", r)
+	}
+}
+
 func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
 	id := DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "")
 	if id != DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "") || id == DeriveMessageID(noa.RoleAssistant, noa.CTText, "body", "", "") {
