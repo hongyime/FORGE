@@ -3,6 +3,7 @@ package guard
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -165,6 +166,17 @@ func TestAuditSnapshotsSinksAndAttribution(t *testing.T) {
 	counts := g.Attributions()
 	if counts["blocked"] != 1 || counts["error"] != 1 || counts["ok"] != 1 || len(counts) != 3 {
 		t.Fatalf("attributions = %#v", counts)
+	}
+}
+
+func TestAuditRetainsNewestTwoThousandEntries(t *testing.T) {
+	g := New()
+	for i := range 2_001 {
+		g.record("Bash", "allow", "", strconv.Itoa(i))
+	}
+	audit := g.Audit()
+	if len(audit) != 2_000 || audit[0].Command != "1" || audit[len(audit)-1].Command != "2000" {
+		t.Fatalf("bounded audit = len %d, first=%#v, last=%#v", len(audit), audit[0], audit[len(audit)-1])
 	}
 }
 
