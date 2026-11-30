@@ -151,3 +151,7 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
 - Do-not-touch: `references/`, `AGENTS.md`, target feeds, and the five pre-existing modified LOLBin recipe YAML files.
 - Acceptance: deterministic no-model-turn host CLI sync; automatic/manual selection persistence and reset API; native-host/Docker credential boundaries; inventory UI and focused tests.
 - Status: IN PROGRESS.
+
+### 2026-11-30 — host CLI-first automatic discovery completion
+- Status: COMPLETE. Delivered deterministic CLI status sync, persisted automatic/manual selection, explicit reset endpoint, native AgY session forwarding, Docker mount/broker preservation, and the read-only inventory UI.
+- Verification: focused Go tests for `agent/cli`, `db`, and `server` passed; web focused tests (25) and full tests (86) passed; `npm run check` passed with two existing warnings; `npm run build:static` and `go build ./cmd/forge` passed. `go test -count=1 ./...` ran all changed-path packages successfully but ended non-zero on unrelated Windows SSH `mshta` timeout and a traffic recorder integration assertion.
