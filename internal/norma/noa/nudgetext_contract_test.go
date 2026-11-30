@@ -197,6 +197,33 @@ func TestNudgePolicyTierAndCadenceContracts(t *testing.T) {
 		t.Fatalf("tier-two growth decision = %#v", d)
 	}
 
+	t3 := tierPending{pending: 120, count: 2, blocks: []CompressionBlock{{BlockID: "b3", Tier: 2}}}
+	in.State.Nudge.LastShownByTier[3] = 100
+	d = NudgeDecision{ContextUsage: 0.5}
+	decideGrowth(&d, in, map[Tier]tierPending{1: {pending: 1}, 2: {pending: 1}, 3: t3}, cfg, 80, 40)
+	if d.ShouldInject || !strings.Contains(d.Reason, "blocked: T3") {
+		t.Fatalf("tier-three cadence block = %#v", d)
+	}
+	in.TokenCount = 140
+	d = NudgeDecision{ContextUsage: 0.5}
+	decideGrowth(&d, in, map[Tier]tierPending{1: {pending: 1}, 2: {pending: 1}, 3: t3}, cfg, 80, 40)
+	if !d.ShouldInject || d.Tier != 3 || len(d.TierTargetBlocks) != 1 {
+		t.Fatalf("tier-three growth decision = %#v", d)
+	}
+
+	pending := computeTierPending(DecideNudgeInput{
+		Config:         cfg,
+		Recommendation: Recommendation{CompressibleRanges: []RangeInfo{{Chars: 1, Tokens: 12}}},
+		State: CompressionState{Blocks: []CompressionBlock{
+			{BlockID: "b1", Tier: 1, Active: true, Summary: "aaa"},
+			{BlockID: "b2", Tier: 2, Active: true, Summary: "bbbb"},
+			{BlockID: "inactive", Tier: 1, Active: false, Summary: "ignored"},
+		}},
+	}, func(s string) int { return len(s) })
+	if pending[1].pending != 12 || pending[2].pending != 3 || pending[2].count != 1 || pending[3].pending != 4 || pending[3].count != 1 {
+		t.Fatalf("tier pending = %#v", pending)
+	}
+
 	state.Nudge.LastPerMessageNudgeTokens = 200
 	state.Nudge.LastNudgeShownTokens = 180
 	state.Nudge.LastShownByTier[2] = 180
