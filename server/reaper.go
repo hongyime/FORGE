@@ -36,8 +36,9 @@ func (r commandDockerRunner) Run(ctx context.Context, args ...string) ([]byte, e
 }
 
 type dockerReapResult struct {
-	Removed  []string
-	Failures []error
+	Removed           []string
+	Failures          []error
+	DaemonUnavailable bool
 }
 
 type dockerReaper struct {
@@ -58,9 +59,20 @@ func (r *dockerReaper) Reap(ctx context.Context) dockerReapResult {
 		return dockerReapResult{}
 	}
 	result := dockerReapResult{}
-	r.reapKind(ctx, &result, "container", []string{"ps", "-aq", "--filter", "label=" + forgeManagedLabel + "=true"}, []string{"inspect"}, []string{"rm", "-f"})
-	r.reapKind(ctx, &result, "image", []string{"image", "ls", "-q", "--filter", "label=" + forgeManagedLabel + "=true"}, []string{"image", "inspect"}, []string{"image", "rm"})
-	r.reapKind(ctx, &result, "network", []string{"network", "ls", "-q", "--filter", "label=" + forgeManagedLabel + "=true"}, []string{"network", "inspect"}, []string{"network", "rm"})
+	kinds := []struct {
+		kind                              string
+		listArgs, inspectArgs, removeArgs []string
+	}{
+		{"container", []string{"ps", "-aq", "--filter", "label=" + forgeManagedLabel + "=true"}, []string{"inspect"}, []string{"rm", "-f"}},
+		{"image", []string{"image", "ls", "-q", "--filter", "label=" + forgeManagedLabel + "=true"}, []string{"image", "inspect"}, []string{"image", "rm"}},
+		{"network", []string{"network", "ls", "-q", "--filter", "label=" + forgeManagedLabel + "=true"}, []string{"network", "inspect"}, []string{"network", "rm"}},
+	}
+	for _, entry := range kinds {
+		r.reapKind(ctx, &result, entry.kind, entry.listArgs, entry.inspectArgs, entry.removeArgs)
+		if result.DaemonUnavailable {
+			return result
+		}
+	}
 	return result
 }
 
@@ -68,6 +80,9 @@ func (r *dockerReaper) reapKind(ctx context.Context, result *dockerReapResult, k
 	listed, err := r.runner.Run(ctx, listArgs...)
 	if err != nil {
 		result.Failures = append(result.Failures, dockerCommandError(listArgs, listed, err))
+		if strings.Contains(string(listed), "Cannot connect to the Docker daemon") {
+			result.DaemonUnavailable = true
+		}
 		return
 	}
 	for _, id := range strings.Fields(string(listed)) {
@@ -169,12 +184,21 @@ func (m *Manager) startDockerReaper() {
 		defer m.reaperWG.Done()
 		ticker := time.NewTicker(dockerReapInterval)
 		defer ticker.Stop()
+		unavailableLogged := false
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
 				result := m.dockerReaper.Reap(ctx)
+				if result.DaemonUnavailable {
+					if !unavailableLogged {
+						log.Printf("[docker-reaper] Docker daemon unavailable; reaping paused until reachable")
+						unavailableLogged = true
+					}
+					continue
+				}
+				unavailableLogged = false
 				for _, err := range result.Failures {
 					log.Printf("[docker-reaper] %v", err)
 				}

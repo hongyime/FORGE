@@ -123,6 +123,25 @@ func TestReapDockerResourcesNeverTouchesUnmanagedOrActiveResources(t *testing.T)
 	}
 }
 
+func TestReapDockerResourcesStopsOnUnavailableDaemon(t *testing.T) {
+	runner := &fakeDockerRunner{responses: map[string]fakeDockerResponse{
+		"ps -aq --filter label=forge.managed=true": {
+			output: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+			err:    errors.New("exit status 1"),
+		},
+	}}
+	result := newDockerReaper(runner, nil, time.Now).Reap(context.Background())
+	if !result.DaemonUnavailable {
+		t.Fatalf("unavailable daemon not detected: %+v", result)
+	}
+	if len(runner.calls) != 1 {
+		t.Fatalf("reaper kept probing after daemon failure: %v", runner.calls)
+	}
+	if len(result.Removed) != 0 {
+		t.Fatalf("removed resources with no daemon: %v", result.Removed)
+	}
+}
+
 func TestReapDockerResourcesDegradesWhenUnavailableOrInspectFails(t *testing.T) {
 	if result := newDockerReaper(nil, nil, time.Now).Reap(context.Background()); len(result.Removed) != 0 || len(result.Failures) != 0 {
 		t.Fatalf("unavailable docker result = %+v", result)
