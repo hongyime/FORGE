@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"forge/internal/norma/permission"
 	"forge/internal/norma/tool"
 )
 
@@ -104,6 +105,9 @@ func TestInProcessTools(t *testing.T) {
 	if len(tools) != 2 || tools[0].Name() != "mcp__files__read" || ToolName("x", "y") != "mcp__x__y" {
 		t.Fatalf("MCP tool names = %q / %q", tools[0].Name(), ToolName("x", "y"))
 	}
+	if decision := tools[0].CheckPermissions(context.Background(), nil, permission.Context{}); decision.Behavior != permission.Ask || decision.Message != "call MCP tool mcp__files__read?" {
+		t.Fatalf("in-process permission = %#v", decision)
+	}
 	res, err := tools[0].Call(context.Background(), json.RawMessage(`{"path":"a"}`), &tool.ToolContext{})
 	if err != nil || res.IsError || res.Flatten() != `ok:{"path":"a"}` {
 		t.Fatalf("success result = %#v, %v", res, err)
@@ -138,6 +142,9 @@ func TestClientProtocolAndRemoteTool(t *testing.T) {
 	if err != nil || len(tools) != 1 || tools[0].Name() != "mcp__demo__echo" {
 		t.Fatalf("Tools() = %#v, %v", tools, err)
 	}
+	if decision := tools[0].CheckPermissions(context.Background(), nil, permission.Context{}); decision.Behavior != permission.Ask || decision.Message != "call MCP tool mcp__demo__echo?" {
+		t.Fatalf("remote permission = %#v", decision)
+	}
 	res, err := tools[0].Call(context.Background(), json.RawMessage(`{"value":1}`), &tool.ToolContext{})
 	if err != nil || res.IsError || res.Flatten() != "hello world" {
 		t.Fatalf("remote result = %#v, %v", res, err)
@@ -147,6 +154,48 @@ func TestClientProtocolAndRemoteTool(t *testing.T) {
 	}
 	if err := c.Close(); err != nil || !closer.closed {
 		t.Fatalf("Close() = %v, closed=%v", err, closer.closed)
+	}
+}
+
+func TestRemoteToolReportsProtocolFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		respond func(rpcRequest) rpcResponse
+		want    string
+	}{
+		{
+			name: "rpc error",
+			respond: func(req rpcRequest) rpcResponse {
+				if req.Method == "initialize" {
+					return rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`{}`)}
+				}
+				return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32000, Message: "offline"}}
+			},
+			want: "Error: mcp rpc error -32000: offline",
+		},
+		{
+			name: "malformed tool response",
+			respond: func(req rpcRequest) rpcResponse {
+				if req.Method == "initialize" {
+					return rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`{}`)}
+				}
+				return rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`[]`)}
+			},
+			want: "Error: bad MCP response:",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			read, write := io.Pipe()
+			defer read.Close()
+			client, err := newClientWithConn(context.Background(), "demo", read, &scriptedTransport{writer: write, respond: tc.respond}, nil)
+			if err != nil {
+				t.Fatalf("newClientWithConn: %v", err)
+			}
+			result, err := client.wrap(remoteTool{Name: "broken"}).Call(context.Background(), json.RawMessage(`{}`), &tool.ToolContext{})
+			if err != nil || !result.IsError || !strings.Contains(result.Flatten(), tc.want) {
+				t.Fatalf("result = %#v, err=%v", result, err)
+			}
+		})
 	}
 }
 
