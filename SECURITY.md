@@ -23,9 +23,10 @@ You will receive a response within 48 hours. Please allow reasonable time to pat
 ### Scope
 
 The GH_PAT (GitHub Personal Access Token) requires:
-- epo — full control of private repositories
-- workflow — update GitHub Actions workflows
-- dmin:repo_hook — manage repository hooks
+- 
+epo - full control of private repositories
+- workflow - update GitHub Actions workflows
+- dmin:repo_hook - manage repository hooks
 
 ### Blast Radius
 
