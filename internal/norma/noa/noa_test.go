@@ -393,6 +393,26 @@ func TestArchiveRenderingKeepsOriginalContentAndSafeFences(t *testing.T) {
 	}
 }
 
+func TestNestedArchiveRenderingKeepsLinksAndMessageShapes(t *testing.T) {
+	rendered := string(RenderArchive(ArchiveRenderInput{
+		BlockID: "b2", Tier: 2, StartRef: "m00001", EndRef: "m00004", OriginalTokens: 7,
+		Entries: []ArchiveEntry{
+			{Block: &CompressionBlock{BlockID: "b1", Tier: 1, StartRef: "m00001", EndRef: "m00002", Topic: "auth", Summary: "child", ArchiveRel: "tier1/b1.md", ArchivePath: "/archive/tier1/b1.md"}},
+			{Message: &CoreMessage{Role: RoleAssistant, ContentType: CTReasoning, Text: "think"}, Ref: "m00003"},
+			{Message: &CoreMessage{Role: RoleAssistant, ContentType: CTToolCall, ToolName: "Read", Text: "```json\n{}"}, Ref: "m00004"},
+			{Message: &CoreMessage{ContentType: CTToolResult, Text: "output"}},
+		},
+	}))
+	for _, want := range []string{"consumed_blocks: [b1]", "loose_messages: 3", "### m00003 . assistant . thinking", "tool_use . Read", "tool_result . tool", "Child archive: [`tier1/b1.md`](../tier1/b1.md)", "Absolute path: `/archive/tier1/b1.md`", "````json"} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("nested archive missing %q:\n%s", want, rendered)
+		}
+	}
+	if relLink("plain.md") != "plain.md" || relLink("tier1/plain.md") != "../tier1/plain.md" {
+		t.Fatal("relative archive link changed")
+	}
+}
+
 func TestApplyCompressionCommitsOnlyAfterDurableArchivesAndPrunesSafely(t *testing.T) {
 	msgs, state, cfg := compressionFixture()
 	archiver := &memoryArchiver{}
