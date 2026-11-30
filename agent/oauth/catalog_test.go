@@ -53,3 +53,39 @@ func TestCatalogInvalidationDropsCachedModels(t *testing.T) {
 		t.Fatalf("after refresh: profile=%+v ok=%v", got, ok)
 	}
 }
+
+func TestCatalogFiltersAndBreaksTiesDeterministically(t *testing.T) {
+	catalog := NewCatalog()
+	catalog.Refresh([]CatalogProfile{
+		{ID: 0, Model: "opus", Ready: true},
+		{ID: 1, Model: " ", Ready: true},
+		{ID: 2, Model: "opus", Ready: false},
+		{ID: 8, Model: "model-z", Priority: 1, Ready: true},
+		{ID: 7, Model: "model-a", Priority: 1, Ready: true},
+		{ID: 9, Model: "model-b", Priority: 2, Ready: true},
+	})
+	if len(catalog.profiles) != 3 || catalog.profiles[0].ID != 7 || catalog.profiles[1].ID != 8 {
+		t.Fatalf("filtered/sorted profiles = %#v", catalog.profiles)
+	}
+	if got, _, ok := catalog.Select("planner"); !ok || got.ID != 9 {
+		t.Fatalf("priority tie-break selected %+v, ok=%v", got, ok)
+	}
+	catalog.Refresh([]CatalogProfile{{ID: 8, Model: "model-z", Priority: 2, Ready: true}, {ID: 7, Model: "model-a", Priority: 2, Ready: true}})
+	if got, _, ok := catalog.Select("planner"); !ok || got.ID != 7 {
+		t.Fatalf("ID tie-break selected %+v, ok=%v", got, ok)
+	}
+	if _, _, ok := catalog.Select("unknown"); ok {
+		t.Fatal("unknown role selected a model")
+	}
+}
+
+func TestCatalogRoleScoresCoverVerifierTiers(t *testing.T) {
+	if budget, ok := BudgetForRole("unknown"); ok || budget != (RoleBudget{}) {
+		t.Fatalf("unknown budget = %+v, %v", budget, ok)
+	}
+	for _, tc := range []struct{ tier, want int }{{1, 1}, {2, 2}, {3, 10}, {4, 2}} {
+		if got := roleScore("verifier", tc.tier); got != tc.want {
+			t.Fatalf("verifier tier %d score = %d, want %d", tc.tier, got, tc.want)
+		}
+	}
+}
