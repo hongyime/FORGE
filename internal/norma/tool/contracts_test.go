@@ -9,11 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/net/html"
+
+	"forge/internal/norma/permission"
 )
 
 type fixedSearchProvider struct {
@@ -463,7 +466,7 @@ func TestWebFetchAndReconContracts(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Server", "fixture")
 		w.Header().Set("X-Powered-By", "tests")
-		_, _ = w.Write([]byte(`<!doctype html><title>Title</title><h1>Heading</h1><p>Hello <strong>world</strong> <a href="/docs">docs</a>.</p><!-- secret comment --><script src="/app.js"></script><script>fetch('/api/v1')</script><form method="post" action="/login"><input type="hidden" name="csrf" value="token"><input name="user"></form><meta name="generator" content="fixture"><a href="/docs">again</a>`))
+		_, _ = w.Write([]byte(`<!doctype html><title>Title</title><h1>Heading</h1><p>Hello <strong>world</strong> <a href="/docs">docs</a>.</p><img alt="logo" src="/logo.png"><pre> code </pre><!-- secret comment --><script src="/app.js"></script><script>fetch('/api/v1')</script><form method="post" action="/login"><input type="hidden" name="csrf" value="token"><input name="user"></form><meta name="generator" content="fixture"><a href="/docs">again</a>`))
 	}))
 	t.Cleanup(server.Close)
 	fetch := NewWebFetch(WebFetchConfig{})
@@ -476,7 +479,7 @@ func TestWebFetchAndReconContracts(t *testing.T) {
 	if got := callTool(t, fetch, `{"url":"https://example.test/app.js?x=1"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "static assets (.js file)") {
 		t.Fatalf("static asset = %#v", got)
 	}
-	if got := callTool(t, fetch, fmt.Sprintf(`{"url":%q,"extract":true}`, server.URL), nil); got.IsError || !strings.Contains(got.Flatten(), "[200 OK]") || !strings.Contains(got.Flatten(), "Server: fixture") || !strings.Contains(got.Flatten(), "# Heading") || !strings.Contains(got.Flatten(), "**world**") || !strings.Contains(got.Flatten(), "=== RECON ===") || !strings.Contains(got.Flatten(), "secret comment") || !strings.Contains(got.Flatten(), "/api/v1") || !strings.Contains(got.Flatten(), "POST /login -> csrf(hidden=token) user(input)") {
+	if got := callTool(t, fetch, fmt.Sprintf(`{"url":%q,"extract":true}`, server.URL), nil); got.IsError || !strings.Contains(got.Flatten(), "[200 OK]") || !strings.Contains(got.Flatten(), "Server: fixture") || !strings.Contains(got.Flatten(), "# Heading") || !strings.Contains(got.Flatten(), "**world**") || !strings.Contains(got.Flatten(), "![logo](/logo.png)") || !strings.Contains(got.Flatten(), "```\ncode\n```") || !strings.Contains(got.Flatten(), "=== RECON ===") || !strings.Contains(got.Flatten(), "secret comment") || !strings.Contains(got.Flatten(), "/api/v1") || !strings.Contains(got.Flatten(), "POST /login -> csrf(hidden=token) user(input)") {
 		t.Fatalf("HTML fetch = %#v", got)
 	}
 	if got := callTool(t, fetch, fmt.Sprintf(`{"url":%q}`, server.URL+"/text"), nil); got.IsError || !strings.Contains(got.Flatten(), "plain response") {
@@ -493,6 +496,21 @@ func TestWebFetchAndReconContracts(t *testing.T) {
 	}
 	if !proxyLikelyErr(fmt.Errorf("tls: protocol error")) || proxyLikelyErr(fmt.Errorf("context deadline exceeded")) {
 		t.Fatal("proxy error classification is wrong")
+	}
+	if got := callTool(t, fetch, `{"url":"http://["}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "missing '") {
+		t.Fatalf("malformed request URL = %#v", got)
+	}
+	if got := callTool(t, NewWebFetch(WebFetchConfig{Proxy: "http://127.0.0.1:1"}), fmt.Sprintf(`{"url":%q}`, server.URL+"/text"), nil); got.IsError || !strings.Contains(got.Flatten(), "plain response") {
+		t.Fatalf("proxy direct retry = %#v", got)
+	}
+	if d := fetch.CheckPermissions(t.Context(), []byte(`{"url":"https://ask.test"}`), permission.Context{}); string(d.Behavior) != "ask" || d.Message != "fetch external URL: https://ask.test" {
+		t.Fatalf("fetch permission = %#v", d)
+	}
+	if c := newFetchClient(WebFetchConfig{Proxy: "http://proxy.test", InsecureTLS: true}); c.Transport == nil {
+		t.Fatal("proxy/TLS client was not configured")
+	}
+	if oneLine("a  b", 1) != "a..." || !slices.Equal(dedup([]string{"a", "", "a", "b"}), []string{"a", "b"}) || !slices.Equal(capSlice([]string{"a", "b", "c"}, 2), []string{"a", "b", "... (1 more)"}) {
+		t.Fatal("web fetch helper behavior is wrong")
 	}
 }
 
