@@ -161,3 +161,90 @@ func TestSchemaAndOutputContracts(t *testing.T) {
 		t.Fatal("output helper contract failed")
 	}
 }
+
+func TestFileEditAndListToolContracts(t *testing.T) {
+	root := t.TempDir()
+	tc := &ToolContext{WorkingDir: root}
+	write := NewWrite()
+	if got, err := write.Call(t.Context(), []byte("{"), tc); err == nil || got.IsError {
+		t.Fatalf("malformed write = %#v, %v", got, err)
+	}
+	if got := callTool(t, write, `{"file_path":"nested/note.txt","content":"one\ntwo\nthree"}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Created") {
+		t.Fatalf("create = %#v", got)
+	}
+	path := filepath.Join(root, "nested", "note.txt")
+	if data, err := os.ReadFile(path); err != nil || string(data) != "one\ntwo\nthree" {
+		t.Fatalf("written content = %q, %v", data, err)
+	}
+	if got := callTool(t, write, `{"file_path":"nested/note.txt","content":"red red blue"}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Overwrote") {
+		t.Fatalf("overwrite = %#v", got)
+	}
+	if got := callTool(t, write, `{"file_path":"nested","content":"bad"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "existing directory") {
+		t.Fatalf("directory write = %#v", got)
+	}
+
+	read := NewRead()
+	if got := callTool(t, read, `{"file_path":"nested/note.txt","offset":1,"limit":1}`, tc); got.IsError || !strings.Contains(got.Flatten(), "     1\tred red blue") {
+		t.Fatalf("paged read = %#v", got)
+	}
+	if got := callTool(t, read, `{"file_path":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "Error reading") {
+		t.Fatalf("missing read = %#v", got)
+	}
+	if got := callTool(t, read, `{"file_path":"nested"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "is a directory") {
+		t.Fatalf("directory read = %#v", got)
+	}
+	if err := os.WriteFile(filepath.Join(root, "binary"), []byte{'x', 0}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(t, read, `{"file_path":"binary"}`, tc); got.IsError || !strings.Contains(got.Flatten(), "binary file") {
+		t.Fatalf("binary read = %#v", got)
+	}
+	if err := os.WriteFile(filepath.Join(root, "empty"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(t, read, `{"file_path":"empty"}`, tc); got.IsError || got.Flatten() != "(file is empty)" {
+		t.Fatalf("empty read = %#v", got)
+	}
+
+	edit := NewEdit()
+	if got := callTool(t, edit, `{"file_path":"nested/note.txt","old_string":"red","new_string":"red"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "identical") {
+		t.Fatalf("identical edit = %#v", got)
+	}
+	if got := callTool(t, edit, `{"file_path":"nested/note.txt","old_string":"missing","new_string":"x"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "not found") {
+		t.Fatalf("missing edit = %#v", got)
+	}
+	if got := callTool(t, edit, `{"file_path":"nested/note.txt","old_string":"red","new_string":"green"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "not unique") {
+		t.Fatalf("ambiguous edit = %#v", got)
+	}
+	if got := callTool(t, edit, `{"file_path":"nested/note.txt","old_string":"red","new_string":"green","replace_all":true}`, tc); got.IsError || !strings.Contains(got.Flatten(), "2 replacement") {
+		t.Fatalf("replace-all edit = %#v", got)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "green green blue" {
+		t.Fatalf("edited content = %q, %v", data, err)
+	}
+
+	multi := NewMultiEdit()
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(t, multi, `{"file_path":"nested/note.txt","edits":[{"old_string":"green","new_string":"yellow","replace_all":true},{"old_string":"missing","new_string":"x"}]}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "edit 2") {
+		t.Fatalf("atomic failure = %#v", got)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Fatalf("failed multi-edit wrote %q", after)
+	}
+	if got := callTool(t, multi, `{"file_path":"nested/note.txt","edits":[{"old_string":"green","new_string":"yellow","replace_all":true},{"old_string":"blue","new_string":"orange"}]}`, tc); got.IsError || !strings.Contains(got.Flatten(), "Applied 2 edits") {
+		t.Fatalf("multi-edit = %#v", got)
+	}
+
+	if err := os.Mkdir(filepath.Join(root, "adir"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(t, NewLS(), `{}`, tc); got.IsError || !strings.Contains(got.Flatten(), "adir/\n") || !strings.Contains(got.Flatten(), "binary\t2 bytes") {
+		t.Fatalf("directory list = %#v", got)
+	}
+	if got := callTool(t, NewLS(), `{"path":"missing"}`, tc); !got.IsError || !strings.Contains(got.Flatten(), "Error listing") {
+		t.Fatalf("missing list = %#v", got)
+	}
+}

@@ -58,6 +58,9 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 	if isBinary(data) {
 		return Text(fmt.Sprintf("[binary file %s not shown -- %d bytes]", in.FilePath, len(data))), nil
 	}
+	if len(data) == 0 {
+		return Text("(file is empty)"), nil
+	}
 	lines := strings.Split(string(data), "\n")
 	start := 0
 	if in.Offset > 0 {
@@ -83,9 +86,6 @@ func runRead(_ context.Context, input json.RawMessage, tc *ToolContext) (Result,
 		fmt.Fprintf(&b, "%6d\t%s\n", i+1, line)
 	}
 	if b.Len() == 0 {
-		if len(data) == 0 {
-			return Text("(file is empty)"), nil
-		}
 		return Text("(no lines in the requested range)"), nil
 	}
 	return Text(readCapture(tc, b.String(), start)), nil
