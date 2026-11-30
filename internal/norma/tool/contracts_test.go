@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -427,5 +429,51 @@ func TestGlobAndGrepFallbackContracts(t *testing.T) {
 	}
 	if got := callTool(t, grep, `{"pattern":"absent"}`, tc); got.IsError || got.Flatten() != "No matches found" {
 		t.Fatalf("empty grep = %#v", got)
+	}
+}
+
+func TestWebFetchAndReconContracts(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != "norma/0.4" {
+			t.Errorf("user agent = %q", r.Header.Get("User-Agent"))
+		}
+		if r.URL.Path == "/text" {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("plain response"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Server", "fixture")
+		w.Header().Set("X-Powered-By", "tests")
+		_, _ = w.Write([]byte(`<!doctype html><title>Title</title><h1>Heading</h1><p>Hello <strong>world</strong> <a href="/docs">docs</a>.</p><!-- secret comment --><script src="/app.js"></script><script>fetch('/api/v1')</script><form method="post" action="/login"><input type="hidden" name="csrf" value="token"><input name="user"></form><meta name="generator" content="fixture"><a href="/docs">again</a>`))
+	}))
+	t.Cleanup(server.Close)
+	fetch := NewWebFetch(WebFetchConfig{})
+	if got, err := fetch.Call(t.Context(), []byte("{"), nil); err == nil || got.IsError {
+		t.Fatalf("malformed fetch = %#v, %v", got, err)
+	}
+	if got := callTool(t, fetch, `{"url":"ftp://example.test"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "must start") {
+		t.Fatalf("bad scheme = %#v", got)
+	}
+	if got := callTool(t, fetch, `{"url":"https://example.test/app.js?x=1"}`, nil); !got.IsError || !strings.Contains(got.Flatten(), "static assets (.js file)") {
+		t.Fatalf("static asset = %#v", got)
+	}
+	if got := callTool(t, fetch, fmt.Sprintf(`{"url":%q,"extract":true}`, server.URL), nil); got.IsError || !strings.Contains(got.Flatten(), "[200 OK]") || !strings.Contains(got.Flatten(), "Server: fixture") || !strings.Contains(got.Flatten(), "# Heading") || !strings.Contains(got.Flatten(), "**world**") || !strings.Contains(got.Flatten(), "=== RECON ===") || !strings.Contains(got.Flatten(), "secret comment") || !strings.Contains(got.Flatten(), "/api/v1") || !strings.Contains(got.Flatten(), "POST /login -> csrf(hidden=token) user(input)") {
+		t.Fatalf("HTML fetch = %#v", got)
+	}
+	if got := callTool(t, fetch, fmt.Sprintf(`{"url":%q}`, server.URL+"/text"), nil); got.IsError || !strings.Contains(got.Flatten(), "plain response") {
+		t.Fatalf("text fetch = %#v", got)
+	}
+	for raw, want := range map[string]string{
+		"https://x.test/a.CSS?v=1": ".css",
+		"/asset/image.png#top":     ".png",
+		"https://x.test/docs":      "",
+	} {
+		if got := staticAssetExt(raw); got != want {
+			t.Fatalf("staticAssetExt(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	if !proxyLikelyErr(fmt.Errorf("tls: protocol error")) || proxyLikelyErr(fmt.Errorf("context deadline exceeded")) {
+		t.Fatal("proxy error classification is wrong")
 	}
 }
