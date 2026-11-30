@@ -1,6 +1,7 @@
 package noa
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -89,5 +90,55 @@ func TestNudgeFormattingContracts(t *testing.T) {
 	}
 	if got := FormatTierTargetBlocks(nil); !strings.Contains(got, "none") {
 		t.Fatalf("empty tier targets = %q", got)
+	}
+}
+
+func TestCompressionParserRecoveryContracts(t *testing.T) {
+	tooLong := strings.Repeat("x", rawPrefixLen+1)
+	parsed := ParseCompressArgs([]byte(tooLong))
+	if parsed.Diagnostics.Length != len(tooLong) || len(parsed.Diagnostics.RawPrefix) != rawPrefixLen || parsed.Diagnostics.Kind != ParseMalformedJSON {
+		t.Fatalf("long malformed input = %#v", parsed.Diagnostics)
+	}
+
+	if repaired, ok := tailRepair(`[ {"startId":"m1","endId":"m2","summary":"ok"}`); ok || repaired != nil {
+		t.Fatalf("missing bracket tail repair = %#v, %v", repaired, ok)
+	}
+	if repaired, ok := tailRepair(`[{"startId":"m1","endId":"m2","summary":"ok"}]`); ok || repaired != nil {
+		t.Fatalf("complete input unexpectedly repaired = %#v, %v", repaired, ok)
+	}
+	if repaired, ok := tailRepair(`[{"startId":"m1","endId":"m2","summary":"ok"]`); !ok || len(repaired) != 1 {
+		t.Fatalf("tail repair = %#v, %v", repaired, ok)
+	}
+
+	salvaged, ok := salvageContentEntries(`{"content":[{"startId":"m1","endId":"m2","summary":"kept, with { braces }"},{"startId":"m3"`)
+	if !ok || len(salvaged) != 1 || salvaged[0]["summary"] != "kept, with { braces }" {
+		t.Fatalf("salvaged entries = %#v, %v", salvaged, ok)
+	}
+	if entries, ok := salvageContentEntries("no array here"); ok || entries != nil {
+		t.Fatalf("invalid salvage = %#v, %v", entries, ok)
+	}
+
+	if got := stripTrailingCommas(`{"summary":"comma,]", "content":[1,],}`); got != `{"summary":"comma,]", "content":[1]}` {
+		t.Fatalf("trailing comma strip = %q", got)
+	}
+	if got := escapeRawNewlinesInStrings("{\"summary\":\"one\ntwo\tthree\r\"}"); got != "{\"summary\":\"one\\ntwo\\tthree\\r\"}" {
+		t.Fatalf("newline escape = %q", got)
+	}
+
+	max := 77
+	d := &CompressParseDiagnostics{}
+	ranges := entriesToRanges([]map[string]any{
+		{"startRef": " m1 ", "endRef": "m2", "summary": " summary ", "summaryMaxChars": float64(9)},
+		{"messageId": "m3", "summary": "same-ref", "topic": "child"},
+		{"startId": "", "endId": "m4", "summary": "bad"},
+	}, "parent", &max, d)
+	if len(ranges) != 2 || ranges[0].StartRef != "m1" || *ranges[0].SummaryMaxChars != 9 || ranges[1].EndRef != "m3" || ranges[1].Topic != "child" || d.InvalidItems != 1 || !strings.Contains(d.InvalidReasons[0], "missing startId") {
+		t.Fatalf("entry ranges = %#v diagnostics=%#v", ranges, d)
+	}
+	if n := intField(map[string]any{"n": json.Number("12")}, "n"); n == nil || *n != 12 {
+		t.Fatalf("json number = %#v", n)
+	}
+	if n := intField(map[string]any{"n": json.Number("bad")}, "n"); n != nil {
+		t.Fatalf("bad json number = %#v", n)
 	}
 }
