@@ -1,6 +1,7 @@
 package noaadapter
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,6 +70,53 @@ func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
 	d.Reset()
 	if got := d.Check(ranges, state); got != "" {
 		t.Fatalf("reset range check = %q", got)
+	}
+}
+
+func TestProjectAndReassemblePreserveProviderFields(t *testing.T) {
+	originals := []llm.Message{
+		llm.UserText("question"),
+		{Role: llm.RoleAssistant, Content: []llm.ContentBlock{
+			{Type: llm.BlockThinking, Thinking: "reason", Signature: "signature"},
+			{Type: llm.BlockToolUse, ID: "call-1", Name: "Bash", Input: json.RawMessage(`{"command":"old"}`)},
+		}},
+		{Role: llm.RoleUser, Content: []llm.ContentBlock{{Type: llm.BlockToolResult, ToolUseID: "call-1", IsError: true, Content: []llm.ContentBlock{llm.TextBlock("output")}}}},
+	}
+	cores, sidecar := Project(originals)
+	if len(cores) != 4 || cores[2].ToolName != "Bash" || !sidecar.ToolResultIsError[cores[3].ID] || sidecar.Signatures[cores[1].ID] != "signature" {
+		t.Fatalf("projected cores = %#v; sidecar=%#v", cores, sidecar)
+	}
+	cores[0].Text = "rewritten question"
+	cores[1].Text = "rewritten reason"
+	cores[2].Text = `{"command":"new"}`
+	cores[3].Text = "rewritten output"
+	state := noa.CreateInitialState("s", "r")
+	for i, c := range cores {
+		ref := "m0000" + itoa(i+1)
+		state.MessageRefs.ByRaw[c.ID] = ref
+		state.MessageRefs.ByRef[ref] = c.ID
+	}
+	got := Reassemble(cores, originals, sidecar, ReassembleOptions{State: &state, Tag: true})
+	if len(got) != 3 || !strings.Contains(got[0].Text(), "rewritten question") || MessageRef(got[0]) != "m00001" {
+		t.Fatalf("user reassembly = %#v", got)
+	}
+	if got[1].Content[0].Thinking != "rewritten reason" || got[1].Content[0].Signature != "signature" || string(got[1].Content[1].Input) != `{"command":"new"}` {
+		t.Fatalf("assistant reassembly = %#v", got[1])
+	}
+	if got[2].Content[0].IsError != true || !strings.Contains(got[2].Content[0].Content[0].Text, "rewritten output") || !strings.Contains(got[2].Content[0].Content[0].Text, `id="m00004"`) {
+		t.Fatalf("tool result reassembly = %#v", got[2])
+	}
+
+	cores[2].Text = "not-json"
+	got = Reassemble(cores, originals, sidecar, ReassembleOptions{})
+	if string(got[1].Content[1].Input) != `{"command":"old"}` {
+		t.Fatalf("malformed tool rewrite leaked into request: %s", got[1].Content[1].Input)
+	}
+	synthetic := noa.CoreMessage{ID: noa.SummaryIDPrefix + "1", Text: "summary"}
+	unknown := noa.CoreMessage{ID: "unknown", Role: noa.RoleAssistant, Text: "fallback"}
+	got = Reassemble([]noa.CoreMessage{synthetic, unknown}, originals, sidecar, ReassembleOptions{})
+	if len(got) != 2 || got[0].Role != llm.RoleUser || got[0].Text() != "summary" || got[1].Role != llm.RoleAssistant || got[1].Text() != "fallback" {
+		t.Fatalf("synthetic/fallback reassembly = %#v", got)
 	}
 }
 
