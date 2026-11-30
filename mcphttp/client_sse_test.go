@@ -1,6 +1,8 @@
 package mcphttp
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -103,5 +105,29 @@ func TestLegacySSEClientDiscoverAndCall(t *testing.T) {
 	got, err := c.Call(ctx, "echo", map[string]any{"value": "x"})
 	if err != nil || got != "ok" {
 		t.Fatalf("Call() = %q, %v", got, err)
+	}
+}
+
+func TestHeaderAndSSEEndpointValidation(t *testing.T) {
+	headers, err := normalizeHeaders(map[string]string{" Authorization ": "Bearer token"})
+	if err != nil || headers["Authorization"] != "Bearer token" {
+		t.Fatalf("normalized headers = %#v, %v", headers, err)
+	}
+	for _, invalid := range []string{"", "X-Test\r\nInjected: yes"} {
+		if _, err := normalizeHeaders(map[string]string{invalid: "value"}); err == nil {
+			t.Fatalf("invalid header %q accepted", invalid)
+		}
+	}
+
+	endpoint, err := readSSEEndpoint(bufio.NewReader(strings.NewReader("event: endpoint\ndata: /message?session=one\n\n")), "https://mcp.example/sse")
+	if err != nil || endpoint != "https://mcp.example/message?session=one" {
+		t.Fatalf("relative endpoint = %q, %v", endpoint, err)
+	}
+	endpoint, err = readSSEEndpoint(bufio.NewReader(bytes.NewBufferString("data: https://other.example/message\n")), "https://mcp.example/sse")
+	if err != nil || endpoint != "https://other.example/message" {
+		t.Fatalf("absolute endpoint = %q, %v", endpoint, err)
+	}
+	if _, err := readSSEEndpoint(bufio.NewReader(strings.NewReader("event: endpoint\n")), "https://mcp.example/sse"); err == nil {
+		t.Fatal("truncated SSE stream accepted")
 	}
 }
