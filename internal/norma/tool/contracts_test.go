@@ -559,6 +559,83 @@ data: [DONE]
 	}
 }
 
+func TestWebSearchHTTPProviderContracts(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ddgs":
+			if r.Method != http.MethodPost || r.FormValue("q") != "query" || r.Header.Get("User-Agent") == "" {
+				t.Errorf("DDGS request = %#v", r)
+			}
+			_, _ = w.Write([]byte(`<a class="result__a" href="https://ddgs.test">DDGS</a><div class="result__snippet">snippet</div>`))
+		case "/brave":
+			if r.Header.Get("X-Subscription-Token") != "brave-key" || r.URL.Query().Get("count") != "20" {
+				t.Errorf("Brave request = %#v", r)
+			}
+			_, _ = w.Write([]byte(`{"web":{"results":[{"title":"Brave","url":"https://brave.test","description":"desc"}]}}`))
+		case "/tavily":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if r.Method != http.MethodPost || body["api_key"] != "tavily-key" || body["max_results"] != float64(20) {
+				t.Errorf("Tavily request = %#v", body)
+			}
+			_, _ = w.Write([]byte(`{"results":[{"title":"Tavily","url":"https://tavily.test","content":"content"}]}`))
+		case "/deep":
+			if r.Header.Get("x-api-key") != "deep-key" || r.Header.Get("Accept") != "text/event-stream" {
+				t.Errorf("DeepSeek request headers = %#v", r.Header)
+			}
+			_, _ = w.Write([]byte("data: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"web_search_tool_result\",\"content\":[{\"title\":\"Deep\",\"url\":\"https://deep.test\"}]}}\n"))
+		case "/invalid":
+			_, _ = w.Write([]byte("{"))
+		default:
+			w.WriteHeader(http.StatusBadGateway)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client := server.Client()
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name string
+		call func() ([]SearchResult, error)
+		want SearchResult
+	}{
+		{"ddgs", func() ([]SearchResult, error) {
+			return (&ddgsProvider{client: client, endpoint: server.URL + "/ddgs"}).Search(ctx, "query", 20)
+		}, SearchResult{Title: "DDGS", URL: "https://ddgs.test", Description: "snippet", Position: 1}},
+		{"brave", func() ([]SearchResult, error) {
+			return (&braveProvider{apiKey: "brave-key", client: client, endpoint: server.URL + "/brave"}).Search(ctx, "query", 30)
+		}, SearchResult{Title: "Brave", URL: "https://brave.test", Description: "desc", Position: 1}},
+		{"tavily", func() ([]SearchResult, error) {
+			return (&tavilyProvider{apiKey: "tavily-key", client: client, endpoint: server.URL + "/tavily"}).Search(ctx, "query", 30)
+		}, SearchResult{Title: "Tavily", URL: "https://tavily.test", Description: "content", Position: 1}},
+		{"deepseek", func() ([]SearchResult, error) {
+			return (&deepseekProvider{apiKey: "deep-key", model: "model", client: client, endpoint: server.URL + "/deep"}).Search(ctx, "query", 11)
+		}, SearchResult{Title: "Deep", URL: "https://deep.test", Position: 1}},
+	} {
+		got, err := tc.call()
+		if err != nil || len(got) != 1 || got[0] != tc.want {
+			t.Fatalf("%s result = %#v, %v", tc.name, got, err)
+		}
+	}
+	for _, call := range []func() ([]SearchResult, error){
+		func() ([]SearchResult, error) {
+			return (&ddgsProvider{client: client, endpoint: server.URL + "/error"}).Search(ctx, "query", 1)
+		},
+		func() ([]SearchResult, error) {
+			return (&braveProvider{client: client, endpoint: server.URL + "/invalid"}).Search(ctx, "query", 1)
+		},
+		func() ([]SearchResult, error) {
+			return (&tavilyProvider{client: client, endpoint: server.URL + "/error"}).Search(ctx, "query", 1)
+		},
+		func() ([]SearchResult, error) {
+			return (&deepseekProvider{client: client, endpoint: server.URL + "/error"}).Search(ctx, "query", 1)
+		},
+	} {
+		if _, err := call(); err == nil {
+			t.Fatal("provider error response succeeded")
+		}
+	}
+}
+
 func TestShellOutputHelperContracts(t *testing.T) {
 	t.Setenv("FORGE_SHELL_AUTO_BACKGROUND_SECONDS", "1")
 	t.Setenv("FORGE_SHELL_INLINE_OUTPUT_BYTES", "1024")
