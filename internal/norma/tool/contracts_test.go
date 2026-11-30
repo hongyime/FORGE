@@ -11,7 +11,24 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/html"
 )
+
+type fixedSearchProvider struct {
+	name    string
+	results []SearchResult
+	err     error
+	query   string
+	limit   int
+}
+
+func (p *fixedSearchProvider) Name() string { return p.name }
+
+func (p *fixedSearchProvider) Search(_ context.Context, query string, limit int) ([]SearchResult, error) {
+	p.query, p.limit = query, limit
+	return p.results, p.err
+}
 
 func callTool(t *testing.T, tool CoreTool, raw string, tc *ToolContext) Result {
 	t.Helper()
@@ -475,5 +492,69 @@ func TestWebFetchAndReconContracts(t *testing.T) {
 	}
 	if !proxyLikelyErr(fmt.Errorf("tls: protocol error")) || proxyLikelyErr(fmt.Errorf("context deadline exceeded")) {
 		t.Fatal("proxy error classification is wrong")
+	}
+}
+
+func TestWebSearchParserAndRunnerContracts(t *testing.T) {
+	for _, cfg := range []WebSearchConfig{
+		{},
+		{Backend: "brave-free", BraveAPIKey: "key"},
+		{Backend: "tavily", TavilyAPIKey: "key"},
+		{Backend: "deepseek", DeepSeekAPIKey: "key", DeepSeekBaseURL: "https://deepseek.test/v1", DeepSeekModel: "model"},
+	} {
+		if _, err := newSearchProvider(cfg); err != nil {
+			t.Fatalf("provider config %#v: %v", cfg, err)
+		}
+	}
+	for _, cfg := range []WebSearchConfig{{Backend: "unknown"}, {Backend: "brave-free"}, {Backend: "tavily"}, {Backend: "deepseek", DeepSeekAPIKey: "key"}} {
+		if _, err := newSearchProvider(cfg); err == nil {
+			t.Fatalf("invalid provider config %#v succeeded", cfg)
+		}
+	}
+	if got := deepseekMessagesURL(" https://deepseek.test/v1/ "); got != "https://deepseek.test/v1/messages" {
+		t.Fatalf("DeepSeek URL = %q", got)
+	}
+
+	doc, err := html.Parse(strings.NewReader(`<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fone.test"> One title </a><div class="result__snippet"> One description </div><a class="result__a" href="https://two.test">Two</a><div class="result__snippet">Two description</div>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ddgs := parseDDGS(doc, 1)
+	if len(ddgs) != 1 || ddgs[0] != (SearchResult{Title: "One title", URL: "https://one.test", Description: "One description", Position: 1}) || unwrapDDGHref("relative") != "" || unwrapDDGHref("https://plain.test") != "https://plain.test" {
+		t.Fatalf("DDGS parse = %#v", ddgs)
+	}
+
+	stream := `event: ping
+data: {"type":"content_block_start","content_block":{"type":"web_search_tool_result","content":[{"title":"One","url":"https://one.test"},{"url":"https://two.test"},{"title":"dupe","url":"https://one.test"},{"error_code":"max_uses_exceeded"}]}}
+data: [DONE]
+`
+	results, err := parseDeepSeekStream(strings.NewReader(stream), 10)
+	if err != nil || len(results) != 2 || results[0].Position != 1 || results[1].Title != "two.test" || results[1].Position != 2 {
+		t.Fatalf("DeepSeek stream = %#v, %v", results, err)
+	}
+	if _, err := parseDeepSeekStream(strings.NewReader(`data: {"type":"error","error":{"message":"bad key"}}`), 1); err == nil || !strings.Contains(err.Error(), "bad key") {
+		t.Fatalf("DeepSeek error frame = %v", err)
+	}
+	if _, err := parseDeepSeekStream(strings.NewReader(`data: {"type":"content_block_start","content_block":{"type":"web_search_tool_result","content":[{"error_code":"blocked"}]}}`), 1); err == nil || !strings.Contains(err.Error(), "blocked") {
+		t.Fatalf("DeepSeek tool error = %v", err)
+	}
+
+	provider := &fixedSearchProvider{name: "fixture", results: []SearchResult{{Title: "hit", URL: "https://hit.test", Position: 1}}}
+	runner := webSearchRunner(provider)
+	if got, err := runner(t.Context(), []byte("{"), nil); err == nil || got.IsError {
+		t.Fatalf("malformed search = %#v, %v", got, err)
+	}
+	if got, err := runner(t.Context(), []byte(`{"query":"  "}`), nil); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "must not be empty") {
+		t.Fatalf("empty search = %#v, %v", got, err)
+	}
+	if got, err := runner(t.Context(), []byte(`{"query":" query ","limit":99}`), nil); err != nil || got.IsError || provider.query != "query" || provider.limit != 20 || !strings.Contains(got.Flatten(), `"backend": "fixture"`) {
+		t.Fatalf("search runner = %#v, %v, %#v", got, err, provider)
+	}
+	provider.err = fmt.Errorf("offline")
+	if got, err := runner(t.Context(), []byte(`{"query":"query"}`), nil); err != nil || !got.IsError || !strings.Contains(got.Flatten(), "via fixture: offline") {
+		t.Fatalf("search error = %#v, %v", got, err)
+	}
+	if firstNonEmpty(" ", "value") != "value" || hostOf("https://host.test/path") != "host.test" || hostOf("bad") != "bad" {
+		t.Fatal("web search helpers are wrong")
 	}
 }
