@@ -197,3 +197,22 @@ func TestStreamableResponseFailuresAndSSESelection(t *testing.T) {
 		t.Fatalf("failed initialize = client=%v err=%v", client, err)
 	}
 }
+
+func TestProgrammaticCallPreservesMCPErrorText(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req rpcRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		payload, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`{"content":[{"type":"text","text":"denied by server"}],"isError":true}`)})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+	c := &Client{url: srv.URL, http: srv.Client(), protocol: protocolVersion}
+	got, err := c.Call(context.Background(), "dangerous", map[string]any{})
+	if got != "denied by server" || err == nil || !strings.Contains(err.Error(), `mcp tool "dangerous" error: denied by server`) {
+		t.Fatalf("Call error = %q, %v", got, err)
+	}
+}
