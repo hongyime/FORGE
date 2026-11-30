@@ -800,6 +800,37 @@ func TestShellToolValidationAndReadContracts(t *testing.T) {
 	}
 }
 
+func TestShellToolPTYRoundTripContract(t *testing.T) {
+	manager, err := NewManager(t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(manager.Cleanup)
+	tc := &ToolContext{Tasks: manager}
+	opened := callTool(t, NewShellOpen(), `{"command":"cat","mode":"hands-free"}`, tc)
+	if opened.IsError {
+		t.Fatalf("open PTY = %#v", opened)
+	}
+	var session struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.Unmarshal([]byte(opened.Flatten()), &session); err != nil || session.SessionID == "" {
+		t.Fatalf("open response = %q, %v", opened.Flatten(), err)
+	}
+	sent := callTool(t, NewShellSend(), fmt.Sprintf(`{"session_id":%q,"text":"roundtrip","submit":true,"prompt_regex":"roundtrip"}`, session.SessionID), tc)
+	if sent.IsError || !strings.Contains(sent.Flatten(), "roundtrip") || !strings.Contains(sent.Flatten(), `"done_by":"prompt"`) {
+		t.Fatalf("PTY send = %#v", sent)
+	}
+	read := callTool(t, NewShellRead(), fmt.Sprintf(`{"session_id":%q,"drain":true}`, session.SessionID), tc)
+	if read.IsError || !strings.Contains(read.Flatten(), "roundtrip") {
+		t.Fatalf("PTY read = %#v", read)
+	}
+	closed := callTool(t, NewShellClose(), fmt.Sprintf(`{"session_id":%q}`, session.SessionID), tc)
+	if closed.IsError || !strings.Contains(closed.Flatten(), session.SessionID) {
+		t.Fatalf("PTY close = %#v", closed)
+	}
+}
+
 func TestShellOutputHelperContracts(t *testing.T) {
 	t.Setenv("FORGE_SHELL_AUTO_BACKGROUND_SECONDS", "1")
 	t.Setenv("FORGE_SHELL_INLINE_OUTPUT_BYTES", "1024")
