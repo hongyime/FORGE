@@ -134,6 +134,45 @@ func TestProviderHelpers(t *testing.T) {
 	}
 }
 
+func TestNewProviderDefaultsAndProxyValidation(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "anthropic-key")
+	t.Setenv("ANTHROPIC_BASE_URL", "https://anthropic.test")
+	p, err := NewProvider(Config{Format: FormatAnthropic})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := p.(*anthropicProvider)
+	if a.cfg.APIKey != "anthropic-key" || a.cfg.BaseURL != "https://anthropic.test" || a.cfg.APIVersion != "2023-06-01" || a.cfg.HTTPClient == nil {
+		t.Fatalf("anthropic config = %#v", a.cfg)
+	}
+	t.Setenv("OPENAI_API_KEY", "openai-key")
+	t.Setenv("OPENAI_BASE_URL", "https://openai.test")
+	for _, format := range []Format{FormatOpenAI, FormatOpenAIResponses} {
+		p, err = NewProvider(Config{Format: format, RateLimit: &RateLimit{PerSecond: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch v := p.(type) {
+		case *openaiProvider:
+			if v.cfg.APIKey != "openai-key" || v.cfg.limiter == nil {
+				t.Fatalf("openai config = %#v", v.cfg)
+			}
+		case *openaiResponsesProvider:
+			if v.cfg.BaseURL != "https://openai.test" || v.cfg.limiter == nil {
+				t.Fatalf("responses config = %#v", v.cfg)
+			}
+		}
+	}
+	for _, proxy := range []string{"://bad", "ftp://bad"} {
+		if _, err := defaultHTTPClient(proxy); err == nil {
+			t.Errorf("proxy %q accepted", proxy)
+		}
+	}
+	if client, err := defaultHTTPClient("http://proxy.test:8080"); err != nil || client == nil {
+		t.Fatalf("valid proxy = %v, %v", client, err)
+	}
+}
+
 func TestOpenAIRequestAndResponseContracts(t *testing.T) {
 	p := &openaiProvider{cfg: Config{Model: "model", ThinkingType: "enabled", ReasoningEffort: "high", MaxTokensField: MaxTokensFieldCompletion}}
 	req := CompletionRequest{
