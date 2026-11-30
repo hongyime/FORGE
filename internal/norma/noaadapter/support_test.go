@@ -61,6 +61,25 @@ func TestCompressParseErrorsAndResults(t *testing.T) {
 	}
 }
 
+func TestRunCompressEarlyOutcomes(t *testing.T) {
+	s, err := newSession(Options{ArchiveBaseDir: t.TempDir(), SessionID: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := runCompress(s, nil, nil)
+	if err != nil || !r.IsError || !strings.Contains(r.Flatten(), "no arguments") || s.attempts != 1 {
+		t.Fatalf("malformed Compress = %#v, %v; attempts=%d", r, err, s.attempts)
+	}
+	r, err = runCompress(s, []byte(`{"content":[]}`), nil)
+	if err != nil || r.IsError || r.Flatten() != noa.NoRangesMessage || s.attempts != 1 {
+		t.Fatalf("empty Compress = %#v, %v; attempts=%d", r, err, s.attempts)
+	}
+	tool := newCompressTool(s)
+	if tool.Name() != noa.CompressToolName || tool.IsReadOnly(nil) || tool.IsConcurrencySafe(nil) {
+		t.Fatal("Compress tool behavior flags are wrong")
+	}
+}
+
 func TestIdentityTagsOverflowAndDeadRanges(t *testing.T) {
 	id := DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "")
 	if id != DeriveMessageID(noa.RoleUser, noa.CTText, "body", "", "") || id == DeriveMessageID(noa.RoleAssistant, noa.CTText, "body", "", "") {
