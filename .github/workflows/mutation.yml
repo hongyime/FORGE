@@ -13,6 +13,8 @@ permissions:
 jobs:
   changed-package-ratchet:
     runs-on: ubuntu-latest
+    env:
+      FORGE_SKIP_VPN_CHECK: "1"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with: {fetch-depth: 0}
@@ -32,10 +34,26 @@ jobs:
             fi
           done
 
-  nightly-matrix-plan:
+  nightly-recorded-ratchet:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@v6
+        with: {go-version: "1.27.x", check-latest: true}
+      - name: Install pinned Gremlins
+        run: go install github.com/go-gremlins/gremlins@v0.6.0
+      - name: Enforce all recorded package floors
+        env:
+          FORGE_SKIP_VPN_CHECK: "1"
+          MUTATION_WORKERS: "1"
+          MUTATION_TEST_CPU: "1"
+        run: scripts/run-mutation-policy.sh quality/mutation-policy.json mutation-results
+      - name: Upload mutation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-results-${{ github.sha }}
+          path: mutation-results
+          if-no-files-found: error
       - name: Publish durable whole-repo target
         run: jq '{whole_repo_target, critical_paths, packages}' quality/mutation-policy.json
