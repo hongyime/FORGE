@@ -117,12 +117,19 @@ func TestCompressionParserRecoveryContracts(t *testing.T) {
 	if entries, ok := salvageContentEntries("no array here"); ok || entries != nil {
 		t.Fatalf("invalid salvage = %#v, %v", entries, ok)
 	}
+	parsed = ParseCompressArgs([]byte(`{"content":[{"startId":"m1","endId":"m2","summary":"kept"},{"startId":"m3"`))
+	if !parsed.Diagnostics.Salvaged || !parsed.Diagnostics.Ok || len(parsed.Ranges) != 1 || parsed.Ranges[0].StartRef != "m1" {
+		t.Fatalf("salvaged parser result = %#v", parsed)
+	}
 
 	if got := stripTrailingCommas(`{"summary":"comma,]", "content":[1,],}`); got != `{"summary":"comma,]", "content":[1]}` {
 		t.Fatalf("trailing comma strip = %q", got)
 	}
 	if got := escapeRawNewlinesInStrings("{\"summary\":\"one\ntwo\tthree\r\"}"); got != "{\"summary\":\"one\\ntwo\\tthree\\r\"}" {
 		t.Fatalf("newline escape = %q", got)
+	}
+	if arr, ok := tryParseLenientArray("[\"one\ntwo\"]"); !ok || len(arr) != 1 || arr[0] != "one\ntwo" {
+		t.Fatalf("lenient string array = %#v, %v", arr, ok)
 	}
 
 	max := 77
