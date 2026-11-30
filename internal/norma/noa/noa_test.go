@@ -589,6 +589,29 @@ func TestPruningKeepsProviderValidExchangesAndStableAnchors(t *testing.T) {
 	}
 }
 
+func TestRebuildReplaysOnlyRecordedSuccessfulCompression(t *testing.T) {
+	cfg := DefaultConfig(1_000)
+	cfg.PreserveRecentMessages, cfg.PreserveRecentTokens = 0, 0
+	cfg.Compress.MinCompressRange, cfg.Compress.MinSummaryLength = 1, 1
+	good := `{"content":[{"startId":"m00001","endId":"m00001","summary":"summary"}]}`
+	msgs := []CoreMessage{
+		{ID: "source", Role: RoleAssistant, ContentType: CTText, Text: "source material"},
+		{ID: "failed", Role: RoleAssistant, ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "failed", Text: good},
+		{ID: "bad", Role: RoleAssistant, ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "bad", Text: "not json"},
+		{ID: "bad-result", ContentType: CTToolResult, ToolName: CompressToolName, ToolCallID: "bad", Text: "b9(T1)=m00001-m00001"},
+		{ID: "good", Role: RoleAssistant, ContentType: CTToolCall, ToolName: CompressToolName, ToolCallID: "good", Text: good},
+		{ID: "good-result", ContentType: CTToolResult, ToolName: CompressToolName, ToolCallID: "good", Text: "b1(T1)=m00001-m00001"},
+	}
+	rebuilt := RebuildStateFromLog(RebuildInput{Messages: msgs, Config: cfg, Archiver: &memoryArchiver{}, SessionID: "s", ArchiveRoot: "/archive", CreatedAt: "now", Now: 1})
+	if rebuilt.Replayed != 1 || rebuilt.Skipped != 2 || len(rebuilt.State.Blocks) != 1 || rebuilt.State.Blocks[0].CompressCallID != "good" {
+		t.Fatalf("rebuild result = %#v", rebuilt)
+	}
+	pruned, state := RunPruneOnly(msgs, rebuilt.State, cfg)
+	if len(state.Blocks) != 1 || !slices.ContainsFunc(pruned, isRenderedSummaryMessage) {
+		t.Fatalf("prune-only replay = %#v / %#v", pruned, state)
+	}
+}
+
 func TestParseCompressArgsRecoversSupportedProviderShapes(t *testing.T) {
 	valid := ParseCompressArgs([]byte(`{"topic":"release","summaryMaxChars":77,"content":[{"startId":"m1","endRef":"m2","summary":"kept"}]}`))
 	if !valid.Diagnostics.Ok || valid.Diagnostics.Kind != ParseOK || valid.TopLevelTopic != "release" || valid.SummaryMaxChars == nil || *valid.SummaryMaxChars != 77 || len(valid.Ranges) != 1 {
