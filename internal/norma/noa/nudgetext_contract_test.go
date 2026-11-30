@@ -149,3 +149,63 @@ func TestCompressionParserRecoveryContracts(t *testing.T) {
 		t.Fatalf("bad json number = %#v", n)
 	}
 }
+
+func TestNudgePolicyTierAndCadenceContracts(t *testing.T) {
+	cfg := DefaultConfig(1000)
+	cfg.Nudge.GrowthRatio, cfg.Nudge.GrowthFloor, cfg.Nudge.GrowthCap = 0.1, 20, 80
+	cfg.Nudge.MinGrowthFloor, cfg.Nudge.MinGrowthRatio = 15, 0.5
+	cfg.Nudge.Tier2GrowthMultiplier = 1.5
+	cfg.Tiers.Enabled, cfg.Tiers.Tier2Trigger, cfg.Tiers.Tier3Trigger = true, 2, 2
+	if resolveAdaptiveGrowth(0, cfg.Nudge) != 20 || resolveAdaptiveGrowth(1000, cfg.Nudge) != 80 || growthFloorOf(80, cfg.Nudge) != 40 || NudgeGrowthFloor(cfg) != 40 {
+		t.Fatal("growth policy did not clamp deterministically")
+	}
+
+	tiers := map[Tier]tierPending{
+		1: {pending: 10},
+		2: {pending: 90, count: 2, blocks: []CompressionBlock{{BlockID: "b1"}}},
+		3: {pending: 30, count: 1},
+	}
+	d := NudgeDecision{ContextUsage: 0.8}
+	decidePressure(&d, tiers, cfg, 100)
+	if d.ShouldInject || !strings.Contains(d.Reason, "only 90") {
+		t.Fatalf("minimum-benefit pressure decision = %#v", d)
+	}
+	decidePressure(&d, tiers, cfg, 50)
+	if !d.ShouldInject || d.Tier != 2 || len(d.TierTargetBlocks) != 1 {
+		t.Fatalf("tier-two pressure decision = %#v", d)
+	}
+
+	state := CreateInitialState("s", "/tmp/s")
+	in := DecideNudgeInput{State: state, TokenCount: 100, Config: cfg}
+	d = NudgeDecision{ContextUsage: 0.3}
+	decideGrowth(&d, in, map[Tier]tierPending{1: {pending: 80}, 2: {}, 3: {}}, cfg, 80, 40)
+	if !d.ShouldInject || d.Tier != 1 {
+		t.Fatalf("tier-one growth decision = %#v", d)
+	}
+	d = NudgeDecision{ContextUsage: 0.5}
+	t2 := tierPending{pending: 120, count: 2, blocks: []CompressionBlock{{BlockID: "b2"}}}
+	state.Nudge.LastShownByTier[2] = 80
+	in.State = state
+	decideGrowth(&d, in, map[Tier]tierPending{1: {pending: 1}, 2: t2, 3: {}}, cfg, 80, 40)
+	if d.ShouldInject || !strings.Contains(d.Reason, "blocked: T2") {
+		t.Fatalf("tier-two cadence block = %#v", d)
+	}
+	in.TokenCount = 120
+	d = NudgeDecision{ContextUsage: 0.5}
+	decideGrowth(&d, in, map[Tier]tierPending{1: {pending: 1}, 2: t2, 3: {}}, cfg, 80, 40)
+	if !d.ShouldInject || d.Tier != 2 || len(d.TierTargetBlocks) != 1 {
+		t.Fatalf("tier-two growth decision = %#v", d)
+	}
+
+	state.Nudge.LastPerMessageNudgeTokens = 200
+	state.Nudge.LastNudgeShownTokens = 180
+	state.Nudge.LastShownByTier[2] = 180
+	stampNudge(&state, cfg, 100, NudgeDecision{})
+	if state.Nudge.LastPerMessageNudgeTokens != 100 || state.Nudge.LastNudgeShownTokens != 0 || len(state.Nudge.LastShownByTier) != 0 {
+		t.Fatalf("collapsed-context reanchor = %#v", state.Nudge)
+	}
+	stampNudge(&state, cfg, 150, NudgeDecision{ShouldInject: true, Tier: 3})
+	if state.Nudge.LastNudgeShownTokens != 150 || state.Nudge.LastShownByTier[3] != 150 || !tierCadenceReady(state, 2, 200, 40) {
+		t.Fatalf("nudge stamp = %#v", state.Nudge)
+	}
+}
