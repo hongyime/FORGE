@@ -558,3 +558,56 @@ data: [DONE]
 		t.Fatal("web search helpers are wrong")
 	}
 }
+
+func TestShellOutputHelperContracts(t *testing.T) {
+	t.Setenv("FORGE_SHELL_AUTO_BACKGROUND_SECONDS", "1")
+	t.Setenv("FORGE_SHELL_INLINE_OUTPUT_BYTES", "1024")
+	t.Setenv("FORGE_SHELL_SCRATCH_PREVIEW_BYTES", "1024")
+	resetShellLimitCounters()
+	if got := compressScanLines("x\nx\nx\nx\nx\nx\nx\nx"); !strings.Contains(got, "2 similar lines omitted") || !strings.Contains(got, "x\nx\nx") {
+		t.Fatalf("compressed scan lines = %q", got)
+	}
+	if scanLineSignature("  ") != "" || scanLineSignature(strings.Repeat("x", 41)) != strings.Repeat("x", 40) {
+		t.Fatal("scan line signatures are wrong")
+	}
+	root := t.TempDir()
+	tc := &ToolContext{WorkingDir: root}
+	inline := shellOutput(tc, "\x1b[31mred\x1b[0m")
+	if inline != "red" || ShellLimitCounters().ANSIBytesSaved == 0 {
+		t.Fatalf("inline shell output = %q, %#v", inline, ShellLimitCounters())
+	}
+	large := strings.Repeat("output ", 300)
+	offloaded := shellOutput(tc, large)
+	if !strings.Contains(offloaded, "output offloaded") || !strings.Contains(offloaded, ".scratch/shell-output-") || ShellLimitCounters().InlineOffloaded != 1 {
+		t.Fatalf("offloaded shell output = %q, %#v", offloaded, ShellLimitCounters())
+	}
+	scratch := shellScratchDir(tc)
+	entries, err := os.ReadDir(scratch)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("scratch files = %#v, %v", entries, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(scratch, entries[0].Name())); err != nil || string(data) != large {
+		t.Fatalf("scratch data = %q, %v", data, err)
+	}
+	old := filepath.Join(scratch, "shell-output-old.txt")
+	if err := os.WriteFile(old, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	then := time.Now().Add(-2 * shellScratchTTL)
+	if err := os.Chtimes(old, then, then); err != nil {
+		t.Fatal(err)
+	}
+	pruneShellScratch(scratch, time.Now())
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("stale scratch remained: %v", err)
+	}
+	if got, clamped := shellForegroundWait("echo ok", 2*time.Second); got != time.Second || !clamped {
+		t.Fatalf("foreground clamp = %s, %v", got, clamped)
+	}
+	if got, clamped := shellForegroundWait("sleep 5", 2*time.Second); got != 2*time.Second || clamped {
+		t.Fatalf("sleep must not auto-background = %s, %v", got, clamped)
+	}
+	if ms(0, 42) != 42*time.Millisecond || ms(7, 42) != 7*time.Millisecond {
+		t.Fatal("millisecond conversion is wrong")
+	}
+}
