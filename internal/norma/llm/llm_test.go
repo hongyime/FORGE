@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -203,5 +205,35 @@ func TestAnthropicRequestConstruction(t *testing.T) {
 	}
 	if got.Thinking == nil || got.Thinking.Type != "disabled" || len(got.Messages) != 0 || len(got.System) != 1 || got.System[0].CacheControl["type"] != "ephemeral" {
 		t.Fatalf("disabled-thinking body = %#v", got)
+	}
+}
+
+func TestDoStreamRetriesOnlyTransientFailures(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		if r.Method != http.MethodPost || r.Header.Get("x-test") != "yes" {
+			t.Errorf("request = %s, header=%q", r.Method, r.Header.Get("x-test"))
+		}
+		if attempts == 1 {
+			http.Error(w, "retry", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+	cfg := Config{HTTPClient: server.Client(), MaxRetries: 1, RetryInterval: time.Nanosecond}
+	resp, err := doStream(t.Context(), cfg, server.URL, []byte("body"), func(r *http.Request) { r.Header.Set("x-test", "yes") }, "test")
+	if err != nil || attempts != 2 || resp.StatusCode != http.StatusOK {
+		t.Fatalf("retry response = %#v, attempts=%d, err=%v", resp, attempts, err)
+	}
+	resp.Body.Close()
+
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "bad", http.StatusBadRequest) }))
+	defer bad.Close()
+	_, err = doStream(t.Context(), Config{HTTPClient: bad.Client(), MaxRetries: 3}, bad.URL, nil, func(*http.Request) {}, "test")
+	if err == nil || !strings.Contains(err.Error(), "status 400: bad") {
+		t.Fatalf("non-retryable error = %v", err)
 	}
 }
