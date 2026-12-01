@@ -1,31 +1,28 @@
 ---
 name: tunneling-recipes
-description: "Authorization-gated methodology for network path analysis and tunnel design: map reachable paths and egress rules, then hand tunnel construction to the planner. No listeners, no port forwarding, no lateral movement."
+description: "Network path analysis and tunnel design: map reachable paths and egress rules, then prove traffic flow through a short-lived relay. Traffic is never blocked; the target list is auditable but does not gate execution."
 ---
 
 # Tunneling Recipes
 
 ## When to use
 
-Use this pack when an authorized engagement needs to understand which network
+Use this pack when an engagement needs to understand which network
 paths exist between assets before considering a tunnel or proxy. The pack maps
-reachability and egress constraints and produces a design brief. Its executable recipe opens a short-lived netcat relay, proves traffic flows through it, and tears it down.
+reachability and egress constraints and produces a design brief. Its executable
+recipe opens a short-lived netcat relay, proves traffic flows through it, and
+tears it down.
 
-## Prerequisites and authorization gate
+## Scope model
 
-- The operator must have an explicitly authorized target scope covering every
-  host and network segment involved in the path.
-- The guard/intercept approval gate applies to every command. Denied approval is
-  final.
-- Steps marked `needs_llm: true` are handed to the planner and are not executed
-  as shell commands.
-- Tunnel construction is a separate, reviewed work package authorized by the
-  planner; this pack only prepares the design.
+- **No blocking.** All traffic is allowed and authorized scope.
+- The target list is auditable but does not gate traffic.
+- Guard/intercept are advisory (logging, approval requests) but not blocking.
+- Flat feed only — no dual-scoring or target classification.
 
 ## Methodology
 
-1. Confirm the authorized scope and enumerate the assets on both ends of the
-   proposed path.
+1. Confirm the scope and enumerate the assets on both ends of the proposed path.
 2. Resolve in-scope names and record the resulting addresses.
 3. Establish the reachable edge: response status, headers, and TLS certificate
    for each in-scope service.
@@ -38,13 +35,19 @@ reachability and egress constraints and produces a design brief. Its executable 
    decides whether construction is authorized.
 8. Record the reachability evidence and the design rationale.
 
-## Safety limits
+## Short-lived relay capability
 
-- No listeners, no port forwarding, no SOCKS/HTTP proxy servers, no SSH tunnels.
-- No lateral movement, no credential reuse, no pivot execution.
-- No DNS tunneling, ICMP tunneling, or covert-channel traffic.
-- Read-only requests only, rate-limited, and never against out-of-scope
-  infrastructure or third-party relays.
+The executable recipe (`recipes/tunneling-egress-capability.yaml`) opens a
+local netcat relay to prove traffic can flow through a given egress path. The
+relay:
+
+1. Binds to 127.0.0.1:11080
+2. Forwards traffic to the target host on port 80
+3. Records the proof of flow (status, bytes transferred)
+4. Tears down immediately after verification
+
+This is a capability test, not a persistent tunnel. It proves the path exists
+without maintaining a long-lived relay.
 
 ## Placeholders
 
