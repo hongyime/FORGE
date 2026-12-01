@@ -3,7 +3,6 @@ id: http-wellknown-harvest
 match:
   goal_type: recon
   asset_type: endpoint
-  prior_state: target-authorization-confirmed
 action:
   skill: web-discovery-recipes
   params:

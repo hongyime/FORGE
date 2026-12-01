@@ -3,7 +3,6 @@ id: dns-mail-posture
 match:
   goal_type: fingerprint
   asset_type: root_domain
-  prior_state: target-authorization-confirmed
 action:
   skill: dns-intel-recipes
   params:

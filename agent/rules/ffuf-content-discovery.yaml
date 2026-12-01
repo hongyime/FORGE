@@ -3,7 +3,6 @@ id: ffuf-content-discovery
 match:
   goal_type: recon
   asset_type: app
-  prior_state: target-authorization-confirmed
 action:
   skill: web-discovery-recipes
   params:

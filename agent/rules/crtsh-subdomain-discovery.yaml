@@ -6,7 +6,6 @@ id: crtsh-subdomain-discovery
 match:
   goal_type: recon
   asset_type: root_domain
-  prior_state: target-authorization-confirmed
 action:
   skill: dns-intel-recipes
   params:

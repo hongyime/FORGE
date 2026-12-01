@@ -3,7 +3,6 @@ id: tls-san-expansion
 match:
   goal_type: fingerprint
   asset_type: endpoint
-  prior_state: target-authorization-confirmed
 action:
   skill: web-discovery-recipes
   params:

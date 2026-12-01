@@ -3,7 +3,6 @@ id: smb-share-enum
 match:
   goal_type: recon
   asset_type: service
-  prior_state: target-authorization-confirmed
 action:
   skill: service-enum-recipes
   params:

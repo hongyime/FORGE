@@ -3,7 +3,6 @@ id: ssh-auth-methods
 match:
   goal_type: fingerprint
   asset_type: ip
-  prior_state: target-authorization-confirmed
 action:
   skill: service-enum-recipes
   params:

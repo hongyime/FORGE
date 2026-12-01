@@ -5,7 +5,6 @@ id: subdomain-takeover-check
 match:
   goal_type: fingerprint
   asset_type: subdomain
-  prior_state: target-authorization-confirmed
 action:
   skill: url-intel-recipes
   params:

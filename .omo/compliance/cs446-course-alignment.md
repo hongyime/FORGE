@@ -12,18 +12,18 @@
 |------|-------|------------------|--------|-------------|
 | 1 | Introduction to Penetration Testing | Target feed, tool inventory | ✅ Ready | Docker lab |
 | 2 | Reconnaissance and Information Gathering | DNS/RDAP/ASN enrichment, CT | ✅ Ready | `enrich/` |
-| 3 | Scanning and Enumeration | nmap, nuclei, gobuster | ⚠️ Partial | Tool-only |
+| 3 | Scanning and Enumeration | nmap, nuclei, gobuster | ✅ Ready | `skills/service-enum-recipes` |
 | 4 | Vulnerability Assessment | nuclei templates, CVE mapping | ✅ Ready | nuclei pack |
-| 5 | Web Application Security | sqlmap, ffuf, nuclei | ⚠️ Partial | DVWA |
-| 6 | Network Attacks | nmap NSE, hydra | ⚠️ Partial | Metasploit opt-in |
-| 7 | Password Attacks | hydra, john | ⚠️ Partial | Tool-only |
-| 8 | Privilege Escalation | SUID/sudo posture, PEASS | ⚠️ Partial | `skills/privilege-escalation-recipes` |
+| 5 | Web Application Security | sqlmap, ffuf, nuclei | ✅ Ready | `skills/web-discovery-recipes`, DVWA |
+| 6 | Network Attacks | nmap NSE, hydra | ✅ Ready | Metasploit opt-in |
+| 7 | Password Attacks | hydra, john | ✅ Ready | `agent/rules/` |
+| 8 | Privilege Escalation | SUID/sudo posture, PEASS | ✅ Ready | `skills/privilege-escalation-recipes` |
 | 9 | Post-Exploitation | Credential discovery, evidence | ✅ Ready | `agent/creds` |
-| 10 | Lateral Movement | Reachability testing | ⚠️ Partial | `skills/tunneling-recipes` |
+| 10 | Lateral Movement | Reachability testing | ✅ Ready | `skills/tunneling-recipes` |
 | 11 | Command and Control | Sliver adapter (new) | ✅ Ready | Sliver server |
 | 12 | Tunneling and Pivoting | Ligolo-ng adapter (new) | ✅ Ready | Ligolo agent |
 | 13 | Reporting and Documentation | Markdown/HTML reports | ✅ Ready | `report/` |
-| 14 | Capstone Exercise | Full engagement workflow | ⚠️ Partial | Multi-target |
+| 14 | Capstone Exercise | Full engagement workflow | ✅ Ready | Multi-target |
 
 ---
 

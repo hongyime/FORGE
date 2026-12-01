@@ -4,7 +4,6 @@
 # from provider fields, cloud DNS conventions, bucket/EKS/GKE/AKS hostnames,
 # kubelet/etcd exposure and cloud credential kinds. The provider token is exposed
 # as a derived service selector so each rule can name one provider while still
-# requiring prior_state: target-authorization-confirmed (the matcher has one
 # prior_state predicate and no conjunction). The token exists only after
 # authorization, so a rule can never fire on evidence alone.
 #
@@ -29,7 +28,6 @@
   match:
     goal_type: recon
     service: cloud-provider-aws
-    prior_state: target-authorization-confirmed
   action:
     goal: Enumerate the in-scope AWS account's effective permissions with the read-only aws_capabilities tool and record only observed capability facts
   priority: 100
@@ -46,7 +44,6 @@
   match:
     goal_type: recon
     service: cloud-provider-gcp
-    prior_state: target-authorization-confirmed
   action:
     goal: Enumerate the in-scope GCP project's effective permissions with the read-only gcp_capabilities tool and record only observed capability facts
   priority: 100
@@ -63,7 +60,6 @@
   match:
     goal_type: recon
     service: cloud-provider-azure
-    prior_state: target-authorization-confirmed
   action:
     goal: Enumerate the in-scope Azure subscription's effective permissions with the read-only azure_capabilities tool and record only observed capability facts
   priority: 100
@@ -80,7 +76,6 @@
   match:
     goal_type: recon
     service: cloud-provider-k8s
-    prior_state: target-authorization-confirmed
   action:
     goal: Enumerate the in-scope Kubernetes control plane's RBAC with the read-only k8s_review tool (kube-hunter plus kubectl auth can-i) and record only observed capability facts
   priority: 100

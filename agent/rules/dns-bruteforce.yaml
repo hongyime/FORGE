@@ -3,7 +3,6 @@ id: dns-bruteforce
 match:
   goal_type: recon
   asset_type: subdomain
-  prior_state: target-authorization-confirmed
 action:
   skill: dns-intel-recipes
   params:

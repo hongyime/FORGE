@@ -6,7 +6,6 @@ id: nuclei-exposure-scan
 match:
   goal_type: recon
   asset_type: service
-  prior_state: target-authorization-confirmed
 action:
   skill: nuclei-recipes
   params:

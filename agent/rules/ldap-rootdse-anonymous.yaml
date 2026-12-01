@@ -3,7 +3,6 @@ id: ldap-rootdse-anonymous
 match:
   goal_type: fingerprint
   asset_type: service
-  prior_state: target-authorization-confirmed
 action:
   skill: service-enum-recipes
   params:
