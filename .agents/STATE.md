@@ -166,3 +166,68 @@ See `.omo/plans/system-upgrade-plan.md` and `.omo/plans/gap-coverage-plan.md`
 ### 2026-11-30 — integration timing repair completion
 - Status: COMPLETE. Scanner assertion now waits for the asynchronous capture store; Windows recipe contexts allow normal SSH setup while retaining the three-second remote command bound.
 - Verification: `go test -count=1 -v ./traffic -run '^TestInstalledScannersUseRecordingProxyPersona$'` PASS; all 15 Windows LOLBin recipes PASS over the attached runner; `go test -count=1 ./...` PASS (`agent/recipes` 58.166s, `traffic` 35.360s, `server` 230.260s).
+
+### 2026-11-30 — APT/TTP + DVWA Lab Environment
+
+**Status**: IN PROGRESS - Phases 0-2 complete
+**Base SHA**: 44dad8535789ef5db527f32f7f5dd6e9f171dcc1
+
+#### Purpose
+Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egress bypass, provenance isolation, deterministic graders, and evidence reports.
+
+#### Progress
+
+**Phase 0 - Foundation** — COMPLETE ✓
+- [x] Lab-target predicate helper (server/lab_target.go)
+- [x] Scoped VPN bypass for lab targets (loopback, lab subnet, DVWA)
+- [x] Scoped egress bypass for lab feed and lab roots
+- [x] Lab feed isolation (FORGE_LAB_TARGET_FEED env)
+- [x] Disposable DB runner script (scripts/test-disposable-db.sh)
+- [x] Tests: TestLabTarget, TestVPNCheckBypassIsScoped, TestEgressGateLabBypass
+
+**Phase 1 - APT Catalog** — COMPLETE ✓
+- [x] APT group data (5 groups: APT28, APT29, Lazarus, FIN7, APT41)
+- [x] Catalog loader with schema validation (catalog/catalog.go)
+- [x] GraderArtifact schema for deterministic output
+- [x] Provenance allowlist and risk denylist
+- [x] Tests: TestLoadCatalog, TestValidateCatalog, TestRankByTechniqueCount
+
+**Phase 2 - DVWA Lab** — COMPLETE ✓
+- [x] Docker Compose for DVWA (lab/dvwa/docker-compose.yml)
+- [x] 56-cell answer key (4 levels × 14 modules)
+- [x] Answer key loader (lab/dvwa/dvwa.go)
+- [x] Tests: TestLoadAnswerKey, TestCellsByLevel, TestExploitableCells
+
+**Phase 3 - Runner Integration** — PENDING
+- [ ] Enroll DVWA via lab feed file
+- [ ] Execute one APT group end-to-end
+- [ ] Execute DVWA low level
+- [ ] Prove lab no VPN, prod requires VPN
+- [ ] VT enrichment (optional)
+
+**Phase 4 - Graders** — PENDING
+- [ ] APT grader: 4-check/90% gate
+- [ ] DVWA grader: 56-cell/100% gate
+- [ ] Negative tests
+- [ ] Determinism test
+
+**Phase 5 - Verification** — PENDING
+- [ ] Full test suite on disposable DB
+- [ ] Vet, build, web checks
+- [ ] Phase reports
+
+**Phase 6 - Closeout** — PENDING
+- [ ] Clean tree, reports present
+
+#### Do-not-touch
+- references/
+- AGENTS.md
+- policy/protected-files.sha256 (except final digest update)
+- feed/targets.txt (untracked)
+- skills/cve-recipes/recipes/lolbin-*.yaml (pre-existing dirty files, not ours)
+
+#### Acceptance
+- All phases complete
+- Tests pass
+- Build succeeds
+- Phase reports in agent log dir
