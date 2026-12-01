@@ -91,6 +91,7 @@ services:
       - ./jwt.key:/app/jwt.key
       - ./data:/app/data
       - ./skills:/app/skills
+      - ./dist/amd64/forge:/app/forge:ro
       # The target feed is both the campaign input and the durable record of discovered targets.
       - ./feed:/app/feed
       # Deployment-owned source registry. Profiles may select only one of these
