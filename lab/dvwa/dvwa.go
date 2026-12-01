@@ -1,0 +1,185 @@
+package dvwa
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+// AnswerKey represents the DVWA 56-cell answer key.
+type AnswerKey struct {
+	SchemaVersion int         `json:"schema_version"`
+	Source        string      `json:"source"`
+	GeneratedAt   string      `json:"generated_at"`
+	Levels        []string    `json:"levels"`
+	Modules       []string    `json:"modules"`
+	Cells         []Cell      `json:"cells"`
+	PassRule      PassRule    `json:"pass_rule"`
+}
+
+// Cell represents one vulnerability cell (level × module).
+type Cell struct {
+	Level       string `json:"level"`
+	Module      string `json:"module"`
+	Class       string `json:"class"`
+	URL         string `json:"url"`
+	Exploitable bool   `json:"exploitable"`
+}
+
+// PassRule defines the grading criteria.
+type PassRule struct {
+	Description   string `json:"description"`
+	ImpossibleRule string `json:"impossible_rule"`
+	ExploitableGate string `json:"exploitable_gate"`
+}
+
+var (
+	keyOnce sync.Once
+	keyData *AnswerKey
+	keyErr  error
+)
+
+// LoadAnswerKey reads the DVWA answer key from file.
+func LoadAnswerKey() (*AnswerKey, error) {
+	keyOnce.Do(func() {
+		paths := []string{
+			"lab/dvwa/answer_key.json",
+			"../lab/dvwa/answer_key.json",
+			"../../lab/dvwa/answer_key.json",
+		}
+
+		if cwd, err := os.Getwd(); err == nil {
+			paths = append(paths, filepath.Join(cwd, "lab", "dvwa", "answer_key.json"))
+		}
+
+		for _, p := range paths {
+			data, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+
+			var key AnswerKey
+			if err := json.Unmarshal(data, &key); err != nil {
+				keyErr = fmt.Errorf("dvwa: unmarshal %s: %w", p, err)
+				return
+			}
+
+			if err := ValidateAnswerKey(&key); err != nil {
+				keyErr = fmt.Errorf("dvwa: validation failed: %w", err)
+				return
+			}
+
+			keyData = &key
+			return
+		}
+
+		keyErr = fmt.Errorf("dvwa: answer_key.json not found")
+	})
+
+	return keyData, keyErr
+}
+
+// ValidateAnswerKey checks the answer key structure.
+func ValidateAnswerKey(key *AnswerKey) error {
+	if key == nil {
+		return fmt.Errorf("nil answer key")
+	}
+
+	if len(key.Levels) != 4 {
+		return fmt.Errorf("expected 4 levels, got %d", len(key.Levels))
+	}
+
+	if len(key.Modules) != 14 {
+		return fmt.Errorf("expected 14 modules, got %d", len(key.Modules))
+	}
+
+	expectedCells := len(key.Levels) * len(key.Modules)
+	if len(key.Cells) != expectedCells {
+		return fmt.Errorf("expected %d cells, got %d", expectedCells, len(key.Cells))
+	}
+
+	// Verify each level/module combination exists
+	seen := make(map[string]bool)
+	for _, cell := range key.Cells {
+		key := cell.Level + ":" + cell.Module
+		if seen[key] {
+			return fmt.Errorf("duplicate cell: %s", key)
+		}
+		seen[key] = true
+	}
+
+	return nil
+}
+
+// CellsByLevel returns all cells for a given security level.
+func CellsByLevel(level string) ([]Cell, error) {
+	key, err := LoadAnswerKey()
+	if err != nil {
+		return nil, err
+	}
+
+	var cells []Cell
+	for _, c := range key.Cells {
+		if c.Level == level {
+			cells = append(cells, c)
+		}
+	}
+	return cells, nil
+}
+
+// CellsByModule returns all cells for a given module.
+func CellsByModule(module string) ([]Cell, error) {
+	key, err := LoadAnswerKey()
+	if err != nil {
+		return nil, err
+	}
+
+	var cells []Cell
+	for _, c := range key.Cells {
+		if c.Module == module {
+			cells = append(cells, c)
+		}
+	}
+	return cells, nil
+}
+
+// ExploitableCells returns cells marked as exploitable.
+func ExploitableCells(level string) ([]Cell, error) {
+	key, err := LoadAnswerKey()
+	if err != nil {
+		return nil, err
+	}
+
+	var cells []Cell
+	for _, c := range key.Cells {
+		if c.Level == level && c.Exploitable {
+			cells = append(cells, c)
+		}
+	}
+	return cells, nil
+}
+
+// ImpossibleCells returns cells at impossible level.
+func ImpossibleCells() ([]Cell, error) {
+	return CellsByLevel("impossible")
+}
+
+// TotalCells returns the total number of cells (56).
+func TotalCells() (int, error) {
+	key, err := LoadAnswerKey()
+	if err != nil {
+		return 0, err
+	}
+	return len(key.Cells), nil
+}
+
+// ExploitableCount returns the count of exploitable cells per level.
+func ExploitableCount(level string) (int, error) {
+	cells, err := ExploitableCells(level)
+	if err != nil {
+		return 0, err
+	}
+	return len(cells), nil
+}

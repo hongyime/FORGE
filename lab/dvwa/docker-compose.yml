@@ -1,0 +1,36 @@
+# DVWA Lab Environment
+# Isolated network, bound to loopback only
+# recreate = clean reset (container removal restores initial state)
+
+version: "3.8"
+
+services:
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    container_name: dvwa-lab
+    ports:
+      - "127.0.0.1:4280:80"
+    networks:
+      - lab-network
+    environment:
+      - DB_SERVER=db
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: mysql:5.7
+    container_name: dvwa-db
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=dvwa
+    networks:
+      - lab-network
+    restart: unless-stopped
+
+networks:
+  lab-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.99.99.0/24
