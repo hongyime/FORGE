@@ -1995,10 +1995,11 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errCreateTaskInterceptRules+err.Error())
 		return
 	}
-	// VPN check before creating a task that will scan external targets.
-	// Skip with FORGE_SKIP_VPN_CHECK=1.
+	// VPN gate with lab-target exception: lab targets (loopback, lab subnet, DVWA)
+	// can run without VPN. Production targets still require VPN.
 	if !config.SkipVPNCheck() {
-		if _, err := vpn.Status(); err != nil {
+		goalIsLab := GoalTargetsLabHosts(req.Goal)
+		if _, err := vpn.Status(); err != nil && !goalIsLab {
 			writeErr(w, 403, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
 			return
 		}

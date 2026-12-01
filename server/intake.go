@@ -177,13 +177,6 @@ func normalizeIntakeTarget(raw string) (string, string, error) {
 }
 
 func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
-	// Keep feed intake behind the same VPN gate as direct task creation.
-	if !config.SkipVPNCheck() {
-		if _, err := vpn.Status(); err != nil {
-			writeErr(w, http.StatusForbidden, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
-			return
-		}
-	}
 	as := s.assetStore()
 	if as == nil {
 		writeErr(w, http.StatusServiceUnavailable, "database unavailable")
@@ -202,6 +195,15 @@ func (s *Server) intake(w http.ResponseWriter, r *http.Request) {
 	if len(req.Targets) > maxIntakeTargets {
 		writeErr(w, http.StatusBadRequest, fmt.Sprintf("too many targets: max %d", maxIntakeTargets))
 		return
+	}
+	// VPN gate with lab-target exception: lab targets (loopback, lab subnet, DVWA)
+	// can run without VPN. Production targets still require VPN.
+	if !config.SkipVPNCheck() {
+		allLab := AllTargetsAreLab(req.Targets)
+		if _, err := vpn.Status(); err != nil && !allLab {
+			writeErr(w, http.StatusForbidden, fmt.Sprintf("VPN check failed: %v (set FORGE_SKIP_VPN_CHECK=1 to bypass)", err))
+			return
+		}
 	}
 	if err := s.validateTaskProfileIDs(req.LLMProfileIDs); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())

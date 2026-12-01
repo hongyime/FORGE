@@ -71,6 +71,7 @@ func (s *Server) rediscoveryLoop(ctx context.Context) {
 // rediscoveryTick selects at most rediscoveryBatchSize roots that are not
 // cooling down or dead-lettered, re-runs the bounded DNS recipes, and enqueues
 // only net-new targets (lease dedupe covers the rest). Everything is LLM-free.
+// Lab roots (loopback, lab subnet, DVWA) bypass egress gate check.
 func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -81,11 +82,21 @@ func (s *Server) rediscoveryTick(ctx context.Context) (int, error) {
 	if !s.campaignAdmitStart() {
 		return 0, nil
 	}
-	if ok, _ := s.egressGateCheck(ctx); !ok {
-		return 0, nil
+	// Check if all roots are lab targets before egress gate
+	roots, deadLettered, coolingDown := s.rediscoveryRoots()
+	allLab := len(roots) > 0
+	for _, root := range roots {
+		if !isLabHost(root) {
+			allLab = false
+			break
+		}
+	}
+	if !allLab {
+		if ok, _ := s.egressGateCheck(ctx); !ok {
+			return 0, nil
+		}
 	}
 	_ = s.requeueDueTargets(ctx)
-	roots, deadLettered, coolingDown := s.rediscoveryRoots()
 	scanned := 0
 	scanDiscoveries := 0
 	if len(roots) > 0 {

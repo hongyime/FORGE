@@ -66,6 +66,31 @@ func targetFeedPath() string {
 	return filepath.Join("feed", "targets.txt")
 }
 
+// Lab feed isolation: lab targets use a separate feed file with provenance
+// tracking. Lab feed targets bypass VPN and egress gates.
+const (
+	labFeedEnv        = "FORGE_LAB_TARGET_FEED"
+	labFeedDefault    = "feed/lab-targets.txt"
+	labFeedProvenance = "lab"
+)
+
+// labTargetFeedPath returns the lab feed file path, or empty if not configured.
+func labTargetFeedPath() string {
+	if p := strings.TrimSpace(os.Getenv(labFeedEnv)); p != "" {
+		return p
+	}
+	return ""
+}
+
+// isLabFeed reports whether the given feed path is the lab feed.
+func isLabFeed(path string) bool {
+	labPath := labTargetFeedPath()
+	if labPath == "" {
+		return false
+	}
+	return path == labPath
+}
+
 func feedMaxPerCycle() int {
 	raw := strings.TrimSpace(os.Getenv(feedMaxPerCycleEnv))
 	if raw == "" {
@@ -294,12 +319,16 @@ func (s *Server) feedLoop(ctx context.Context) {
 
 // feedTick runs one feed cycle behind the campaign and feed switches. Tests drive
 // it directly instead of waiting for the two-second ticker.
+// Lab feed targets bypass egress gate check.
 func (s *Server) feedTick(path string) {
 	if !s.campaignEnabled() || !s.feedEnabled() || !s.campaignHasCapacity() {
 		return
 	}
-	if ok, _ := s.egressGateCheck(context.Background()); !ok {
-		return
+	// Lab feed bypasses egress gate
+	if !isLabFeed(path) {
+		if ok, _ := s.egressGateCheck(context.Background()); !ok {
+			return
+		}
 	}
 	s.enqueueTrafficHosts(path)
 	if s.processFeedOnce(path) == 0 {
