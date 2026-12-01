@@ -19,7 +19,7 @@ type AnswerKey struct {
 	PassRule      PassRule    `json:"pass_rule"`
 }
 
-// Cell represents one vulnerability cell (level × module).
+// Cell represents one vulnerability cell (level x module).
 type Cell struct {
 	Level       string `json:"level"`
 	Module      string `json:"module"`

@@ -18,7 +18,7 @@ tears it down.
 - **No blocking.** All traffic is allowed and authorized scope.
 - The target list is auditable but does not gate traffic.
 - Guard/intercept are advisory (logging, approval requests) but not blocking.
-- Flat feed only — no dual-scoring or target classification.
+- Flat feed only - no dual-scoring or target classification.
 
 ## Methodology
 
