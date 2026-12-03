@@ -241,11 +241,15 @@ func TestFfufRecipeTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(raw)
-	if !strings.Contains(body, "maxtime 1800") {
-		t.Errorf("ffuf recipe missing maxtime 1800")
+	// The recipe loader caps a step's timeout_seconds at 600 (recipes.go
+	// MaxTimeoutSeconds, pinned by recipes_test.go), so the widened ffuf runs
+	// at the ceiling: maxtime 540 under a 600s step deadline. This is longer
+	// discovery than the old maxtime 40 / timeout 180 while still loading.
+	if !strings.Contains(body, "maxtime 540") {
+		t.Errorf("ffuf recipe missing maxtime 540")
 	}
-	if !strings.Contains(body, "timeout_seconds: 1860") {
-		t.Errorf("ffuf recipe missing timeout_seconds: 1860")
+	if !strings.Contains(body, "timeout_seconds: 600") {
+		t.Errorf("ffuf recipe missing timeout_seconds: 600")
 	}
 	if !strings.Contains(body, "-rate 50") {
 		t.Errorf("ffuf recipe must keep -rate 50")

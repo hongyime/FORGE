@@ -110,7 +110,10 @@ func TestTypedPostSkipsWithoutFoothold(t *testing.T) {
 		t.Fatalf("unscoped post ran tools: bash=%v web=%v", bash, web)
 	}
 
-	// Once task scope exists, post remains eligible without a foothold (ecd80893).
+	// Task 6 (foothold-flows): post is now gated on a foothold. A scoped task
+	// with no foothold is rejected at the gate with GateReasonNoFoothold — this
+	// reverses the earlier ecd80893 "post eligible without a foothold" behaviour,
+	// so post-exploitation never runs on a bare banner-cve finding.
 	// Use a fresh fixture because Part 1 intentionally records skipped
 	// task_tactical_states rows for taskID at iteration 1.
 	s2, task2, taskID2, cleanup2 := typedGoalFixture(t, "example.com")
@@ -124,13 +127,13 @@ func TestTypedPostSkipsWithoutFoothold(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run typed post without a foothold: %v", err)
 	}
-	joined := strings.Join(evidence, "\n")
-	if strings.Contains(joined, "[post "+SkipEvidencePrefix) || !strings.Contains(joined, "evidence sealed") {
-		t.Fatalf("evidence = %v, want scoped post without foothold to run and seal evidence", evidence)
+	wantNoFoothold := phaseSkipEvidence(phase.PhasePost, GateReasonNoFoothold)
+	if len(evidence) != 1 || evidence[0] != wantNoFoothold {
+		t.Fatalf("evidence = %v, want scoped post without a foothold to skip with %q", evidence, wantNoFoothold)
 	}
 	bash, web = calls2.snapshot()
 	if len(bash) != 0 || len(web) != 0 {
-		t.Fatalf("foothold-free post ran tools without matching vars: bash=%v web=%v", bash, web)
+		t.Fatalf("foothold-free post ran tools: bash=%v web=%v", bash, web)
 	}
 	if n := s2.engine.TotalLLMCalls(task2.ID); n != 0 {
 		t.Fatalf("llm_calls = %d, want 0", n)
