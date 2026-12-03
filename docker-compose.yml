@@ -44,6 +44,7 @@ services:
       FORGE_AGY_BROKER_SOCKET: /run/forge-agy-broker/agy-broker.sock
       PATH: /home/bryan/.local/share/fnm/node-versions/v26.11.1/installation/bin:/home/bryan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       FORGE_PG_DSN: postgres://${POSTGRES_USER:-forge}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-forge}?sslmode=disable
+      FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS: "8"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       FORGE_LLM_PROVIDER: ${FORGE_LLM_PROVIDER:-}
