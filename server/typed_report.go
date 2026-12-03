@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -120,6 +121,7 @@ func (s *Server) runTypedReport(ctx context.Context, t *Task, kind string) ([]st
 		notes = append(notes, "operator pack error: "+perr.Error())
 	} else {
 		evidence = append(evidence, "operator pack: "+packDir)
+		s.notifyOperatorPack(ctx, t, packDir)
 	}
 
 	evidence = append(evidence, notes...)
@@ -161,6 +163,26 @@ func (s *Server) typedReportFootholdKind(taskID int64, t *Task) string {
 		}
 	}
 	return footholdKindSession
+}
+
+// notifyOperatorPack logs that the pack is ready and, only when a notification
+// channel is enabled, emits one activity event whose message names the pack
+// directory. A missing or empty channel list is a quiet skip, never an error,
+// and no real email is sent from here.
+func (s *Server) notifyOperatorPack(ctx context.Context, t *Task, dir string) {
+	log.Printf("[report] operator pack ready: %s", dir)
+	if s == nil || s.m == nil || s.m.PG() == nil {
+		return
+	}
+	channels, err := s.m.PG().ListNotificationChannels(ctx)
+	if err != nil {
+		return
+	}
+	notice := operatorPackNotice(dir, channels)
+	if notice == nil || s.engine == nil {
+		return
+	}
+	s.engine.emitActivity(t, db.Activity{Worker: "report", Kind: "operator_pack", Summary: *notice})
 }
 
 // typedReportFindings loads the task's DB findings (with the report column so a

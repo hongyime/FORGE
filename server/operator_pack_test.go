@@ -5,7 +5,33 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"forge/db"
 )
+
+func TestPackNotifySkippedWhenNoChannel(t *testing.T) {
+	if got := operatorPackNotice("/data/tasks/7/pack", nil); got != nil {
+		t.Fatalf("notice = %q, want nil with no channel", *got)
+	}
+	disabled := false
+	chs := []*db.NotificationChannel{{Name: "email", Enabled: &disabled}}
+	if got := operatorPackNotice("/data/tasks/7/pack", chs); got != nil {
+		t.Fatalf("notice = %q, want nil with only a disabled channel", *got)
+	}
+}
+
+func TestPackNotifyIncludesPath(t *testing.T) {
+	dir := "/data/tasks/7/pack"
+	enabled := true
+	chs := []*db.NotificationChannel{{Name: "email", Enabled: &enabled}}
+	got := operatorPackNotice(dir, chs)
+	if got == nil {
+		t.Fatalf("notice = nil, want a message with one enabled channel")
+	}
+	if !strings.Contains(*got, dir) {
+		t.Fatalf("notice = %q, want it to contain %q", *got, dir)
+	}
+}
 
 func TestWriteOperatorPack(t *testing.T) {
 	root := t.TempDir()

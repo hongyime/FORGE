@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"forge/db"
 )
 
 // writeOperatorPack writes the operator take-home pack into dir (normally
@@ -72,6 +74,20 @@ func writeOperatorPack(dir string, footholdKind string, commands []string, creds
 		return "", err
 	}
 	return dir, nil
+}
+
+// operatorPackNotice returns the ready-notification message for the pack when
+// at least one notification channel is enabled, or nil when none is. It builds
+// no delivery and sends nothing: the report phase decides what to emit. This
+// keeps the no-channel case a quiet skip, never an error.
+func operatorPackNotice(dir string, channels []*db.NotificationChannel) *string {
+	for _, ch := range channels {
+		if ch != nil && ch.IsEnabled() {
+			msg := "operator pack ready: " + dir
+			return &msg
+		}
+	}
+	return nil
 }
 
 // copyOperatorPackFile copies src to dst mode 0600, creating dst's parent 0700.
