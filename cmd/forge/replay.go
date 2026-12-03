@@ -143,7 +143,7 @@ body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; 
 pre { background: #f5f5f5; padding: 1rem; overflow-x: auto; }
 code { background: #f5f5f5; padding: 0.2rem 0.4rem; }
 h1, h2, h3 { color: #333; }
-table { border-collapse: collapse; width: 100%; }
+table { border-collapse: collapse; width: 100%%; }
 th, td { border: 1px solid #ddd; padding: 0.5rem; text-align: left; }
 </style>
 </head>
