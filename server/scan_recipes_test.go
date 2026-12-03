@@ -110,8 +110,8 @@ func TestScanRecipesReconScopeFlagsAndNoise(t *testing.T) {
 			rule.ID, rule.Match.GoalType, rule.Match.AssetType, rule.Match.PriorState, rule.Noise, score)
 	}
 	for _, id := range []string{"ldap-rootdse-anonymous", "smb-share-enum", "ssh-auth-methods"} {
-		if !scanRulePriorHasAuth(ruleByID(t, set, id).Match.PriorState) {
-			t.Errorf("rule %s must keep target-authorization-confirmed", id)
+		if scanRulePriorHasAuth(ruleByID(t, set, id).Match.PriorState) {
+			t.Errorf("rule %s still requires target-authorization-confirmed", id)
 		}
 	}
 

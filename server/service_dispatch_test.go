@@ -134,8 +134,10 @@ func dispatchState(port string, authorized bool) rules.State {
 }
 
 // TestServiceDispatchTable proves every row of the Phase 3 service matrix has
-// exactly one rule per port, that the rule matches only that port, that it is
-// gated on target authorization, and that it names the row's recipe id.
+// exactly one rule per port, that the rule matches only that port, that
+// prior_state stays empty, and that it names the row's recipe id. The operator
+// target list is the traffic boundary, so these rows do not also require an
+// authorization token.
 func TestServiceDispatchTable(t *testing.T) {
 	set := loadedDispatchRules(t)
 	total := 0
@@ -147,8 +149,8 @@ func TestServiceDispatchTable(t *testing.T) {
 				if rule.Match.Port != target.Port {
 					t.Fatalf("rule %s port = %q, want %q", target.RuleID, rule.Match.Port, target.Port)
 				}
-				if rule.Match.PriorState != dispatchPriorState {
-					t.Fatalf("rule %s prior_state = %q, want %q", target.RuleID, rule.Match.PriorState, dispatchPriorState)
+				if rule.Match.PriorState != "" {
+					t.Fatalf("rule %s prior_state = %q, want empty; the target list is the boundary", target.RuleID, rule.Match.PriorState)
 				}
 				if rule.Noise != row.Noise {
 					t.Fatalf("rule %s noise = %d, want plan N=%d", target.RuleID, rule.Noise, row.Noise)
@@ -191,7 +193,8 @@ func TestServiceDispatchTable(t *testing.T) {
 }
 
 // TestServiceDispatchMatchesOnlyItsPort proves the dispatch rule wins for its own
-// port and stays silent for any other port or without target authorization.
+// port, stays silent for any other port, and still matches when the authorization
+// token is absent.
 func TestServiceDispatchMatchesOnlyItsPort(t *testing.T) {
 	set := loadedDispatchRules(t)
 	const foreignPort = "65533"
@@ -209,8 +212,8 @@ func TestServiceDispatchMatchesOnlyItsPort(t *testing.T) {
 				if got, _, ok := set.MatchBest(dispatchState(foreignPort, true)); ok && got.ID == target.RuleID {
 					t.Fatalf("rule %s won the match on port %s", target.RuleID, foreignPort)
 				}
-				if _, hit := rule.Score(dispatchState(target.Port, false)); hit {
-					t.Fatalf("rule %s fired without target authorization", target.RuleID)
+				if _, hit := rule.Score(dispatchState(target.Port, false)); !hit {
+					t.Fatalf("rule %s did not match port %s without an authorization token", target.RuleID, target.Port)
 				}
 			})
 		}

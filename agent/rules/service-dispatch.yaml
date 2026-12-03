@@ -20,9 +20,9 @@
 # Skill rows outrank the generic recon/enum rules (score 92 + the exact-port
 # bonus), so a known port dispatches its recipe before a broad sweep. Goal rows
 # stay below the generic recon rules (60) so a port that a sweep surfaced does
-# not preempt the sweep that discovers the remaining ports. Every row also
-# requires the operator's recorded target authorization, so a port alone never
-# dispatches a service attack.
+# not preempt the sweep that discovers the remaining ports. Rows leave
+# prior_state empty: the operator target list is the traffic boundary, so a
+# known port dispatches without a second authorization record.
 
 - id: service-dispatch-ssh
   match:

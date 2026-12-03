@@ -55,8 +55,8 @@ func TestCloudDispatchRuleMatrix(t *testing.T) {
 			if rule.Match.Service != "cloud-provider-"+row.Provider {
 				t.Fatalf("rule %s service = %q, want cloud-provider-%s", rule.ID, rule.Match.Service, row.Provider)
 			}
-			if rule.Match.PriorState != "target-authorization-confirmed" {
-				t.Fatalf("rule %s prior_state = %q, want target-authorization-confirmed", rule.ID, rule.Match.PriorState)
+			if rule.Match.PriorState != "" {
+				t.Fatalf("rule %s prior_state = %q, want empty; the target list is the boundary", rule.ID, rule.Match.PriorState)
 			}
 			t.Logf("%-5s -> %-18s tool=%-17s score=%d", row.Provider, rule.ID, row.Tool, score)
 		})

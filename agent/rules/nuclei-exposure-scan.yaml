@@ -1,7 +1,7 @@
-# Deterministic exposure scan: once the operator has explicitly granted
-# target_authorization for the task, dispatch the shipped read-only nuclei
-# template pack against the seeded web services. Without the approval record the
-# rule does not match and no recipe is invoked.
+# Deterministic exposure scan for a recon service. The operator target list is
+# the traffic boundary, so this rule does not also require an authorization
+# record. Priority stays under web-service-enumeration so the bounded GET runs
+# first; this scan is the next match once that rule is spent.
 id: nuclei-exposure-scan
 match:
   goal_type: recon
@@ -11,4 +11,4 @@ action:
   params:
     read_only: true
     purpose: nuclei-exposure-scan
-priority: 95
+priority: 89

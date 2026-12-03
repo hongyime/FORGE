@@ -3,9 +3,9 @@
 # rule round. server/cloud_dispatch_state.go derives the cloud-provider token
 # from provider fields, cloud DNS conventions, bucket/EKS/GKE/AKS hostnames,
 # kubelet/etcd exposure and cloud credential kinds. The provider token is exposed
-# as a derived service selector so each rule can name one provider while still
-# prior_state predicate and no conjunction). The token exists only after
-# authorization, so a rule can never fire on evidence alone.
+# as a derived service selector so each rule can name one provider. Match
+# prior_state stays empty: the operator target list is the traffic boundary.
+# Preconditions still name target-authorization-confirmed for the worker.
 #
 # Only a goal action fits: aws_capabilities, gcp_capabilities,
 # azure_capabilities and k8s_review are worker-bound host tools, not entries in

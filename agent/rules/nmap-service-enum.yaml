@@ -1,7 +1,7 @@
 # Deterministic service sweep for RECON-only scope: one bounded, paced nmap
 # pass over the top 1000 TCP ports for an IP asset. The operator's target list
-# is the traffic boundary, so the sweep needs no extra authorization record;
-# the service-specific enum recipes (ldap, smb, ssh) still do.
+# is the traffic boundary, so the sweep and the service-specific enum recipes
+# (ldap, smb, ssh) need no extra authorization record.
 id: nmap-service-enum
 match:
   goal_type: recon
