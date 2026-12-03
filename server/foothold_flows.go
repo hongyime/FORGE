@@ -1,0 +1,169 @@
+package server
+
+import (
+	"encoding/json"
+	"sort"
+	"strings"
+
+	"forge/db"
+)
+
+// Foothold flow names returned by selectFootholdFlows. These are the only
+// strings the router may emit.
+const (
+	flowCredential = "credential"
+	flowConfig     = "config"
+	flowCode       = "code"
+)
+
+// selectFootholdFlows is the deterministic foothold router. Given the enumerate
+// evidence already on a target — the task's assets and finding nodes — it
+// returns the sorted, unique set of attack flows to run: a subset of
+// credential, config, and code. It performs no I/O and makes no model call, so
+// a model outage can never change which flows run. See
+// .kiro/specs/foothold-flows/design.md.
+func selectFootholdFlows(assets []*db.Asset, findings []*db.Node) []string {
+	set := map[string]bool{}
+
+	// Open ports pick the credential and config flows.
+	for _, port := range footholdAssetPorts(assets) {
+		switch port {
+		case 22, 3389, 21, 23:
+			set[flowCredential] = true
+		case 161, 2049:
+			set[flowConfig] = true
+		}
+	}
+
+	// A leaked password in any asset text also selects the credential flow.
+	if strings.Contains(footholdAssetText(assets), "password=") {
+		set[flowCredential] = true
+	}
+
+	for _, n := range findings {
+		if n == nil || len(n.Payload) == 0 {
+			continue
+		}
+		text := strings.ToLower(string(n.Payload))
+		if strings.Contains(text, "password=") {
+			set[flowCredential] = true
+		}
+		if strings.Contains(text, "exposed-config") {
+			set[flowConfig] = true
+		}
+		if findingSelectsCodeFlow(n) {
+			set[flowCode] = true
+		}
+	}
+
+	flows := make([]string, 0, len(set))
+	for name := range set {
+		flows = append(flows, name)
+	}
+	sort.Strings(flows)
+	return flows
+}
+
+// footholdAssetPorts collects every open port recorded on the assets, from both
+// the scalar Port field and the OpenPorts list.
+func footholdAssetPorts(assets []*db.Asset) []int {
+	var ports []int
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		if a.Port != nil && *a.Port > 0 && *a.Port <= 65535 {
+			ports = append(ports, *a.Port)
+		}
+		for _, row := range a.OpenPorts {
+			if p, ok := typedOpenPortFromMap(row); ok {
+				ports = append(ports, p.Port)
+			}
+		}
+	}
+	return ports
+}
+
+// footholdAssetText returns the lower-cased free-text fields and open-port
+// banners of the assets, so a leaked `password=` in a banner is visible to the
+// router.
+func footholdAssetText(assets []*db.Asset) string {
+	var b strings.Builder
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		for _, s := range []string{a.PageTitle, a.ServiceName, a.ServiceType, a.AppName, a.AppDescription} {
+			if s != "" {
+				b.WriteString(s)
+				b.WriteByte('\n')
+			}
+		}
+		for _, row := range a.OpenPorts {
+			if banner := typedStringValue(row["banner"]); banner != "" {
+				b.WriteString(banner)
+				b.WriteByte('\n')
+			}
+			if version := typedStringValue(row["version"]); version != "" {
+				b.WriteString(version)
+				b.WriteByte('\n')
+			}
+		}
+	}
+	return strings.ToLower(b.String())
+}
+
+// findingSelectsCodeFlow reports whether a finding node selects the code flow.
+// It requires an evidence object that carries a non-empty nuclei template id
+// and an exploit or rce tag. A finding whose class is banner-cve is never a
+// code-flow selector: a version banner is not a foothold.
+func findingSelectsCodeFlow(n *db.Node) bool {
+	if findingVulnClass(n) == bannerConfirmVulnClass {
+		return false
+	}
+	for _, ev := range findingEvidenceObjects(n) {
+		if _, ok := templateIDFromEvidence(ev); !ok {
+			continue
+		}
+		if evidenceTagsHaveExploit(ev) {
+			return true
+		}
+	}
+	return false
+}
+
+// findingVulnClass reads the vulnclass recorded on a finding node payload.
+func findingVulnClass(n *db.Node) string {
+	if n == nil || len(n.Payload) == 0 {
+		return ""
+	}
+	var payload map[string]any
+	if json.Unmarshal(n.Payload, &payload) != nil {
+		return ""
+	}
+	vc, _ := payload["vulnclass"].(string)
+	return strings.TrimSpace(vc)
+}
+
+// evidenceTagsHaveExploit reports whether an evidence object's tags name an
+// exploit or rce check. The tags value may be a string or a list of strings.
+func evidenceTagsHaveExploit(ev map[string]any) bool {
+	tags := strings.ToLower(evidenceTagsString(ev))
+	return strings.Contains(tags, "exploit") || strings.Contains(tags, "rce")
+}
+
+func evidenceTagsString(ev map[string]any) string {
+	switch v := ev["tags"].(type) {
+	case string:
+		return v
+	case []any:
+		parts := make([]string, 0, len(v))
+		for _, it := range v {
+			if s, ok := it.(string); ok {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, ",")
+	}
+	return ""
+}
