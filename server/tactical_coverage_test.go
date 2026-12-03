@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/quick"
 	"time"
 
 	"forge/agent/recipes"
@@ -374,6 +375,92 @@ func TestCampaignCancelDoesNotStartNextTarget(t *testing.T) {
 	next, err := s.m.PG().NextLadderCandidate(taskID)
 	if err != nil || next == nil || next.Status != "queued" {
 		t.Fatalf("next=%v err=%v", next, err)
+	}
+}
+
+// TestTacticalTerminalStatus is the L1/O1 example: evade with the proxy off is
+// skipped header-only, evade with the proxy on is done, any other state with
+// zero executed steps is skipped with a non-empty reason, and one step is done.
+func TestTacticalTerminalStatus(t *testing.T) {
+	if st, rs := tacticalTerminalStatus("evade", 0, map[string]any{"proxy_active": false}); st != "skipped" || rs != "header-only" {
+		t.Fatalf("evade proxy off = %q/%q, want skipped/header-only", st, rs)
+	}
+	if st, rs := tacticalTerminalStatus("evade", 0, map[string]any{"proxy_active": true}); st != "done" || rs != "" {
+		t.Fatalf("evade proxy on = %q/%q, want done/empty", st, rs)
+	}
+	if st, rs := tacticalTerminalStatus("privesc", 0, nil); st != "skipped" || rs == "" {
+		t.Fatalf("privesc 0 steps = %q/%q, want skipped/non-empty", st, rs)
+	}
+	if st, rs := tacticalTerminalStatus("exfiltrate", 1, nil); st != "done" || rs != "" {
+		t.Fatalf("exfiltrate 1 step = %q/%q, want done/empty", st, rs)
+	}
+}
+
+// TestPropertyTacticalTerminalStatus is
+// Feature: finding-verdict-and-outcomes, Property 9: Tactical terminal status.
+func TestPropertyTacticalTerminalStatus(t *testing.T) {
+	otherStates := []string{"privesc", "persist", "pivot", "exfiltrate"}
+	f := func(proxyOn bool, stateIdx uint8, executed uint8) bool {
+		st, rs := tacticalTerminalStatus("evade", int(executed), map[string]any{"proxy_active": proxyOn})
+		if proxyOn {
+			if st != "done" || rs != "" {
+				return false
+			}
+		} else if st != "skipped" || rs != "header-only" {
+			return false
+		}
+		state := otherStates[int(stateIdx)%len(otherStates)]
+		ex := int(executed)
+		st2, rs2 := tacticalTerminalStatus(state, ex, nil)
+		if ex == 0 {
+			return st2 == "skipped" && rs2 != ""
+		}
+		return st2 == "done" && rs2 == ""
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPropertySkippedResume is
+// Feature: finding-verdict-and-outcomes, Property 10: Skipped resume is idempotent.
+// For any tactical state whose stored status is skipped, a later runTacticalPost
+// (via runTypedPost) leaves that state skipped.
+func TestPropertySkippedResume(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+	seedTypedGoalScope(t, s, taskID, "example.com")
+	seedTypedPostFootholdFact(t, task)
+	if err := s.m.PG().GrantApproval(taskID, db.ApprovalTargetAuthorization, "operator", "authorized"); err != nil {
+		t.Fatal(err)
+	}
+	// No recipe pack loads, so any state that did run would record zero steps.
+	s.engine.recipeSetFn = func(string) (*recipes.Set, error) { return nil, os.ErrNotExist }
+	f := func(idx [5]uint8) bool {
+		for _, state := range tacticalOrder {
+			if err := s.m.PG().SaveTacticalState(db.TacticalState{
+				TaskID: taskID, Iteration: 1, State: state, Status: "skipped",
+				Attempts: 1, Input: []byte(`{}`), Output: []byte(`{}`),
+			}); err != nil {
+				return false
+			}
+		}
+		if _, err := s.runTypedPost(context.Background(), task, "domain"); err != nil {
+			return false
+		}
+		rows, err := s.m.PG().LoadTacticalStates(taskID, 1)
+		if err != nil || len(rows) != len(tacticalOrder) {
+			return false
+		}
+		for _, row := range rows {
+			if row.Status != "skipped" {
+				return false
+			}
+		}
+		return true
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
 	}
 }
 

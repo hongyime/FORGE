@@ -98,12 +98,13 @@ func (s *Server) runTacticalPost(ctx context.Context, t *Task, kind string, task
 		if err := s.saveTactical(taskID, iteration, state, "active", "", input, map[string]any{}, nil); err != nil {
 			return evidence, err
 		}
-		ev, output, err := s.runTacticalState(ctx, t, taskID, state, vars, sat, anchors, &discovered)
+		ev, output, executed, err := s.runTacticalState(ctx, t, taskID, state, vars, sat, anchors, &discovered)
 		evidence = append(evidence, ev...)
 		if err != nil {
 			return evidence, err
 		}
-		if err := s.saveTactical(taskID, iteration, state, "done", "", input, output, ev); err != nil {
+		termStatus, termReason := tacticalTerminalStatus(state, executed, output)
+		if err := s.saveTactical(taskID, iteration, state, termStatus, termReason, input, output, ev); err != nil {
 			return evidence, err
 		}
 	}
@@ -120,48 +121,76 @@ func (s *Server) runTacticalPost(ctx context.Context, t *Task, kind string, task
 	return evidence, nil
 }
 
-func (s *Server) runTacticalState(ctx context.Context, t *Task, taskID int64, state string, vars map[string]any, sat map[string]bool, anchors []int64, discovered *[]string) ([]string, map[string]any, error) {
+// runTacticalState runs one post state and returns its evidence lines, output
+// map, and executed, the number of recipe steps that actually ran "ok". Evade
+// records a posture only and never runs a step, so it returns 0 and the terminal
+// status is derived from proxy_active instead.
+func (s *Server) runTacticalState(ctx context.Context, t *Task, taskID int64, state string, vars map[string]any, sat map[string]bool, anchors []int64, discovered *[]string) ([]string, map[string]any, int, error) {
 	switch state {
 	case "evade":
 		out := evasionPosture(s.proxyAddr(), personaTLS(t))
 		line := fmt.Sprintf("evade proxy_active=%t utls_guaranteed=%t firefox_guaranteed=%t tls_target=%s",
 			out["proxy_active"], out["utls_guaranteed"], out["firefox_guaranteed"], out["tls_target"])
-		return []string{line}, out, nil
+		return []string{line}, out, 0, nil
 	case "privesc":
-		ev, err := s.runTypedPostPacks(ctx, t, taskID, []string{"privesc-recipes", "lolbins-recipes"}, vars, sat, anchors, discovered)
-		return ev, map[string]any{"os": typedHostOSFromSat(sat)}, err
+		ev, executed, err := s.runTypedPostPacks(ctx, t, taskID, []string{"privesc-recipes", "lolbins-recipes"}, vars, sat, anchors, discovered)
+		return ev, map[string]any{"os": typedHostOSFromSat(sat)}, executed, err
 	case "persist":
-		ev, err := s.runTypedPostPacks(ctx, t, taskID, []string{"persistence-recipes"}, vars, sat, anchors, discovered)
+		ev, executed, err := s.runTypedPostPacks(ctx, t, taskID, []string{"persistence-recipes"}, vars, sat, anchors, discovered)
 		if err != nil {
-			return ev, nil, err
+			return ev, nil, executed, err
 		}
 		samlEv, samlOut := s.maybeForgeSAML(t, taskID)
 		ev = append(ev, samlEv...)
-		return ev, samlOut, nil
+		// A forged SAML assertion counts as one executed step; not-run and
+		// skipped do not.
+		if v, _ := samlOut["saml"].(string); v == "forged" {
+			executed++
+		}
+		return ev, samlOut, executed, nil
 	case "pivot":
-		ev, err := s.runTypedPostPacks(ctx, t, taskID, []string{"lateral-recipes-ad"}, vars, sat, anchors, discovered)
+		ev, executed, err := s.runTypedPostPacks(ctx, t, taskID, []string{"lateral-recipes-ad"}, vars, sat, anchors, discovered)
 		if err != nil {
-			return ev, nil, err
+			return ev, nil, executed, err
 		}
 		extra := s.authorizedPivotHosts(t, taskID)
 		if discovered != nil {
 			*discovered = append(*discovered, extra...)
 		}
-		return ev, map[string]any{"hosts": extra}, nil
+		return ev, map[string]any{"hosts": extra}, executed, nil
 	case "exfiltrate":
-		ev, err := s.runTypedPostPacks(ctx, t, taskID, []string{"exfil-recipes", "chain-recipes"}, vars, sat, anchors, discovered)
+		ev, executed, err := s.runTypedPostPacks(ctx, t, taskID, []string{"exfil-recipes", "chain-recipes"}, vars, sat, anchors, discovered)
 		if err != nil {
-			return ev, nil, err
+			return ev, nil, executed, err
 		}
+		// Sealing the evidence manifest is not a recipe step and does not count.
 		n, sealErr := s.sealTaskEvidence(t, taskID)
 		if sealErr != nil {
-			return ev, nil, sealErr
+			return ev, nil, executed, sealErr
 		}
 		ev = append(ev, fmt.Sprintf("evidence sealed entries=%d", n))
-		return ev, map[string]any{"sealed": true, "entries": n}, nil
+		return ev, map[string]any{"sealed": true, "entries": n}, executed, nil
 	default:
-		return nil, nil, fmt.Errorf("tactical state %s is unknown", state)
+		return nil, nil, 0, fmt.Errorf("tactical state %s is unknown", state)
 	}
+}
+
+// tacticalTerminalStatus decides the single terminal status a post state is
+// saved with. Evade is skipped with reason header-only when the proxy is off
+// (a header-only posture and the status line are not executed steps); with the
+// proxy on it is done. Every other state is skipped with a non-empty reason when
+// no recipe step ran, and done once at least one step ran.
+func tacticalTerminalStatus(state string, executed int, output map[string]any) (status, reason string) {
+	if state == "evade" {
+		if active, _ := output["proxy_active"].(bool); !active {
+			return "skipped", "header-only"
+		}
+		return "done", ""
+	}
+	if executed == 0 {
+		return "skipped", "no executed steps"
+	}
+	return "done", ""
 }
 
 func (s *Server) proxyAddr() string {

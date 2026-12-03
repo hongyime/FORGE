@@ -93,7 +93,8 @@ func (s *Server) runTypedPostCleanup(ctx context.Context, t *Task, kind string) 
 	}
 	sat := s.typedPostStateSet(taskID, facts, true)
 	sat["cleanup-pending"] = true
-	return s.runTypedPostPacks(ctx, t, taskID, []string{typedPostCleanupSkill}, typedPostVars(t, kind, s.ladderGoal(t), assets, facts), sat, typedReconAnchors(assets), nil)
+	ev, _, err := s.runTypedPostPacks(ctx, t, taskID, []string{typedPostCleanupSkill}, typedPostVars(t, kind, s.ladderGoal(t), assets, facts), sat, typedReconAnchors(assets), nil)
+	return ev, err
 }
 
 func typedCleanupDoneKey(taskID int64) string {
@@ -314,13 +315,18 @@ func typedPostVars(t *Task, kind, goal string, assets []*db.Asset, facts []*db.N
 // them through the same invoker, transport hook and step recorder the other
 // typed phases use. A pack that cannot be loaded or a recipe whose declared
 // variables are unavailable is skipped with evidence, never a failure.
-func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, skills []string, vars map[string]any, sat map[string]bool, anchors []int64, found *[]string) ([]string, error) {
+// runTypedPostPacks returns the accumulated evidence lines and executed, the
+// number of recipe steps whose status is "ok". A recipe that records no steps
+// does not increment executed. The terminal tactical status (done vs skipped)
+// is derived from executed by tacticalTerminalStatus.
+func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, skills []string, vars map[string]any, sat map[string]bool, anchors []int64, found *[]string) ([]string, int, error) {
 	inv, cleanup := s.engine.recipeInvoker(ctx, t)
 	defer cleanup()
 	if inv == nil {
-		return nil, fmt.Errorf("typed post: recipe invoker unavailable")
+		return nil, 0, fmt.Errorf("typed post: recipe invoker unavailable")
 	}
 	evidence := []string{}
+	executed := 0
 	recipesRun, recipesRefused, recipesSkipped := 0, 0, 0
 	var firstErr error
 	recordErr := func(err error) {
@@ -378,7 +384,11 @@ func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, s
 			fields := map[string]any{"pack": skill, "produces": rec.Produces}
 			if len(res.Steps) > 0 {
 				for _, step := range res.Steps {
-					recordErr(s.recordTypedRecipeStep(t, "post", rec.ID, step.Tool, fields, typedEnumStepStatus(step), step.Output, step.Error, rec.Noise, anchors))
+					stepStatus := typedEnumStepStatus(step)
+					if stepStatus == "ok" {
+						executed++
+					}
+					recordErr(s.recordTypedRecipeStep(t, "post", rec.ID, step.Tool, fields, stepStatus, step.Output, step.Error, rec.Noise, anchors))
 				}
 			} else {
 				errText := ""
@@ -404,9 +414,9 @@ func (s *Server) runTypedPostPacks(ctx context.Context, t *Task, taskID int64, s
 		evidence = append(evidence, "post no eligible recipes")
 	}
 	if firstErr != nil {
-		return evidence, firstErr
+		return evidence, executed, firstErr
 	}
-	return evidence, nil
+	return evidence, executed, nil
 }
 
 func typedPostPreconditionsMet(preconditions []string, sat map[string]bool) bool {
