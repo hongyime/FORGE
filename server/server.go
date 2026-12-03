@@ -1451,6 +1451,20 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		out["asset_counts"] = counts
 	}
 
+	// Global outcome counters (authenticated only; never on /api/health). A query
+	// error is a 500, not silently-zeroed counts.
+	snap, err := s.m.PG().OutcomeCounts(r.Context(), time.Now())
+	if err != nil {
+		writeErr(w, 500, "stats unavailable")
+		return
+	}
+	out["tasks_by_status"] = snap.TasksByStatus
+	out["terminal_success"] = snap.TerminalSuccess
+	out["created_older_than_15m"] = snap.CreatedOlderThan15m
+	out["admission_source"] = snap.AdmissionSource
+	out["decision_source"] = snap.DecisionSource
+	out["verifier_state"] = snap.VerifierState
+
 	// resolve the task: explicit ?task=<id> binds to that task (so a detail view
 	// never silently follows a globally-changed active task); empty = active.
 	taskParam := r.URL.Query().Get("task")

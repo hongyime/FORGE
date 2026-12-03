@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -372,6 +373,143 @@ func (d *DB) SetParentRef(id int64, parentRef string) error {
 }
 
 // ListTasks returns alive tasks with pinned tasks first, then newest ids.
+// OutcomeSnapshot is the global outcome payload attached to GET /api/stats. It
+// is deliberately kept off the unauthenticated GET /api/health liveness route.
+type OutcomeSnapshot struct {
+	TasksByStatus       map[string]int `json:"tasks_by_status"`
+	TerminalSuccess     float64        `json:"terminal_success"`
+	CreatedOlderThan15m int            `json:"created_older_than_15m"`
+	AdmissionSource     map[string]int `json:"admission_source"`
+	DecisionSource      map[string]int `json:"decision_source"`
+	VerifierState       map[string]int `json:"verifier_state"`
+}
+
+// zeroOutcomeSnapshot returns a snapshot with every documented key present and
+// zeroed, so the JSON shape is stable even with no rows or a nil database.
+func zeroOutcomeSnapshot() *OutcomeSnapshot {
+	snap := &OutcomeSnapshot{
+		TasksByStatus:   map[string]int{"created": 0, "running": 0, "paused": 0, "done": 0, "failed": 0, "timeout": 0},
+		AdmissionSource: map[string]int{"manual": 0, "feed": 0, "endpoint": 0},
+		DecisionSource:  map[string]int{"rule": 0, "recipe": 0, "planner": 0, "budget": 0, "unknown": 0},
+		VerifierState:   map[string]int{"": 0, "nuclei-match": 0, "queued": 0},
+	}
+	return snap
+}
+
+// OutcomeCounts reports the global task and finding outcome mix as of now.
+// Alive means deleted_at IS NULL AND archived_at IS NULL. A nil database returns
+// zero counts without an error. terminal_success is done / (done + failed +
+// timeout) over alive rows, 0 when that divisor is 0; timeout is in the divisor
+// only. created_older_than_15m counts alive created rows whose created_at is
+// strictly before now minus 15 minutes.
+func (d *DB) OutcomeCounts(ctx context.Context, now time.Time) (*OutcomeSnapshot, error) {
+	snap := zeroOutcomeSnapshot()
+	if d == nil {
+		return snap, nil
+	}
+
+	const aliveTasks = `FROM tasks WHERE deleted_at IS NULL AND archived_at IS NULL`
+
+	statusRows, err := d.QueryContext(ctx, `SELECT status, count(*) `+aliveTasks+` GROUP BY status`)
+	if err != nil {
+		return nil, err
+	}
+	for statusRows.Next() {
+		var status string
+		var n int
+		if err := statusRows.Scan(&status, &n); err != nil {
+			statusRows.Close()
+			return nil, err
+		}
+		snap.TasksByStatus[status] = n
+	}
+	if err := statusRows.Err(); err != nil {
+		statusRows.Close()
+		return nil, err
+	}
+	statusRows.Close()
+
+	divisor := snap.TasksByStatus["done"] + snap.TasksByStatus["failed"] + snap.TasksByStatus["timeout"]
+	if divisor > 0 {
+		snap.TerminalSuccess = float64(snap.TasksByStatus["done"]) / float64(divisor)
+	}
+
+	cutoff := now.Add(-15 * time.Minute)
+	if err := d.QueryRowContext(ctx,
+		`SELECT count(*) `+aliveTasks+` AND status='created' AND created_at < $1`, cutoff,
+	).Scan(&snap.CreatedOlderThan15m); err != nil {
+		return nil, err
+	}
+
+	admRows, err := d.QueryContext(ctx, `SELECT admission_source, count(*) `+aliveTasks+` GROUP BY admission_source`)
+	if err != nil {
+		return nil, err
+	}
+	for admRows.Next() {
+		var src string
+		var n int
+		if err := admRows.Scan(&src, &n); err != nil {
+			admRows.Close()
+			return nil, err
+		}
+		if _, ok := snap.AdmissionSource[src]; ok {
+			snap.AdmissionSource[src] = n
+		}
+	}
+	if err := admRows.Err(); err != nil {
+		admRows.Close()
+		return nil, err
+	}
+	admRows.Close()
+
+	decRows, err := d.QueryContext(ctx, `SELECT metadata->>'decision_source', count(*) FROM activity GROUP BY metadata->>'decision_source'`)
+	if err != nil {
+		return nil, err
+	}
+	for decRows.Next() {
+		var src sql.NullString
+		var n int
+		if err := decRows.Scan(&src, &n); err != nil {
+			decRows.Close()
+			return nil, err
+		}
+		key := "unknown"
+		if src.Valid {
+			switch src.String {
+			case "rule", "recipe", "planner", "budget":
+				key = src.String
+			}
+		}
+		snap.DecisionSource[key] += n
+	}
+	if err := decRows.Err(); err != nil {
+		decRows.Close()
+		return nil, err
+	}
+	decRows.Close()
+
+	vsRows, err := d.QueryContext(ctx, `SELECT COALESCE(verifier_state,''), count(*) FROM findings GROUP BY verifier_state`)
+	if err != nil {
+		return nil, err
+	}
+	for vsRows.Next() {
+		var state string
+		var n int
+		if err := vsRows.Scan(&state, &n); err != nil {
+			vsRows.Close()
+			return nil, err
+		}
+		snap.VerifierState[state] = n
+	}
+	if err := vsRows.Err(); err != nil {
+		vsRows.Close()
+		return nil, err
+	}
+	vsRows.Close()
+
+	return snap, nil
+}
+
 func (d *DB) ListTasks() ([]*Task, error) {
 
 	rows, err := d.Query(`SELECT ` + taskCols + ` FROM tasks WHERE deleted_at IS NULL

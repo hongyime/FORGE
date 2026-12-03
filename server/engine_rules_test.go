@@ -198,6 +198,41 @@ func TestEngineRuleLayerMissFallsThroughToPlanner(t *testing.T) {
 		meta.DecisionSource, plannerCalls, e.TotalLLMCalls(task.ID))
 }
 
+// TestStatsDecisionSourceCounts proves Requirement 5.4 over HTTP: a fixture with
+// one rule activity and one recipe activity returns decision_source rule=1 and
+// recipe=1 on the authenticated GET /api/stats payload.
+func TestStatsDecisionSourceCounts(t *testing.T) {
+	s, _, request := trafficEvidenceServer(t)
+	pg := s.m.pg
+	task, err := s.m.CreateTask("decision source fixture", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.m.DeleteTask(task.ID, DeleteTaskOptions{DeleteAssets: true}) })
+	// Deterministic slate: exactly one rule and one recipe decision activity.
+	if _, err := pg.Exec(`DELETE FROM activity`); err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{"rule", "recipe"} {
+		if _, err := pg.Exec(`INSERT INTO activity(exploration_id, metadata) VALUES($1, jsonb_build_object('decision_source',$2::text))`, task.ExpID, src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := request("GET", "/api/stats", "")
+	if w.Code != 200 {
+		t.Fatalf("GET /api/stats = %d body=%s", w.Code, w.Body.String())
+	}
+	var out struct {
+		DecisionSource map[string]int `json:"decision_source"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.DecisionSource["rule"] != 1 || out.DecisionSource["recipe"] != 1 {
+		t.Fatalf("decision_source = %v, want rule=1 recipe=1", out.DecisionSource)
+	}
+}
+
 // TestRulesDirEnvOverride pins the test/packaging override used by startup.
 func TestRulesDirEnvOverride(t *testing.T) {
 	dir := t.TempDir()

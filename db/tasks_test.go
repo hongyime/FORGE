@@ -1,12 +1,292 @@
 package db
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"sync"
 	"testing"
+	"testing/quick"
 	"time"
 )
+
+// isolatedOutcomeDB opens a throwaway database so OutcomeCounts, which aggregates
+// the whole tasks/findings/activity tables, is not polluted by other tests
+// sharing forge_test. The database is dropped on cleanup.
+func isolatedOutcomeDB(t *testing.T) *DB {
+	t.Helper()
+	base := testDSN(t) // skips when no test database is configured
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatalf("parse test dsn: %v", err)
+	}
+	name := fmt.Sprintf("forge_test_o%d", time.Now().UnixNano())
+	u.Path = "/" + name
+	d, err := Open(u.String())
+	if err != nil {
+		t.Fatalf("open isolated db %q: %v", name, err)
+	}
+	t.Cleanup(func() {
+		d.Close()
+		admin := *u
+		admin.Path = "/postgres"
+		if a, err := sql.Open("pgx", admin.String()); err == nil {
+			defer a.Close()
+			_, _ = a.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`)
+		}
+	})
+	return d
+}
+
+var outcomeStatuses = []string{"created", "running", "paused", "done", "failed", "timeout"}
+
+// outcomeFixtureTasks creates k tasks in the given database and returns their ids.
+func outcomeFixtureTasks(t *testing.T, d *DB, k int) []int64 {
+	t.Helper()
+	ids := make([]int64, k)
+	for i := range ids {
+		task, err := d.CreateTask("outcome fixture", "outcome goal", nil, 0, 0)
+		if err != nil {
+			t.Fatalf("create fixture task: %v", err)
+		}
+		ids[i] = task.ID
+	}
+	return ids
+}
+
+// TestOutcomeCountsFrozenClock checks every OutcomeCounts task field with a
+// frozen clock: the alive filter, the terminal-success divisor (timeout counts
+// in the divisor only), the strict 15-minute boundary, and the admission
+// partition. (Requirements 3.1-3.4, 4.1-4.4.)
+func TestOutcomeCountsFrozenClock(t *testing.T) {
+	d := isolatedOutcomeDB(t)
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	old := now.Add(-20 * time.Minute)
+	exactly := now.Add(-15 * time.Minute)
+	mk := func(status, admission string, createdAt time.Time, deleted, archived bool) {
+		task, err := d.CreateTask("outcome", "goal", nil, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var del, arch any
+		if deleted {
+			del = createdAt
+		}
+		if archived {
+			arch = createdAt
+		}
+		if _, err := d.Exec(`UPDATE tasks SET status=$2, admission_source=$3, created_at=$4, deleted_at=$5, archived_at=$6 WHERE id=$1`,
+			task.ID, status, admission, createdAt, del, arch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk("done", "manual", old, false, false)
+	mk("done", "feed", old, false, false)
+	mk("failed", "manual", old, false, false)
+	mk("timeout", "endpoint", old, false, false)
+	mk("created", "manual", old, false, false)       // older than 15m -> counts
+	mk("created", "feed", now, false, false)         // equal to now -> not counted
+	mk("created", "endpoint", exactly, false, false) // exactly 15m -> not counted (strict)
+	mk("running", "manual", old, false, false)
+	mk("paused", "manual", old, false, false)
+	mk("done", "manual", old, true, false) // deleted -> excluded
+	mk("done", "manual", old, false, true) // archived -> excluded
+
+	snap, err := d.OutcomeCounts(context.Background(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatus := map[string]int{"created": 3, "running": 1, "paused": 1, "done": 2, "failed": 1, "timeout": 1}
+	for k, v := range wantStatus {
+		if snap.TasksByStatus[k] != v {
+			t.Fatalf("tasks_by_status[%q] = %d, want %d (full: %v)", k, snap.TasksByStatus[k], v, snap.TasksByStatus)
+		}
+	}
+	if snap.TerminalSuccess != 0.5 {
+		t.Fatalf("terminal_success = %v, want 0.5 (done 2 / done+failed+timeout 4)", snap.TerminalSuccess)
+	}
+	if snap.CreatedOlderThan15m != 1 {
+		t.Fatalf("created_older_than_15m = %d, want 1", snap.CreatedOlderThan15m)
+	}
+	wantAdm := map[string]int{"manual": 5, "feed": 2, "endpoint": 2}
+	for k, v := range wantAdm {
+		if snap.AdmissionSource[k] != v {
+			t.Fatalf("admission_source[%q] = %d, want %d (full: %v)", k, snap.AdmissionSource[k], v, snap.AdmissionSource)
+		}
+	}
+}
+
+// TestPropertyAliveTaskCounts is
+// Feature: finding-verdict-and-outcomes, Property 5: Alive task counts and terminal success.
+func TestPropertyAliveTaskCounts(t *testing.T) {
+	d := isolatedOutcomeDB(t)
+	ids := outcomeFixtureTasks(t, d, 6)
+	now := time.Now()
+	f := func(st [6]uint8, flags [6]uint8) bool {
+		want := map[string]int{"created": 0, "running": 0, "paused": 0, "done": 0, "failed": 0, "timeout": 0}
+		for i, id := range ids {
+			status := outcomeStatuses[int(st[i])%len(outcomeStatuses)]
+			deleted := flags[i]&1 == 1
+			archived := flags[i]&2 == 2
+			var del, arch any
+			if deleted {
+				del = now
+			}
+			if archived {
+				arch = now
+			}
+			if _, err := d.Exec(`UPDATE tasks SET status=$2, deleted_at=$3, archived_at=$4 WHERE id=$1`, id, status, del, arch); err != nil {
+				return false
+			}
+			if !deleted && !archived {
+				want[status]++
+			}
+		}
+		snap, err := d.OutcomeCounts(context.Background(), now)
+		if err != nil {
+			return false
+		}
+		for k, v := range want {
+			if snap.TasksByStatus[k] != v {
+				return false
+			}
+		}
+		div := want["done"] + want["failed"] + want["timeout"]
+		wantTS := 0.0
+		if div > 0 {
+			wantTS = float64(want["done"]) / float64(div)
+		}
+		return snap.TerminalSuccess == wantTS
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPropertyCreatedTaskAge is
+// Feature: finding-verdict-and-outcomes, Property 6: Created-task age.
+func TestPropertyCreatedTaskAge(t *testing.T) {
+	d := isolatedOutcomeDB(t)
+	ids := outcomeFixtureTasks(t, d, 6)
+	now := time.Now()
+	cutoff := now.Add(-15 * time.Minute)
+	f := func(mins [6]uint8, st [6]uint8) bool {
+		want := 0
+		for i, id := range ids {
+			status := outcomeStatuses[int(st[i])%len(outcomeStatuses)]
+			createdAt := now.Add(-time.Duration(int(mins[i])%40) * time.Minute)
+			if _, err := d.Exec(`UPDATE tasks SET status=$2, created_at=$3, deleted_at=NULL, archived_at=NULL WHERE id=$1`, id, status, createdAt); err != nil {
+				return false
+			}
+			if status == "created" && createdAt.Before(cutoff) {
+				want++
+			}
+		}
+		snap, err := d.OutcomeCounts(context.Background(), now)
+		return err == nil && snap.CreatedOlderThan15m == want
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPropertyAdmissionSourcePartition is
+// Feature: finding-verdict-and-outcomes, Property 7: Admission source partition.
+func TestPropertyAdmissionSourcePartition(t *testing.T) {
+	d := isolatedOutcomeDB(t)
+	ids := outcomeFixtureTasks(t, d, 6)
+	now := time.Now()
+	sources := []string{"manual", "feed", "endpoint"}
+	f := func(src [6]uint8, flags [6]uint8) bool {
+		want := map[string]int{"manual": 0, "feed": 0, "endpoint": 0}
+		for i, id := range ids {
+			s := sources[int(src[i])%len(sources)]
+			deleted := flags[i]&1 == 1
+			var del any
+			if deleted {
+				del = now
+			}
+			if _, err := d.Exec(`UPDATE tasks SET admission_source=$2, deleted_at=$3, archived_at=NULL WHERE id=$1`, id, s, del); err != nil {
+				return false
+			}
+			if !deleted {
+				want[s]++
+			}
+		}
+		snap, err := d.OutcomeCounts(context.Background(), now)
+		if err != nil {
+			return false
+		}
+		for k, v := range want {
+			if snap.AdmissionSource[k] != v {
+				return false
+			}
+		}
+		return true
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPropertyDecisionSourceBuckets is
+// Feature: finding-verdict-and-outcomes, Property 8: Decision source buckets.
+func TestPropertyDecisionSourceBuckets(t *testing.T) {
+	d := isolatedOutcomeDB(t)
+	task, err := d.CreateTask("decision source", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Clean slate: OutcomeCounts aggregates every activity row.
+	if _, err := d.Exec(`DELETE FROM activity`); err != nil {
+		t.Fatal(err)
+	}
+	const k = 6
+	actIDs := make([]int64, k)
+	for i := range actIDs {
+		if err := d.QueryRow(`INSERT INTO activity(exploration_id, metadata) VALUES($1,'{}') RETURNING id`, task.ExplorationID).Scan(&actIDs[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		meta   string
+		bucket string
+	}{
+		{`{"decision_source":"rule"}`, "rule"},
+		{`{"decision_source":"recipe"}`, "recipe"},
+		{`{"decision_source":"planner"}`, "planner"},
+		{`{"decision_source":"budget"}`, "budget"},
+		{`{"decision_source":""}`, "unknown"},
+		{`{"decision_source":"other"}`, "unknown"},
+		{`{}`, "unknown"},
+	}
+	now := time.Now()
+	f := func(idx [k]uint8) bool {
+		want := map[string]int{"rule": 0, "recipe": 0, "planner": 0, "budget": 0, "unknown": 0}
+		for i, id := range actIDs {
+			c := cases[int(idx[i])%len(cases)]
+			if _, err := d.Exec(`UPDATE activity SET metadata=$2 WHERE id=$1`, id, c.meta); err != nil {
+				return false
+			}
+			want[c.bucket]++
+		}
+		snap, err := d.OutcomeCounts(context.Background(), now)
+		if err != nil {
+			return false
+		}
+		for k, v := range want {
+			if snap.DecisionSource[k] != v {
+				return false
+			}
+		}
+		return true
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestTaskLifecycleAndDeleteCascade(t *testing.T) {
 	d, err := Open(testDSN(t))
