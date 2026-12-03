@@ -1274,6 +1274,14 @@ export interface Stats {
   roe_enabled: boolean;
   findings_confirmed: number;
   active_task?: Partial<Task>;
+  // Outcome counters from GET /api/stats (authenticated only; never on
+  // /api/health). All optional so an older payload still renders.
+  tasks_by_status?: Record<string, number>;
+  terminal_success?: number;
+  created_older_than_15m?: number;
+  admission_source?: Record<string, number>;
+  decision_source?: Record<string, number>;
+  verifier_state?: Record<string, number>;
 }
 
 // ---- Intercept Rules ----

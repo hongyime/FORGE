@@ -42,6 +42,8 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { OutcomeStrip } from "./outcome-strip";
+
 // -- helpers ------------------------------------------------------------------
 
 // Compact relative time. Returns the "{n}{unit}" fragment, or null when there is
@@ -630,6 +632,9 @@ export default function DashboardPage() {
             {message}
           </p>
         ))}
+
+      {/* -- Outcome strip: authenticated GET /api/stats counters -- */}
+      <OutcomeStrip stats={stats} />
 
       {/* -- Row 1: 5 stat cards -- */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
