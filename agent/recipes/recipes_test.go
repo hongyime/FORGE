@@ -1,12 +1,84 @@
 package recipes
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"testing"
+	"testing/quick"
 )
+
+func recipeIDs(s *Set) []string {
+	ids := make([]string, 0, s.Len())
+	for _, r := range s.Recipes() {
+		ids = append(ids, r.ID)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func equalRecipeIDs(a, b *Set) bool {
+	ida, idb := recipeIDs(a), recipeIDs(b)
+	if len(ida) != len(idb) {
+		return false
+	}
+	for i := range ida {
+		if ida[i] != idb[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestLoadSkillAliasAndUnknown is the R1 example: the privilege-escalation name
+// and privesc-recipes return the same catalog body, and an unknown skill errors.
+func TestLoadSkillAliasAndUnknown(t *testing.T) {
+	root := filepath.Join(repoRoot(t), "skills")
+	alias, err := LoadSkill(root, "privilege-escalation-recipes")
+	if err != nil {
+		t.Fatalf("load alias: %v", err)
+	}
+	canonical, err := LoadSkill(root, "privesc-recipes")
+	if err != nil {
+		t.Fatalf("load privesc: %v", err)
+	}
+	if !equalRecipeIDs(alias, canonical) {
+		t.Fatalf("alias ids %v != privesc ids %v", recipeIDs(alias), recipeIDs(canonical))
+	}
+	if alias.Len() <= 3 {
+		t.Fatalf("alias returned %d recipes, want the larger privesc catalog", alias.Len())
+	}
+	if _, err := LoadSkill(root, "no-such-skill-xyz"); err == nil {
+		t.Fatal("unknown skill did not return an error")
+	}
+}
+
+// TestPropertyPrivilegeEscalationAlias is
+// Feature: finding-verdict-and-outcomes, Property 11: Privilege-escalation catalog alias.
+func TestPropertyPrivilegeEscalationAlias(t *testing.T) {
+	root := filepath.Join(repoRoot(t), "skills")
+	alias, err := LoadSkill(root, "privilege-escalation-recipes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := LoadSkill(root, "privesc-recipes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalRecipeIDs(alias, canonical) {
+		t.Fatalf("alias ids %v != privesc ids %v", recipeIDs(alias), recipeIDs(canonical))
+	}
+	f := func(n uint16) bool {
+		_, err := LoadSkill(root, fmt.Sprintf("nonexistent-skill-%d", n))
+		return err != nil
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func writeRecipeFile(t *testing.T, dir, name, body string) string {
 	t.Helper()

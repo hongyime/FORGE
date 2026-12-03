@@ -101,11 +101,22 @@ func Scan(root string) (map[string]*Set, error) {
 	return out, nil
 }
 
-// LoadSkill loads one skill's recipes from <root>/<skill>/recipes.
+// skillAliases maps a reference skill name onto the directory whose recipes it
+// loads. The privilege-escalation ladder name resolves to the privesc-recipes
+// catalog, so both names return the same recipe body (one catalog, not two).
+var skillAliases = map[string]string{
+	"privilege-escalation-recipes": "privesc-recipes",
+}
+
+// LoadSkill loads one skill's recipes from <root>/<skill>/recipes, resolving a
+// skill alias first.
 func LoadSkill(root, skill string) (*Set, error) {
 	skill = strings.TrimSpace(skill)
 	if !kebabID.MatchString(skill) {
 		return nil, fmt.Errorf("recipes: invalid skill %q", skill)
+	}
+	if alias, ok := skillAliases[skill]; ok {
+		skill = alias
 	}
 	return LoadDir(filepath.Join(root, skill, "recipes"))
 }

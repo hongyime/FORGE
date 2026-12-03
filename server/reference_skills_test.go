@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,8 +9,10 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"testing/quick"
 	"unicode/utf8"
 
+	"forge/agent/recipes"
 	"forge/internal/norma/skill"
 
 	"gopkg.in/yaml.v3"
@@ -120,6 +123,55 @@ func TestReferenceSkills(t *testing.T) {
 			t.Logf("loader name=%s body_chars=%d recipes=%d", got.Name, utf8.RuneCountInString(body), len(recipes))
 		})
 	}
+
+	// Requirement 10.5: the privilege-escalation ladder name resolves to the
+	// larger privesc-recipes catalog, not the three-file reference pack.
+	skillsRoot := filepath.Join(root, "skills")
+	alias, err := recipes.LoadSkill(skillsRoot, "privilege-escalation-recipes")
+	if err != nil {
+		t.Fatalf("load privilege-escalation alias: %v", err)
+	}
+	privesc, err := recipes.LoadSkill(skillsRoot, "privesc-recipes")
+	if err != nil {
+		t.Fatalf("load privesc-recipes: %v", err)
+	}
+	if alias.Len() != privesc.Len() || alias.Len() <= 3 {
+		t.Fatalf("privilege-escalation alias recipes=%d, want the larger privesc catalog %d", alias.Len(), privesc.Len())
+	}
+}
+
+// TestPropertyPrivilegeEscalationAlias is
+// Feature: finding-verdict-and-outcomes, Property 11: Privilege-escalation catalog alias.
+func TestPropertyPrivilegeEscalationAlias(t *testing.T) {
+	skillsRoot := filepath.Join(referenceSkillsRepoRoot(t), "skills")
+	alias, err := recipes.LoadSkill(skillsRoot, "privilege-escalation-recipes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	privesc, err := recipes.LoadSkill(skillsRoot, "privesc-recipes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	aliasIDs, privescIDs := recipeIDList(alias), recipeIDList(privesc)
+	if strings.Join(aliasIDs, ",") != strings.Join(privescIDs, ",") {
+		t.Fatalf("alias ids %v != privesc ids %v", aliasIDs, privescIDs)
+	}
+	f := func(n uint16) bool {
+		_, err := recipes.LoadSkill(skillsRoot, fmt.Sprintf("nonexistent-skill-%d", n))
+		return err != nil
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func recipeIDList(s *recipes.Set) []string {
+	ids := make([]string, 0, s.Len())
+	for _, r := range s.Recipes() {
+		ids = append(ids, r.ID)
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 func TestReferenceSkillsRecipes(t *testing.T) {
