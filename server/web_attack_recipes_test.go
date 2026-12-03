@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	"forge/agent/recipes"
-	"forge/agent/rules"
-	"forge/db"
 )
 
 // webAttackRecipeIDs are the recipes this ticket owns. Ticket 14 adds the
@@ -129,34 +127,10 @@ func TestDomainSurfaceSweepChain(t *testing.T) {
 	}
 }
 
-// TestLoginPortalRuleMatch proves the rule matches only the exploit state for a
-// service asset that already carries a URL, and that its goal names the spray
-// recipe without executing it.
-func TestLoginPortalRuleMatch(t *testing.T) {
-	set, err := rules.LoadDir(filepath.Join("..", "agent", "rules"))
-	if err != nil {
-		t.Fatalf("load rules: %v", err)
-	}
-	portal := []*db.Asset{{Type: "service", URL: "https://portal.example.test/login"}}
-	st := ruleState("Exploit the login portal", portal, true, false)
-	rule, score, ok := set.MatchBest(st)
-	if !ok || rule.ID != "login-portal-found" {
-		t.Fatalf("matched %q score=%d ok=%v, want login-portal-found", rule.ID, score, ok)
-	}
-	if rule.Action.Kind() != "goal" || !strings.Contains(rule.Action.Goal, "default-cred-spray") {
-		t.Errorf("rule action=%+v, want a goal naming default-cred-spray", rule.Action)
-	}
-	t.Logf("rule=%s score=%d action=%s noise=%d", rule.ID, score, rule.Action.Goal, rule.Noise)
-	if rule.Noise != 2 || rule.Reversible || len(rule.Produces) == 0 {
-		t.Errorf("rule metadata noise=%d reversible=%v produces=%v", rule.Noise, rule.Reversible, rule.Produces)
-	}
-	if got, _, _ := set.MatchBest(ruleState("Recon the login portal", portal, true, false)); got.ID == "login-portal-found" {
-		t.Error("login-portal-found matched a recon goal")
-	}
-	if got, _, _ := set.MatchBest(ruleState("Exploit the web service", []*db.Asset{{Type: "service"}}, true, false)); got.ID == "login-portal-found" {
-		t.Error("login-portal-found matched a service without a URL")
-	}
-}
+// NOTE: the login-portal-found rule was removed so the planner is off the
+// credential path. The login-portal credential spray now runs as the
+// default-cred-spray recipe in the deterministic exploit pack, with no planner
+// goal. See .kiro/specs/foothold-flows/.
 
 // TestWebAttackRecipesDocumented pins the pack contract: every shipped and
 // reserved id appears in SKILL.md.

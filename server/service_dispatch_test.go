@@ -41,10 +41,11 @@ type serviceDispatchRow struct {
 	Targets  []serviceDispatchTarget
 }
 
+// NOTE: ssh (port 22) is intentionally absent. The deterministic foothold
+// router sprays hydra+rockyou on an SSH target directly in the exploit phase
+// (server/foothold_flows.go), so there is no service-dispatch-ssh rule; that
+// behaviour is covered by TestSelectFootholdFlows.
 var serviceDispatchRows = []serviceDispatchRow{
-	{"ssh", dispatchGoal, 4, []serviceDispatchTarget{
-		{"22", "ssh-brute", "service-dispatch-ssh"},
-	}},
 	{"rdp", dispatchGoal, 4, []serviceDispatchTarget{
 		{"3389", "rdp-spray", "service-dispatch-rdp"},
 	}},

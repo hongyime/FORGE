@@ -1,6 +1,10 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +16,81 @@ func quoteArgv(argv []string) string {
 		quoted[i] = strconv.Quote(a)
 	}
 	return strings.Join(quoted, " ")
+}
+
+func TestRockyouPath(t *testing.T) {
+	orig := rockyouSystemPath
+	t.Cleanup(func() { rockyouSystemPath = orig })
+
+	// Plaintext list present: returned as-is.
+	dir := t.TempDir()
+	plain := filepath.Join(dir, "rockyou.txt")
+	if err := os.WriteFile(plain, []byte("password\n123456\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rockyouSystemPath = plain
+	got, err := rockyouPath(t.TempDir())
+	if err != nil || got != plain {
+		t.Fatalf("plaintext rockyouPath = %q, %v; want %q", got, err, plain)
+	}
+
+	// Only the gzip present: unpacked into tempDir.
+	gzBase := t.TempDir()
+	rockyouSystemPath = filepath.Join(gzBase, "rockyou.txt") // absent plaintext
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write([]byte("hunter2\nletmein\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rockyouSystemPath+".gz", buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	got, err = rockyouPath(tmp)
+	if err != nil {
+		t.Fatalf("gzip rockyouPath error: %v", err)
+	}
+	if want := filepath.Join(tmp, "rockyou.txt"); got != want {
+		t.Fatalf("gzip rockyouPath = %q, want %q", got, want)
+	}
+	if b, _ := os.ReadFile(got); !strings.Contains(string(b), "hunter2") {
+		t.Fatalf("unpacked rockyou missing content: %q", b)
+	}
+}
+
+func TestMissingWordlistDoesNotExec(t *testing.T) {
+	orig := rockyouSystemPath
+	t.Cleanup(func() { rockyouSystemPath = orig })
+	rockyouSystemPath = filepath.Join(t.TempDir(), "absent-rockyou.txt")
+	if _, err := rockyouPath(t.TempDir()); err == nil || !strings.Contains(err.Error(), "wordlist-missing") {
+		t.Fatalf("missing wordlist error = %v, want to contain wordlist-missing", err)
+	}
+}
+
+func TestBuildHydraArgsUsesWordlist(t *testing.T) {
+	const wl = "/usr/share/wordlists/rockyou.txt"
+	args, err := buildHydraArgs(sshBruteSpec{Host: "10.0.0.5", UserList: "/tmp/users.txt", PassList: wl})
+	if err != nil {
+		t.Fatalf("buildHydraArgs: %v", err)
+	}
+	foundPass, foundF := false, false
+	for i, a := range args {
+		if a == "-P" && i+1 < len(args) && args[i+1] == wl {
+			foundPass = true
+		}
+		if a == "-f" {
+			foundF = true
+		}
+	}
+	if !foundPass {
+		t.Fatalf("hydra args do not pass the wordlist as -P: %v", args)
+	}
+	if !foundF {
+		t.Fatalf("hydra args missing -f: %v", args)
+	}
 }
 
 func TestBuildHydraArgsLockoutSafeDefaults(t *testing.T) {

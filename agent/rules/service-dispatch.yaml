@@ -24,16 +24,11 @@
 # prior_state empty: the operator target list is the traffic boundary, so a
 # known port dispatches without a second authorization record.
 
-- id: service-dispatch-ssh
-  match:
-    port: "22"
-  action:
-    goal: Run the service-attack-recipes recipe ssh-brute against the in-scope ssh service and record only confirmed access
-  priority: 60
-  noise: 4
-  produces:
-    - creds
-  reversible: false
+# NOTE: port 22 (ssh) is no longer dispatched here. The deterministic foothold
+# router (server/foothold_flows.go, runCredentialFlow) sprays hydra+rockyou on an
+# SSH target directly in the exploit phase, with no planner goal, so the
+# credential attack cannot stall on a model handoff. See
+# .kiro/specs/foothold-flows/.
 
 - id: service-dispatch-rdp
   match:

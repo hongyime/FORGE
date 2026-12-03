@@ -2,16 +2,71 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
 	actool "forge/internal/norma/tool"
 )
+
+// rockyouSystemPath is the image location of the rockyou wordlist. The credential
+// flow sprays this list; it is never committed to the repository. It is a var so
+// a test can point it at a fixture instead of the real list.
+var rockyouSystemPath = "/usr/share/wordlists/rockyou.txt"
+
+// maxRockyouBytes bounds the gunzip of rockyou.txt.gz so a corrupt archive cannot
+// exhaust the disk. The real list is ~130 MiB.
+const maxRockyouBytes = 1 << 31
+
+// rockyouPath returns a usable rockyou wordlist path. It prefers the plaintext
+// list on the image. If only rockyou.txt.gz exists it unpacks it into tempDir
+// and returns that path. If neither exists it returns an error whose text
+// contains "wordlist-missing", so the caller records that evidence and does not
+// spray the small built-in list under the rockyou name.
+func rockyouPath(tempDir string) (string, error) {
+	if fi, err := os.Stat(rockyouSystemPath); err == nil && !fi.IsDir() {
+		return rockyouSystemPath, nil
+	}
+	gz := rockyouSystemPath + ".gz"
+	if fi, err := os.Stat(gz); err == nil && !fi.IsDir() {
+		dst := filepath.Join(tempDir, "rockyou.txt")
+		if err := gunzipFile(gz, dst); err != nil {
+			return "", fmt.Errorf("ssh_brute: rockyou wordlist-missing: unpack %s: %w", gz, err)
+		}
+		return dst, nil
+	}
+	return "", fmt.Errorf("ssh_brute: rockyou wordlist-missing at %s", rockyouSystemPath)
+}
+
+func gunzipFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	zr, err := gzip.NewReader(in)
+	if err != nil {
+		return err
+	}
+	defer zr.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	if _, err := io.CopyN(out, zr, maxRockyouBytes); err != nil && err != io.EOF {
+		return err
+	}
+	return nil
+}
 
 // ssh_brute is the credentialed SSH spray: hydra first, john rule-based
 // cracking as a fallback when the operator already holds a hash file, and
