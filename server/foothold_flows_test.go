@@ -162,6 +162,45 @@ func TestFlowExecuted(t *testing.T) {
 	if flowExecuted(bad, "code") {
 		t.Fatalf("a model_error row must not count as executed")
 	}
+	// A finished tool row plus a later model_error row still counts: the
+	// executed flow row stands, and the model_error row is simply ignored.
+	mixed := []db.Activity{
+		{Kind: footholdFlowKind, Summary: "foothold flow code executed", Metadata: meta("code", "executed")},
+		{Kind: "result", Summary: "model_error: provider timeout"},
+	}
+	if !flowExecuted(mixed, "code") {
+		t.Fatalf("an executed flow row followed by a later model_error row still counts")
+	}
+}
+
+func TestFootholdModelBoundary(t *testing.T) {
+	src, err := os.ReadFile("foothold_flows.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, imp := range []string{"forge/agent/cli", "forge/agent/oauth"} {
+		if strings.Contains(string(src), imp) {
+			t.Errorf("foothold_flows.go must not import %s: flow selection stays model-free", imp)
+		}
+	}
+
+	spec, err := os.ReadFile(filepath.Join("..", "agent", "cli", "spec.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := string(spec)
+	start := strings.Index(block, "adapterSpecs = map[string]AdapterSpec{")
+	if start < 0 {
+		t.Fatal("adapterSpecs map literal not found in agent/cli/spec.go")
+	}
+	rest := block[start:]
+	end := strings.Index(rest, "\n}")
+	if end < 0 {
+		t.Fatal("adapterSpecs map close not found in agent/cli/spec.go")
+	}
+	if strings.Contains(rest[:end], `"arkcli"`) {
+		t.Errorf("adapterSpecs must not contain the key arkcli")
+	}
 }
 
 func TestFootholdReportGate(t *testing.T) {
