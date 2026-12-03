@@ -114,16 +114,17 @@ func recordConfirmedNuclei(ctx context.Context, rec bannerFindingRecorder, taskI
 			"host":        f.Host,
 		})
 		recorded, err := rec.RecordFinding(ctx, db.RecordFindingInput{
-			TaskID:    taskID,
-			VulnClass: bannerConfirmVulnClass,
-			Name:      name,
-			Severity:  nucleiSeverity(f.Info.Severity),
-			Summary:   fmt.Sprintf("%s confirmed at %s", f.TemplateID, matched),
-			Evidence:  string(evidence),
-			Worker:    "recipe",
-			AssetIDs:  assetIDs,
-			Verdict:   db.VerdictConfirmed,
-			Dedupe:    true,
+			TaskID:        taskID,
+			VulnClass:     bannerConfirmVulnClass,
+			Name:          name,
+			Severity:      nucleiSeverity(f.Info.Severity),
+			Summary:       fmt.Sprintf("%s confirmed at %s", f.TemplateID, matched),
+			Evidence:      string(evidence),
+			Worker:        "recipe",
+			AssetIDs:      assetIDs,
+			Verdict:       db.VerdictConfirmed,
+			VerifierState: "nuclei-match",
+			Dedupe:        true,
 		})
 		if err != nil {
 			return rep, err

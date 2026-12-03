@@ -5,7 +5,67 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"testing/quick"
 )
+
+// TestPropertyVerdictNormalization is
+// Feature: finding-verdict-and-outcomes, Property 1: Verdict normalization.
+// For any verdict string, a trimmed-empty value is stored as needs_validation,
+// and confirmed or rejected is stored unchanged.
+func TestPropertyVerdictNormalization(t *testing.T) {
+	f := func(v string) bool {
+		got := normalizeFindingVerdict(v)
+		if strings.TrimSpace(v) == "" {
+			return got == VerdictNeedsValidation
+		}
+		return got == strings.TrimSpace(v)
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+	// Named cases the generator rarely hits exactly.
+	for in, want := range map[string]string{
+		"":          VerdictNeedsValidation,
+		"   ":       VerdictNeedsValidation,
+		"\t\n":      VerdictNeedsValidation,
+		"confirmed": VerdictConfirmed,
+		"rejected":  VerdictRejected,
+	} {
+		if got := normalizeFindingVerdict(in); got != want {
+			t.Fatalf("normalizeFindingVerdict(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestPropertyObjectiveExcludesNonConfirmed is
+// Feature: finding-verdict-and-outcomes, Property 3: Objective excludes a non-confirmed verdict.
+// For any finding whose verdict is not confirmed, including needs_validation at
+// severity high, the objective confirmed-count excludes that finding.
+func TestPropertyObjectiveExcludesNonConfirmed(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "prop-objective.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "prop-objective.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	findingID, err := d.AddFinding(task.ID, 0, "xss", "finding", SeverityHigh, "s", "e", "w", []int64{assetID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonConfirmed := []string{VerdictNeedsValidation, VerdictRejected}
+	f := func(n uint8) bool {
+		v := nonConfirmed[int(n)%len(nonConfirmed)]
+		if err := d.SetFindingVerdict(findingID, v); err != nil {
+			return false
+		}
+		_, res, err := d.EvaluateTaskObjective(task.ID)
+		return err == nil && !res.Met
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func verificationTask(t *testing.T, d *DB, goal string) *Task {
 	t.Helper()
@@ -57,11 +117,55 @@ func TestVerdictDefaultsAndFingerprintDedupe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Verdict != VerdictConfirmed {
-		t.Fatalf("verdict = %q, want confirmed by default", f.Verdict)
+	if f.Verdict != VerdictNeedsValidation {
+		t.Fatalf("verdict = %q, want needs_validation by default", f.Verdict)
 	}
 	if f.Fingerprint != findingFingerprint(in) || f.Fingerprint == "" {
 		t.Fatalf("fingerprint = %q, want the stable key %q", f.Fingerprint, findingFingerprint(in))
+	}
+}
+
+// TestHistoricalFindingUnchangedOnNewRecord proves Requirement 1.7: recording a
+// new finding, including a nuclei match that marks itself verifier_state
+// nuclei-match, never rewrites verdict or verifier_state on a finding stored
+// earlier.
+func TestHistoricalFindingUnchangedOnNewRecord(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "historical-finding.example")
+	es := d.Exploration(task.ExplorationID)
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "historical-finding.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := es.RecordFinding(context.Background(), RecordFindingInput{
+		TaskID: task.ID, VulnClass: "xss", Name: "Historic XSS",
+		Severity: SeverityHigh, Summary: "s", Evidence: "e", Worker: "w",
+		AssetIDs: []int64{assetID}, Verdict: VerdictConfirmed, Dedupe: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := d.GetFinding(first.FindingID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A second, distinct finding -- including a nuclei match -- must not touch
+	// the first row's verification axis.
+	if _, err := es.RecordFinding(context.Background(), RecordFindingInput{
+		TaskID: task.ID, VulnClass: "banner-cve", Name: "New nuclei match",
+		Severity: SeverityHigh, Summary: "s2", Evidence: "e2", Worker: "recipe",
+		AssetIDs: []int64{assetID}, Verdict: VerdictConfirmed, VerifierState: "nuclei-match", Dedupe: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := d.GetFinding(first.FindingID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Verdict != before.Verdict || after.VerifierState != before.VerifierState {
+		t.Fatalf("historical finding changed: before verdict=%q state=%q, after verdict=%q state=%q",
+			before.Verdict, before.VerifierState, after.Verdict, after.VerifierState)
 	}
 }
 

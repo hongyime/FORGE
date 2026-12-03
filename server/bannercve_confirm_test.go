@@ -2,12 +2,51 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/quick"
 
 	"forge/db"
 )
+
+// TestPropertyNucleiMatchRecord is
+// Feature: finding-verdict-and-outcomes, Property 2: Nuclei match record and zero model calls.
+// For any nuclei JSONL record, a non-empty template id with matcher-status true
+// is stored as verdict confirmed and verifier_state nuclei-match with zero model
+// calls, and a record with matcher-status false inserts no confirmed finding.
+// The fake recorder is the model-call boundary: it never enqueues verification
+// or calls runFindingVerification, so a recorded match makes zero model calls.
+func TestPropertyNucleiMatchRecord(t *testing.T) {
+	f := func(tid string, matcher bool) bool {
+		rec := &fakeFindingRecorder{}
+		line, _ := json.Marshal(map[string]any{
+			"template-id":    tid,
+			"type":           "http",
+			"host":           "10.0.0.5",
+			"matched-at":     "http://10.0.0.5/",
+			"matcher-status": matcher,
+			"info":           map[string]any{"name": "n", "severity": "high"},
+		})
+		rep, err := recordConfirmedNuclei(context.Background(), rec, 7, "10.0.0.5", []int64{3}, line)
+		if err != nil {
+			return false
+		}
+		shouldRecord := matcher && tid != ""
+		if !shouldRecord {
+			return rep.Confirmed == 0 && len(rec.calls) == 0
+		}
+		if rep.Confirmed != 1 || len(rec.calls) != 1 {
+			return false
+		}
+		got := rec.calls[0]
+		return got.Verdict == db.VerdictConfirmed && got.VerifierState == "nuclei-match"
+	}
+	if err := quick.Check(f, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+}
 
 type fakeFindingRecorder struct {
 	calls []db.RecordFindingInput
@@ -75,6 +114,9 @@ func TestRecordConfirmedNucleiPersistsConfirmedMatch(t *testing.T) {
 	}
 	if got.Verdict != db.VerdictConfirmed {
 		t.Fatalf("verdict = %q, want deterministic confirmation", got.Verdict)
+	}
+	if got.VerifierState != "nuclei-match" {
+		t.Fatalf("verifier_state = %q, want nuclei-match for a local matcher hit", got.VerifierState)
 	}
 }
 

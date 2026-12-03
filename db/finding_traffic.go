@@ -350,8 +350,14 @@ type RecordFindingInput struct {
 	VulnClass, Name, Severity, Summary, Evidence, Worker string
 	AssetIDs                                             []int64
 	// Verdict is the verification axis (confirmed / needs_validation / rejected).
-	// Empty defaults to confirmed.
+	// Empty or whitespace-only defaults to needs_validation (see
+	// normalizeFindingVerdict), so an unchecked finding is never silently
+	// recorded as confirmed.
 	Verdict string
+	// VerifierState seeds findings.verifier_state on the insert. The recorder
+	// path sets it to "nuclei-match" for a local nuclei matcher hit, which is
+	// confirmed without a model call. Empty is the default.
+	VerifierState string
 	// Dedupe asks the writer to return an existing finding with the same
 	// identity fields instead of inserting a duplicate. report_finding sets it;
 	// lower-level callers keep raw insert semantics (e.g. evidence-sharing tests).
@@ -400,10 +406,7 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, errors.New("intent_id must reference an intent in this task")
 		}
 	}
-	verdict := strings.TrimSpace(in.Verdict)
-	if verdict == "" {
-		verdict = VerdictConfirmed
-	}
+	verdict := normalizeFindingVerdict(in.Verdict)
 	fingerprint := findingFingerprint(in)
 	if in.Dedupe {
 		// A stable fingerprint dedupes the same finding across runs of the same
@@ -413,10 +416,8 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, derr
 		} else if findingID > 0 {
 			existing := &RecordedFinding{FindingID: findingID, NodeID: nodeID, Deduplicated: true}
-			if verdict == VerdictNeedsValidation {
-				if err := EnqueueFindingVerificationTx(tx, findingID); err != nil {
-					return nil, err
-				}
+			if err := applyDedupeVerifierState(tx, findingID, verdict, in.VerifierState); err != nil {
+				return nil, err
 			}
 			if err := AddFindingTrafficTx(tx, findingID, prepared); err != nil {
 				return nil, err
@@ -429,10 +430,8 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, derr
 		} else if findingID > 0 {
 			existing := &RecordedFinding{FindingID: findingID, NodeID: nodeID, Deduplicated: true}
-			if verdict == VerdictNeedsValidation {
-				if err := EnqueueFindingVerificationTx(tx, findingID); err != nil {
-					return nil, err
-				}
+			if err := applyDedupeVerifierState(tx, findingID, verdict, in.VerifierState); err != nil {
+				return nil, err
 			}
 			if err := AddFindingTrafficTx(tx, findingID, prepared); err != nil {
 				return nil, err
@@ -463,8 +462,8 @@ VALUES($1,'finding',$2,9,'confirmed',$3) RETURNING id`, in.ExplorationID, string
 		assets = []int64{}
 	}
 	raw, _ := json.Marshal(assets)
-	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids,verdict,fingerprint)
-VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw), verdict, fingerprint).Scan(&out.FindingID); err != nil {
+	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids,verdict,fingerprint,verifier_state)
+VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw), verdict, fingerprint, in.VerifierState).Scan(&out.FindingID); err != nil {
 		return nil, err
 	}
 
@@ -588,6 +587,34 @@ func (d *DB) SetFindingReportVersionByNodeID(ctx context.Context, nodeID int64, 
 		return err
 	})
 	return
+}
+
+// normalizeFindingVerdict is the only default for findings.verdict. A trimmed
+// empty value, including whitespace only, becomes needs_validation so an
+// unchecked finding is never stored as confirmed. Every other value, including
+// confirmed and rejected, is returned trimmed and otherwise unchanged; this
+// function adds no new verdict.
+func normalizeFindingVerdict(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return VerdictNeedsValidation
+	}
+	return v
+}
+
+// applyDedupeVerifierState keeps a deduped finding's verification axis in step
+// with a fresh record of the same finding: a needs_validation record re-enqueues
+// verification, and a nuclei matcher hit marks that one row nuclei-match. It
+// touches only the deduped finding id, so no historical row is rewritten.
+func applyDedupeVerifierState(tx *sql.Tx, findingID int64, verdict, verifierState string) error {
+	if verdict == VerdictNeedsValidation {
+		return EnqueueFindingVerificationTx(tx, findingID)
+	}
+	if verifierState == "nuclei-match" {
+		_, err := tx.Exec(`UPDATE findings SET verifier_state='nuclei-match' WHERE id=$1`, findingID)
+		return err
+	}
+	return nil
 }
 
 // findingFingerprint is the stable dedupe key: normalized title + sorted asset
