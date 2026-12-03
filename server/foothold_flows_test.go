@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -108,6 +109,28 @@ func TestParseLeakedCredentials(t *testing.T) {
 	only := parseLeakedCredentials("public community=s3cr3t-comm")
 	if len(only) != 1 || only[0][1] != "s3cr3t-comm" {
 		t.Fatalf("community parse = %v, want one pair with the community secret", only)
+	}
+}
+
+func TestCodeFlowAttemptCap(t *testing.T) {
+	ids := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = "cve-2024-" + strconv.Itoa(1000+i)
+		}
+		return out
+	}
+	if got := exploitAttemptCap(true, ids(5)); got != 5 {
+		t.Fatalf("5 template ids -> cap %d, want 5", got)
+	}
+	if got := exploitAttemptCap(true, ids(40)); got != 32 {
+		t.Fatalf("40 template ids -> cap %d, want 32", got)
+	}
+	if got := exploitAttemptCap(false, ids(40)); got != typedExploitMaxAttempts {
+		t.Fatalf("code not selected -> cap %d, want %d", got, typedExploitMaxAttempts)
+	}
+	if got := exploitAttemptCap(true, nil); got != typedExploitMaxAttempts {
+		t.Fatalf("code selected but no template ids -> cap %d, want %d", got, typedExploitMaxAttempts)
 	}
 }
 
