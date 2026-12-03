@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -35,7 +34,7 @@ const (
 	// campaignSchedStateKey is retained only for cleanup of old installations;
 	// campaign scheduling no longer reads or writes this scheduler_state blob.
 	campaignSchedStateKey       = "campaign:scheduler_state"
-	campaignFanoutDefault       = 4
+	campaignFanoutDefault       = 8
 	campaignMaxActiveDef        = 2
 	campaignMemReserveDefaultMB = 4096
 	campaignLeaseReapInterval   = time.Minute
@@ -83,13 +82,13 @@ func (m *Manager) campaignLeaseReaperLoop(ctx context.Context) {
 
 func campaignMaxActiveTargets() int { return campaignCfg().MaxActiveTargets }
 
-// campaignFanoutSlots implements the conservative budget: configured fanout,
-// 75% of the effective CPU count, and (only when p95 worker memory is measured)
-// memory headroom. Without a p95 reading the result is capped at 4.
+// campaignFanoutSlots implements the budget: configured fanout, the CPU count,
+// and (only when p95 worker memory is measured) memory headroom. Without a p95
+// reading the result is capped at 8.
 func campaignFanoutSlots() int {
 	cfg := campaignCfg()
 	configured := cfg.GlobalFanoutSlots
-	cpuCap := int(math.Floor(float64(campaignCPUCount()) * 0.75))
+	cpuCap := campaignCPUCount()
 	if cpuCap < 1 {
 		cpuCap = 1
 	}
