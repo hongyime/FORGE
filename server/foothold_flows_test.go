@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -91,5 +93,40 @@ func TestFootholdFactNotBanner(t *testing.T) {
 	}
 	if typedPostPayloadFoothold(findingNode(banner)) {
 		t.Fatalf("banner-cve node must not pass the post gate")
+	}
+}
+
+func TestParseLeakedCredentials(t *testing.T) {
+	pairs := parseLeakedCredentials("username=admin password=s3cret")
+	if len(pairs) != 1 {
+		t.Fatalf("pairs = %v, want exactly 1", pairs)
+	}
+	if pairs[0] != [2]string{"admin", "s3cret"} {
+		t.Fatalf("pair = %v, want {admin s3cret}", pairs[0])
+	}
+	// A community string alone is a secret with no username.
+	only := parseLeakedCredentials("public community=s3cr3t-comm")
+	if len(only) != 1 || only[0][1] != "s3cr3t-comm" {
+		t.Fatalf("community parse = %v, want one pair with the community secret", only)
+	}
+}
+
+func TestFfufRecipeTimeout(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "skills", "web-discovery-recipes", "recipes", "ffuf-content-discovery.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(raw)
+	if !strings.Contains(body, "maxtime 1800") {
+		t.Errorf("ffuf recipe missing maxtime 1800")
+	}
+	if !strings.Contains(body, "timeout_seconds: 1860") {
+		t.Errorf("ffuf recipe missing timeout_seconds: 1860")
+	}
+	if !strings.Contains(body, "-rate 50") {
+		t.Errorf("ffuf recipe must keep -rate 50")
+	}
+	if strings.Contains(body, "target-authorization-confirmed") {
+		t.Errorf("ffuf recipe must not require target-authorization-confirmed")
 	}
 }

@@ -51,6 +51,43 @@ func recordFootholdFact(store *db.ExplorationStore, kind, proto, user string) er
 	return err
 }
 
+// parseLeakedCredentials extracts credential pairs from configuration-leak text
+// (an SNMP walk or an exposed config file). Each pair is username, secret. A
+// line may carry a username (username= or user=) and a secret (password= or
+// community=). The secret is never logged. An empty parse is not an error.
+func parseLeakedCredentials(text string) [][2]string {
+	var pairs [][2]string
+	for _, line := range strings.Split(text, "\n") {
+		user := leakTokenValue(line, "username=", "user=")
+		secret := leakTokenValue(line, "password=", "community=")
+		if user == "" && secret == "" {
+			continue
+		}
+		pairs = append(pairs, [2]string{user, secret})
+	}
+	return pairs
+}
+
+// leakTokenValue returns the value after the first matching key= on a line, up
+// to the next whitespace or delimiter. Keys are matched case-insensitively.
+func leakTokenValue(line string, keys ...string) string {
+	lower := strings.ToLower(line)
+	for _, k := range keys {
+		i := strings.Index(lower, k)
+		if i < 0 {
+			continue
+		}
+		rest := strings.TrimLeft(line[i+len(k):], "\"'")
+		if j := strings.IndexAny(rest, " \t\"',;"); j >= 0 {
+			rest = rest[:j]
+		}
+		if rest != "" {
+			return rest
+		}
+	}
+	return ""
+}
+
 // selectFootholdFlows is the deterministic foothold router. Given the enumerate
 // evidence already on a target — the task's assets and finding nodes — it
 // returns the sorted, unique set of attack flows to run: a subset of

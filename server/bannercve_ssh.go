@@ -133,6 +133,33 @@ func buildHydraArgs(spec sshBruteSpec) ([]string, error) {
 	}, nil
 }
 
+// buildHydraComboArgs builds hydra's argv for an exact user:pass combo file (-C),
+// used to try credentials recovered from a configuration leak before the rockyou
+// spray. It applies the same host check and lockout-safe caps as buildHydraArgs.
+func buildHydraComboArgs(host string, port int, comboFile string) ([]string, error) {
+	host = strings.TrimSpace(host)
+	if host == "" || !sshBruteHostRE.MatchString(host) {
+		return nil, fmt.Errorf("ssh_brute: invalid host %q", host)
+	}
+	if port == 0 {
+		port = sshBruteDefaultPort
+	}
+	if port < 1 || port > 65535 {
+		return nil, fmt.Errorf("ssh_brute: port %d out of range", port)
+	}
+	if strings.TrimSpace(comboFile) == "" {
+		return nil, fmt.Errorf("ssh_brute: combo file is required")
+	}
+	return []string{
+		"-C", comboFile,
+		"-s", strconv.Itoa(port),
+		"-t", strconv.Itoa(sshBruteMaxThreads),
+		"-W", strconv.Itoa(sshBruteWaitSeconds),
+		"-f",
+		"ssh://" + host,
+	}, nil
+}
+
 // buildJohnArgs builds the rule-based fallback. It only runs when the operator
 // supplied both a hash file and a wordlist; nothing is downloaded.
 func buildJohnArgs(hashFile, wordlist, rules string) ([]string, error) {
