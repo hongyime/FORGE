@@ -88,10 +88,19 @@ func (s *Server) gatePost(t *Task) (bool, string) {
 		return false, GateReasonNoScope
 	}
 	scopes, err := s.m.Assets().ListTaskScope(taskID)
-	if err == nil && len(scopes) > 0 {
-		return true, ""
+	if err != nil || len(scopes) == 0 {
+		return false, GateReasonNoScope
 	}
-	return false, GateReasonNoScope
+	// Post-exploitation runs only after a foothold: a credential or a session,
+	// never a bare banner-cve finding.
+	var facts []*db.Node
+	if t.Store != nil {
+		facts, _ = t.Store.ListByKind(db.KindFact, 500)
+	}
+	if ok, _ := s.typedPostFoothold(taskID, t, facts); !ok {
+		return false, GateReasonNoFoothold
+	}
+	return true, ""
 }
 
 // phaseAuthorizationConfirmed accepts the operator approval or the scope

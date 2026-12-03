@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -132,6 +133,61 @@ func TestCodeFlowAttemptCap(t *testing.T) {
 	if got := exploitAttemptCap(true, nil); got != typedExploitMaxAttempts {
 		t.Fatalf("code selected but no template ids -> cap %d, want %d", got, typedExploitMaxAttempts)
 	}
+}
+
+func TestFlowExecuted(t *testing.T) {
+	meta := func(flow, status string) json.RawMessage {
+		raw, _ := json.Marshal(map[string]string{"flow": flow, "status": status})
+		return raw
+	}
+	rows := []db.Activity{
+		{Kind: footholdFlowKind, Summary: "foothold flow credential executed", Metadata: meta("credential", "executed")},
+		{Kind: footholdFlowKind, Summary: "foothold flow config foothold", Metadata: meta("config", "foothold")},
+		{Kind: "tool", Summary: "ran nmap"},
+	}
+	if !flowExecuted(rows, "credential") {
+		t.Fatalf("credential flow with an executed row must count")
+	}
+	if !flowExecuted(rows, "config") {
+		t.Fatalf("config flow with a foothold row must count")
+	}
+	if flowExecuted(rows, "code") {
+		t.Fatalf("code flow with no row must not count")
+	}
+	// A foothold_flow row whose summary names a model_error does not count,
+	// even with status executed.
+	bad := []db.Activity{
+		{Kind: footholdFlowKind, Summary: "foothold flow code model_error", Metadata: meta("code", "executed")},
+	}
+	if flowExecuted(bad, "code") {
+		t.Fatalf("a model_error row must not count as executed")
+	}
+}
+
+func TestFootholdReportGate(t *testing.T) {
+	s, task, taskID, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+
+	evidence, err := s.runTypedReport(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed report: %v", err)
+	}
+	if !strings.Contains(strings.Join(evidence, "\n"), "foothold=absent") {
+		t.Fatalf("evidence = %v, want foothold=absent without a foothold fact", evidence)
+	}
+	if strings.Contains(strings.Join(evidence, "\n"), SkipEvidencePrefix) {
+		t.Fatalf("evidence = %v, want no tactical skip row in the report", evidence)
+	}
+
+	seedTypedPostFootholdFact(t, task)
+	evidence, err = s.runTypedReport(context.Background(), task, "domain")
+	if err != nil {
+		t.Fatalf("run typed report with foothold: %v", err)
+	}
+	if !strings.Contains(strings.Join(evidence, "\n"), "foothold=present") {
+		t.Fatalf("evidence = %v, want foothold=present after a foothold fact", evidence)
+	}
+	_ = taskID
 }
 
 func TestFfufRecipeTimeout(t *testing.T) {

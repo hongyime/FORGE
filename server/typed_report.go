@@ -107,9 +107,25 @@ func (s *Server) runTypedReport(ctx context.Context, t *Task, kind string) ([]st
 	if len(findings) == 0 {
 		evidence = append(evidence, "report zero findings; generated with a _No findings_ section")
 	}
+	// Record the foothold outcome so the operator sees at a glance whether the
+	// run landed a credential or session. No tactical skip row is written here.
+	evidence = append(evidence, typedReportFootholdLine(s, taskID, t))
 	evidence = append(evidence, notes...)
 	s.recordTypedReportDecision(t, len(findings), populated)
 	return evidence, nil
+}
+
+// typedReportFootholdLine reports foothold=present or foothold=absent for the
+// report phase, from the same predicate the post gate uses.
+func typedReportFootholdLine(s *Server, taskID int64, t *Task) string {
+	var facts []*db.Node
+	if t != nil && t.Store != nil {
+		facts, _ = t.Store.ListByKind(db.KindFact, 500)
+	}
+	if present, _ := s.typedPostFoothold(taskID, t, facts); present {
+		return "foothold=present"
+	}
+	return "foothold=absent"
 }
 
 // typedReportFindings loads the task's DB findings (with the report column so a

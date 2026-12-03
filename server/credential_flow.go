@@ -36,7 +36,7 @@ func hasFlow(flows []string, name string) bool {
 func (s *Server) recordFootholdFlow(t *Task, flow, status string) {
 	meta, _ := json.Marshal(map[string]any{"flow": flow, "status": status})
 	s.engine.emitActivity(t, db.Activity{
-		Worker: "planner", Kind: "foothold_flow",
+		Worker: "planner", Kind: footholdFlowKind,
 		Summary:  fmt.Sprintf("foothold flow %s %s", flow, status),
 		Metadata: meta,
 	})

@@ -23,6 +23,10 @@ const (
 	footholdKindSession    = "session"
 )
 
+// footholdFlowKind is the activity Kind recordFootholdFlow writes and
+// flowExecuted reads.
+const footholdFlowKind = "foothold_flow"
+
 // footholdFactPayload builds the payload for a foothold fact. kind is
 // credential or session (anything else normalizes to credential). produces is
 // set to foothold so typedPostPayloadFoothold returns true. The password is
@@ -86,6 +90,32 @@ func leakTokenValue(line string, keys ...string) string {
 		}
 	}
 	return ""
+}
+
+// flowExecuted reports whether the named foothold flow left an activity row
+// proving it ran: a foothold_flow row whose metadata flow matches and whose
+// status is executed or foothold. A row whose summary names a model_error does
+// not count, so a model outage mid-flow never looks like completion.
+func flowExecuted(records []db.Activity, flow string) bool {
+	for _, r := range records {
+		if r.Kind != footholdFlowKind {
+			continue
+		}
+		if strings.Contains(strings.ToLower(r.Summary), "model_error") {
+			continue
+		}
+		var meta struct {
+			Flow   string `json:"flow"`
+			Status string `json:"status"`
+		}
+		if len(r.Metadata) == 0 || json.Unmarshal(r.Metadata, &meta) != nil {
+			continue
+		}
+		if meta.Flow == flow && (meta.Status == "executed" || meta.Status == "foothold") {
+			return true
+		}
+	}
+	return false
 }
 
 // selectFootholdFlows is the deterministic foothold router. Given the enumerate

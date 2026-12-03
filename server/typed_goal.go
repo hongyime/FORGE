@@ -273,7 +273,7 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 			}
 			return true
 		}
-		if !typedLadderComplete(store, taskID) {
+		if !typedLadderComplete(store, taskID, t, s.gateAssets(taskID)) {
 			if ctx.Err() != nil {
 				return true
 			}
@@ -395,16 +395,38 @@ func (e *Engine) typedLadderFinished(t *Task) bool {
 	if err != nil || taskID <= 0 {
 		return false
 	}
-	return typedLadderComplete(e.m.PG(), taskID)
+	assets, _ := e.taskAssets(taskID)
+	return typedLadderComplete(e.m.PG(), taskID, t, assets)
 }
 
-func typedLadderComplete(store *db.DB, taskID int64) bool {
+func typedLadderComplete(store *db.DB, taskID int64, t *Task, assets []*db.Asset) bool {
 	records, err := store.Load(taskID)
 	if err != nil || len(records) == 0 {
 		return false
 	}
 	last := records[len(records)-1]
-	return last != nil && last.Phase == phase.PhaseReport && last.Status == phase.Done
+	if last == nil || last.Phase != phase.PhaseReport || last.Status != phase.Done {
+		return false
+	}
+	// The ladder is not complete while a selected foothold flow has not run: a
+	// report must not precede the credential, config, or code flows the
+	// enumerate evidence called for.
+	if t != nil && t.Store != nil {
+		findings, _ := t.Store.ListByKind(db.KindFinding, 200)
+		flows := selectFootholdFlows(assets, findings)
+		if len(flows) > 0 {
+			acts, _, lerr := t.Store.ActivityList(nil, 0, 5000)
+			if lerr != nil {
+				return false
+			}
+			for _, f := range flows {
+				if !flowExecuted(acts, f) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // typedLadderRecipeID is the provenance id of the ladder-completion handoff; a

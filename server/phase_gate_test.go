@@ -113,8 +113,11 @@ func TestPhaseGateAllowsPostWithoutFootholdWithinTaskScope(t *testing.T) {
 	if _, err := s.m.Assets().AddAgentScope(taskID, "root_domain", "example.com", "authorized test task", "manual"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, reason := s.phaseGate(task, "domain", phase.PhasePost); !ok || reason != "" {
-		t.Fatalf("post gate = %v,%q; want allowed without foothold", ok, reason)
+	// Post-exploitation is gated on a foothold: without a credential or session
+	// fact the gate rejects, even inside the task scope. (The function name is
+	// kept from when the gate allowed this; the behaviour is now a rejection.)
+	if ok, reason := s.phaseGate(task, "domain", phase.PhasePost); ok || reason != GateReasonNoFoothold {
+		t.Fatalf("post gate = %v,%q; want rejected with %q without a foothold", ok, reason, GateReasonNoFoothold)
 	}
 }
 
@@ -145,8 +148,10 @@ func TestScopePhaseInitializesTaskScopeForTypedGoals(t *testing.T) {
 			if ok, reason := s.phaseGate(task, tc.kind, phase.PhaseExploit); !ok || reason != "" {
 				t.Fatalf("exploit gate after scope phase = %v,%q, want allowed", ok, reason)
 			}
-			if ok, reason := s.phaseGate(task, tc.kind, phase.PhasePost); !ok || reason != "" {
-				t.Fatalf("post gate after scope phase = %v,%q, want allowed", ok, reason)
+			// The post gate now requires a foothold; the scope phase alone does
+			// not produce one, so post is rejected here.
+			if ok, reason := s.phaseGate(task, tc.kind, phase.PhasePost); ok || reason != GateReasonNoFoothold {
+				t.Fatalf("post gate after scope phase = %v,%q, want rejected without a foothold", ok, reason)
 			}
 		})
 	}
