@@ -1,5 +1,7 @@
 # FORGE System Upgrade Plan
 
+> STOP. Historical record. Do not implement unchecked rows. See `.agents/STATE.md`.
+
 ## Status: IMPLEMENTED [ok] -- reconciled 2026-11-21
 
 Base SHA: 36370331 (current HEAD)

@@ -1,5 +1,7 @@
 # FORGE Gap Coverage Plan
 
+> STOP. Historical record. Do not implement unchecked rows. See `.agents/STATE.md`.
+
 ## Autonomous Engine Context
 
 FORGE operates without human verification:

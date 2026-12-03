@@ -1,8 +1,10 @@
 # FORGE Autopilot Throughput Plan (Baked)
 
-**Status:** Plan only. Nothing in this document is built until Bryan approves each phase.
+> STOP. Historical plan, not a work queue. The Python autopilot loop this file describes is retired. Live admission is the Go campaign scheduler (`server/campaign_scheduler.go`) and `task_concurrency_limit`. Do not start or restart that loop. Unchecked rows below are not active tasks. Rust parity stays parked.
+
+**Status:** SUPERSEDED 2026-12-03. Nothing in the body should be implemented from this file.
 **Repo:** `~/Projects/forge` on 3410, branch `main`.
-**Loop:** STOPPED. Cycle 6 is HELD. Do NOT start/restart the loop service until Bryan says so.
+**Loop:** STOPPED. Cycle 6 is HELD. Do NOT start/restart the loop service.
 **Rust migration:** PARKED. Do not touch `native/` or `docs/rust-parity-*`.
 
 ## Bryan's decisions (baked into this plan)
