@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -15,6 +16,40 @@ const (
 	flowConfig     = "config"
 	flowCode       = "code"
 )
+
+// Foothold fact kinds stored on the produces=foothold fact.
+const (
+	footholdKindCredential = "credential"
+	footholdKindSession    = "session"
+)
+
+// footholdFactPayload builds the payload for a foothold fact. kind is
+// credential or session (anything else normalizes to credential). produces is
+// set to foothold so typedPostPayloadFoothold returns true. The password is
+// never a field on this payload; the raw secret stays in the recipe's private
+// evidence file.
+func footholdFactPayload(kind, proto, user string) map[string]any {
+	k := strings.ToLower(strings.TrimSpace(kind))
+	if k != footholdKindSession {
+		k = footholdKindCredential
+	}
+	return map[string]any{
+		"kind":     k,
+		"proto":    strings.TrimSpace(proto),
+		"user":     strings.TrimSpace(user),
+		"produces": EvidenceFoothold,
+	}
+}
+
+// recordFootholdFact stores one foothold fact in the task graph so the post
+// gate and the objective predicate see a real foothold.
+func recordFootholdFact(store *db.ExplorationStore, kind, proto, user string) error {
+	if store == nil {
+		return fmt.Errorf("record foothold fact: nil store")
+	}
+	_, err := store.AddNode(db.KindFact, footholdFactPayload(kind, proto, user), 5, "confirmed", "foothold", nil)
+	return err
+}
 
 // selectFootholdFlows is the deterministic foothold router. Given the enumerate
 // evidence already on a target — the task's assets and finding nodes — it

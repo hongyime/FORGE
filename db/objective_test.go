@@ -59,6 +59,24 @@ func TestEvaluateObjective(t *testing.T) {
 	}
 }
 
+func TestObjectiveBannerCVEStaysUnmet(t *testing.T) {
+	obj := Objective{MinSeverity: SeverityLow, PerAsset: 1}
+	bannerOnly := ObjectiveState{
+		Assets:        []ObjectiveAssetState{{AssetID: 1, ConfirmedAtLeast: 1}},
+		OnlyBannerCVE: true,
+		FootholdFact:  false,
+	}
+	if res := EvaluateObjective(obj, bannerOnly); res.Met {
+		t.Fatalf("banner-cve only without a foothold must be unmet: %+v", res)
+	}
+
+	withFoothold := bannerOnly
+	withFoothold.FootholdFact = true
+	if res := EvaluateObjective(obj, withFoothold); !res.Met {
+		t.Fatalf("banner-cve with a foothold fact must be met: %+v", res)
+	}
+}
+
 func TestParseObjectiveDefaults(t *testing.T) {
 	got := ParseObjective(nil)
 	want := DefaultObjective()

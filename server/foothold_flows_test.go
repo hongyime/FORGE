@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"forge/db"
@@ -66,5 +67,29 @@ func TestSelectFootholdFlows(t *testing.T) {
 				t.Fatalf("selectFootholdFlows = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFootholdFactNotBanner(t *testing.T) {
+	payload := footholdFactPayload("credential", "ssh", "root")
+
+	if !typedPostProducesFoothold(payload["produces"]) {
+		t.Fatalf("foothold fact payload must produce a foothold: %v", payload)
+	}
+	for k := range payload {
+		if strings.Contains(strings.ToLower(k), "password") {
+			t.Fatalf("foothold payload must not carry a password field: %v", payload)
+		}
+	}
+	if !typedPostPayloadFoothold(findingNode(payload)) {
+		t.Fatalf("foothold fact node must pass the post gate")
+	}
+
+	banner := map[string]any{"vulnclass": "banner-cve"}
+	if typedPostProducesFoothold(banner["produces"]) {
+		t.Fatalf("banner-cve payload must not produce a foothold")
+	}
+	if typedPostPayloadFoothold(findingNode(banner)) {
+		t.Fatalf("banner-cve node must not pass the post gate")
 	}
 }

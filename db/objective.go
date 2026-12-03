@@ -59,6 +59,13 @@ type ObjectiveAssetState struct {
 // by taskObjectiveState, never by an LLM.
 type ObjectiveState struct {
 	Assets []ObjectiveAssetState
+	// OnlyBannerCVE is true when every confirmed finding that counts toward the
+	// objective is class banner-cve. A banner match is a version string, not a
+	// foothold.
+	OnlyBannerCVE bool
+	// FootholdFact is true when the task graph holds a fact whose payload says
+	// produces: foothold.
+	FootholdFact bool
 }
 
 // ObjectiveResult is the machine verdict plus a human-readable reason.
@@ -94,6 +101,12 @@ func EvaluateObjective(o Objective, st ObjectiveState) ObjectiveResult {
 				"asset %d has %d confirmed %s-or-higher findings; need %d",
 				a.AssetID, a.ConfirmedAtLeast, o.MinSeverity, o.PerAsset)}
 		}
+	}
+	// A banner-cve match is a version string, not a foothold. If every confirmed
+	// finding that satisfies the count is class banner-cve and no foothold fact
+	// exists, the objective is not met.
+	if st.OnlyBannerCVE && !st.FootholdFact {
+		return ObjectiveResult{Reason: "only banner-cve findings confirmed and no foothold fact"}
 	}
 	return ObjectiveResult{Met: true, Reason: fmt.Sprintf(
 		"all %d assets have at least %d confirmed %s-or-higher finding(s)",
@@ -155,7 +168,39 @@ ORDER BY a.id`, severities), taskID)
 		}
 		st.Assets = append(st.Assets, a)
 	}
-	return st, rows.Err()
+	if err := rows.Err(); err != nil {
+		return ObjectiveState{}, err
+	}
+
+	// Count the confirmed findings that satisfy the severity threshold, and how
+	// many of them are banner-cve, so the predicate can refuse a task whose only
+	// confirmed findings are version banners.
+	var total, banner int
+	if err := d.QueryRow(fmt.Sprintf(`
+SELECT count(*), count(*) FILTER (WHERE f.vulnclass='banner-cve')
+FROM findings f
+WHERE f.task_id=$1
+  AND f.status NOT IN ('false_positive','ignored','duplicate')
+  AND COALESCE(f.verdict,'confirmed') = 'confirmed'
+  AND f.severity IN %s
+  AND EXISTS (
+    SELECT 1 FROM assets a
+    WHERE $1 = ANY(a.task_ids) AND a.tripwire_state='normal'
+      AND f.asset_ids @> jsonb_build_array(a.id)
+  )`, severities), taskID).Scan(&total, &banner); err != nil {
+		return ObjectiveState{}, err
+	}
+	st.OnlyBannerCVE = total > 0 && total == banner
+
+	// A foothold fact: a fact node whose payload says produces: foothold.
+	if err := d.QueryRow(`SELECT EXISTS(
+	SELECT 1 FROM exploration_nodes n
+	JOIN tasks t ON t.exploration_id = n.exploration_id
+	WHERE t.id=$1 AND n.kind='fact' AND n.payload->>'produces' = 'foothold'
+)`, taskID).Scan(&st.FootholdFact); err != nil {
+		return ObjectiveState{}, err
+	}
+	return st, nil
 }
 
 // EvaluateTaskObjective loads and evaluates a task's objective.
