@@ -110,6 +110,18 @@ func (s *Server) runTypedReport(ctx context.Context, t *Task, kind string) ([]st
 	// Record the foothold outcome so the operator sees at a glance whether the
 	// run landed a credential or session. No tactical skip row is written here.
 	evidence = append(evidence, typedReportFootholdLine(s, taskID, t))
+
+	// Operator take-home pack. The flow runners keep secrets out of the graph,
+	// so the command, credential, and file lists are empty until a runner stores
+	// them on the task; the three pack files are still written, carrying the
+	// foothold status. This stays model-free — no LLM call is made here.
+	packDir := filepath.Join(dir, "pack")
+	if _, perr := writeOperatorPack(packDir, s.typedReportFootholdKind(taskID, t), nil, nil, nil); perr != nil {
+		notes = append(notes, "operator pack error: "+perr.Error())
+	} else {
+		evidence = append(evidence, "operator pack: "+packDir)
+	}
+
 	evidence = append(evidence, notes...)
 	s.recordTypedReportDecision(t, len(findings), populated)
 	return evidence, nil
@@ -126,6 +138,29 @@ func typedReportFootholdLine(s *Server, taskID int64, t *Task) string {
 		return "foothold=present"
 	}
 	return "foothold=absent"
+}
+
+// typedReportFootholdKind returns the foothold kind for the operator pack:
+// credential or session when a foothold fact records it, otherwise session for
+// an exploit-evidence foothold with no fact, otherwise "" for no foothold.
+func (s *Server) typedReportFootholdKind(taskID int64, t *Task) string {
+	var facts []*db.Node
+	if t != nil && t.Store != nil {
+		facts, _ = t.Store.ListByKind(db.KindFact, 500)
+	}
+	present, _ := s.typedPostFoothold(taskID, t, facts)
+	if !present {
+		return ""
+	}
+	for _, n := range facts {
+		if !typedPostPayloadFoothold(n) {
+			continue
+		}
+		if k := footholdFactKind(n); k != "" {
+			return k
+		}
+	}
+	return footholdKindSession
 }
 
 // typedReportFindings loads the task's DB findings (with the report column so a

@@ -234,6 +234,24 @@ func findingSelectsCodeFlow(n *db.Node) bool {
 	return false
 }
 
+// footholdFactKind returns the kind recorded on a foothold fact payload —
+// credential or session — or "" when the node carries neither.
+func footholdFactKind(n *db.Node) string {
+	if n == nil || len(n.Payload) == 0 {
+		return ""
+	}
+	var p map[string]any
+	if json.Unmarshal(n.Payload, &p) != nil {
+		return ""
+	}
+	k, _ := p["kind"].(string)
+	k = strings.ToLower(strings.TrimSpace(k))
+	if k == footholdKindCredential || k == footholdKindSession {
+		return k
+	}
+	return ""
+}
+
 // findingVulnClass reads the vulnclass recorded on a finding node payload.
 func findingVulnClass(n *db.Node) string {
 	if n == nil || len(n.Payload) == 0 {

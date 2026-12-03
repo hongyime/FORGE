@@ -105,6 +105,24 @@ func TestTypedReportGeneratesArtifacts(t *testing.T) {
 	t.Logf("report evidence=%v md=%s html=%s llm_calls=%d", evidence, mdPath, htmlPath, s.engine.TotalLLMCalls(task.ID))
 }
 
+func TestTypedReportWritesPack(t *testing.T) {
+	s, task, _, cleanup := typedGoalFixture(t, "example.com")
+	defer cleanup()
+
+	if _, err := s.runTypedReport(context.Background(), task, "domain"); err != nil {
+		t.Fatalf("run typed report: %v", err)
+	}
+	mdPath, _ := typedReportArtifactPaths(t, s, task)
+	packReadme := filepath.Join(filepath.Dir(mdPath), "pack", "README.txt")
+	data, err := os.ReadFile(packReadme)
+	if err != nil {
+		t.Fatalf("operator pack README not written: %v", err)
+	}
+	if !strings.Contains(string(data), "foothold=absent") {
+		t.Fatalf("pack README must say foothold=absent without a foothold fact:\n%s", data)
+	}
+}
+
 func TestTypedReportZeroFindingsStillProducesReport(t *testing.T) {
 	s, task, _, cleanup := typedGoalFixture(t, "example.com")
 	defer cleanup()
