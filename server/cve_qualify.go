@@ -48,6 +48,70 @@ func qualifyCVECandidates(in []recipes.Recipe, blobs []string) ([]recipes.Recipe
 	return usable, skipped
 }
 
+// selectedExploitTemplateIDs returns the nuclei template ids recorded on the
+// task's finding nodes. A finding contributes its template_id (or template-id)
+// when matcher-status is not explicitly false, so a scanner hit can select an
+// existing CVE recipe without adding a yaml file under skills/cve-recipes.
+func selectedExploitTemplateIDs(findings []*db.Node) []string {
+	var ids []string
+	seen := map[string]bool{}
+	for _, n := range findings {
+		if n == nil {
+			continue
+		}
+		for _, ev := range findingEvidenceObjects(n) {
+			tid, ok := templateIDFromEvidence(ev)
+			if !ok || seen[tid] {
+				continue
+			}
+			seen[tid] = true
+			ids = append(ids, tid)
+		}
+	}
+	return ids
+}
+
+// templateIDFromEvidence reads a nuclei template id from one evidence object.
+// A non-empty template_id (or template-id) qualifies unless matcher-status is
+// explicitly false.
+func templateIDFromEvidence(ev map[string]any) (string, bool) {
+	if ev == nil {
+		return "", false
+	}
+	if ms, ok := ev["matcher-status"].(bool); ok && !ms {
+		return "", false
+	}
+	tid, _ := ev["template_id"].(string)
+	if strings.TrimSpace(tid) == "" {
+		tid, _ = ev["template-id"].(string)
+	}
+	tid = strings.TrimSpace(tid)
+	if tid == "" {
+		return "", false
+	}
+	return tid, true
+}
+
+// findingEvidenceObjects returns the candidate evidence JSON objects of a finding
+// node: the node payload itself and any nested evidence.poc JSON string.
+func findingEvidenceObjects(n *db.Node) []map[string]any {
+	var out []map[string]any
+	var payload map[string]any
+	if json.Unmarshal(n.Payload, &payload) != nil {
+		return out
+	}
+	out = append(out, payload)
+	if ev, _ := payload["evidence"].(map[string]any); ev != nil {
+		if poc, _ := ev["poc"].(string); strings.TrimSpace(poc) != "" {
+			var inner map[string]any
+			if json.Unmarshal([]byte(poc), &inner) == nil {
+				out = append(out, inner)
+			}
+		}
+	}
+	return out
+}
+
 func qualifyCVERecipe(rec recipes.Recipe, blobs []string) (bool, string) {
 	id := strings.ToLower(strings.TrimSpace(rec.ID))
 	if !cveRecipeID.MatchString(id) {
