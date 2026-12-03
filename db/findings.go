@@ -184,12 +184,25 @@ func (d *DB) ClaimFindingVerification(findingID int64) (bool, error) {
 
 // RequeueFindingVerification leaves the original finding intact after a
 // transient verifier failure; scans never depend on verification success.
+// ClaimFindingVerification has already incremented attempts, so by the third
+// failure attempts is 3: the queue row is parked in state 'failed' and is never
+// claimed again. Below three, the row returns to 'queued' for another attempt.
+// The finding verdict stays needs_validation on both paths.
 func (d *DB) RequeueFindingVerification(findingID int64) error {
-	_, err := d.Exec(`UPDATE finding_verification_queue SET state='queued', updated_at=now() WHERE finding_id=$1 AND state='running'`, findingID)
+	var state string
+	err := d.QueryRow(`UPDATE finding_verification_queue
+SET state = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'queued' END, updated_at=now()
+WHERE finding_id=$1 AND state='running'
+RETURNING state`, findingID).Scan(&state)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	_, err = d.Exec(`UPDATE findings SET verifier_state='queued' WHERE id=$1 AND verdict='needs_validation'`, findingID)
+	if state == "queued" {
+		_, err = d.Exec(`UPDATE findings SET verifier_state='queued' WHERE id=$1 AND verdict='needs_validation'`, findingID)
+	}
 	return err
 }
 

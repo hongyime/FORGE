@@ -295,6 +295,128 @@ func TestFindingVerificationQueueIsTransactionalAndIdempotent(t *testing.T) {
 	}
 }
 
+func TestRequeueFindingVerificationCapsAtThreeAttempts(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "requeue-cap.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "requeue-cap.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prose := RecordFindingInput{
+		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "xss",
+		Severity: SeverityHigh, Summary: "p", Evidence: "e", Worker: "w",
+		AssetIDs: []int64{assetID}, Verdict: VerdictNeedsValidation, Dedupe: true,
+	}
+	rec, err := d.Exploration(task.ExplorationID).RecordFinding(context.Background(), prose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := rec.FindingID
+	// Two failures keep requeueing; the third parks the row in failed.
+	for attempt := 1; attempt <= 3; attempt++ {
+		claimed, err := d.ClaimFindingVerification(id)
+		if err != nil || !claimed {
+			t.Fatalf("attempt %d claim=%v err=%v", attempt, claimed, err)
+		}
+		if err := d.RequeueFindingVerification(id); err != nil {
+			t.Fatalf("attempt %d requeue: %v", attempt, err)
+		}
+	}
+	var state string
+	if err := d.QueryRow(`SELECT state FROM finding_verification_queue WHERE finding_id=$1`, id).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	if state != "failed" {
+		t.Fatalf("queue state = %q, want failed after three failures", state)
+	}
+	claimed, err := d.ClaimFindingVerification(id)
+	if err != nil || claimed {
+		t.Fatalf("failed job claimed=%v err=%v, want it left alone", claimed, err)
+	}
+	f, err := d.GetFinding(id)
+	if err != nil || f.Verdict != VerdictNeedsValidation {
+		t.Fatalf("verdict = %q err=%v, want needs_validation", f.Verdict, err)
+	}
+}
+
+// TestPropertyVerifierAttemptCap is
+// Feature: finding-verdict-and-outcomes, Property 4: Verifier attempt cap.
+// For any attempt count, a failure at attempts >= 3 sets the queue state to
+// failed, leaves verdict needs_validation, and is not claimed again. A success
+// at attempt 1, 2, or 3 sets the queue state to completed.
+func TestPropertyVerifierAttemptCap(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task := verificationTask(t, d, "prop-cap.example")
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: "prop-cap.example", TaskID: task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := d.Exploration(task.ExplorationID).RecordFinding(context.Background(), RecordFindingInput{
+		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "xss",
+		Severity: SeverityHigh, Summary: "p", Evidence: "e", Worker: "w",
+		AssetIDs: []int64{assetID}, Verdict: VerdictNeedsValidation, Dedupe: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := rec.FindingID
+	// Failure path: park the row as running with a generated attempt count, then
+	// requeue, and assert the cap.
+	failure := func(n uint8) bool {
+		attempts := int(n%6) + 1 // 1..6
+		if _, err := d.Exec(`UPDATE finding_verification_queue SET state='running', attempts=$2 WHERE finding_id=$1`, id, attempts); err != nil {
+			return false
+		}
+		if err := d.RequeueFindingVerification(id); err != nil {
+			return false
+		}
+		var state string
+		if err := d.QueryRow(`SELECT state FROM finding_verification_queue WHERE finding_id=$1`, id).Scan(&state); err != nil {
+			return false
+		}
+		want := "queued"
+		if attempts >= 3 {
+			want = "failed"
+		}
+		if state != want {
+			return false
+		}
+		f, err := d.GetFinding(id)
+		if err != nil || f.Verdict != VerdictNeedsValidation {
+			return false
+		}
+		if attempts >= 3 {
+			claimed, err := d.ClaimFindingVerification(id)
+			if err != nil || claimed {
+				return false
+			}
+		}
+		return true
+	}
+	if err := quick.Check(failure, &quick.Config{MaxCount: 100}); err != nil {
+		t.Fatal(err)
+	}
+	// Success path: a completed verification parks the row as completed for any
+	// attempt 1..3, regardless of the running attempt count.
+	for attempts := 1; attempts <= 3; attempts++ {
+		if _, err := d.Exec(`UPDATE finding_verification_queue SET state='running', attempts=$2 WHERE finding_id=$1`, id, attempts); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.SetFindingVerification(id, VerdictConfirmed, "ok", "completed"); err != nil {
+			t.Fatal(err)
+		}
+		var state string
+		if err := d.QueryRow(`SELECT state FROM finding_verification_queue WHERE finding_id=$1`, id).Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+		if state != "completed" {
+			t.Fatalf("attempt %d success state = %q, want completed", attempts, state)
+		}
+	}
+}
+
 func TestObjectiveExcludesNeedsValidation(t *testing.T) {
 	d, _, _ := testSetup(t)
 	defer d.Close()

@@ -11,6 +11,11 @@ import (
 	"forge/db"
 )
 
+// runVerifier is the single production seam for finding verification. Its one
+// production assignment is agent.RunVerifier; tests replace it to assert that a
+// nuclei match or a zero LLM budget makes no model call.
+var runVerifier = agent.RunVerifier
+
 func (s *Server) enqueueFindingVerification(in db.RecordFindingInput, out *db.RecordedFinding) {
 	if s == nil || s.m == nil || in.Verdict != db.VerdictNeedsValidation || out == nil || out.FindingID <= 0 {
 		return
@@ -66,7 +71,7 @@ func (s *Server) runFindingVerification(ctx context.Context, findingID int64) {
 		text = append(text, string(fact.Payload))
 	}
 	provider := &taskLLMRuntime{s: s, taskID: task.ID, agentKey: "verifier"}
-	if err := agent.RunVerifier(ctx, s.m.pg, provider, findingID, text); err != nil {
+	if err := runVerifier(ctx, s.m.pg, provider, findingID, text); err != nil {
 		_ = s.m.pg.RequeueFindingVerification(findingID)
 		log.Printf("[verifier] finding %d deferred: %v", findingID, err)
 	}
