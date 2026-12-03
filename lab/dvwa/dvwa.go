@@ -10,13 +10,13 @@ import (
 
 // AnswerKey represents the DVWA 56-cell answer key.
 type AnswerKey struct {
-	SchemaVersion int         `json:"schema_version"`
-	Source        string      `json:"source"`
-	GeneratedAt   string      `json:"generated_at"`
-	Levels        []string    `json:"levels"`
-	Modules       []string    `json:"modules"`
-	Cells         []Cell      `json:"cells"`
-	PassRule      PassRule    `json:"pass_rule"`
+	SchemaVersion int      `json:"schema_version"`
+	Source        string   `json:"source"`
+	GeneratedAt   string   `json:"generated_at"`
+	Levels        []string `json:"levels"`
+	Modules       []string `json:"modules"`
+	Cells         []Cell   `json:"cells"`
+	PassRule      PassRule `json:"pass_rule"`
 }
 
 // Cell represents one vulnerability cell (level x module).
@@ -30,8 +30,8 @@ type Cell struct {
 
 // PassRule defines the grading criteria.
 type PassRule struct {
-	Description   string `json:"description"`
-	ImpossibleRule string `json:"impossible_rule"`
+	Description     string `json:"description"`
+	ImpossibleRule  string `json:"impossible_rule"`
 	ExploitableGate string `json:"exploitable_gate"`
 }
 
@@ -173,6 +173,50 @@ func TotalCells() (int, error) {
 		return 0, err
 	}
 	return len(key.Cells), nil
+}
+
+// ExploitableScore grades a DVWA run's exploitable cells against the answer key.
+// The denominator is the full cell count. The expected set is the cells the key
+// marks Exploitable; that set is the gate. When have is nil the score n is the
+// size of the expected set; otherwise n is how many expected cells appear in
+// have, matched by level and module. The gate threshold is read from the key and
+// never copied as a second number in code: an empty PassRule.ExploitableGate is
+// an error, and so is a nil key. The exit code is 0 when n equals the expected
+// size and non-zero when n is smaller. A non-exploitable cell is not in the
+// expected set and is not a failure by itself.
+func ExploitableScore(key *AnswerKey, have []Cell) (line string, code int) {
+	if key == nil {
+		return "error: nil answer key", 2
+	}
+	if key.PassRule.ExploitableGate == "" {
+		return "error: answer key has no exploitable_gate", 2
+	}
+	total := len(key.Cells)
+	expected := make([]Cell, 0, total)
+	for _, c := range key.Cells {
+		if c.Exploitable {
+			expected = append(expected, c)
+		}
+	}
+	want := len(expected)
+	n := want
+	if have != nil {
+		present := make(map[string]bool, len(have))
+		for _, c := range have {
+			present[c.Level+":"+c.Module] = true
+		}
+		n = 0
+		for _, c := range expected {
+			if present[c.Level+":"+c.Module] {
+				n++
+			}
+		}
+	}
+	line = fmt.Sprintf("exploitable_cells=%d/%d", n, total)
+	if n < want {
+		return line, 1
+	}
+	return line, 0
 }
 
 // ExploitableCount returns the count of exploitable cells per level.
