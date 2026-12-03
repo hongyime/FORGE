@@ -34,7 +34,6 @@ const (
 	// campaignSchedStateKey is retained only for cleanup of old installations;
 	// campaign scheduling no longer reads or writes this scheduler_state blob.
 	campaignSchedStateKey       = "campaign:scheduler_state"
-	campaignFanoutDefault       = 8
 	campaignMaxActiveDef        = 2
 	campaignMemReserveDefaultMB = 4096
 	campaignLeaseReapInterval   = time.Minute
@@ -82,38 +81,29 @@ func (m *Manager) campaignLeaseReaperLoop(ctx context.Context) {
 
 func campaignMaxActiveTargets() int { return campaignCfg().MaxActiveTargets }
 
-// campaignFanoutSlots implements the budget: configured fanout, the CPU count,
-// and (only when p95 worker memory is measured) memory headroom. Without a p95
-// reading the result is capped at 8.
+// campaignFanoutSlots is five times the allowed feed-target count. Each feed
+// task leases Workers() slots, so the budget has to clear a full set of targets
+// instead of stopping at the CPU count. A measured p95 can still lower it.
 func campaignFanoutSlots() int {
 	cfg := campaignCfg()
-	configured := cfg.GlobalFanoutSlots
-	cpuCap := campaignCPUCount()
-	if cpuCap < 1 {
-		cpuCap = 1
+	n := 5 * cfg.MaxActiveTargets
+	if n < 1 {
+		n = 1
 	}
-	slots := configured
-	if cpuCap < slots {
-		slots = cpuCap
-	}
+	_ = campaignCPUCount()
 	if p95 := cfg.P95WorkerMemoryMB; p95 > 0 {
 		if availMB, ok := memAvailableMB(); ok {
 			reserve := cfg.MemoryReserveMB
 			memCap := (availMB - reserve) / p95
-			if memCap < slots {
-				if memCap < 1 {
-					memCap = 1
-				}
-				slots = memCap
+			if memCap < 1 {
+				memCap = 1
+			}
+			if memCap < n {
+				n = memCap
 			}
 		}
-	} else if slots > campaignFanoutDefault {
-		slots = campaignFanoutDefault
 	}
-	if slots < 1 {
-		slots = 1
-	}
-	return slots
+	return n
 }
 
 func memAvailableMB() (int, bool) {
