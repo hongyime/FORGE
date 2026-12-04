@@ -177,7 +177,7 @@ func TestLoadDirRejectsMalformedRecipes(t *testing.T) {
 		{"bad-id", "id: Bad_ID\nnotes: n\nsteps: [{tool: bash, params: {x: y}, needs_llm: false, timeout_seconds: 5}]\n", "kebab-case"},
 		{"no-steps", "id: no-steps\nnotes: n\nsteps: []\n", "at least one step"},
 		{"no-needs-llm", "id: no-llm\nnotes: n\nsteps: [{tool: bash, params: {x: y}, timeout_seconds: 5}]\n", "missing needs_llm"},
-		{"bad-timeout", "id: bad-timeout\nnotes: n\nsteps: [{tool: bash, params: {x: y}, needs_llm: false, timeout_seconds: 601}]\n", "out of range"},
+		{"bad-timeout", "id: bad-timeout\nnotes: n\nsteps: [{tool: bash, params: {x: y}, needs_llm: false, timeout_seconds: 1861}]\n", "out of range"},
 		{"no-params", "id: no-params\nnotes: n\nsteps: [{tool: bash, needs_llm: false, timeout_seconds: 5}]\n", "empty params"},
 		{"undeclared-placeholder", "id: undeclared\nnotes: n\nsteps: [{tool: bash, params: {x: '{typo}'}, needs_llm: false, timeout_seconds: 5}]\n", "undeclared placeholder"},
 		{"unknown-field", "id: unknown-field\nnotes: n\nbogus: true\nsteps: [{tool: bash, params: {x: y}, needs_llm: false, timeout_seconds: 5}]\n", "field bogus"},

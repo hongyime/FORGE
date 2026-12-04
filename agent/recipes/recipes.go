@@ -13,7 +13,7 @@
 //	  - tool: bash
 //	    params: {command: "dig +short {domain}"}
 //	    needs_llm: false                          # required bool
-//	    timeout_seconds: 20                       # 1..600
+//	    timeout_seconds: 20                       # 1..1860
 //	    continue_on_error: false
 //	    transport: proxy                          # local (default) | target | proxy
 //
@@ -45,10 +45,12 @@ import (
 const Wildcard = "*"
 
 // MinTimeoutSeconds / MaxTimeoutSeconds bound a step's per-call deadline. The
-// upper bound keeps a malformed recipe from pinning a worker for an hour.
+// upper bound keeps a malformed recipe from pinning a worker indefinitely while
+// still allowing a long content-discovery step (ffuf-content-discovery runs
+// maxtime 1800 under a 1860s deadline).
 const (
 	MinTimeoutSeconds = 1
-	MaxTimeoutSeconds = 600
+	MaxTimeoutSeconds = 1860
 )
 
 // kebabID permits the lowercase slug format used by seeded packs, including
