@@ -56,7 +56,7 @@ ARG WITH_METASPLOIT=0
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates openssl ripgrep curl wget git jq unzip \
       dnsutils iputils-ping netcat-openbsd nmap \
-      sqlmap hydra john gobuster nikto wpscan \
+      sqlmap hydra john gobuster nikto wpscan wordlists \
       redis-tools snmp nfs-common smbclient ldap-utils enum4linux-ng \
       freerdp3-x11 socat swaks onesixtyone ssh-audit azure-cli \
       python3 nodejs npm python3-venv python3-dev \
@@ -189,7 +189,7 @@ ENV FORGE_NUCLEI_TEMPLATES=/opt/nuclei-templates
 # Every binary the shipped recipes invoke must exist in the image: fail the
 # build instead of shipping a release that cannot run its own recipes.
 RUN set -eux; \
-    for b in bash nmap dig openssl jq curl nikto ffuf nuclei \
+    for b in bash nmap dig openssl jq curl nikto ffuf nuclei hydra \
              aws gcloud az kubectl docker redis-cli mongosh snmpwalk showmount smbclient \
              ldapsearch enum4linux-ng xfreerdp socat swaks onesixtyone ssh-audit \
              cloudfox interactsh-client impacket-secretsdump netexec pacu roadrecon \
@@ -197,7 +197,10 @@ RUN set -eux; \
       command -v "$b" >/dev/null 2>&1 || { echo "missing required tool: $b"; exit 1; }; \
     done; \
     test -d /opt/nuclei-templates; \
-    find /opt/nuclei-templates -name '*.yaml' | head -n 1 | grep -q .
+    find /opt/nuclei-templates -name '*.yaml' | head -n 1 | grep -q .; \
+    # The credential flow sprays hydra with rockyou; fail the build if the
+    # wordlist is absent so the image never ships a non-functional spray.
+    test -f /usr/share/wordlists/rockyou.txt -o -f /usr/share/wordlists/rockyou.txt.gz
 # Non-root container user (uid 1000) needs writable HOME cache and configuration directories.
 RUN mkdir -p /home/bryan/.cache /home/bryan/.config /home/bryan/.local/share /home/bryan/.local/bin \
     && chown -R 1000:1000 /home/bryan
