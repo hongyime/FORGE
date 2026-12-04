@@ -182,5 +182,5 @@ node_modules/
 !.deepsource.toml
 skills/
 skills-lock.json
-# docs/ is tracked. See docs/repo-layout.md.
+docs/
 # End AI / editor dot directories (managed via sourcerepo)
