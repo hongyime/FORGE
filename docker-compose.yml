@@ -34,6 +34,10 @@ services:
       - "${NORDVPN_GID:-989}"
     mem_limit: 6g
     memswap_limit: 6g
+    # CPU scheduling weight under contention on a shared host (default 1024).
+    # Raised so FORGE's scanners compete on equal footing with other prioritised
+    # services (e.g. musicstream at 4096) instead of losing the core.
+    cpu_shares: 4096
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,7 +48,7 @@ services:
       FORGE_AGY_BROKER_SOCKET: /run/forge-agy-broker/agy-broker.sock
       PATH: /home/bryan/.local/share/fnm/node-versions/v26.11.1/installation/bin:/home/bryan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       FORGE_PG_DSN: postgres://${POSTGRES_USER:-forge}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-forge}?sslmode=disable
-      FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS: "8"
+      FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS: "${FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS:-8}"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       FORGE_LLM_PROVIDER: ${FORGE_LLM_PROVIDER:-}
