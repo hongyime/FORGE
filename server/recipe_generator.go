@@ -467,8 +467,8 @@ entry: code-exec
 produces: [foothold]
 reversible: true
 preconditions: [target-authorization-confirmed, os-windows]
-# Auto-generated from LOLBAS on %s
-`, strings.ToLower(entry.Name), yamlQuote(fmt.Sprintf("Windows %s LOLBin on authorized {host}. %s", entry.Name, entry.Description)), yamlQuote(fmt.Sprintf("where %s 2>&1 | head -5", entry.Name)), yamlQuote(command), yamlQuote(fmt.Sprintf("Authorize %s LOLBin execution on {host}.", entry.Name)), time.Now().Format("2006-01-02"))
+# Auto-generated from LOLBAS
+`, strings.ToLower(entry.Name), yamlQuote(fmt.Sprintf("Windows %s LOLBin on authorized {host}. %s", entry.Name, entry.Description)), yamlQuote(fmt.Sprintf("where %s 2>&1 | head -5", entry.Name)), yamlQuote(command), yamlQuote(fmt.Sprintf("Authorize %s LOLBin execution on {host}.", entry.Name)))
 }
 
 func yamlQuote(s string) string { return strconv.Quote(s) }
