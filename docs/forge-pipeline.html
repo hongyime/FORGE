@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FORGE — Pipeline & Phase Ladder</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --ink:#e6edf3;
+    --muted:#9aa7b4; --line:#2a3340; --accent:#22d3ee; --accent2:#7ee787;
+    --warn:#f0a35e; --bad:#ff7b72;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.6 ui-sans-serif,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:1040px;margin:0 auto;padding:40px 24px 80px}
+  h1{font-size:30px;margin:0 0 4px;letter-spacing:-.5px}
+  h2{font-size:21px;margin:44px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--accent)}
+  h3{font-size:16px;margin:24px 0 8px;color:var(--accent2)}
+  .sub{color:var(--muted);margin:0 0 8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .mermaid{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0;overflow:auto}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--accent);font-weight:600;background:var(--panel2)}
+  td code,p code,li code{background:#0b0f14;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12.5px;color:#cdd9e5}
+  .pill{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);margin-right:4px}
+  .ok{color:var(--accent2);border-color:#2f4a36}
+  .gap{color:var(--bad);border-color:#5a2f2f}
+  .part{color:var(--warn);border-color:#5a452f}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  ul{margin:6px 0 6px 2px;padding-left:20px}
+  li{margin:3px 0}
+  .legend{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .foot{margin-top:50px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+  .num{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FORGE — Pipeline &amp; Phase Ladder</h1>
+  <p class="sub">Automated penetration-testing system · deterministic 7-phase recipe ladder · rule-first, LLM only on gap.
+  Source of truth: <code>docs/architecture.md</code>, <code>server/phase/phase.go</code>, <code>server/foothold_flows.go</code>, <code>server/recipe_sync_cron.go</code>.</p>
+
+  <h2>1 · System architecture</h2>
+  <div class="mermaid">
+flowchart TB
+  subgraph UI["Embedded web UI (Next.js static export)"]
+    DASH[Dashboard / Tasks / Case / Assets]
+    CASE[Case workspace: notes, pivots, timeline, IOCs, evidence]
+  end
+  subgraph API["Go server (net/http + JWT)"]
+    REST[REST + SSE]
+    INTAKE[POST /api/intake]
+    GUARD[guard: audit + intercept]
+    CASEAPI[case + evidence APIs]
+  end
+  subgraph ENGINE["Engine"]
+    RULES[deterministic rules]
+    PL[planner - LLM only on gap]
+    WK[workers xN]
+    RECIPES[recipe runner]
+  end
+  subgraph DB["PostgreSQL"]
+    AG[asset graph]
+    EG[exploration graph]
+    CFG[settings / profiles / prompts]
+  end
+  subgraph HOST["Execution host / forge image (Kali)"]
+    TOOLS[bash, nmap, nuclei, ffuf, sqlmap, hydra, msfvenom ...]
+    PW[playwright-cli: screenshot/HTML]
+    PROXY[traffic recording proxy]
+  end
+  DASH --> REST --> ENGINE
+  CASE --> CASEAPI --> DB
+  INTAKE --> DB
+  RULES --> RECIPES --> TOOLS
+  PL --> WK --> TOOLS
+  WK --> GUARD
+  WK --> PROXY
+  CASEAPI --> PW
+  ENGINE --> DB
+  </div>
+
+  <h2>2 · The 7-phase kill-chain ladder (per target)</h2>
+  <p class="sub">One task per target. Each phase is an ordered, evidenced state machine step — no phase is entered until every lower phase is <code>done</code> or <code>skipped</code>. No LLM in the transition.</p>
+  <table>
+    <tr><th>#</th><th>Phase</th><th>Gate to leave it (prerequisite)</th><th>What runs</th></tr>
+    <tr><td class="num">0</td><td><b>scope</b></td><td>ROE recorded</td><td>task scope / authorization setup</td></tr>
+    <tr><td class="num">1</td><td><b>recon</b></td><td>scope done, ≥1 target</td><td>DNS, subdomain &amp; host discovery</td></tr>
+    <tr><td class="num">2</td><td><b>enumerate</b></td><td>recon produced a host</td><td>nmap service scan, port/banner, tech fingerprint</td></tr>
+    <tr><td class="num">3</td><td><b>vuln</b></td><td>enumeration produced a service / usable web target</td><td>nuclei, ffuf, active probing — surfaces candidates</td></tr>
+    <tr><td class="num">4</td><td><b>exploit</b></td><td>target authorization confirmed, a recorded finding</td><td>foothold flows (credential / config / code), CVE recipes</td></tr>
+    <tr><td class="num">5</td><td><b>post</b></td><td>exploitation succeeded or a confirmed foothold</td><td>LOLBins/GTFOBins, persistence, evade, pivot</td></tr>
+    <tr><td class="num">6</td><td><b>report</b></td><td>always proceeds (report even with zero findings)</td><td>operator pack + evidence ZIP</td></tr>
+  </table>
+  <p class="legend">Discovery loops back: recon/enumerate find new subdomains/IPs/endpoints → auto-promoted into the feed → spawn new tasks.</p>
+
+  <h2>3 · Operator flow</h2>
+  <div class="mermaid">
+sequenceDiagram
+  participant O as Operator
+  participant B as forge binary
+  participant S as Server
+  participant UI as Browser
+  participant E as Engine
+  O->>B: start (forge / bootstrap)
+  B->>S: listen 127.0.0.1:8787
+  S-->>UI: open dashboard automatically
+  O->>UI: setup/login
+  O->>UI: paste target domains/IPs
+  UI->>S: POST /api/intake
+  S->>E: one task per target
+  E->>E: rule layer first; LLM only if no rule
+  E-->>UI: activity/findings stream (SSE)
+  O->>UI: close tab
+  Note over S: task keeps running
+  O->>UI: reopen URL later
+  UI->>S: resume session, stream continues
+  </div>
+
+  <h2>4 · Data flow</h2>
+  <div class="mermaid">
+flowchart LR
+  T[Task: goal + scope] --> I[Intents]
+  I --> W[Worker executes tools]
+  W --> A[Assets: domain/IP/service/endpoint]
+  W --> F[Findings + evidence refs]
+  W --> ACT[Activity + timeline]
+  A --> AG[(asset graph)]
+  F --> EG[(exploration graph)]
+  ACT --> CASE[Case workspace]
+  A --> CASE
+  F --> CASE
+  </div>
+
+  <h2>5 · Evidence flow</h2>
+  <div class="mermaid">
+flowchart TB
+  PROXY[recording proxy] --> SNAP[HTTP request/response snapshots]
+  WK[worker run dirs] --> ART[files, dumps, screenshots, HTML]
+  CAP[POST evidence/capture] --> PW[playwright: PNG + HTML]
+  COL[POST evidence/collect] --> COPY[file/DB-dump copies with SHA-256]
+  ART --> MAN[manifest: path, size, SHA-256]
+  SNAP --> EV[(evidence store)]
+  COPY --> MAN
+  PW --> MAN
+  MAN --> ZIP[GET evidence/export ZIP]
+  EV --> ZIP
+  ZIP --> OP[Operator verifies/packages]
+  </div>
+
+  <h2>6 · Knowledge base — how it stays current</h2>
+  <p class="sub">Four cron jobs in <code>server/recipe_sync_cron.go</code>, each <b>hourly</b> (<code>0 * * * *</code>); runner ticks every minute with a 30-min de-dup window. Each pulls the latest upstream and generates only new recipes (existing files are skipped).</p>
+  <table>
+    <tr><th>Job</th><th>Source</th><th>Produces</th><th>Timeout</th></tr>
+    <tr><td><code>kev-recipe-sync</code></td><td>CISA KEV (known-exploited CVEs)</td><td><code>cve-*.yaml</code> + nuclei templates</td><td>10 min</td></tr>
+    <tr><td><code>gtfobins-sync</code></td><td>GTFOBins (Linux LOLbins)</td><td><code>gtfobins-*.yaml</code></td><td>5 min</td></tr>
+    <tr><td><code>lolbas-sync</code></td><td>LOLBAS (Windows LOLbins)</td><td><code>lolbin-*.yaml</code></td><td>5 min</td></tr>
+    <tr><td><code>nuclei-watch</code></td><td>nuclei templates</td><td>detection coverage</td><td>2 min</td></tr>
+  </table>
+
+  <h2>7 · Foothold flows &amp; attack breadth — wired vs gaps</h2>
+  <p class="sub">The deterministic foothold router (<code>selectFootholdFlows</code>) picks flows from enumerate evidence — no LLM. Plus a large recipe library beyond it.</p>
+  <div class="grid">
+    <div class="card">
+      <h3>Wired today</h3>
+      <ul>
+        <li><span class="pill ok">flow</span><b>credential</b> — triggers on ports <code>22</code> SSH, <code>3389</code> RDP, <code>21</code> FTP, <code>23</code> Telnet, or a leaked <code>password=</code>. (Spray engine is currently SSH-only via hydra.)</li>
+        <li><span class="pill ok">flow</span><b>config</b> — ports <code>161</code> SNMP, <code>2049</code> NFS, or an <code>exposed-config</code> finding → harvest leaked creds.</li>
+        <li><span class="pill ok">flow</span><b>code</b> — a nuclei finding tagged <code>exploit</code>/<code>rce</code> with a template id.</li>
+        <li><span class="pill ok">cloud</span>AWS / Azure / GCP / K8s recipes — metadata credential harvest, workload-identity backdoor, role escalation, persistence.</li>
+        <li><span class="pill ok">cve</span>50 CVE recipes (Confluence, FortiOS/FortiWeb, ManageEngine …).</li>
+        <li><span class="pill ok">post</span>246 LOLBins + GTFOBins, AD/Kerberos chains, credential export, SAML.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Genuine gaps (expansion targets)</h3>
+      <ul>
+        <li><span class="pill gap">db</span><b>redis 6379, postgres 5432, mysql 3306, mongodb</b> — not in the foothold router; no service-cred recipes.</li>
+        <li><span class="pill gap">web</span><b>HTTP login / admin portals</b> — hydra http-post-form is not wired; the cred flow is SSH-only.</li>
+        <li><span class="pill part">input</span><b><code>default-cred-spray</code></b> exists for web logins but is starved: enumerate never discovers a <code>login_path</code> + <code>fail_marker</code>.</li>
+        <li><span class="pill part">input</span><b><code>authz-differential</code></b> needs two operator-supplied authorized identities.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>8 · Why the live feed shows no real exploits (2026-12-05)</h2>
+  <div class="card">
+    <p>Not narrow, not stalled — tasks run the full ladder: ~<b>2,106</b> scoped → ~<b>1,829</b> reached <code>report</code>. Findings are all info/low because:</p>
+    <ul>
+      <li>Exploit phase evidence: <b>1,559</b> × <code>[exploit skipped: no exploit candidates]</code>; <b>264</b> × <code>default-cred-spray skipped missing_var=fail_marker,login_path</code> + <code>authz-differential skipped missing_var=identity…</code>.</li>
+      <li>Post phase: <b>1,796</b> × <code>[post skipped: no foothold]</code>.</li>
+      <li>Targets are hardened big-orgs behind WAF/CDN (feed ≈46% Google/CF/AWS infra, ≈54% real domains); the deep exploit recipes are starved of inputs (see §7 gaps).</li>
+      <li>The SSH credential spray <i>has</i> fired hydra once for real → <code>foothold=absent</code> (no weak cred).</li>
+    </ul>
+    <p class="legend">Levers: point at the DVWA lab / an authorized host with real surface · supply operator creds &amp; identities · wire login-surface discovery · tighten the discovery filter (<code>docs/target-feed-filter-plan.md</code>) to cut DNS-infra dilution.</p>
+  </div>
+
+  <div class="foot">
+    Generated from live code &amp; DB on prawn-3410, 2026-12-05 · diagrams rendered client-side with Mermaid (CDN).
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad:true,
+    theme:"dark",
+    themeVariables:{
+      background:"#1c2330", primaryColor:"#1c2330", primaryTextColor:"#e6edf3",
+      primaryBorderColor:"#2a3340", lineColor:"#22d3ee", fontSize:"14px",
+      clusterBkg:"#161b22", clusterBorder:"#2a3340"
+    }
+  });
+</script>
+</body>
+</html>
