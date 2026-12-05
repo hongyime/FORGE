@@ -42,20 +42,21 @@ func (s *Server) recordFootholdFlow(t *Task, flow, status string) {
 	})
 }
 
-// credentialFlowSSHPort reports the SSH port (22) when enumerate recorded it on
-// an asset or fact, otherwise 0.
-func credentialFlowSSHPort(facts []*db.Node, assets []*db.Asset) int {
-	for _, p := range footholdAssetPorts(assets) {
-		if p == 22 {
-			return 22
-		}
-	}
+// credentialFlowService picks the sprayable service and the open port the
+// enumerate phase recorded for it, drawn from both the asset open-port list and
+// the typed recon facts. When a host exposes more than one credential service
+// the highest-priority one wins (see credentialServices). It returns false when
+// no open port maps to a known credential service.
+func credentialFlowService(facts []*db.Node, assets []*db.Asset) (credentialService, int, bool) {
+	ports := footholdAssetPorts(assets)
 	for _, p := range typedReconOpenPorts(facts, assets) {
-		if p.Port == 22 {
-			return 22
-		}
+		ports = append(ports, p.Port)
 	}
-	return 0
+	svc, ok := credentialServiceForPorts(ports)
+	if !ok {
+		return credentialService{}, 0, false
+	}
+	return svc, svc.Port, true
 }
 
 // writeCredentialUserList writes the username list into tempDir and returns its
@@ -128,11 +129,12 @@ func writeCombos(path string, pairs [][2]string) (bool, error) {
 // evidence and no process is started.
 func (s *Server) runCredentialFlow(ctx context.Context, t *Task, goal string, facts []*db.Node, assets []*db.Asset, leaked [][2]string) ([]string, bool) {
 	host := typedEnumHost(goal)
-	port := credentialFlowSSHPort(facts, assets)
-	if host == "" || port == 0 {
+	svc, port, ok := credentialFlowService(facts, assets)
+	if host == "" || !ok {
 		s.recordFootholdFlow(t, flowCredential, "executed")
-		return []string{"credential flow executed proto=ssh no-target"}, false
+		return []string{"credential flow executed proto=none no-target"}, false
 	}
+	proto := svc.Name
 	tempDir, err := os.MkdirTemp("", "forge-cred-")
 	if err != nil {
 		s.recordFootholdFlow(t, flowCredential, "executed")
@@ -146,16 +148,16 @@ func (s *Server) runCredentialFlow(ctx context.Context, t *Task, goal string, fa
 	if len(leaked) > 0 {
 		comboFile := filepath.Join(tempDir, "combos.txt")
 		if ok, werr := writeCombos(comboFile, leaked); werr == nil && ok {
-			if cargs, cerr := buildHydraComboArgs(host, port, comboFile); cerr == nil {
+			if cargs, cerr := buildHydraServiceComboArgs(svc, host, port, comboFile); cerr == nil {
 				cctx, cancel := context.WithTimeout(ctx, credentialSprayTimeout)
 				out, _ := runExternal(cctx, "hydra", cargs)
 				cancel()
 				if creds := parseHydraCredentials(out); len(creds) > 0 {
-					if rerr := recordFootholdFact(t.Store, footholdKindCredential, "ssh", creds[0].User); rerr != nil {
+					if rerr := recordFootholdFact(t.Store, footholdKindCredential, proto, creds[0].User); rerr != nil {
 						log.Printf("[foothold] record credential fact: %v", rerr)
 					}
 					s.recordFootholdFlow(t, flowCredential, "foothold")
-					return append(evidence, EvidenceExploitationSucceeded, "credential flow foothold proto=ssh source=config-leak"), true
+					return append(evidence, EvidenceExploitationSucceeded, "credential flow foothold proto="+proto+" source=config-leak"), true
 				}
 				evidence = append(evidence, "credential flow leaked-pairs no-foothold")
 			}
@@ -173,7 +175,7 @@ func (s *Server) runCredentialFlow(ctx context.Context, t *Task, goal string, fa
 		s.recordFootholdFlow(t, flowCredential, "executed")
 		return append(evidence, "credential flow userlist error"), false
 	}
-	args, err := buildHydraArgs(sshBruteSpec{Host: host, Port: port, UserList: users, PassList: pass, Threads: sshBruteMaxThreads})
+	args, err := buildHydraServiceArgs(svc, host, port, users, pass, sshBruteMaxThreads)
 	if err != nil {
 		s.recordFootholdFlow(t, flowCredential, "executed")
 		return append(evidence, "credential flow "+err.Error()), false
@@ -183,12 +185,12 @@ func (s *Server) runCredentialFlow(ctx context.Context, t *Task, goal string, fa
 	defer cancel()
 	out, _ := runExternal(cctx, "hydra", args)
 	if creds := parseHydraCredentials(out); len(creds) > 0 {
-		if rerr := recordFootholdFact(t.Store, footholdKindCredential, "ssh", creds[0].User); rerr != nil {
+		if rerr := recordFootholdFact(t.Store, footholdKindCredential, proto, creds[0].User); rerr != nil {
 			log.Printf("[foothold] record credential fact: %v", rerr)
 		}
 		s.recordFootholdFlow(t, flowCredential, "foothold")
-		return append(evidence, EvidenceExploitationSucceeded, "credential flow foothold proto=ssh"), true
+		return append(evidence, EvidenceExploitationSucceeded, "credential flow foothold proto="+proto), true
 	}
 	s.recordFootholdFlow(t, flowCredential, "executed")
-	return append(evidence, "credential flow executed proto=ssh foothold=absent"), false
+	return append(evidence, "credential flow executed proto="+proto+" foothold=absent"), false
 }

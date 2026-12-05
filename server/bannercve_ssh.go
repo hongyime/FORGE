@@ -83,8 +83,11 @@ const (
 
 var (
 	sshBruteHostRE = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`)
-	hydraCredRE    = regexp.MustCompile(`\[[0-9]+\]\[ssh\]\s+host:\s+(\S+)\s+login:\s+(\S+)\s+password:\s+(.+)`)
-	johnCrackedRE  = regexp.MustCompile(`^(\S+):(\S+)$`)
+	// hydraCredRE matches a hydra success line for any service module, not just
+	// ssh: the service tag is [a-z0-9-]+ and the login field is optional so a
+	// password-only service (redis) still parses, with an empty login.
+	hydraCredRE   = regexp.MustCompile(`\[[0-9]+\]\[[a-z0-9-]+\]\s+host:\s+(\S+)(?:\s+login:\s+(\S*))?\s+password:\s+(.+)`)
+	johnCrackedRE = regexp.MustCompile(`^(\S+):(\S+)$`)
 )
 
 type sshBruteSpec struct {
@@ -157,6 +160,78 @@ func buildHydraComboArgs(host string, port int, comboFile string) ([]string, err
 		"-W", strconv.Itoa(sshBruteWaitSeconds),
 		"-f",
 		"ssh://" + host,
+	}, nil
+}
+
+// buildHydraServiceArgs builds hydra's argv for an arbitrary credential service
+// (ssh, rdp, postgres, mysql, mongodb, redis, ftp, telnet). It mirrors
+// buildHydraArgs' host and thread caps but selects the hydra module from the
+// service and omits the username list for a password-only service. No shell
+// string is built: the host and paths stay single argv elements.
+func buildHydraServiceArgs(svc credentialService, host string, port int, userList, passList string, threads int) ([]string, error) {
+	host = strings.TrimSpace(host)
+	if host == "" || !sshBruteHostRE.MatchString(host) {
+		return nil, fmt.Errorf("credential spray: invalid host %q", host)
+	}
+	if port == 0 {
+		port = svc.Port
+	}
+	if port < 1 || port > 65535 {
+		return nil, fmt.Errorf("credential spray: port %d out of range", port)
+	}
+	passList = strings.TrimSpace(passList)
+	if passList == "" {
+		return nil, fmt.Errorf("credential spray: passlist is required")
+	}
+	userList = strings.TrimSpace(userList)
+	if svc.NeedsLogin && userList == "" {
+		return nil, fmt.Errorf("credential spray: userlist is required for %s", svc.Name)
+	}
+	if threads <= 0 {
+		threads = sshBruteDefaultThreads
+	}
+	if threads > sshBruteMaxThreads {
+		threads = sshBruteMaxThreads
+	}
+	args := make([]string, 0, 12)
+	if svc.NeedsLogin {
+		args = append(args, "-L", userList)
+	}
+	args = append(args,
+		"-P", passList,
+		"-s", strconv.Itoa(port),
+		"-t", strconv.Itoa(threads),
+		"-W", strconv.Itoa(sshBruteWaitSeconds),
+		"-f",
+		svc.Scheme+"://"+host,
+	)
+	return args, nil
+}
+
+// buildHydraServiceComboArgs builds hydra's argv for an exact user:pass combo
+// file (-C) against an arbitrary service, used to try config-leak credentials
+// before the rockyou spray.
+func buildHydraServiceComboArgs(svc credentialService, host string, port int, comboFile string) ([]string, error) {
+	host = strings.TrimSpace(host)
+	if host == "" || !sshBruteHostRE.MatchString(host) {
+		return nil, fmt.Errorf("credential spray: invalid host %q", host)
+	}
+	if port == 0 {
+		port = svc.Port
+	}
+	if port < 1 || port > 65535 {
+		return nil, fmt.Errorf("credential spray: port %d out of range", port)
+	}
+	if strings.TrimSpace(comboFile) == "" {
+		return nil, fmt.Errorf("credential spray: combo file is required")
+	}
+	return []string{
+		"-C", comboFile,
+		"-s", strconv.Itoa(port),
+		"-t", strconv.Itoa(sshBruteMaxThreads),
+		"-W", strconv.Itoa(sshBruteWaitSeconds),
+		"-f",
+		svc.Scheme + "://" + host,
 	}, nil
 }
 

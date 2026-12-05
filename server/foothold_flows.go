@@ -127,11 +127,18 @@ func flowExecuted(records []db.Activity, flow string) bool {
 func selectFootholdFlows(assets []*db.Asset, findings []*db.Node) []string {
 	set := map[string]bool{}
 
-	// Open ports pick the credential and config flows.
+	// Open ports pick the credential and config flows. The credential ports come
+	// from the credentialServices table (ssh, rdp, postgres, mysql, mongodb,
+	// redis, ftp, telnet) so the router and the spray never drift apart.
+	credPorts := make(map[int]bool)
+	for _, p := range credentialServicePorts() {
+		credPorts[p] = true
+	}
 	for _, port := range footholdAssetPorts(assets) {
-		switch port {
-		case 22, 3389, 21, 23:
+		if credPorts[port] {
 			set[flowCredential] = true
+		}
+		switch port {
 		case 161, 2049:
 			set[flowConfig] = true
 		}
