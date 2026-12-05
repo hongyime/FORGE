@@ -540,8 +540,25 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			go s.ingestLoop(s.ctx)
 		}
 		if os.Getenv("FORGE_NO_RECIPE_SYNC") != "1" && s.m != nil && s.m.pg != nil {
-			cronRunner := NewCronJobRunner(s.m.pg, RecipeSyncCronJobs("", filepath.Join("skills", "cve-recipes", "recipes")))
+			nucleiDir := strings.TrimSpace(os.Getenv("FORGE_NUCLEI_TEMPLATES"))
+			if nucleiDir == "" {
+				nucleiDir = defaultNucleiTemplatesDir
+			}
+			cronRunner := NewCronJobRunner(s.m.pg, RecipeSyncCronJobs(nucleiDir, filepath.Join("skills", "cve-recipes", "recipes")))
 			go cronRunner.Start(s.ctx)
+		}
+		// Keep the nuclei template catalog fresh at runtime. The image bakes a
+		// snapshot at build time; without this the templates never update
+		// between rebuilds. The refresher git-pulls a template clone or runs
+		// `nuclei -ut` otherwise, best-effort (failures are logged, not fatal).
+		if os.Getenv("FORGE_NO_NUCLEI_REFRESH") != "1" {
+			if refresher, err := NewTemplateRefresher(TemplateRefresherOptions{}); err == nil {
+				refresher.StartScheduledRefresh(s.ctx, 24*time.Hour, func(err error) {
+					log.Printf("[nuclei-refresh] scheduled refresh failed: %v", err)
+				})
+			} else {
+				log.Printf("[nuclei-refresh] disabled: %v", err)
+			}
 		}
 		if os.Getenv("FORGE_NO_ENDPOINT_REPLENISH") != "1" && s.m != nil && s.m.pg != nil {
 			go s.endpointReplenishmentLoop(s.ctx)

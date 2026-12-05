@@ -202,8 +202,11 @@ RUN set -eux; \
     # wordlist is absent so the image never ships a non-functional spray.
     test -f /usr/share/wordlists/rockyou.txt -o -f /usr/share/wordlists/rockyou.txt.gz
 # Non-root container user (uid 1000) needs writable HOME cache and configuration directories.
+# /opt/nuclei-templates is owned by uid 1000 too so the runtime template
+# refresher (nuclei -ut) can update the baked snapshot in place.
 RUN mkdir -p /home/bryan/.cache /home/bryan/.config /home/bryan/.local/share /home/bryan/.local/bin \
-    && chown -R 1000:1000 /home/bryan
+    && chown -R 1000:1000 /home/bryan \
+    && chown -R 1000:1000 /opt/nuclei-templates
 # Persistence point for data/ (SQLite + jwt.key)
 VOLUME ["/app/data"]
 EXPOSE 8787 8788
