@@ -108,6 +108,10 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 			n, err := s.ingestShodanCIDR(ctx, taskID)
 			return n, 0, n, err
 		}},
+		{"selfscan-cidr", func(ctx context.Context, taskID int64) (int, int, int, error) {
+			n, err := s.ingestSelfscanCIDR(ctx, taskID)
+			return n, 0, n, err
+		}},
 		{"kev-prioritize", func(ctx context.Context, taskID int64) (int, int, int, error) {
 			n, err := s.ingestKEVPrioritize(ctx, taskID)
 			return n, 0, 0, err

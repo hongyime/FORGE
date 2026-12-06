@@ -1,0 +1,29 @@
+# FORGE vulnerability-first self-scan scope (example)
+#
+# Copy to a real file and point FORGE_SELFSCAN_SCOPE at it to enable the free,
+# do-it-ourselves "selfscan-cidr" discovery source. With no scope file the
+# source is completely inert.
+#
+# This file IS the authorization boundary. Self-scan only ever TCP-probes and
+# nuclei-confirms addresses contained here, and only in-scope hosts are written
+# to the target feed. List only ranges you own/operate or that a bug-bounty /
+# engagement scope explicitly authorizes. Do not list ranges you are not
+# authorized to scan: this is scoped attack-surface management, not internet-
+# wide scanning.
+#
+# One entry per line. Blank lines and lines starting with # are ignored; a
+# trailing #comment on an entry is allowed.
+
+# --- Your own ASNs / netblocks (the Wiz model: scan your own surface) ---
+# A CIDR you own or operate:
+# 198.51.100.0/24
+# 2001:db8:1234::/48          # IPv6 host routes or /120-or-narrower only
+# A single host:
+# 198.51.100.10
+# An autonomous system you own (expanded to its announced routes via RADb
+# whois, best effort; if whois is unavailable, list the CIDRs directly):
+# AS64496
+
+# --- Bug-bounty / engagement in-scope hosts (resolved to their IPs) ---
+# app.example.com
+# api.example.com
