@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with: {fetch-depth: 0}
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with: {go-version: "1.27.x", check-latest: true}
       - name: Install pinned Gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with: {go-version: "1.27.x", check-latest: true}
       - name: Install pinned Gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
