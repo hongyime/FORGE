@@ -14,6 +14,12 @@ func testResolvers() scopeResolvers {
 			switch host {
 			case "app.example.com":
 				return []netip.Addr{netip.MustParseAddr("198.51.100.7")}, nil
+			case "api.corp.test":
+				return []netip.Addr{netip.MustParseAddr("192.0.2.80")}, nil
+			case "www.corp.test":
+				return []netip.Addr{netip.MustParseAddr("192.0.2.81")}, nil
+			case "corp.test":
+				return []netip.Addr{netip.MustParseAddr("192.0.2.1")}, nil
 			default:
 				return nil, nil
 			}
@@ -21,6 +27,12 @@ func testResolvers() scopeResolvers {
 		expandASN: func(_ context.Context, asn string) ([]netip.Prefix, error) {
 			if asn == "AS64496" {
 				return []netip.Prefix{netip.MustParsePrefix("203.0.113.0/24")}, nil
+			}
+			return nil, nil
+		},
+		expandCTLogs: func(_ context.Context, domain string) ([]string, error) {
+			if domain == "corp.test" {
+				return []string{"api.corp.test", "www.corp.test", "out.of.scope.example"}, nil
 			}
 			return nil, nil
 		},
@@ -81,6 +93,24 @@ not-a-real-host.invalid
 		if got := sc.contains(netip.MustParseAddr(ip)); got != want {
 			t.Errorf("contains(%s)=%v want %v", ip, got, want)
 		}
+	}
+}
+
+func TestLoadSelfscanScope_WildcardCTExpansion(t *testing.T) {
+	sc, err := loadSelfscanScope(context.Background(), writeScope(t, "*.corp.test\n"), testResolvers())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Base domain + CT-discovered subdomains that resolve are in scope.
+	for _, ip := range []string{"192.0.2.1", "192.0.2.80", "192.0.2.81"} {
+		if !sc.contains(netip.MustParseAddr(ip)) {
+			t.Errorf("%s should be in scope via wildcard CT expansion", ip)
+		}
+	}
+	// A CT result outside the wildcard's domain still only contributes if it
+	// resolves; out.of.scope.example has no resolver entry, so nothing leaks.
+	if sc.contains(netip.MustParseAddr("8.8.8.8")) {
+		t.Error("unexpected out-of-scope address")
 	}
 }
 

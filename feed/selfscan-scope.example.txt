@@ -1,8 +1,10 @@
 # FORGE vulnerability-first self-scan scope (example)
 #
-# Copy to a real file and point FORGE_SELFSCAN_SCOPE at it to enable the free,
-# do-it-ourselves "selfscan-cidr" discovery source. With no scope file the
-# source is completely inert.
+# Copy this to  feed/selfscan-scope.txt  and FORGE auto-loads it (no env var
+# needed) to enable the free, do-it-ourselves "selfscan-cidr" discovery source.
+# (You can also point FORGE_SELFSCAN_SCOPE at any path to override.) The file is
+# re-read every discovery cycle, so edits take effect on the next cycle with no
+# restart. With no scope file, or an all-comment one, the source is inert.
 #
 # This file IS the authorization boundary. Self-scan only ever TCP-probes and
 # nuclei-confirms addresses contained here, and only in-scope hosts are written
@@ -20,10 +22,15 @@
 # 2001:db8:1234::/48          # IPv6 host routes or /120-or-narrower only
 # A single host:
 # 198.51.100.10
-# An autonomous system you own (expanded to its announced routes via RADb
-# whois, best effort; if whois is unavailable, list the CIDRs directly):
+# An autonomous system you own. Expanded to its announced routes via RADb
+# whois (whois is installed on the image), so you can list AS numbers instead
+# of netblocks:
 # AS64496
 
 # --- Bug-bounty / engagement in-scope hosts (resolved to their IPs) ---
+# A single host:
 # app.example.com
-# api.example.com
+# A wildcard: subdomains are discovered from Certificate Transparency logs
+# (crt.sh), each resolved to its IPs. One line covers a whole program's surface
+# (capped by FORGE_SELFSCAN_CT_MAX, default 300):
+# *.example.com

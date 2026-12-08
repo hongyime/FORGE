@@ -24,8 +24,10 @@
 # Python tools (impacket, netexec, pacu, roadrecon, certipy-ad, kube-hunter,
 # cloud_enum, jwt_tool) live in a dedicated /opt/pentest-venv to avoid PEP 668.
 #
-# CVE mitigation: vim (CVE-2026-73078), telnet and whois stay uninstalled; `apt-get
+# CVE mitigation: vim (CVE-2026-73078) and telnet stay uninstalled; `apt-get
 # upgrade -y` patches packaged CVEs such as expat (CVE-2026-115506).
+# whois is installed (operator risk-accepted 2026-12-09) so the vuln-first
+# self-scan source can expand attested ASNs to their announced CIDRs via RADb.
 
 FROM golang:bookworm@sha256:972b4110ba0f47539a975c31e52c64765e1ff19f2d74469ae4a595c6676e80a5 AS gotools
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
@@ -54,7 +56,7 @@ ARG TARGETARCH
 ARG WITH_METASPLOIT=0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates openssl ripgrep curl wget git jq unzip \
+      ca-certificates openssl ripgrep curl wget git jq unzip whois \
       dnsutils iputils-ping netcat-openbsd nmap \
       sqlmap hydra john gobuster nikto wpscan wordlists \
       redis-tools snmp nfs-common smbclient ldap-utils enum4linux-ng \

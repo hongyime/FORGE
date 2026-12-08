@@ -3,9 +3,13 @@ package server
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -28,6 +32,19 @@ import (
 // rather than untargeted internet scanning.
 const selfscanScopeEnv = "FORGE_SELFSCAN_SCOPE"
 
+// selfscanDefaultScopeFile is auto-loaded (relative to the working dir, i.e.
+// /app/feed/selfscan-scope.txt in the container, which is bind-mounted) when
+// FORGE_SELFSCAN_SCOPE is unset. The file is re-read every discovery cycle, so
+// editing it takes effect on the next cycle with no restart. A missing file
+// keeps the source inert.
+const selfscanDefaultScopeFile = "feed/selfscan-scope.txt"
+
+// selfscanCTMaxEnv caps how many subdomains a single `*.domain` wildcard entry
+// expands to via Certificate Transparency logs.
+const selfscanCTMaxEnv = "FORGE_SELFSCAN_CT_MAX"
+
+const selfscanCTMaxDefault = 300
+
 // selfscanScope is the resolved authorization boundary. prefixes holds every
 // CIDR (your netblocks, expanded ASNs, and resolved bug-bounty IPs); domains
 // keeps the attested hostnames for provenance.
@@ -36,10 +53,12 @@ type selfscanScope struct {
 	domains  []string
 }
 
-// scopeResolvers makes DNS resolution and ASN expansion injectable for tests.
+// scopeResolvers makes DNS resolution, ASN expansion and wildcard subdomain
+// discovery injectable for tests.
 type scopeResolvers struct {
-	resolveIPs func(ctx context.Context, host string) ([]netip.Addr, error)
-	expandASN  func(ctx context.Context, asn string) ([]netip.Prefix, error)
+	resolveIPs   func(ctx context.Context, host string) ([]netip.Addr, error)
+	expandASN    func(ctx context.Context, asn string) ([]netip.Prefix, error)
+	expandCTLogs func(ctx context.Context, domain string) ([]string, error)
 }
 
 func defaultScopeResolvers() scopeResolvers {
@@ -55,13 +74,21 @@ func defaultScopeResolvers() scopeResolvers {
 			}
 			return out, nil
 		},
-		expandASN: expandASNViaWhois,
+		expandASN:    expandASNViaWhois,
+		expandCTLogs: expandCTLogsViaCrtsh,
 	}
 }
 
-// selfscanScopePath returns the configured scope file path, or empty if unset.
+// selfscanScopePath returns the scope file to load: the explicit env override
+// if set, else the well-known default file when it exists, else empty (inert).
 func selfscanScopePath() string {
-	return strings.TrimSpace(os.Getenv(selfscanScopeEnv))
+	if p := strings.TrimSpace(os.Getenv(selfscanScopeEnv)); p != "" {
+		return p
+	}
+	if _, err := os.Stat(selfscanDefaultScopeFile); err == nil {
+		return selfscanDefaultScopeFile
+	}
+	return ""
 }
 
 // loadSelfscanScope parses the scope file at path. A missing file is not an
@@ -127,16 +154,39 @@ func loadSelfscanScope(ctx context.Context, path string, res scopeResolvers) (*s
 			}
 			continue
 		}
-		// Hostname (bug-bounty / engagement asset): resolve to IPs.
-		host := strings.TrimPrefix(line, "*.")
-		sc.domains = append(sc.domains, host)
-		if res.resolveIPs != nil {
-			addrs, err := res.resolveIPs(ctx, host)
-			if err == nil {
-				for _, a := range addrs {
-					a = a.Unmap()
-					addPrefix(netip.PrefixFrom(a, a.BitLen()))
-				}
+		// Hostname (bug-bounty / engagement asset). A leading "*." expands to
+		// subdomains via Certificate Transparency logs so a whole program's
+		// surface is one line; each resolved host becomes an in-scope /32·/128.
+		wildcard := strings.HasPrefix(line, "*.")
+		base := strings.TrimPrefix(line, "*.")
+		sc.domains = append(sc.domains, line)
+
+		hosts := []string{base}
+		if wildcard && res.expandCTLogs != nil {
+			if subs, err := res.expandCTLogs(ctx, base); err == nil {
+				hosts = append(hosts, subs...)
+			}
+		}
+		resolved := make(map[string]struct{})
+		for _, h := range hosts {
+			h = strings.ToLower(strings.TrimSpace(h))
+			if h == "" {
+				continue
+			}
+			if _, dup := resolved[h]; dup {
+				continue
+			}
+			resolved[h] = struct{}{}
+			if res.resolveIPs == nil {
+				continue
+			}
+			addrs, err := res.resolveIPs(ctx, h)
+			if err != nil {
+				continue
+			}
+			for _, a := range addrs {
+				a = a.Unmap()
+				addPrefix(netip.PrefixFrom(a, a.BitLen()))
 			}
 		}
 	}
@@ -259,4 +309,84 @@ func expandASNViaWhois(ctx context.Context, asn string) ([]netip.Prefix, error) 
 		}
 	}
 	return prefixes, nil
+}
+
+// expandCTLogsViaCrtsh discovers subdomains of domain from Certificate
+// Transparency logs via crt.sh. Best effort: a failure returns no hosts and no
+// error, so a wildcard entry still contributes its base domain. Results are
+// restricted to the domain, de-wildcarded, de-duplicated and capped.
+func expandCTLogsViaCrtsh(ctx context.Context, domain string) ([]string, error) {
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	endpoint := "https://crt.sh/?q=%25." + url.QueryEscape(domain) + "&output=json"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, nil
+	}
+	req.Header.Set("User-Agent", "forge-selfscan")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, nil
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
+	if err != nil {
+		return nil, nil
+	}
+	var entries []struct {
+		NameValue string `json:"name_value"`
+	}
+	if err := json.Unmarshal(body, &entries); err != nil {
+		return nil, nil
+	}
+
+	maxHosts := selfscanCTMaxDefault
+	if raw := strings.TrimSpace(os.Getenv(selfscanCTMaxEnv)); raw != "" {
+		if n, perr := parsePositiveInt(raw); perr == nil {
+			maxHosts = n
+		}
+	}
+	suffix := "." + domain
+	seen := make(map[string]struct{})
+	var hosts []string
+	for _, e := range entries {
+		for _, name := range strings.Split(e.NameValue, "\n") {
+			name = strings.ToLower(strings.TrimSpace(name))
+			name = strings.TrimPrefix(name, "*.")
+			if name == "" || strings.ContainsAny(name, " *") {
+				continue
+			}
+			if name != domain && !strings.HasSuffix(name, suffix) {
+				continue
+			}
+			if _, dup := seen[name]; dup {
+				continue
+			}
+			seen[name] = struct{}{}
+			hosts = append(hosts, name)
+			if len(hosts) >= maxHosts {
+				return hosts, nil
+			}
+		}
+	}
+	return hosts, nil
+}
+
+func parsePositiveInt(s string) (int, error) {
+	var n int
+	_, err := fmt.Sscanf(strings.TrimSpace(s), "%d", &n)
+	if err != nil {
+		return 0, err
+	}
+	if n <= 0 {
+		return 0, fmt.Errorf("not positive")
+	}
+	return n, nil
 }
