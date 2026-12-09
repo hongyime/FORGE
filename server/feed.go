@@ -22,13 +22,28 @@ import (
 )
 
 var feedTargetResolver = func(target string) bool {
-	if net.ParseIP(target) != nil {
+	host := feedTargetHost(target)
+	if net.ParseIP(host) != nil {
 		return true
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	hosts, err := net.DefaultResolver.LookupHost(ctx, target)
+	hosts, err := net.DefaultResolver.LookupHost(ctx, host)
 	return err == nil && len(hosts) > 0
+}
+
+func feedTargetHost(target string) string {
+	host := strings.TrimSpace(target)
+	if u, err := url.Parse(host); err == nil && u.Hostname() != "" {
+		return u.Hostname()
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		return h
+	}
+	if i := strings.IndexAny(host, "/?"); i >= 0 {
+		host = host[:i]
+	}
+	return host
 }
 
 const (
