@@ -16,6 +16,7 @@ are required because the operator's target list is the traffic boundary.
 | `ffuf-content-discovery` | 48-entry built-in wordlist, chatty code filter | `ffuf` |
 | `nikto-web-posture` | interesting files, misconfiguration, disclosure | `nikto` |
 | `http-wellknown-harvest` | robots, sitemap, security.txt, OpenID config | `curl` |
+| `login-surface-discover` | login page path + form field names for the discovery-fed `default-cred-spray` | `curl` |
 | `tls-san-expansion` | certificate SAN names and SHA-256 fingerprint | `openssl` |
 
 ## Safety

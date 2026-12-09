@@ -132,6 +132,9 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 
 	var webRec recipes.Recipe
 	webLoaded := false
+	var loginRec recipes.Recipe
+	loginLoaded := false
+	var loginErr error
 	for _, p := range ports {
 		if p.Port != 80 && p.Port != 443 {
 			continue
@@ -180,6 +183,19 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			evidence = append(evidence, fmt.Sprintf("enumerate fingerprint %s skipped reason=binary_missing:%s", u, missing))
 		} else {
 			evidence = append(evidence, fmt.Sprintf("enumerate fingerprint %s %s", u, status))
+		}
+		if !loginLoaded {
+			loginLoaded = true
+			loginRec, loginErr = s.typedEnumRecipe(typedEnumWebSkill, typedLoginDiscoverRecipe)
+		}
+		if loginErr == nil {
+			s.recordTypedEnumStepStart(t, loginRec, map[string]any{"port": p.Port, "url": u})
+			_, lstep, lerrText := typedEnumRunRecipe(ctx, inv, loginRec, map[string]any{
+				"url": u, "task_id": t.ID,
+			})
+			lstatus := typedEnumStepStatus(lstep)
+			recordErr(s.recordTypedEnumStep(t, loginRec.ID, lstep.Tool, map[string]any{"port": p.Port, "url": u}, lstatus, lstep.Output, lerrText, loginRec.Noise, anchors))
+			evidence = append(evidence, fmt.Sprintf("enumerate login-surface %s %s", u, lstatus))
 		}
 	}
 

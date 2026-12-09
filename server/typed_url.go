@@ -195,6 +195,13 @@ func (s *Server) runTypedURLEnumerate(ctx context.Context, t *Task) ([]string, e
 		s.recordTypedURLDecision(t, "enumerate", rec.ID, status, len(res.Steps), runErr)
 		evidence = append(evidence, fmt.Sprintf("enumerate %s %s steps=%d", rec.ID, status, len(res.Steps)))
 	}
+	if rec, ok := typedURLRecipeByID(set, typedLoginDiscoverRecipe); ok {
+		res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, vars)
+		status, recordStepErr := s.recordTypedURLRecipe(t, "enumerate", typedEnumWebSkill, rec, res, runErr, anchors)
+		recordErr(recordStepErr)
+		s.recordTypedURLDecision(t, "enumerate", rec.ID, status, len(res.Steps), runErr)
+		evidence = append(evidence, fmt.Sprintf("enumerate %s %s steps=%d", rec.ID, status, len(res.Steps)))
+	}
 	if firstErr != nil {
 		return evidence, firstErr
 	}

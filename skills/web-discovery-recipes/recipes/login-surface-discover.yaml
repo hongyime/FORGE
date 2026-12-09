@@ -1,0 +1,44 @@
+id: login-surface-discover
+match:
+  goal_type: [recon, enum]
+  asset_type: [endpoint, service]
+  prior_state:
+    - target-authorization-confirmed
+notes: "Discovery-only probe for a web login form under authorized {url}. It checks a short list of common login paths and, for the first page exposing a password field, prints one line: login_discovered path=<page path> user_field=<name> pass_field=<name> method=<get|post>. The enumerate phase records that line as a fact and the exploit phase feeds path and field names to the default-cred-spray recipe, so no spraying happens here. A page showing a lockout signal, or a form carrying an anti-CSRF/hidden session token, is reported as login_discovered_skipped and never sprayed later. No login page prints login_discovered_skipped=no-login-form."
+vars: [url]
+steps:
+  - tool: bash
+    params:
+      command: |
+        command -v curl >/dev/null 2>&1 || { echo 'login_discovered_skipped=curl-absent'; exit 0; }
+        url='{url}'
+        scheme=$(printf '%s' "$url" | sed -nE 's#^([a-zA-Z]+)://.*#\1#p' | tr 'A-Z' 'a-z')
+        [ -z "$scheme" ] && scheme=http
+        hostport=$(printf '%s' "$url" | sed -nE 's#^[a-zA-Z]+://([^/]+).*#\1#p')
+        [ -z "$hostport" ] && hostport=$(printf '%s' "$url" | sed -nE 's#^([^/]+).*#\1#p')
+        base="$scheme://$hostport"
+        page="/tmp/forge-logindisc-{task_id}.html"
+        login_path=""
+        for p in /login /admin /wp-login.php /user/login /signin /account/login /administrator/ /admin/login /auth/login; do
+          curl -skL -m 15 -o "$page" "$base$p" 2>/dev/null || true
+          if [ -s "$page" ] && grep -qiE 'type=["'"'"']?password' "$page"; then login_path="$p"; break; fi
+        done
+        if [ -z "$login_path" ]; then echo 'login_discovered_skipped=no-login-form'; rm -f "$page"; exit 0; fi
+        if grep -qiE 'too many (attempts|failures)|account (locked|disabled)|temporarily blocked' "$page"; then
+          echo 'login_discovered_skipped=lockout-signal'; rm -f "$page"; exit 0
+        fi
+        if grep -oiE '<input[^>]*type=["'"'"']?hidden[^>]*>' "$page" | grep -qiE 'name=["'"'"']?[^"'"'"' >]*(csrf|token|authenticity|nonce)'; then
+          echo 'login_discovered_skipped=csrf-token-present'; rm -f "$page"; exit 0
+        fi
+        passf=$(grep -oiE '<input[^>]*type=["'"'"']?password[^>]*>' "$page" | head -1 | grep -oiE 'name=["'"'"']?[A-Za-z0-9_.:-]+' | head -1 | sed -E 's/name=["'"'"']?//I')
+        [ -z "$passf" ] && passf=password
+        userf=$(grep -oiE '<input[^>]*type=["'"'"']?(text|email)["'"'"']?[^>]*>' "$page" | head -1 | grep -oiE 'name=["'"'"']?[A-Za-z0-9_.:-]+' | head -1 | sed -E 's/name=["'"'"']?//I')
+        [ -z "$userf" ] && userf=username
+        method=post
+        if grep -oiE '<form[^>]*>' "$page" | head -1 | grep -qiE 'method=["'"'"']?get'; then method=get; fi
+        echo "login_discovered path=$login_path user_field=$userf pass_field=$passf method=$method"
+        rm -f "$page"
+    needs_llm: false
+    timeout_seconds: 180
+    continue_on_error: true
+    transport: proxy
