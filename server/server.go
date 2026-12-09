@@ -532,6 +532,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if os.Getenv(testDisableEngineRestoreEnv) == "" {
 		if os.Getenv("FORGE_NO_FEED") != "1" {
 			go s.feedLoop(s.ctx)
+			if labPath := labTargetFeedPath(); labPath != "" {
+				go s.feedLoopPath(s.ctx, labPath)
+			}
 		}
 		go s.rediscoveryLoop(s.ctx)
 		go s.cloudDiscoveryLoop(s.ctx)

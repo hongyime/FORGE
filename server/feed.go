@@ -297,7 +297,10 @@ func (s *Server) recordFeedRejection(taskID int64, path, target, kind, reason st
 // have been turned into tasks; a task can append new lines to the same file to
 // extend the engagement. Comments and blank lines are preserved.
 func (s *Server) feedLoop(ctx context.Context) {
-	path := targetFeedPath()
+	s.feedLoopPath(ctx, targetFeedPath())
+}
+
+func (s *Server) feedLoopPath(ctx context.Context, path string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		log.Printf("[feed] directory unavailable: %v", err)
 		return
