@@ -71,6 +71,9 @@ services:
       FORGE_CORS_ORIGINS: ${FORGE_CORS_ORIGINS:-}
       FORGE_LANG: ${FORGE_LANG:-}
       FORGE_SKIP_VPN_CHECK: ${FORGE_SKIP_VPN_CHECK:-0}
+      # Lab feed (DVWA etc.): consumed by its own feed loop, egress/VPN bypassed
+      # for lab hosts only. Empty disables lab enrollment.
+      FORGE_LAB_TARGET_FEED: ${FORGE_LAB_TARGET_FEED:-feed/lab-targets.txt}
     # The container listener must use :8787 for Docker forwarding. Grant its
     # plaintext override only when this same Compose publication is loopback-only.
     entrypoint:
@@ -136,6 +139,14 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    networks:
+      - default
+      - dvwa_lab
 
 volumes:
   forge-pgdata:
+
+networks:
+  dvwa_lab:
+    external: true
+    name: dvwa_lab-network
