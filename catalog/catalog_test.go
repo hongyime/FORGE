@@ -58,7 +58,7 @@ func TestValidateCatalog(t *testing.T) {
 			name: "wrong schema version",
 			cat: &Catalog{
 				SchemaVersion: 99,
-				Groups: []APTGroup{{ID: "G0001", Name: "Test"}},
+				Groups:        []APTGroup{{ID: "G0001", Name: "Test"}},
 			},
 			wantErr: true,
 		},

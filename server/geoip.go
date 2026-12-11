@@ -17,22 +17,22 @@ import (
 // Requires GeoLite2-City.mmdb and optionally GeoLite2-ASN.mmdb.
 
 type GeoIPResult struct {
-	IP           string `json:"ip"`
-	Country      string `json:"country,omitempty"`
-	CountryCode  string `json:"country_code,omitempty"`
-	City         string `json:"city,omitempty"`
+	IP           string  `json:"ip"`
+	Country      string  `json:"country,omitempty"`
+	CountryCode  string  `json:"country_code,omitempty"`
+	City         string  `json:"city,omitempty"`
 	Latitude     float64 `json:"latitude,omitempty"`
 	Longitude    float64 `json:"longitude,omitempty"`
 	ASN          uint    `json:"asn,omitempty"`
-	ASNOrg       string `json:"asn_org,omitempty"`
-	Timezone     string `json:"timezone,omitempty"`
-	DatabaseType string `json:"database_type,omitempty"`
+	ASNOrg       string  `json:"asn_org,omitempty"`
+	Timezone     string  `json:"timezone,omitempty"`
+	DatabaseType string  `json:"database_type,omitempty"`
 }
 
 var (
-	geoipMu      sync.Mutex
-	geoipCityDB  interface{ Close() error }
-	geoipASNDB   interface{ Close() error }
+	geoipMu       sync.Mutex
+	geoipCityDB   interface{ Close() error }
+	geoipASNDB    interface{ Close() error }
 	geoipCityPath string
 	geoipASNPath  string
 )

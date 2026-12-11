@@ -60,7 +60,7 @@ func TestEstimateTokens(t *testing.T) {
 		{
 			Role: llm.RoleAssistant,
 			Content: []llm.ContentBlock{
-				{Type: llm.BlockThinking, Thinking: "1234"},                          // 4 chars -> 1 token
+				{Type: llm.BlockThinking, Thinking: "1234"},                           // 4 chars -> 1 token
 				{Type: llm.BlockToolUse, Name: "Bash", Input: []byte(`{"cmd":"ls"}`)}, // 4 + 12 = 16 chars -> 4 tokens
 			},
 		},

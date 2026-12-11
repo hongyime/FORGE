@@ -29,7 +29,7 @@ import (
 const (
 	TechniqueAWSSimulatePrincipalPolicy = "aws_simulate_principal_policy"
 	TechniqueAzureARMWhatIf             = "azure_arm_what_if"
-	TechniqueGCPTestIamPermissions     = "gcp_test_iam_permissions"
+	TechniqueGCPTestIamPermissions      = "gcp_test_iam_permissions"
 
 	DefaultAWSSimulatePolicyCheckID     = "aws-dryrun-simulate-principal-policy"
 	DefaultAzureARMWhatIfCheckID        = "azure-dryrun-arm-what-if"
@@ -671,23 +671,23 @@ func (s *Server) azureARMWhatIfRunner() AzureARMWhatIfRunner {
 
 // GCPTestIamPermissionsRequest represents a GCP IAM permissions test request.
 type GCPTestIamPermissionsRequest struct {
-	CheckID    string   `json:"check_id,omitempty"`
-	ProjectID  string   `json:"project_id,omitempty"`
-	Resource   string   `json:"resource,omitempty"`
+	CheckID     string   `json:"check_id,omitempty"`
+	ProjectID   string   `json:"project_id,omitempty"`
+	Resource    string   `json:"resource,omitempty"`
 	Permissions []string `json:"permissions"`
 }
 
 // GCPTestIamPermissionsResult contains GCP IAM permissions test outcome.
 type GCPTestIamPermissionsResult struct {
-	CheckID       string          `json:"check_id"`
-	Status        string          `json:"status"` // "tested", "implemented", "unsupported"
-	Permissions   []string        `json:"permissions"`
-	Denied        []string        `json:"denied,omitempty"`
-	Duration      time.Duration   `json:"duration"`
-	EvidenceRef   string          `json:"evidence_ref"`
-	ReadOnly      bool            `json:"read_only"`     // Always true: dry-run mode only
-	StateChanged  bool            `json:"state_changed"` // Always false: no live cloud mutation
-	Reason        string          `json:"reason,omitempty"`
+	CheckID      string        `json:"check_id"`
+	Status       string        `json:"status"` // "tested", "implemented", "unsupported"
+	Permissions  []string      `json:"permissions"`
+	Denied       []string      `json:"denied,omitempty"`
+	Duration     time.Duration `json:"duration"`
+	EvidenceRef  string        `json:"evidence_ref"`
+	ReadOnly     bool          `json:"read_only"`     // Always true: dry-run mode only
+	StateChanged bool          `json:"state_changed"` // Always false: no live cloud mutation
+	Reason       string        `json:"reason,omitempty"`
 }
 
 // GCPTestIamPermissionsRunner is the seam for GCP IAM permissions test execution.
@@ -998,7 +998,7 @@ func ExecuteGCPTestIamPermissions(ctx context.Context, recorder db.CapabilityChe
 			CheckID:      checkID,
 			Status:       db.CapabilityCheckUnsupported,
 			Duration:     duration,
-			EvidenceRef: capRow.EvidenceRef,
+			EvidenceRef:  capRow.EvidenceRef,
 			ReadOnly:     true,
 			StateChanged: false,
 			Reason:       capRow.FailureReason,
@@ -1034,7 +1034,7 @@ func ExecuteGCPTestIamPermissions(ctx context.Context, recorder db.CapabilityChe
 			CheckID:      checkID,
 			Status:       db.CapabilityCheckUnsupported,
 			Duration:     duration,
-			EvidenceRef: capRow.EvidenceRef,
+			EvidenceRef:  capRow.EvidenceRef,
 			ReadOnly:     true,
 			StateChanged: false,
 			Reason:       failureReason,

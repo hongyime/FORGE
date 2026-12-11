@@ -44,11 +44,11 @@ func parseAzureCapabilityFacts(stdout string, loot [][]byte, source string) []az
 
 // AzureCredentialType represents a classified Azure credential type.
 type AzureCredentialType struct {
-	Type     string `json:"type"`     // sas_token, service_principal, storage_key, kudu_token
-	Scope    string `json:"scope"`    // Resource scope (e.g., "https://storage.azure.com")
-	Expiry   string `json:"expiry"`   // Expiration timestamp if present
-	Masked   string `json:"masked"`   // Masked credential (never raw secret)
-	Source   string `json:"source"`   // Where credential was found
+	Type   string `json:"type"`   // sas_token, service_principal, storage_key, kudu_token
+	Scope  string `json:"scope"`  // Resource scope (e.g., "https://storage.azure.com")
+	Expiry string `json:"expiry"` // Expiration timestamp if present
+	Masked string `json:"masked"` // Masked credential (never raw secret)
+	Source string `json:"source"` // Where credential was found
 }
 
 // ClassifyAzureCredential attempts to classify an Azure credential string.

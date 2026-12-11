@@ -7,10 +7,10 @@ import (
 
 func TestCredentialServiceForPorts(t *testing.T) {
 	tests := []struct {
-		name    string
-		ports   []int
-		want    string
-		wantOK  bool
+		name   string
+		ports  []int
+		want   string
+		wantOK bool
 	}{
 		{"none", []int{80, 443, 53}, "", false},
 		{"ssh only", []int{22}, "ssh", true},

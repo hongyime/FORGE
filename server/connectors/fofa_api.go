@@ -16,7 +16,8 @@ import (
 // fofa queries FOFA (https://fofa.info) for hosts matching a query expression.
 // Auth uses email + API key; neither value ever appears in an error string.
 // The API endpoint: GET https://fofa.info/api/v1/search/all
-//   ?email=&key=&qbase64=<base64(query)>&fields=ip,port,host&size=N
+//
+//	?email=&key=&qbase64=<base64(query)>&fields=ip,port,host&size=N
 type fofa struct {
 	*httpClient
 	env  config.Env
@@ -77,9 +78,9 @@ func (c *fofa) Lookup(ctx context.Context, target string) (Result, error) {
 	}
 
 	var resp struct {
-		Error   bool     `json:"error"`
-		ErrMsg  string   `json:"errmsg"`
-		Results [][]any  `json:"results"` // [ip, port, host]
+		Error   bool    `json:"error"`
+		ErrMsg  string  `json:"errmsg"`
+		Results [][]any `json:"results"` // [ip, port, host]
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return Result{}, fmt.Errorf("fofa: malformed response: %w", err)
@@ -144,9 +145,9 @@ func (c *fofa) LookupQuery(ctx context.Context, query string) (Result, error) {
 	}
 
 	var resp struct {
-		Error   bool     `json:"error"`
-		ErrMsg  string   `json:"errmsg"`
-		Results [][]any  `json:"results"`
+		Error   bool    `json:"error"`
+		ErrMsg  string  `json:"errmsg"`
+		Results [][]any `json:"results"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return Result{}, fmt.Errorf("fofa: malformed response: %w", err)

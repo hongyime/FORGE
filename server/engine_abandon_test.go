@@ -219,7 +219,6 @@ func TestEngineSettlement_ActiveIntentsDrainFirst(t *testing.T) {
 		t.Fatalf("claim intent failed: claimed=%v, err=%v", claimed, err)
 	}
 
-
 	e := NewEngine(m)
 	e.debounce = 5 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
@@ -257,9 +256,9 @@ func TestEngineSettlement_ActiveIntentsDrainFirst(t *testing.T) {
 
 // TestEngineSettlement_LeakedTaskShape reproduces the shape of the leaked unit-test tasks
 // (unreachable free-text goal, no target, no evidence) and verifies:
-// 1. Calling abandon_goal with no evidence is strictly rejected (no unaudited give-up).
-// 2. Once an intent records an unreachable/negative fact, abandon_goal with that fact ID
-//    succeeds and settles the task to done.
+//  1. Calling abandon_goal with no evidence is strictly rejected (no unaudited give-up).
+//  2. Once an intent records an unreachable/negative fact, abandon_goal with that fact ID
+//     succeeds and settles the task to done.
 func TestEngineSettlement_LeakedTaskShape(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {

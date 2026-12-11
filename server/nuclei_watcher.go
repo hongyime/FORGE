@@ -288,10 +288,10 @@ func (w *NucleiWatcher) queueForGeneration(ctx context.Context, cveIDs []string)
 
 		// Generate recipe using RecipeGenerator
 		record := feedsources.Record{
-			CVE:      cveID,
-			Title:    fmt.Sprintf("Vulnerability %s", cveID),
-			Source:   "nuclei-watcher",
-			Class:    feedsources.ClassThreatIntel,
+			CVE:    cveID,
+			Title:  fmt.Sprintf("Vulnerability %s", cveID),
+			Source: "nuclei-watcher",
+			Class:  feedsources.ClassThreatIntel,
 		}
 		recipeContent := w.generator.generateCVERecipe(cveID, templatePath, record)
 		if err := w.generator.writeRecipe(recipePath, recipeContent); err != nil {

@@ -118,12 +118,12 @@ func TestCellsByLevel(t *testing.T) {
 
 func TestExploitableCells(t *testing.T) {
 	tests := []struct {
-		level         string
+		level          string
 		minExploitable int
 	}{
-		{"low", 14},      // All exploitable at low
-		{"medium", 14},   // All exploitable at medium
-		{"high", 10},     // Some not exploitable at high
+		{"low", 14},       // All exploitable at low
+		{"medium", 14},    // All exploitable at medium
+		{"high", 10},      // Some not exploitable at high
 		{"impossible", 0}, // None exploitable at impossible
 	}
 

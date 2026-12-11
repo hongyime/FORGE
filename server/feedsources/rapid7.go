@@ -20,7 +20,7 @@ type rapid7Vulnerability struct {
 	CVEs        []struct {
 		ID string `json:"id"`
 	} `json:"vulnerabilities"`
-	Severity string `json:"severity"`
+	Severity  string `json:"severity"`
 	Published struct {
 		Date string `json:"date"`
 	} `json:"published"`
@@ -58,13 +58,13 @@ func (c *Client) FetchRapid7(ctx context.Context, base string, sink Sink) (int, 
 				cve = item.CVEs[0].ID
 			}
 			if err := sink(Record{
-				CVE:       cve,
-				Severity:  item.Severity,
-				Published: item.Published.Date,
-				Source:    "rapid7",
-				Class:     ClassThreatIntel,
+				CVE:        cve,
+				Severity:   item.Severity,
+				Published:  item.Published.Date,
+				Source:     "rapid7",
+				Class:      ClassThreatIntel,
 				ExternalID: item.ID,
-				Title:     item.Title,
+				Title:      item.Title,
 			}); err != nil {
 				return fetched, err
 			}

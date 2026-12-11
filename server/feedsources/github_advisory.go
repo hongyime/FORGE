@@ -10,17 +10,17 @@ import (
 
 // GitHub Security Advisory API response structures.
 type ghAdvisoryResponse struct {
-	TotalCount int                `json:"total_count"`
+	TotalCount int                  `json:"total_count"`
 	Advisories []ghSecurityAdvisory `json:"advisories"`
 }
 
 type ghSecurityAdvisory struct {
-	GHSAID        string `json:"ghsa_id"`
-	CVEID         string `json:"cve_id"`
-	Summary       string `json:"summary"`
-	Severity      string `json:"severity"`
-	PublishedAt   string `json:"published_at"`
-	WithdrawnAt   string `json:"withdrawn_at"`
+	GHSAID          string `json:"ghsa_id"`
+	CVEID           string `json:"cve_id"`
+	Summary         string `json:"summary"`
+	Severity        string `json:"severity"`
+	PublishedAt     string `json:"published_at"`
+	WithdrawnAt     string `json:"withdrawn_at"`
 	Vulnerabilities []struct {
 		Package struct {
 			Ecosystem string `json:"ecosystem"`

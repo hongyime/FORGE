@@ -16,11 +16,11 @@ const (
 
 // Finding is one DVWA exploitation result.
 type Finding struct {
-	Recipe    string `json:"recipe"`     // dvwa-sqli, dvwa-cmdi, etc.
-	Success   bool   `json:"success"`    // true if exploitation succeeded
-	Technique string `json:"technique"`  // sqli, cmdi, xss, bruteforce
-	Evidence  string `json:"evidence"`   // truncated, cleaned output
-	Details   string `json:"details"`    // key=value pairs extracted
+	Recipe    string `json:"recipe"`    // dvwa-sqli, dvwa-cmdi, etc.
+	Success   bool   `json:"success"`   // true if exploitation succeeded
+	Technique string `json:"technique"` // sqli, cmdi, xss, bruteforce
+	Evidence  string `json:"evidence"`  // truncated, cleaned output
+	Details   string `json:"details"`   // key=value pairs extracted
 }
 
 // ParseEvidence parses raw recipe output into structured findings.
@@ -108,8 +108,8 @@ func truncate(s string, max int) string {
 type GradeResult struct {
 	Recipe    string `json:"recipe"`
 	Pass      bool   `json:"pass"`
-	Expected  bool   `json:"expected"`  // what we expected
-	Actual    bool   `json:"actual"`    // what we got
+	Expected  bool   `json:"expected"` // what we expected
+	Actual    bool   `json:"actual"`   // what we got
 	Technique string `json:"technique"`
 }
 

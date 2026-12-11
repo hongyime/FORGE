@@ -213,11 +213,11 @@ func verifyArtifact(args []string) {
 
 // findings is a simplified findings structure.
 type findings struct {
-	Raw         []byte
-	techniques  map[string]bool
-	classes     map[string]bool
-	urls        map[string]bool
-	exploited   map[string]bool
+	Raw        []byte
+	techniques map[string]bool
+	classes    map[string]bool
+	urls       map[string]bool
+	exploited  map[string]bool
 }
 
 func loadFindings(path string) (*findings, error) {
@@ -273,7 +273,7 @@ func loadFindings(path string) (*findings, error) {
 	return f, nil
 }
 
-func (f *findings) hasTechnique(id string) bool { return f.techniques[id] }
-func (f *findings) hasClass(class string) bool  { return f.classes[class] }
-func (f *findings) hasURL(url string) bool      { return f.urls[url] }
+func (f *findings) hasTechnique(id string) bool    { return f.techniques[id] }
+func (f *findings) hasClass(class string) bool     { return f.classes[class] }
+func (f *findings) hasURL(url string) bool         { return f.urls[url] }
 func (f *findings) isExploited(module string) bool { return f.exploited[module] }

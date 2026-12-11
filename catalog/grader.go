@@ -13,9 +13,9 @@ import (
 
 // APTGrader grades APT group pentest results.
 type APTGrader struct {
-	GroupID     string
-	Techniques  []TechniqueResult
-	GatePct     float64
+	GroupID    string
+	Techniques []TechniqueResult
+	GatePct    float64
 }
 
 // NewAPTGrader creates an APT grader for a group.
@@ -98,9 +98,9 @@ func (g *APTGrader) Artifact(runID, inputSHA string) *GraderArtifact {
 
 // DVWAGrader grades DVWA pentest results.
 type DVWAGrader struct {
-	Level       string
-	Cells       []CellResult
-	GatePct     float64
+	Level   string
+	Cells   []CellResult
+	GatePct float64
 }
 
 // NewDVWAGrader creates a DVWA grader for a level.

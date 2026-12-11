@@ -7,9 +7,9 @@ import (
 // TestLabFeedIsolation proves that lab feed path is separate from prod feed.
 func TestLabFeedIsolation(t *testing.T) {
 	tests := []struct {
-		path     string
-		labPath  string
-		isLab    bool
+		path    string
+		labPath string
+		isLab   bool
 	}{
 		// Lab feed paths
 		{"feed/lab-targets.txt", "feed/lab-targets.txt", true},
@@ -69,9 +69,9 @@ func TestEgressGateLabBypass(t *testing.T) {
 // TestAllRootsAreLab proves the rediscovery egress bypass logic.
 func TestAllRootsAreLab(t *testing.T) {
 	tests := []struct {
-		name     string
-		roots    []string
-		allLab   bool
+		name   string
+		roots  []string
+		allLab bool
 	}{
 		{"all lab", []string{"127.0.0.1", "dvwa", "10.99.99.1"}, true},
 		{"mixed", []string{"127.0.0.1", "example.com"}, false},

@@ -17,17 +17,17 @@ func Test100TargetFairness(t *testing.T) {
 	}
 
 	const (
-		targetCount     = 100
-		admissions      = 1000
-		tiers           = 4 // P0-P3
+		targetCount = 100
+		admissions  = 1000
+		tiers       = 4 // P0-P3
 	)
 
 	// Simulate target queue
 	type target struct {
-		id        string
-		tier      int
-		admitted  time.Time
-		enqueued  time.Time
+		id       string
+		tier     int
+		admitted time.Time
+		enqueued time.Time
 	}
 
 	// Priority queue with aging
@@ -141,11 +141,11 @@ func TestPriorityAging(t *testing.T) {
 	)
 
 	type target struct {
-		id         string
-		tier       int
-		enqueued   time.Time
-		admitted   time.Time
-		age        time.Duration
+		id       string
+		tier     int
+		enqueued time.Time
+		admitted time.Time
+		age      time.Duration
 	}
 
 	// Queue with aging
@@ -235,15 +235,15 @@ func TestQueueWaitTime(t *testing.T) {
 	}
 
 	const (
-		targetCount  = 100
+		targetCount    = 100
 		targetDuration = 100 * time.Millisecond
 	)
 
 	// Simulate processing queue
 	type job struct {
-		id        string
-		start     time.Time
-		enqueued  time.Time
+		id       string
+		start    time.Time
+		enqueued time.Time
 	}
 
 	jobs := make(chan job, targetCount)

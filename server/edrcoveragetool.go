@@ -16,7 +16,7 @@ import (
 // Gated by operator consent. Read-only detection, no tampering.
 
 type EDRCoverageRequest struct {
-	Action     string   `json:"action"`               // detect, inventory, assess
+	Action     string   `json:"action"` // detect, inventory, assess
 	TargetHost string   `json:"target_host,omitempty"`
 	Techniques []string `json:"techniques,omitempty"` // For assess action
 }
@@ -24,25 +24,25 @@ type EDRCoverageRequest struct {
 type EDRProduct struct {
 	Name        string `json:"name"`
 	Vendor      string `json:"vendor"`
-	Type        string `json:"type"`         // EDR, AV, HIPS, SIEM
+	Type        string `json:"type"` // EDR, AV, HIPS, SIEM
 	Running     bool   `json:"running"`
 	ProcessName string `json:"process_name,omitempty"`
 	Version     string `json:"version,omitempty"`
 }
 
 type EDRCoverageResult struct {
-	Status    string        `json:"status"`
-	Action    string        `json:"action"`
-	Products  []EDRProduct  `json:"products,omitempty"`
-	Coverage  *EDRCoverage  `json:"coverage,omitempty"`
-	Summary   string        `json:"summary,omitempty"`
+	Status   string       `json:"status"`
+	Action   string       `json:"action"`
+	Products []EDRProduct `json:"products,omitempty"`
+	Coverage *EDRCoverage `json:"coverage,omitempty"`
+	Summary  string       `json:"summary,omitempty"`
 }
 
 type EDRCoverage struct {
-	HighRiskTechniques int `json:"high_risk_techniques"` // Likely detected
+	HighRiskTechniques   int `json:"high_risk_techniques"`   // Likely detected
 	MediumRiskTechniques int `json:"medium_risk_techniques"` // Possibly detected
-	LowRiskTechniques int `json:"low_risk_techniques"` // Unlikely detected
-	TotalTechniques    int `json:"total_techniques"`
+	LowRiskTechniques    int `json:"low_risk_techniques"`    // Unlikely detected
+	TotalTechniques      int `json:"total_techniques"`
 }
 
 // knownEDRProducts maps process names to EDR product info.
@@ -52,86 +52,86 @@ var knownEDRProducts = map[string]EDRProduct{
 	"CSFalconContainer.exe": {Name: "Falcon", Vendor: "CrowdStrike", Type: "EDR"},
 	"CrowdStrike.exe":       {Name: "Falcon", Vendor: "CrowdStrike", Type: "EDR"},
 	// Microsoft Defender for Endpoint
-	"MsMpEng.exe":           {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
-	"MsSense.exe":           {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
+	"MsMpEng.exe": {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
+	"MsSense.exe": {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
 	// SentinelOne
-	"SentinelAgent.exe":     {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
+	"SentinelAgent.exe":        {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
 	"SentinelStaticEngine.exe": {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
 	// Carbon Black
-	"cb.exe":                {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
-	"RepMgr.exe":            {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
-	"CbDefense.exe":         {Name: "Carbon Black Cloud", Vendor: "VMware", Type: "EDR"},
+	"cb.exe":        {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
+	"RepMgr.exe":    {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
+	"CbDefense.exe": {Name: "Carbon Black Cloud", Vendor: "VMware", Type: "EDR"},
 	// Cortex XDR
-	"traps.exe":             {Name: "Cortex XDR", Vendor: "Palo Alto", Type: "EDR"},
-	"Cortex XDR.exe":        {Name: "Cortex XDR", Vendor: "Palo Alto", Type: "EDR"},
+	"traps.exe":      {Name: "Cortex XDR", Vendor: "Palo Alto", Type: "EDR"},
+	"Cortex XDR.exe": {Name: "Cortex XDR", Vendor: "Palo Alto", Type: "EDR"},
 	// FireEye/Mandiant
-	"xagt.exe":              {Name: "Endpoint Security", Vendor: "FireEye", Type: "EDR"},
+	"xagt.exe": {Name: "Endpoint Security", Vendor: "FireEye", Type: "EDR"},
 	// Trend Micro
-	"TMADMSRV.exe":          {Name: "Apex One", Vendor: "Trend Micro", Type: "EDR"},
-	"TmWSCSession.exe":      {Name: "Apex One", Vendor: "Trend Micro", Type: "EDR"},
+	"TMADMSRV.exe":     {Name: "Apex One", Vendor: "Trend Micro", Type: "EDR"},
+	"TmWSCSession.exe": {Name: "Apex One", Vendor: "Trend Micro", Type: "EDR"},
 	// Symantec
-	"ccSvcHst.exe":          {Name: "Endpoint Protection", Vendor: "Symantec", Type: "AV"},
-	"Smc.exe":               {Name: "Endpoint Protection", Vendor: "Symantec", Type: "AV"},
+	"ccSvcHst.exe": {Name: "Endpoint Protection", Vendor: "Symantec", Type: "AV"},
+	"Smc.exe":      {Name: "Endpoint Protection", Vendor: "Symantec", Type: "AV"},
 	// McAfee/Trellix
-	"mcshield.exe":          {Name: "Endpoint Security", Vendor: "McAfee", Type: "AV"},
-	"mfeann.exe":            {Name: "Endpoint Security", Vendor: "McAfee", Type: "AV"},
+	"mcshield.exe": {Name: "Endpoint Security", Vendor: "McAfee", Type: "AV"},
+	"mfeann.exe":   {Name: "Endpoint Security", Vendor: "McAfee", Type: "AV"},
 	// Sophos
-	"SophosED.exe":          {Name: "Intercept X", Vendor: "Sophos", Type: "EDR"},
-	"Sophos UI.exe":         {Name: "Intercept X", Vendor: "Sophos", Type: "EDR"},
+	"SophosED.exe":  {Name: "Intercept X", Vendor: "Sophos", Type: "EDR"},
+	"Sophos UI.exe": {Name: "Intercept X", Vendor: "Sophos", Type: "EDR"},
 	// Cisco AMP/SecureX
-	"amp.exe":               {Name: "Secure Endpoint", Vendor: "Cisco", Type: "EDR"},
-	"Immunet.exe":           {Name: "Secure Endpoint", Vendor: "Cisco", Type: "EDR"},
+	"amp.exe":     {Name: "Secure Endpoint", Vendor: "Cisco", Type: "EDR"},
+	"Immunet.exe": {Name: "Secure Endpoint", Vendor: "Cisco", Type: "EDR"},
 	// Cylance
-	"cylancesvc.exe":        {Name: "PROTECT", Vendor: "BlackBerry Cylance", Type: "EDR"},
+	"cylancesvc.exe": {Name: "PROTECT", Vendor: "BlackBerry Cylance", Type: "EDR"},
 	// ESET
-	"egui.exe":              {Name: "Endpoint Security", Vendor: "ESET", Type: "AV"},
-	"ekrn.exe":              {Name: "Endpoint Security", Vendor: "ESET", Type: "AV"},
+	"egui.exe": {Name: "Endpoint Security", Vendor: "ESET", Type: "AV"},
+	"ekrn.exe": {Name: "Endpoint Security", Vendor: "ESET", Type: "AV"},
 	// Kaspersky
-	"avp.exe":               {Name: "Endpoint Security", Vendor: "Kaspersky", Type: "EDR"},
-	"ksde.exe":              {Name: "Endpoint Detection", Vendor: "Kaspersky", Type: "EDR"},
+	"avp.exe":  {Name: "Endpoint Security", Vendor: "Kaspersky", Type: "EDR"},
+	"ksde.exe": {Name: "Endpoint Detection", Vendor: "Kaspersky", Type: "EDR"},
 	// Tanium
-	"TaniumClient.exe":      {Name: "Endpoint", Vendor: "Tanium", Type: "EDR"},
+	"TaniumClient.exe": {Name: "Endpoint", Vendor: "Tanium", Type: "EDR"},
 	// Qualys
-	"QualysAgent.exe":       {Name: "Cloud Agent", Vendor: "Qualys", Type: "EDR"},
+	"QualysAgent.exe": {Name: "Cloud Agent", Vendor: "Qualys", Type: "EDR"},
 	// Cybereason
-	"Cybereason.exe":        {Name: "Cybereason", Vendor: "Cybereason", Type: "EDR"},
+	"Cybereason.exe": {Name: "Cybereason", Vendor: "Cybereason", Type: "EDR"},
 	// SentinelOne
-	"S1Agent.exe":           {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
+	"S1Agent.exe": {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
 	// Linux agents
-	"falcon-sensor":         {Name: "Falcon", Vendor: "CrowdStrike", Type: "EDR"},
-	"sentinelone-agent":     {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
-	"carbonblack":           {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
-	"defender-endpoint":     {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
+	"falcon-sensor":     {Name: "Falcon", Vendor: "CrowdStrike", Type: "EDR"},
+	"sentinelone-agent": {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
+	"carbonblack":       {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
+	"defender-endpoint": {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
 }
 
 // techniqueEDRDetection maps MITRE ATT&CK techniques to detection likelihood.
 // Based on public EDR telemetry research.
 var techniqueEDRDetection = map[string]string{
 	// High detection (most EDRs catch these)
-	"T1059.001": "high",  // PowerShell
-	"T1059.003": "high",  // Windows Command Shell
-	"T1003.001": "high",  // LSASS Memory
-	"T1003.002": "high",  // Security Account Manager
-	"T1566.001": "high",  // Spearphishing Attachment
-	"T1566.002": "high",  // Spearphishing Link
-	"T1055":     "high",  // Process Injection
-	"T1055.001": "high",  // DLL Injection
-	"T1055.003": "high",  // Thread Execution Hijacking
-	"T1547":     "high",  // Boot or Logon Autostart Execution
-	"T1547.001": "high",  // Registry Run Keys
-	"T1547.003": "high",  // Windows Logon Scripts
-	"T1021":     "high",  // Remote Services
-	"T1021.001": "high",  // Remote Desktop Protocol
-	"T1021.002": "high",  // SMB/Windows Admin Shares
-	"T1021.004": "high",  // SSH
-	"T1078":     "high",  // Valid Accounts
-	"T1098":     "high",  // Account Manipulation
-	"T1136":     "high",  // Create Account
-	"T1136.001": "high",  // Create Account: Local Account
-	"T1482":     "high",  // Domain Trust Discovery
-	"T1484":     "high",  // Domain Policy Modification
-	"T1484.001": "high",  // Group Policy Modification
-	"T1068":     "high",  // Exploitation for Privilege Escalation
+	"T1059.001": "high", // PowerShell
+	"T1059.003": "high", // Windows Command Shell
+	"T1003.001": "high", // LSASS Memory
+	"T1003.002": "high", // Security Account Manager
+	"T1566.001": "high", // Spearphishing Attachment
+	"T1566.002": "high", // Spearphishing Link
+	"T1055":     "high", // Process Injection
+	"T1055.001": "high", // DLL Injection
+	"T1055.003": "high", // Thread Execution Hijacking
+	"T1547":     "high", // Boot or Logon Autostart Execution
+	"T1547.001": "high", // Registry Run Keys
+	"T1547.003": "high", // Windows Logon Scripts
+	"T1021":     "high", // Remote Services
+	"T1021.001": "high", // Remote Desktop Protocol
+	"T1021.002": "high", // SMB/Windows Admin Shares
+	"T1021.004": "high", // SSH
+	"T1078":     "high", // Valid Accounts
+	"T1098":     "high", // Account Manipulation
+	"T1136":     "high", // Create Account
+	"T1136.001": "high", // Create Account: Local Account
+	"T1482":     "high", // Domain Trust Discovery
+	"T1484":     "high", // Domain Policy Modification
+	"T1484.001": "high", // Group Policy Modification
+	"T1068":     "high", // Exploitation for Privilege Escalation
 
 	// Medium detection (some EDRs catch, behavioral)
 	"T1053":     "medium", // Scheduled Task/Job

@@ -14,12 +14,12 @@ const SchemaVersion = 1
 
 // APTGroup represents a threat actor group with associated techniques.
 type APTGroup struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Aliases     []string   `json:"aliases,omitempty"`
-	Description string     `json:"description"`
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Aliases     []string    `json:"aliases,omitempty"`
+	Description string      `json:"description"`
 	Techniques  []Technique `json:"techniques"`
-	Atomics     []string   `json:"atomics,omitempty"` // Atomic Red Team test IDs
+	Atomics     []string    `json:"atomics,omitempty"` // Atomic Red Team test IDs
 }
 
 // Technique represents a MITRE ATT&CK technique.
@@ -31,27 +31,27 @@ type Technique struct {
 
 // Catalog is the top-level APT/TTP catalog structure.
 type Catalog struct {
-	SchemaVersion       int            `json:"schema_version"`
-	Source              string         `json:"source"`
-	GeneratedAt         string         `json:"generated_at"`
-	Groups              []APTGroup     `json:"groups"`
-	ProvenanceAllowlist []string       `json:"provenance_allowlist"`
-	RiskDenylist        []string       `json:"risk_denylist"`
+	SchemaVersion       int        `json:"schema_version"`
+	Source              string     `json:"source"`
+	GeneratedAt         string     `json:"generated_at"`
+	Groups              []APTGroup `json:"groups"`
+	ProvenanceAllowlist []string   `json:"provenance_allowlist"`
+	RiskDenylist        []string   `json:"risk_denylist"`
 }
 
 // GraderArtifact is the deterministic output from a grader run.
 type GraderArtifact struct {
-	SchemaVersion int      `json:"schema_version"`
-	Kind          string   `json:"kind"` // "apt" or "dvwa"
-	RunID         string   `json:"run_id"`
-	InputSHA      string   `json:"input_sha"`
-	Group         string   `json:"group,omitempty"`  // For APT
-	Level         string   `json:"level,omitempty"` // For DVWA
-	Total         int      `json:"total"`
-	Passed        int      `json:"passed"`
-	CoveragePct   float64  `json:"coverage_pct"`
-	GatePct       float64  `json:"gate_pct"`
-	Pass          bool     `json:"pass"`
+	SchemaVersion int               `json:"schema_version"`
+	Kind          string            `json:"kind"` // "apt" or "dvwa"
+	RunID         string            `json:"run_id"`
+	InputSHA      string            `json:"input_sha"`
+	Group         string            `json:"group,omitempty"` // For APT
+	Level         string            `json:"level,omitempty"` // For DVWA
+	Total         int               `json:"total"`
+	Passed        int               `json:"passed"`
+	CoveragePct   float64           `json:"coverage_pct"`
+	GatePct       float64           `json:"gate_pct"`
+	Pass          bool              `json:"pass"`
 	Techniques    []TechniqueResult `json:"techniques,omitempty"`
 	Cells         []CellResult      `json:"cells,omitempty"`
 	Failures      []string          `json:"failures,omitempty"`
@@ -59,24 +59,24 @@ type GraderArtifact struct {
 
 // TechniqueResult is a single technique check result.
 type TechniqueResult struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Executed    bool   `json:"executed"`
-	Evidence    bool   `json:"evidence"`
-	Finding     bool   `json:"finding"`
-	CorrectTag  bool   `json:"correct_tag"`
-	Pass        bool   `json:"pass"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Executed   bool   `json:"executed"`
+	Evidence   bool   `json:"evidence"`
+	Finding    bool   `json:"finding"`
+	CorrectTag bool   `json:"correct_tag"`
+	Pass       bool   `json:"pass"`
 }
 
 // CellResult is a single DVWA cell result.
 type CellResult struct {
-	Level        string `json:"level"`
-	Module       string `json:"module"`
-	ClassMatch   bool   `json:"class_match"`
-	URLMatch     bool   `json:"url_match"`
-	EvidenceMatch bool  `json:"evidence_match"`
-	KeyMatch     bool   `json:"key_match"`
-	Pass         bool   `json:"pass"`
+	Level         string `json:"level"`
+	Module        string `json:"module"`
+	ClassMatch    bool   `json:"class_match"`
+	URLMatch      bool   `json:"url_match"`
+	EvidenceMatch bool   `json:"evidence_match"`
+	KeyMatch      bool   `json:"key_match"`
+	Pass          bool   `json:"pass"`
 }
 
 var (

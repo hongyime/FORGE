@@ -84,7 +84,7 @@ func persistenceVars() map[string]string {
 		"task_command": "C:\\Windows\\Temp\\forge-task-fixture.exe",
 		"service_bin":  "/bin/true", "cron_command": "/bin/true",
 		"run_key_command": "C:\\Windows\\System32\\whoami.exe",
-		"ssh_key_dir": "/tmp/forge-task-fixture", "ssh_target": "operator@host.example.test",
+		"ssh_key_dir":     "/tmp/forge-task-fixture", "ssh_target": "operator@host.example.test",
 		"wmi_payload": "cmd.exe /c whoami", "web_root": "/var/www/html",
 		"webshell_url": "https://host.example.test/.forge-task-fixture.php",
 		"bind_addr":    "127.0.0.1", "bind_port": "11081", "bind_target": "10.0.0.5:445",

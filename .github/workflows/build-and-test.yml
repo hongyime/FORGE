@@ -40,6 +40,8 @@ jobs:
           check-latest: true
       - name: ASCII-only source check
         run: bash scripts/check-ascii.sh
+      - name: Format check
+        run: bash scripts/check-fmt.sh
       - name: Vet
         run: go vet ./...
       - name: Test

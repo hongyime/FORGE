@@ -145,8 +145,8 @@ func (t *LigoloTunnel) Status() map[string]any {
 		"last_error": errorString(t.lastErr),
 		"started":    t.started.Format(time.RFC3339),
 		"config": map[string]any{
-			"binary":       t.config.Binary,
-			"listen":       t.config.ListenAddr,
+			"binary":        t.config.Binary,
+			"listen":        t.config.ListenAddr,
 			"tun_interface": t.config.TUNInterface,
 		},
 	}

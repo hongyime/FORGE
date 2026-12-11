@@ -18,9 +18,9 @@ func TestLiveDVWA(t *testing.T) {
 
 	pentester := NewPentester(PentestConfig{
 		TargetURL: "http://127.0.0.1:4280",
-		Level:      "low",
-		Timeout:    30 * time.Second,
-		Modules:    []string{"Brute Force", "Command Injection", "SQL Injection", "XSS (Reflected)"},
+		Level:     "low",
+		Timeout:   30 * time.Second,
+		Modules:   []string{"Brute Force", "Command Injection", "SQL Injection", "XSS (Reflected)"},
 	})
 
 	result, err := pentester.Run(ctx)
@@ -63,9 +63,9 @@ func TestLiveDVWAMedium(t *testing.T) {
 
 	pentester := NewPentester(PentestConfig{
 		TargetURL: "http://127.0.0.1:4280",
-		Level:      "medium",
-		Timeout:    30 * time.Second,
-		Modules:    []string{"SQL Injection", "XSS (Reflected)"},
+		Level:     "medium",
+		Timeout:   30 * time.Second,
+		Modules:   []string{"SQL Injection", "XSS (Reflected)"},
 	})
 
 	result, err := pentester.Run(ctx)
@@ -92,9 +92,9 @@ func TestLiveDVWAImpossible(t *testing.T) {
 
 	pentester := NewPentester(PentestConfig{
 		TargetURL: "http://127.0.0.1:4280",
-		Level:      "impossible",
-		Timeout:    30 * time.Second,
-		Modules:    []string{"SQL Injection", "XSS (Reflected)"},
+		Level:     "impossible",
+		Timeout:   30 * time.Second,
+		Modules:   []string{"SQL Injection", "XSS (Reflected)"},
 	})
 
 	result, err := pentester.Run(ctx)

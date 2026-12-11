@@ -20,17 +20,17 @@ import (
 // Reference: Elastic Security Labs REF5961
 
 type BloodAlchemyRequest struct {
-	Action     string `json:"action"`               // decrypt, analyze
-	BlobHex    string `json:"blob_hex,omitempty"`   // Hex-encoded encrypted blob
+	Action     string `json:"action"`                // decrypt, analyze
+	BlobHex    string `json:"blob_hex,omitempty"`    // Hex-encoded encrypted blob
 	BlobBase64 string `json:"blob_base64,omitempty"` // Base64-encoded blob
 }
 
 type BloodAlchemyResult struct {
-	Status    string           `json:"status"`
-	Action    string           `json:"action"`
-	Strings   []DecryptedString `json:"strings,omitempty"`
-	Config    *BloodAlchemyConfig `json:"config,omitempty"`
-	Summary   string           `json:"summary,omitempty"`
+	Status  string              `json:"status"`
+	Action  string              `json:"action"`
+	Strings []DecryptedString   `json:"strings,omitempty"`
+	Config  *BloodAlchemyConfig `json:"config,omitempty"`
+	Summary string              `json:"summary,omitempty"`
 }
 
 type DecryptedString struct {
@@ -41,12 +41,12 @@ type DecryptedString struct {
 }
 
 type BloodAlchemyConfig struct {
-	C2Servers    []string `json:"c2_servers,omitempty"`
-	Mutex        string   `json:"mutex,omitempty"`
-	ServiceName  string   `json:"service_name,omitempty"`
-	RegistryKey  string   `json:"registry_key,omitempty"`
-	ScheduledTask string  `json:"scheduled_task,omitempty"`
-	ComInterface string   `json:"com_interface,omitempty"`
+	C2Servers     []string `json:"c2_servers,omitempty"`
+	Mutex         string   `json:"mutex,omitempty"`
+	ServiceName   string   `json:"service_name,omitempty"`
+	RegistryKey   string   `json:"registry_key,omitempty"`
+	ScheduledTask string   `json:"scheduled_task,omitempty"`
+	ComInterface  string   `json:"com_interface,omitempty"`
 }
 
 func bloodalchemyTool() actool.CoreTool {
@@ -61,7 +61,7 @@ func bloodalchemyTool() actool.CoreTool {
 				"enum":        []string{"decrypt", "analyze"},
 				"description": "Decryption action to perform",
 			},
-			"blob_hex": strParam("Hex-encoded encrypted blob"),
+			"blob_hex":    strParam("Hex-encoded encrypted blob"),
 			"blob_base64": strParam("Base64-encoded encrypted blob"),
 		}),
 		Concurrent: func(json.RawMessage) bool { return true },

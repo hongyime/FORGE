@@ -127,10 +127,10 @@ func TestADEnumerationMemoryProfile(t *testing.T) {
 
 	for i := 0; i < objectCount; i++ {
 		entries = append(entries, map[string]string{
-			"dn":          fmt.Sprintf("CN=User%d,OU=Users,DC=example,DC=com", i),
+			"dn":             fmt.Sprintf("CN=User%d,OU=Users,DC=example,DC=com", i),
 			"sAMAccountName": fmt.Sprintf("user%d", i),
-			"objectClass": "user",
-			"whenCreated": time.Now().Format(time.RFC3339),
+			"objectClass":    "user",
+			"whenCreated":    time.Now().Format(time.RFC3339),
 		})
 	}
 
