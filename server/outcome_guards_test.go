@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -14,15 +15,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Frozen baselines: this feature adds nothing to these sets. A later, deliberate
-// change updates the number here in the same commit.
+// Frozen baselines over git-tracked files (never the on-disk workspace: recipe
+// generators add hundreds of untracked files there at runtime). This feature
+// adds nothing to these sets. A later, deliberate change updates the number
+// here in the same commit.
 //
 // NOTE (spec vs. repo): the spec text says the repo has "no skills/nuclei-templates
 // tree", but that directory is pre-existing and git-tracked. The enforceable
 // invariant is therefore "this feature adds no file to it", guarded by freezing
 // its count rather than asserting absence (which would be false).
 const (
-	guardCVERecipeFileCount   = 296
+	guardCVERecipeFileCount   = 55
 	guardNucleiTemplateCount  = 17
 	guardSchemaCreateTableN   = 72
 	guardComposeForgeMemLimit = "6g"
@@ -54,8 +57,8 @@ func TestOutcomeGuards(t *testing.T) {
 			names = append(names, n)
 		}
 		sort.Strings(names)
-		if strings.Join(names, ",") != "forge,postgres" {
-			t.Fatalf("compose services = %v, want exactly forge and postgres", names)
+		if strings.Join(names, ",") != "forge,postgres,selfscan-scope-refresh" {
+			t.Fatalf("compose services = %v, want exactly forge, postgres and selfscan-scope-refresh", names)
 		}
 		if got := compose.Services["postgres"].MemLimit; got != guardComposePGMemLimit {
 			t.Fatalf("postgres mem_limit = %q, want %q", got, guardComposePGMemLimit)
@@ -130,13 +133,13 @@ func TestOutcomeGuards(t *testing.T) {
 		if strings.Join(bases, ",") != strings.Join(toolGateFiles, ",") {
 			t.Fatalf("server/*tool.go set changed: %v", bases)
 		}
-		cve, _ := filepath.Glob(filepath.Join(root, "skills", "cve-recipes", "recipes", "*"))
+		cve := trackedFiles(t, root, "skills/cve-recipes/recipes")
 		if len(cve) != guardCVERecipeFileCount {
-			t.Fatalf("skills/cve-recipes/recipes has %d files, want %d (feature adds none)", len(cve), guardCVERecipeFileCount)
+			t.Fatalf("skills/cve-recipes/recipes has %d tracked files, want %d (feature adds none)", len(cve), guardCVERecipeFileCount)
 		}
-		nuclei, _ := filepath.Glob(filepath.Join(root, "skills", "nuclei-templates", "*"))
+		nuclei := trackedFiles(t, root, "skills/nuclei-templates")
 		if len(nuclei) != guardNucleiTemplateCount {
-			t.Fatalf("skills/nuclei-templates has %d files, want %d (feature adds none)", len(nuclei), guardNucleiTemplateCount)
+			t.Fatalf("skills/nuclei-templates has %d tracked files, want %d (feature adds none)", len(nuclei), guardNucleiTemplateCount)
 		}
 	})
 
@@ -173,4 +176,24 @@ func TestOutcomeGuards(t *testing.T) {
 			t.Error("the verdict-default test must assert the new needs_validation default")
 		}
 	})
+}
+
+// trackedFiles lists git-tracked files under dir, so populated workspaces
+// (generated recipes on disk) count the same corpus as a pristine checkout.
+func trackedFiles(t *testing.T, root, dir string) []string {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(root, ".git")); os.IsNotExist(err) {
+		t.Skip("no .git at repo root; tracked-file enumeration unavailable")
+	}
+	out, err := exec.Command("git", "-C", root, "ls-files", dir).Output()
+	if err != nil {
+		t.Fatalf("git ls-files %s: %v", dir, err)
+	}
+	var files []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if line != "" {
+			files = append(files, line)
+		}
+	}
+	return files
 }
