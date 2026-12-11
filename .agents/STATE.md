@@ -232,3 +232,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Tests pass
 - Build succeeds
 - Phase reports in agent log dir
+
+### 2026-12-11 — failure-triage execution (T1-T5)
+- Base SHA: be91f0b2ed94553e4cb76761fe303c4c242e5fec
+- Allowed files: per .omo/plans/failure-triage-2026-12-11.md (go.mod/go.sum, scripts/check-fmt.sh, .github/workflows/build-and-test.yml, agent/mitre_mapping_test.go, server/outcome_guards_test.go, server/task_archive_package.go, server/task_archives.go, server/task_archive_package_test.go, CI timeout in build-and-test.yml)
+- Do-not-touch: references/, generated skills recipes, agent/mitre_technique_map.json mappings
+- Acceptance: T5b→T4→T1+T2→T5a→T3 per plan; hermetic + pg suites exit 0; alert #195 fixed on pushed main; deploy healthy.
