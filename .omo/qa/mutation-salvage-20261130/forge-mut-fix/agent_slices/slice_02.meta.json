@@ -1,0 +1,32 @@
+{
+  "idx": 2,
+  "slot": 2,
+  "files": [
+    "phase_state.go",
+    "worker.go",
+    "terminalreason.go",
+    "coldgraph.go",
+    "planner_order.go",
+    "stop_conditions.go",
+    "verifier.go",
+    "deferred.go",
+    "planner.go",
+    "assembly.go",
+    "side_questions.go",
+    "mainagent.go",
+    "cancelcause.go",
+    "noa.go",
+    "runinfo.go"
+  ],
+  "expected_runnable": 238,
+  "expected_not_cov": 112,
+  "exit_code": 0,
+  "killed": 238,
+  "lived": 0,
+  "not_covered": 112,
+  "not_viable": 0,
+  "timed_out": 0,
+  "elapsed_time": 1931.445,
+  "wall_s": 2000.88,
+  "timeout_coeff": 5
+}

@@ -1,0 +1,486 @@
+{
+  "packages_total": 52,
+  "pkg_results": {
+    "pass": 44,
+    "skip": 8
+  },
+  "top_tests_total": 2279,
+  "top_tests": {
+    "pass": 2270,
+    "fail": 0,
+    "skip": 9
+  },
+  "fails": [],
+  "skips": [
+    [
+      "forge/agent/cli",
+      "TestLiveSmartCLIMatrix"
+    ],
+    [
+      "forge/agent/creds",
+      "TestCredsBrowserFixtureDecryptsMaskedOnly"
+    ],
+    [
+      "forge/agent/creds",
+      "TestCredsRealRunDiscovery"
+    ],
+    [
+      "forge/server",
+      "TestADEnumeration110K"
+    ],
+    [
+      "forge/server",
+      "TestBYOAuthEndToEnd"
+    ],
+    [
+      "forge/server",
+      "TestCreateTaskBlockedWhenVPNDownAndCheckEnabled"
+    ],
+    [
+      "forge/server",
+      "TestCaptureWebEvidenceReal"
+    ],
+    [
+      "forge/server",
+      "TestLiveContextReview"
+    ],
+    [
+      "forge/server/distributed",
+      "TestRedisLive"
+    ]
+  ],
+  "packages": {
+    "forge/agent": {
+      "result": "pass",
+      "elapsed": 14.392,
+      "pass": 131,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/agent/behavior": {
+      "result": "pass",
+      "elapsed": 0.006,
+      "pass": 13,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/agent/capability": {
+      "result": "pass",
+      "elapsed": 0.004,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/agent/cli": {
+      "result": "pass",
+      "elapsed": 10.361,
+      "pass": 64,
+      "fail": 0,
+      "skip": 1,
+      "notes": []
+    },
+    "forge/agent/creds": {
+      "result": "pass",
+      "elapsed": 0.041,
+      "pass": 24,
+      "fail": 0,
+      "skip": 2,
+      "notes": []
+    },
+    "forge/agent/honeypot": {
+      "result": "pass",
+      "elapsed": 0.01,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/agent/oauth": {
+      "result": "pass",
+      "elapsed": 0.534,
+      "pass": 21,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/agent/recipes": {
+      "result": "pass",
+      "elapsed": 43.684,
+      "pass": 61,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/agent/rules": {
+      "result": "pass",
+      "elapsed": 0.075,
+      "pass": 22,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/cmd/forge": {
+      "result": "pass",
+      "elapsed": 0.939,
+      "pass": 12,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/cmd/forge-work": {
+      "result": "pass",
+      "elapsed": 1.8679999999999999,
+      "pass": 16,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/config": {
+      "result": "pass",
+      "elapsed": 0.017,
+      "pass": 31,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/db": {
+      "result": "pass",
+      "elapsed": 129.679,
+      "pass": 253,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/enrich": {
+      "result": "pass",
+      "elapsed": 13.769,
+      "pass": 24,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/evidence": {
+      "result": "pass",
+      "elapsed": 3.312,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/guard": {
+      "result": "pass",
+      "elapsed": 0.006,
+      "pass": 5,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/intercept": {
+      "result": "pass",
+      "elapsed": 0.016,
+      "pass": 21,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/agentcore": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/compaction": {
+      "result": "pass",
+      "elapsed": 0.006,
+      "pass": 5,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/coordinator": {
+      "result": "pass",
+      "elapsed": 0.005,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/harness": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/hook": {
+      "result": "pass",
+      "elapsed": 0.004,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/llm": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/mcp": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/memory": {
+      "result": "pass",
+      "elapsed": 0.006,
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/noa": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/noaadapter": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/permission": {
+      "result": "pass",
+      "elapsed": 0.003,
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/plan": {
+      "result": "pass",
+      "elapsed": 0.004,
+      "pass": 2,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/skill": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/subagent": {
+      "result": "skip",
+      "elapsed": 0,
+      "pass": 0,
+      "fail": 0,
+      "skip": 0,
+      "notes": [
+        "[no test files]"
+      ]
+    },
+    "forge/internal/norma/tool": {
+      "result": "pass",
+      "elapsed": 0.205,
+      "pass": 3,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/norma/transcript": {
+      "result": "pass",
+      "elapsed": 0.007,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/vpn": {
+      "result": "pass",
+      "elapsed": 0.003,
+      "pass": 1,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/internal/workstate": {
+      "result": "pass",
+      "elapsed": 0.006,
+      "pass": 10,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/llmpool": {
+      "result": "pass",
+      "elapsed": 0.011,
+      "pass": 26,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/llmrec": {
+      "result": "pass",
+      "elapsed": 0.398,
+      "pass": 12,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/mcphttp": {
+      "result": "pass",
+      "elapsed": 0.009,
+      "pass": 1,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/notify": {
+      "result": "pass",
+      "elapsed": 0.123,
+      "pass": 125,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/report": {
+      "result": "pass",
+      "elapsed": 0.012,
+      "pass": 16,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server": {
+      "result": "pass",
+      "elapsed": 472.635,
+      "pass": 1159,
+      "fail": 0,
+      "skip": 5,
+      "notes": []
+    },
+    "forge/server/autopilot": {
+      "result": "pass",
+      "elapsed": 0.003,
+      "pass": 8,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server/bus": {
+      "result": "pass",
+      "elapsed": 0.055,
+      "pass": 11,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server/connectors": {
+      "result": "pass",
+      "elapsed": 0.025,
+      "pass": 23,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server/distributed": {
+      "result": "pass",
+      "elapsed": 0.052,
+      "pass": 24,
+      "fail": 0,
+      "skip": 1,
+      "notes": []
+    },
+    "forge/server/evidence": {
+      "result": "pass",
+      "elapsed": 0.015,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server/feedsources": {
+      "result": "pass",
+      "elapsed": 5.048,
+      "pass": 9,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server/phase": {
+      "result": "pass",
+      "elapsed": 0.002,
+      "pass": 10,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/server/tunnel": {
+      "result": "pass",
+      "elapsed": 0.27,
+      "pass": 21,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/sidequestion": {
+      "result": "pass",
+      "elapsed": 0.057,
+      "pass": 16,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/traffic": {
+      "result": "pass",
+      "elapsed": 6.018,
+      "pass": 52,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    },
+    "forge/traffic/impersonate": {
+      "result": "pass",
+      "elapsed": 0.016,
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "notes": []
+    }
+  }
+}

@@ -1,0 +1,14 @@
+[21:51:21] slot=0 START agent slice=00 runnable=291 files=1
+[21:51:22] slot=2 START agent slice=02 runnable=238 files=15
+[21:51:22] slot=1 START agent slice=01 runnable=238 files=18
+[21:53:00] slot=0 DONE agent slice=00 exit=1 killed=0 lived=0 not_cov=0 not_viable=0 timed_out=0 wall=98.95s
+[21:53:05] slot=2 DONE agent slice=02 exit=1 killed=0 lived=0 not_cov=0 not_viable=0 timed_out=0 wall=103.66s
+[21:53:06] slot=1 DONE agent slice=01 exit=1 killed=0 lived=0 not_cov=0 not_viable=0 timed_out=0 wall=104.31s
+[21:53:06] ALL AGENT SLICES FINISHED
+[21:53:47] slot=0 START agent slice=00 runnable=291 files=1
+[21:53:47] slot=1 START agent slice=01 runnable=238 files=18
+[21:53:48] slot=2 START agent slice=02 runnable=238 files=15
+[22:27:08] slot=2 DONE agent slice=02 exit=0 killed=238 lived=0 not_cov=112 not_viable=0 timed_out=0 wall=2000.88s
+[22:28:49] slot=1 DONE agent slice=01 exit=0 killed=238 lived=0 not_cov=212 not_viable=0 timed_out=0 wall=2101.8s
+[22:35:12] slot=0 DONE agent slice=00 exit=0 killed=291 lived=0 not_cov=119 not_viable=0 timed_out=0 wall=2484.39s
+[22:35:12] ALL AGENT SLICES FINISHED

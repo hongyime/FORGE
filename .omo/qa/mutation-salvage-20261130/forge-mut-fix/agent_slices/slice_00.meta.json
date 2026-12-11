@@ -1,0 +1,18 @@
+{
+  "idx": 0,
+  "slot": 0,
+  "files": [
+    "tools.go"
+  ],
+  "expected_runnable": 291,
+  "expected_not_cov": 119,
+  "exit_code": 0,
+  "killed": 291,
+  "lived": 0,
+  "not_covered": 119,
+  "not_viable": 0,
+  "timed_out": 0,
+  "elapsed_time": 2420.344,
+  "wall_s": 2484.39,
+  "timeout_coeff": 5
+}

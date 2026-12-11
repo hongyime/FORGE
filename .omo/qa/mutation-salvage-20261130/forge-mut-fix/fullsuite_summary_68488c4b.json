@@ -1,0 +1,76 @@
+{
+  "commit": "68488c4b",
+  "packages_total": 52,
+  "pkg_results": {
+    "pass": 44,
+    "skip": 8
+  },
+  "top_tests_total": 2282,
+  "top_tests": {
+    "pass": 2273,
+    "fail": 0,
+    "skip": 9
+  },
+  "pkg_fails": [],
+  "fails": [],
+  "skips": [
+    [
+      "forge/agent/cli",
+      "TestLiveSmartCLIMatrix"
+    ],
+    [
+      "forge/agent/creds",
+      "TestCredsBrowserFixtureDecryptsMaskedOnly"
+    ],
+    [
+      "forge/agent/creds",
+      "TestCredsRealRunDiscovery"
+    ],
+    [
+      "forge/server",
+      "TestADEnumeration110K"
+    ],
+    [
+      "forge/server",
+      "TestBYOAuthEndToEnd"
+    ],
+    [
+      "forge/server",
+      "TestCreateTaskBlockedWhenVPNDownAndCheckEnabled"
+    ],
+    [
+      "forge/server",
+      "TestCaptureWebEvidenceReal"
+    ],
+    [
+      "forge/server",
+      "TestLiveContextReview"
+    ],
+    [
+      "forge/server/distributed",
+      "TestRedisLive"
+    ]
+  ],
+  "server_pkg": {
+    "result": {
+      "result": "pass",
+      "elapsed": 467.333
+    },
+    "tests": {
+      "pass": 1162,
+      "fail": 0,
+      "skip": 5
+    }
+  },
+  "agent_pkg": {
+    "result": {
+      "result": "pass",
+      "elapsed": 15.108
+    },
+    "tests": {
+      "pass": 131,
+      "fail": 0,
+      "skip": 0
+    }
+  }
+}
