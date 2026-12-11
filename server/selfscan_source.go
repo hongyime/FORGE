@@ -27,10 +27,15 @@ import (
 // configured, and every emitted host is re-checked against scope.
 
 const (
-	selfscanMaxHostsEnv = "FORGE_SELFSCAN_MAX_HOSTS" // cap IPs pre-scanned per cycle
-	selfscanMaxCVEsEnv  = "FORGE_SELFSCAN_MAX_CVES"  // cap CVEs confirmed per cycle
-	selfscanPortsEnv    = "FORGE_SELFSCAN_PORTS"     // TCP ports to pre-scan
-	selfscanDialConcEnv = "FORGE_SELFSCAN_DIAL_CONC" // concurrent dials
+	selfscanMaxHostsEnv  = "FORGE_SELFSCAN_MAX_HOSTS" // cap IPs pre-scanned per cycle
+	selfscanMaxCVEsEnv   = "FORGE_SELFSCAN_MAX_CVES"  // cap CVEs confirmed per cycle
+	selfscanPortsEnv     = "FORGE_SELFSCAN_PORTS"     // TCP ports to pre-scan
+	selfscanDialConcEnv  = "FORGE_SELFSCAN_DIAL_CONC" // concurrent dials
+	selfscanProbeModeEnv = "FORGE_SELFSCAN_PROBE_MODE"
+	selfscanUDPPortsEnv  = "FORGE_SELFSCAN_UDP_PORTS"
+
+	selfscanProbeModeTCP = "tcp"
+	selfscanProbeModeSYN = "syn"
 
 	selfscanDefaultMaxHosts = 4096
 	selfscanDefaultMaxCVEs  = 25
@@ -38,6 +43,7 @@ const (
 	selfscanDefaultDialConc = 100
 	selfscanDialTimeout     = 2 * time.Second
 	selfscanNucleiTimeout   = 10 * time.Minute
+	selfscanSYNTimeout      = 10 * time.Minute
 )
 
 // selfscanNucleiRunner runs nuclei and returns raw JSONL output; overridable in
@@ -68,6 +74,13 @@ var selfscanDialer = func(ctx context.Context, host string, port int) bool {
 	return true
 }
 
+// selfscanSYNScan runs an opt-in SYN-mode scan; overridable in tests. The
+// default implementation shells out to nmap and falls back to TCP connect in
+// selfscanPreScan when nmap or raw-socket privileges are unavailable.
+var selfscanSYNScan = func(ctx context.Context, ips []netip.Addr, ports []int) ([]liveHost, error) {
+	return runSelfscanSYNScan(ctx, ips, ports)
+}
+
 func selfscanEnvInt(env string, def int) int {
 	if raw := strings.TrimSpace(os.Getenv(env)); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
@@ -90,6 +103,34 @@ func selfscanPorts() []int {
 	}
 	if len(ports) == 0 {
 		ports = []int{80, 443, 8080, 8443}
+	}
+	return ports
+}
+
+func selfscanProbeMode() string {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv(selfscanProbeModeEnv)), selfscanProbeModeSYN) {
+		return selfscanProbeModeSYN
+	}
+	return selfscanProbeModeTCP
+}
+
+func selfscanUDPPorts() []int {
+	raw := strings.TrimSpace(os.Getenv(selfscanUDPPortsEnv))
+	if raw == "" {
+		return nil
+	}
+	seen := make(map[int]struct{})
+	var ports []int
+	for _, part := range strings.Split(raw, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || n < 1 || n > 65535 {
+			continue
+		}
+		if _, dup := seen[n]; dup {
+			continue
+		}
+		seen[n] = struct{}{}
+		ports = append(ports, n)
 	}
 	return ports
 }
@@ -182,12 +223,13 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 	// Bounded TCP pre-scan for live hosts (defence-in-depth: every probed IP is
 	// already in scope because it came from cursor enumeration).
 	live := s.selfscanPreScan(ctx, candidates, selfscanPorts())
+	udpLive := s.selfscanUDPProbe(ctx, candidates, selfscanUDPPorts())
 	if ctx.Err() == nil {
 		if err := saveSelfscanCursor(s.m.pg, nextCursor); err != nil {
 			s.recordFeedsourceFailure(taskID, "selfscan-cidr", err)
 		}
 	}
-	if len(live) == 0 {
+	if len(live) == 0 && len(udpLive) == 0 {
 		return 0, nil
 	}
 
@@ -200,6 +242,7 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 
 	// Emit confirmed, in-scope hosts into the feed, tagged with the CVE.
 	total := 0
+	emitted := make(map[string]struct{})
 	for host, cve := range matches {
 		if !scope.containsHost(host) {
 			continue // final scope gate
@@ -215,15 +258,45 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 			continue
 		}
 		if ok {
+			emitted[host] = struct{}{}
+			total++
+		}
+	}
+	for _, h := range udpLive {
+		host := net.JoinHostPort(h.ip.String(), strconv.Itoa(h.port))
+		if _, dup := emitted[host]; dup {
+			continue
+		}
+		if !scope.containsHost(host) {
+			continue
+		}
+		ok, err := s.enqueueFeedItem(taskID, feedItem{
+			Target:     host,
+			Kind:       "ip",
+			Class:      feedClassAssetInventory,
+			Source:     "selfscan-cidr",
+			Provenance: fmt.Sprintf("selfscan-udp:%d", h.port),
+		})
+		if err != nil {
+			continue
+		}
+		if ok {
+			emitted[host] = struct{}{}
 			total++
 		}
 	}
 	return total, nil
 }
 
-// selfscanPreScan returns live host:port pairs by TCP-connecting to each
-// candidate on each port, with bounded concurrency. Cancellation stops it.
+// selfscanPreScan returns live host:port pairs for each candidate. Default
+// mode is TCP connect; SYN mode is opt-in and falls back to TCP connect on
+// nmap/raw-socket failure. Cancellation stops it.
 func (s *Server) selfscanPreScan(ctx context.Context, ips []netip.Addr, ports []int) []liveHost {
+	if selfscanProbeMode() == selfscanProbeModeSYN {
+		if live, err := selfscanSYNScan(ctx, ips, ports); err == nil {
+			return live
+		}
+	}
 	conc := selfscanEnvInt(selfscanDialConcEnv, selfscanDefaultDialConc)
 	type job struct {
 		ip   netip.Addr
@@ -248,6 +321,148 @@ func (s *Server) selfscanPreScan(ctx context.Context, ips []netip.Addr, ports []
 					live = append(live, liveHost{ip: j.ip, port: j.port})
 					mu.Unlock()
 				}
+			}
+		}()
+	}
+	go func() {
+		defer close(jobs)
+		for _, ip := range ips {
+			for _, port := range ports {
+				if ctx.Err() != nil {
+					return
+				}
+				jobs <- job{ip: ip, port: port}
+			}
+		}
+	}()
+	wg.Wait()
+	return live
+}
+
+func runSelfscanSYNScan(ctx context.Context, ips []netip.Addr, ports []int) ([]liveHost, error) {
+	if len(ips) == 0 || len(ports) == 0 {
+		return nil, nil
+	}
+	nmapPath, err := exec.LookPath("nmap")
+	if err != nil {
+		return nil, err
+	}
+	tmp, err := os.CreateTemp("", "selfscan-syn-targets-*.txt")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmp.Name())
+	for _, ip := range ips {
+		if _, err := fmt.Fprintln(tmp, ip.String()); err != nil {
+			tmp.Close()
+			return nil, err
+		}
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, err
+	}
+	portParts := make([]string, 0, len(ports))
+	for _, port := range ports {
+		portParts = append(portParts, strconv.Itoa(port))
+	}
+	cctx, cancel := context.WithTimeout(ctx, selfscanSYNTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(cctx, nmapPath, "-sS", "-Pn", "-T4", "-p", strings.Join(portParts, ","), "--open", "-oG", "-", "-iL", tmp.Name())
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	return parseSelfscanSYNOutput(out), nil
+}
+
+func parseSelfscanSYNOutput(out []byte) []liveHost {
+	var live []liveHost
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 || fields[0] != "Host:" {
+			continue
+		}
+		ip, err := netip.ParseAddr(fields[1])
+		if err != nil {
+			continue
+		}
+		portsIdx := -1
+		for i, f := range fields {
+			if f == "Ports:" {
+				portsIdx = i
+				break
+			}
+		}
+		if portsIdx < 0 {
+			continue
+		}
+		rest := strings.Join(fields[portsIdx+1:], " ")
+		for _, entry := range strings.Split(rest, ",") {
+			parts := strings.Split(strings.TrimSpace(entry), "/")
+			if len(parts) < 2 || parts[1] != "open" {
+				continue
+			}
+			port, err := strconv.Atoi(parts[0])
+			if err != nil {
+				continue
+			}
+			live = append(live, liveHost{ip: ip, port: port})
+		}
+	}
+	return live
+}
+
+func selfscanUDPPayload(port int) []byte {
+	switch port {
+	case 53:
+		return []byte{0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 7, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 3, 'c', 'o', 'm', 0, 0, 1, 0, 1}
+	case 123:
+		payload := make([]byte, 48)
+		payload[0] = 0x23
+		return payload
+	default:
+		return []byte{}
+	}
+}
+
+func (s *Server) selfscanUDPProbe(ctx context.Context, ips []netip.Addr, ports []int) []liveHost {
+	if len(ips) == 0 || len(ports) == 0 {
+		return nil
+	}
+	conc := selfscanEnvInt(selfscanDialConcEnv, selfscanDefaultDialConc)
+	type job struct {
+		ip   netip.Addr
+		port int
+	}
+	jobs := make(chan job)
+	var (
+		mu   sync.Mutex
+		live []liveHost
+		wg   sync.WaitGroup
+	)
+	dialer := net.Dialer{Timeout: selfscanDialTimeout}
+	for i := 0; i < conc; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				conn, err := dialer.DialContext(ctx, "udp", net.JoinHostPort(j.ip.String(), strconv.Itoa(j.port)))
+				if err != nil {
+					continue
+				}
+				_ = conn.SetDeadline(time.Now().Add(selfscanDialTimeout))
+				if _, err := conn.Write(selfscanUDPPayload(j.port)); err == nil {
+					buf := make([]byte, 512)
+					if n, err := conn.Read(buf); err == nil && n > 0 {
+						mu.Lock()
+						live = append(live, liveHost{ip: j.ip, port: j.port})
+						mu.Unlock()
+					}
+				}
+				_ = conn.Close()
 			}
 		}()
 	}

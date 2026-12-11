@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/netip"
 	"reflect"
 	"sort"
@@ -156,5 +158,98 @@ func TestSelfscanCursorPersistenceRoundTrip(t *testing.T) {
 	}
 	if got := loadSelfscanCursor(state, "fp-a"); got != want {
 		t.Fatalf("round trip=%+v want %+v", got, want)
+	}
+}
+
+func TestSelfscanProbeModeEnv(t *testing.T) {
+	for _, tc := range []struct{ value, want string }{
+		{"syn", selfscanProbeModeSYN},
+		{"SYN", selfscanProbeModeSYN},
+		{"tcp", selfscanProbeModeTCP},
+		{"bogus", selfscanProbeModeTCP},
+		{"", selfscanProbeModeTCP},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Setenv(selfscanProbeModeEnv, tc.value)
+			if got := selfscanProbeMode(); got != tc.want {
+				t.Fatalf("probe mode %q=%q want %q", tc.value, got, tc.want)
+			}
+		})
+	}
+	t.Setenv(selfscanUDPPortsEnv, "53, 123,bad,53,70000")
+	if got, want := selfscanUDPPorts(), []int{53, 123}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("udp ports=%v want %v", got, want)
+	}
+}
+
+func TestSelfscanPreScan_SYNModeUsesRunner(t *testing.T) {
+	t.Setenv(selfscanProbeModeEnv, "syn")
+	origSYN := selfscanSYNScan
+	defer func() { selfscanSYNScan = origSYN }()
+	origDialer := selfscanDialer
+	defer func() { selfscanDialer = origDialer }()
+	dialerCalled := false
+	selfscanDialer = func(_ context.Context, _ string, _ int) bool {
+		dialerCalled = true
+		return false
+	}
+	selfscanSYNScan = func(_ context.Context, _ []netip.Addr, _ []int) ([]liveHost, error) {
+		return []liveHost{{ip: netip.MustParseAddr("203.0.113.9"), port: 443}}, nil
+	}
+	s := &Server{}
+	live := s.selfscanPreScan(context.Background(), []netip.Addr{netip.MustParseAddr("203.0.113.5")}, []int{443})
+	if dialerCalled {
+		t.Fatal("SYN success must not fall back to TCP dialer")
+	}
+	if len(live) != 1 || live[0].ip.String() != "203.0.113.9" || live[0].port != 443 {
+		t.Fatalf("syn live=%+v", live)
+	}
+}
+
+func TestSelfscanPreScan_SYNModeFallsBackToTCPOnError(t *testing.T) {
+	t.Setenv(selfscanProbeModeEnv, "syn")
+	origSYN := selfscanSYNScan
+	defer func() { selfscanSYNScan = origSYN }()
+	origDialer := selfscanDialer
+	defer func() { selfscanDialer = origDialer }()
+	selfscanSYNScan = func(_ context.Context, _ []netip.Addr, _ []int) ([]liveHost, error) {
+		return nil, errors.New("raw socket unavailable")
+	}
+	selfscanDialer = func(_ context.Context, host string, port int) bool {
+		return host == "203.0.113.5" && port == 443
+	}
+	s := &Server{}
+	live := s.selfscanPreScan(context.Background(), []netip.Addr{netip.MustParseAddr("203.0.113.5")}, []int{443})
+	if len(live) != 1 || live[0].ip.String() != "203.0.113.5" || live[0].port != 443 {
+		t.Fatalf("fallback live=%+v", live)
+	}
+}
+
+func TestParseSelfscanSYNOutput(t *testing.T) {
+	out := []byte("Host: 203.0.113.5 ()\tPorts: 80/open/tcp//http///, 443/open/tcp//https///, 22/closed/tcp//ssh///\n")
+	got := parseSelfscanSYNOutput(out)
+	if len(got) != 2 || got[0].ip.String() != "203.0.113.5" || got[0].port != 80 || got[1].port != 443 {
+		t.Fatalf("parsed=%+v", got)
+	}
+}
+
+func TestSelfscanUDPProbe_Responds(t *testing.T) {
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	port := conn.LocalAddr().(*net.UDPAddr).Port
+	go func() {
+		buf := make([]byte, 512)
+		_, addr, err := conn.ReadFrom(buf)
+		if err == nil {
+			_, _ = conn.WriteTo([]byte("ok"), addr)
+		}
+	}()
+	s := &Server{}
+	live := s.selfscanUDPProbe(context.Background(), []netip.Addr{netip.MustParseAddr("127.0.0.1")}, []int{port})
+	if len(live) != 1 || live[0].ip.String() != "127.0.0.1" || live[0].port != port {
+		t.Fatalf("udp live=%+v want 127.0.0.1:%d", live, port)
 	}
 }
