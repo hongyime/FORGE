@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -304,5 +306,81 @@ func TestTaskArchivePackageRejectsTraversal(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(root), "escape.txt")); !os.IsNotExist(err) {
 		t.Fatalf("traversal wrote outside destination: %v", err)
+	}
+}
+
+func TestTaskArchiveRollbackQuarantinesRecreatedLivePath(t *testing.T) {
+	dataDir := t.TempDir()
+	taskFile := filepath.Join(dataDir, "tasks", "42", "evidence.txt")
+	transcriptFile := filepath.Join(dataDir, "transcripts", "exp73-worker.jsonl")
+	for path, body := range map[string]string{taskFile: "staged-evidence", transcriptFile: "transcript"} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stage, err := stageTaskArchiveFiles(dataDir, 9, "42", 73)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(stage.root, "journal.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var journal archiveStageJournal
+	if err := json.Unmarshal(raw, &journal); err != nil {
+		t.Fatal(err)
+	}
+	// The live task path reappears (recreated) while the staged copy exists.
+	recreated := filepath.Join(dataDir, "tasks", "42", "recreated.txt")
+	if err := os.MkdirAll(filepath.Dir(recreated), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(recreated, []byte("live-new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recovered := &taskArchiveFileStage{root: stage.root, payload: stage.payload, journal: journal}
+	err = recovered.rollback()
+	if !errors.Is(err, errArchiveRollbackConflict) {
+		t.Fatalf("rollback error = %v, want conflict", err)
+	}
+	if got, err := os.ReadFile(recreated); err != nil || string(got) != "live-new" {
+		t.Fatalf("live recreated file disturbed: %q err=%v", got, err)
+	}
+	if _, err := os.Stat(transcriptFile); err != nil {
+		t.Fatalf("non-conflicting transcript did not roll back: %v", err)
+	}
+	quarantined := filepath.Join(dataDir, "archives", "tasks", ".staging", "9.conflict-9", "files", "tasks", "42", "evidence.txt")
+	if got, err := os.ReadFile(quarantined); err != nil || string(got) != "staged-evidence" {
+		t.Fatalf("quarantined staged copy = %q err=%v", got, err)
+	}
+	// A second recovery pass is clean and keeps the quarantined copy.
+	again := &taskArchiveFileStage{root: stage.root, payload: stage.payload, journal: journal}
+	if err := again.rollback(); err != nil {
+		t.Fatalf("second rollback = %v, want nil", err)
+	}
+	if _, err := os.Stat(stage.root); !os.IsNotExist(err) {
+		t.Fatalf("staging root remains after clean rollback: %v", err)
+	}
+	if _, err := os.Stat(quarantined); err != nil {
+		t.Fatalf("quarantined copy lost on second rollback: %v", err)
+	}
+}
+
+func TestArchiveRecoveryOnlyConflicts(t *testing.T) {
+	conflict := fmt.Errorf("%w: one", errArchiveRollbackConflict)
+	if !archiveRecoveryOnlyConflicts(conflict) {
+		t.Fatal("single conflict must classify as isolated")
+	}
+	if !archiveRecoveryOnlyConflicts(errors.Join(conflict, fmt.Errorf("%w: two", errArchiveRollbackConflict))) {
+		t.Fatal("joined conflicts must classify as isolated")
+	}
+	if archiveRecoveryOnlyConflicts(errors.Join(conflict, errors.New("boom"))) {
+		t.Fatal("mixed conflict + hard error must not classify as isolated")
+	}
+	if archiveRecoveryOnlyConflicts(nil) {
+		t.Fatal("no error must not classify as isolated")
 	}
 }

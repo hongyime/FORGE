@@ -30,6 +30,34 @@ const (
 
 const errArchiveStagedAndOriginalCoexist = "The archive package original file and its deletion temp file both exist"
 
+var errArchiveRollbackConflict = errors.New("archive rollback conflict")
+
+// quarantinePath renames src to dest (unique-ified with a numeric suffix when
+// dest already exists), creating parent directories. Neither copy of a
+// conflicted path is ever overwritten or deleted.
+func quarantinePath(src, dest string) (string, error) {
+	base := dest
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(dest); os.IsNotExist(err) {
+			break
+		} else if err != nil {
+			return "", err
+		}
+		dest = fmt.Sprintf("%s-%d", base, i)
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), archiveDirMode); err != nil {
+		return "", err
+	}
+	if err := os.Rename(src, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+func quarantineDest(root string, archiveID int64, rel string) string {
+	return filepath.Join(filepath.Dir(root), fmt.Sprintf("%s.conflict-%d", filepath.Base(root), archiveID), rel)
+}
+
 type archiveFileMove struct {
 	Source   string `json:"source"`
 	Relative string `json:"relative"`
@@ -61,6 +89,7 @@ type restoredArchivePath struct {
 
 type taskArchiveRestoreFiles struct {
 	extracted string
+	archiveID int64
 	moves     []restoredArchivePath
 	done      bool
 }
@@ -200,7 +229,12 @@ func (s *taskArchiveFileStage) rollback() error {
 			continue
 		}
 		if _, err := os.Lstat(move.Source); err == nil {
-			errs = append(errs, fmt.Errorf("archive rollback destination exists: %s", move.Source))
+			dest, qerr := quarantinePath(staged, quarantineDest(s.root, s.journal.ArchiveID, move.Relative))
+			if qerr != nil {
+				errs = append(errs, qerr)
+			} else {
+				errs = append(errs, fmt.Errorf("%w: archive rollback destination exists: %s (staged copy quarantined to %s)", errArchiveRollbackConflict, move.Source, dest))
+			}
 			continue
 		} else if !os.IsNotExist(err) {
 			errs = append(errs, err)
@@ -232,7 +266,7 @@ func (s *taskArchiveFileStage) commit() error {
 }
 
 func installTaskArchiveFiles(dataDir, extractedDir, taskID string, archiveID int64) (*taskArchiveRestoreFiles, error) {
-	stage := &taskArchiveRestoreFiles{extracted: extractedDir}
+	stage := &taskArchiveRestoreFiles{extracted: extractedDir, archiveID: archiveID}
 	numericTaskID, err := strconv.ParseInt(taskID, 10, 64)
 	if err != nil || numericTaskID <= 0 {
 		return nil, fmt.Errorf("invalid restore task id %q", taskID)
@@ -293,7 +327,17 @@ func (s *taskArchiveRestoreFiles) rollback() error {
 			continue
 		}
 		if _, err := os.Lstat(move.Source); err == nil {
-			errs = append(errs, fmt.Errorf("restore rollback source exists: %s", move.Source))
+			rel, rerr := filepath.Rel(s.extracted, move.Source)
+			if rerr != nil {
+				errs = append(errs, rerr)
+				continue
+			}
+			dest, qerr := quarantinePath(move.Source, quarantineDest(s.extracted, s.archiveID, rel))
+			if qerr != nil {
+				errs = append(errs, qerr)
+			} else {
+				errs = append(errs, fmt.Errorf("%w: restore rollback source exists: %s (extracted copy quarantined to %s)", errArchiveRollbackConflict, move.Source, dest))
+			}
 			continue
 		} else if !os.IsNotExist(err) {
 			errs = append(errs, err)
@@ -375,7 +419,7 @@ func recoverTaskArchiveRestoreStages(dataDir string, pg *pgdb.DB) error {
 			}
 			continue
 		}
-		stage := &taskArchiveRestoreFiles{extracted: root, moves: journal.Moves}
+		stage := &taskArchiveRestoreFiles{extracted: root, archiveID: journal.ArchiveID, moves: journal.Moves}
 		if err := stage.rollback(); err != nil {
 			errs = append(errs, err)
 			continue
@@ -490,7 +534,12 @@ func recoverTaskArchiveDeletePackages(dataDir string, pg *pgdb.DB) error {
 			continue
 		}
 		if _, err := os.Lstat(original); err == nil {
-			errs = append(errs, fmt.Errorf("archive delete recovery destination exists: %s", original))
+			dest, qerr := quarantinePath(staged, fmt.Sprintf("%s.conflict-%d", original, archiveID))
+			if qerr != nil {
+				errs = append(errs, qerr)
+			} else {
+				errs = append(errs, fmt.Errorf("%w: archive delete recovery destination exists: %s (staged copy quarantined to %s)", errArchiveRollbackConflict, original, dest))
+			}
 			continue
 		} else if !os.IsNotExist(err) {
 			errs = append(errs, err)

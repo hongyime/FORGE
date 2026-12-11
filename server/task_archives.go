@@ -33,6 +33,39 @@ type archiveBatchItem struct {
 	Archive int64  `json:"archive_id,omitempty"`
 }
 
+// archiveRecoveryOnlyConflicts reports whether every leaf error across the
+// joined recovery errors is a quarantined rollback conflict. Only then may
+// the worker start: the conflicted archives are isolated for operator review
+// instead of wedging all archiving.
+func archiveRecoveryOnlyConflicts(errs ...error) bool {
+	var flat []error
+	for _, err := range errs {
+		flattenArchiveErrors(err, &flat)
+	}
+	if len(flat) == 0 {
+		return false
+	}
+	for _, err := range flat {
+		if !errors.Is(err, errArchiveRollbackConflict) {
+			return false
+		}
+	}
+	return true
+}
+
+func flattenArchiveErrors(err error, out *[]error) {
+	if err == nil {
+		return
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, e := range joined.Unwrap() {
+			flattenArchiveErrors(e, out)
+		}
+		return
+	}
+	*out = append(*out, err)
+}
+
 func (s *Server) startTaskArchiveWorker() {
 	if s.m == nil || s.m.pg == nil {
 		return
@@ -40,22 +73,26 @@ func (s *Server) startTaskArchiveWorker() {
 	if err := s.m.pg.RecoverTaskArchiveJobs(); err != nil {
 		log.Printf("[task-archive] recover jobs: %v", err)
 	}
-	recoveryFailed := false
+	var recoveryErrs []error
 	if err := recoverTaskArchiveStages(s.m.dir, s.m.pg); err != nil {
 		log.Printf("[task-archive] recover file staging: %v", err)
-		recoveryFailed = true
+		recoveryErrs = append(recoveryErrs, err)
 	}
 	if err := recoverTaskArchiveRestoreStages(s.m.dir, s.m.pg); err != nil {
 		log.Printf("[task-archive] recover restore staging: %v", err)
-		recoveryFailed = true
+		recoveryErrs = append(recoveryErrs, err)
 	}
 	if err := recoverTaskArchiveDeletePackages(s.m.dir, s.m.pg); err != nil {
 		log.Printf("[task-archive] recover delete packages: %v", err)
-		recoveryFailed = true
+		recoveryErrs = append(recoveryErrs, err)
 	}
-	if recoveryFailed {
-		log.Printf("[task-archive] worker disabled because startup recovery is incomplete")
-		return
+	if len(recoveryErrs) > 0 {
+		if archiveRecoveryOnlyConflicts(recoveryErrs...) {
+			log.Printf("[task-archive] startup recovery isolated rollback conflict(s); quarantined copies need operator review, worker starting")
+		} else {
+			log.Printf("[task-archive] worker disabled because startup recovery is incomplete")
+			return
+		}
 	}
 	s.archiveWG.Add(1)
 	go func() {
