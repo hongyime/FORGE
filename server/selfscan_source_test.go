@@ -131,3 +131,30 @@ func TestSelfscanConfirm_NoLiveNoop(t *testing.T) {
 		t.Fatalf("empty live should be a no-op, got %v err=%v", m, err)
 	}
 }
+
+type selfscanFakeSchedState struct {
+	values map[string]string
+}
+
+func (f *selfscanFakeSchedState) GetSchedState(key string) (string, error) {
+	return f.values[key], nil
+}
+
+func (f *selfscanFakeSchedState) SetSchedState(key, value string) error {
+	f.values[key] = value
+	return nil
+}
+
+func TestSelfscanCursorPersistenceRoundTrip(t *testing.T) {
+	state := &selfscanFakeSchedState{values: map[string]string{}}
+	if got := loadSelfscanCursor(state, "fp-a"); got.Fingerprint != "fp-a" || got.Round != 1 || got.PrefixIndex != 0 || got.Offset != "0" {
+		t.Fatalf("empty load=%+v", got)
+	}
+	want := selfscanCursor{Fingerprint: "fp-a", Round: 2, PrefixIndex: 3, Offset: "42"}
+	if err := saveSelfscanCursor(state, want); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadSelfscanCursor(state, "fp-a"); got != want {
+		t.Fatalf("round trip=%+v want %+v", got, want)
+	}
+}

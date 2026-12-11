@@ -1,6 +1,6 @@
 # FORGE vulnerability-first self-scan scope (example)
 #
-# Copy this to  feed/selfscan-scope.txt  and FORGE auto-loads it (no env var
+# Copy this to  feed/scope.txt  and FORGE auto-loads it (no env var
 # needed) to enable the free, do-it-ourselves "selfscan-cidr" discovery source.
 # (You can also point FORGE_SELFSCAN_SCOPE at any path to override.) The file is
 # re-read every discovery cycle, so edits take effect on the next cycle with no
@@ -19,13 +19,18 @@
 # --- Your own ASNs / netblocks (the Wiz model: scan your own surface) ---
 # A CIDR you own or operate:
 # 198.51.100.0/24
-# 2001:db8:1234::/48          # IPv6 host routes or /120-or-narrower only
+# 2001:db8:1234::/48          # IPv6 CIDRs stream by cursor; huge ranges take many cycles
 # A single host:
 # 198.51.100.10
 # An autonomous system you own. Expanded to its announced routes via RADb
-# whois (whois is installed on the image), so you can list AS numbers instead
-# of netblocks:
+# whois (installed on the image), with bounded parallel lookup and a persistent
+# cache at data/selfscan-asn-cache.json (override FORGE_SELFSCAN_CACHE_FILE;
+# set off/memory to disable persistence). You can list AS numbers instead of
+# netblocks:
 # AS64496
+# Self-scan advances a persistent cursor: each cycle attempts the next
+# FORGE_SELFSCAN_MAX_HOSTS eligible addresses, wraps after a full pass, and
+# resets when the expanded scope changes.
 
 # --- Bug-bounty / engagement in-scope hosts (resolved to their IPs) ---
 # A single host:

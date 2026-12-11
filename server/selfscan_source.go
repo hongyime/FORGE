@@ -100,6 +100,41 @@ type liveHost struct {
 	port int
 }
 
+type selfscanSchedState interface {
+	GetSchedState(string) (string, error)
+	SetSchedState(string, string) error
+}
+
+func loadSelfscanCursor(state selfscanSchedState, fingerprint string) selfscanCursor {
+	cur := selfscanCursor{Fingerprint: fingerprint, Round: 1, Offset: "0"}
+	if state == nil {
+		return cur
+	}
+	raw, err := state.GetSchedState(selfscanCursorStateKey)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return cur
+	}
+	var stored selfscanCursor
+	if json.Unmarshal([]byte(raw), &stored) != nil {
+		return cur
+	}
+	if stored.Round == 0 {
+		stored.Round = 1
+	}
+	return stored
+}
+
+func saveSelfscanCursor(state selfscanSchedState, cur selfscanCursor) error {
+	if state == nil {
+		return nil
+	}
+	data, err := json.Marshal(cur)
+	if err != nil {
+		return err
+	}
+	return state.SetSchedState(selfscanCursorStateKey, string(data))
+}
+
 // ingestSelfscanCIDR is the feed-source runner. It is inert (returns 0) unless a
 // scope file is configured and the KEV queue is non-empty.
 func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, error) {
@@ -136,16 +171,22 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 		cves = cves[:max]
 	}
 
-	// Enumerate in-scope candidate IPs, bounded.
+	// Enumerate the next in-scope candidate window, bounded per cycle.
 	maxHosts := selfscanEnvInt(selfscanMaxHostsEnv, selfscanDefaultMaxHosts)
-	candidates := scope.enumerateIPs(maxHosts)
+	cursor := loadSelfscanCursor(s.m.pg, scope.fingerprint())
+	candidates, nextCursor := scope.enumerateIPsCursor(cursor, maxHosts)
 	if len(candidates) == 0 {
 		return 0, nil
 	}
 
 	// Bounded TCP pre-scan for live hosts (defence-in-depth: every probed IP is
-	// already in scope because it came from enumerateIPs).
+	// already in scope because it came from cursor enumeration).
 	live := s.selfscanPreScan(ctx, candidates, selfscanPorts())
+	if ctx.Err() == nil {
+		if err := saveSelfscanCursor(s.m.pg, nextCursor); err != nil {
+			s.recordFeedsourceFailure(taskID, "selfscan-cidr", err)
+		}
+	}
 	if len(live) == 0 {
 		return 0, nil
 	}

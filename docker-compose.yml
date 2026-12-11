@@ -143,6 +143,26 @@ services:
       - default
       - dvwa_lab
 
+  selfscan-scope-refresh:
+    image: forge:local
+    profiles: ["selfscan-refresh"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - while true; do /usr/local/bin/refresh-selfscan-scope.sh; sleep "$${SELFSCAN_SCOPE_REFRESH_SECONDS:-86400}"; done
+    environment:
+      HOME: ${HOME:-/home/bryan}
+      SELFSCAN_SCOPE_FILE: /app/feed/scope.txt
+      SELFSCAN_SCOPE_REFRESH_SECONDS: "${SELFSCAN_SCOPE_REFRESH_SECONDS:-86400}"
+    volumes:
+      - ./feed:/app/feed
+      - ./scripts/refresh-selfscan-scope.sh:/usr/local/bin/refresh-selfscan-scope.sh:ro
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   forge-pgdata:
 

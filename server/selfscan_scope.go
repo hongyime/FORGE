@@ -3,16 +3,21 @@ package server
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -33,17 +38,29 @@ import (
 const selfscanScopeEnv = "FORGE_SELFSCAN_SCOPE"
 
 // selfscanDefaultScopeFile is auto-loaded (relative to the working dir, i.e.
-// /app/feed/selfscan-scope.txt in the container, which is bind-mounted) when
+// /app/feed/scope.txt in the container, which is bind-mounted) when
 // FORGE_SELFSCAN_SCOPE is unset. The file is re-read every discovery cycle, so
 // editing it takes effect on the next cycle with no restart. A missing file
 // keeps the source inert.
-const selfscanDefaultScopeFile = "feed/selfscan-scope.txt"
+const selfscanDefaultScopeFile = "feed/scope.txt"
 
 // selfscanCTMaxEnv caps how many subdomains a single `*.domain` wildcard entry
 // expands to via Certificate Transparency logs.
 const selfscanCTMaxEnv = "FORGE_SELFSCAN_CT_MAX"
 
 const selfscanCTMaxDefault = 300
+
+const (
+	selfscanASNConcEnv     = "FORGE_SELFSCAN_ASN_CONC"
+	selfscanASNCacheEnv    = "FORGE_SELFSCAN_CACHE_FILE"
+	selfscanCursorStateKey = "selfscan-cidr:cursor"
+
+	selfscanASNConcDefault      = 8
+	selfscanASNConcMax          = 32
+	selfscanASNCacheTTL         = 24 * time.Hour
+	selfscanASNCacheNegativeTTL = 5 * time.Minute
+	selfscanASNCacheVersion     = 1
+)
 
 // selfscanScope is the resolved authorization boundary. prefixes holds every
 // CIDR (your netblocks, expanded ASNs, and resolved bug-bounty IPs); domains
@@ -59,9 +76,11 @@ type scopeResolvers struct {
 	resolveIPs   func(ctx context.Context, host string) ([]netip.Addr, error)
 	expandASN    func(ctx context.Context, asn string) ([]netip.Prefix, error)
 	expandCTLogs func(ctx context.Context, domain string) ([]string, error)
+	afterLoad    func()
 }
 
 func defaultScopeResolvers() scopeResolvers {
+	cache := newSelfscanASNCache(selfscanASNCachePath())
 	return scopeResolvers{
 		resolveIPs: func(ctx context.Context, host string) ([]netip.Addr, error) {
 			ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
@@ -74,8 +93,9 @@ func defaultScopeResolvers() scopeResolvers {
 			}
 			return out, nil
 		},
-		expandASN:    expandASNViaWhois,
+		expandASN:    cache.expand,
 		expandCTLogs: expandCTLogsViaCrtsh,
+		afterLoad:    cache.flush,
 	}
 }
 
@@ -120,6 +140,7 @@ func loadSelfscanScope(ctx context.Context, path string, res scopeResolvers) (*s
 
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	var tokens []string
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -131,7 +152,12 @@ func loadSelfscanScope(ctx context.Context, path string, res scopeResolvers) (*s
 		if line == "" {
 			continue
 		}
+		tokens = append(tokens, line)
+	}
+	scanErr := scanner.Err()
+	asnPrefixes := expandScopeASNs(ctx, res, tokens)
 
+	for _, line := range tokens {
 		// CIDR.
 		if p, err := netip.ParsePrefix(line); err == nil {
 			addPrefix(p)
@@ -144,13 +170,8 @@ func loadSelfscanScope(ctx context.Context, path string, res scopeResolvers) (*s
 		}
 		// ASN.
 		if isASNToken(line) {
-			if res.expandASN != nil {
-				prefixes, err := res.expandASN(ctx, strings.ToUpper(line))
-				if err == nil {
-					for _, p := range prefixes {
-						addPrefix(p)
-					}
-				}
+			for _, p := range asnPrefixes[strings.ToUpper(line)] {
+				addPrefix(p)
 			}
 			continue
 		}
@@ -190,7 +211,80 @@ func loadSelfscanScope(ctx context.Context, path string, res scopeResolvers) (*s
 			}
 		}
 	}
-	return sc, scanner.Err()
+	if res.afterLoad != nil {
+		res.afterLoad()
+	}
+	return sc, scanErr
+}
+
+func selfscanASNConcurrency() int {
+	n := selfscanEnvInt(selfscanASNConcEnv, selfscanASNConcDefault)
+	if n < 1 {
+		return selfscanASNConcDefault
+	}
+	if n > selfscanASNConcMax {
+		return selfscanASNConcMax
+	}
+	return n
+}
+
+// expandScopeASNs expands each unique ASN token once, with bounded concurrency,
+// while loadSelfscanScope still applies results in original scope-file order.
+func expandScopeASNs(ctx context.Context, res scopeResolvers, tokens []string) map[string][]netip.Prefix {
+	out := make(map[string][]netip.Prefix)
+	if res.expandASN == nil {
+		return out
+	}
+	seen := make(map[string]struct{})
+	var jobs []string
+	for _, token := range tokens {
+		if !isASNToken(token) {
+			continue
+		}
+		asn := strings.ToUpper(token)
+		if _, dup := seen[asn]; dup {
+			continue
+		}
+		seen[asn] = struct{}{}
+		jobs = append(jobs, asn)
+	}
+	if len(jobs) == 0 {
+		return out
+	}
+	conc := selfscanASNConcurrency()
+	if conc > len(jobs) {
+		conc = len(jobs)
+	}
+	jobsCh := make(chan string)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	for i := 0; i < conc; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for asn := range jobsCh {
+				if ctx.Err() != nil {
+					continue
+				}
+				prefixes, err := res.expandASN(ctx, asn)
+				if err != nil {
+					continue
+				}
+				mu.Lock()
+				out[asn] = prefixes
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, asn := range jobs {
+		if ctx.Err() != nil {
+			break
+		}
+		jobsCh <- asn
+	}
+	close(jobsCh)
+	wg.Wait()
+	return out
 }
 
 func isASNToken(s string) bool {
@@ -276,21 +370,326 @@ func (sc *selfscanScope) enumerateIPs(max int) []netip.Addr {
 	return out
 }
 
-// expandASNViaWhois expands an ASN to its announced route prefixes using the
-// RADb whois mirror. It is best effort: if the whois binary is absent or the
-// query fails, it returns no prefixes and no error, so an ASN entry simply
-// contributes nothing (the operator can list CIDRs directly instead).
-func expandASNViaWhois(ctx context.Context, asn string) ([]netip.Prefix, error) {
+// selfscanCursor is a resumable position in canonical expanded-prefix order.
+type selfscanCursor struct {
+	Fingerprint string `json:"fingerprint"`
+	Round       uint64 `json:"round"`
+	PrefixIndex int    `json:"prefix_index"`
+	Offset      string `json:"offset"`
+}
+
+func (sc *selfscanScope) fingerprint() string {
+	h := sha256.New()
+	if sc != nil {
+		for _, p := range sc.prefixes {
+			h.Write([]byte(p.Masked().String()))
+			h.Write([]byte{'\n'})
+		}
+		for _, d := range sc.domains {
+			h.Write([]byte("#"))
+			h.Write([]byte(d))
+			h.Write([]byte{'\n'})
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func prefixAddressCount(p netip.Prefix) *big.Int {
+	hostBits := p.Addr().BitLen() - p.Bits()
+	if hostBits < 0 {
+		hostBits = 0
+	}
+	return new(big.Int).Lsh(big.NewInt(1), uint(hostBits))
+}
+
+func parseCursorOffset(s string) (*big.Int, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return big.NewInt(0), true
+	}
+	v, ok := new(big.Int).SetString(s, 10)
+	if !ok || v.Sign() < 0 {
+		return nil, false
+	}
+	return v, true
+}
+
+func addPrefixOffset(addr netip.Addr, offset *big.Int) (netip.Addr, bool) {
+	if !addr.IsValid() || offset == nil || offset.Sign() < 0 {
+		return netip.Addr{}, false
+	}
+	if offset.Sign() == 0 {
+		return addr, true
+	}
+	if addr.Is4() {
+		b := addr.As4()
+		v := new(big.Int).SetBytes(b[:])
+		v.Add(v, offset)
+		if v.BitLen() > 32 {
+			return netip.Addr{}, false
+		}
+		var out [4]byte
+		bs := v.Bytes()
+		copy(out[len(out)-len(bs):], bs)
+		return netip.AddrFrom4(out), true
+	}
+	b := addr.As16()
+	v := new(big.Int).SetBytes(b[:])
+	v.Add(v, offset)
+	if v.BitLen() > 128 {
+		return netip.Addr{}, false
+	}
+	var out [16]byte
+	bs := v.Bytes()
+	copy(out[len(out)-len(bs):], bs)
+	return netip.AddrFrom16(out), true
+}
+
+// enumerateIPsCursor returns the next max addresses from cur and the following
+// cursor. Unlike enumerateIPs, it streams huge IPv6 prefixes by offset.
+func (sc *selfscanScope) enumerateIPsCursor(cur selfscanCursor, max int) ([]netip.Addr, selfscanCursor) {
+	fp := sc.fingerprint()
+	start := selfscanCursor{Fingerprint: fp, Round: 1, Offset: "0"}
+	if sc == nil || max <= 0 || len(sc.prefixes) == 0 {
+		return nil, start
+	}
+	offset := big.NewInt(0)
+	if cur.Fingerprint == fp && cur.Round >= 1 && cur.PrefixIndex >= 0 && cur.PrefixIndex <= len(sc.prefixes) {
+		if parsed, ok := parseCursorOffset(cur.Offset); ok {
+			start = cur
+			offset = parsed
+		}
+	}
+	if start.Round < 1 {
+		start.Round = 1
+	}
+	if start.PrefixIndex == len(sc.prefixes) {
+		start.PrefixIndex = 0
+		start.Round++
+		offset.SetInt64(0)
+	}
+	for start.PrefixIndex < len(sc.prefixes) {
+		p := sc.prefixes[start.PrefixIndex].Masked()
+		if offset.Cmp(prefixAddressCount(p)) < 0 {
+			break
+		}
+		start.PrefixIndex++
+		offset.SetInt64(0)
+	}
+	if start.PrefixIndex >= len(sc.prefixes) {
+		start.PrefixIndex = 0
+		start.Round++
+		offset.SetInt64(0)
+	}
+
+	out := make([]netip.Addr, 0, max)
+	seen := make(map[netip.Addr]struct{})
+	idx := start.PrefixIndex
+	for idx < len(sc.prefixes) && len(out) < max {
+		p := sc.prefixes[idx].Masked()
+		count := prefixAddressCount(p)
+		for offset.Cmp(count) < 0 && len(out) < max {
+			addr, ok := addPrefixOffset(p.Addr(), offset)
+			offset.Add(offset, big.NewInt(1))
+			if !ok || !p.Contains(addr) {
+				continue
+			}
+			if _, dup := seen[addr]; dup {
+				continue
+			}
+			seen[addr] = struct{}{}
+			out = append(out, addr)
+		}
+		if len(out) >= max {
+			break
+		}
+		idx++
+		offset.SetInt64(0)
+	}
+	if idx >= len(sc.prefixes) {
+		return out, selfscanCursor{Fingerprint: fp, Round: start.Round + 1, PrefixIndex: 0, Offset: "0"}
+	}
+	return out, selfscanCursor{Fingerprint: fp, Round: start.Round, PrefixIndex: idx, Offset: offset.String()}
+}
+
+type selfscanASNCacheEntry struct {
+	FetchedAt     time.Time `json:"fetched_at"`
+	Prefixes      []string  `json:"prefixes,omitempty"`
+	NegativeUntil time.Time `json:"negative_until,omitempty"`
+}
+
+type selfscanASNCacheFile struct {
+	Version int                              `json:"version"`
+	Entries map[string]selfscanASNCacheEntry `json:"entries"`
+}
+
+type selfscanASNCache struct {
+	mu      sync.Mutex
+	path    string
+	entries map[string]selfscanASNCacheEntry
+	dirty   bool
+}
+
+func selfscanASNCachePath() string {
+	if v := strings.TrimSpace(os.Getenv(selfscanASNCacheEnv)); v != "" {
+		if v == "off" || v == "memory" {
+			return ""
+		}
+		return v
+	}
+	return filepath.Join("data", "selfscan-asn-cache.json")
+}
+
+func newSelfscanASNCache(path string) *selfscanASNCache {
+	c := &selfscanASNCache{path: path, entries: make(map[string]selfscanASNCacheEntry)}
+	if path != "" {
+		if data, err := os.ReadFile(path); err == nil {
+			var f selfscanASNCacheFile
+			if json.Unmarshal(data, &f) == nil && f.Version == selfscanASNCacheVersion && f.Entries != nil {
+				c.entries = f.Entries
+			}
+		}
+	}
+	return c
+}
+
+func (c *selfscanASNCache) get(asn string, now time.Time) ([]netip.Prefix, bool) {
+	if c == nil {
+		return nil, false
+	}
+	key := strings.ToUpper(asn)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[key]
+	if !ok {
+		return nil, false
+	}
+	if !e.NegativeUntil.IsZero() && now.Before(e.NegativeUntil) {
+		return nil, true
+	}
+	if e.FetchedAt.IsZero() || now.Sub(e.FetchedAt) >= selfscanASNCacheTTL {
+		delete(c.entries, key)
+		return nil, false
+	}
+	prefixes := make([]netip.Prefix, 0, len(e.Prefixes))
+	for _, s := range e.Prefixes {
+		p, err := netip.ParsePrefix(s)
+		if err != nil {
+			delete(c.entries, key)
+			return nil, false
+		}
+		prefixes = append(prefixes, p.Masked())
+	}
+	return prefixes, true
+}
+
+func (c *selfscanASNCache) putSuccess(asn string, prefixes []netip.Prefix, now time.Time) {
+	if c == nil {
+		return
+	}
+	key := strings.ToUpper(asn)
+	strs := make([]string, 0, len(prefixes))
+	for _, p := range prefixes {
+		strs = append(strs, p.Masked().String())
+	}
+	c.mu.Lock()
+	c.entries[key] = selfscanASNCacheEntry{FetchedAt: now, Prefixes: strs}
+	c.dirty = true
+	c.mu.Unlock()
+}
+
+func (c *selfscanASNCache) putNegative(asn string, now time.Time) {
+	if c == nil {
+		return
+	}
+	key := strings.ToUpper(asn)
+	c.mu.Lock()
+	c.entries[key] = selfscanASNCacheEntry{NegativeUntil: now.Add(selfscanASNCacheNegativeTTL)}
+	c.dirty = true
+	c.mu.Unlock()
+}
+
+func (c *selfscanASNCache) expand(ctx context.Context, asn string) ([]netip.Prefix, error) {
+	key := strings.ToUpper(asn)
+	if prefixes, ok := c.get(key, time.Now()); ok {
+		return prefixes, nil
+	}
+	prefixes, cacheable, _ := expandASNViaWhoisStatus(ctx, key)
+	if cacheable {
+		c.putSuccess(key, prefixes, time.Now())
+	} else {
+		c.putNegative(key, time.Now())
+	}
+	return prefixes, nil
+}
+
+func (c *selfscanASNCache) flush() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	if !c.dirty || c.path == "" {
+		c.mu.Unlock()
+		return
+	}
+	entries := make(map[string]selfscanASNCacheEntry, len(c.entries))
+	for k, e := range c.entries {
+		if !e.FetchedAt.IsZero() {
+			entries[k] = e
+		}
+	}
+	path := c.path
+	c.mu.Unlock()
+
+	data, err := json.Marshal(selfscanASNCacheFile{Version: selfscanASNCacheVersion, Entries: entries})
+	if err != nil {
+		return
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	tmp, err := os.CreateTemp(dir, ".selfscan-asn-cache-*.tmp")
+	if err != nil {
+		return
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		os.Remove(tmpName)
+		return
+	}
+	c.mu.Lock()
+	c.dirty = false
+	c.mu.Unlock()
+}
+
+// expandASNViaWhoisStatus is best-effort RADb expansion; cacheable is true only
+// when whois ran successfully, including a successful empty result.
+func expandASNViaWhoisStatus(ctx context.Context, asn string) ([]netip.Prefix, bool, error) {
 	whoisPath, err := exec.LookPath("whois")
 	if err != nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, whoisPath, "-h", "whois.radb.net", "--", fmt.Sprintf("-i origin %s", strings.ToUpper(asn)))
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	var prefixes []netip.Prefix
 	for _, line := range strings.Split(string(out), "\n") {
@@ -308,6 +707,11 @@ func expandASNViaWhois(ctx context.Context, asn string) ([]netip.Prefix, error) 
 			prefixes = append(prefixes, p.Masked())
 		}
 	}
+	return prefixes, true, nil
+}
+
+func expandASNViaWhois(ctx context.Context, asn string) ([]netip.Prefix, error) {
+	prefixes, _, _ := expandASNViaWhoisStatus(ctx, asn)
 	return prefixes, nil
 }
 
