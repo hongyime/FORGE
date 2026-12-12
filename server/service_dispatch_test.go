@@ -326,12 +326,22 @@ func TestServiceDispatchRuleIntent(t *testing.T) {
 		task := dispatchTask(t, m, "Exploit the exposed redis service", 6379, "redis")
 		e := NewEngine(m)
 		e.runPlannerRound(context.Background(), task, &agent.Planner{}, "edge")
+		// ip-domain-correlate may fire first (read-only correlation); spend
+		// that intent so the next round reaches the redis goal rule.
+		completeOpenIntents(t, task)
+		e.runPlannerRound(context.Background(), task, &agent.Planner{}, "edge")
 
 		if got := e.TotalLLMCalls(task.ID); got != 0 {
 			t.Fatalf("llm_calls = %d, want 0", got)
 		}
-		if intents, err := task.Store.ListByKind(db.KindIntent, 20); err != nil || len(intents) != 0 {
-			t.Fatalf("intents = %d (err %v), want none for a goal rule", len(intents), err)
+		intents, err := task.Store.ListByKind(db.KindIntent, 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, intent := range intents {
+			if intentHasRule(intent, "service-dispatch-redis") {
+				t.Fatalf("goal rule emitted intent %d, want none", intent.ID)
+			}
 		}
 		goals, err := task.Store.ListByKind(db.KindGoal, 20)
 		if err != nil {

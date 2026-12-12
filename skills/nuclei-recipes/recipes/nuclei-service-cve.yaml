@@ -2,6 +2,8 @@ id: nuclei-service-cve
 match:
   goal_type: [recon, enum]
   asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
 notes: "Runs only the corpus-selected CVE templates for the enumerated service {target} (port {port} on {host}). The command is rate-capped and bounded, one retry at most; template errors and unconfirmed matches are dropped by the caller before anything is recorded."
 vars: [host, port, target, candidates]
 steps:

@@ -10,6 +10,9 @@ import (
 
 func hostCLITestServer(t *testing.T) (*Manager, *Server) {
 	t.Helper()
+	// Boot-time host CLI sync would re-create profiles this fixture deletes
+	// (on hosts with CLIs installed), racing the test's own profile setup.
+	t.Setenv("FORGE_AUTO_PROVISION", "0")
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil || m.pg == nil {
 		t.Skipf("postgres unavailable: %v", err)

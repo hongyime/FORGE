@@ -177,7 +177,7 @@ func TestChatMentionWorkerReceivesServerDetails(t *testing.T) {
 	select {
 	case req := <-requests:
 		blob, _ := json.Marshal(req.Messages)
-		if !strings.Contains(string(blob), "worker-hidden-proof") || !strings.Contains(string(blob), "\u7528\u6237\u5F15\u7528\u7684\u8BB0\u5F55\u5FEB\u7167") {
+		if !strings.Contains(string(blob), "worker-hidden-proof") || !strings.Contains(string(blob), "[Snapshot of records cited by the user]") {
 			t.Fatalf("worker missing reference details: %s", blob)
 		}
 	case <-time.After(5 * time.Second):
@@ -226,7 +226,7 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 	s, fid := newRetestServer(t)
 	pg := s.m.pg
 	var cid int64
-	if err := pg.QueryRow(`INSERT INTO companies(name,nkey) VALUES('\u5F15\u7528\u6D4B\u8BD5\u516C\u53F8','mention-test-company') RETURNING id`).Scan(&cid); err != nil {
+	if err := pg.QueryRow(`INSERT INTO companies(name,nkey) VALUES($1,'mention-test-company') RETURNING id`, "\u5F15\u7528\u6D4B\u8BD5\u516C\u53F8").Scan(&cid); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM companies WHERE id=$1`, cid) })
@@ -238,8 +238,8 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 	for _, kind := range []string{"root_domain", "subdomain", "ip", "app", "service", "endpoint"} {
 		var id int64
 		if err := pg.QueryRow(`INSERT INTO assets(type,company_id,domain,ip,app_name,url,method,extra)
-          VALUES($1,$2,$3,'192.0.2.81','\u5F15\u7528\u6D4B\u8BD5\u5E94\u7528',$4,'GET','{"note":"\u53C2\u6570\u548C\u6269\u5C55\u4FE1\u606F"}') RETURNING id`,
-			kind, cid, kind+".mention.example", "https://"+kind+".mention.example/path").Scan(&id); err != nil {
+          VALUES($1,$2,$3,'192.0.2.81',$4,$5,'GET','{"note":"\u53C2\u6570\u548C\u6269\u5C55\u4FE1\u606F"}') RETURNING id`,
+			kind, cid, kind+".mention.example", "\u5F15\u7528\u6D4B\u8BD5\u5E94\u7528", "https://"+kind+".mention.example/path").Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _, _ = pg.Exec(`DELETE FROM assets WHERE id=$1`, id) })
@@ -263,7 +263,7 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 			}
 		}
 	}
-	if _, err := pg.Exec(`UPDATE findings SET report='\u5B8C\u6574\u62A5\u544A\u5185\u5BB9',summary='\u6700\u65B0\u6458\u8981' WHERE id=$1`, fid); err != nil {
+	if _, err := pg.Exec(`UPDATE findings SET report=$1,summary=$2 WHERE id=$3`, "\u5B8C\u6574\u62A5\u544A\u5185\u5BB9", "\u6700\u65B0\u6458\u8981", fid); err != nil {
 		t.Fatal(err)
 	}
 	msg, err := composeChatMentionMessage(pg, refs.String())
@@ -272,7 +272,7 @@ func TestChatMentionCatalogAndContext(t *testing.T) {
 	}
 	for _, want := range []string{"\u5B8C\u6574\u62A5\u544A\u5185\u5BB9", "\u6700\u65B0\u6458\u8981", "original proof", "mention.example", "\u5F15\u7528\u6D4B\u8BD5\u516C\u53F8", "\u53C2\u6570\u548C\u6269\u5C55\u4FE1\u606F"} {
 		if !strings.Contains(msg, want) {
-			t.Errorf("context missing %s", want)
+			t.Errorf("context missing %s\nmessage:\n%s", want, msg)
 		}
 	}
 	if _, err := composeChatMentionMessage(pg, "@[\u6F0F\u6D1E#9223372036854775807]"); err == nil {
@@ -304,7 +304,7 @@ func TestChatMentionConversationReceivesServerDetails(t *testing.T) {
 	s, fid := newRetestServer(t)
 	setRetestProvider(s, retestProvider{complete: func(_ context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
 		blob, _ := json.Marshal(req.Messages)
-		if !strings.Contains(string(blob), "original proof") || !strings.Contains(string(blob), "\u7528\u6237\u5F15\u7528\u7684\u8BB0\u5F55\u5FEB\u7167") {
+		if !strings.Contains(string(blob), "original proof") || !strings.Contains(string(blob), "[Snapshot of records cited by the user]") {
 			t.Errorf("model did not receive resolved evidence: %s", blob)
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("\u5DF2\u8BFB\u53D6\u5F15\u7528")}}, "end_turn", llm.Usage{}, nil

@@ -18,6 +18,9 @@ import (
 // TestCoreTaskLifecyclePG exercises the migrated core (tasks/exploration on PG)
 // through the real HTTP mux: create -> goal nodes seeded -> list -> delete cascade.
 func TestCoreTaskLifecyclePG(t *testing.T) {
+	// Boot-time host CLI sync would seed ready profiles that outrank the
+	// scripted provider below in task LLM resolution (real CLI calls, slow).
+	t.Setenv("FORGE_AUTO_PROVISION", "0")
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) -- skipping", err)

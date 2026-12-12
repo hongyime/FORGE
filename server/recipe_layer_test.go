@@ -292,6 +292,10 @@ func TestRecipeRuleDispatchRequiresApproval(t *testing.T) {
 		return fakeNo, func() {}
 	}
 	eNo.runPlannerRound(context.Background(), noApproval, &agent.Planner{}, "edge")
+	// web-service-enumeration (priority 90) fires before the nuclei scan (89);
+	// spend it and run a second round to reach the nuclei rule.
+	completeOpenIntents(t, noApproval)
+	eNo.runPlannerRound(context.Background(), noApproval, &agent.Planner{}, "edge")
 
 	if len(fakeNo.calls) != 0 || hasRecipeDecision(t, noApproval) {
 		t.Fatalf("no approval invoked the recipe runner: calls=%d decision=%v",
@@ -313,6 +317,8 @@ func TestRecipeRuleDispatchRequiresApproval(t *testing.T) {
 		return fakeYes, func() {}
 	}
 	eYes.runPlannerRound(context.Background(), approved, &agent.Planner{}, "edge")
+	completeOpenIntents(t, approved)
+	eYes.runPlannerRound(context.Background(), approved, &agent.Planner{}, "edge")
 
 	if len(fakeYes.calls) != 1 {
 		t.Fatalf("approved recipe invoker calls=%d, want 1", len(fakeYes.calls))
@@ -332,8 +338,10 @@ func TestRecipeRuleDispatchRequiresApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(intents) != 0 {
-		t.Fatalf("completed recipe enqueued %d intents, want 0", len(intents))
+	for _, intent := range intents {
+		if intentHasRule(intent, "nuclei-exposure-scan") {
+			t.Fatalf("completed recipe enqueued intent %d, want none", intent.ID)
+		}
 	}
 }
 

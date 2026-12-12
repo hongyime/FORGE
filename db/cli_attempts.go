@@ -1,6 +1,10 @@
 package db
 
-import "time"
+import (
+	"database/sql"
+	"errors"
+	"time"
+)
 
 // CLIAttempt is the safe audit ledger for one CLI provider invocation. Unlike
 // LLMRecord it never carries raw transport or child-process output.
@@ -72,6 +76,9 @@ func (d *DB) LatestCLIAttemptForProfile(profileID int64) (*CLIAttempt, error) {
 FROM cli_attempts WHERE profile_id = $1 ORDER BY id DESC LIMIT 1`, profileID)
 	var a CLIAttempt
 	err := row.Scan(&a.ID, &a.Ts, &a.ProfileID, &a.CredentialSource, &a.Adapter, &a.Model, &a.SessionID, &a.TaskID, &a.Worker, &a.DurationMs, &a.NativeThreadID, &a.Result, &a.ErrorClass, &a.UsageKnown, &a.InputTokens, &a.OutputTokens, &a.RequestPreview, &a.ResponsePreview, &a.AccountHint)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

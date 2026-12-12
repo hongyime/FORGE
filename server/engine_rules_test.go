@@ -56,6 +56,24 @@ func findDecision(t *testing.T, task *Task) db.Activity {
 	return db.Activity{}
 }
 
+// completeOpenIntents marks every open/running intent done so the next
+// planner round can reach the next deterministic rule (rules fire once each).
+func completeOpenIntents(t *testing.T, task *Task) {
+	t.Helper()
+	intents, err := task.Store.ListByKind(db.KindIntent, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, intent := range intents {
+		if intent.State == "open" || intent.State == "running" {
+			if err := task.Store.SetIntentState(intent.ID, "done"); err != nil {
+				t.Fatal(err)
+			}
+			task.NotifyDone(intent.ID)
+		}
+	}
+}
+
 // TestEngineRuleLayerMatchesWithoutLLMCall proves the matched path: the seeded
 // rule creates a frontier intent through the planner's admission path, records
 // decision_source=rule + rule_id, and never starts an LLM call.
