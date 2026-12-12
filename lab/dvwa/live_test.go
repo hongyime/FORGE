@@ -2,9 +2,27 @@ package dvwa
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 )
+
+// requireLiveDVWA skips when no DVWA lab is listening (e.g. CI), instead of
+// failing every live test with connection refused.
+func requireLiveDVWA(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:4280/login.php", nil)
+	if err != nil {
+		t.Skipf("DVWA lab probe: %v -- skipping live test", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Skipf("DVWA lab not running at 127.0.0.1:4280 (%v) -- skipping live test", err)
+	}
+	resp.Body.Close()
+}
 
 // TestLiveDVWA tests against a live DVWA container.
 // Requires DVWA running at 127.0.0.1:4280
@@ -12,6 +30,7 @@ func TestLiveDVWA(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping live test in short mode")
 	}
+	requireLiveDVWA(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -57,6 +76,7 @@ func TestLiveDVWAMedium(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping live test in short mode")
 	}
+	requireLiveDVWA(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -86,6 +106,7 @@ func TestLiveDVWAImpossible(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping live test in short mode")
 	}
+	requireLiveDVWA(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

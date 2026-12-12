@@ -27,6 +27,12 @@ func TestEventMirrorFlushesBatchAgeAndTerminalWithoutBlockingWrites(t *testing.T
 	t.Cleanup(func() { _, _ = m.DeleteTask(task.ID, DeleteTaskOptions{}) })
 	taskID := mustTaskID(t, task.ID)
 	mirror := m.eventMirror
+	// Drain any shared-database backlog first, then assert counter deltas:
+	// absolute counters depend on what earlier tests left in the database.
+	if err := mirror.Poll(); err != nil {
+		t.Fatal(err)
+	}
+	base := m.EventMirrorSnapshot()
 	start := time.Now()
 	if err := m.pg.Append(autopilot.Event{TaskID: taskID, Cycle: 1, Phase: phase.PhaseScope, Action: "advance", Detail: "one", OK: true}); err != nil {
 		t.Fatal(err)
@@ -40,8 +46,8 @@ func TestEventMirrorFlushesBatchAgeAndTerminalWithoutBlockingWrites(t *testing.T
 	if err := mirror.Poll(); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.EventMirrorSnapshot(); got.BatchDrains != 1 || got.EventsMirrored != 2 {
-		t.Fatalf("batch counters = %+v", got)
+	if got := m.EventMirrorSnapshot(); got.BatchDrains-base.BatchDrains != 1 || got.EventsMirrored-base.EventsMirrored != 2 {
+		t.Fatalf("batch counters = %+v (base %+v)", got, base)
 	}
 	if err := m.pg.Append(autopilot.Event{TaskID: taskID, Cycle: 3, Phase: phase.PhaseVuln, Action: "advance", Detail: "three", OK: true}); err != nil {
 		t.Fatal(err)
@@ -50,8 +56,8 @@ func TestEventMirrorFlushesBatchAgeAndTerminalWithoutBlockingWrites(t *testing.T
 	if err := mirror.Poll(); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.EventMirrorSnapshot(); got.AgeDrains != 1 {
-		t.Fatalf("age counters = %+v", got)
+	if got := m.EventMirrorSnapshot(); got.AgeDrains-base.AgeDrains != 1 {
+		t.Fatalf("age counters = %+v (base %+v)", got, base)
 	}
 	if err := m.pg.Append(autopilot.Event{TaskID: taskID, Cycle: 4, Phase: phase.PhaseReport, Action: "complete", Detail: "four", OK: true}); err != nil {
 		t.Fatal(err)
@@ -59,12 +65,12 @@ func TestEventMirrorFlushesBatchAgeAndTerminalWithoutBlockingWrites(t *testing.T
 	if won, err := m.SetTaskStatusGuarded(task.ID, "done"); err != nil || !won {
 		t.Fatalf("terminal transition = %v, %v", won, err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for m.EventMirrorSnapshot().TerminalDrains != 1 && time.Now().Before(deadline) {
+	deadline := time.Now().Add(5 * time.Second)
+	for m.EventMirrorSnapshot().TerminalDrains-base.TerminalDrains != 1 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	if got := m.EventMirrorSnapshot(); got.TerminalDrains != 1 {
-		t.Fatalf("terminal counters = %+v", got)
+	if got := m.EventMirrorSnapshot(); got.TerminalDrains-base.TerminalDrains != 1 {
+		t.Fatalf("terminal counters = %+v (base %+v)", got, base)
 	}
 	path := eventMirrorPath(m.dir, task.ID)
 	file, err := os.Open(path)
