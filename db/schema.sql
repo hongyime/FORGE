@@ -1113,6 +1113,8 @@ CREATE TABLE IF NOT EXISTS campaign_work_items (
 CREATE INDEX IF NOT EXISTS idx_campaign_work_status_lease
     ON campaign_work_items(status, leased_until);
 CREATE INDEX IF NOT EXISTS idx_campaign_work_target ON campaign_work_items(target);
+CREATE INDEX IF NOT EXISTS idx_campaign_work_claim ON campaign_work_items(status, priority_tier, priority DESC, id);
+CREATE INDEX IF NOT EXISTS idx_campaign_work_org_status ON campaign_work_items(organization, status);
 ALTER TABLE campaign_work_items ADD COLUMN IF NOT EXISTS task_id BIGINT REFERENCES tasks(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_campaign_work_task ON campaign_work_items(task_id) WHERE task_id IS NOT NULL;
 DROP TRIGGER IF EXISTS trg_campaign_work_items_upd ON campaign_work_items;

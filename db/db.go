@@ -44,7 +44,7 @@ func isPostgresDeadlock(err error) bool {
 // Bump it whenever schema.sql changes; Open skips the full DDL when current
 // (the version table is created here, not in schema.sql, so the outcome-guard
 // CREATE TABLE count is unaffected).
-const schemaVersion = 1
+const schemaVersion = 2
 
 func schemaIsCurrent(ctx context.Context, conn *sql.Conn) bool {
 	var exists bool
