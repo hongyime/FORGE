@@ -2,8 +2,10 @@ package db
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -41,21 +43,22 @@ func isPostgresDeadlock(err error) bool {
 }
 
 // schemaVersion records which schema.sql revision a database has applied.
-// Bump it whenever schema.sql changes; Open skips the full DDL when current
-// (the version table is created here, not in schema.sql, so the outcome-guard
-// CREATE TABLE count is unaffected).
+// Open skips the full DDL only when the stored SHA-256 of schema.sql matches
+// the embedded text, so editing schema.sql can never be silently skipped by
+// a forgotten version bump -- a hash mismatch re-applies the (idempotent) DDL
+// once and updates the record. The version table is created here, not in
+// schema.sql, so the outcome-guard CREATE TABLE count is unaffected.
 const schemaVersion = 2
 
+var schemaSQLHash = func() string {
+	sum := sha256.Sum256([]byte(schemaSQL))
+	return hex.EncodeToString(sum[:])
+}()
+
 func schemaIsCurrent(ctx context.Context, conn *sql.Conn) bool {
-	var exists bool
-	if err := conn.QueryRowContext(ctx, `SELECT to_regclass('schema_version') IS NOT NULL`).Scan(&exists); err != nil || !exists {
-		return false
-	}
-	var v int
-	if err := conn.QueryRowContext(ctx, `SELECT COALESCE(max(version), 0) FROM schema_version`).Scan(&v); err != nil {
-		return false
-	}
-	return v >= schemaVersion
+	var hash string
+	err := conn.QueryRowContext(ctx, `SELECT COALESCE((SELECT hash FROM schema_version WHERE version = $1), '')`, schemaVersion).Scan(&hash)
+	return err == nil && hash == schemaSQLHash
 }
 
 func applySchemaOnce(ctx context.Context, conn *sql.Conn) error {
@@ -65,10 +68,14 @@ func applySchemaOnce(ctx context.Context, conn *sql.Conn) error {
 	if err := applySchemaWithRetry(ctx, conn, time.Sleep); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version(version int PRIMARY KEY)`); err != nil {
+	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version(version int PRIMARY KEY, hash text NOT NULL DEFAULT '')`); err != nil {
 		return err
 	}
-	_, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version) VALUES($1) ON CONFLICT (version) DO NOTHING`, schemaVersion)
+	if _, err := conn.ExecContext(ctx, `ALTER TABLE schema_version ADD COLUMN IF NOT EXISTS hash text NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version, hash) VALUES($1, $2)
+ON CONFLICT (version) DO UPDATE SET hash = EXCLUDED.hash`, schemaVersion, schemaSQLHash)
 	return err
 }
 
