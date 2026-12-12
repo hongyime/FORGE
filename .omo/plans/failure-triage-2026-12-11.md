@@ -1,7 +1,7 @@
 # Failure triage — spec and execution plan (2026-12-11)
 
-Status: TRIAGED, not fixed. This file is the spec + plan; no ticket below is
-implemented by writing it.
+Status: COMPLETED 2026-12-12. All tickets implemented, tested, pushed, and
+deployed (see "Completion record" at the end).
 Base SHA at triage: `be91f0b2` (feat(selfscan): add opt-in SYN and UDP probe modes).
 Reproduced at this SHA on 2026-12-11 in the operator workspace:
 `TestMITREMappingCoversCVERecipes` → exactly 529 `has no MITRE mapping` lines;
@@ -347,3 +347,35 @@ Each step: append goal entry to `.agents/STATE.md` + digest update in
 `policy/protected-files.sha256` in the same commit (STATE.md rule 5), focused
 tests first then widened, `git status --short` empty at exit. No ticket edits
 `references/`, `agent/mitre_technique_map.json` mappings, or generated recipes.
+
+---
+
+## Completion record (2026-12-12)
+
+All tickets done, pushed to main, and deployed (live `/api/health` version =
+HEAD at deploy). Beyond the original five items, execution (user-approved
+"fix all") also repaired pre-existing DB-suite rot found while measuring T3
+and a pre-existing CI ASCII-gate failure:
+
+- **T5b** `d9f46b3d` compress v1.20.2; alert #195 auto-fixed on push.
+- **T4** `2b0467e2` check-fmt.sh gate + 27 files formatted; CI step added.
+- **T1+T2** `6bba110d` tracked-file enumeration (55/17); populated + pristine
+  PASS, mutation checks done. Compose baseline updated for the deliberate
+  selfscan-scope-refresh service (pre-existing failure).
+- **T5a** `44337578` rollback quarantine in all three both-exist sites +
+  per-archive isolation; live startup quarantined task 24412's staged copy
+  and started the worker.
+- **T3** measured (server hermetic 191s, slowest test 14s; DB server suite
+  timed out at 20m) and fixed: 3 i18n string-drift tests (`c5ea484e`),
+  dispatch/chat/CLI fixture drift + nuclei-service-cve authorization
+  prior_state (`0ba412ba`), schema-version Open fast path (`27d27119`),
+  TestMain auto-provision isolation + disposable traffic fixture
+  (`8a56d491`), campaign claim indexes (`c14133f1`), CI timeout 90m
+  (`503b0390`). Full pg script: exit 0, 1887s, all packages ok. Hermetic
+  full suite: exit 0 (52 packages).
+- **ASCII gate** `8f08645b`: 26 files transliterated (punctuation only);
+  `scripts/check-ascii.sh` passes (was failing CI at base, 1m7s runs).
+
+Residuals: `TestCampaignSyntheticCampaigns` still ~98s (claim path indexed;
+further gains need claim-query restructuring). Full DB suite wall time is
+~31m locally (server package 24m); CI go job bounded at 90m.

@@ -238,3 +238,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: per .omo/plans/failure-triage-2026-12-11.md (go.mod/go.sum, scripts/check-fmt.sh, .github/workflows/build-and-test.yml, agent/mitre_mapping_test.go, server/outcome_guards_test.go, server/task_archive_package.go, server/task_archives.go, server/task_archive_package_test.go, CI timeout in build-and-test.yml)
 - Do-not-touch: references/, generated skills recipes, agent/mitre_technique_map.json mappings
 - Acceptance: T5b→T4→T1+T2→T5a→T3 per plan; hermetic + pg suites exit 0; alert #195 fixed on pushed main; deploy healthy.
+
+### 2026-12-12 — failure-triage completion
+- Base SHA: be91f0b2ed94553e4cb76761fe303c4c242e5fec
+- Allowed files: see 2026-12-11 entry above, plus db/schema.sql, db/db.go, db/cli_attempts.go, server/testmain_test.go, server/finding_traffic_test.go, server/byo_auth_e2e_test.go, skills/nuclei-recipes/recipes/nuclei-service-cve.yaml, 26 ASCII-transliterated files.
+- Do-not-touch: references/, generated skills recipes.
+- Acceptance: COMPLETE. T5b/T4/T1+T2/T5a/T3 per plan plus DB-suite drift repairs and ASCII gate; pg suite exit 0 (1887s), hermetic suite exit 0, alert #195 fixed, deployed and healthy at pushed HEAD.
