@@ -516,7 +516,7 @@ func TestInsertAssetsRejectsHostnameIPPerItem(t *testing.T) {
 		t.Fatalf("error index=%v, want 1", entry["index"])
 	}
 	message, _ := entry["error"].(string)
-	for _, want := range []string{"cdn.badip-test.com", "type=subdomain", "A/AAAA"} {
+	for _, want := range []string{"cdn.badip-test.com", "type=subdomain", "A or AAAA"} {
 		if !strings.Contains(message, want) {
 			t.Fatalf("error message %q lacks %q -- agent cannot act on it", message, want)
 		}

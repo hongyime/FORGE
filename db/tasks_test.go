@@ -917,7 +917,7 @@ RETURNING id`, domainB, companyB).Scan(&companyAssetB); err != nil {
 			t.Errorf("company asset %d missing from task", assetID)
 			continue
 		}
-		if asset.TaskSource != taskCompanyAssetSource || asset.TaskSourceSummary != "\uC791\uC5C5 \uC0DD\uC131 \uC2DC \uC5F0\uACB0\uB41C \uD68C\uC0AC: "+companyName {
+		if asset.TaskSource != taskCompanyAssetSource || asset.TaskSourceSummary != "company linked during task creation: "+companyName {
 			t.Errorf("asset %d provenance=%q/%q", assetID, asset.TaskSource, asset.TaskSourceSummary)
 		}
 	}
