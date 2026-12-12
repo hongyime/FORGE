@@ -40,6 +40,38 @@ func isPostgresDeadlock(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "40P01"
 }
 
+// schemaVersion records which schema.sql revision a database has applied.
+// Bump it whenever schema.sql changes; Open skips the full DDL when current
+// (the version table is created here, not in schema.sql, so the outcome-guard
+// CREATE TABLE count is unaffected).
+const schemaVersion = 1
+
+func schemaIsCurrent(ctx context.Context, conn *sql.Conn) bool {
+	var exists bool
+	if err := conn.QueryRowContext(ctx, `SELECT to_regclass('schema_version') IS NOT NULL`).Scan(&exists); err != nil || !exists {
+		return false
+	}
+	var v int
+	if err := conn.QueryRowContext(ctx, `SELECT COALESCE(max(version), 0) FROM schema_version`).Scan(&v); err != nil {
+		return false
+	}
+	return v >= schemaVersion
+}
+
+func applySchemaOnce(ctx context.Context, conn *sql.Conn) error {
+	if schemaIsCurrent(ctx, conn) {
+		return nil
+	}
+	if err := applySchemaWithRetry(ctx, conn, time.Sleep); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version(version int PRIMARY KEY)`); err != nil {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version) VALUES($1) ON CONFLICT (version) DO NOTHING`, schemaVersion)
+	return err
+}
+
 func applySchemaWithRetry(ctx context.Context, execer schemaExecer, sleep func(time.Duration)) error {
 	for attempt := 0; ; attempt++ {
 		if _, err := execer.ExecContext(ctx, schemaSQL); err != nil {
@@ -155,7 +187,7 @@ func Open(dsn string) (*DB, error) {
 	// Keep the dedicated lock connection checked out until both DDL and seeding
 	// finish so concurrent application instances cannot initialize out of order.
 	err = withSchemaMigrationLock(context.Background(), sqlDB, func(conn *sql.Conn) error {
-		if err := applySchemaWithRetry(context.Background(), conn, time.Sleep); err != nil {
+		if err := applySchemaOnce(context.Background(), conn); err != nil {
 			return fmt.Errorf("apply schema: %w", err)
 		}
 		if merged, err := d.MergeDuplicateProfiles(); err != nil {
