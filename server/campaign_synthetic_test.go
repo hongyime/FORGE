@@ -2,9 +2,12 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"testing"
 	"time"
+
+	pgdb "forge/db"
 )
 
 const (
@@ -48,15 +51,28 @@ func runSyntheticCampaign(t *testing.T, m *Manager, prefix string, size int) syn
 	now := time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC)
 	perTierOrganization := [4]int{}
 
+	// Admit+rank in one transaction: per-item autocommits dominate wall time
+	// on this storage, and the seeded state is identical either way.
+	tx, err := m.pg.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < size; i++ {
 		facts := syntheticCampaignFacts(i, now)
 		rank := rankCampaignWork(facts, now)
 		organization := fmt.Sprintf("synthetic-org-%02d", perTierOrganization[rank.Tier]%syntheticCampaignOrganizations)
 		perTierOrganization[rank.Tier]++
-		id := admitSyntheticCampaignWork(t, ctx, m, fmt.Sprintf("%s-%04d.test", prefix, i), organization)
-		if err := m.rankCampaignWork(ctx, id, facts); err != nil {
+		id := admitSyntheticCampaignWork(t, ctx, tx, fmt.Sprintf("%s-%04d.test", prefix, i), organization)
+		if err := m.rankCampaignWorkExec(ctx, tx, func(c pgdb.CapabilityCheck) error {
+			_, err := m.pg.CreateCapabilityCheck(c)
+			return err
+		}, id, facts); err != nil {
+			_ = tx.Rollback()
 			t.Fatalf("rank synthetic item %d: %v", i, err)
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
 	}
 
 	report := syntheticCampaignReport{tiers: syntheticCampaignTierDistribution(t, m, prefix)}
@@ -112,10 +128,12 @@ func syntheticCampaignFacts(i int, now time.Time) campaignReconFacts {
 	}
 }
 
-func admitSyntheticCampaignWork(t *testing.T, ctx context.Context, m *Manager, target, organization string) int64 {
+func admitSyntheticCampaignWork(t *testing.T, ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, target, organization string) int64 {
 	t.Helper()
 	var id int64
-	if err := m.pg.QueryRowContext(ctx, `INSERT INTO campaign_work_items
+	if err := q.QueryRowContext(ctx, `INSERT INTO campaign_work_items
 (target,kind,status,organization,payload) VALUES ($1,'synthetic','pending',$2,'{}') RETURNING id`, target, organization).Scan(&id); err != nil {
 		t.Fatalf("admit synthetic item %q: %v", target, err)
 	}

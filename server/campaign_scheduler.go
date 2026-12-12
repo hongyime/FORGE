@@ -324,13 +324,15 @@ func (m *Manager) claimCampaignWork(ctx context.Context, owner string, lease tim
 		return nil, err
 	}
 	defer tx.Rollback() //nolint:errcheck
-	row := tx.QueryRowContext(ctx, `WITH candidate AS (
+	row := tx.QueryRowContext(ctx, `WITH held AS (
+ SELECT organization, count(*) AS n FROM campaign_work_items
+ WHERE status='leased' GROUP BY organization
+), candidate AS (
  SELECT c.id FROM campaign_work_items c
- WHERE c.status='pending' AND ($3 <= 0 OR c.organization='' OR
-   (SELECT count(*) FROM campaign_work_items held
-    WHERE held.status='leased' AND held.organization=c.organization) < $3)
+ LEFT JOIN held h ON h.organization = c.organization
+ WHERE c.status='pending' AND ($3 <= 0 OR c.organization='' OR COALESCE(h.n, 0) < $3)
  ORDER BY c.priority_tier ASC, c.priority DESC, c.id ASC
- FOR UPDATE SKIP LOCKED LIMIT 1
+ FOR UPDATE OF c SKIP LOCKED LIMIT 1
 )
 UPDATE campaign_work_items c SET status='leased', lease_owner=$1,
  leased_until=now()+$2::interval FROM candidate WHERE c.id=candidate.id

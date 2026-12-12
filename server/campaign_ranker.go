@@ -246,10 +246,23 @@ func (m *Manager) TaskFindingCount(ctx context.Context, taskID string, store *pg
 }
 
 // rankCampaignWork persists tier and score while preserving the queue payload.
+type campaignWorkExec interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
 func (m *Manager) rankCampaignWork(ctx context.Context, id int64, facts campaignReconFacts) error {
 	if m == nil || m.pg == nil {
 		return nil
 	}
+	return m.rankCampaignWorkExec(ctx, m.pg, func(c pgdb.CapabilityCheck) error {
+		_, err := m.pg.CreateCapabilityCheck(c)
+		return err
+	}, id, facts)
+}
+
+// rankCampaignWorkExec is rankCampaignWork against an explicit executor
+// (pool or transaction); capability-check recording stays on record.
+func (m *Manager) rankCampaignWorkExec(ctx context.Context, exec campaignWorkExec, record func(pgdb.CapabilityCheck) error, id int64, facts campaignReconFacts) error {
 	started := time.Now()
 	rank := rankCampaignWork(facts, time.Now().UTC())
 	var checks []pgdb.CapabilityCheck
@@ -264,7 +277,7 @@ func (m *Manager) rankCampaignWork(ctx context.Context, id int64, facts campaign
 	if err != nil {
 		return err
 	}
-	result, err := m.pg.ExecContext(ctx, `UPDATE campaign_work_items
+	result, err := exec.ExecContext(ctx, `UPDATE campaign_work_items
 SET priority_tier=$2, priority=$3, payload=payload || $4::jsonb WHERE id=$1`, id, rank.Tier, rank.Score, raw)
 	if err != nil {
 		return err
@@ -278,7 +291,7 @@ SET priority_tier=$2, priority=$3, payload=payload || $4::jsonb WHERE id=$1`, id
 	}
 	for _, check := range checks {
 		check.Duration = time.Since(started)
-		if _, err := m.pg.CreateCapabilityCheck(check); err != nil {
+		if err := record(check); err != nil {
 			return fmt.Errorf("record P0 %s claim: %w", check.Technique, err)
 		}
 	}
