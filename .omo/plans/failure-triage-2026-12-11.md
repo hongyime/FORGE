@@ -379,3 +379,59 @@ and a pre-existing CI ASCII-gate failure:
 Residuals: `TestCampaignSyntheticCampaigns` still ~98s (claim path indexed;
 further gains need claim-query restructuring). Full DB suite wall time is
 ~31m locally (server package 24m); CI go job bounded at 90m.
+
+---
+
+## Addendum (2026-12-12) — deferred items specced and sent
+
+Origin: completion record left two items deferred. Operator direction:
+do not skip; spec and full-send both.
+
+### Measurement (this session, synthetic campaign test, loaded machine)
+
+Phase timings inside TestCampaignSyntheticCampaigns (temporary
+instrumentation, reverted): admit+rank and claim loop split ~50/50 at
+every size; at 1,000 items ≈57ms/item in each phase, total test 198s
+loaded (98.5s idle earlier). ~57ms/item is commit-latency-bound: each
+item costs 3 autocommits (INSERT, rank UPDATE, claim tx). Claim query
+plan cost is secondary.
+
+### T6 — claim path restructure + test transaction batching
+
+Production (`server/campaign_scheduler.go` claimCampaignWork): replace
+the per-candidate correlated lease-count subquery with a single-pass
+`held` CTE (`GROUP BY organization` over leased rows, LEFT JOINed).
+Same statement snapshot, same semantics: tier order, org cap, empty-org
+bypass, SKIP LOCKED all unchanged.
+
+Test (`server/campaign_synthetic_test.go`): batch admit+rank into one
+transaction per subtest. Requires a small production seam:
+`rankCampaignWork` gains an execer-based internal
+(`rankCampaignWorkExec`) used by the existing exported method with the
+pool; the test passes its tx for INSERT/UPDATE and the pool recorder
+for tier-0 capability checks (unchanged prod behavior).
+
+Acceptance: TestCampaignSyntheticCampaigns ≤60s on this machine;
+campaign scheduler/ranker tests pass; tier distribution, P0-first claim
+order, and per-org lease cap assertions unchanged.
+
+### T7 — schema-version discipline made structural
+
+Risk: schemaVersion in db/db.go must be bumped by hand whenever
+schema.sql changes, or Open skips needed DDL. Replace discipline with
+mechanism: store sha256(schema.sql) alongside the version in
+schema_version (created by Open, not schema.sql — outcome-guard CREATE
+TABLE count unaffected). Open skips DDL only when stored hash equals
+the embedded schema hash; any schema.sql edit therefore re-applies the
+(idempotent) DDL once and updates the hash. Version bump remains
+required only for future breaking-change bookkeeping.
+
+Acceptance: new db test proves a corrupted/mismatched stored hash
+triggers re-apply and hash update on next Open; fresh-DB apply and
+current-DB skip both still work; outcome guard count unchanged.
+
+### Sequencing
+
+Spec commit (this addendum + STATE entry) → T7 → T6 → gates →
+targeted pg tests (db, campaign, synthetic) → push → CI green →
+redeploy HEAD.

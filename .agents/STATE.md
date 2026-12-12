@@ -244,3 +244,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: see 2026-12-11 entry above, plus db/schema.sql, db/db.go, db/cli_attempts.go, server/testmain_test.go, server/finding_traffic_test.go, server/byo_auth_e2e_test.go, skills/nuclei-recipes/recipes/nuclei-service-cve.yaml, 26 ASCII-transliterated files.
 - Do-not-touch: references/, generated skills recipes.
 - Acceptance: COMPLETE. T5b/T4/T1+T2/T5a/T3 per plan plus DB-suite drift repairs and ASCII gate; pg suite exit 0 (1887s), hermetic suite exit 0, alert #195 fixed, deployed and healthy at pushed HEAD.
+
+### 2026-12-12 — deferred items: claim restructure + schema hash (T6/T7)
+- Base SHA: e996f986829341ac2904f70a4422bd662bf7ea9f
+- Allowed files: db/db.go, db/schema_version_test.go (new), server/campaign_scheduler.go, server/campaign_ranker.go, server/campaign_synthetic_test.go, .omo/plans/failure-triage-2026-12-11.md, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, generated skills recipes, schema.sql semantics (hash only)
+- Acceptance: T7 hash-gated apply with test; T6 single-pass claim query + tx-batched synthetic admit; synthetic ≤60s; push, CI green, redeploy HEAD.
