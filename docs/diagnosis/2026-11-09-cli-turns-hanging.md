@@ -20,19 +20,19 @@ Date: 2026-11-09 | Repo: /home/bryan/Projects/forge | Status: CONFIRMED
 ## Evidence
 
 1. Live logs show HTTP 402/401 failures failing over to `cli-codex` and
-   `cli-copilot`, but no subsequent provider success — source:
+   `cli-copilot`, but no subsequent provider success -- source:
    `/tmp/1794235642248-copilot-tool-output-1675509-b964847d-4ec2-46f1-918c-b822e497b9e5.txt:4-160`.
 2. The container process table contains numerous long-lived Copilot children
    invoked as `copilot -p  --model default`, and Codex children running for
-   roughly 90 seconds — source: `docker exec forge-forge-1 ps -eo pid,etime,cmd`.
+   roughly 90 seconds -- source: `docker exec forge-forge-1 ps -eo pid,etime,cmd`.
 3. The adapter specification defines Copilot as `TurnArgs: []string{"-p", ""}`
    with `PromptStdin`, so the real command receives an empty `-p` argument
-   instead of the planner prompt — source: `agent/cli/spec.go:49`.
+   instead of the planner prompt -- source: `agent/cli/spec.go:49`.
 4. `turnArgv` only appends the prompt for `PromptPositional` and `PromptFlag`;
-   `PromptStdin` leaves the placeholder empty and separately writes stdin —
+   `PromptStdin` leaves the placeholder empty and separately writes stdin --
    source: `agent/cli/spec.go:283-300`, `agent/cli/textcli.go:133-143`.
 5. The runner waits for process exit and has no ordinary per-turn deadline;
-   cancellation is the only normal teardown path — source:
+   cancellation is the only normal teardown path -- source:
    `agent/cli/runner.go:109-203`.
 6. A direct Codex probe emitted `failed to refresh available models: request
    timed out` and remained running beyond the command wait, confirming that the

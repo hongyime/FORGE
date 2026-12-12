@@ -111,7 +111,7 @@ func TestTypedPostSkipsWithoutFoothold(t *testing.T) {
 	}
 
 	// Task 6 (foothold-flows): post is now gated on a foothold. A scoped task
-	// with no foothold is rejected at the gate with GateReasonNoFoothold — this
+	// with no foothold is rejected at the gate with GateReasonNoFoothold -- this
 	// reverses the earlier ecd80893 "post eligible without a foothold" behaviour,
 	// so post-exploitation never runs on a bare banner-cve finding.
 	// Use a fresh fixture because Part 1 intentionally records skipped

@@ -115,7 +115,7 @@ func (s *Server) runTypedReport(ctx context.Context, t *Task, kind string) ([]st
 	// Operator take-home pack. The flow runners keep secrets out of the graph,
 	// so the command, credential, and file lists are empty until a runner stores
 	// them on the task; the three pack files are still written, carrying the
-	// foothold status. This stays model-free — no LLM call is made here.
+	// foothold status. This stays model-free -- no LLM call is made here.
 	packDir := filepath.Join(dir, "pack")
 	if _, perr := writeOperatorPack(packDir, s.typedReportFootholdKind(taskID, t), nil, nil, nil); perr != nil {
 		notes = append(notes, "operator pack error: "+perr.Error())

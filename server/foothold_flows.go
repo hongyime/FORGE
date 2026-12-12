@@ -119,7 +119,7 @@ func flowExecuted(records []db.Activity, flow string) bool {
 }
 
 // selectFootholdFlows is the deterministic foothold router. Given the enumerate
-// evidence already on a target — the task's assets and finding nodes — it
+// evidence already on a target -- the task's assets and finding nodes -- it
 // returns the sorted, unique set of attack flows to run: a subset of
 // credential, config, and code. It performs no I/O and makes no model call, so
 // a model outage can never change which flows run. See
@@ -241,8 +241,8 @@ func findingSelectsCodeFlow(n *db.Node) bool {
 	return false
 }
 
-// footholdFactKind returns the kind recorded on a foothold fact payload —
-// credential or session — or "" when the node carries neither.
+// footholdFactKind returns the kind recorded on a foothold fact payload --
+// credential or session -- or "" when the node carries neither.
 func footholdFactKind(n *db.Node) string {
 	if n == nil || len(n.Payload) == 0 {
 		return ""

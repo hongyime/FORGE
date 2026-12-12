@@ -177,7 +177,7 @@ func loadSelfscanScope(ctx context.Context, path string, res scopeResolvers) (*s
 		}
 		// Hostname (bug-bounty / engagement asset). A leading "*." expands to
 		// subdomains via Certificate Transparency logs so a whole program's
-		// surface is one line; each resolved host becomes an in-scope /32·/128.
+		// surface is one line; each resolved host becomes an in-scope /32./128.
 		wildcard := strings.HasPrefix(line, "*.")
 		base := strings.TrimPrefix(line, "*.")
 		sc.domains = append(sc.domains, line)

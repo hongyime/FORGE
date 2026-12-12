@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary & Resolution of the Codex Discrepancy
 
-### Why Codex Estimated Only ~0.2 – 0.9 GB Savings
+### Why Codex Estimated Only ~0.2 - 0.9 GB Savings
 Codex's estimate evaluated **only the running container's live root filesystem** (`du -sh /` = 7.7 GB). In a single running container filesystem:
 - UPX compression on live Go binaries saves **~0.30 GB**.
 - Purging live `__pycache__` saves **~0.15 GB**.
@@ -34,43 +34,43 @@ By moving builds to **isolated multi-stage builder stages**, these trapped layer
 ## 2. Multi-Stage Pipeline Architecture
 
 ```
-┌─────────────────────────────────┐   ┌─────────────────────────────────┐
-│ gotools-builder                 │   │ clitools-fetcher                │
-│ Image: golang:bookworm          │   │ Image: debian:bookworm-slim     │
-│ - go install with -s -w         │   │ - Fetch AWS CLI, GCloud, Kube,  │
-│ - upx --best --lzma all tools   │   │   Mongosh, GH, Nuclei templates │
-│                                 │   │ - Remove GCloud bundled python  │
-└────────────────┬────────────────┘   └────────────────┬────────────────┘
-                 │                                     │
-┌────────────────┴────────────────┐   ┌────────────────┴────────────────┐
-│ pybuilder                       │   │ node-browser-stage              │
-│ Image: kalilinux/kali-rolling   │   │ Image: node:22-bookworm-slim    │
-│ - Install build-essential       │   │ - npm install global packages   │
-│ - Build /opt/pentest-venv       │   │ - Install Chromium to shared    │
-│ - Strip duplicate awscli/boto   │   │   /opt/ms-playwright            │
-│ - Purge __pycache__             │   │ - npm cache clean --force       │
-└────────────────┬────────────────┘   └────────────────┬────────────────┘
-                 │                                     │
-                 └──────────────────┬──────────────────┘
-                                    ▼
-┌───────────────────────────────────────────────────────────────────────┐
-│ runtime-final                                                         │
-│ Base: kalilinux/kali-rolling                                          │
-│ - dpkg path exclusions for doc/man/locale                             │
-│ - Install offensive CLI tools (nmap, hydra, john, etc.) & azure-cli   │
-│ - Install metasploit-framework (keeps full exploit corpus & mingw)   │
-│ - Install runtime X11/Mesa/Gtk libraries for headless Chromium       │
-│ - Zero compiler tools (no build-essential, no *-dev packages)         │
-│ - COPY clean artifacts from builders:                                 │
-│   * /usr/local/bin/{nuclei,ffuf,cloudfox,interactsh-client,chisel}    │
-│   * /usr/local/aws-cli & /usr/local/bin/aws                           │
-│   * /opt/google-cloud-sdk & symlinks                                  │
-│   * /usr/local/bin/{kubectl,gh,mongosh} & /opt/mongosh                │
-│   * /opt/pentest-venv                                                 │
-│   * /opt/ms-playwright & /usr/local/lib/node_modules                  │
-│   * /opt/nuclei-templates, /opt/cloud_enum, /opt/jwt_tool             │
-│   * /app/{forge,start.sh,skills}                                      │
-└───────────────────────────────────────────────────────────────────────┘
++---------------------------------+   +---------------------------------+
+| gotools-builder                 |   | clitools-fetcher                |
+| Image: golang:bookworm          |   | Image: debian:bookworm-slim     |
+| - go install with -s -w         |   | - Fetch AWS CLI, GCloud, Kube,  |
+| - upx --best --lzma all tools   |   |   Mongosh, GH, Nuclei templates |
+|                                 |   | - Remove GCloud bundled python  |
++----------------+----------------+   +----------------+----------------+
+                 |                                     |
++----------------+----------------+   +----------------+----------------+
+| pybuilder                       |   | node-browser-stage              |
+| Image: kalilinux/kali-rolling   |   | Image: node:22-bookworm-slim    |
+| - Install build-essential       |   | - npm install global packages   |
+| - Build /opt/pentest-venv       |   | - Install Chromium to shared    |
+| - Strip duplicate awscli/boto   |   |   /opt/ms-playwright            |
+| - Purge __pycache__             |   | - npm cache clean --force       |
++----------------+----------------+   +----------------+----------------+
+                 |                                     |
+                 +------------------+------------------+
+                                    v
++-----------------------------------------------------------------------+
+| runtime-final                                                         |
+| Base: kalilinux/kali-rolling                                          |
+| - dpkg path exclusions for doc/man/locale                             |
+| - Install offensive CLI tools (nmap, hydra, john, etc.) & azure-cli   |
+| - Install metasploit-framework (keeps full exploit corpus & mingw)   |
+| - Install runtime X11/Mesa/Gtk libraries for headless Chromium       |
+| - Zero compiler tools (no build-essential, no *-dev packages)         |
+| - COPY clean artifacts from builders:                                 |
+|   * /usr/local/bin/{nuclei,ffuf,cloudfox,interactsh-client,chisel}    |
+|   * /usr/local/aws-cli & /usr/local/bin/aws                           |
+|   * /opt/google-cloud-sdk & symlinks                                  |
+|   * /usr/local/bin/{kubectl,gh,mongosh} & /opt/mongosh                |
+|   * /opt/pentest-venv                                                 |
+|   * /opt/ms-playwright & /usr/local/lib/node_modules                  |
+|   * /opt/nuclei-templates, /opt/cloud_enum, /opt/jwt_tool             |
+|   * /app/{forge,start.sh,skills}                                      |
++-----------------------------------------------------------------------+
 ```
 
 ---

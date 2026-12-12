@@ -55,7 +55,7 @@ jobs:
   #
   # COST FIX (2026-08-04): job-level `if` skips the runner boot entirely on
   # private repos. The previous shell-level check still spun up a runner and
-  # did a full checkout (~30-60s each) before exiting — ~100 wasted min/week
+  # did a full checkout (~30-60s each) before exiting -- ~100 wasted min/week
   # on push-heavy private repos like unifiedcollector.
   detect:
     if: github.event.repository.private == false

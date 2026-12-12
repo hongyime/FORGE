@@ -1,7 +1,7 @@
-# FORGE Rust Parity Assessment — READ-ONLY
+# FORGE Rust Parity Assessment -- READ-ONLY
 
 **Date:** 2026-10-13 (Asia/Singapore)
-**Repo HEAD examined:** `5e3518d3` — "docs: finalize autopilot phase runner handoff"
+**Repo HEAD examined:** `5e3518d3` -- "docs: finalize autopilot phase runner handoff"
 (2026-10-13 23:03:14 +08), on 3410 at `~/Projects/forge`
 **Method:** Static read-only inspection only. No code changed, no commits made,
 no tests executed, no services started/stopped, no live-loop process touched.
@@ -20,13 +20,13 @@ delete behaviour, not duplication.** The Rust workspace is real but narrow:
 SQLite schema + audit chain and a Postgres workflow-state store; `forge-server`
 is a real axum skeleton; the other crates are predominantly *models, enums,
 pure functions and in-memory fixtures* for behaviour that still only executes
-in Python. The live autopilot loop has **no Rust executor at all** — no crate
+in Python. The live autopilot loop has **no Rust executor at all** -- no crate
 owns `loop.py` / `automation_cycle.py`. The optimistic cutover plan
-(`docs/rust-cutover-plan.md`, "fully shadowed", "~3–4 weeks") is contradicted
-by the code and by `docs/RUST_CUTOVER_REMAINING.md` ("~10–15%", "skeleton HTTP
+(`docs/rust-cutover-plan.md`, "fully shadowed", "~3-4 weeks") is contradicted
+by the code and by `docs/RUST_CUTOVER_REMAINING.md` ("~10-15%", "skeleton HTTP
 shadow"). This assessment sides with the code and with the REMAINING document.
-The honest remaining work is measured in **waves (W7–W18 scale), not days**,
-with the autopilot loop — not the Compose API flip — on the critical path.
+The honest remaining work is measured in **waves (W7-W18 scale), not days**,
+with the autopilot loop -- not the Compose API flip -- on the critical path.
 
 ## What "parity" means here (and why the spec does not settle it)
 
@@ -37,11 +37,11 @@ There is **no single per-crate coverage manifest** that defines parity for all
 |---|---|---|
 | `native/crates/forge-domain/tests/fixtures/manifest.json` ("task-3 coverage manifest") | Fixture **provenance** manifest: file names, byte counts, SHA-256, capture hashes for ~10 fixture files. It does **not** list coverage, crates, or acceptance criteria. | Fixture integrity only |
 | `native/migration/domain-contracts.json` | 118 domain-contract entries. `complete_t3: true`. **But only 52 are `implemented_fixture_verified`; 66 are `reference_only`** (64 owned by T7, 1 by T11, 1 by T12), with residual text such as "Storage/runtime implementation belongs to owner". | Partial |
-| `docs/rust-cutover-plan.md` | Claims "118/118 `implemented_fixture_verified`" and "fully shadowed". | **False against the ledger file** (52/118). Do not rely on its §1/§8. |
-| `native/migration/domain-contracts.json` entry residuals (implemented ones) | "Source-derived JSON-boundary parity … **Not a claim of exhaustive input-space equivalence**." | Binding: parity here = JSON-boundary parity, not behavioural parity |
-| `docs/RUST_CUTOVER_REMAINING.md` | "~10–15%", "domain crates are real. Everything above them … is not." Lists W7–W18 waves. | Consistent with the code |
+| `docs/rust-cutover-plan.md` | Claims "118/118 `implemented_fixture_verified`" and "fully shadowed". | **False against the ledger file** (52/118). Do not rely on its S1/S8. |
+| `native/migration/domain-contracts.json` entry residuals (implemented ones) | "Source-derived JSON-boundary parity ... **Not a claim of exhaustive input-space equivalence**." | Binding: parity here = JSON-boundary parity, not behavioural parity |
+| `docs/RUST_CUTOVER_REMAINING.md` | "~10-15%", "domain crates are real. Everything above them ... is not." Lists W7-W18 waves. | Consistent with the code |
 | `native/xtask/src/*_verify.rs` | In-memory canary checks over Rust types (e.g. "ProgressEvent must not leak secret", "JwtClaims workspace isolation"). No network, no DB, no Python cross-execution. | Type-level, not behavioural |
-| `.agents/STATE.md` | "T3–T36 complete", "T1/T2 partial remain". T3–T36 acceptance was for the *model/scaffold* waves, not for end-to-end behaviour. | Milestone bookkeeping, not parity proof |
+| `.agents/STATE.md` | "T3-T36 complete", "T1/T2 partial remain". T3-T36 acceptance was for the *model/scaffold* waves, not for end-to-end behaviour. | Milestone bookkeeping, not parity proof |
 
 **Working definition used in this assessment.** A crate is "done" only if a
 Python behaviour that a user/operator can observe (a CLI verb that runs, an
@@ -58,14 +58,14 @@ could not verify a claim statically, it says "unverified" rather than "done".
 | Python `forge/` | 615 files, 309,937 lines |
 | Rust `native/crates/` (all 13 crates, src + tests) | ~27,650 lines total (see per-crate counts) |
 | Python route decorators (`forge/webui/*.py` + `forge/api/routes/*.py`) | 108 `@router` / `@app` decorators |
-| Rust `forge-server` routes | 5 API routes + 2 web UI routes (see §11) |
+| Rust `forge-server` routes | 5 API routes + 2 web UI routes (see S11) |
 | Python CLI | `forge/cli.py` 13,839 lines + `forge/cli_registry.py` 356 lines + ~20 registrar modules |
 | Rust `forge-cli` | 410 lines total; binary exits `UserError` for every recognised command |
-| Rust workspace test claim in older docs | "779 tests green" / "792 passed" (2026-10-10) — **not re-run here** (read-only); counts are historical, not re-verified |
+| Rust workspace test claim in older docs | "779 tests green" / "792 passed" (2026-10-10) -- **not re-run here** (read-only); counts are historical, not re-verified |
 
 ## Per-crate assessment
 
-### 1. `forge-domain` — DONE (model + JSON-boundary contracts). REMAINS: behavioural parity, config load parity.
+### 1. `forge-domain` -- DONE (model + JSON-boundary contracts). REMAINS: behavioural parity, config load parity.
 
 - **Size:** 10,311 lines, ~70 `.rs` files, ~30 integration test files.
 - **DONE:**
@@ -81,7 +81,7 @@ could not verify a claim statically, it says "unverified" rather than "done".
 - **REMAINS:**
   1. The other 66 ledger entries are `reference_only`, owned by T7/T11/T12
      (storage/runtime). They are **not** domain gaps, but they are not done
-     either — they are deferred to those crates (see §5/§6).
+     either -- they are deferred to those crates (see S5/S6).
   2. Parity is JSON-boundary only per the ledger residual. No claim of
      exhaustive input-space equivalence; pydantic validator behaviour beyond
      the fixture cases is unverified.
@@ -91,7 +91,7 @@ could not verify a claim statically, it says "unverified" rather than "done".
 - **Cutover-blocking?** No for types; yes if any later crate assumes config
   loading is ported (it is not proven).
 
-### 2. `forge-policy` — DONE (model: opsec scope pure functions + RBAC sets). REMAINS: stateful governance gate, auth, policy engine.
+### 2. `forge-policy` -- DONE (model: opsec scope pure functions + RBAC sets). REMAINS: stateful governance gate, auth, policy engine.
 
 - **Size:** 938 lines (`lib.rs`, `rbac.rs`, `scope.rs`).
 - **DONE:**
@@ -104,23 +104,23 @@ could not verify a claim statically, it says "unverified" rather than "done".
     `permissions_for_roles`, `permission_matches`.
 - **REMAINS:**
   1. `forge/governance/scope_gate.py` `ScopeGate` class: **no Rust
-     equivalent** — pre-parsed CIDR networks, `from_env`, `is_in_scope` /
+     equivalent** -- pre-parsed CIDR networks, `from_env`, `is_in_scope` /
      `validate` with correlation IDs, `_url_in_scope` / `_ip_in_scope` /
      `_domain_in_scope`, audit decision emission, `load_scope_from_db`.
   2. `scope_entries_from_payload`, `url_scope_filter`, `assert_url_in_scope`
      (opsec module): no Rust equivalent.
   3. `forge/webui/auth.py` `Principal`, `mint_token`, `verify_principal`,
-     `verify_token`, `validate_jwt_secret`: no Rust equivalent (see §11 —
+     `verify_token`, `validate_jwt_secret`: no Rust equivalent (see S11 --
      server middleware is presence-only).
   4. `forge/webui/auth_dependencies.py`, `route_authorization.py`,
      `workspace_access.py`: no Rust equivalent.
   5. `forge/governance/policy_engine.py`, `safe_mode.py` (SafeModeEnforcer):
      no Rust equivalent.
-- **Cutover-blocking?** Yes — the governance gate + JWT auth are on the
+- **Cutover-blocking?** Yes -- the governance gate + JWT auth are on the
   critical path (Stage 1). The pure opsec functions alone do not enforce
   scope for a running service.
 
-### 3. `forge-crypto` — DONE (model: connector-secret envelope). REMAINS: store layer, key sourcing, opsec envelope, JWT signing.
+### 3. `forge-crypto` -- DONE (model: connector-secret envelope). REMAINS: store layer, key sourcing, opsec envelope, JWT signing.
 
 - **Size:** 490 lines (`lib.rs`, `connector_secrets.rs`) + 1 cross-language test.
 - **DONE:**
@@ -133,23 +133,23 @@ could not verify a claim statically, it says "unverified" rather than "done".
   1. SQLite store layer in `forge/connectors/secrets.py`: `store_connector_secret`,
      `list_connector_secrets`, `get_connector_secret`,
      `resolve_connector_secret_value`, `connector_secret_readiness`,
-     secret audit, secret-ref validation/redaction — **none in Rust**.
+     secret audit, secret-ref validation/redaction -- **none in Rust**.
   2. Key-material sourcing: `_master_key_material`, `_persistent_key_hint`,
-     persistent-env reload commands, Windows persistent env — none in Rust.
+     persistent-env reload commands, Windows persistent env -- none in Rust.
      Rust callers must supply key material; there is no sourcing story.
   3. `forge/opsec/crypto.py`: `encrypt_string` / `decrypt_string` /
-     `is_encrypted`, v1-compat derivation, passphrase sourcing — no Rust
+     `is_encrypted`, v1-compat derivation, passphrase sourcing -- no Rust
      equivalent.
   4. JWT signing/verification: no Rust implementation (jsonwebtoken or
-     equivalent). `forge-server` only checks Bearer presence (§11).
+     equivalent). `forge-server` only checks Bearer presence (S11).
   5. Engagement-key handling (`FORGE_ENGAGEMENT_KEY`, v2 invariant V17):
      no Rust equivalent.
-  6. Hash-chain itself lives in `forge-storage` audit (§5), not here — do not
+  6. Hash-chain itself lives in `forge-storage` audit (S5), not here -- do not
      double-count it as crypto done.
 - **Cutover-blocking?** Yes for any service that mints/verifies tokens or
   reads connector secrets from the DB (Stage 1).
 
-### 4. `forge-adapters` — DONE (model: plugin registry + process runner + fake adapter). REMAINS: every real connector and tool wrapper.
+### 4. `forge-adapters` -- DONE (model: plugin registry + process runner + fake adapter). REMAINS: every real connector and tool wrapper.
 
 - **Size:** 1,066 lines (`lib.rs`, `plugins.rs`, `process_runner.rs`,
   `tool_adapter.rs`).
@@ -168,15 +168,15 @@ could not verify a claim statically, it says "unverified" rather than "done".
      integration for connectors.
   3. No real OSINT tool wrappers: subfinder / httpx / katana / nuclei,
      theHarvester, Sherlock, GHunt, Maigret, Holehe/Epieos, PhoneInfoga,
-     SearXNG — none have Rust runners (the process runner is generic; no
+     SearXNG -- none have Rust runners (the process runner is generic; no
      tool-specific parsing exists).
   4. No Playwright/crawler adapter (see cutover-plan GAP-2).
   5. No MCP / skills / binary-discovery (`FORGE_HOST_CONNECTOR_BIN_DIR`)
      wiring.
-- **Cutover-blocking?** Yes — discovery and the autopilot scan phases need
+- **Cutover-blocking?** Yes -- discovery and the autopilot scan phases need
   real adapters (Stage 3).
 
-### 5. `forge-storage` — DONE (model + real SQLite/Postgres pieces). REMAINS: main data-plane CRUD, migration equivalence, retention persistence.
+### 5. `forge-storage` -- DONE (model + real SQLite/Postgres pieces). REMAINS: main data-plane CRUD, migration equivalence, retention persistence.
 
 - **Size:** 4,559 lines (`audit.rs`, `control.rs`, `direct_connect.rs`,
   `engagement_ids.rs`, `schema.rs`, `platform/`).
@@ -200,7 +200,7 @@ could not verify a claim statically, it says "unverified" rather than "done".
      schema-apply + control/audit + workflow-state. No per-engagement
      SQLite data access layer.
   2. Migration equivalence unproven: Python has 2 Alembic versions
-     (`alembic/versions/`) vs Rust `SCHEMA_VERSION = 48` — different
+     (`alembic/versions/`) vs Rust `SCHEMA_VERSION = 48` -- different
      migration systems; no verified statement that Rust schema == Python
      schema for all tables (the cutover plan asserts this; this read did
      not verify it).
@@ -209,12 +209,12 @@ could not verify a claim statically, it says "unverified" rather than "done".
   4. No Supabase sync / remote state.
   5. No backup/restore.
   6. Postgres integration tests are gated on a live Postgres (`BLOCKED`
-     receipts when unavailable) — not proven in this read.
-- **Cutover-blocking?** Yes — every stateful cutover needs the data plane
+     receipts when unavailable) -- not proven in this read.
+- **Cutover-blocking?** Yes -- every stateful cutover needs the data plane
   first (Stage 2). This is the most genuinely-implemented crate after
   `forge-domain`, but it is not a full storage parity.
 
-### 6. `forge-runtime` — DONE (model: in-memory bus + workflow state machine). REMAINS: real dispatch, durable bus, worker runner.
+### 6. `forge-runtime` -- DONE (model: in-memory bus + workflow state machine). REMAINS: real dispatch, durable bus, worker runner.
 
 - **Size:** 1,740 lines (`bus.rs`, `coordinator.rs`, `engine.rs`,
   `message.rs`, `redis_bus.rs`, `scheduler.rs`).
@@ -230,7 +230,7 @@ could not verify a claim statically, it says "unverified" rather than "done".
      the comment "Stub execution (real dispatch: T11)" and fabricates a
      `{"status": "completed"}` result without calling any plugin. No task
      ever executes.
-  2. No plugin execution path (coordinator → adapters) — the T11 handoff
+  2. No plugin execution path (coordinator -> adapters) -- the T11 handoff
      was never implemented.
   3. No durable/distributed bus semantics proven: RedisBus exists as a
      struct; no end-to-end publish/subscribe execution against a live Redis
@@ -238,10 +238,10 @@ could not verify a claim statically, it says "unverified" rather than "done".
   4. No worker runner (`forge/core/runner.py`), no task fan-out /
      backpressure, no watchdog / resume execution.
   5. No orchestration (`forge/orchestration/`, `forge/bus/`) parity.
-- **Cutover-blocking?** Yes — the pipeline cannot run without dispatch
+- **Cutover-blocking?** Yes -- the pipeline cannot run without dispatch
   (Stage 3). This is the single most load-bearing stub in the workspace.
 
-### 7. `forge-discovery` — DONE (model + pure helpers + fixture pipeline). REMAINS: all real discovery (no network in the crate).
+### 7. `forge-discovery` -- DONE (model + pure helpers + fixture pipeline). REMAINS: all real discovery (no network in the crate).
 
 - **Size:** 3,441 lines (`artifacts.rs`, `enrichment.rs`, `feed.rs`,
   `lib.rs`, `pipeline.rs`, `resume.rs`, `scoring.rs`, `seed.rs`,
@@ -256,24 +256,24 @@ could not verify a claim statically, it says "unverified" rather than "done".
     `run_pipeline_fixture` over fixture inputs; scoring, validation,
     enrichment, seed, snapshot, resume types.
 - **REMAINS:**
-  1. **No network.** Crate deps are `serde` / `serde_json` / `zip` only —
+  1. **No network.** Crate deps are `serde` / `serde_json` / `zip` only --
      no `reqwest`, no DNS, no HTTP, no subprocess. No discovery step can
      touch the network from this crate.
   2. No real discovery: DNS / port scan / subdomain enumeration / crawler /
-     Playwright, subfinder / httpx / katana / nuclei — none implemented.
+     Playwright, subfinder / httpx / katana / nuclei -- none implemented.
   3. No breach lookups (HIBP / Dehashed / local breach / Xposed), no
      key-scanner execution, no login probes.
   4. No cloud auto-scan (AWS/Azure/GCP/Supabase/Firebase audits in
      `forge/phase4/`).
-  5. No phase A–M dispatch, no `phase0`–`phase4` execution. The pipeline
+  5. No phase A-M dispatch, no `phase0`-`phase4` execution. The pipeline
      runs fixture inputs only; it is a state machine, not an engine.
-  6. No live feed fetching (GitHub/Supabase scans, seed drops) — the
+  6. No live feed fetching (GitHub/Supabase scans, seed drops) -- the
      autopilot's `feed_fetch` / `connected_services_scan` phases have no
-     Rust executor (see §14).
-- **Cutover-blocking?** Yes — kill-chain and autopilot discovery need real
+     Rust executor (see S14).
+- **Cutover-blocking?** Yes -- kill-chain and autopilot discovery need real
   collectors (Stage 4).
 
-### 8. `forge-reporting` — DONE (model: graph + template report + raw exports). REMAINS: all non-template providers, dashboard, review workflow.
+### 8. `forge-reporting` -- DONE (model: graph + template report + raw exports). REMAINS: all non-template providers, dashboard, review workflow.
 
 - **Size:** 1,362 lines (`graph.rs`, `lib.rs`, `reports.rs`).
 - **DONE:**
@@ -291,15 +291,15 @@ could not verify a claim statically, it says "unverified" rather than "done".
      actually call a non-template provider.
   2. No `forge/phase6/` parity: `report_synthesizer.py`,
      `aggregate_stats.py`, `artifact_inventory.py`, `llm_validator.py`.
-  3. No dashboard renderer (`forge/reporting/dashboard.py` — the
+  3. No dashboard renderer (`forge/reporting/dashboard.py` -- the
      autopilot's `dashboard` phase target), no static dashboard.
   4. No Maltego export, no report review workflow, no HTMX/React report
      views.
-- **Cutover-blocking?** Partial — template reports could ship early, but
+- **Cutover-blocking?** Partial -- template reports could ship early, but
   dashboard + review + LLM cascade are blocking for full reporting parity
   (Stage 4).
 
-### 9. `forge-operations` — DONE (model: monitoring / ops / parity-ledger / remediation types). REMAINS: all execution (no HTTP, no scheduler run, no ticket sync).
+### 9. `forge-operations` -- DONE (model: monitoring / ops / parity-ledger / remediation types). REMAINS: all execution (no HTTP, no scheduler run, no ticket sync).
 
 - **Size:** 1,571 lines (`lib.rs`, `monitoring.rs`, `operations.rs`,
   `parity.rs`, `remediation.rs`).
@@ -324,16 +324,16 @@ could not verify a claim statically, it says "unverified" rather than "done".
      no alert delivery.
   3. No automation: `automation_cycle.py`, `automation_policy.py`,
      `automation_priority_scoring.py`, `automation_self_heal.py`,
-     `automation_secret_auto_feed.py`, `automation_target_feed.py` — no
+     `automation_secret_auto_feed.py`, `automation_target_feed.py` -- no
      Rust equivalents.
-  4. No autopilot loop (see §14) — this crate has the *types* an autopilot
+  4. No autopilot loop (see S14) -- this crate has the *types* an autopilot
      would use, not the loop.
   5. No CTI refresh, no inbox/queue processing, no remediation execution /
      retest runs.
-- **Cutover-blocking?** Yes — the autopilot loop + monitoring + remediation
+- **Cutover-blocking?** Yes -- the autopilot loop + monitoring + remediation
   execution live here conceptually and are unimplemented (Stage 5).
 
-### 10. `forge-cli` — DONE (model: command routing enums). REMAINS: every command handler.
+### 10. `forge-cli` -- DONE (model: command routing enums). REMAINS: every command handler.
 
 - **Size:** 410 lines (`cli.rs`, `lib.rs`, `bin/forge.rs`).
 - **DONE:**
@@ -344,7 +344,7 @@ could not verify a claim statically, it says "unverified" rather than "done".
     "25 public + 9 hidden" routing surface is modelled.
 - **REMAINS:**
   1. **The binary is an explicit skeleton.** `bin/forge.rs` header:
-     "SKELETON — command execution not yet implemented (Phase 2 target)."
+     "SKELETON -- command execution not yet implemented (Phase 2 target)."
      Every recognised command prints "not yet implemented in Rust",
      suggests the Python fallback, and exits `UserError(1)`.
   2. Zero handlers: no `kill-chain`, no `doctor`, no `automation`, no
@@ -355,11 +355,11 @@ could not verify a claim statically, it says "unverified" rather than "done".
      no `--version` (help text only).
   4. Hidden-command execution paths (cutover-plan GAP-1: offensive
      primitives, `rust_core` FFI) are unimplemented in Rust.
-- **Cutover-blocking?** Yes for operator cutover — but **last**, not first:
+- **Cutover-blocking?** Yes for operator cutover -- but **last**, not first:
   handlers depend on every other crate (Stage 7). Do not port CLI handlers
   before the crates they call exist.
 
-### 11. `forge-server` — DONE (model + axum skeleton: 5 API routes, presence-only auth). REMAINS: the entire business API.
+### 11. `forge-server` -- DONE (model + axum skeleton: 5 API routes, presence-only auth). REMAINS: the entire business API.
 
 - **Size:** 1,213 lines (`api.rs`, `lib.rs`, `platform.rs`,
   `bin/forge-server.rs`).
@@ -375,29 +375,29 @@ could not verify a claim statically, it says "unverified" rather than "done".
     `MetricsSample`.
   - Phase-4 code-prep: real Redis TCP dial probe (500 ms, 5 s refresh)
     for `bus_connected`; Bearer **presence-only** middleware on write
-    routes (header exists + starts with `Bearer ` → pass).
+    routes (header exists + starts with `Bearer ` -> pass).
 - **REMAINS:**
   1. **All business routes missing.** Python has 108 route decorators
      across `forge/webui/*.py` + `forge/api/routes/*.py` (engagements,
      findings, workspaces, audit reviews, retention, remediation,
      active-validation, connectors, monitoring, seeds, tasks, runs,
-     artifacts, command-center, shells, sigma graphs, …). Rust exposes
+     artifacts, command-center, shells, sigma graphs, ...). Rust exposes
      none of them.
   2. **No JWT signature verification.** Presence-only is not auth; a
      forged `Bearer x` passes. No `/api/token` mint endpoint. No
-     `verify_principal` / `verify_token` (see §2/§3).
+     `verify_principal` / `verify_token` (see S2/S3).
   3. No workspace/engagement CRUD, no RBAC enforcement on routes
      (only a `check_permission` helper), no `auth_dependencies` /
      `route_authorization` / `workspace_access` parity.
   4. `GET /ready` uses hardcoded healthy stub components (`db`, `bus`
-     always healthy) — not a real readiness probe.
+     always healthy) -- not a real readiness probe.
   5. `/ws/progress` is an echo skeleton, not a progress fan-out.
   6. No static/template serving, no HTMX fragments, no React SPA proxy.
-- **Cutover-blocking?** Yes — the API flip is meaningless until business
+- **Cutover-blocking?** Yes -- the API flip is meaningless until business
   routes + real JWT exist (Stage 6). The current shadow proves only that
   axum serves `/health`.
 
-### 12. `forge-ui` — DONE (model: route + view structs). REMAINS: all rendering.
+### 12. `forge-ui` -- DONE (model: route + view structs). REMAINS: all rendering.
 
 - **Size:** 258 lines (`lib.rs`, `ui.rs`).
 - **DONE:**
@@ -412,9 +412,9 @@ could not verify a claim statically, it says "unverified" rather than "done".
      no React bundle / SPA proxy, no login page, no engagement data
      loading (views are empty structs), no workspace admin behaviour.
 - **Cutover-blocking?** Yes for WebUI cutover (Stage 6), no for API/loop
-  cutover. UI is the most separable surface — it can land last.
+  cutover. UI is the most separable surface -- it can land last.
 
-### 13. `forge-release` — DONE (model: packaging/deploy/cutover state machines). REMAINS: real packaging, signing, release QA.
+### 13. `forge-release` -- DONE (model: packaging/deploy/cutover state machines). REMAINS: real packaging, signing, release QA.
 
 - **Size:** 302 lines (`lib.rs`, `release.rs`).
 - **DONE:**
@@ -437,44 +437,44 @@ could not verify a claim statically, it says "unverified" rather than "done".
 
 ## Minimal cutover order (what must land, in what sequence)
 
-This order is **dependency order**, not the cutover plan's Phase 0–6
+This order is **dependency order**, not the cutover plan's Phase 0-6
 (Compose flip) order. The Compose flip assumes business routes exist; they
-do not. The live autopilot loop is the actual production workload (see §14),
-so it — not the :8000/:8080 flip — defines the critical path.
+do not. The live autopilot loop is the actual production workload (see S14),
+so it -- not the :8000/:8080 flip -- defines the critical path.
 
 | Stage | Crates / work | Must deliver before next stage | Why this order |
 |---|---|---|---|
-| **0. Spec freeze** | No code. Freeze the parity definition + resolve §15 contradictions. | One written parity spec: JSON-boundary vs behavioural vs route parity, per crate; corrected ledger (52/118, not 118/118); explicit GAP-1–GAP-6 dispositions (sidecar vs Rust vs scoped-out). | Without this, every later "done" is arguable. |
+| **0. Spec freeze** | No code. Freeze the parity definition + resolve S15 contradictions. | One written parity spec: JSON-boundary vs behavioural vs route parity, per crate; corrected ledger (52/118, not 118/118); explicit GAP-1-GAP-6 dispositions (sidecar vs Rust vs scoped-out). | Without this, every later "done" is arguable. |
 | **1. Foundation** | `forge-domain` (close config-loader gap) + `forge-policy` (governance `ScopeGate`, `policy_engine`, safe-mode) + `forge-crypto` (JWT sign/verify, key sourcing, opsec envelope, engagement key). | Scope gate that actually gates; tokens that actually verify. | Everything else trusts scope + auth. |
 | **2. Data plane** | `forge-storage` (findings/evidence/seed/engagement CRUD, main-schema equivalence proof vs Python, retention persistence, backup). | Rust reads/writes the same rows Python does, proven by dual-read tests. | Stateful cutover is impossible without this. |
-| **3. Execution** | `forge-adapters` (real connector adapters + tool wrappers) + `forge-runtime` (real `TaskCoordinator` dispatch → plugins, durable bus, worker runner, watchdog). | One end-to-end task executes via Rust: submit → dispatch → plugin → result → bus event. | Pipeline needs a real engine. |
+| **3. Execution** | `forge-adapters` (real connector adapters + tool wrappers) + `forge-runtime` (real `TaskCoordinator` dispatch -> plugins, durable bus, worker runner, watchdog). | One end-to-end task executes via Rust: submit -> dispatch -> plugin -> result -> bus event. | Pipeline needs a real engine. |
 | **4. Pipeline** | `forge-discovery` (real collectors for the autopilot subset first: feed fetch/scan, scope, import; then kill-chain phases) + `forge-reporting` (template parity + dashboard data; LLM cascade later). | Autopilot's 8 phases have Rust executors for at least the feed/scan/import/monitoring/dashboard subset. | This is where behaviour starts. |
-| **5. Autopilot loop** | `forge-operations` (autopilot loop orchestrator — **currently unowned by any crate** — + monitoring runner + remediation execution). | A Rust loop that runs the 8 phases, writes events, survives a phase failure, and matches Python loop output on fixtures + shadow traffic. | **Critical path.** This is the live workload. |
+| **5. Autopilot loop** | `forge-operations` (autopilot loop orchestrator -- **currently unowned by any crate** -- + monitoring runner + remediation execution). | A Rust loop that runs the 8 phases, writes events, survives a phase failure, and matches Python loop output on fixtures + shadow traffic. | **Critical path.** This is the live workload. |
 | **6. API + UI** | `forge-server` (all `/api/*` business routes, real JWT, WS fan-out, real readiness) + `forge-ui` (HTMX rendering + React bundle serving). | Route-by-route parity harness green on live-shaped traffic; forged tokens rejected; WS progress flows. | Only now is a Compose flip meaningful. |
 | **7. Operator + release** | `forge-cli` (all handlers) + `forge-release` (real packaging + cryptographic signing + release QA). | Every Python CLI verb has a Rust handler; `forge --version` is the Rust binary; release artefacts verify. | Operator surface last. |
 | **8. Soak + delete** | Dual-write / shadow soak, parity harness on live traffic, rollback tag, Python deletion (Phase 5/6 of the old plan). | Soak window with zero parity failures; rollback rehearsed; then `forge/` deleted. | Deletion is the last step, not the first. |
 
-**Critical path:** Stage 0 → Stage 1 (governance gate + JWT) →
-Stage 2 (storage CRUD) → Stage 3 (runtime dispatch) → Stage 4 (autopilot
-subset of discovery) → Stage 5 (autopilot loop) → Stage 6 (API/UI) →
-Stage 7 (CLI/release) → Stage 8 (soak/delete).
+**Critical path:** Stage 0 -> Stage 1 (governance gate + JWT) ->
+Stage 2 (storage CRUD) -> Stage 3 (runtime dispatch) -> Stage 4 (autopilot
+subset of discovery) -> Stage 5 (autopilot loop) -> Stage 6 (API/UI) ->
+Stage 7 (CLI/release) -> Stage 8 (soak/delete).
 
 **What is NOT on the critical path and must not gate the loop:**
 `forge-ui` rendering, `forge-reporting` LLM providers, `forge-release`
-packaging, full kill-chain exploitation (phase5) — all can land after the
+packaging, full kill-chain exploitation (phase5) -- all can land after the
 loop cuts over, provided they are explicitly scoped as post-loop work and
 not silently assumed done.
 
 **Parallel-implementation rule (Bryan's directive):** Where Python and Rust
-implementations exist in parallel today, they are **not** duplicates — Rust
+implementations exist in parallel today, they are **not** duplicates -- Rust
 is the model, Python is the behaviour. Keep **both** until the Rust side
 passes the Stage-gate parity harness for that behaviour. Delete Python
 only at Stage 8, per behaviour, with the rollback tag in place. Deleting
 Python earlier deletes the only working implementation.
 
-## The live autopilot loop — the workload the cutover must actually replace
+## The live autopilot loop -- the workload the cutover must actually replace
 
-The running loop is `autopilot-loop.sh` → `forge-autopilot.sh --loop` →
+The running loop is `autopilot-loop.sh` -> `forge-autopilot.sh --loop` ->
 `ForgeAutopilot` (`forge/autopilot/loop.py`, 1,552 lines) + `automation_cycle.py`
 (2,955 lines). Its 8 phases (`_PHASE_DISPATCH`) and Rust coverage:
 
@@ -482,8 +482,8 @@ The running loop is `autopilot-loop.sh` → `forge-autopilot.sh --loop` →
 |---|---|---|---|
 | 1 | `feed_fetch` | `forge/feeds` `FeedFetcher` | **None** (no fetcher) |
 | 2 | `connected_services_scan` | `forge/onboard/service_connections`, `github_spider`, `supabase_scanner` | **None** |
-| 3 | `feed_build` | `forge/automation_target_feed.py` | **Partial** — `forge-discovery::feed` importer (parses a feed; does not build one from live sources) |
-| 4 | `auto_scope` | `forge/onboard/auto_scope.py` | **Partial** — pure scope-match functions only (§2); no auto-scope expansion |
+| 3 | `feed_build` | `forge/automation_target_feed.py` | **Partial** -- `forge-discovery::feed` importer (parses a feed; does not build one from live sources) |
+| 4 | `auto_scope` | `forge/onboard/auto_scope.py` | **Partial** -- pure scope-match functions only (S2); no auto-scope expansion |
 | 5 | `import_targets` | `forge/targets_import.py` | **None** (no importer executor) |
 | 6 | `resume_candidates` | `forge/targets_resume_candidates.py` | **Types only** (`forge-discovery::resume`) |
 | 7 | `monitoring` | `forge/monitoring/runner.py` | **Types only** (`forge-operations::monitoring`) |
@@ -496,12 +496,12 @@ machinery. **No Rust crate owns any of this.** A "cutover" that flips
 Compose ports but leaves this loop in Python has not cut over the
 production workload. Stage 5 above must create the Rust loop (recommended
 home: `forge-operations` orchestrator + `forge-runtime` dispatch, or a new
-`forge-autopilot` crate — a decision for Stage 0, not an assumption here).
+`forge-autopilot` crate -- a decision for Stage 0, not an assumption here).
 
 Also in scope for full retirement but **outside** the loop: `forge kill-chain`
-(engagement orchestrator, 32,469 lines), `phase0`–`phase6`, `exploitation/`
+(engagement orchestrator, 32,469 lines), `phase0`-`phase6`, `exploitation/`
 + `post_exploitation/` + `phase5/` (v2 goal-lock: exploitation is
-first-class — Rust has **no** exploit execution), `forge/api/` + `forge/webui/`
+first-class -- Rust has **no** exploit execution), `forge/api/` + `forge/webui/`
 (108 routes), `forge/tui/`, `forge/mcp/`, `forge/skills/`, `forge/dashboard/`,
 `forge/hardening/` (doctor), `forge/standards/` (STIX/CVSS/CWE/CPE/EPSS/KEV/
 ATT&CK), `forge/retention/`, `forge/audit/`, `forge/active_validation/`.
@@ -515,33 +515,33 @@ None of these have Rust executors today.
    fixtures prove them, this is the acceptance bar". Stage 0 must produce it.
 2. **Ledger contradiction.** `docs/rust-cutover-plan.md` claims 118/118
    `implemented_fixture_verified`; the ledger file shows 52/118, 66
-   `reference_only`. The plan's §1, §8 (3–4 weeks) and §10 ("fully
+   `reference_only`. The plan's S1, S8 (3-4 weeks) and S10 ("fully
    shadowed") are unreliable. `RUST_CUTOVER_REMAINING.md` matches the code.
 3. **"Parity" has three meanings in the docs** (JSON-boundary, in-memory
    canary, route-shape) and they are used interchangeably. Stage 0 must pick
    one per crate and stop letting type-level canaries stand in for
    behavioural parity.
-4. **T1/T2 partial vs T3–T36 complete.** STATE.md says T1/T2 are partial but
+4. **T1/T2 partial vs T3-T36 complete.** STATE.md says T1/T2 are partial but
    never states what T1/T2 are or why they block anything. If T1/T2 are
    foundational (e.g. repo/toolchain/baseline), their partial status may
-   gate Stage 0 — the docs do not say.
-5. **`rust_core/` vs `native/` — two Rust codebases.** The older `rust_core/`
+   gate Stage 0 -- the docs do not say.
+5. **`rust_core/` vs `native/` -- two Rust codebases.** The older `rust_core/`
    FFI boundary (phase3/phase5 offensive primitives, Win32 job objects) is
    distinct from `native/crates/` and was **not** assessed here (cutover-plan
    GAP-1). Any "Rust-only" claim must state which Rust codebase it means.
-   The v2 exploitation contract (END_GOAL.md / SPEC.md V15–V19) has no Rust
+   The v2 exploitation contract (END_GOAL.md / SPEC.md V15-V19) has no Rust
    implementation in either tree that this assessment verified.
 6. **GAP-2/GAP-4 mitigations are undecided.** Playwright (GAP-2) and
    `llama_cpp` (GAP-4) have three mitigation options each (sidecar /
    Rust replacement / scoped-out). No decision is recorded. Until decided,
    kill-chain phases D/E/K/L/M and Phase 6 LLM reporting cannot be
    declared in or out of scope.
-7. **Compose flip ≠ loop cutover.** The cutover plan's Phases 2–4 flip
+7. **Compose flip != loop cutover.** The cutover plan's Phases 2-4 flip
    `:8000`/`:8080`. The live workload is the autopilot loop, which is not
    a Compose service. The plan has no phase for loop cutover. Stage 5
    above fills that hole.
 8. **Schema equivalence is asserted, not proven.** "Rust uses the same
-   Postgres schema" (cutover plan §6) and "migration ledger confirms 100%
+   Postgres schema" (cutover plan S6) and "migration ledger confirms 100%
    domain parity" (RISK-1) are assertions. This read found no
    machine-checked schema-diff proof in the tree (Alembic 2 versions vs
    Rust `SCHEMA_VERSION = 48` are different systems).
@@ -595,12 +595,12 @@ find forge -name "*.py" -not -path "*__pycache__*" | xargs wc -l | tail -1
 - `native/migration/domain-contracts.json` (118 entries, statuses counted)
 - `docs/rust-cutover-plan.md` (1,272 lines), `docs/RUST_CUTOVER_REMAINING.md`,
   `docs/cutover-status-consolidated.md`, `docs/cutover-phase-*.md`
-- `FORGE_RUST_HANDOFF.md` (2026-08-31, older `rust_core` FFI — historical)
+- `FORGE_RUST_HANDOFF.md` (2026-08-31, older `rust_core` FFI -- historical)
 - `forge/autopilot/loop.py`, `forge/autopilot/cli.py`,
   `forge/automation_cycle.py`, `forge/cli_registry.py`, `forge/cli.py` (headers),
   `forge/opsec/scope_gate.py`, `forge/governance/scope_gate.py`,
   `forge/webui/rbac.py`, `forge/webui/auth.py`,
   `forge/connectors/secrets.py`, `forge/opsec/crypto.py`,
-  `forge/api/`, `forge/webui/` (route counts), `forge/phase0/`–`phase6/`
+  `forge/api/`, `forge/webui/` (route counts), `forge/phase0/`-`phase6/`
   (directory listing), `alembic/versions/` (2 versions)
 - `.agents/STATE.md` (milestone bookkeeping only; not treated as parity proof)

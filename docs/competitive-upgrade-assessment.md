@@ -128,12 +128,12 @@ Descriptions below are limited to claims supported by the cited sources.
 
 | Capability Dimension | FORGE (Current Repo) | NodeZero (Horizon3) | RunZero | Bishop Fox Cosmos | BloodHound Enterprise | ProjectDiscovery (PDCP) | Upgrade Potential |
 |---|---|---|---|---|---|---|---|
-| **Target Scale (100–1000+)** | **Partial**: Flat file `feed/targets.txt` + `scheduler_state` JSON in Postgres. Configurable defaults of 2 active targets / 4 slots. | Distributed runner architecture scaling across many subnets concurrently. | Auto-scaling Explorers handling large numbers of IP/cloud assets across distributed sites. | Stateless auto-scaling cloud microservices handling continuous sweeps. | Scales to large numbers of graph nodes/edges; ingestion via batch collectors. | Cloud engine handles distributed scans across broad IP/domain ranges. | Replace JSON blob with DB-backed work queue. |
+| **Target Scale (100-1000+)** | **Partial**: Flat file `feed/targets.txt` + `scheduler_state` JSON in Postgres. Configurable defaults of 2 active targets / 4 slots. | Distributed runner architecture scaling across many subnets concurrently. | Auto-scaling Explorers handling large numbers of IP/cloud assets across distributed sites. | Stateless auto-scaling cloud microservices handling continuous sweeps. | Scales to large numbers of graph nodes/edges; ingestion via batch collectors. | Cloud engine handles distributed scans across broad IP/domain ranges. | Replace JSON blob with DB-backed work queue. |
 | **Durable Work Queue** | **Missing**: In-process `sync.Mutex` and single-row JSON state. No work-item table or `SKIP LOCKED`. | Distributed job queue orchestrating ephemeral test pods. | Central console distributing discrete task leases to remote Explorers. | Cloud queue dispatching scanning microservices with lease recovery. | Job runner orchestrating graph processing tasks. | Cloud scan orchestrator managing distributed worker nodes. | Critical foundation for running 100+ targets reliably. |
 | **Machine-Verifiable Proof** | **Partial**: CAS HTTP traffic bodies; tool step results recorded as plain strings in activity/phases. | Proof-of-exploit artifacts (command outputs, read proofs, tokens). | Protocol fingerprint hashes, banner captures, and discovery probes. | Exact protocol traces, technology fingerprints, automated screenshots. | Edge traversability validation with timestamped collector evidence. | Signed templates and full machine-readable HTTP/TCP match traces. | Standardize on structured `ExecutionManifest` & `CapabilityCheck`. |
 | **Peripheral & Cloud Assets** | **Partial**: 6 fixed types (`root_domain`, `ip`, `subdomain`, `app`, `service`, `endpoint`). Cloud tools wrap CloudFox/CloudPEASS. | AWS, Azure, GCP, Kubernetes, Linux, Windows, Active Directory. | Native AWS/Azure/GCP/Kubernetes API connectors + OT/IoT devices. | Multi-cloud asset connectors (AWS/GCP/Azure/Cloudflare) + web/network assets. | Azure/Entra ID, AWS IAM/Organizations, SaaS, GitHub, Okta. | Domain, IP, HTTP, cloud storage buckets, exposed APIs. | Add first-class identity, cloud, CI/CD, and vendor asset models. |
 | **Attack & Trust Graph** | **Partial**: Dijkstra shortest path to keyword "tier zero" targets over 5 edge types (`subdomain_of`, `hosts`, etc.). | Multi-step attack path graph chaining network, AD, web, and cloud misconfigurations. | Asset correlation graph linking multi-homed interfaces and nested gateway topologies. | Exposed attack surface topology and precursor chain mapping. | Identity & access attack path graph with traversability analysis. | Flat asset inventory with vulnerability bindings. | Elevate asset graph with supply chain, trust, and federation relationships. |
-| **ATT&CK Coverage Registry** | **Missing**: 3x5 coarse ledger (`external`/`authenticated`/`internal` x `recon`/`web`/`auth`/`api`/`cloud`) — a boundary/class coverage ledger, not an ATT&CK mapping. | Explicit mapping of automated attack tactics/techniques to MITRE ATT&CK. | N/A: Inventory/CAASM focus, not offensive simulation. | MITRE ATT&CK and CTEM exposure alignment. | MITRE ATT&CK Enterprise techniques mapped to graph edges (T1003, T1078, etc.). | Nuclei templates tagged with CVEs, CWEs, and CVSS, but partial ATT&CK taxonomy. | Replace coarse ledger with granular MITRE ATT&CK registry. |
+| **ATT&CK Coverage Registry** | **Missing**: 3x5 coarse ledger (`external`/`authenticated`/`internal` x `recon`/`web`/`auth`/`api`/`cloud`) -- a boundary/class coverage ledger, not an ATT&CK mapping. | Explicit mapping of automated attack tactics/techniques to MITRE ATT&CK. | N/A: Inventory/CAASM focus, not offensive simulation. | MITRE ATT&CK and CTEM exposure alignment. | MITRE ATT&CK Enterprise techniques mapped to graph edges (T1003, T1078, etc.). | Nuclei templates tagged with CVEs, CWEs, and CVSS, but partial ATT&CK taxonomy. | Replace coarse ledger with granular MITRE ATT&CK registry. |
 
 ---
 
@@ -144,18 +144,18 @@ Descriptions below are limited to claims supported by the cited sources.
 
 *   **Verdict:** **PARTIAL**
 *   **Codebase Evidence:**
-    *   `CapabilityCheck`: **MISSING** — Only a coarse 3x5 boundary/class ledger exists
+    *   `CapabilityCheck`: **MISSING** -- Only a coarse 3x5 boundary/class ledger exists
         without ATT&CK IDs, `read_only` boolean flags, confidence, duration, or failure
         reasons (db/coverage_ledger.go).
-    *   `ExecutionManifest`: **PARTIAL** — `evidenceManifest` is an export-time zip
+    *   `ExecutionManifest`: **PARTIAL** -- `evidenceManifest` is an export-time zip
         packaging struct (server/evidence_export.go); runtime tool steps log plain
         strings (server/typed_recon.go) without binary versions, arg fingerprints,
         or output hashes.
-    *   `Relationship`: **PARTIAL** — `exploration_edges` links planner nodes
+    *   `Relationship`: **PARTIAL** -- `exploration_edges` links planner nodes
         (db/schema.sql) and `iocEdge` is an in-memory view (server/ioc_graph.go);
         a `task_asset_links` table exists, but no general asset relationship table
         for supply-chain relations exists.
-    *   `ScopeDecision`: **PARTIAL** — Broad target approval is recorded at the task
+    *   `ScopeDecision`: **PARTIAL** -- Broad target approval is recorded at the task
         level (server/typed_scope.go); no per-execution structured decision record
         exists.
 *   **Pros:** Standardizes machine-verifiable execution receipts; separates passive
@@ -172,26 +172,26 @@ Descriptions below are limited to claims supported by the cited sources.
 
 *   **Verdict:** **PARTIAL**
 *   **Codebase Evidence:**
-    *   `campaign_work_items` Table: **MISSING** — Campaign state is serialized as a
+    *   `campaign_work_items` Table: **MISSING** -- Campaign state is serialized as a
         single JSON blob under `"campaign:scheduler_state"`
         (server/campaign_scheduler.go, db/schema.sql).
-    *   `FOR UPDATE SKIP LOCKED` & Lease Recovery: **PARTIAL** — `target_leases` uses
+    *   `FOR UPDATE SKIP LOCKED` & Lease Recovery: **PARTIAL** -- `target_leases` uses
         `ON CONFLICT` to dedupe feeds (db/target_leases.go); lacks `SKIP LOCKED`,
         heartbeats, or automated crash recovery.
-    *   Redis as Transport: **HAVE** — Redis handles queuing, heartbeats, and leases;
+    *   Redis as Transport: **HAVE** -- Redis handles queuing, heartbeats, and leases;
         PostgreSQL holds durable state (server/server.go).
-    *   Concurrency Budgets: **PARTIAL** — Configurable defaults of 2 active targets
+    *   Concurrency Budgets: **PARTIAL** -- Configurable defaults of 2 active targets
         and 4 slots exist (server/campaign_scheduler.go); lacks per-provider or
         per-target-class budgets.
-    *   Fair Scheduling: **MISSING** — Iterates linearly over lines in
+    *   Fair Scheduling: **MISSING** -- Iterates linearly over lines in
         `feed/targets.txt` (server/feed.go) without class weighting.
-    *   Resource-Pressure Backoff: **PARTIAL** — Reads `/proc/meminfo` and NumCPU
+    *   Resource-Pressure Backoff: **PARTIAL** -- Reads `/proc/meminfo` and NumCPU
         (server/campaign_scheduler.go); lacks queue latency, network timeout, or
         HTTP 429 backoff.
-    *   Pre-Execution Scope Resolution: **PARTIAL** — Gated at phase entry
+    *   Pre-Execution Scope Resolution: **PARTIAL** -- Gated at phase entry
         (server/typed_phase_gate.go); lacks dynamic per-socket destination checks
         before active CLI tool execution.
-*   **Pros:** Directly unblocks running 100–1000+ targets concurrently; prevents
+*   **Pros:** Directly unblocks running 100-1000+ targets concurrently; prevents
     worker crash deadlocks; enforces fair progress across disparate asset classes.
 *   **Cons & Risks:** Requires transaction boundaries and lock timeout tuning in
     PostgreSQL. Mitigation: claim in a short transaction, never hold the row lock
@@ -204,44 +204,44 @@ Descriptions below are limited to claims supported by the cited sources.
 
 *   **Verdict:** **PARTIAL**
 *   **Codebase Evidence:**
-    *   WHOIS/RDAP & CT: **PARTIAL** — RDAP stores `registered_at` in IOC entity
+    *   WHOIS/RDAP & CT: **PARTIAL** -- RDAP stores `registered_at` in IOC entity
         attributes (enrich/rdap.go); registration age is uncalculated. CT data is
         collected via the crt.sh connector; first-seen dating per certificate is
         not computed. Port 43 WHOIS is uninstalled (Dockerfile).
-    *   DB-IP Geolocation: **MISSING** — Mentioned only in test fixtures; no offline
+    *   DB-IP Geolocation: **MISSING** -- Mentioned only in test fixtures; no offline
         MMDB/DB-IP parser exists in `server/` or `enrich/`.
-    *   Azure SAS, SP, Kudu & Storage Keys: **PARTIAL** — Wraps CloudFox, AzurePEAS,
+    *   Azure SAS, SP, Kudu & Storage Keys: **PARTIAL** -- Wraps CloudFox, AzurePEAS,
         and ROADtools (server/cloudenum_azure_capabilities.go); direct Kudu endpoint
         probing, SAS token classification, and active storage key validation are
         missing.
-    *   Azure ARM What-If: **MISSING** — No ARM template what-if deployment
+    *   Azure ARM What-If: **MISSING** -- No ARM template what-if deployment
         validation code exists.
-    *   AWS IAM Simulation / DryRun: **PARTIAL** — Simulation support is described
+    *   AWS IAM Simulation / DryRun: **PARTIAL** -- Simulation support is described
         in the project docs; the remaining work is wiring it into the permission
         checks and recording results. Wraps CloudFox/AWSPEAS
         (server/cloudenum_aws_capabilities.go).
-    *   GCP Permission Testing: **HAVE** — Calls `testIamPermissions` over high-value
+    *   GCP Permission Testing: **HAVE** -- Calls `testIamPermissions` over high-value
         roles (skills/cloud-recipes-gcp/recipes/gcp-permission-enumeration.yaml) and
         wraps CloudFox/GCPPEAS (server/cloudenum_gcp_tool.go).
-    *   Safe Storage Validation via Synthetic Objects: **PARTIAL** — Probes bucket
+    *   Safe Storage Validation via Synthetic Objects: **PARTIAL** -- Probes bucket
         status via read-only HTTP GET (server/cloudrecon_bucket.go); lacks active
         verification via disposable synthetic canary objects (write + immediate
         delete).
-    *   500+ Request Fuzzing: **PARTIAL** — ffuf runs with `-rate 50 -maxtime 40`
+    *   500+ Request Fuzzing: **PARTIAL** -- ffuf runs with `-rate 50 -maxtime 40`
         (skills/web-discovery-recipes/recipes/ffuf-content-discovery.yaml) but uses
         a 48-entry wordlist and deletes output without recording request-count
         telemetry.
-    *   Direct Tool Manifests: **PARTIAL** — Nmap, Nuclei, and ffuf execute, but
+    *   Direct Tool Manifests: **PARTIAL** -- Nmap, Nuclei, and ffuf execute, but
         write raw text to `task_phases.evidence` rather than structured manifests
         with output hashes.
-    *   Normalized Result Enum: **PARTIAL** — Connectors report `skipped` /
+    *   Normalized Result Enum: **PARTIAL** -- Connectors report `skipped` /
         `not_configured` (server/typed_recon.go); uniform 4-state tuple with
         duration and evidence refs is not standardized.
 *   **Pros:** Actively proves write/deployment capabilities without leaving
     persistent clutter; removes guessing on cloud permissions.
 *   **Cons & Risks:** Cloud DryRun and synthetic object writes require credentials
     that authenticate; deferred cleanup must be guaranteed via `defer` handlers.
-    Notes: AWS DryRun / `SimulatePrincipalPolicy` is itself the test — a free API
+    Notes: AWS DryRun / `SimulatePrincipalPolicy` is itself the test -- a free API
     call that answers whether a credential is allowed to perform an action without
     performing it. It uses the credentials found during assessment, not separate
     credentials. A credential that does not authenticate yields "credential invalid",
@@ -251,15 +251,15 @@ Descriptions below are limited to claims supported by the cited sources.
 
 ### Item 4: Asset Types + Connectors
 *First-class peripheral, identity, CI/CD, mobile, and vendor asset models.
-Mobile asset types are inventory only — no signing, distribution, or release-state
+Mobile asset types are inventory only -- no signing, distribution, or release-state
 changes (removed from this plan at the operator's request).*
 
 *   **Verdict:** **PARTIAL**
 *   **Codebase Evidence:**
-    *   Peripheral, Identity, CI/CD & Vendor Assets: **PARTIAL** — Schema restricts
+    *   Peripheral, Identity, CI/CD & Vendor Assets: **PARTIAL** -- Schema restricts
         types to `root_domain`, `ip`, `subdomain`, `app`, `service`, `endpoint`
         (db/schema.sql); repos, runners, tenants, and vendor orgs are missing.
-    *   Mobile Asset Inventory: **PARTIAL** — `bundle_id` exists (db/assets.go),
+    *   Mobile Asset Inventory: **PARTIAL** -- `bundle_id` exists (db/assets.go),
         but provisioning profile, certificate expiration, and App Store Connect
         metadata parsing is absent. Inventory only; no mutation capability is
         planned.
@@ -275,10 +275,10 @@ changes (removed from this plan at the operator's request).*
 
 *   **Verdict:** **PARTIAL**
 *   **Codebase Evidence:**
-    *   Enterprise Relations: **PARTIAL** — `owned_by` exists in IOC graph
+    *   Enterprise Relations: **PARTIAL** -- `owned_by` exists in IOC graph
         (server/ioc_graph.go); supply chain, CI/CD build/deploy, and signing
         relations are missing.
-    *   Path Analysis & Intent Generation: **PARTIAL** — Dijkstra finds shortest
+    *   Path Analysis & Intent Generation: **PARTIAL** -- Dijkstra finds shortest
         paths to tier-zero keyword targets (server/attackpaths.go); finding
         follow-up intents already exist. Missing: third-party blast-radius analysis
         and automated follow-up intent creation for active lateral movement.
@@ -303,14 +303,14 @@ changes (removed from this plan at the operator's request).*
     for verifiable audits.
 *   **Pre-Flight `ScopeDecision` Enforcement:** Enforces dynamic target validation
     immediately before any socket connection to guarantee zero out-of-scope network
-    traffic. Execution stays automatic — the check runs in-process against the
+    traffic. Execution stays automatic -- the check runs in-process against the
     pre-authorized target feed, with no human step.
 
 ### Do Next (Core Surface Expansion & Active Verification)
 *   **Granular MITRE ATT&CK Capability Registry:** Upgrades coarse 3x5 ledger to
     explicit `Txxxx` technique tracking (`implemented`, `tested`, `unsupported`)
     with a `read_only` boolean flag. The registry records capability only; it does
-    not restrict execution — active checks remain in scope per the operator's design.
+    not restrict execution -- active checks remain in scope per the operator's design.
 *   **Disposable Synthetic Storage Validation:** Actively validates cloud storage
     permissions via ephemeral canary object write-and-immediate-delete
     (`forge-canary-<uuid>`).
@@ -346,14 +346,14 @@ changes (removed from this plan at the operator's request).*
 
 ```
 [Phase 1: Scheduling & Evidence Core]
-       │
-       ▼
+       |
+       v
 [Phase 2: Evidence Contracts, ATT&CK Registry & Active Cloud Validation]
-       │
-       ▼
+       |
+       v
 [Phase 3: Asset Schema Expansion, Supply-Chain Graph & Active Storage Probes]
-       │
-       ▼
+       |
+       v
 [Phase 4: Scale Validation]
 ```
 
@@ -397,7 +397,7 @@ changes (removed from this plan at the operator's request).*
         third-party vendors and emit automated exploration intents.
 
 ### Phase 4: Scale Validation
-*   **Dependencies:** Phases 1–3.
+*   **Dependencies:** Phases 1-3.
 *   **Deliverables:**
     1.  Execute synthetic verification campaigns across 100, 500, and 1000 targets
         validating bounded memory, lease recovery, and complete execution manifest
@@ -417,12 +417,12 @@ semantics, lease heartbeat lifecycle, and Go struct definitions for
 ## 8. Task Breakdown (Exact)
 
 Phases run in order: Phase 2 needs Phase 1, Phase 3 needs Phase 2, Phase 4 needs
-Phases 1–3. Tasks inside one phase run in the listed order unless marked
+Phases 1-3. Tasks inside one phase run in the listed order unless marked
 independent. Every task: local main only, no push, no live touches, focused tests,
 isolated proof (test image with release ldflags, disposable Postgres where the task
 touches the DB), then a fresh vet before adopt.
 
-Delegation rule: each task is dispatched with only its own slice — its description,
+Delegation rule: each task is dispatched with only its own slice -- its description,
 the files it touches, and its acceptance criteria. Never the full plan.
 
 ### Phase 1: Scheduling & Evidence Core
@@ -447,7 +447,7 @@ the files it touches, and its acceptance criteria. Never the full plan.
     version, argument hash, stdout hash, stderr hash, start/end timestamps, exit
     status. Written in the same transaction as the existing step-result write;
     hashes only, never full stdout (stdout already goes to CAS). Independent of
-    1.1–1.3. Acceptance: a tool execution produces one manifest row with matching
+    1.1-1.3. Acceptance: a tool execution produces one manifest row with matching
     hashes (unit test with a fixed command).
 *   **1.5 Replace the `scheduler_state` JSON blob.** Read/write paths in
     `server/campaign_scheduler.go` move from the `"campaign:scheduler_state"` blob
@@ -457,7 +457,7 @@ the files it touches, and its acceptance criteria. Never the full plan.
 *   **1.6 Phase 1 tests + isolated proof.** Focused suites (`server` scheduler
     tests, `db` tests) plus an isolated image run: dashboard 200, health version
     matches, a 3-target campaign completes with manifest rows present. Depends on
-    1.1–1.5.
+    1.1-1.5.
 
 ### Phase 2: Evidence Contracts, ATT&CK Registry & Active Cloud Validation
 
@@ -471,7 +471,7 @@ the files it touches, and its acceptance criteria. Never the full plan.
     technique id returns status.
 *   **2.3 Pre-flight `ScopeDecision` socket filter.** Check runs in-process
     immediately before any socket connect, against the pre-authorized target feed;
-    each check records a `ScopeDecision` row. Stays automatic — no human step.
+    each check records a `ScopeDecision` row. Stays automatic -- no human step.
     Acceptance: a connection attempt to an out-of-scope destination is blocked and
     logged; in-scope traffic is unaffected (unit test with a blocked and an
     allowed destination).
@@ -484,11 +484,11 @@ the files it touches, and its acceptance criteria. Never the full plan.
     correctly.
 *   **2.5 RDAP age + CT first-seen in domain recon.** Compute registration age
     from the stored `registered_at`; extract first-seen per certificate from CT
-    (crt.sh); wire both into recon output. Independent of 2.1–2.4. Acceptance:
+    (crt.sh); wire both into recon output. Independent of 2.1-2.4. Acceptance:
     recon output for a known domain carries age and first-seen values.
 *   **2.6 Phase 2 tests + isolated proof.** Focused suites plus an isolated image
     run: ATT&CK table seeded, scope filter blocks out-of-scope, cloud checks
-    record. Depends on 2.1–2.5.
+    record. Depends on 2.1-2.5.
 
 ### Phase 3: Asset Schema Expansion, Supply-Chain Graph & Active Storage Probes
 
@@ -505,7 +505,7 @@ the files it touches, and its acceptance criteria. Never the full plan.
 *   **3.3 Canary storage validation.** `forge-canary-<uuid>` write + immediate
     delete across S3 and GCS, using credentials found during assessment. The
     delete is guaranteed by a `defer` in the same function that performs the
-    write. Record the result. Independent of 3.1–3.2. Acceptance: disposable
+    write. Record the result. Independent of 3.1-3.2. Acceptance: disposable
     setup shows a write-then-delete pair and no leftover object.
 *   **3.4 Dijkstra upgrade.** Betweenness centrality on third-party vendors,
     bounded by `maxAttackHops = 12`, emitting automated exploration intents for
@@ -513,14 +513,14 @@ the files it touches, and its acceptance criteria. Never the full plan.
     centrality vendor emits an intent; hop count never exceeds 12.
 *   **3.5 Phase 3 tests + isolated proof.** Focused suites plus an isolated image
     run: new asset types present, relations queryable, canary leaves nothing
-    behind. Depends on 3.1–3.4.
+    behind. Depends on 3.1-3.4.
 
 ### Phase 4: Scale Validation
 
 *   **4.1 Synthetic campaigns (100 / 500 / 1000 targets).** Seed generator for
     synthetic targets; run each campaign on the isolated image; measure bounded
     memory, lease recovery (kill a worker mid-campaign), and manifest export
-    completeness. Depends on Phases 1–3. Acceptance: all three sizes complete;
+    completeness. Depends on Phases 1-3. Acceptance: all three sizes complete;
     no lease is lost after a worker kill; every tool execution has a manifest row
     in the export.
 *   **4.2 Scale findings fix loop.** Any defect the scale runs expose gets a fix

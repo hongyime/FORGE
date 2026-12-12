@@ -10,7 +10,7 @@ import (
 
 // typedLoginDiscoverRecipe is the web-discovery pack recipe the enumerate
 // phases run to find a login form. Its step prints one
-// "login_discovered path=… user_field=… pass_field=… method=…" line, which
+// "login_discovered path=... user_field=... pass_field=... method=..." line, which
 // recordTypedRecipeStep stores in the fact payload output. The exploit phase
 // reads that fact back (discoveredLoginFromFacts) and supplies the vars the
 // default-cred-spray recipe needs, so the spray is discovery-fed instead of
@@ -33,7 +33,7 @@ type discoveredLogin struct {
 var loginFieldRE = regexp.MustCompile(`^[A-Za-z0-9_.:-]+$`)
 
 // parseDiscoveredLogin extracts the login_discovered line from a recipe
-// step output. It returns false for skips (login_discovered_skipped=…),
+// step output. It returns false for skips (login_discovered_skipped=...),
 // absent lines, and malformed values; a bad line never feeds the spray.
 func parseDiscoveredLogin(output string) (discoveredLogin, bool) {
 	for _, line := range strings.Split(output, "\n") {

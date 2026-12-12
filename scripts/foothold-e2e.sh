@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# foothold-e2e.sh — live proof that FORGE's generalized credential foothold flow
+# foothold-e2e.sh -- live proof that FORGE's generalized credential foothold flow
 # sprays real database/service credentials, not just SSH. It stands up disposable
 # postgres, mysql and redis instances with known weak credentials, then runs hydra
 # from the forge image (the same binary and modules runCredentialFlow invokes)

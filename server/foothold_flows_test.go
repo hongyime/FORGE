@@ -3,7 +3,7 @@ package server
 // Task 11 (foothold-flows): the feed loop needs no operator HTTP call. The
 // existing test TestFeedNamesTaskByTargetAndGoal in feed_test.go writes one
 // target line into a temp feed file, calls processFeedOnce (never POST
-// /api/tasks or createTask), and asserts the matching tasks row — so a feed
+// /api/tasks or createTask), and asserts the matching tasks row -- so a feed
 // file line alone drives a task into the ladder. No second test is added.
 
 import (

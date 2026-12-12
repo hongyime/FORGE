@@ -1,12 +1,12 @@
 # Combined Plan: Target Feed Filter + Competitive Upgrade
 
-**Status:** HELD — build starts only after item 1 (opencode timeout fix) is fully
+**Status:** HELD -- build starts only after item 1 (opencode timeout fix) is fully
 complete, pushed to main, and live on 3410. This doc is planning only. No code,
 no live touches.
 **Date:** 2026-11-18
 **Sources (both stay canonical for their own detail):**
-- `docs/target-feed-filter-plan.md` — item 2, 15 tasks (filter rebuild, Phase 2 DECIDED)
-- `docs/competitive-upgrade-assessment.md` — item 3, 19 tasks in Section 8 (ALL to be built)
+- `docs/target-feed-filter-plan.md` -- item 2, 15 tasks (filter rebuild, Phase 2 DECIDED)
+- `docs/competitive-upgrade-assessment.md` -- item 3, 19 tasks in Section 8 (ALL to be built)
 
 ## Why they combine
 
@@ -26,43 +26,43 @@ work and then need integration glue. Built together, 5 real merges:
    template refresh) are all "bake a knowledge base into the image and keep it
    current". One Dockerfile/release step, versioned together. P-A gates item 2
    signal 3 (CVE match); the ATT&CK table is what makes item 2's P0 "known vuln"
-   machine-readable (CVE → technique); P-B gates signal 18 (public exploit).
+   machine-readable (CVE -> technique); P-B gates signal 18 (public exploit).
 4. **One intake gate chain.** Item 2's `isPlausibleTarget` (syntactic / placeholder /
    DNS validity) + item 3's `ScopeDecision` socket filter (per-execution
    authorization before connect) are two checks on the same intake path:
-   normalize → plausibility → DNS → scope → intake. One wiring, one rejection
+   normalize -> plausibility -> DNS -> scope -> intake. One wiring, one rejection
    story (`recordFeedClassEvent` + `ScopeDecision` rows).
 5. **One verification harness.** Item 2's offline dry-runs over the 2,347-line
    feed + item 3's synthetic campaigns (100/500/1000) run through the same
-   pipeline (gate → scope → rank → queue → claim → execute → manifest). The
+   pipeline (gate -> scope -> rank -> queue -> claim -> execute -> manifest). The
    synthetic generator also emits junk/edge-case targets, so scale runs double
    as gate regression.
 
 **What does NOT merge (stays separate, same workstream order):**
-- Phase 0 ops (quarantine junk, pause feed) — standalone, first, no code.
+- Phase 0 ops (quarantine junk, pause feed) -- standalone, first, no code.
 - Asset/graph work (3.1 asset types, 3.2 `asset_relationships`, 3.3 canary,
-  3.4 Dijkstra) — no item-2 counterpart. Note: the ranker READS the asset
+  3.4 Dijkstra) -- no item-2 counterpart. Note: the ranker READS the asset
   graph (cloud-ref and credential-link signals), so 3.2 is an input to the
   ranker, not a merge.
-- AWS sim / Azure what-if (3-2.4) — its own capability; its results feed the
+- AWS sim / Azure what-if (3-2.4) -- its own capability; its results feed the
   ranker's cloud-exposure signal indirectly.
-- DNS in the main path (2-1.4) — gate plumbing, stays inside the gate workstream.
+- DNS in the main path (2-1.4) -- gate plumbing, stays inside the gate workstream.
 
 ## The combined pipeline
 
 ```
 feed/targets.txt + seeds
-  → normalize
-  → isPlausibleTarget (placeholder / file-like / type filter)   [W2]
-  → DNS resolve (bounded pool, 2s)                              [W2]
-  → ScopeDecision (per-execution, automatic, no human step)     [W2]
-  → ranker: score + tier P0–P3 (live web, CVE/exploit, cloud,    [W3]
+  -> normalize
+  -> isPlausibleTarget (placeholder / file-like / type filter)   [W2]
+  -> DNS resolve (bounded pool, 2s)                              [W2]
+  -> ScopeDecision (per-execution, automatic, no human step)     [W2]
+  -> ranker: score + tier P0-P3 (live web, CVE/exploit, cloud,    [W3]
      API surface, credential/finding links, freshness, urlscan,
      manual star; cut signals never count)
-  → campaign_work_items.priority = tier + score                 [W3]
-  → SKIP LOCKED claimer, ORDER BY priority, fairness cap         [W3]
-  → execute (heartbeat + reaper, ExecutionManifest per tool)     [W3/W4]
-  → findings + cost/yield feed back → dynamic re-rank            [W3]
+  -> campaign_work_items.priority = tier + score                 [W3]
+  -> SKIP LOCKED claimer, ORDER BY priority, fairness cap         [W3]
+  -> execute (heartbeat + reaper, ExecutionManifest per tool)     [W3/W4]
+  -> findings + cost/yield feed back -> dynamic re-rank            [W3]
 ```
 
 Knowledge bases (built into the image, versioned): bm25.json CVE corpus,
@@ -71,12 +71,12 @@ ATT&CK technique table, Nuclei templates. [W1]
 ## Workstreams and tasks (30 total; was 15 + 19 = 34)
 
 Delegation rule (same as both source plans): each task is dispatched with only
-its own slice — description, files, acceptance criteria. Never the full plan.
+its own slice -- description, files, acceptance criteria. Never the full plan.
 Every task: local main only, no push, no live touches, focused tests, isolated
 proof (test image with release ldflags, disposable Postgres where the task
 touches the DB), then a fresh vet before adopt.
 
-### W0 — Stop the bleed (ops, no code, do first)
+### W0 -- Stop the bleed (ops, no code, do first)
 
 - **W0.1 Quarantine junk from `feed/targets.txt`.** (from 2-0.1) Pause the feed
   (dashboard `feed_enabled` or `FORGE_NO_FEED=1`), move all `x{2,}`
@@ -92,7 +92,7 @@ touches the DB), then a fresh vet before adopt.
   flows and the next cycles consume valid targets only. Depends on W0.1, W0.2.
   Acceptance: feed running, no new junk task created in the next cycles.
 
-### W1 — Knowledge bases in the image (one build step, three deliverables)
+### W1 -- Knowledge bases in the image (one build step, three deliverables)
 
 - **W1.1 CVE corpus index into the image.** (from 2-P-A) Dockerfile step
   copying `extract/index/bm25.json` (repo, 3.9MB, Oct 25) to
@@ -108,7 +108,7 @@ touches the DB), then a fresh vet before adopt.
   version used. Acceptance: a refresh run pulls a newer template set and the
   version is recorded; no manual rebuild needed for the next refresh.
 
-### W2 — Intake gate chain (one pipeline, one rejection story)
+### W2 -- Intake gate chain (one pipeline, one rejection story)
 
 - **W2.1 `isPlausibleTarget` gate + rejection logging.** (from 2-1.1) New gate
   (`server/feed.go` or `server/intake.go`): placeholder/masked labels,
@@ -117,7 +117,7 @@ touches the DB), then a fresh vet before adopt.
   Unit tests: placeholder labels, masked IP, file-like, bracket junk, valid
   controls (`x.com`, `yahoo.com`, `1.1.1.1`, `www.bbc.co.uk` allowed).
   Acceptance: all unit tests pass; every rejection carries a reason string.
-- **W2.2 Wire the gate into `processFeedOnce` → `/api/intake`.** (from 2-1.2)
+- **W2.2 Wire the gate into `processFeedOnce` -> `/api/intake`.** (from 2-1.2)
   Depends on W2.1. Parallel with W2.3, W2.4. Acceptance: a junk line in
   `targets.txt` is rejected before intake; a valid line still creates a task
   (isolated proof).
@@ -131,13 +131,13 @@ touches the DB), then a fresh vet before adopt.
   rejected in the main path; tick budget holds under load (timed test).
 - **W2.5 `ScopeDecision` socket filter.** (from 3-2.3) Check runs in-process
   immediately before any socket connect, against the pre-authorized target
-  feed; each check records a `ScopeDecision` row. Stays automatic — no human
+  feed; each check records a `ScopeDecision` row. Stays automatic -- no human
   step. Depends on W2.1 (shares the rejection-logging pattern). Acceptance: a
   connection attempt to an out-of-scope destination is blocked and logged;
   in-scope traffic is unaffected (unit test with a blocked and an allowed
   destination).
 
-### W3 — Durable prioritized queue (the core merge)
+### W3 -- Durable prioritized queue (the core merge)
 
 - **W3.1 `campaign_work_items` table.** (from 3-1.1) New Postgres migration
   (check remote for the next migration number first; do not duplicate).
@@ -160,7 +160,7 @@ touches the DB), then a fresh vet before adopt.
   (wires in when W1.1 lands), exploit match (wires in when W1.3 lands), cloud
   refs, API surface, exposed ports, credential/finding links, freshness
   (W3.6), threat-intel link, urlscan provenance, manual star. CVE/exploit
-  inputs are pluggable — ranker runs without them until W1 lands. Writes the
+  inputs are pluggable -- ranker runs without them until W1 lands. Writes the
   resulting priority into `campaign_work_items`. Depends on W3.1. Acceptance:
   fixture targets score into the expected tiers; cut signals (brand,
   bug-bounty, own/client infra, sector) never affect the score (unit test).
@@ -173,10 +173,10 @@ touches the DB), then a fresh vet before adopt.
   W3.3, W4.2. Acceptance: a high-yield cheap target outranks a low-yield
   expensive one in a fixture.
 - **W3.6 RDAP age + CT first-seen (freshness signals).** (from 3-2.5 = item 2
-  signals 14/15/16 — ONE task, not two) Compute registration age from the
+  signals 14/15/16 -- ONE task, not two) Compute registration age from the
   stored `registered_at`; extract first-seen per certificate from CT (crt.sh);
   wire both into recon output as facts the ranker reads. Independent of
-  W3.1–W3.5. Acceptance: recon output for a known domain carries age and
+  W3.1-W3.5. Acceptance: recon output for a known domain carries age and
   first-seen values; the ranker promotes a newly-registered / newly-certed
   target on those facts.
 - **W3.7 Lease heartbeat + expiry reaper.** (from 3-1.3) Heartbeat goroutine
@@ -191,24 +191,24 @@ touches the DB), then a fresh vet before adopt.
   Acceptance: existing scheduler tests pass against the table; no code path
   reads the blob afterwards (grep).
 
-### W4 — Evidence contracts
+### W4 -- Evidence contracts
 
 - **W4.1 `CapabilityCheck` model.** (from 3-2.1) New table + Go type:
   technique/check id, `read_only` boolean, status
   (`implemented`/`tested`/`unsupported`), duration, failure reason, evidence
   ref. The ranker writes a `CapabilityCheck` row for each P0 claim (which CVE /
-  exploit matched, evidence ref) — this is the ranker's decision record.
+  exploit matched, evidence ref) -- this is the ranker's decision record.
   Acceptance: CRUD round-trip on a disposable DB; a P0 claim carries its
   evidence ref.
 - **W4.2 `ExecutionManifest` struct.** (from 3-1.4) New type in
   `server/evidence/`: tool, version, argument hash, stdout hash, stderr hash,
   start/end timestamps, exit status. Written in the same transaction as the
   existing step-result write; hashes only, never full stdout (stdout already
-  goes to CAS). Independent of W3.1–W3.8. Acceptance: a tool execution
+  goes to CAS). Independent of W3.1-W3.8. Acceptance: a tool execution
   produces one manifest row with matching hashes (unit test with a fixed
   command).
 
-### W5 — Graph + cloud assets (no item-2 merge; feeds ranker signals)
+### W5 -- Graph + cloud assets (no item-2 merge; feeds ranker signals)
 
 - **W5.1 Extend `assets.type`.** (from 3-3.1) Migration adding `tenant`,
   `repo`, `runner`, `mobile_app` (inventory only), `vendor_org` to the check
@@ -231,7 +231,7 @@ touches the DB), then a fresh vet before adopt.
 - **W5.4 Canary storage validation.** (from 3-3.3) `forge-canary-<uuid>` write
   + immediate delete across S3 and GCS, using credentials found during
   assessment. Delete guaranteed by a `defer` in the same function that
-  performs the write. Record the result. Independent of W5.1–W5.3.
+  performs the write. Record the result. Independent of W5.1-W5.3.
   Acceptance: disposable setup shows a write-then-delete pair and no leftover
   object.
 - **W5.5 Dijkstra upgrade.** (from 3-3.4) Betweenness centrality on
@@ -240,7 +240,7 @@ touches the DB), then a fresh vet before adopt.
   fixture graph, the top centrality vendor emits an intent; hop count never
   exceeds 12.
 
-### W6 — Verification (one harness, not per-phase proofs)
+### W6 -- Verification (one harness, not per-phase proofs)
 
 - **W6.1 Offline dry-runs + phase proofs.** (from 2-1.5, 2-2.5, 3-1.6,
   3-2.6, 3-3.5) One harness, run per workstream as it lands: gate dry-run
@@ -265,24 +265,24 @@ touches the DB), then a fresh vet before adopt.
 
 ## Order map (waves)
 
-- **Wave 1 (parallel, 4 streams):** W0 ops (W0.1–W0.3) · W2.1 gate core ·
-  W1 knowledge bases (W1.1–W1.3) · W4.2 `ExecutionManifest` (independent).
-- **Wave 2 (parallel, after W2.1 / W3.1):** W2.2 + W2.3 wiring · W2.4 DNS ·
-  W2.5 scope filter · W3.1 table + W3.2 claimer + W4.1 `CapabilityCheck`.
+- **Wave 1 (parallel, 4 streams):** W0 ops (W0.1-W0.3) . W2.1 gate core .
+  W1 knowledge bases (W1.1-W1.3) . W4.2 `ExecutionManifest` (independent).
+- **Wave 2 (parallel, after W2.1 / W3.1):** W2.2 + W2.3 wiring . W2.4 DNS .
+  W2.5 scope filter . W3.1 table + W3.2 claimer + W4.1 `CapabilityCheck`.
 - **Wave 3:** W3.3 ranker (after W3.1; CVE/exploit inputs stubbed until W1
-  lands) · W3.6 freshness signals · W3.7 heartbeat/reaper · W5.1 asset types.
-- **Wave 4 (parallel, after W3.3 / W5.1):** W3.4 dynamic re-rank · W3.5 token
-  score · W3.8 blob replacement · W5.2 relationships · W5.3 cloud checks ·
+  lands) . W3.6 freshness signals . W3.7 heartbeat/reaper . W5.1 asset types.
+- **Wave 4 (parallel, after W3.3 / W5.1):** W3.4 dynamic re-rank . W3.5 token
+  score . W3.8 blob replacement . W5.2 relationships . W5.3 cloud checks .
   W5.4 canary.
-- **Wave 5:** W5.5 Dijkstra · W6.1 dry-runs + phase proofs → fresh vet → adopt.
-- **Wave 6:** W6.2 synthetic campaigns (100/500/1000) → W6.3 fix loop → fresh
-  vet → adopt.
+- **Wave 5:** W5.5 Dijkstra . W6.1 dry-runs + phase proofs -> fresh vet -> adopt.
+- **Wave 6:** W6.2 synthetic campaigns (100/500/1000) -> W6.3 fix loop -> fresh
+  vet -> adopt.
 
-## Mapping: source tasks → combined tasks
+## Mapping: source tasks -> combined tasks
 
 | Source | Combined | What happened |
 |---|---|---|
-| 2-0.1, 2-0.2, 2-0.3 | W0.1–W0.3 | Unchanged, first |
+| 2-0.1, 2-0.2, 2-0.3 | W0.1-W0.3 | Unchanged, first |
 | 2-P-A | W1.1 | Same task, shared build step with W1.2/W1.3 |
 | 3-2.2 | W1.2 | Same task, shared build step with W1.1/W1.3 |
 | 2-P-B | W1.3 | Same task, shared build step with W1.1/W1.2 |
@@ -295,24 +295,24 @@ touches the DB), then a fresh vet before adopt.
 | 2-2.1 | W3.3 | Same task, writes priority into the table instead of the flat feed |
 | 2-2.3 | W3.4 | Same task, implemented as priority updates |
 | 2-2.4 | W3.5 | Same task, reads cost/yield from manifest rows (W4.2) |
-| 3-2.5 + 2 signals 14/15/16 | W3.6 | **Merged:** one task, not two — RDAP age + CT first-seen |
+| 3-2.5 + 2 signals 14/15/16 | W3.6 | **Merged:** one task, not two -- RDAP age + CT first-seen |
 | 3-1.3 | W3.7 | Unchanged |
 | 3-1.5 | W3.8 | Unchanged |
 | 3-2.1 | W4.1 | Same task, plus ranker writes P0 claims as `CapabilityCheck` rows |
 | 3-1.4 | W4.2 | Unchanged |
-| 3-3.1, 3-3.2, 3-2.4, 3-3.3, 3-3.4 | W5.1–W5.5 | Unchanged (no item-2 counterpart) |
+| 3-3.1, 3-3.2, 3-2.4, 3-3.3, 3-3.4 | W5.1-W5.5 | Unchanged (no item-2 counterpart) |
 | 2-1.5, 2-2.5, 3-1.6, 3-2.6, 3-3.5 | W6.1 | **Merged:** one dry-run + proof harness, run per workstream |
 | 3-4.1 | W6.2 | Same task, generator also emits junk/edge-case targets |
 | 3-4.2 | W6.3 | Unchanged |
 
-Count: 34 source tasks → 30 combined tasks. Saved by the merges: 1 (freshness),
-1 (claimer + ordering), 4 (five phase proofs → one harness, counted as W6.1).
-Nothing cut — every source task is in the table above.
+Count: 34 source tasks -> 30 combined tasks. Saved by the merges: 1 (freshness),
+1 (claimer + ordering), 4 (five phase proofs -> one harness, counted as W6.1).
+Nothing cut -- every source task is in the table above.
 
 ## Rollout and verification (unchanged from both source plans)
 
-- Standard pattern per workstream: local main → test image (regenerate binary
-  with release ldflags, clean build, `-tags embedui`) → fresh vet → push +
+- Standard pattern per workstream: local main -> test image (regenerate binary
+  with release ldflags, clean build, `-tags embedui`) -> fresh vet -> push +
   adopt + live verify.
 - `mobile_app` stays inventory-only. No iOS signing/distribution/release work.
 - No paid API for any task (ATT&CK free, wordlists free, MaxMind GeoLite2 free,
