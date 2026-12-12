@@ -22,6 +22,11 @@ import (
 
 func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(string, string, string) *httptest.ResponseRecorder) {
 	t.Helper()
+	// Isolate archive/traffic state per test: on the shared test database,
+	// other fixtures' still-running archive workers race this test's jobs.
+	if _, err := db.ResolveTestDSN(); err == nil {
+		newDisposableDB(t)
+	}
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) -- skipping", err)

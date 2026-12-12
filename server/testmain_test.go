@@ -46,6 +46,12 @@ func TestMain(m *testing.M) {
 	// subject is another locale set FORGE_LANG for themselves with t.Setenv.
 	os.Unsetenv("FORGE_LANG")
 
+	// Boot-time host CLI auto-provisioning must not seed real profiles from
+	// the operator host into the shared test database: ready profiles
+	// outrank scripted test providers, and every New() would re-probe the
+	// installed CLIs. Provisioning tests set FORGE_AUTO_PROVISION locally.
+	os.Setenv("FORGE_AUTO_PROVISION", "0")
+
 	dsn, err := db.ResolveTestDSN()
 	if err != nil {
 		if errors.Is(err, db.ErrNoTestDB) {

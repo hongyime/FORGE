@@ -43,6 +43,7 @@ func TestBYOAuthEndToEnd(t *testing.T) {
 		t.Skip("set FORGE_LIVE_CLI_MATRIX=1 to probe host CLI accounts")
 	}
 	ensureTestEnvPath(t)
+	t.Setenv("FORGE_AUTO_PROVISION", "1")
 
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
