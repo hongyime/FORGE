@@ -424,29 +424,43 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 	type scoredCVE struct {
 		cve   string
 		score float64
+		kev   bool
 	}
 	var scored []scoredCVE
 	for cve, meta := range byCVE {
 		if !meta.kev && meta.epss == 0 {
 			continue // Skip non-KEV, zero-EPSS entries.
 		}
+		fresh := 1.0
+		if meta.published != "" {
+			if t, err := time.Parse("2006-01-02", meta.published); err == nil && now.Sub(t) < 30*24*time.Hour {
+				fresh = 1.2
+			}
+		}
 		score := meta.epss
 		if meta.kev {
 			score *= 2.0
 		}
-		score *= (1.0 + meta.cvss/40.0)
-		if meta.published != "" {
-			if t, err := time.Parse("2006-01-02", meta.published); err == nil {
-				if now.Sub(t) < 30*24*time.Hour {
-					score *= 1.2
-				}
-			}
+		score *= (1.0 + meta.cvss/40.0) * fresh
+		if meta.kev && meta.epss == 0 {
+			// EPSS ingest is capped to the first rows of the file, so recent
+			// KEV CVEs often have no EPSS row: rank them by CVSS at epsilon
+			// scale instead of a flat 0 that buries them under EPSS-only
+			// entries when the queue is truncated.
+			score = 1e-7 * (1.0 + meta.cvss/40.0) * fresh
 		}
-		scored = append(scored, scoredCVE{cve: cve, score: score})
+		scored = append(scored, scoredCVE{cve: cve, score: score, kev: meta.kev})
 		// Persist per-CVE score for downstream consumers.
 		_ = s.m.pg.SetSchedState("kev:score:"+hashFeedTarget(cve), fmt.Sprintf("%.6f", score))
 	}
-	sort.Slice(scored, func(i, j int) bool { return scored[i].score > scored[j].score })
+	// KEV entries first (this queue feeds selfscan's "what to hunt"), then
+	// EPSS-only fill; score breaks ties within each class.
+	sort.Slice(scored, func(i, j int) bool {
+		if scored[i].kev != scored[j].kev {
+			return scored[i].kev
+		}
+		return scored[i].score > scored[j].score
+	})
 
 	// Cap at configured limit (default 50).
 	limit := config.LoadEnv().KEVQueryLimit

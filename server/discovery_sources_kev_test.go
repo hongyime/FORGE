@@ -65,6 +65,11 @@ func TestIngestKEVPrioritizeScoresCVEs(t *testing.T) {
 
 	t.Logf("KEV queue: %d CVEs, top: %s", len(queue), queue[0])
 
+	// KEV entries sort before EPSS-only entries regardless of score.
+	if len(queue) >= 3 && (queue[0] != "CVE-2024-0001" || queue[1] != "CVE-2024-0002" || queue[2] != "CVE-2024-0003") {
+		t.Errorf("queue order = %v, want KEV CVEs first then EPSS-only", queue[:3])
+	}
+
 	// Verify hot-tier.
 	hotJSON, err := m.pg.GetSchedState("kev:hot-tier")
 	if err != nil {
