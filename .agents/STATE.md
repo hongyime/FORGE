@@ -275,3 +275,10 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: .omo/qa/pipeline-audit/final.md, .agents/STATE.md, policy/protected-files.sha256
 - Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt, host networking/VPN state
 - Acceptance: COMPLETE for all code tickets T-01..T-15 (T-07 sanitization-led, T-09/T-10/T-14 diagnosis/measurement with no speculative change); full PG suite green modulo two container-git artifacts proven passing on host; hermetic full suite blocked by pre-existing O-01 bridge condition in disposable-DB helpers; deployed ae5d71c1 healthy with version match, data preserved across recreate, telemetry unauthenticated 401; O-01 allowlist decision, D-01 retention policy, O-02 live proof remain operator-gated and were not faked.
+
+### 2026-12-13 — pipeline audit remediation plan
+- Base SHA: 5cc80d302c7d49ae52bdd542363edc6945eee976
+- Status: DRAFT; implementation has not started.
+- Allowed files: `.omo/plans/forge-pipeline-audit-remediation-2026-12-13.md`, `.agents/STATE.md`, and `policy/protected-files.sha256` for this planning commit. Subsequent implementation scope is defined ticket-by-ticket in the plan.
+- Do-not-touch: `references/`, `AGENTS.md`, feed targets/scopes, host networking/VPN state, live targets, credentials, and the O-01/O-02/D-01 operator gates.
+- Acceptance: plan provides bounded repairs and deterministic regression checks for Compose project-directory selection, campaign lease recovery after a failed running-state commit, instance-owned DNS-negative cache operations, and SSH/RDP enrollment/outcome evidence.
