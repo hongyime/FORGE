@@ -308,3 +308,14 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   phase/recipe/outcome metadata with raw-detail scrubbing. No retention job or
   production row was changed; implementation remains RM-01 through RM-05 in
   the linked plan.
+
+### 2026-12-13 — retention RM-01 transient contract tests (failing-first)
+- Base SHA: dcf7bdd0 (ec058701 plus the already-committed selfscan unit; the
+  five selfscan files named in the task are frozen and untouched by RM work)
+- Allowed files: db/retention_test.go, db/retention_stuck_test.go,
+  .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, feed targets/scopes, Docker/VPN/host
+  networking, production data, frozen selfscan files
+- Acceptance: 23h/25h server_logs/guard/notification boundary and
+  pending-at-25h-vs-7-day-stale tests exist and fail before implementation.
+  Verified red: `go vet ./db` exit 1, `undefined: TransientRetention`.

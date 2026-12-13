@@ -34,7 +34,7 @@ VALUES($1,$2,$3,$4) RETURNING id`, event, channel.ID, NotifyStatePending, veryOl
 		t.Fatal(err)
 	}
 
-	stats, err := d.PurgeRetainedRecords(ctx, time.Now().Add(-RetentionDays*24*time.Hour), 100)
+	stats, err := d.PurgeRetainedRecords(ctx, time.Now().Add(-TransientRetention), 100)
 	if err != nil {
 		t.Fatalf("PurgeRetainedRecords err: %v", err)
 	}
