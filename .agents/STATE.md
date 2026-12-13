@@ -282,3 +282,10 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: `.omo/plans/forge-pipeline-audit-remediation-2026-12-13.md`, `.agents/STATE.md`, and `policy/protected-files.sha256` for this planning commit. Subsequent implementation scope is defined ticket-by-ticket in the plan.
 - Do-not-touch: `references/`, `AGENTS.md`, feed targets/scopes, host networking/VPN state, live targets, credentials, and the O-01/O-02/D-01 operator gates.
 - Acceptance: plan provides bounded repairs and deterministic regression checks for Compose project-directory selection, campaign lease recovery after a failed running-state commit, instance-owned DNS-negative cache operations, and SSH/RDP enrollment/outcome evidence.
+
+### 2026-12-13 — O-01 narrow management-port trial
+- Base SHA: 2473544510a5eb205ecb7d48c4e27a680d0f83a5
+- Status: attempted and rolled back. A user-approved NordVPN TCP 8787 allowlist exception did not restore loopback management access and was removed immediately.
+- Allowed files: `.omo/qa/pipeline-audit/networking.md`, `.agents/STATE.md`, and `policy/protected-files.sha256`.
+- Do-not-touch: Docker networking, broad/subnet allowlists, scanner ports, target traffic/feed, and retention behavior pending a separate policy design.
+- Acceptance: record the failed narrow-port experiment and rollback; preserve connected VPN and in-container healthy service.
