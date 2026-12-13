@@ -1054,3 +1054,54 @@ func TestTaskLLMTransientFailureCooldown(t *testing.T) {
 		t.Fatalf("cooldown recovery=%+v err=%v", got, err)
 	}
 }
+
+func TestTaskHeartbeatFloorOnCreateAndSchemaRepair(t *testing.T) {
+	d, _, _ := testSetup(t)
+	defer d.Close()
+	task, err := d.CreateTask("hb fixture", "hb-goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = d.Exec(`DELETE FROM tasks WHERE id=$1`, task.ID) }()
+	if task.PlanHeartbeatSeconds != MinPlanHeartbeatSeconds {
+		t.Fatalf("created heartbeat = %d, want %d", task.PlanHeartbeatSeconds, MinPlanHeartbeatSeconds)
+	}
+	if _, err := d.Exec(`UPDATE tasks SET plan_heartbeat_seconds=300 WHERE id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`UPDATE schema_version SET hash='bogus' WHERE version=$1`, schemaVersion); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	conn, err := d.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := applySchemaOnce(ctx, conn); err != nil {
+		t.Fatalf("applySchemaOnce: %v", err)
+	}
+	var hb int
+	if err := d.QueryRow(`SELECT plan_heartbeat_seconds FROM tasks WHERE id=$1`, task.ID).Scan(&hb); err != nil {
+		t.Fatal(err)
+	}
+	if hb != MinPlanHeartbeatSeconds {
+		t.Fatalf("heartbeat after schema repair = %d, want %d", hb, MinPlanHeartbeatSeconds)
+	}
+	// An explicit valid value above the floor is unchanged by repair.
+	if _, err := d.Exec(`UPDATE tasks SET plan_heartbeat_seconds=900 WHERE id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`UPDATE schema_version SET hash='bogus' WHERE version=$1`, schemaVersion); err != nil {
+		t.Fatal(err)
+	}
+	if err := applySchemaOnce(ctx, conn); err != nil {
+		t.Fatalf("applySchemaOnce again: %v", err)
+	}
+	if err := d.QueryRow(`SELECT plan_heartbeat_seconds FROM tasks WHERE id=$1`, task.ID).Scan(&hb); err != nil {
+		t.Fatal(err)
+	}
+	if hb != 900 {
+		t.Fatalf("heartbeat above floor after repair = %d, want 900", hb)
+	}
+}

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"sync"
 	"testing"
 	"time"
 
@@ -39,75 +38,6 @@ CASE WHEN $2='leased' THEN 'test' ELSE '' END) RETURNING id`,
 		t.Fatal(err)
 	}
 	return id
-}
-
-func TestCampaignWorkClaimsSkipLockedAndPriorityOrder(t *testing.T) {
-	m, prefix := campaignWorkFixture(t)
-	ctx := context.Background()
-	insertCampaignWork(t, m, prefix+"-p2.test", "two.test", 2, 99, "pending", 0)
-	insertCampaignWork(t, m, prefix+"-p0.test", "zero.test", 0, 1, "pending", 0)
-	insertCampaignWork(t, m, prefix+"-p1.test", "one.test", 1, 500, "pending", 0)
-
-	first, err := m.claimCampaignWork(ctx, "ordered", time.Minute, 0)
-	if err != nil || first == nil {
-		t.Fatalf("first claim = %#v, %v", first, err)
-	}
-	if first.PriorityTier != 0 {
-		t.Fatalf("first tier=%d, want P0", first.PriorityTier)
-	}
-
-	var wg sync.WaitGroup
-	claimed := make(chan *campaignWorkItem, 2)
-	errCh := make(chan error, 2)
-	for _, owner := range []string{"parallel-a", "parallel-b"} {
-		wg.Add(1)
-		go func(owner string) {
-			defer wg.Done()
-			item, err := m.claimCampaignWork(ctx, owner, time.Minute, 0)
-			if err != nil {
-				errCh <- err
-				return
-			}
-			claimed <- item
-		}(owner)
-	}
-	wg.Wait()
-	close(claimed)
-	close(errCh)
-	for err := range errCh {
-		t.Fatal(err)
-	}
-	seen := map[int64]bool{first.ID: true}
-	for item := range claimed {
-		if item == nil {
-			t.Fatal("parallel claimer found no work")
-		}
-		if seen[item.ID] {
-			t.Fatalf("duplicate concurrent claim for item %d", item.ID)
-		}
-		seen[item.ID] = true
-	}
-	if len(seen) != 3 {
-		t.Fatalf("claimed %d items, want 3", len(seen))
-	}
-}
-
-func TestCampaignWorkClaimFairnessCap(t *testing.T) {
-	m, prefix := campaignWorkFixture(t)
-	insertCampaignWork(t, m, prefix+"-a1.test", "one-org", 0, 100, "pending", 0)
-	insertCampaignWork(t, m, prefix+"-a2.test", "one-org", 0, 90, "pending", 0)
-	insertCampaignWork(t, m, prefix+"-b.test", "other-org", 1, 1, "pending", 0)
-	first, err := m.claimCampaignWork(context.Background(), "first", time.Minute, 1)
-	if err != nil || first == nil {
-		t.Fatalf("first claim = %#v, %v", first, err)
-	}
-	second, err := m.claimCampaignWork(context.Background(), "second", time.Minute, 1)
-	if err != nil || second == nil {
-		t.Fatalf("second claim = %#v, %v", second, err)
-	}
-	if first.Organization == second.Organization {
-		t.Fatalf("fairness cap let %q starve other org", first.Organization)
-	}
 }
 
 func TestCampaignRankerTiersFreshnessYieldAndCutSignals(t *testing.T) {
@@ -310,9 +240,6 @@ func TestCampaignLeaseReaperAndNoSchedulerBlobWrite(t *testing.T) {
 	if status != "failed" {
 		t.Fatalf("max-attempt item = %s, want failed", status)
 	}
-	if item, err := m.claimCampaignWork(context.Background(), "retry", time.Minute, 0); err != nil || item == nil || item.ID != pending {
-		t.Fatalf("reclaimed claim=%#v, %v", item, err)
-	}
 
 	_, _ = m.pg.Exec(`DELETE FROM scheduler_state WHERE key=$1`, campaignSchedStateKey)
 	t.Setenv(campaignEnabledEnv, "1")
@@ -354,20 +281,31 @@ func TestCampaignLeaseReaperReleasesQueuedTaskReservation(t *testing.T) {
 	}
 }
 
-func TestCampaignLeaseHeartbeatExtendsLease(t *testing.T) {
+func TestCampaignReleaseTargetTerminalDoesNotRecordError(t *testing.T) {
 	m, prefix := campaignWorkFixture(t)
-	id := insertCampaignWork(t, m, prefix+"-heartbeat.test", "heartbeat", 2, 0, "leased", 0)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	stop := m.campaignLeaseHeartbeat(ctx, id, "test", 200*time.Millisecond, 10*time.Millisecond)
-	defer stop()
-	time.Sleep(100 * time.Millisecond)
-	var until time.Time
-	var owner, status string
-	if err := m.pg.QueryRow(`SELECT leased_until,lease_owner,status FROM campaign_work_items WHERE id=$1`, id).Scan(&until, &owner, &status); err != nil {
+	t.Setenv(campaignEnabledEnv, "1")
+	target := prefix + "-terminal.test"
+	if ok, reason := m.campaignAdmitTarget(target, 1); !ok {
+		t.Fatalf("admit: %s", reason)
+	}
+	m.campaignReleaseTarget(target)
+	var status, lastErr string
+	var attempts int
+	if err := m.pg.QueryRow(`SELECT status, attempts, last_error FROM campaign_work_items WHERE target=$1 AND kind='campaign'`, target).Scan(&status, &attempts, &lastErr); err != nil {
 		t.Fatal(err)
 	}
-	if !until.After(time.Now()) {
-		t.Fatalf("heartbeat did not extend lease: %s (%s/%s)", until, owner, status)
+	if status != "done" || attempts != 0 || lastErr != "" {
+		t.Fatalf("terminal release = %s/%d/%q, want done/0/empty", status, attempts, lastErr)
+	}
+	// Admission failure path records one attempt plus the stable reason.
+	if ok, reason := m.campaignAdmitTarget(target, 1); !ok {
+		t.Fatalf("re-admit: %s", reason)
+	}
+	m.campaignReleaseTargetWithError(target, "intake_http_403")
+	if err := m.pg.QueryRow(`SELECT status, attempts, last_error FROM campaign_work_items WHERE target=$1 AND kind='campaign'`, target).Scan(&status, &attempts, &lastErr); err != nil {
+		t.Fatal(err)
+	}
+	if status != "done" || attempts != 1 || lastErr != "intake_http_403" {
+		t.Fatalf("error release = %s/%d/%q, want done/1/intake_http_403", status, attempts, lastErr)
 	}
 }

@@ -154,6 +154,24 @@ type Server struct {
 	// default on first use. campaignTimingMu serializes that lazy initialization.
 	campaignTimingMu sync.Mutex
 	campaignTiming   *campaignTiming
+	// vpnStatusFn overrides the boot-time VPN probe in tests; nil uses vpn.Status.
+	// The intake/task-creation gates call vpn.Status directly and are unchanged.
+	vpnStatusFn func() (string, error)
+	// Feed intake failure state (T-02): bounded backoff and authenticated
+	// telemetry only. Holds stable reason classes and timestamps, never
+	// targets, response bodies, or raw probe/DB output.
+	feedStateMu             sync.Mutex
+	feedConsecFailures      int
+	feedLastFailureClass    string
+	feedLastFailureLogAt    time.Time
+	feedLastFailureLogClass string
+	feedSuppressedFailures  int
+	feedLastSuccessAt       time.Time
+	feedNowFn               func() time.Time
+	vpnTelemetryMu          sync.Mutex
+	vpnTelemetryState       string
+	vpnTelemetryCheckedAt   time.Time
+	vpnTelemetryProbeErr    bool
 	// egressProbeFn overrides the egress-gate HTTP probe in tests.
 	egressProbeFn func(context.Context, string) (string, error)
 	// campaignStartFn overrides the delayed campaign start in tests.
@@ -339,6 +357,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	m.AddTerminalHook(s.typedCleanupTerminalHook)
 	if pg := m.PG(); pg != nil {
 		s.healthDB = pg
+		dnsNegativeMarkFn = pg.MarkDNSNegative
+		dnsNegativeCheckFn = pg.DNSNegativeActive
 		config.CurrentCredentialSettings = func() (discovery, consent *bool) {
 			read := func(key string) (*bool, bool) {
 				value, ok, err := pg.GetSetting(key)
@@ -574,7 +594,28 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.startTaskArchiveWorker()
 	go s.operationalAlertLoop()
 	s.wireInterceptReviewer()
+	s.logBootVPNStatus()
 	return s
+}
+
+// logBootVPNStatus runs the same VPN probe used by intake once at startup for
+// observability only. It never gates startup and never exposes raw probe output
+// (which can carry hostnames/IPs) or any field on /api/health.
+func (s *Server) logBootVPNStatus() {
+	fn := s.vpnStatusFn
+	if fn == nil {
+		fn = vpn.Status
+	}
+	_, err := fn()
+	if err == nil {
+		log.Printf("[vpn] boot probe: connected")
+		return
+	}
+	reason := "probe_failed"
+	if strings.HasPrefix(err.Error(), "VPN is not connected") {
+		reason = "disconnected"
+	}
+	log.Printf("[vpn] boot probe: unavailable (%s)", reason)
 }
 
 // Restored deadline and worker loops must inherit the same context as new tasks,

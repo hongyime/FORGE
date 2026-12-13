@@ -339,6 +339,33 @@ func (s *Server) hasReadyQueuedTask(excludeID string) bool {
 	return false
 }
 
+// markTaskRunning persists status=running at the moment work actually starts
+// (after LLM preflight and campaign capacity succeed). It deliberately does
+// not stamp first_run_at: that field remains the timeout clock, set only by
+// the timeout machinery. Returns false when persistence fails so the caller
+// must not start work.
+func (s *Server) markTaskRunning(t *Task) bool {
+	if s.m == nil || s.m.pg == nil {
+		return true
+	}
+	current := t.lifecycleSnapshot().Status
+	if current == "running" {
+		return true
+	}
+	if err := s.m.ApplyTaskAdmission(t.ID, current, "running", false, modeBootstrapOrResume(t), false); err != nil {
+		log.Printf("[task] task %s could not persist running status: %v", t.ID, err)
+		return false
+	}
+	return true
+}
+
+func modeBootstrapOrResume(t *Task) string {
+	if t.lifecycleSnapshot().QueueMode == "bootstrap" {
+		return "bootstrap"
+	}
+	return "resume"
+}
+
 func (s *Server) startAdmittedTask(t *Task, mode string) {
 	probeCtx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	err := s.preflightTaskLLM(probeCtx, t)
@@ -372,6 +399,10 @@ func (s *Server) startAdmittedTask(t *Task, mode string) {
 		if !s.engine.beginTaskOperation(t.ID) {
 			return
 		}
+		if !s.markTaskRunning(t) {
+			s.engine.decInflight(t.ID)
+			return
+		}
 		// A first-run task may have kept the Engine pause barrier while waiting
 		// in the concurrency queue. Clear it only after operation admission, or
 		// startTaskEngine's first execContextFor call would return a cancelled
@@ -386,9 +417,15 @@ func (s *Server) startAdmittedTask(t *Task, mode string) {
 		return
 	}
 	if _, ok := classifyTypedGoal(t.Goal); ok {
+		if !s.markTaskRunning(t) {
+			return
+		}
 		s.engine.Resume(t)
 		s.launchTypedGoalLadder(t)
 		s.engine.startDeadlineCoordinator(s.ctx, t)
+		return
+	}
+	if !s.markTaskRunning(t) {
 		return
 	}
 	s.engine.Run(s.ctx, t)

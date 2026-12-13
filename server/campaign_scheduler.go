@@ -33,11 +33,9 @@ const (
 	campaignP95MemEnv     = "FORGE_CAMPAIGN_P95_WORKER_MEMORY_MB"
 	// campaignSchedStateKey is retained only for cleanup of old installations;
 	// campaign scheduling no longer reads or writes this scheduler_state blob.
-	campaignSchedStateKey       = "campaign:scheduler_state"
-	campaignMaxActiveDef        = 2
-	campaignMemReserveDefaultMB = 4096
-	campaignLeaseReapInterval   = time.Minute
-	campaignLeaseMaxAttempts    = 3
+	campaignSchedStateKey     = "campaign:scheduler_state"
+	campaignLeaseReapInterval = time.Minute
+	campaignLeaseMaxAttempts  = 3
 )
 
 var campaignCPUCount = runtime.NumCPU
@@ -190,7 +188,7 @@ func (m *Manager) campaignAttachTask(target string, taskID int64) error {
 	if m == nil || m.pg == nil || taskID <= 0 {
 		return fmt.Errorf("campaign reservation: task id is required")
 	}
-	res, err := m.pg.Exec(`UPDATE campaign_work_items SET task_id=$2
+	res, err := m.pg.Exec(`UPDATE campaign_work_items SET task_id=$2, last_error=''
 WHERE target=$1 AND kind='campaign' AND status='pending'`, strings.ToLower(strings.TrimSpace(target)), taskID)
 	if err != nil {
 		return err
@@ -248,7 +246,8 @@ WHERE target=$1 AND kind='campaign' AND status='pending'`, target, workers)
 }
 
 // campaignReleaseTarget releases a target's admission reservation. Releasing an
-// unknown target is a no-op, so it is safe on the terminal hook.
+// unknown target is a no-op, so it is safe on the terminal hook. Normal terminal
+// release is non-error: it never increments attempts or invents an error.
 func (m *Manager) campaignReleaseTarget(target string) {
 	if m == nil || m.pg == nil {
 		return
@@ -256,6 +255,19 @@ func (m *Manager) campaignReleaseTarget(target string) {
 	_, _ = m.pg.Exec(`UPDATE campaign_work_items
 SET status='done', lease_owner='', leased_until=NULL
 WHERE target=$1 AND kind='campaign' AND status IN ('pending','leased')`, strings.ToLower(strings.TrimSpace(target)))
+}
+
+// campaignReleaseTargetWithError releases a reservation after a failed intake
+// admission. It records one bounded attempt and a stable reason code in the same
+// atomic UPDATE so the failure is queryable without parsing logs. reason must be
+// a stable class (for example intake_http_403), never a raw body or target.
+func (m *Manager) campaignReleaseTargetWithError(target, reason string) {
+	if m == nil || m.pg == nil {
+		return
+	}
+	_, _ = m.pg.Exec(`UPDATE campaign_work_items
+SET status='done', lease_owner='', leased_until=NULL, attempts=attempts+1, last_error=$2
+WHERE target=$1 AND kind='campaign' AND status IN ('pending','leased')`, strings.ToLower(strings.TrimSpace(target)), reason)
 }
 
 func (m *Manager) campaignSchedulerSnapshot() (active, slots, limit, budget int) {
@@ -283,97 +295,6 @@ func campaignOrganization(target string) string {
 		return root
 	}
 	return strings.ToLower(strings.TrimSpace(target))
-}
-
-type campaignWorkItem struct {
-	ID           int64
-	Target       string
-	Kind         string
-	Class        string
-	Status       string
-	Organization string
-	LeaseOwner   string
-	LeasedUntil  sql.NullTime
-	Attempts     int
-	PriorityTier int
-	Priority     int
-	Payload      []byte
-}
-
-func scanCampaignWork(row interface{ Scan(...any) error }) (*campaignWorkItem, error) {
-	item := &campaignWorkItem{}
-	err := row.Scan(&item.ID, &item.Target, &item.Kind, &item.Class, &item.Status,
-		&item.Organization, &item.LeaseOwner, &item.LeasedUntil, &item.Attempts,
-		&item.PriorityTier, &item.Priority, &item.Payload)
-	return item, err
-}
-
-const campaignWorkColumns = `c.id,c.target,c.kind,c.class,c.status,c.organization,c.lease_owner,c.leased_until,c.attempts,c.priority_tier,c.priority,c.payload`
-
-// claimCampaignWork leases one pending item in a short transaction. Tool work
-// happens after this function returns, so the row lock is never held for it.
-func (m *Manager) claimCampaignWork(ctx context.Context, owner string, lease time.Duration, perOrgCap int) (*campaignWorkItem, error) {
-	if m == nil || m.pg == nil {
-		return nil, nil
-	}
-	if lease <= 0 {
-		lease = time.Minute
-	}
-	tx, err := m.pg.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback() //nolint:errcheck
-	row := tx.QueryRowContext(ctx, `WITH held AS (
- SELECT organization, count(*) AS n FROM campaign_work_items
- WHERE status='leased' GROUP BY organization
-), candidate AS (
- SELECT c.id FROM campaign_work_items c
- LEFT JOIN held h ON h.organization = c.organization
- WHERE c.status='pending' AND ($3 <= 0 OR c.organization='' OR COALESCE(h.n, 0) < $3)
- ORDER BY c.priority_tier ASC, c.priority DESC, c.id ASC
- FOR UPDATE OF c SKIP LOCKED LIMIT 1
-)
-UPDATE campaign_work_items c SET status='leased', lease_owner=$1,
- leased_until=now()+$2::interval FROM candidate WHERE c.id=candidate.id
-RETURNING `+campaignWorkColumns, owner, lease.String(), perOrgCap)
-	item, err := scanCampaignWork(row)
-	if err == sql.ErrNoRows {
-		return nil, tx.Commit()
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return item, nil
-}
-
-func (m *Manager) campaignLeaseHeartbeat(ctx context.Context, id int64, owner string, lease, every time.Duration) func() {
-	if every <= 0 || every >= lease {
-		every = lease / 3
-	}
-	if every <= 0 {
-		every = time.Second
-	}
-	done := make(chan struct{})
-	go func() {
-		ticker := time.NewTicker(every)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-done:
-				return
-			case <-ticker.C:
-				_, _ = m.pg.ExecContext(ctx, `UPDATE campaign_work_items SET leased_until=now()+$3::interval
-WHERE id=$1 AND status='leased' AND lease_owner=$2`, id, owner, lease.String())
-			}
-		}
-	}()
-	return func() { close(done) }
 }
 
 // reapExpiredCampaignWork returns abandoned items to pending and accounts for

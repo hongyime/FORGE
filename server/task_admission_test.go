@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -1025,5 +1026,35 @@ func TestAdmissionReaperResetReleasesDeadOwner(t *testing.T) {
 	}
 	if !queued {
 		t.Fatal("reaper reset left the task unqueued")
+	}
+}
+
+func TestMarkTaskRunningPersistsWithoutFirstRunStamp(t *testing.T) {
+	s, m := newCreationTestServer(t)
+	created, err := m.CreateTask("running fixture", "running-goal.test", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = m.DeleteTask(created.ID, DeleteTaskOptions{}) })
+	task, ok := m.Task(created.ID)
+	if !ok || task == nil {
+		t.Fatalf("task %s not loaded", created.ID)
+	}
+	if !s.markTaskRunning(task) {
+		t.Fatal("markTaskRunning returned false")
+	}
+	var status string
+	var firstRun sql.NullTime
+	if err := m.pg.QueryRow(`SELECT status, first_run_at FROM tasks WHERE id=$1`, mustTaskID(t, created.ID)).Scan(&status, &firstRun); err != nil {
+		t.Fatal(err)
+	}
+	if status != "running" {
+		t.Fatalf("persisted status = %q, want running", status)
+	}
+	if firstRun.Valid {
+		t.Fatalf("first_run_at = %v, want NULL for timeout-free task (timeout clock only)", firstRun.Time)
+	}
+	if got := task.lifecycleSnapshot().Status; got != "running" {
+		t.Fatalf("in-memory status = %q, want running", got)
 	}
 }

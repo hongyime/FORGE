@@ -257,3 +257,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: per .omo/plans/forge-pipeline-audit-fixes-2026-12-13.md tickets T-01, T-02, T-04, T-07
 - Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt
 - Acceptance: irreversible feed drops persist on intake failure while selected lines stay queued; backoff only on intake HTTP failure; telemetry carries VPN/intake state on the authenticated endpoint only; rejected.log carries stable reason codes, never raw intake errors.
+
+### 2026-12-13 — pipeline audit fixes completion (T-03/T-05/T-06/T-11/T-12/T-13/T-15)
+- Base SHA: 06749368
+- Allowed files: per .omo/plans/forge-pipeline-audit-fixes-2026-12-13.md tickets T-03, T-05, T-06, T-11, T-12, T-13, T-15
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt
+- Acceptance: admission failures record attempts+last_error atomically; genuinely started tasks persist running without stamping first_run_at; heartbeat floor 600 on create/repair/read; 24h cross-producer DNS-negative cache; dead claim path and test-only constants removed; compose gid deterministic via wrapper with fail-closed interpolation.

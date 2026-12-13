@@ -12,7 +12,6 @@ import (
 
 const (
 	syntheticCampaignOrganizations = 50
-	syntheticCampaignPerOrgCap     = 2
 )
 
 func TestCampaignSyntheticCampaigns(t *testing.T) {
@@ -29,18 +28,15 @@ func TestCampaignSyntheticCampaigns(t *testing.T) {
 				_, _ = m.pg.Exec(`DELETE FROM campaign_work_items WHERE target LIKE $1`, prefix+"%")
 			})
 			report := runSyntheticCampaign(t, m, prefix, size)
-			t.Logf("synthetic campaign targets=%d tiers=P0:%d P1:%d P2:%d P3:%d p0_first=true claims=%d max_org_leases=%d cap=%d elapsed=%s",
-				size, report.tiers[0], report.tiers[1], report.tiers[2], report.tiers[3], report.claims,
-				report.maxOrgLeases, syntheticCampaignPerOrgCap, report.elapsed)
+			t.Logf("synthetic campaign targets=%d tiers=P0:%d P1:%d P2:%d P3:%d elapsed=%s",
+				size, report.tiers[0], report.tiers[1], report.tiers[2], report.tiers[3], report.elapsed)
 		})
 	}
 }
 
 type syntheticCampaignReport struct {
-	tiers        [4]int
-	claims       int
-	maxOrgLeases int
-	elapsed      time.Duration
+	tiers   [4]int
+	elapsed time.Duration
 }
 
 func runSyntheticCampaign(t *testing.T, m *Manager, prefix string, size int) syntheticCampaignReport {
@@ -82,35 +78,6 @@ func runSyntheticCampaign(t *testing.T, m *Manager, prefix string, size int) syn
 			expected[0], expected[1], expected[2], expected[3])
 	}
 
-	claimTiers := make([]int, 0, size)
-	for len(claimTiers) < size {
-		item, err := m.claimCampaignWork(ctx, fmt.Sprintf("synthetic-%d", len(claimTiers)), time.Minute, syntheticCampaignPerOrgCap)
-		if err != nil {
-			t.Fatalf("claim synthetic item %d: %v", len(claimTiers), err)
-		}
-		if item == nil {
-			max := assertSyntheticLeaseCaps(t, m, prefix)
-			if max > report.maxOrgLeases {
-				report.maxOrgLeases = max
-			}
-			if _, err := m.pg.ExecContext(ctx, `UPDATE campaign_work_items
-SET status='done', lease_owner='', leased_until=NULL
-WHERE target LIKE $1 AND status='leased'`, prefix+"%"); err != nil {
-				t.Fatalf("complete synthetic lease wave: %v", err)
-			}
-			continue
-		}
-		claimTiers = append(claimTiers, item.PriorityTier)
-	}
-	if max := assertSyntheticLeaseCaps(t, m, prefix); max > report.maxOrgLeases {
-		report.maxOrgLeases = max
-	}
-	for i := 0; i < expected[0]; i++ {
-		if claimTiers[i] != 0 {
-			t.Fatalf("claim %d tier=P%d, want P0 before lower-priority work", i, claimTiers[i])
-		}
-	}
-	report.claims = len(claimTiers)
 	report.elapsed = time.Since(started)
 	return report
 }
@@ -162,32 +129,4 @@ WHERE target LIKE $1 GROUP BY priority_tier`, prefix+"%")
 		t.Fatal(err)
 	}
 	return tiers
-}
-
-func assertSyntheticLeaseCaps(t *testing.T, m *Manager, prefix string) int {
-	t.Helper()
-	rows, err := m.pg.Query(`SELECT organization,count(*) FROM campaign_work_items
-WHERE target LIKE $1 AND status='leased' GROUP BY organization`, prefix+"%")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	max := 0
-	for rows.Next() {
-		var organization string
-		var leases int
-		if err := rows.Scan(&organization, &leases); err != nil {
-			t.Fatal(err)
-		}
-		if leases > syntheticCampaignPerOrgCap {
-			t.Fatalf("organization %q has %d leased items, cap=%d", organization, leases, syntheticCampaignPerOrgCap)
-		}
-		if leases > max {
-			max = leases
-		}
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return max
 }

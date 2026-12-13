@@ -602,7 +602,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     admission_source TEXT NOT NULL DEFAULT 'manual'
                      CHECK (admission_source IN ('manual','feed','endpoint')),
     timeout_seconds INTEGER NOT NULL DEFAULT 0,
-    plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 300,
+    plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 600,
     coverage_enabled BOOLEAN NOT NULL DEFAULT true,
     pinned_at      TIMESTAMPTZ,
     first_run_at   TIMESTAMPTZ,
@@ -618,7 +618,9 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)          WHERE dele
 DROP TRIGGER IF EXISTS trg_tasks_upd ON tasks;
 CREATE TRIGGER trg_tasks_upd BEFORE UPDATE ON tasks
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 300;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 600;
+ALTER TABLE tasks ALTER COLUMN plan_heartbeat_seconds SET DEFAULT 600;
+UPDATE tasks SET plan_heartbeat_seconds = 600 WHERE plan_heartbeat_seconds < 600;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coverage_enabled BOOLEAN NOT NULL DEFAULT true;
 -- queued_at makes admission FIFO reflect the actual enqueue order rather than the
@@ -1103,6 +1105,7 @@ CREATE TABLE IF NOT EXISTS campaign_work_items (
     lease_owner  TEXT NOT NULL DEFAULT '',
     leased_until TIMESTAMPTZ,
     attempts     INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error   TEXT NOT NULL DEFAULT '',
     priority_tier SMALLINT NOT NULL DEFAULT 3 CHECK (priority_tier BETWEEN 0 AND 3),
     priority     INTEGER NOT NULL DEFAULT 0,
     payload      JSONB NOT NULL DEFAULT '{}',
@@ -1116,6 +1119,7 @@ CREATE INDEX IF NOT EXISTS idx_campaign_work_target ON campaign_work_items(targe
 CREATE INDEX IF NOT EXISTS idx_campaign_work_claim ON campaign_work_items(status, priority_tier, priority DESC, id);
 CREATE INDEX IF NOT EXISTS idx_campaign_work_org_status ON campaign_work_items(organization, status);
 ALTER TABLE campaign_work_items ADD COLUMN IF NOT EXISTS task_id BIGINT REFERENCES tasks(id) ON DELETE SET NULL;
+ALTER TABLE campaign_work_items ADD COLUMN IF NOT EXISTS last_error TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_campaign_work_task ON campaign_work_items(task_id) WHERE task_id IS NOT NULL;
 DROP TRIGGER IF EXISTS trg_campaign_work_items_upd ON campaign_work_items;
 CREATE TRIGGER trg_campaign_work_items_upd BEFORE UPDATE ON campaign_work_items

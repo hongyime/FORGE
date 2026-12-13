@@ -296,3 +296,34 @@ func TestTargetLeaseCompoundedExponentialBackoff(t *testing.T) {
 		t.Fatal("exhausted lease should never be claimed")
 	}
 }
+
+func TestDNSNegativeMarkerBlocksAllKindsUntilExpiry(t *testing.T) {
+	d, prefix := targetLeaseFixture(t)
+	target := prefix + "dead.example.com"
+
+	if err := d.MarkDNSNegative(target); err != nil {
+		t.Fatal(err)
+	}
+	active, err := d.DNSNegativeActive(target)
+	if err != nil || !active {
+		t.Fatalf("active after mark = %v, %v; want true", active, err)
+	}
+	for _, kind := range []string{"root_domain", "seed", "subdomain"} {
+		won, err := d.ClaimTargetLease(target, kind)
+		if err != nil || won {
+			t.Fatalf("claim kind=%s under marker = %v, %v; want false", kind, won, err)
+		}
+	}
+	if _, err := d.Exec(`UPDATE target_leases SET updated_at = now() - interval '25 hours'
+WHERE target=$1 AND kind='dns_negative'`, target); err != nil {
+		t.Fatal(err)
+	}
+	active, err = d.DNSNegativeActive(target)
+	if err != nil || active {
+		t.Fatalf("active after expiry = %v, %v; want false", active, err)
+	}
+	won, err := d.ClaimTargetLease(target, "root_domain")
+	if err != nil || !won {
+		t.Fatalf("claim after expiry = %v, %v; want true", won, err)
+	}
+}

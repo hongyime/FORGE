@@ -94,12 +94,6 @@ func TestOutcomeGuards(t *testing.T) {
 		}
 	})
 
-	t.Run("campaign cap unchanged", func(t *testing.T) {
-		if campaignMaxActiveDef != 2 {
-			t.Fatalf("campaignMaxActiveDef = %d, want 2", campaignMaxActiveDef)
-		}
-	})
-
 	t.Run("schema adds no table", func(t *testing.T) {
 		raw, err := os.ReadFile(filepath.Join(root, "db", "schema.sql"))
 		if err != nil {

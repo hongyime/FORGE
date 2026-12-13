@@ -43,11 +43,64 @@ func CalculateTargetBackoff(attempts int) time.Duration {
 	return BaseTargetLeaseBackoff * time.Duration(1<<shift)
 }
 
+// dnsNegativeKind is the lease kind holding cross-producer negative DNS
+// markers. It never carries a task; ClaimTargetLease consults it before any
+// producer kind so an unresolvable target is enqueued at most once per window.
+const dnsNegativeKind = "dns_negative"
+
+// DNSNegativeWindow bounds negative DNS caching: after expiry a fresh
+// resolver attempt is allowed, so a recovered host is never suppressed forever.
+const DNSNegativeWindow = 24 * time.Hour
+
+// shortcut: DNS rejection is cached for 24 hours, replace with resolver-health-aware retry if transient DNS failures become material.
+func (d *DB) MarkDNSNegative(target string) error {
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target == "" {
+		return fmt.Errorf("target lease: target is required")
+	}
+	_, err := d.Exec(`
+INSERT INTO target_leases(target, kind, state, last_error)
+VALUES ($1, $2, 'failed', 'unresolvable_target')
+ON CONFLICT (target, kind) DO UPDATE
+SET state = 'failed', task_id = NULL, last_error = 'unresolvable_target', updated_at = now()`,
+		target, dnsNegativeKind)
+	if err != nil {
+		return fmt.Errorf("mark DNS-negative target: %w", err)
+	}
+	return nil
+}
+
+// DNSNegativeActive reports whether target holds an unexpired negative DNS marker.
+func (d *DB) DNSNegativeActive(target string) (bool, error) {
+	target = strings.ToLower(strings.TrimSpace(target))
+	if target == "" {
+		return false, nil
+	}
+	var active bool
+	err := d.QueryRow(`SELECT EXISTS(
+SELECT 1 FROM target_leases
+WHERE target = $1 AND kind = $2 AND updated_at > now() - $3::interval)`,
+		target, dnsNegativeKind, DNSNegativeWindow.String()).Scan(&active)
+	if err != nil {
+		return false, fmt.Errorf("check DNS-negative target: %w", err)
+	}
+	return active, nil
+}
+
 // ClaimTargetLease inserts the lease and reports whether this caller won it.
 // A false result means the target was already claimed under the same kind.
 func (d *DB) ClaimTargetLease(target, kind string) (bool, error) {
 	if strings.TrimSpace(target) == "" || strings.TrimSpace(kind) == "" {
 		return false, fmt.Errorf("target lease: target and kind are required")
+	}
+	if kind != dnsNegativeKind {
+		active, err := d.DNSNegativeActive(target)
+		if err != nil {
+			return false, err
+		}
+		if active {
+			return false, nil
+		}
 	}
 	// A released (done/failed) lease may be claimed again. Requeued leases can only
 	// be claimed once their compounded backoff has elapsed. Exhausted leases are permanently locked.
