@@ -5,7 +5,15 @@ import (
 	"time"
 )
 
-const RetentionDays = 7
+// TransientRetention is the approved lifetime of transient operational
+// history (server logs, guard audit, terminal notification history). The
+// scheduled caller passes now.Add(-TransientRetention) as the cutoff.
+const TransientRetention = 24 * time.Hour
+
+// StaleDeliveryRetention is the explicit stale-work cutoff for pending or
+// sending notification deliveries: they stay protected until this age even
+// though terminal history purges at TransientRetention.
+const StaleDeliveryRetention = 7 * 24 * time.Hour
 
 type RetentionStats struct {
 	ServerLogs             int64 `json:"server_logs"`
@@ -30,7 +38,10 @@ func (d *DB) PurgeRetainedRecords(ctx context.Context, before time.Time, limit i
 		*target, _ = res.RowsAffected()
 		return nil
 	}
-	stuckCutoff := before.Add(-RetentionDays * 24 * time.Hour)
+	// With the scheduled cutoff (now-TransientRetention) this resolves to
+	// now-StaleDeliveryRetention: pending/sending work is deletable only
+	// once it is stale, never merely because it is past transient age.
+	stuckCutoff := before.Add(-(StaleDeliveryRetention - TransientRetention))
 	if err := deleteBatch(`DELETE FROM server_logs WHERE id IN (SELECT id FROM server_logs WHERE created_at < $1 ORDER BY id LIMIT $2)`, &out.ServerLogs, before, limit); err != nil {
 		return out, err
 	}

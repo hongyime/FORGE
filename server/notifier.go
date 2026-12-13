@@ -150,7 +150,7 @@ func (n *Notifier) purgeRetention(ctx context.Context) {
 	}
 	n.lastRetention = time.Now()
 	n.mu.Unlock()
-	stats, err := n.pg.PurgeRetainedRecords(ctx, time.Now().Add(-db.RetentionDays*24*time.Hour), 1000)
+	stats, err := n.pg.PurgeRetainedRecords(ctx, time.Now().Add(-db.TransientRetention), 1000)
 	if err != nil {
 		log.Printf("[retention] purge failed: %v", err)
 		return

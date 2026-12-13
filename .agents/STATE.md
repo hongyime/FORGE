@@ -319,3 +319,18 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Acceptance: 23h/25h server_logs/guard/notification boundary and
   pending-at-25h-vs-7-day-stale tests exist and fail before implementation.
   Verified red: `go vet ./db` exit 1, `undefined: TransientRetention`.
+
+### 2026-12-13 — retention RM-02 transient 24h purge
+- Base SHA: 7fa0414a
+- Allowed files: db/retention.go, server/notifier.go, .agents/STATE.md,
+  policy/protected-files.sha256 (RM-01 tests already landed)
+- Do-not-touch: references/, AGENTS.md, targets/scopes, Docker/VPN/host
+  networking, production data, frozen selfscan files
+- Acceptance: RetentionDays replaced by TransientRetention (24h) +
+  StaleDeliveryRetention (7d); scheduled caller uses the 24h cutoff; bounded
+  1000-row batches and aggregate-only log unchanged. Verified: in-network
+  disposable-DB run of the three retention tests PASS (exit 0);
+  `go vet ./db ./server` exit 0; clean-env focused run exit 0 (DB tests skip
+  without DSN by design). Host-side test-with-pg cannot reach the container
+  IP (O-01 dial timeout, tests skip after ping retries) — in-network docker
+  run against forge-postgres-1/forge_test used instead, DSN never printed.
