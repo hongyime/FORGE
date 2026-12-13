@@ -155,8 +155,8 @@ func (n *Notifier) purgeRetention(ctx context.Context) {
 		log.Printf("[retention] purge failed: %v", err)
 		return
 	}
-	if stats.ServerLogs+stats.GuardAudit+stats.NotificationDeliveries+stats.NotificationEvents+stats.ChannelTombstones > 0 {
-		log.Printf("[retention] purged logs=%d guard_audit=%d deliveries=%d events=%d channel_tombstones=%d", stats.ServerLogs, stats.GuardAudit, stats.NotificationDeliveries, stats.NotificationEvents, stats.ChannelTombstones)
+	if stats.ServerLogs+stats.GuardAudit+stats.NotificationDeliveries+stats.NotificationEvents+stats.ChannelTombstones+stats.AttemptDetailsScrubbed+stats.TaskPhasesScrubbed > 0 {
+		log.Printf("[retention] purged logs=%d guard_audit=%d deliveries=%d events=%d channel_tombstones=%d attempts_scrubbed=%d phases_scrubbed=%d", stats.ServerLogs, stats.GuardAudit, stats.NotificationDeliveries, stats.NotificationEvents, stats.ChannelTombstones, stats.AttemptDetailsScrubbed, stats.TaskPhasesScrubbed)
 	}
 }
 

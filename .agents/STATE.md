@@ -334,3 +334,17 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   without DSN by design). Host-side test-with-pg cannot reach the container
   IP (O-01 dial timeout, tests skip after ping retries) — in-network docker
   run against forge-postgres-1/forge_test used instead, DSN never printed.
+
+### 2026-12-13 — retention RM-03 compact metadata scrubs
+- Base SHA: 1e071648
+- Allowed files: db/retention.go, db/retention_test.go, server/notifier.go,
+  server/tactical_post.go, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, targets/scopes, Docker/VPN/host
+  networking, production data, frozen selfscan files
+- Acceptance: PurgeRetainedRecords scrubs task_attempt_outcomes.detail
+  (rows retained) and terminal-only task_phases blocked_reason/evidence in
+  bounded batches; active tasks untouched; second run scrubs zero; stats
+  carry counts only. recordAttempt audit: tactical_post raw err.Error()
+  replaced with stable `queue_archive_failed`; other callers already stable
+  or empty. Verified red (undefined AttemptDetailsScrubbed) then green:
+  in-network retention tests PASS exit 0, `go vet ./db ./server` exit 0.

@@ -201,3 +201,123 @@ func TestPurgeRetainedRecordsTransientBoundary(t *testing.T) {
 		t.Fatal("channel tombstone 23h/25h/pending boundary violated")
 	}
 }
+
+// Compact reuse metadata is retained indefinitely, but raw detail is
+// scrubbed after 24h: attempt outcomes keep task/iteration/phase/recipe/
+// outcome/timestamp, and terminal task phases keep status/attempts while
+// blocked_reason and evidence are emptied. Active tasks never change, and
+// a second run scrubs nothing.
+func TestPurgeRetainedRecordsScrubsCompactMetadata(t *testing.T) {
+	d := notifyTestDB(t)
+	ctx := context.Background()
+	now := time.Now()
+	h23 := now.Add(-23 * time.Hour)
+	h25 := now.Add(-25 * time.Hour)
+
+	const secretDetail = "sk-secret-shaped-token-xyz"
+	outcomeTask := int64(92100)
+	t.Cleanup(func() { d.Exec(`DELETE FROM task_attempt_outcomes WHERE task_id=$1`, outcomeTask) })
+	insertOutcome := func(iter int, detail string, ts time.Time) int64 {
+		t.Helper()
+		var id int64
+		if err := d.QueryRow(`INSERT INTO task_attempt_outcomes(task_id, iteration, phase, recipe_id, outcome, detail, created_at)
+VALUES($1,$2,'exploit','recipe-x','failed',$3,$4) RETURNING id`, outcomeTask, iter, detail, ts).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	outcomeOldSecret := insertOutcome(1, secretDetail, h25)
+	outcomeOldBlank := insertOutcome(2, "", h25)
+	outcomeYoung := insertOutcome(3, "keep-young-detail", h23)
+
+	mkTask := func(status string) int64 {
+		t.Helper()
+		task, err := d.CreateTask("retention scrub fixture", "goal", nil, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			d.Exec(`DELETE FROM task_phases WHERE task_id=$1`, task.ID)
+			_ = d.DeleteTask(task.ID)
+		})
+		if _, err := d.Exec(`UPDATE tasks SET status=$2 WHERE id=$1`, task.ID, status); err != nil {
+			t.Fatal(err)
+		}
+		return task.ID
+	}
+	insertPhase := func(taskID int64, ts time.Time) int64 {
+		t.Helper()
+		var id int64
+		if err := d.QueryRow(`INSERT INTO task_phases(task_id, phase, status, attempts, blocked_reason, evidence, created_at, updated_at)
+VALUES($1,1,'blocked',3,'blocked-sentinel-xyz','["evidence-sentinel"]',$2,$2) RETURNING id`, taskID, ts).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	terminalPhase := insertPhase(mkTask("done"), h25)
+	activePhases := []int64{
+		insertPhase(mkTask("created"), h25),
+		insertPhase(mkTask("running"), h25),
+		insertPhase(mkTask("paused"), h25),
+	}
+
+	stats, err := d.PurgeRetainedRecords(ctx, now.Add(-TransientRetention), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.AttemptDetailsScrubbed != 1 || stats.TaskPhasesScrubbed != 1 {
+		t.Fatalf("scrub stats = %#v, want 1 attempt detail + 1 phase", stats)
+	}
+
+	var detail string
+	if err := d.QueryRow(`SELECT detail FROM task_attempt_outcomes WHERE id=$1`, outcomeOldSecret).Scan(&detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail != "" {
+		t.Fatalf("25h attempt detail survived scrub: %q", detail)
+	}
+	var phaseName, recipeID, outcome string
+	var createdAt time.Time
+	if err := d.QueryRow(`SELECT phase, recipe_id, outcome, created_at FROM task_attempt_outcomes WHERE id=$1`, outcomeOldSecret).Scan(&phaseName, &recipeID, &outcome, &createdAt); err != nil {
+		t.Fatal(err)
+	}
+	if phaseName != "exploit" || recipeID != "recipe-x" || outcome != "failed" || !createdAt.Truncate(time.Microsecond).Equal(h25.Truncate(time.Microsecond)) {
+		t.Fatalf("attempt metadata changed by scrub: %s/%s/%s/%v", phaseName, recipeID, outcome, createdAt)
+	}
+	if err := d.QueryRow(`SELECT detail FROM task_attempt_outcomes WHERE id=$1`, outcomeOldBlank).Scan(&detail); err != nil || detail != "" {
+		t.Fatalf("blank 25h attempt row changed: %q %v", detail, err)
+	}
+	if err := d.QueryRow(`SELECT detail FROM task_attempt_outcomes WHERE id=$1`, outcomeYoung).Scan(&detail); err != nil || detail != "keep-young-detail" {
+		t.Fatalf("23h attempt detail was scrubbed early: %q %v", detail, err)
+	}
+
+	var blockedReason string
+	var evidence []byte
+	var status string
+	var attempts int
+	if err := d.QueryRow(`SELECT blocked_reason, evidence, status, attempts FROM task_phases WHERE id=$1`, terminalPhase).Scan(&blockedReason, &evidence, &status, &attempts); err != nil {
+		t.Fatal(err)
+	}
+	if blockedReason != "" || string(evidence) != "[]" {
+		t.Fatalf("terminal phase not scrubbed: blocked=%q evidence=%s", blockedReason, evidence)
+	}
+	if status != "blocked" || attempts != 3 {
+		t.Fatalf("terminal phase progress changed by scrub: %s/%d", status, attempts)
+	}
+	for _, id := range activePhases {
+		if err := d.QueryRow(`SELECT blocked_reason, evidence FROM task_phases WHERE id=$1`, id).Scan(&blockedReason, &evidence); err != nil {
+			t.Fatal(err)
+		}
+		if blockedReason != "blocked-sentinel-xyz" || string(evidence) != `["evidence-sentinel"]` {
+			t.Fatalf("active phase %d was scrubbed: blocked=%q evidence=%s", id, blockedReason, evidence)
+		}
+	}
+
+	stats2, err := d.PurgeRetainedRecords(ctx, now.Add(-TransientRetention), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats2.AttemptDetailsScrubbed != 0 || stats2.TaskPhasesScrubbed != 0 {
+		t.Fatalf("second purge not idempotent: %#v", stats2)
+	}
+}

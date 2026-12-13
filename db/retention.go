@@ -21,6 +21,8 @@ type RetentionStats struct {
 	NotificationDeliveries int64 `json:"notification_deliveries"`
 	NotificationEvents     int64 `json:"notification_events"`
 	ChannelTombstones      int64 `json:"channel_tombstones"`
+	AttemptDetailsScrubbed int64 `json:"attempt_details_scrubbed"`
+	TaskPhasesScrubbed     int64 `json:"task_phases_scrubbed"`
 }
 
 // PurgeRetainedRecords removes one bounded batch of expired terminal history.
@@ -60,6 +62,21 @@ SELECT e.id FROM notification_events e WHERE e.created_at < $1 AND NOT EXISTS (
 	if err := deleteBatch(`DELETE FROM notification_channels WHERE id IN (
 SELECT c.id FROM notification_channels c WHERE c.deleted_at < $1 AND NOT EXISTS (
  SELECT 1 FROM notification_deliveries d WHERE d.channel_id=c.id AND (d.state IN ($2,$3) AND d.created_at >= $4)) ORDER BY c.id LIMIT $5)`, &out.ChannelTombstones, before, NotifyStatePending, NotifyStateSending, stuckCutoff, limit); err != nil {
+		return out, err
+	}
+	// Compact reuse metadata is retained indefinitely; only raw detail is
+	// scrubbed. Attempt rows keep task/iteration/phase/recipe/outcome/time.
+	if err := deleteBatch(`UPDATE task_attempt_outcomes SET detail='' WHERE id IN (
+SELECT id FROM task_attempt_outcomes WHERE created_at < $1 AND detail <> '' ORDER BY id LIMIT $2)`, &out.AttemptDetailsScrubbed, before, limit); err != nil {
+		return out, err
+	}
+	// Terminal tasks only: a created, running, or paused task is never
+	// scrubbed, however old its phase rows are.
+	if err := deleteBatch(`UPDATE task_phases SET blocked_reason='', evidence='[]'::jsonb WHERE id IN (
+SELECT p.id FROM task_phases p JOIN tasks t ON t.id = p.task_id
+WHERE t.status IN ('done','failed','timeout') AND p.created_at < $1
+AND (p.blocked_reason <> '' OR p.evidence <> '[]'::jsonb)
+ORDER BY p.id LIMIT $2)`, &out.TaskPhasesScrubbed, before, limit); err != nil {
 		return out, err
 	}
 	return out, nil

@@ -576,7 +576,7 @@ func (s *Server) queueSealedArchive(t *Task, taskID int64, iteration int) {
 	}
 	item, err := s.m.PG().QueueTaskArchive(taskID)
 	if err != nil {
-		s.recordAttempt(taskID, "evidence", "archive", "skipped", err.Error())
+		s.recordAttempt(taskID, "evidence", "archive", "skipped", "queue_archive_failed")
 		return
 	}
 	manifest.ArchiveID = item.ID
