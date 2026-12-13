@@ -70,3 +70,25 @@ baseline is configured.
 No account credentials are stored in this repository, and FORGE never manages
 the host VPN. See `docs/capability-program.md` for the broader autonomy
 programme.
+
+## Container group and host probe
+
+The `forge` service runs with the host `nordvpn` group added
+(`group_add`) so it can open the NordVPN socket for the connectivity probe.
+The gid is host-specific: use `scripts/forge-compose.sh` (the only supported
+Compose entrypoint) which resolves and validates `NORDVPN_GID` before
+Compose interpolation — exported environment first, then a literal decimal
+in the compose `.env`, then `getent group nordvpn`. There is no numeric
+default in `docker-compose.yml`; a direct `docker compose` run without a gid
+fails closed. At boot, FORGE logs one sanitized VPN probe line
+(`connected`/`unavailable`); this is observability only and never appears on
+the public `/api/health` endpoint. Authenticated operators see VPN and
+feed-intake freshness on `GET /api/system/campaign/telemetry`, and hosts can
+check both the published port and that telemetry with
+`scripts/ops-pipeline-probe.sh`.
+
+NordVPN allowlists (split tunneling) send matching traffic outside the VPN.
+Never add a Docker bridge CIDR allowlist to make a host health check pass
+without an explicit operator decision: that bypasses VPN protection for the
+matching traffic. See `.omo/qa/pipeline-audit/networking.md` for the
+2026-12-13 diagnosis of the host-to-bridge failure.

@@ -12,6 +12,9 @@ version_tag="forge:combined-final-v${revision}"
 candidate_tag="forge:candidate-${revision}"
 rollback_tag="forge:rollback-$(date +%Y%m%d)-$(date +%H%M%S)"
 compose=(docker compose --project-directory "$compose_dir" -f "$compose_file")
+# load_deploy_credentials sources the operator .env for credentials; keep an
+# explicit shell NORDVPN_GID ahead of that sourced value so precedence holds.
+forge_deploy_shell_gid=${NORDVPN_GID:-}
 adopt_started=0
 
 die() { echo "deploy: $*" >&2; exit 1; }
@@ -59,6 +62,18 @@ rollback() {
 trap rollback ERR
 
 load_deploy_credentials
+# Resolve the gid with the same logic as the supported wrapper (no duplicated
+# parsing). Restore the shell override first, otherwise drop the .env-sourced
+# value so the wrapper re-reads the literal assignment itself.
+# shellcheck source=forge-compose.sh
+source "$repo_dir/scripts/forge-compose.sh"
+if [[ -n "$forge_deploy_shell_gid" ]]; then
+	export NORDVPN_GID="$forge_deploy_shell_gid"
+else
+	unset NORDVPN_GID
+fi
+forge_deploy_gid=$(forge_compose_resolve_gid) || die "cannot resolve NORDVPN_GID; use scripts/forge-compose.sh"
+export NORDVPN_GID="$forge_deploy_gid"
 docker image inspect forge:local >/dev/null 2>&1 || die "forge:local is required to create a rollback"
 echo "deploy: building $version_tag"
 (cd "$repo_dir/web" && npm ci && npm run build:static)

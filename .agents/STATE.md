@@ -263,3 +263,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: per .omo/plans/forge-pipeline-audit-fixes-2026-12-13.md tickets T-03, T-05, T-06, T-11, T-12, T-13, T-15
 - Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt
 - Acceptance: admission failures record attempts+last_error atomically; genuinely started tasks persist running without stamping first_run_at; heartbeat floor 600 on create/repair/read; 24h cross-producer DNS-negative cache; dead claim path and test-only constants removed; compose gid deterministic via wrapper with fail-closed interpolation.
+
+### 2026-12-13 — pipeline audit ops + diagnosis evidence (T-03 docs, T-08, T-09, T-10, T-14, O-01)
+- Base SHA: 06749368
+- Allowed files: scripts/forge-compose.sh, scripts/ops-pipeline-probe.sh, docker-compose.yml, scripts/deploy-compose.sh, README.md, docs/egress-nordvpn.md, .omo/qa/pipeline-audit/
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt, host networking/VPN state
+- Acceptance: supported compose entrypoint resolves NORDVPN_GID fail-closed; host probe script+test; retention classified storage-change with no code change (D-01 operator); capacity recorded not-enough-data with no change; SSH/RDP enrollment traced to existing tested paths; O-01 host-to-bridge failure diagnosed with no allowlist change.

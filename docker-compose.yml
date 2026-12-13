@@ -31,7 +31,7 @@ services:
     image: forge:local
     user: "${UID:-1000}:${GID:-1000}"
     group_add:
-      - "${NORDVPN_GID:-989}"
+      - "${NORDVPN_GID:?NORDVPN_GID is required; run via scripts/forge-compose.sh (it resolves the host nordvpn gid) or export NORDVPN_GID=<decimal>}"
     mem_limit: 6g
     memswap_limit: 6g
     # CPU scheduling weight under contention on a shared host (default 1024).

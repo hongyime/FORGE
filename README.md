@@ -14,6 +14,23 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 > docker compose up -d --build
 > ```
 
+> **Supported Compose entrypoint:** use `scripts/forge-compose.sh` instead of
+> bare `docker compose`. The `forge` service needs the host `nordvpn` group
+> gid (`NORDVPN_GID`); Compose interpolation cannot run `getent`, and there is
+> intentionally no numeric default. The wrapper resolves the gid by
+> precedence — exported `NORDVPN_GID`, then a literal decimal assignment in
+> the compose directory's `.env` (parsed, never sourced), then the host
+> `nordvpn` group — validates it, and fails closed before Compose applies
+> anything when no gid can be resolved. Check the effective value with
+> `scripts/forge-compose.sh config` and look for `group_add`. Direct
+> `docker compose` invocations without an exported gid fail by design.
+> `scripts/deploy-compose.sh` uses the same resolver.
+>
+> **Pipeline probe (host-side):** `FORGE_DEPLOY_BEARER_TOKEN=... scripts/ops-pipeline-probe.sh`
+> checks the published host port plus authenticated campaign telemetry
+> (VPN state, intake failure streak, last-successful-intake age, default max
+> 15 minutes). It is read-only; see the script header for env knobs.
+
 For a local build, run `go build -o bin/forge ./cmd/forge`.
 
 The image bundles a security-testing toolset (nmap, sqlmap, hydra, john, gobuster, nikto, wpscan, nuclei, ffuf, and others) while keeping ripgrep, curl, and npm. When started via compose, `./skills` and `./data` are bind-mounted from the host and survive container rebuilds. On startup, FORGE migrates the data workspace's regular files to `0600` and directories to `0700`; run it once after upgrading to secure existing artifacts.
