@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -360,16 +361,44 @@ func (s *GTFOBinsSync) syncGTFOBinsBinary(name string, raw []byte) int {
 		fn := &GTFOBinsFunction{Code: []string{entries[0].Code}}
 		_, suid := entries[0].Contexts["suid"]
 		_, sudo := entries[0].Contexts["sudo"]
+		slug := kebabSlug(name)
 		switch {
 		case suid:
-			write("suid", fmt.Sprintf("gtfobins-%s.yaml", name), fn)
+			write("suid", fmt.Sprintf("gtfobins-%s.yaml", slug), fn)
 		case sudo:
-			write("sudo", fmt.Sprintf("gtfobins-%s-sudo.yaml", name), fn)
+			write("sudo", fmt.Sprintf("gtfobins-%s-sudo.yaml", slug), fn)
 		default:
-			write(funcType, fmt.Sprintf("gtfobins-%s-%s.yaml", name, funcType), fn)
+			write(funcType, fmt.Sprintf("gtfobins-%s-%s.yaml", slug, kebabSlug(funcType)), fn)
 		}
 	}
 	return generated
+}
+
+// kebabSlug lowercases s and maps every run of non-[a-z0-9] to one '-'
+// (upstream binary names like "R" or "7z" must yield kebab-case recipe ids).
+func kebabSlug(s string) string {
+	var b strings.Builder
+	lastDash := true // also trims leading separators
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+			lastDash = false
+		case !lastDash:
+			b.WriteByte('-')
+			lastDash = true
+		}
+	}
+	return strings.TrimSuffix(b.String(), "-")
+}
+
+var placeholderPattern = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+
+// escapePlaceholders prefixes upstream {name} tokens with '%' — the loader's
+// escape hatch (placeholderSpans skips %-prefixed tokens), so payloads stay
+// verbatim for the planner instead of failing validation/substitution.
+func escapePlaceholders(s string) string {
+	return placeholderPattern.ReplaceAllString(s, "%{$1}")
 }
 
 // generateGTFOBinsRecipe creates a GTFOBins recipe.
@@ -384,7 +413,7 @@ func (s *GTFOBinsSync) generateGTFOBinsRecipe(name, escapeType string, fn *GTFOB
 		discover = fmt.Sprintf("find / -xdev -perm -4000 -type f 2>/dev/null | grep -E '(^|/)%s$' | head -10", name)
 	}
 
-	return fmt.Sprintf(`id: gtfobins-%s-%s
+	return fmt.Sprintf(`id: gtfobins-%s-%s`, kebabSlug(name), kebabSlug(escapeType)) + fmt.Sprintf(`
 match:
   goal_type: [post, exploit]
   asset_type: [service, host]
@@ -415,7 +444,7 @@ produces: [foothold]
 reversible: true
 preconditions: [target-authorization-confirmed, os-linux]
 # Auto-generated from GTFOBins on %s
-`, name, escapeType, name, escapeType, discover, yamlQuote(payload), name, escapeType, time.Now().Format("2006-01-02"))
+`, name, escapeType, discover, yamlQuote(escapePlaceholders(payload)), name, escapeType, time.Now().Format("2006-01-02"))
 }
 
 // writeRecipe writes a recipe file.
@@ -474,11 +503,15 @@ func (s *LOLBASSync) Sync(ctx context.Context) (int, error) {
 	var generated int
 	for _, entry := range entries {
 		recipe := s.generateLOLBASRecipe(entry)
-		path := filepath.Join(s.recipesDir, fmt.Sprintf("lolbin-%s.yaml", strings.ToLower(entry.Name)))
+		path := filepath.Join(s.recipesDir, fmt.Sprintf("lolbin-%s.yaml", kebabSlug(entry.Name)))
+		if _, err := os.Stat(path); err == nil {
+			continue // curated or previously generated recipe wins
+		}
 		if s.dryRun {
 			fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
-		} else {
-			s.writeRecipe(path, recipe)
+		} else if err := s.writeRecipe(path, recipe); err != nil {
+			fmt.Printf("lolbas: write %s: %v\n", path, err)
+			continue
 		}
 		generated++
 	}
@@ -524,7 +557,7 @@ produces: [foothold]
 reversible: true
 preconditions: [target-authorization-confirmed, os-windows]
 # Auto-generated from LOLBAS
-`, strings.ToLower(entry.Name), yamlQuote(fmt.Sprintf("Windows %s LOLBin on authorized {host}. %s", entry.Name, entry.Description)), yamlQuote(fmt.Sprintf("where %s 2>&1 | head -5", entry.Name)), yamlQuote(command), yamlQuote(fmt.Sprintf("Authorize %s LOLBin execution on {host}.", entry.Name)))
+`, kebabSlug(entry.Name), yamlQuote(fmt.Sprintf("Windows %s LOLBin on authorized {host}. %s", entry.Name, entry.Description)), yamlQuote(fmt.Sprintf("where %s 2>&1 | head -5", entry.Name)), yamlQuote(escapePlaceholders(command)), yamlQuote(fmt.Sprintf("Authorize %s LOLBin execution on {host}.", entry.Name)))
 }
 
 func yamlQuote(s string) string { return strconv.Quote(s) }

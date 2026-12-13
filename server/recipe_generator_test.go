@@ -282,6 +282,11 @@ func TestGTFOBinsSync_BinaryFrontMatter(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "gtfobins-cp-sudo.yaml")); err != nil {
 		t.Fatalf("sudo recipe missing: %v", err)
 	}
+	// Upstream {placeholders} in payloads are %-escaped (loader escape hatch).
+	gen := s.generateGTFOBinsRecipe("R", "suid", &GTFOBinsFunction{Code: []string{"run {CMD} now"}})
+	if !strings.Contains(gen, "id: gtfobins-r-suid") || !strings.Contains(gen, "%{CMD}") {
+		t.Fatalf("slug/escape missing in generated recipe:\n%s", gen)
+	}
 }
 
 // TestGTFOBinsSync_Sync_DryRun tests dry-run mode.
