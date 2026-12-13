@@ -269,3 +269,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: scripts/forge-compose.sh, scripts/ops-pipeline-probe.sh, docker-compose.yml, scripts/deploy-compose.sh, README.md, docs/egress-nordvpn.md, .omo/qa/pipeline-audit/
 - Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt, host networking/VPN state
 - Acceptance: supported compose entrypoint resolves NORDVPN_GID fail-closed; host probe script+test; retention classified storage-change with no code change (D-01 operator); capacity recorded not-enough-data with no change; SSH/RDP enrollment traced to existing tested paths; O-01 host-to-bridge failure diagnosed with no allowlist change.
+
+### 2026-12-13 — pipeline audit fixes completion (T-16 final verification + deploy)
+- Base SHA: ae5d71c11ee0e91a98c4c5fb5c5cc2bff175c079
+- Allowed files: .omo/qa/pipeline-audit/final.md, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt, host networking/VPN state
+- Acceptance: COMPLETE for all code tickets T-01..T-15 (T-07 sanitization-led, T-09/T-10/T-14 diagnosis/measurement with no speculative change); full PG suite green modulo two container-git artifacts proven passing on host; hermetic full suite blocked by pre-existing O-01 bridge condition in disposable-DB helpers; deployed ae5d71c1 healthy with version match, data preserved across recreate, telemetry unauthenticated 401; O-01 allowlist decision, D-01 retention policy, O-02 live proof remain operator-gated and were not faked.
