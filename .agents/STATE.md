@@ -367,3 +367,19 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   in-network TestTaskArchive* (db+server), TestExfil*, finding-traffic
   archive tests PASS exit 0; `go vet ./db ./server` exit 0. Existing
   archives are not rewritten or deleted (legacy data, separate decision).
+
+### 2026-12-13 — retention RM-05 final verification + evidence
+- Base SHA: e8f9985b
+- Allowed files: .omo/qa/pipeline-audit/retention-implementation.md,
+  server/finding_traffic_test.go, .agents/STATE.md,
+  policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, targets/scopes, Docker/VPN/host
+  networking, production data/archives, frozen selfscan files, go.mod/go.sum
+- Acceptance: COMPLETE. git diff --check, go vet ./db ./server, and
+  go build ./cmd/forge exit 0. Full db suite passes in-network against
+  disposable forge_test (exit 0, 77s). Full server suite in-network fails
+  only TestOutcomeGuards container-git artifact (exit 128 in mounted tree;
+  same test passes on host via test-clean-env.sh exit 0). Host-side
+  test-with-pg remains blocked by O-01 container-IP dial timeout (attempted,
+  not claimed as pass); in-network runs are the executed equivalent.
+  Evidence recorded in .omo/qa/pipeline-audit/retention-implementation.md.

@@ -345,11 +345,12 @@ func TestFindingTrafficArchiveV3RoundTripAndRetry(t *testing.T) {
 	if _, err = s.m.pg.QueueTaskArchiveRestore(job.ID); err != nil {
 		t.Fatal(err)
 	}
-	// Force a database error after validated body installation; then retry normally.
+	// Force a database error during restore; then retry normally. New
+	// archives carry no raw traffic bindings, so trigger on findings.
 	if _, err = s.m.pg.Exec(`CREATE FUNCTION fail_evidence_restore_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'restore fixture failure'; END $$`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.m.pg.Exec(`CREATE TRIGGER fail_evidence_restore_test BEFORE INSERT ON finding_traffic_bindings FOR EACH ROW EXECUTE FUNCTION fail_evidence_restore_test()`); err != nil {
+	if _, err = s.m.pg.Exec(`CREATE TRIGGER fail_evidence_restore_test BEFORE INSERT ON findings FOR EACH ROW EXECUTE FUNCTION fail_evidence_restore_test()`); err != nil {
 		t.Fatal(err)
 	}
 	defer s.m.pg.Exec(`DROP FUNCTION IF EXISTS fail_evidence_restore_test() CASCADE`)
@@ -372,23 +373,8 @@ func TestFindingTrafficArchiveV3RoundTripAndRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := restored.Bindings[0]
-	if restored.Version != list.Version || b.ID != list.Bindings[0].ID || b.Note != "keep note" || b.Role != "proof" || b.Position != 0 {
-		t.Fatalf("restored: %+v", restored)
-	}
-	if err = s.evidenceStore().WithBinding(ctx, f.FindingID, b.ID, func(b db.FindingTrafficBinding) error {
-		r, _, err := s.evidenceStore().OpenBody(b.Snapshot, "response")
-		if err != nil {
-			return err
-		}
-		defer r.Close()
-		got, err := io.ReadAll(r)
-		if !bytes.Equal(got, body) {
-			t.Fatal("restore changed body")
-		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
+	if len(restored.Bindings) != 0 {
+		t.Fatalf("new archive restored raw traffic bindings: %+v", restored.Bindings)
 	}
 	// The read tool enforces task visibility too.
 	result, err := s.toolGetFindingTraffic().Call(agent.WithRunInfo(ctx, agent.RunInfo{TaskID: sid}), json.RawMessage(fmt.Sprintf(`{"finding_id":"%d"}`, f.FindingID)), nil)
