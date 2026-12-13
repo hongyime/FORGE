@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
+	"log"
 	"net"
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,7 +44,7 @@ const (
 	selfscanProbeModeSYN = "syn"
 
 	selfscanDefaultMaxHosts = 4096
-	selfscanDefaultMaxCVEs  = 25
+	selfscanDefaultMaxCVEs  = 200
 	selfscanDefaultPorts    = "80,443,8080,8443"
 	selfscanDefaultDialConc = 100
 	selfscanDialTimeout     = 2 * time.Second
@@ -56,7 +59,12 @@ var selfscanNucleiRunner = func(ctx context.Context, targetsFile string, cveIDs 
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"-l", targetsFile, "-id", strings.Join(cveIDs, ","), "-jsonl", "-silent", "-no-color"}
+	args := []string{"-l", targetsFile, "-id", strings.Join(cveIDs, ","), "-jsonl", "-silent", "-no-color", "-duc"}
+	if dir := nucleiTemplatesDir(); dir != "" {
+		if _, err := os.Stat(dir); err == nil {
+			args = append(args, "-t", dir)
+		}
+	}
 	cctx, cancel := context.WithTimeout(ctx, selfscanNucleiTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, nucleiPath, args...)
@@ -219,6 +227,24 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 	if len(cves) == 0 {
 		return 0, nil
 	}
+	// Filter to CVEs that actually have a nuclei template BEFORE applying the
+	// cap: truncating the raw queue first spent the whole budget on CVEs
+	// nuclei cannot run (browser/Apple KEV entries with no template), which
+	// structurally guaranteed 0 emitted. Empty template set (no templates
+	// dir installed) keeps the unfiltered list.
+	if templated := selfscanTemplatedCVEs(nucleiTemplatesDir()); len(templated) > 0 {
+		filtered := cves[:0]
+		for _, cve := range cves {
+			if templated[cve] {
+				filtered = append(filtered, cve)
+			}
+		}
+		cves = filtered
+		if len(cves) == 0 {
+			log.Printf("[selfscan] cycle: no template-backed CVEs in KEV queue")
+			return 0, nil
+		}
+	}
 	if max := selfscanEnvInt(selfscanMaxCVEsEnv, selfscanDefaultMaxCVEs); len(cves) > max {
 		cves = cves[:max]
 	}
@@ -241,6 +267,7 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 		}
 	}
 	if len(live) == 0 && len(udpLive) == 0 {
+		log.Printf("[selfscan] cycle candidates=%d live=0 templated_cves=%d emitted=0", len(candidates), len(cves))
 		return 0, nil
 	}
 
@@ -296,7 +323,32 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 			total++
 		}
 	}
+	log.Printf("[selfscan] cycle candidates=%d live=%d templated_cves=%d matches=%d emitted=%d",
+		len(candidates), len(live), len(cves), len(matches), total)
 	return total, nil
+}
+
+// selfscanTemplatedCVEs returns the uppercase CVE IDs that have a template
+// file in dir (any category cves tree).
+func selfscanTemplatedCVEs(dir string) map[string]bool {
+	out := make(map[string]bool)
+	if dir == "" {
+		return out
+	}
+	for _, sub := range []string{"http/cves", "network/cves", "code/cves", "javascript/cves", "dast/cves", "headless/cves", "cves"} {
+		root := filepath.Join(dir, filepath.FromSlash(sub))
+		_ = filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			name := strings.ToUpper(d.Name())
+			if strings.HasPrefix(name, "CVE-") {
+				out[strings.TrimSuffix(strings.TrimSuffix(name, ".YAML"), ".YML")] = true
+			}
+			return nil
+		})
+	}
+	return out
 }
 
 // selfscanPreScan returns live host:port pairs for each candidate. Default

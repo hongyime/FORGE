@@ -1,14 +1,19 @@
 package server
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"forge/agent/recipes"
 	"forge/server/feedsources"
@@ -261,63 +266,110 @@ func (s *GTFOBinsSync) SetDryRun(dry bool) {
 	s.dryRun = dry
 }
 
-// GTFOBinsEntry represents one binary in the GTFOBins JSON.
-type GTFOBinsEntry struct {
-	Description string `json:"description"`
-	Functions   struct {
-		SUID    *GTFOBinsFunction `json:"suid,omitempty"`
-		Sudo    *GTFOBinsFunction `json:"sudo,omitempty"`
-		Limited *GTFOBinsFunction `json:"limited,omitempty"`
-	} `json:"functions"`
-}
-
 // GTFOBinsFunction represents escape methods.
 type GTFOBinsFunction struct {
 	Code []string `json:"code"`
 }
 
-// Sync fetches GTFOBins JSON and generates/updates recipes.
+// gtfobinsSourceURL is the canonical GTFOBins catalog: the upstream git repo
+// tarball (the old gtfobins.github.io/gtfobins.json endpoint is gone — the
+// domain moved and the JSON file 404s). Each _gtfobins/<binary> file carries
+// YAML front matter with functions.<type>[].code + contexts.
+const gtfobinsSourceURL = "https://codeload.github.com/GTFOBins/GTFOBins.github.io/tar.gz/refs/heads/master"
+
+type gtfobinsFile struct {
+	Functions map[string][]struct {
+		Code     string         `yaml:"code"`
+		Contexts map[string]any `yaml:"contexts"`
+	} `yaml:"functions"`
+}
+
+// Sync fetches the GTFOBins catalog tarball and generates missing recipes.
+// Existing files are never overwritten (the curated static recipes win).
 func (s *GTFOBinsSync) Sync(ctx context.Context) (int, error) {
-	url := "https://gtfobins.github.io/gtfobins.json"
-	body, err := s.client.Fetch(ctx, url)
+	body, err := s.client.Fetch(ctx, gtfobinsSourceURL)
 	if err != nil {
 		return 0, fmt.Errorf("gtfobins: fetch: %w", err)
 	}
 	defer body.Close()
-
-	var bins map[string]GTFOBinsEntry
-	if err := json.NewDecoder(body).Decode(&bins); err != nil {
-		return 0, fmt.Errorf("gtfobins: decode: %w", err)
+	gz, err := gzip.NewReader(body)
+	if err != nil {
+		return 0, fmt.Errorf("gtfobins: gzip: %w", err)
 	}
+	defer gz.Close()
 
-	var generated int
-	for name, entry := range bins {
-		// Generate SUID recipe
-		if entry.Functions.SUID != nil {
-			recipe := s.generateGTFOBinsRecipe(name, "suid", entry.Functions.SUID)
-			path := filepath.Join(s.recipesDir, fmt.Sprintf("gtfobins-%s.yaml", name))
-			if s.dryRun {
-				fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
-			} else {
-				s.writeRecipe(path, recipe)
-			}
-			generated++
+	generated := 0
+	tr := tar.NewReader(gz)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
 		}
-
-		// Generate Sudo recipe
-		if entry.Functions.Sudo != nil {
-			recipe := s.generateGTFOBinsRecipe(name, "sudo", entry.Functions.Sudo)
-			path := filepath.Join(s.recipesDir, fmt.Sprintf("gtfobins-%s-sudo.yaml", name))
-			if s.dryRun {
-				fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
-			} else {
-				s.writeRecipe(path, recipe)
-			}
-			generated++
+		if err != nil {
+			return generated, fmt.Errorf("gtfobins: tar: %w", err)
 		}
+		if hdr.Typeflag != tar.TypeReg || !strings.Contains(hdr.Name, "/_gtfobins/") {
+			continue
+		}
+		name := filepath.Base(hdr.Name)
+		raw, err := io.ReadAll(io.LimitReader(tr, 1<<20))
+		if err != nil {
+			continue
+		}
+		generated += s.syncGTFOBinsBinary(name, raw)
 	}
-
 	return generated, nil
+}
+
+func (s *GTFOBinsSync) syncGTFOBinsBinary(name string, raw []byte) int {
+	text := string(raw)
+	if !strings.HasPrefix(text, "---") {
+		return 0
+	}
+	if end := strings.Index(text[3:], "\n---"); end >= 0 {
+		text = text[3 : 3+end]
+	}
+	var parsed gtfobinsFile
+	if err := yaml.Unmarshal([]byte(text), &parsed); err != nil {
+		return 0
+	}
+	seen := make(map[string]bool)
+	generated := 0
+	write := func(escape, file string, fn *GTFOBinsFunction) {
+		if seen[file] {
+			return
+		}
+		seen[file] = true
+		path := filepath.Join(s.recipesDir, file)
+		if _, err := os.Stat(path); err == nil {
+			return // curated or previously generated recipe wins
+		}
+		recipe := s.generateGTFOBinsRecipe(name, escape, fn)
+		if s.dryRun {
+			fmt.Printf("[DRY-RUN] Would generate: %s\n", path)
+		} else if err := s.writeRecipe(path, recipe); err != nil {
+			fmt.Printf("gtfobins: write %s: %v\n", path, err)
+			return
+		}
+		generated++
+	}
+	for funcType, entries := range parsed.Functions {
+		if len(entries) == 0 || strings.TrimSpace(entries[0].Code) == "" {
+			continue
+		}
+		fn := &GTFOBinsFunction{Code: []string{entries[0].Code}}
+		_, suid := entries[0].Contexts["suid"]
+		_, sudo := entries[0].Contexts["sudo"]
+		switch {
+		case suid:
+			write("suid", fmt.Sprintf("gtfobins-%s.yaml", name), fn)
+		case sudo:
+			write("sudo", fmt.Sprintf("gtfobins-%s-sudo.yaml", name), fn)
+		default:
+			write(funcType, fmt.Sprintf("gtfobins-%s-%s.yaml", name, funcType), fn)
+		}
+	}
+	return generated
 }
 
 // generateGTFOBinsRecipe creates a GTFOBins recipe.
@@ -326,6 +378,10 @@ func (s *GTFOBinsSync) generateGTFOBinsRecipe(name, escapeType string, fn *GTFOB
 	payload := ""
 	if len(fn.Code) > 0 {
 		payload = fn.Code[0]
+	}
+	discover := fmt.Sprintf("command -v %s; ls -l $(command -v %s) 2>/dev/null", name, name)
+	if escapeType == "suid" {
+		discover = fmt.Sprintf("find / -xdev -perm -4000 -type f 2>/dev/null | grep -E '(^|/)%s$' | head -10", name)
 	}
 
 	return fmt.Sprintf(`id: gtfobins-%s-%s
@@ -341,7 +397,7 @@ steps:
     transport: target
     params:
       command: |
-        find / -xdev -perm -4000 -type f 2>/dev/null | grep -E '(^|/)%s$' | head -10
+        %s
     needs_llm: false
     timeout_seconds: 60
     continue_on_error: true
@@ -359,7 +415,7 @@ produces: [foothold]
 reversible: true
 preconditions: [target-authorization-confirmed, os-linux]
 # Auto-generated from GTFOBins on %s
-`, name, escapeType, name, escapeType, name, yamlQuote(payload), name, escapeType, time.Now().Format("2006-01-02"))
+`, name, escapeType, name, escapeType, discover, yamlQuote(payload), name, escapeType, time.Now().Format("2006-01-02"))
 }
 
 // writeRecipe writes a recipe file.

@@ -3,10 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	"strconv"
-	"strings"
 
-	"forge/config"
 	"forge/db"
 )
 
@@ -28,20 +25,14 @@ func (e *Engine) LLMBudgetUsed(taskID string) int64 { return e.TotalLLMCalls(tas
 func (e *Engine) LLMBudgetExhausted(taskID string) bool { return e.llmBudgetExhausted(taskID) }
 
 func (e *Engine) llmBudgetLimit() int {
+	// Unbounded per operator directive (maximum effort): the configured
+	// llm_budget_per_task no longer caps model calls. Deterministic work was
+	// never capped; now LLM escalation is not either. llmBudgetFn remains a
+	// test seam only.
 	if e.llmBudgetFn != nil {
 		return e.llmBudgetFn()
 	}
-	// Read from DB settings first, fall back to config file.
-	if e.m != nil && e.m.pg != nil {
-		v, ok, _ := e.m.pg.GetSetting(settingLLMBudget)
-		if ok && v != "" {
-			n, err := strconv.Atoi(strings.TrimSpace(v))
-			if err == nil {
-				return n
-			}
-		}
-	}
-	return config.LLMBudgetPerTask()
+	return -1
 }
 
 func (e *Engine) llmBudgetExhausted(taskID string) bool {

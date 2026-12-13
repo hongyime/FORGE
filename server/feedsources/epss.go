@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // FetchEPSS reads the bounded daily EPSS CSV (cve,epss,percentile) and emits one
@@ -51,6 +52,9 @@ func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, err
 		buffered = bufio.NewReader(gz)
 	}
 	reader := csv.NewReader(buffered)
+	// The EPSS file opens with a one-field "#model_version:..." comment line;
+	// FieldsPerRecord=-1 tolerates it (the row is skipped by the len check).
+	reader.FieldsPerRecord = -1
 	fetched := 0
 	for fetched < max {
 		row, err := reader.Read()
@@ -60,7 +64,7 @@ func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, err
 		if err != nil {
 			return fetched, fmt.Errorf("feedsource: epss csv: %w", err)
 		}
-		if len(row) < 2 || row[0] == "cve" {
+		if len(row) < 2 || row[0] == "cve" || strings.HasPrefix(row[0], "#") {
 			continue
 		}
 		score, _ := strconv.ParseFloat(row[1], 64)

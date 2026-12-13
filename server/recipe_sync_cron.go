@@ -19,27 +19,29 @@ type CronJob struct {
 }
 
 // RecipeSyncCronJobs returns the predefined cron jobs for recipe synchronization.
-func RecipeSyncCronJobs(nucleiDir, recipesDir string) []*CronJob {
+// Each source writes to its own pack: KEV/nuclei recipes to cveDir, GTFOBins
+// privilege-escalation recipes to privescDir, LOLBAS recipes to lolbinsDir.
+func RecipeSyncCronJobs(nucleiDir, cveDir, privescDir, lolbinsDir string) []*CronJob {
 	return []*CronJob{
 		{
 			Name:     "kev-recipe-sync",
 			Schedule: "0 * * * *", // Hourly
-			Handler:  kevRecipeSyncHandler(nucleiDir, recipesDir),
+			Handler:  kevRecipeSyncHandler(nucleiDir, cveDir),
 		},
 		{
 			Name:     "gtfobins-sync",
 			Schedule: "0 * * * *", // Hourly
-			Handler:  gtfobinsSyncHandler(recipesDir),
+			Handler:  gtfobinsSyncHandler(privescDir),
 		},
 		{
 			Name:     "lolbas-sync",
 			Schedule: "0 * * * *", // Hourly
-			Handler:  lolbasSyncHandler(recipesDir),
+			Handler:  lolbasSyncHandler(lolbinsDir),
 		},
 		{
 			Name:     "nuclei-watch",
 			Schedule: "0 * * * *", // Hourly
-			Handler:  nucleiWatchHandler(nucleiDir),
+			Handler:  nucleiWatchHandler(nucleiDir, cveDir),
 		},
 	}
 }
@@ -77,21 +79,29 @@ func lolbasSyncHandler(recipesDir string) func() error {
 	}
 }
 
-// nucleiWatchHandler checks for new nuclei templates.
-func nucleiWatchHandler(nucleiDir string) func() error {
-	watcher := NewNucleiWatcher(NucleiWatcherConfig{NucleiDir: nucleiDir, DryRun: true})
+// nucleiWatchHandler live-updates the template catalog (nuclei -ut via the
+// refresher) and reports newly seen CVE templates. It is NOT dry-run: the
+// templates on disk are brought current every hour without an image rebuild.
+func nucleiWatchHandler(nucleiDir, recipesDir string) func() error {
+	watcher := NewNucleiWatcher(NucleiWatcherConfig{NucleiDir: nucleiDir, RecipesDir: recipesDir})
+	refresher, _ := NewTemplateRefresher(TemplateRefresherOptions{TemplatesDir: nucleiDir})
 	return func() error {
 		if nucleiDir == "" {
 			return nil
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
+		if refresher != nil {
+			if _, err := refresher.Refresh(ctx); err != nil {
+				return fmt.Errorf("refresh nuclei templates: %w", err)
+			}
+		}
 		cves, err := watcher.ScanTemplates(ctx)
 		if err != nil {
 			return fmt.Errorf("scan nuclei templates: %w", err)
 		}
 		if len(cves) > 0 {
-			fmt.Printf("nuclei_watch: discovered %d new CVE template(s)\n", len(cves))
+			fmt.Printf("nuclei_watch: %d CVE template(s) in catalog (refreshed)\n", len(cves))
 		}
 		return nil
 	}

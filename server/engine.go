@@ -945,15 +945,10 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		return
 	}
 	if met, reason := e.objectiveSatisfied(t); met {
-		log.Printf("[planner] task %s objective met: %s", t.ID, reason)
-		e.emitActivity(t, db.Activity{Worker: "system", Kind: "decision",
-			Summary: "objective satisfied: " + reason})
-		e.runCleanupForTask(ectx, t, cleanupReasonObjectiveMet)
-		if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
-			log.Printf("[planner] task %s objective status update failed: %v", t.ID, err)
-		}
-		e.cancelExec(t.ID, agent.AbortGoalMet)
-		return
+		// Unbounded (operator directive): a met objective is logged but never
+		// stops the task, runs cleanup, or closes it. Work continues until
+		// the operator stops it or the frontier genuinely empties.
+		log.Printf("[planner] task %s objective met (continuing, unbounded): %s", t.ID, reason)
 	}
 	log.Printf("[planner] task %s round (%s)", t.ID, src)
 	// round marker: each decision is one planner round; emit a boundary so the

@@ -568,7 +568,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			if nucleiDir == "" {
 				nucleiDir = defaultNucleiTemplatesDir
 			}
-			cronRunner := NewCronJobRunner(s.m.pg, RecipeSyncCronJobs(nucleiDir, filepath.Join("skills", "cve-recipes", "recipes")))
+			cronRunner := NewCronJobRunner(s.m.pg, RecipeSyncCronJobs(nucleiDir,
+				filepath.Join("skills", "cve-recipes", "recipes"),
+				filepath.Join("skills", "privesc-recipes", "recipes"),
+				filepath.Join("skills", "lolbins-recipes", "recipes")))
 			go cronRunner.Start(s.ctx)
 		}
 		// Keep the nuclei template catalog fresh at runtime. The image bakes a

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"testing"
@@ -251,5 +253,29 @@ func TestSelfscanUDPProbe_Responds(t *testing.T) {
 	live := s.selfscanUDPProbe(context.Background(), []netip.Addr{netip.MustParseAddr("127.0.0.1")}, []int{port})
 	if len(live) != 1 || live[0].ip.String() != "127.0.0.1" || live[0].port != port {
 		t.Fatalf("udp live=%+v want 127.0.0.1:%d", live, port)
+	}
+}
+
+func TestSelfscanTemplatedCVEs(t *testing.T) {
+	dir := t.TempDir()
+	for rel, body := range map[string]string{
+		"http/cves/2024/CVE-2024-12345.yaml":    "id: cve-2024-12345\n",
+		"network/cves/2021/CVE-2021-44228.yaml": "id: cve-2021-44228\n",
+		"http/cves/2024/not-a-cve.yaml":         "id: other\n",
+	} {
+		p := dir + "/" + rel
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := selfscanTemplatedCVEs(dir)
+	if !got["CVE-2024-12345"] || !got["CVE-2021-44228"] || len(got) != 2 {
+		t.Fatalf("templated=%v want exactly the two CVE ids", got)
+	}
+	if len(selfscanTemplatedCVEs("")) != 0 || len(selfscanTemplatedCVEs(dir+"/missing")) != 0 {
+		t.Fatal("empty/missing dir must yield empty set")
 	}
 }

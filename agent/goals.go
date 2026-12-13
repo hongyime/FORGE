@@ -171,6 +171,7 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 	}
 	captureRun(ctx, agentcore.Options{
 		Provider:               prov,
+		Temperature:            freeSpiritTemperature(),
 		SystemPrompt:           []string{sys},
 		Tools:                  tools,
 		PermissionMode:         acperm.ModeBypass,

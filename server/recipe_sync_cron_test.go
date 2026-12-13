@@ -13,7 +13,7 @@ import (
 )
 
 func TestRecipeSyncCronJobs(t *testing.T) {
-	jobs := RecipeSyncCronJobs("", t.TempDir())
+	jobs := RecipeSyncCronJobs("", t.TempDir(), t.TempDir(), t.TempDir())
 	if len(jobs) != 4 {
 		t.Fatalf("job count = %d, want 4", len(jobs))
 	}

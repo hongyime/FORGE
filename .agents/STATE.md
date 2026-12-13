@@ -383,3 +383,26 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   test-with-pg remains blocked by O-01 container-IP dial timeout (attempted,
   not claimed as pass); in-network runs are the executed equivalent.
   Evidence recorded in .omo/qa/pipeline-audit/retention-implementation.md.
+
+### 2026-12-13 — scope-loop/GTFOBins/nuclei/maximum-effort unblocking
+- Base SHA: 5186f56c4457073b0a1cad530b24d2f41483505f
+- Allowed files: server/feedsources/epss.go (+test), config/env.go,
+  server/selfscan_source.go (+test), server/recipe_generator.go (+test),
+  server/recipe_sync_cron.go (+test), server/nuclei_refresh.go,
+  server/server.go, server/budget.go, server/engine.go,
+  agent/planner.go, agent/worker.go, agent/mainagent.go, agent/chat.go,
+  agent/goals.go, config/config.go (+test), config.example.json,
+  cmd/forge/recipe_sync.go, docker-compose.yml, README.md, .agents/STATE.md,
+  policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt (scope.txt is
+  rewritten by the live refresh service, runtime data)
+- Acceptance: EPSS parser survives the #model_version comment line (was
+  killing every score -> arbitrary KEV queue order); KEV queue limit 500;
+  selfscan filters to template-backed CVEs before its 200 cap, pins nuclei
+  to FORGE_NUCLEI_TEMPLATES with -duc, logs per-cycle counts; GTFOBins sync
+  reads the upstream git tarball (old .json 404s) into privesc-recipes,
+  never overwriting curated recipes; nuclei-watch live-refreshes templates
+  hourly + on startup into persistent /app/data/nuclei-templates (seeded
+  from the baked tree); selfscan-scope-refresh runs by default; maximum
+  effort unbounded — LLM budget ignored, met objectives logged not stopped,
+  tripwire halting off by default, temperature 1.0 on all agent roles.

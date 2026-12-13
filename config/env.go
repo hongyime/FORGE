@@ -155,7 +155,7 @@ func LoadEnv() Env {
 	e.SecurityHeadersStrict = envBool("FORGE_SECURITY_HEADERS_STRICT", false, &w)
 	e.SecurityHeadersHSTSMaxAge = envInt("FORGE_SECURITY_HEADERS_HSTS_MAX_AGE", 0, 0, int(^uint(0)>>1), &w)
 	e.ConnectorPluginDirs = envList("FORGE_CONNECTOR_PLUGIN_DIRS")
-	e.KEVQueryLimit = envInt("FORGE_KEV_QUERY_LIMIT", 50, 1, 500, &w)
+	e.KEVQueryLimit = envInt("FORGE_KEV_QUERY_LIMIT", 500, 1, 500, &w)
 	e.CVEHotRescanDays = envInt("FORGE_CVE_HOT_RESCAN_DAYS", 7, 1, 365, &w)
 	e.CVEWarmRescanDays = envInt("FORGE_CVE_WARM_RESCAN_DAYS", 30, 1, 365, &w)
 	e.ExpandBatchSize = envInt("FORGE_EXPAND_BATCH", 20, 1, 100, &w)

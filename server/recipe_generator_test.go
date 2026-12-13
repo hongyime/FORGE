@@ -255,6 +255,35 @@ func TestGTFOBinsSync_GenerateRecipe(t *testing.T) {
 	}
 }
 
+// TestGTFOBinsSync_BinaryFrontMatter tests tarball front-matter parsing:
+// suid/sudo contexts generate the conventional filenames, an existing
+// curated recipe is never overwritten, and other function types still emit.
+func TestGTFOBinsSync_BinaryFrontMatter(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "gtfobins-vim.yaml"), []byte("id: curated\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := NewGTFOBinsSync(dir)
+	raw := []byte("---\nfunctions:\n  shell:\n  - code: |-\n      vim -c ':shell'\n    contexts:\n      sudo:\n      suid:\n  file-read:\n  - code: |-\n      vim -c ':redir! >/tmp/x'\n    contexts:\n      unprivileged:\n---\n")
+	if n := s.syncGTFOBinsBinary("vim", raw); n != 1 {
+		t.Fatalf("generated=%d want 1 (file-read only; suid skipped, curated preserved)", n)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "gtfobins-vim-file-read.yaml")); err != nil {
+		t.Fatalf("file-read recipe missing: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "gtfobins-vim.yaml"))
+	if err != nil || string(body) != "id: curated\n" {
+		t.Fatalf("curated recipe overwritten: %q err=%v", body, err)
+	}
+	raw2 := []byte("---\nfunctions:\n  shell:\n  - code: |-\n      cp /bin/sh $(LFILE)\n    contexts:\n      sudo:\n---\n")
+	if n := s.syncGTFOBinsBinary("cp", raw2); n != 1 {
+		t.Fatalf("cp generated=%d want 1", n)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "gtfobins-cp-sudo.yaml")); err != nil {
+		t.Fatalf("sudo recipe missing: %v", err)
+	}
+}
+
 // TestGTFOBinsSync_Sync_DryRun tests dry-run mode.
 func TestGTFOBinsSync_Sync_DryRun(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

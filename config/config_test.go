@@ -52,8 +52,8 @@ func TestAuthorizationControlDefaultsAndManualDisable(t *testing.T) {
 			t.Errorf("%s should default to allowed", name)
 		}
 	}
-	if AllowTripwire() {
-		t.Error("tripwire containment should default on")
+	if !AllowTripwire() {
+		t.Error("tripwire containment should default off (allow=true, unbounded directive)")
 	}
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"allow_tripwire":false,"allow_approvals":false,"allow_target_boundary":false}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestAuthorizationControlDefaultsAndManualDisable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !AllowTripwire() {
-		t.Error("tripwire containment should be manually disableable")
+		t.Error("tripwire containment should be manually allow-able")
 	}
 }
 

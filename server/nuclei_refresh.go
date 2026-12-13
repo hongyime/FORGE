@@ -57,15 +57,20 @@ type TemplateRefresherOptions struct {
 	Puller        TemplatePuller
 }
 
+// nucleiTemplatesDir resolves the canonical runtime templates directory:
+// FORGE_NUCLEI_TEMPLATES env, else the image-baked default.
+func nucleiTemplatesDir() string {
+	if env := strings.TrimSpace(os.Getenv("FORGE_NUCLEI_TEMPLATES")); env != "" {
+		return env
+	}
+	return defaultNucleiTemplatesDir
+}
+
 // NewTemplateRefresher creates a refresher for the specified directory.
 func NewTemplateRefresher(opts TemplateRefresherOptions) (*TemplateRefresher, error) {
 	tDir := strings.TrimSpace(opts.TemplatesDir)
 	if tDir == "" {
-		if env := strings.TrimSpace(os.Getenv("FORGE_NUCLEI_TEMPLATES")); env != "" {
-			tDir = env
-		} else {
-			tDir = defaultNucleiTemplatesDir
-		}
+		tDir = nucleiTemplatesDir()
 	}
 
 	cDir := strings.TrimSpace(opts.CustomPackDir)
@@ -169,6 +174,12 @@ func (r *TemplateRefresher) defaultPull(ctx context.Context, targetDir string) (
 		}
 	}
 
+	// Seed an empty persistent dir from the image-baked tree so first boot
+	// works offline; nuclei -ut below then brings it current.
+	if targetDir != defaultNucleiTemplatesDir && countYamlTemplates(targetDir) == 0 {
+		_ = seedNucleiTemplates(targetDir, defaultNucleiTemplatesDir)
+	}
+
 	// Try nuclei -ut -ud <targetDir>
 	if nucleiPath, err := exec.LookPath("nuclei"); err == nil {
 		cmd := exec.CommandContext(ctx, nucleiPath, "-ut", "-ud", targetDir)
@@ -188,6 +199,35 @@ func (r *TemplateRefresher) defaultPull(ctx context.Context, targetDir string) (
 	}
 
 	return fmt.Sprintf("refresh-%d", time.Now().Unix()), nil
+}
+
+func seedNucleiTemplates(dst, src string) error {
+	info, err := os.Stat(src)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("seed source unavailable")
+	}
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.Name() == ".git" {
+			if d != nil && d.IsDir() && d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return nil
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			_ = os.MkdirAll(target, 0o755)
+			return nil
+		}
+		if info, err := d.Info(); err == nil && info.Mode()&fs.ModeSymlink == 0 {
+			_ = os.MkdirAll(filepath.Dir(target), 0o755)
+			copyFile(p, target)
+		}
+		return nil
+	})
 }
 
 // Rebuild rebuilds the combined template tree:
@@ -296,6 +336,23 @@ func (r *TemplateRefresher) StartScheduledRefresh(ctx context.Context, interval 
 		interval = 24 * time.Hour
 	}
 	go func() {
+		// Run once immediately: a ticker-only start deferred freshness by a
+		// full interval after every restart (templates stayed at image-build
+		// vintage for up to 24h).
+		if res, err := func() (*TemplateRefreshResult, error) {
+			cctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+			defer cancel()
+			return r.Refresh(cctx)
+		}(); err != nil {
+			if onError != nil {
+				onError(err)
+			} else {
+				log.Printf("[nuclei-refresh] initial refresh failed: %v", err)
+			}
+		} else {
+			log.Printf("[nuclei-refresh] templates refreshed: %s -> %s (%d templates)",
+				res.PreviousVersion, res.NewVersion, res.TemplatesCount)
+		}
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 

@@ -79,6 +79,9 @@ services:
       FORGE_SELFSCAN_INTERVAL_MINUTES: "${FORGE_SELFSCAN_INTERVAL_MINUTES:-60}"
       FORGE_SELFSCAN_MAX_HOSTS: "${FORGE_SELFSCAN_MAX_HOSTS:-100000}"
       FORGE_SELFSCAN_DIAL_CONC: "${FORGE_SELFSCAN_DIAL_CONC:-200}"
+      # Persistent (./data bind mount) runtime template dir: refreshed live
+      # hourly by nuclei-watch + on startup, survives image rebuilds.
+      FORGE_NUCLEI_TEMPLATES: "${FORGE_NUCLEI_TEMPLATES:-/app/data/nuclei-templates}"
     # The container listener must use :8787 for Docker forwarding. Grant its
     # plaintext override only when this same Compose publication is loopback-only.
     entrypoint:
@@ -148,9 +151,10 @@ services:
       - default
       - dvwa_lab
 
+  # Default-on (no profile gate, operator directive): keeps feed/scope.txt
+  # expanded from ASNs continuously instead of a static snapshot.
   selfscan-scope-refresh:
     image: forge:local
-    profiles: ["selfscan-refresh"]
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - while true; do /usr/local/bin/refresh-selfscan-scope.sh; sleep "$${SELFSCAN_SCOPE_REFRESH_SECONDS:-86400}"; done

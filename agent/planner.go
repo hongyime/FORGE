@@ -436,6 +436,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	opts := agentcore.Options{
 		Provider:        p.prov,
+		Temperature:     freeSpiritTemperature(),
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
 		Tools:           tools,

@@ -31,18 +31,27 @@ func runRecipeSync(args []string) int {
 		return 2
 	}
 
-	// Default recipes dir
-	outputDir := *recipesDir
-	if outputDir == "" {
+	// Per-source recipe dirs: an explicit --recipes-dir overrides all;
+	// otherwise each source writes to its own pack (KEV->cve-recipes,
+	// GTFOBins->privesc-recipes, LOLBAS->lolbins-recipes).
+	cveDir := *recipesDir
+	privescDir := *recipesDir
+	lolbinsDir := *recipesDir
+	if *recipesDir == "" {
 		root := bootRepoRoot()
-		outputDir = filepath.Join(root, "skills", "cve-recipes", "recipes")
+		cveDir = filepath.Join(root, "skills", "cve-recipes", "recipes")
+		privescDir = filepath.Join(root, "skills", "privesc-recipes", "recipes")
+		lolbinsDir = filepath.Join(root, "skills", "lolbins-recipes", "recipes")
 	}
+	outputDir := cveDir
 
-	// Ensure output dir exists (not in dry-run)
+	// Ensure output dirs exist (not in dry-run)
 	if !*dryRun {
-		if err := os.MkdirAll(outputDir, 0755); err != nil {
-			fmt.Fprintf(os.Stderr, "recipe-sync: create recipes dir: %v\n", err)
-			return 1
+		for _, d := range []string{cveDir, privescDir, lolbinsDir} {
+			if err := os.MkdirAll(d, 0755); err != nil {
+				fmt.Fprintf(os.Stderr, "recipe-sync: create recipes dir: %v\n", err)
+				return 1
+			}
 		}
 	}
 
@@ -75,7 +84,7 @@ func runRecipeSync(args []string) int {
 
 	// Run GTFOBins sync
 	if *source == "gtfobins" || *source == "all" {
-		sync := server.NewGTFOBinsSync(outputDir)
+		sync := server.NewGTFOBinsSync(privescDir)
 		sync.SetDryRun(*dryRun)
 		n, err := sync.Sync(ctx)
 		if err != nil {
@@ -87,7 +96,7 @@ func runRecipeSync(args []string) int {
 
 	// Run LOLBAS sync
 	if *source == "lolbas" || *source == "all" {
-		sync := server.NewLOLBASSync(outputDir)
+		sync := server.NewLOLBASSync(lolbinsDir)
 		sync.SetDryRun(*dryRun)
 		n, err := sync.Sync(ctx)
 		if err != nil {

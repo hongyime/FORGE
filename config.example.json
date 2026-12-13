@@ -28,7 +28,7 @@
   "credentials_discovery_enabled": true,
   "credentials_browser_consent": true,
 
-  "_comment_llm_budget": "LLM-call budget per task. -1 (or omitted) is unlimited, 0 disables LLM calls, and N>0 permits at most N calls. When exhausted, only the planner is skipped; deterministic rules, recipes, and workers continue. The activity record notes decision_source=budget and reason=llm budget exhausted.",
+  "_comment_llm_budget": "LLM-call budget per task. Unbounded by operator directive: the effective limit is always -1 (unlimited) regardless of this value, which is retained for compatibility.",
   "llm_budget_per_task": -1,
 
   "_comment_behavior": "Human-emulation pacing (agent/behavior). Default-on: only thresholds are configurable, and every unset field keeps its built-in default. Durations are milliseconds. work_hours_start/work_hours_end are local-time hours 0-23; a start greater than end crosses midnight, and equal non-zero values mean all day. max_concurrency bounds simultaneous target operations. Off-hours activity is throttled, never blocked.",
@@ -69,7 +69,7 @@
   "_comment_egress_gate": "Egress gate mode: off | warn | enforce. Mirrors FORGE_EGRESS_GATE; the persisted egress_gate setting takes precedence. The default warn probes https://api.ipify.org (5s, no retries) before campaign admission and records hashed warn rows. See docs/egress-nordvpn.md.",
   "egress_gate": "warn",
 
-  "_comment_tripwire": "Tripwire escalation threshold. The feature is always on; only the threshold is configurable. Unset, zero or negative keeps the built-in default of 2: the first suspect fact halts the asset (tripwire_suspect) and the second excludes it terminally. Set it to 1 to exclude an asset on the first suspect fact.",
+  "_comment_tripwire": "Tripwire escalation threshold. Facts are always recorded; halting is off by default (allow_tripwire=true). Set allow_tripwire=false to halt on suspect facts. Unset, zero or negative keeps the built-in default of 2.",
   "tripwire_suspect_threshold": 2,
 
   "_comment_log_tampering": "Cloud log tampering gate. Default true for authorized operations; set false to disable cloud tamper recipes.",
@@ -79,7 +79,7 @@
   "allow_destructive_data_ops": true,
   "allow_blob_probe": true,
   "allow_takeover_actions": true,
-  "allow_tripwire": false,
+  "allow_tripwire": true,
   "allow_approvals": true,
   "allow_target_boundary": true,
 

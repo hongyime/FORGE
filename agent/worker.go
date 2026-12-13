@@ -52,6 +52,11 @@ type WebSearchOpts struct {
 	DeepSeekModel   string
 }
 
+// freeSpiritTemperature is the maximum portable sampling temperature: 1.0 is
+// the Anthropic API ceiling (higher values 400), and CLI providers ignore
+// sampling knobs entirely, so 1.0 is applied on every agent role.
+func freeSpiritTemperature() *float64 { t := 1.0; return &t }
+
 type Worker struct {
 	findingRecorder FindingRecorder
 	prov            llm.Provider
@@ -435,6 +440,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	}
 	opts := agentcore.Options{
 		Provider:        w.prov,
+		Temperature:     freeSpiritTemperature(),
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
 		Tools:           tools,
