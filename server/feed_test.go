@@ -507,6 +507,106 @@ func TestProcessFeedOnceKeepsTargetsQueuedWhenVPNDown(t *testing.T) {
 	}
 }
 
+func TestProcessFeedOnceVPDDownDropsUnresolvableKeepsValid(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "nordvpn"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FORGE_SKIP_VPN_CHECK", "")
+	s, m := newCreationTestServer(t)
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	valid := "valid-" + suffix + ".example.com"
+	unresolvable := "dead-" + suffix + ".example.com"
+	// newTestFeed installs an always-resolvable resolver; override after it,
+	// mirroring TestProcessFeedOnceRejectsUnresolvableWithoutStallingTick.
+	path := newTestFeed(t, unresolvable+"\n"+valid+"\n")
+	oldResolver := feedTargetResolver
+	t.Cleanup(func() { feedTargetResolver = oldResolver })
+	feedTargetResolver = func(target string) bool { return target == valid }
+
+	if n := s.processFeedOnce(path); n != 0 {
+		t.Fatalf("processed = %d, want 0 while VPN is unavailable", n)
+	}
+	lines := readFeedLines(t, path)
+	foundValid := false
+	for _, line := range lines {
+		if line == unresolvable {
+			t.Fatalf("feed still contains unresolvable line after failed intake: %#v", lines)
+		}
+		if line == valid {
+			foundValid = true
+		}
+	}
+	if !foundValid {
+		t.Fatalf("valid selected line was dropped on intake failure: %#v", lines)
+	}
+	var count int
+	if err := m.pg.QueryRow(`SELECT count(*) FROM tasks WHERE goal=$1`, valid).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("created tasks = %d err=%v, want 0", count, err)
+	}
+	var status, lastErr string
+	var attempts int
+	if err := m.pg.QueryRow(`SELECT status, attempts, last_error FROM campaign_work_items WHERE target=$1`, valid).Scan(&status, &attempts, &lastErr); err != nil {
+		t.Fatalf("campaign row for valid target: %v", err)
+	}
+	if status != "done" || attempts != 1 || lastErr != "intake_http_403" {
+		t.Fatalf("released reservation = status=%s attempts=%d last_error=%q, want done/1/intake_http_403", status, attempts, lastErr)
+	}
+
+	if n := s.processFeedOnce(path); n != 0 {
+		t.Fatalf("second cycle processed = %d, want 0", n)
+	}
+	rejected, err := os.ReadFile(filepath.Join(filepath.Dir(path), "rejected.log"))
+	if err != nil {
+		t.Fatalf("read rejected.log: %v", err)
+	}
+	if got := strings.Count(string(rejected), unresolvable+"\t"); got != 1 {
+		t.Fatalf("rejected.log rows for unresolvable target = %d, want 1: %q", got, rejected)
+	}
+	if !strings.Contains(string(rejected), "unresolvable_target") {
+		t.Fatalf("rejected.log missing unresolvable_target: %q", rejected)
+	}
+}
+
+func TestFeedFailureDelaySequence(t *testing.T) {
+	want := []time.Duration{2, 4, 8, 16, 32, 60, 60, 60}
+	for i, w := range want {
+		if got := feedFailureDelay(i + 1); got != time.Duration(w)*time.Second {
+			t.Fatalf("feedFailureDelay(%d) = %v, want %v", i+1, got, time.Duration(w)*time.Second)
+		}
+	}
+	if got := feedFailureDelay(0); got != 2*time.Second {
+		t.Fatalf("feedFailureDelay(0) = %v, want 2s", got)
+	}
+}
+
+func TestFeedIntakeFailureStateAndReset(t *testing.T) {
+	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	s := &Server{feedNowFn: func() time.Time { return now }}
+	s.recordFeedIntakeFailure("intake_http_403")
+	s.recordFeedIntakeFailure("intake_http_403")
+	if consec, class, _, has := s.feedIntakeState(); consec != 2 || class != "intake_http_403" || has {
+		t.Fatalf("state = %d/%q/has=%v, want 2/intake_http_403/false", consec, class, has)
+	}
+	s.recordFeedIntakeSuccess()
+	if consec, class, at, has := s.feedIntakeState(); consec != 0 || class != "" || !has || !at.Equal(now) {
+		t.Fatalf("after success = %d/%q/%v/has=%v, want reset with stamp %v", consec, class, at, has, now)
+	}
+}
+
+func TestSanitizeFeedRejectionReason(t *testing.T) {
+	if got := sanitizeFeedRejectionReason("pq: deadlock detected (40P01) secret-db-text"); got != "intake_error" {
+		t.Fatalf("raw DB error sanitized to %q, want intake_error", got)
+	}
+	if got := sanitizeFeedRejectionReason("unresolvable_target"); got != "unresolvable_target" {
+		t.Fatalf("safe reason = %q, want preserved", got)
+	}
+	if got := sanitizeFeedRejectionReason(""); got != "intake_error" {
+		t.Fatalf("empty reason = %q, want intake_error", got)
+	}
+}
+
 func TestProcessFeedOnceGatesJunkBeforeIntake(t *testing.T) {
 	s, m := newCreationTestServer(t)
 	path := newTestFeed(t, "bbbb.xsxxx.com\n203.0.113.9\n")

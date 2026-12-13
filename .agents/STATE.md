@@ -250,3 +250,10 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: db/db.go, db/schema_version_test.go (new), server/campaign_scheduler.go, server/campaign_ranker.go, server/campaign_synthetic_test.go, .omo/plans/failure-triage-2026-12-11.md, .agents/STATE.md, policy/protected-files.sha256
 - Do-not-touch: references/, generated skills recipes, schema.sql semantics (hash only)
 - Acceptance: T7 hash-gated apply with test; T6 single-pass claim query + tx-batched synthetic admit; synthetic ≤60s; push, CI green, redeploy HEAD.
+
+
+### 2026-12-13 — pipeline audit fixes (T-01/T-02/T-04/T-07 feed + telemetry)
+- Base SHA: 06749368
+- Allowed files: per .omo/plans/forge-pipeline-audit-fixes-2026-12-13.md tickets T-01, T-02, T-04, T-07
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt
+- Acceptance: irreversible feed drops persist on intake failure while selected lines stay queued; backoff only on intake HTTP failure; telemetry carries VPN/intake state on the authenticated endpoint only; rejected.log carries stable reason codes, never raw intake errors.

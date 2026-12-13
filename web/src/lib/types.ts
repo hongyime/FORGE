@@ -1623,4 +1623,9 @@ export interface CurrentPersona {
 // reads are typed; current_persona is omitted until a task has run.
 export interface CampaignTelemetry {
   current_persona?: CurrentPersona;
+  vpn_state?: "connected" | "disconnected" | "probe_failed";
+  vpn_checked_at?: string;
+  last_successful_feed_intake_at?: string | null;
+  consecutive_intake_failures?: number;
+  last_intake_failure_class?: string;
 }

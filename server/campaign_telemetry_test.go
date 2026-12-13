@@ -174,3 +174,69 @@ WHERE task_id=$1 AND action=$2 ORDER BY id ASC`, taskID, campaignTelemetryAction
 	}
 	_ = time.Now
 }
+
+func TestClassifyVPNProbe(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{nil, "connected"},
+		{errString("VPN is not connected (nordvpn status shows: Disconnected)"), "disconnected"},
+		{errString("nordvpn status failed: exec: no such file"), "probe_failed"},
+	}
+	for _, tc := range cases {
+		if got := classifyVPNProbe(tc.err); got != tc.want {
+			t.Fatalf("classifyVPNProbe(%v) = %q, want %q", tc.err, got, tc.want)
+		}
+	}
+}
+
+type errString string
+
+func (e errString) Error() string { return string(e) }
+
+func TestVPNTelemetryProbeCachedWithinTTL(t *testing.T) {
+	calls := 0
+	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	s := &Server{vpnStatusFn: func() (string, error) {
+		calls++
+		return "", errString("VPN is not connected")
+	}}
+	state, checked := s.probeVPNState(now)
+	if state != "disconnected" || !checked.Equal(now) {
+		t.Fatalf("first probe = %q at %v", state, checked)
+	}
+	if _, checked2 := s.probeVPNState(now.Add(10 * time.Second)); calls != 1 || !checked2.Equal(now) {
+		t.Fatalf("cached probe: calls=%d checked=%v, want 1 call at %v", calls, checked2, now)
+	}
+	if _, checked3 := s.probeVPNState(now.Add(vpnTelemetryTTL + time.Second)); calls != 2 || !checked3.Equal(now.Add(vpnTelemetryTTL+time.Second)) {
+		t.Fatalf("expired probe: calls=%d checked=%v", calls, checked3)
+	}
+}
+
+func TestTelemetryEndpointPipelineFieldsFreshServer(t *testing.T) {
+	m, _ := telemetryFixture(t)
+	s := &Server{m: m, vpnStatusFn: func() (string, error) { return "SECRET-HOST", nil }}
+	rec := httptest.NewRecorder()
+	s.campaignTelemetryEndpoint(rec, httptest.NewRequest("GET", "/api/system/campaign/telemetry", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "SECRET-HOST") {
+		t.Fatalf("telemetry leaked raw VPN probe output: %s", body)
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("decode telemetry: %v", err)
+	}
+	if out["vpn_state"] != "connected" {
+		t.Fatalf("vpn_state = %v, want connected: %s", out["vpn_state"], body)
+	}
+	if out["last_successful_feed_intake_at"] != nil {
+		t.Fatalf("last_successful_feed_intake_at = %v, want null on fresh server", out["last_successful_feed_intake_at"])
+	}
+	if out["consecutive_intake_failures"] != float64(0) || out["last_intake_failure_class"] != "" {
+		t.Fatalf("fresh failure state = %v/%v, want 0/empty", out["consecutive_intake_failures"], out["last_intake_failure_class"])
+	}
+}

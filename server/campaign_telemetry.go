@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"forge/internal/vpn"
 )
 
 const campaignTelemetryAction = "campaign_telemetry"
@@ -66,6 +68,13 @@ type campaignTelemetryScoreboard struct {
 	// CurrentPersona is the identity FORGE last presented (L4-1). Nil until a
 	// task has run; carries no secrets (public UA + a TLS-target label).
 	CurrentPersona *personaTelemetry `json:"current_persona,omitempty"`
+	// VPN and feed-intake freshness (T-04): stable classes and timestamps
+	// only, filled by the endpoint. Never on public /api/health.
+	VPNState                   string     `json:"vpn_state"`
+	VPNCheckedAt               *time.Time `json:"vpn_checked_at,omitempty"`
+	LastSuccessfulFeedIntakeAt *time.Time `json:"last_successful_feed_intake_at"`
+	ConsecutiveIntakeFailures  int        `json:"consecutive_intake_failures"`
+	LastIntakeFailureClass     string     `json:"last_intake_failure_class"`
 }
 
 type campaignQueueTimes struct {
@@ -181,6 +190,7 @@ func (s *Server) campaignTelemetryEndpoint(w http.ResponseWriter, r *http.Reques
 	}
 	board, err := s.m.campaignTelemetryScoreboard()
 	if err == nil {
+		s.fillPipelineTelemetry(&board)
 		s.telemetryCache.Store(board)
 		writeJSON(w, http.StatusOK, board)
 		return
@@ -191,6 +201,49 @@ func (s *Server) campaignTelemetryEndpoint(w http.ResponseWriter, r *http.Reques
 		response["telemetry"] = cached
 	}
 	writeJSON(w, http.StatusServiceUnavailable, response)
+}
+
+const vpnTelemetryTTL = 30 * time.Second
+
+// classifyVPNProbe maps a probe result to a stable telemetry state. Raw probe
+// output never leaves this function.
+func classifyVPNProbe(err error) string {
+	if err == nil {
+		return "connected"
+	}
+	if strings.HasPrefix(err.Error(), "VPN is not connected") {
+		return "disconnected"
+	}
+	return "probe_failed"
+}
+
+func (s *Server) probeVPNState(now time.Time) (string, time.Time) {
+	s.vpnTelemetryMu.Lock()
+	defer s.vpnTelemetryMu.Unlock()
+	if s.vpnTelemetryState != "" && now.Sub(s.vpnTelemetryCheckedAt) < vpnTelemetryTTL {
+		return s.vpnTelemetryState, s.vpnTelemetryCheckedAt
+	}
+	fn := s.vpnStatusFn
+	if fn == nil {
+		fn = vpn.Status
+	}
+	_, err := fn()
+	s.vpnTelemetryState = classifyVPNProbe(err)
+	s.vpnTelemetryCheckedAt = now
+	return s.vpnTelemetryState, now
+}
+
+func (s *Server) fillPipelineTelemetry(board *campaignTelemetryScoreboard) {
+	now := s.feedClockNow()
+	state, checkedAt := s.probeVPNState(now)
+	board.VPNState = state
+	board.VPNCheckedAt = &checkedAt
+	consecutive, class, lastSuccess, hasSuccess := s.feedIntakeState()
+	board.ConsecutiveIntakeFailures = consecutive
+	board.LastIntakeFailureClass = class
+	if hasSuccess {
+		board.LastSuccessfulFeedIntakeAt = &lastSuccess
+	}
 }
 
 type telemetryCache struct {

@@ -64,6 +64,13 @@ var feedFileMu sync.Mutex
 // targetClaimFunc reports whether this caller won a lease for the target.
 type targetClaimFunc func(target, kind string) (bool, error)
 
+// Negative DNS marker hooks for enqueueFeedTargetsConsumed, which has no DB
+// handle. Nil means no marker store (unit tests without a database).
+var (
+	dnsNegativeMarkFn  func(target string) error
+	dnsNegativeCheckFn func(target string) (bool, error)
+)
+
 // feedEnabled reads the persisted runtime switch (default on). The env override
 // FORGE_NO_FEED remains for tests and one-off ops runs, but the UI switch is the
 // durable way to pause automatic target intake.
@@ -323,44 +330,134 @@ func (s *Server) feedLoopPath(ctx context.Context, path string) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		_ = os.WriteFile(path, []byte(feedHeader+"\n"), 0o600)
 	}
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			s.feedTick(path)
+		case <-timer.C:
+			failed := s.feedTickResult(path)
+			delay := 2 * time.Second
+			if failed {
+				delay = feedFailureDelay(s.feedConsecutiveFailures())
+			}
+			timer.Reset(delay)
 		}
 	}
 }
 
+// feedFailureDelay is the pure backoff sequence for consecutive intake HTTP
+// failures: 2s, 4s, 8s, 16s, 32s, 60s, 60s...
+func feedFailureDelay(consecutive int) time.Duration {
+	if consecutive <= 0 {
+		return 2 * time.Second
+	}
+	delay := 2 * time.Second << (consecutive - 1)
+	if delay >= 60*time.Second || delay <= 0 {
+		return 60 * time.Second
+	}
+	return delay
+}
+
+func (s *Server) feedClockNow() time.Time {
+	if s.feedNowFn != nil {
+		return s.feedNowFn()
+	}
+	return time.Now()
+}
+
+func (s *Server) feedConsecutiveFailures() int {
+	s.feedStateMu.Lock()
+	defer s.feedStateMu.Unlock()
+	return s.feedConsecFailures
+}
+
+// recordFeedIntakeFailure counts one intake HTTP failure. It logs the first
+// failure of a class immediately, then at most one equivalent line per 60
+// seconds including the suppressed count.
+func (s *Server) recordFeedIntakeFailure(class string) {
+	now := s.feedClockNow()
+	s.feedStateMu.Lock()
+	s.feedConsecFailures++
+	s.feedLastFailureClass = class
+	emit := class != s.feedLastFailureLogClass || now.Sub(s.feedLastFailureLogAt) >= 60*time.Second
+	suppressed := s.feedSuppressedFailures
+	if emit {
+		s.feedLastFailureLogAt = now
+		s.feedLastFailureLogClass = class
+		s.feedSuppressedFailures = 0
+	} else {
+		s.feedSuppressedFailures++
+	}
+	s.feedStateMu.Unlock()
+	if emit {
+		log.Printf("[feed] intake failed (%s), consecutive=%d suppressed_before=%d; backing off", class, s.feedConsecutiveFailures(), suppressed)
+	}
+}
+
+func (s *Server) recordFeedIntakeSuccess() {
+	recovered := s.feedConsecutiveFailures() > 0
+	now := s.feedClockNow()
+	s.feedStateMu.Lock()
+	s.feedConsecFailures = 0
+	s.feedLastFailureClass = ""
+	s.feedSuppressedFailures = 0
+	s.feedLastSuccessAt = now
+	s.feedStateMu.Unlock()
+	if recovered {
+		log.Printf("[feed] intake recovered; failure streak reset")
+	}
+}
+
+func (s *Server) feedIntakeState() (consecutive int, lastClass string, lastSuccess time.Time, hasSuccess bool) {
+	s.feedStateMu.Lock()
+	defer s.feedStateMu.Unlock()
+	return s.feedConsecFailures, s.feedLastFailureClass, s.feedLastSuccessAt, !s.feedLastSuccessAt.IsZero()
+}
+
 // feedTick runs one feed cycle behind the campaign and feed switches. Tests drive
-// it directly instead of waiting for the two-second ticker.
+// it directly instead of waiting for the feed loop timer.
 // Lab feed targets bypass egress gate check.
 func (s *Server) feedTick(path string) {
+	s.feedTickResult(path)
+}
+
+// feedTickResult reports whether this cycle ended in an intake HTTP failure
+// (the only condition that backs off the feed loop).
+func (s *Server) feedTickResult(path string) bool {
 	if !s.campaignEnabled() || !s.feedEnabled() || !s.campaignHasCapacity() {
-		return
+		return false
 	}
 	// Lab feed bypasses egress gate
 	if !isLabFeed(path) {
 		if ok, _ := s.egressGateCheck(context.Background()); !ok {
-			return
+			return false
 		}
 	}
 	s.enqueueTrafficHosts(path)
-	if s.processFeedOnce(path) == 0 {
+	n, failed := s.processFeedOnceResult(path)
+	if n == 0 {
 		s.seedTargetFeed(path)
 	}
+	return failed
 }
 
 func (s *Server) processFeedOnce(path string) int {
+	n, _ := s.processFeedOnceResult(path)
+	return n
+}
+
+// processFeedOnceResult is processFeedOnce plus the intake-failure flag the
+// feed loop needs for backoff. The second result is true only when the
+// internal intake responded with a status other than 200 or 400.
+func (s *Server) processFeedOnceResult(path string) (int, bool) {
 	feedFileMu.Lock()
 	defer feedFileMu.Unlock()
 
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return 0
+		return 0, false
 	}
 	lines := strings.Split(string(raw), "\n")
 	var targets []string
@@ -372,7 +469,7 @@ func (s *Server) processFeedOnce(path string) int {
 		targets = append(targets, trimmed)
 	}
 	if len(targets) == 0 {
-		return 0
+		return 0, false
 	}
 	// One coherent cap per tick: the operator-tunable per-cycle limit, clamped by
 	// the intake request limit and the lines actually queued. Every unprocessed
@@ -392,6 +489,8 @@ func (s *Server) processFeedOnce(path string) int {
 	candidates := make([]feedCandidate, 0, limit)
 	admissions := map[string]campaignAdmissionSnapshot{}
 	consumed := make([]bool, len(lines))
+	// Irreversible drops are removed even when intake fails; selected lines stay queued for retry.
+	irreversible := make([]bool, len(lines))
 	var threatDropped, megaDropped []string
 	processed := 0
 	workers := 1
@@ -425,17 +524,20 @@ func (s *Server) processFeedOnce(path string) int {
 		processed++
 		if isThreatIntelURL(trimmed) {
 			consumed[idx] = true
+			irreversible[idx] = true
 			threatDropped = append(threatDropped, trimmed)
 			continue
 		}
 		if ok, reason := isPlausibleTarget(trimmed, "domain"); !ok {
 			consumed[idx] = true
+			irreversible[idx] = true
 			s.recordFeedRejection(0, path, trimmed, "domain", reason)
 			continue
 		}
 		target, _, err := normalizeIntakeTarget(trimmed)
 		if err != nil {
 			consumed[idx] = true
+			irreversible[idx] = true
 			s.recordFeedRejection(0, path, trimmed, "domain", "invalid_target")
 			continue
 		}
@@ -449,6 +551,7 @@ func (s *Server) processFeedOnce(path string) int {
 		}
 		if decision := s.megaDomainDecisionFor(context.Background(), root); decision.Skip {
 			consumed[idx] = true
+			irreversible[idx] = true
 			megaDropped = append(megaDropped, trimmed+"\tmega_domain\t"+decision.Reason)
 			s.recordFeedClassEvent(0, trimmed, feedClassEvent{
 				Class: feedClassAssetInventory, Source: "feed", Status: "dropped",
@@ -472,12 +575,18 @@ func (s *Server) processFeedOnce(path string) int {
 	s.concMu.Lock()
 	defer s.concMu.Unlock()
 	if !s.campaignEnabled() {
-		return 0
+		return 0, false
 	}
 	for _, candidate := range candidates {
 		if !resolved[candidate.target] {
 			consumed[candidate.line] = true
+			irreversible[candidate.line] = true
 			s.recordFeedRejection(0, path, candidate.target, "domain", "unresolvable_target")
+			if s.m != nil && s.m.pg != nil {
+				if err := s.m.pg.MarkDNSNegative(candidate.target); err != nil {
+					log.Printf("[feed] mark DNS-negative failed: %v", err)
+				}
+			}
 			continue
 		}
 		if ok, _ := s.m.campaignAdmitTarget(candidate.target, workers); !ok {
@@ -529,7 +638,7 @@ func (s *Server) processFeedOnce(path string) int {
 		if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
 			log.Printf("[feed] could not rewrite %s: %v", path, err)
 		}
-		return 0
+		return 0, false
 	}
 	// The campaign path creates the tasks without starting them; the delayed
 	// start below applies jitter, the burst gate and telemetry once the task id
@@ -542,12 +651,24 @@ func (s *Server) processFeedOnce(path string) int {
 	ctx := context.WithValue(request.Context(), feedTargetsResolvedKey{}, true)
 	s.intake(rec, request.WithContext(context.WithValue(ctx, admissionSourceKey{}, db.TaskAdmissionFeed)))
 	if rec.Code != 200 && rec.Code != 400 {
-		log.Printf("[feed] intake failed: status=%d", rec.Code)
+		class := fmt.Sprintf("intake_http_%d", rec.Code)
+		s.recordFeedIntakeFailure(class)
 		for _, target := range selected {
-			s.m.campaignReleaseTarget(target)
+			s.m.campaignReleaseTargetWithError(target, class)
 		}
-		return 0
+		// Persist irreversible drops only; selected lines stay queued for retry.
+		retry := make([]string, 0, len(lines))
+		for idx, line := range lines {
+			if !irreversible[idx] {
+				retry = append(retry, line)
+			}
+		}
+		if err := os.WriteFile(path, []byte(strings.Join(retry, "\n")), 0o600); err != nil {
+			log.Printf("[feed] could not rewrite %s after intake failure: %v", path, err)
+		}
+		return 0, true
 	}
+	s.recordFeedIntakeSuccess()
 	rejected := 0
 	var out struct {
 		Targets []intakeTargetResult `json:"targets"`
@@ -584,7 +705,7 @@ func (s *Server) processFeedOnce(path string) int {
 		if logFile != nil {
 			for _, t := range out.Targets {
 				if t.Status == "rejected" || t.Status == "error" {
-					_, _ = logFile.WriteString(t.Target + "\t" + t.Error + "\n")
+					_, _ = logFile.WriteString(t.Target + "\t" + sanitizeFeedRejectionReason(t.Error) + "\n")
 				}
 			}
 			_ = logFile.Close()
@@ -592,7 +713,7 @@ func (s *Server) processFeedOnce(path string) int {
 	}
 	if err := os.WriteFile(path, []byte(strings.Join(keep, "\n")), 0o600); err != nil {
 		log.Printf("[feed] could not rewrite %s: %v", path, err)
-		return 0
+		return 0, false
 	}
 	for target, result := range created {
 		taskID, err := strconv.ParseInt(result.TaskID, 10, 64)
@@ -626,7 +747,20 @@ func (s *Server) processFeedOnce(path string) int {
 		log.Printf("[feed] processed log unavailable: %v", err)
 	}
 	log.Printf("[feed] processed %d target(s)", len(selected))
-	return len(selected)
+	return len(selected), false
+}
+
+// sanitizeFeedRejectionReason maps an intake result error to a stable reason
+// code for rejected.log. Unknown errors (which may carry raw DB/tool text)
+// collapse to intake_error so no SQLSTATE or message text reaches the log.
+func sanitizeFeedRejectionReason(reason string) string {
+	switch reason {
+	case "unresolvable_target", "invalid_target", "empty_target", "unsupported_ioc_type",
+		"bracket_junk", "static_asset", "invalid_url", "placeholder_label":
+		return reason
+	default:
+		return "intake_error"
+	}
 }
 
 // resolveFeedTargets resolves a bounded batch before an intake tick. A stalled
@@ -880,8 +1014,21 @@ func enqueueFeedTargetsConsumed(path string, targets []string, kind string, max 
 			consumed = i + 1
 			continue
 		}
+		if dnsNegativeCheckFn != nil {
+			if active, err := dnsNegativeCheckFn(target); err != nil {
+				log.Printf("[feed] DNS-negative check failed for %q: %v", target, err)
+			} else if active {
+				consumed = i + 1
+				continue
+			}
+		}
 		if !feedTargetResolver(target) {
 			log.Printf("[feed] rejected unresolvable target %q", target)
+			if dnsNegativeMarkFn != nil {
+				if err := dnsNegativeMarkFn(target); err != nil {
+					log.Printf("[feed] mark DNS-negative failed for %q: %v", target, err)
+				}
+			}
 			consumed = i + 1
 			continue
 		}
