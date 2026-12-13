@@ -276,6 +276,13 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt, host networking/VPN state
 - Acceptance: COMPLETE for all code tickets T-01..T-15 (T-07 sanitization-led, T-09/T-10/T-14 diagnosis/measurement with no speculative change); full PG suite green modulo two container-git artifacts proven passing on host; hermetic full suite blocked by pre-existing O-01 bridge condition in disposable-DB helpers; deployed ae5d71c1 healthy with version match, data preserved across recreate, telemetry unauthenticated 401; O-01 allowlist decision, D-01 retention policy, O-02 live proof remain operator-gated and were not faked.
 
+### 2026-12-13 — decoupled selfscan loop
+- Base SHA: ec058701
+- Allowed files: server/feed_sources.go, server/feed_sources_test.go, server/selfscan_source.go, server/server.go, docker-compose.yml, .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, feed/targets.txt, feed/scope.txt
+- Acceptance: selfscan-cidr runs on its own ticker loop (immediate first cycle, FORGE_SELFSCAN_INTERVAL_MINUTES) independent of the daily feed-sources pass, builds kev:queue on demand when empty; compose defaults walk the full attested scope (FORGE_SELFSCAN_MAX_HOSTS/DIAL_CONC).
+- Status: code COMPLETE. Focused tests pass (TestFeedSourceRunnersExcludeSelfscan, TestSelfscanInterval_EnvOverride, TestSelfscanTickSkipsWhenCampaignDisabled, TestSelfscanLoopReturnsOnCancel, TestFeedSourcesLoop*); go vet ./server and go build ./cmd/forge pass; full server suite blocked by the pre-existing O-01 disposable-DB bridge condition (see T-16), unrelated to this change. Live deploy/verification is the follow-up step in the same session.
+
 ### 2026-12-13 — pipeline audit remediation plan
 - Base SHA: 5cc80d302c7d49ae52bdd542363edc6945eee976
 - Status: DRAFT; implementation has not started.

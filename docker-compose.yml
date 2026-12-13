@@ -74,6 +74,11 @@ services:
       # Lab feed (DVWA etc.): consumed by its own feed loop, egress/VPN bypassed
       # for lab hosts only. Empty disables lab enrollment.
       FORGE_LAB_TARGET_FEED: ${FORGE_LAB_TARGET_FEED:-feed/lab-targets.txt}
+      # Selfscan walks the whole attested feed/scope.txt via its persisted
+      # cursor on its own loop (decoupled from the daily feed-sources pass).
+      FORGE_SELFSCAN_INTERVAL_MINUTES: "${FORGE_SELFSCAN_INTERVAL_MINUTES:-60}"
+      FORGE_SELFSCAN_MAX_HOSTS: "${FORGE_SELFSCAN_MAX_HOSTS:-100000}"
+      FORGE_SELFSCAN_DIAL_CONC: "${FORGE_SELFSCAN_DIAL_CONC:-200}"
     # The container listener must use :8787 for Docker forwarding. Grant its
     # plaintext override only when this same Compose publication is loopback-only.
     entrypoint:

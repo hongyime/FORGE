@@ -559,6 +559,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go s.rediscoveryLoop(s.ctx)
 		go s.cloudDiscoveryLoop(s.ctx)
 		go s.feedSourcesLoop(s.ctx)
+		go s.selfscanLoop(s.ctx)
 		if os.Getenv("FORGE_NO_INGEST") != "1" {
 			go s.ingestLoop(s.ctx)
 		}

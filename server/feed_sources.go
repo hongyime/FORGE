@@ -108,10 +108,8 @@ func (s *Server) feedSourceRunners() []feedSourceRunner {
 			n, err := s.ingestShodanCIDR(ctx, taskID)
 			return n, 0, n, err
 		}},
-		{"selfscan-cidr", func(ctx context.Context, taskID int64) (int, int, int, error) {
-			n, err := s.ingestSelfscanCIDR(ctx, taskID)
-			return n, 0, n, err
-		}},
+		// selfscan-cidr is decoupled into its own loop (selfscanLoop below):
+		// a long prescan must not block the remaining sources in this pass.
 		{"kev-prioritize", func(ctx context.Context, taskID int64) (int, int, int, error) {
 			n, err := s.ingestKEVPrioritize(ctx, taskID)
 			return n, 0, 0, err
@@ -175,6 +173,53 @@ func (s *Server) feedSourcesLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			s.feedSourcesTick(ctx)
+		}
+	}
+}
+
+const selfscanIntervalEnv = "FORGE_SELFSCAN_INTERVAL_MINUTES"
+
+func selfscanInterval() time.Duration {
+	minutes := 60
+	if raw := strings.TrimSpace(os.Getenv(selfscanIntervalEnv)); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			minutes = n
+		}
+	}
+	return time.Duration(minutes) * time.Minute
+}
+
+// selfscanTick performs one campaign-gated selfscan cycle and accounting.
+func (s *Server) selfscanTick(ctx context.Context) int {
+	if !s.campaignEnabled() {
+		return 0
+	}
+	taskID := s.feedSourceTaskID()
+	n, err := s.ingestSelfscanCIDR(ctx, taskID)
+	if s != nil && s.m != nil {
+		_ = s.m.recordDiscoveryCounters(taskID, "selfscan-cidr", n, 0, n)
+	}
+	if err != nil {
+		log.Printf("[feedsources] %s failed: hash=%s err=%s",
+			"selfscan-cidr", discoveryMetricKey("selfscan-cidr"), boundRecipeText(err.Error(), 200))
+	}
+	return n
+}
+
+// selfscanLoop walks the attested scope on its own ticker, independent of
+// the daily feed-sources pass. The first cycle runs immediately so a
+// restart does not defer hunting by a full interval; long cycles simply
+// delay the next tick (the ticker drops missed beats).
+func (s *Server) selfscanLoop(ctx context.Context) {
+	s.selfscanTick(ctx)
+	ticker := time.NewTicker(selfscanInterval())
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.selfscanTick(ctx)
 		}
 	}
 }

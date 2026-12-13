@@ -23,8 +23,11 @@ import (
 // so the ladder jumps straight to the vuln/exploit phase.
 //
 // It reuses the existing KEV prioritiser (kev:queue) for "what to hunt" and
-// enqueueFeedItem for "where results go". It is inert unless a scope file is
-// configured, and every emitted host is re-checked against scope.
+// enqueueFeedItem for "where results go". It runs on its own loop
+// (selfscanLoop), building the KEV queue on demand when empty, so it does
+// not depend on runner ordering in the daily feed-sources pass. It is inert
+// unless a scope file is configured, and every emitted host is re-checked
+// against scope.
 
 const (
 	selfscanMaxHostsEnv  = "FORGE_SELFSCAN_MAX_HOSTS" // cap IPs pre-scanned per cycle
@@ -195,8 +198,16 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 		return 0, nil
 	}
 
-	// What to hunt: reuse the prioritised KEV queue.
+	// What to hunt: reuse the prioritised KEV queue. The sweep is decoupled
+	// from the daily pass, so build the queue on demand when it is empty
+	// instead of no-opping until some later pass happens to populate it.
 	queueJSON, _ := s.m.pg.GetSchedState("kev:queue")
+	if strings.TrimSpace(queueJSON) == "" {
+		_, _ = s.ingestFeedsource(ctx, taskID, "kev", feedSourceURL(feedSourceKEVURLEnv, feedSourceKEVURLDefault), nil)
+		_, _ = s.ingestFeedsource(ctx, taskID, "epss", feedSourceURL(feedSourceEPSSURLEnv, feedSourceEPSSURLDefault), nil)
+		_, _ = s.ingestKEVPrioritize(ctx, taskID)
+		queueJSON, _ = s.m.pg.GetSchedState("kev:queue")
+	}
 	if strings.TrimSpace(queueJSON) == "" {
 		return 0, nil
 	}
