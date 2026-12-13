@@ -48,7 +48,10 @@ const (
 	selfscanDefaultPorts    = "80,443,8080,8443"
 	selfscanDefaultDialConc = 100
 	selfscanDialTimeout     = 2 * time.Second
-	selfscanNucleiTimeout   = 10 * time.Minute
+	// Confirm budget must cover the whole live window (thousands of hosts x
+	// ~200 templates takes tens of minutes); 10m truncated coverage to the
+	// lexicographically-first hosts and silently matched nothing.
+	selfscanNucleiTimeout = 55 * time.Minute
 	selfscanSYNTimeout      = 10 * time.Minute
 )
 
@@ -275,6 +278,7 @@ func (s *Server) ingestSelfscanCIDR(ctx context.Context, taskID int64) (int, err
 	matches, err := s.selfscanConfirm(ctx, live, cves)
 	if err != nil {
 		s.recordFeedsourceFailure(taskID, "selfscan-cidr", err)
+		log.Printf("[selfscan] confirm error (partial matches kept): %s", boundRecipeText(err.Error(), 200))
 		// fall through: we may still have partial matches
 	}
 

@@ -366,6 +366,7 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 		epss      float64
 		cvss      float64
 		published string
+		due       string
 	}
 	byCVE := make(map[string]*cveMeta)
 	for rows.Next() {
@@ -412,6 +413,9 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 		if pub := ev.Extra["published"]; pub != "" {
 			meta.published = pub
 		}
+		if due := ev.Extra["due_date"]; due != "" {
+			meta.due = due
+		}
 	}
 	if err := rows.Err(); err != nil {
 		s.recordFeedsourceFailure(taskID, "kev-prioritize", err)
@@ -425,6 +429,7 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 		cve   string
 		score float64
 		kev   bool
+		due   string
 	}
 	var scored []scoredCVE
 	for cve, meta := range byCVE {
@@ -449,17 +454,31 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 			// entries when the queue is truncated.
 			score = 1e-7 * (1.0 + meta.cvss/40.0) * fresh
 		}
-		scored = append(scored, scoredCVE{cve: cve, score: score, kev: meta.kev})
+		scored = append(scored, scoredCVE{cve: cve, score: score, kev: meta.kev, due: meta.due})
 		// Persist per-CVE score for downstream consumers.
 		_ = s.m.pg.SetSchedState("kev:score:"+hashFeedTarget(cve), fmt.Sprintf("%.6f", score))
 	}
 	// KEV entries first (this queue feeds selfscan's "what to hunt"), then
-	// EPSS-only fill; score breaks ties within each class.
+	// EPSS-only fill; score breaks ties within each class. Equal scores
+	// (the no-EPSS/no-CVSS epsilon tier) fall back to CISA due date, overdue
+	// first, then CVE id for determinism.
 	sort.Slice(scored, func(i, j int) bool {
 		if scored[i].kev != scored[j].kev {
 			return scored[i].kev
 		}
-		return scored[i].score > scored[j].score
+		if scored[i].score != scored[j].score {
+			return scored[i].score > scored[j].score
+		}
+		if scored[i].due != scored[j].due {
+			if scored[i].due == "" {
+				return false
+			}
+			if scored[j].due == "" {
+				return true
+			}
+			return scored[i].due < scored[j].due
+		}
+		return scored[i].cve < scored[j].cve
 	})
 
 	// Cap at configured limit (default 50).
