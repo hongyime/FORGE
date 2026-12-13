@@ -406,3 +406,22 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   from the baked tree); selfscan-scope-refresh runs by default; maximum
   effort unbounded — LLM budget ignored, met objectives logged not stopped,
   tripwire halting off by default, temperature 1.0 on all agent roles.
+- Follow-up fixes same goal (c3e81340, 985f04e1, 7caefd0b): generated
+  recipe ids slugified to kebab-case and payload {placeholders} %-escaped
+  (470 GTFOBins + 251 LOLBAS recipes live-load and execute; files are
+  gitignored runtime data under skills/); KEV prioritiser ranks KEV
+  entries before EPSS-only fill with CISA due-date tie-break for the
+  no-EPSS epsilon tier; selfscan confirm budget 55m with error logging.
+- Live verification 2026-12-13: all four cron jobs green (gtfobins-sync
+  one transient failure at 18:00 under confirm load, green on retry);
+  privesc-recipes 39->509, lolbins-recipes 15->266; nuclei templates
+  refreshed live into data/nuclei-templates (19,632 yaml, 4,981 CVE ids);
+  selfscan-scope-refresh running (scope.txt rewritten by service);
+  selfscan cycles complete with counts logged (20k candidates, ~6k live
+  pairs, 135 template-backed CVEs hunted incl. Log4Shell/Spring4Shell,
+  cursor advancing). Emitted remains 0 on sampled front-of-scope windows:
+  the 135 product-specific CVE templates do not fire on the random
+  datacenter hosts in those windows (manual 939-pair x 158-template run
+  also 0); emission is statistical over the full scope pass, not a
+  pipeline fault. Relaxing the confirm-only contract is an operator
+  decision, not taken.
