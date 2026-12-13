@@ -197,7 +197,29 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.AddFinding(task.ID, nodeID, vulnclass, "archive finding", SeverityCritical, "summary", "evidence", "worker", []int64{assetID}); err != nil {
+	findingID, err := d.AddFinding(task.ID, nodeID, vulnclass, "archive finding", SeverityCritical, "summary", "evidence", "worker", []int64{assetID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const rawSentinel = "raw-transcript-sentinel-xyz"
+	if _, err := d.Exec(`INSERT INTO activity(exploration_id,node_id,worker,kind,tool,summary,detail,metadata)
+VALUES($1,$2,'worker','tool','Bash','summary-sentinel',$3,$4)`, task.ExplorationID, nodeID, rawSentinel, `{"detail":"`+rawSentinel+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO cli_attempts(profile_id,credential_source_ref,adapter,model,task_id,duration_ms,result,request_preview,response_preview)
+VALUES($1,'test','test','m',$2,1,'success',$3,$3)`, llmProfileID, fmt.Sprint(task.ID), rawSentinel); err != nil {
+		t.Fatal(err)
+	}
+	snapshotTrafficID := fmt.Sprintf("snap-retention-%d", task.ID)
+	t.Cleanup(func() {
+		d.Exec(`DELETE FROM finding_traffic_bindings WHERE snapshot_id=$1`, snapshotTrafficID)
+		d.Exec(`DELETE FROM traffic_evidence_snapshots WHERE id=$1`, snapshotTrafficID)
+	})
+	if _, err := d.Exec(`INSERT INTO traffic_evidence_snapshots(id,source_traffic_id,captured_at,url,method,status,req_head,resp_head,req_hash,resp_hash,req_len,resp_len)
+VALUES($1,'traffic-1',1,'https://example.com/','GET',200,$2,$2,$3,$4,1,1)`, snapshotTrafficID, rawSentinel, strings.Repeat("a", 64), strings.Repeat("b", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO finding_traffic_bindings(finding_id,snapshot_id,role,position) VALUES($1,$2,'supporting',1)`, findingID, snapshotTrafficID); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := d.QueueTaskArchive(task.ID)
@@ -213,11 +235,40 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.StreamedTables["llm_records"] != TaskArchiveLLMRecordsPath || snapshot.DataCounts["llm_records"] != 1 {
-		t.Fatalf("unexpected streamed LLM metadata: paths=%v counts=%v", snapshot.StreamedTables, snapshot.DataCounts)
+	if _, ok := snapshot.StreamedTables["llm_records"]; ok {
+		t.Fatalf("new archive still streams raw LLM records: paths=%v counts=%v", snapshot.StreamedTables, snapshot.DataCounts)
 	}
-	if rawRowCount(snapshot.Tables["llm_records"]) != 0 {
-		t.Fatal("streamed LLM records were also retained in manifest memory")
+	for _, dropped := range []string{"llm_records", "cli_attempts", "traffic_evidence_snapshots", "finding_traffic_bindings"} {
+		if _, ok := snapshot.Tables[dropped]; ok {
+			t.Fatalf("new archive still copies raw table %q", dropped)
+		}
+	}
+	if llmRecords.Len() != 0 {
+		t.Fatalf("snapshot wrote %d raw LLM bytes to the stream writer", llmRecords.Len())
+	}
+	rawSnapshot, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawSnapshot), rawSentinel) {
+		t.Fatal("raw sentinel leaked into the new archive snapshot")
+	}
+	var activityRows []map[string]any
+	if err := json.Unmarshal(snapshot.Tables["activity"], &activityRows); err != nil {
+		t.Fatal(err)
+	}
+	foundActivity := false
+	for _, row := range activityRows {
+		if _, has := row["detail"]; has {
+			t.Fatalf("archived activity row carries detail: %v", row)
+		}
+		if _, has := row["summary"]; has {
+			t.Fatalf("archived activity row carries summary: %v", row)
+		}
+		foundActivity = true
+	}
+	if !foundActivity {
+		t.Fatal("compact activity rows missing from snapshot")
 	}
 	if snapshot.DataCounts["assets"] != 1 || snapshot.DataCounts["exploration_nodes"] < 2 {
 		t.Fatalf("unexpected snapshot counts: %#v", snapshot.DataCounts)
@@ -297,13 +348,12 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if nodes < 2 || assets != 1 || usage != 1 {
 		t.Fatalf("restore incomplete nodes=%d assets=%d usage=%d", nodes, assets, usage)
 	}
-	var restoredRawRequest, restoredRawResponse string
-	if err := d.QueryRow(`SELECT COALESCE(raw_request,''),COALESCE(raw_response,'') FROM llm_records WHERE task_id=$1`, fmt.Sprint(task.ID)).
-		Scan(&restoredRawRequest, &restoredRawResponse); err != nil {
+	var restoredLLMRecords int
+	if err := d.QueryRow(`SELECT count(*) FROM llm_records WHERE task_id=$1`, fmt.Sprint(task.ID)).Scan(&restoredLLMRecords); err != nil {
 		t.Fatal(err)
 	}
-	if restoredRawRequest != strings.Repeat("request", 1024) || restoredRawResponse != strings.Repeat("response", 1024) {
-		t.Fatal("restored streamed LLM record body was truncated")
+	if restoredLLMRecords != 0 {
+		t.Fatalf("new archive restored %d raw LLM records, want 0", restoredLLMRecords)
 	}
 	var restoredCompanyID *int64
 	var restoredStatus, restoredError string

@@ -348,3 +348,22 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   replaced with stable `queue_archive_failed`; other callers already stable
   or empty. Verified red (undefined AttemptDetailsScrubbed) then green:
   in-network retention tests PASS exit 0, `go vet ./db ./server` exit 0.
+
+### 2026-12-13 — retention RM-04 sealed artifacts + archive minimization
+- Base SHA: 52cc98bd
+- Allowed files: db/task_archives.go, db/task_archives_test.go,
+  server/task_archives.go, server/task_archive_package.go,
+  server/task_archive_package_test.go, server/exfil_retention_test.go,
+  .agents/STATE.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, targets/scopes, Docker/VPN/host
+  networking, production data/archives, frozen selfscan files
+- Acceptance: new snapshots drop llm_records/cli_attempts/traffic snapshot
+  and binding tables and compact activity (no summary/detail, empty
+  metadata); worker no longer exports raw traffic hosts or stages raw
+  transcripts; legacy archive restore paths unchanged. Sealed exfil blob +
+  index byte-identical after PurgeRetainedRecords and evidence Collect;
+  plaintext/key absent; stored-key recovery opens the blob, wrong key
+  fails; snapshot contains no sentinel/plaintext/blob hash. Verified:
+  in-network TestTaskArchive* (db+server), TestExfil*, finding-traffic
+  archive tests PASS exit 0; `go vet ./db ./server` exit 0. Existing
+  archives are not rewritten or deleted (legacy data, separate decision).

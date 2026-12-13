@@ -41,8 +41,8 @@ func TestTaskArchivePackageFilesRoundTrip(t *testing.T) {
 	if _, err := os.Stat(taskFile); !os.IsNotExist(err) {
 		t.Fatalf("task file still hot after staging: %v", err)
 	}
-	if _, err := os.Stat(transcriptFile); !os.IsNotExist(err) {
-		t.Fatalf("task transcript still hot after staging: %v", err)
+	if _, err := os.Stat(transcriptFile); err != nil {
+		t.Fatalf("raw transcript must stay hot (not staged into archives): %v", err)
 	}
 	if _, err := os.Stat(unrelatedTranscript); err != nil {
 		t.Fatalf("unrelated transcript was staged: %v", err)
@@ -85,7 +85,7 @@ func TestTaskArchivePackageFilesRoundTrip(t *testing.T) {
 	if err := installed.commit(); err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]string{taskFile: "task evidence", transcriptFile: "transcript"} {
+	for path, want := range map[string]string{taskFile: "task evidence"} {
 		got, err := os.ReadFile(path)
 		if err != nil || string(got) != want {
 			t.Fatalf("restored %s = %q, %v; want %q", path, got, err, want)
@@ -205,8 +205,8 @@ func TestTaskArchiveStageJournalRollsBackInterruptedMoves(t *testing.T) {
 	if err := json.Unmarshal(raw, &journal); err != nil {
 		t.Fatal(err)
 	}
-	if len(journal.Moves) != 2 {
-		t.Fatalf("journal moves=%d, want 2", len(journal.Moves))
+	if len(journal.Moves) != 1 {
+		t.Fatalf("journal moves=%d, want 1 (transcripts are not staged)", len(journal.Moves))
 	}
 	recovered := &taskArchiveFileStage{root: stage.root, payload: stage.payload, journal: journal}
 	if err := recovered.rollback(); err != nil {
