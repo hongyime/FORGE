@@ -289,3 +289,15 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Allowed files: `.omo/qa/pipeline-audit/networking.md`, `.agents/STATE.md`, and `policy/protected-files.sha256`.
 - Do-not-touch: Docker networking, broad/subnet allowlists, scanner ports, target traffic/feed, and retention behavior pending a separate policy design.
 - Acceptance: record the failed narrow-port experiment and rollback; preserve connected VPN and in-container healthy service.
+
+### 2026-12-13 — retention minimization policy documentation
+- Base SHA: 3c9c0f15
+- Allowed files: retention policy plan, pipeline-audit plans/evidence,
+  state ledger, and protected-file checksum.
+- Do-not-touch: product code, Docker/VPN/host configuration, target feeds,
+  production data, and unrelated uncommitted work.
+- Status: COMPLETE. Recorded operator-selected 24-hour transient purge,
+  indefinite sealed-exfil artifact retention, and indefinite compact
+  phase/recipe/outcome metadata with raw-detail scrubbing. No retention job or
+  production row was changed; implementation remains RM-01 through RM-05 in
+  the linked plan.

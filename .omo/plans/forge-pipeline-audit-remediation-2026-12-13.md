@@ -30,8 +30,9 @@ pipeline-audit tickets.
 
 - Do not change NordVPN, Docker firewall/routing, Tailscale, target feeds,
   credentials, spray thread/delay limits, or host services.
-- Do not run O-02, fabricate a live credential-flow result, or choose D-01
-  retention policy. Those remain operator gates.
+- Do not run O-02 or fabricate a live credential-flow result. D-01 retention
+  policy was selected by the operator on 2026-12-13; its separate implementation
+  remains outside this repair set.
 - Do not add a queue, scheduler, database table, dependency, public endpoint,
   or public health field.
 - Do not weaken the VPN/egress gate, task authorization checks, timeout-clock
@@ -65,8 +66,9 @@ pipeline-audit tickets.
    required dated `.agents/JOURNAL.md` line, and update
    `policy/protected-files.sha256` in that same commit.
 4. A reviewer must check the final diff against this file, not merely accept
-   green broad tests. O-02 and D-01 are reported as operator-blocked, never as
-   completed.
+   green broad tests. O-02 is reported as operator-blocked. D-01 is reported
+   as selected with its implementation still pending under the separate
+   retention plan.
 
 ## Dependency graph
 
@@ -393,7 +395,8 @@ go build ./cmd/forge
 - Files: changed files only; `.omo/qa/pipeline-audit/remediation-final.md`
   for command evidence; `.agents/STATE.md`, `.agents/JOURNAL.md`, and
   `policy/protected-files.sha256` only in the final implementation commit.
-- Do not touch: O-01/O-02/D-01 operator state, target feeds, host networking.
+- Do not touch: O-01/O-02 operator state, target feeds, host networking, or
+  the separate D-01 retention implementation.
 
 1. Confirm each regression test fails before its ticket and passes after it.
    Record the commands, exit codes, and the exact invariant each test covers.
@@ -414,9 +417,10 @@ go build ./cmd/forge
    `bash scripts/test-ops-pipeline-probe.sh`.
 4. Review final diff for the non-goals: no networking commands, target changes,
    public telemetry, secret-bearing evidence, or new dependencies.
-5. Report O-02 and D-01 as outstanding operator gates. The repair plan is
-   complete only when R-01..R-04 are green; it must not say the full original
-   audit is complete while those gates remain pending.
+5. Report O-02 as the outstanding operator gate and D-01 as selected but not
+   implemented. The repair plan is complete only when R-01..R-04 are green;
+   it must not say the full original audit is complete while either remains
+   unproven.
 
 ## Plan-audit checklist
 

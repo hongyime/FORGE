@@ -31,7 +31,27 @@ NOT found; "disappears after 30 minutes" was not reproduced by any code path
 above. Whether a prior volume was deleted/replaced on 2026-12-12 is an
 operator-action question, not provable from the repository.
 
-## D-01 recommendation (operator decision, not taken by agent)
-Option 1 (retention expected): keep the 7-day purge as-is; protect the
-named volume across deploys (deploy script never recreates it). No code
-change selected. Options 2/3 require an operator-recorded policy first.
+## D-01 selected policy (operator decision, 2026-12-13)
+
+Policy owner: Bryan. This replaces the earlier provisional recommendation.
+
+- Minimize retained operational data. `server_logs`, `guard_audit_records`,
+  terminal notification deliveries/events, and deleted notification-channel
+  tombstones are transient and must be purged after 24 hours in the existing
+  bounded job. Pending/sending notification work remains protected until its
+  explicit stale-work cutoff.
+- Keep only compact phase/technique outcome data for future work:
+  task/iteration, phase, recipe ID, outcome, and timestamp. `detail`, phase
+  blocked reasons, and phase evidence are not durable metadata and require
+  bounded scrubbing after 24 hours without touching active tasks.
+- Keep explicitly exfiltrated data indefinitely only as a sealed evidence
+  artifact (EvidenceDir/exfil/blobs) plus its hash/key-ID index. This does not
+  include arbitrary task archives, findings, traffic snapshots, or generic
+  evidence records.
+- No production data was deleted by this decision. The granular implementation,
+  filesystem-protection tests, archive review, and recovery test are in
+  `.omo/plans/forge-retention-minimization-2026-12-13.md`.
+
+Storage consequence: indefinite sealed artifacts still consume capacity. The
+implementation must never solve that pressure by silently deleting an artifact;
+backup/capacity handling needs a separately approved deployment decision.
