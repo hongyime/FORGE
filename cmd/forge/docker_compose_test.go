@@ -17,6 +17,10 @@ type composeService struct {
 		HostIP string `json:"host_ip"`
 		Target int    `json:"target"`
 	} `json:"ports"`
+	Volumes []struct {
+		Source string `json:"source"`
+		Target string `json:"target"`
+	} `json:"volumes"`
 	Entrypoint []string `json:"entrypoint"`
 	Command    []string `json:"command"`
 }
@@ -66,6 +70,36 @@ func TestComposePlaintextOverrideRequiresLoopbackPublication(t *testing.T) {
 	t.Setenv("FORGE_ALLOW_INSECURE_HTTP", allow)
 	if err := server.ValidatePlaintextHTTPBind(":8787"); err == nil {
 		t.Fatal("remote plaintext listener started without an explicit override")
+	}
+}
+
+func TestComposeBrokerOnlyNoCredentialMounts(t *testing.T) {
+	svc := composeForgeService(t, nil)
+	forbidden := []string{"auth.json", ".claude.json", "hosts.yml", "data.sqlite3", "settings.json", "fnm", "/run/forge-cli"}
+	for _, v := range svc.Volumes {
+		joined := v.Source + "->" + v.Target
+		for _, bad := range forbidden {
+			if strings.Contains(joined, bad) {
+				t.Fatalf("credential/runtime mount %q must not be present (broker-only)", joined)
+			}
+		}
+	}
+	foundBrokers := false
+	for _, v := range svc.Volumes {
+		if v.Target == "/run/forge-brokers" {
+			foundBrokers = true
+		}
+	}
+	if !foundBrokers {
+		t.Fatal("expected /run/forge-brokers socket mount")
+	}
+	for _, key := range []string{
+		"FORGE_AGY_BROKER_SOCKET", "FORGE_CODEX_BROKER_SOCKET", "FORGE_CLAUDE_BROKER_SOCKET",
+		"FORGE_COPILOT_BROKER_SOCKET", "FORGE_OPENCODE_BROKER_SOCKET", "FORGE_KIRO_CLI_BROKER_SOCKET",
+	} {
+		if svc.Environment[key] == "" {
+			t.Fatalf("environment %s not set", key)
+		}
 	}
 }
 

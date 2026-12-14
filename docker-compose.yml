@@ -42,11 +42,16 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      # CLI fallback profiles execute on the host's local CLI installations.
-      # Keep the child HOME stable so their existing account stores are found.
       HOME: ${HOME:-/home/bryan}
+      # Host CLI brokers (forge cli-broker) hold every provider credential on
+      # the host; the container only ever sees their unix sockets.
       FORGE_AGY_BROKER_SOCKET: /run/forge-agy-broker/agy-broker.sock
-      PATH: /home/bryan/.local/share/fnm/node-versions/v26.11.1/installation/bin:/home/bryan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      FORGE_CODEX_BROKER_SOCKET: /run/forge-brokers/codex-broker.sock
+      FORGE_CLAUDE_BROKER_SOCKET: /run/forge-brokers/claude-broker.sock
+      FORGE_COPILOT_BROKER_SOCKET: /run/forge-brokers/copilot-broker.sock
+      FORGE_OPENCODE_BROKER_SOCKET: /run/forge-brokers/opencode-broker.sock
+      FORGE_KIRO_CLI_BROKER_SOCKET: /run/forge-brokers/kiro-cli-broker.sock
+      PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       FORGE_PG_DSN: postgres://${POSTGRES_USER:-forge}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-forge}?sslmode=disable
       FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS: "${FORGE_AUTOPILOT_MAX_ACTIVE_TARGETS:-8}"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -117,27 +122,15 @@ services:
       - ./dist/amd64/forge:/app/forge:ro
       # The target feed is both the campaign input and the durable record of discovered targets.
       - ./feed:/app/feed
-      # Deployment-owned source registry. Profiles may select only one of these
-      # opaque IDs; the manifest and every credential bind are read-only.
+      # Deployment-owned source registry (documentation for non-brokered
+      # native-host profiles; brokered adapters authenticate host-side and
+      # require no source binding).
       - ./config/cli-credential-sources.json:/app/config/cli-credential-sources.json:ro
-      # Explicit provider runtimes and credential files only. FORGE never
-      # writes or copies a provider credential store; each source is read-only.
-      # The Node runtime contains the installed Codex, Claude, and Copilot CLIs.
-      - ${HOME:-/home/bryan}/.local/share/fnm/node-versions/v26.11.1/installation:/home/bryan/.local/share/fnm/node-versions/v26.11.1/installation:ro
-      - ${HOME:-/home/bryan}/.local/bin/codex:/home/bryan/.local/bin/codex:ro
-      - ${HOME:-/home/bryan}/.codex/auth.json:/run/forge-cli/codex/auth.json:ro
-      - ${HOME:-/home/bryan}/.claude.json:/run/forge-cli/claude/.claude.json:ro
-      - ${HOME:-/home/bryan}/.config/gh/hosts.yml:/run/forge-cli/copilot/gh/hosts.yml:ro
-      - ${HOME:-/home/bryan}/.opencode/bin/opencode:/home/bryan/.local/bin/opencode:ro
-      - ${HOME:-/home/bryan}/.local/share/opencode/auth.json:/run/forge-cli/opencode/opencode/auth.json:ro
-      - ${HOME:-/home/bryan}/.local/bin/agy:/home/bryan/.local/bin/agy:ro
-      - ${HOME:-/home/bryan}/.gemini/antigravity-cli/settings.json:/run/forge-cli/agy/.gemini/antigravity-cli/settings.json:ro
-      # This dedicated runtime directory contains only the host-owned AgY socket.
-      # Mounting its parent keeps the bridge valid when systemd recreates the socket.
+      # Host CLI brokers: only their socket directory is mounted (read-only).
+      # Mounting the parent keeps the bridge valid when systemd recreates a
+      # socket. Run brokers on the host: forge cli-broker --cli <name> --exe <path>
       - ${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR before starting Compose}/forge:/run/forge-agy-broker:ro
-      - ${HOME:-/home/bryan}/.local/bin/kiro-cli:/home/bryan/.local/bin/kiro-cli:ro
-      - ${HOME:-/home/bryan}/.local/bin/kiro-cli-chat:/home/bryan/.local/bin/kiro-cli-chat:ro
-      - ${HOME:-/home/bryan}/.local/share/kiro-cli/data.sqlite3:/run/forge-cli/kiro/.local/share/kiro-cli/data.sqlite3:ro
+      - ${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR before starting Compose}/forge:/run/forge-brokers:ro
       # Host NordVPN binary and daemon socket to allow container to verify live VPN egress gate
       - /usr/bin/nordvpn:/usr/bin/nordvpn:ro
       - /run/nordvpn:/run/nordvpn:ro

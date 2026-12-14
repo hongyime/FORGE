@@ -121,25 +121,31 @@ and AgY, 60 seconds for other CLI adapters). Set
 `FORGE_CLI_MODEL_TURN_TIMEOUT_SECONDS` (1-300) to override it; cheap status/auth
 readiness checks keep their shorter bound.
 
-The compose service exposes the authenticated host stores for Codex, Claude,
-Copilot, OpenCode, Antigravity (`agy`), and Kiro as individual read-only files,
-along with only their required executable/runtime paths. `config/cli-credential-sources.json`
-is the deployment-owned registry: profiles select its opaque source ID, never a
-home directory, host path, environment variable, or token. A source must match
-the adapter and be mounted read-only or FORGE fails it closed. Gemini and Pi
-are included in the image but do not receive credentials until the operator
-signs in on the host. After both credential files exist, enable their exact mounts:
+Host CLI adapters (Codex, Claude, Copilot, OpenCode, Antigravity (`agy`), Kiro)
+are broker-only: no credential files or CLI binaries are mounted into the
+container. Run one host broker per CLI you use; it holds the host session and
+executes the CLI on the host while FORGE sends only bounded prompts over a
+unix socket:
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.optional-cli-auth.yml up -d --build forge
+./dist/amd64/forge cli-broker --cli claude --exe ~/.local/bin/claude
+./dist/amd64/forge cli-broker --cli codex --exe ~/.local/bin/codex
+# likewise: copilot, opencode, kiro-cli (agy: forge agy-broker or cli-broker --cli agy)
 ```
 
-Never replace these entries with a broad home, `.config`, or provider-directory
-mount. FORGE never stores CLI tokens or credential paths in its database. A CLI
-profile is routable only after an explicit verification turn, unless the operator
-sets its warning acknowledgement; failed and unbound profiles never route.
-Revoking a source/profile immediately removes it from FORGE routing, but a
-Compose redeploy is still required to remove the static mount.
+Each broker listens on `$XDG_RUNTIME_DIR/forge/<cli>-broker.sock` (0600, one
+turn at a time, 90-second bound); Compose mounts that directory read-only at
+`/run/forge-brokers` (AgY also keeps its legacy `/run/forge-agy-broker` mount)
+and sets `FORGE_<CLI>_BROKER_SOCKET`. A CLI profile is routable only when its
+broker socket exists and an explicit verification turn succeeds; a missing
+socket fails closed with remediation naming the `cli-broker` command.
+`config/cli-credential-sources.json` remains as deployment documentation for
+non-brokered native-host profiles; brokered adapters authenticate host-side
+and require no source binding. Gemini and Pi remain image-local CLIs and do
+not receive host credentials unless the operator signs in on the host
+(`docker-compose.optional-cli-auth.yml` unchanged). FORGE never stores CLI
+tokens or credential paths in its database; failed and unbound profiles never
+route.
 
 ### Direct OAuth profiles
 

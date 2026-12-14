@@ -677,3 +677,20 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   TestCodexTurnViaBroker + TestCheckStatusBrokerGate);
   `go test ./cmd/forge -run 'CliBroker|DefaultBrokerSocket'` PASS;
   `go vet ./agent/cli ./cmd/forge` PASS.
+
+### 2026-12-14 — full-send BRK-1c completion (compose broker-only)
+- Base SHA: c812025e (BRK-1a/b)
+- Delivered: `docker-compose.yml` mounts no credential files or CLI
+  binaries for Codex/Claude/Copilot/OpenCode/AgY/Kiro (fnm runtime, auth
+  stores, settings, sqlite all removed); only the broker socket directories
+  are mounted read-only (`/run/forge-brokers` unified + legacy
+  `/run/forge-agy-broker`), with `FORGE_<CLI>_BROKER_SOCKET` envs for all six
+  adapters and a container-standard PATH. README CLI section rewritten to
+  broker-only operation (`forge cli-broker --cli <name> --exe <path>` per
+  adapter; credential-source registry now documentation for native-host
+  profiles). BRK-1..5 complete: every host CLI is broker-only.
+- Verification: `go test ./cmd/forge -run Compose` PASS incl. new
+  TestComposeBrokerOnlyNoCredentialMounts (no auth/credential mounts in
+  rendered config, broker mount + six socket envs present);
+  `scripts/forge-compose.sh config` renders clean with zero credential
+  paths matched.
