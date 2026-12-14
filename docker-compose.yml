@@ -76,6 +76,12 @@ services:
       FORGE_LAB_TARGET_FEED: ${FORGE_LAB_TARGET_FEED:-feed/lab-targets.txt}
       # Selfscan walks the whole attested feed/scope.txt via its persisted
       # cursor on its own loop (decoupled from the daily feed-sources pass).
+      # Egress gate (operator privacy directive 2026-12-14): enforce refuses
+      # campaign admission unless the egress probe passes and the tunnel is
+      # attested (FORGE_EGRESS_TUNNEL_OK=1) or a residential baseline is set.
+      # Default warn preserves prior behavior when unset in .env.
+      FORGE_EGRESS_GATE: "${FORGE_EGRESS_GATE:-warn}"
+      FORGE_EGRESS_TUNNEL_OK: "${FORGE_EGRESS_TUNNEL_OK:-0}"
       FORGE_SELFSCAN_INTERVAL_MINUTES: "${FORGE_SELFSCAN_INTERVAL_MINUTES:-60}"
       FORGE_SELFSCAN_MAX_HOSTS: "${FORGE_SELFSCAN_MAX_HOSTS:-100000}"
       FORGE_SELFSCAN_DIAL_CONC: "${FORGE_SELFSCAN_DIAL_CONC:-200}"
