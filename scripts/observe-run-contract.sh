@@ -32,11 +32,16 @@ while [ "$(date -u +%s)" -lt "$end_epoch" ]; do
 		health=ok
 		ok=$((ok + 1))
 	fi
+	# Tokenless by operator decision: run-metrics serves bounded aggregates
+	# only and is reachable without auth on the local deployment. A bearer
+	# token, when supplied, is sent as well and works identically.
 	metrics=unauthenticated-or-unavailable
 	if [ -n "${FORGE_DEPLOY_BEARER_TOKEN:-}" ]; then
 		if curl -fsS --max-time 10 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$base/api/system/run-metrics" >/dev/null 2>&1; then
 			metrics=ok
 		fi
+	elif curl -fsS --max-time 10 "$base/api/system/run-metrics" >/dev/null 2>&1; then
+		metrics=ok
 	fi
 	samples=$((samples + 1))
 	echo "sample ts=$ts sample=$samples health=$health run_metrics=$metrics expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=$ok fail=$((samples - ok)) skip=0"
