@@ -15,3 +15,4 @@
 - 2026-12-14 DECISION: compose now mounts only broker socket directories for host CLIs; credential files and CLI binaries stay on the host, and the rendered-config test forbids credential mounts so broker-only cannot silently regress.
 - 2026-12-14 DECISION: schema moves to numbered per-migration ledger rows (0001_initial.sql is the old whole file verbatim); legacy version=2 hash rows backfill instead of re-applying DDL, and the orphaned up/down pairs are ignored by the loader rather than deleted.
 - 2026-12-14 DECISION: migrations are forward-only from DB-2 onward (idempotent DDL, downgrade = restore pre-upgrade pg_dump); the legacy-ledger backfill is proven by drill test with a sentinel row rather than by simulating a full pre-ledger database dump.
+- 2026-12-14 DECISION: web coverage gate is a ratchet at the measured baseline (S5.3/B4.69/F4.27/L5.28 -> thresholds 5/4/4/5), not an aspirational target; WEB-2 tests must raise the floor when they add coverage.

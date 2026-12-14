@@ -720,3 +720,15 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   ignored). `scripts/test-with-pg.sh` / in-network lane unchanged.
 - Verification: `./scripts/test-innetwork-pg.sh -run 'TestMigrationLegacyLedgerBackfills|TestSchemaHashGatesReapply|TestApplySchemaRetriesOnlyDeadlocks'`
   PASS in-network (db 7.8s).
+
+### 2026-12-14 — full-send WEB-1 completion
+- Base SHA: 76dad937 (DB-2)
+- Delivered: Vitest v8 coverage in `web/vitest.config.mts` (include
+  `src/**/*.{ts,tsx}`, exclude tests/d.ts, text + json-summary reporters to
+  gitignored `web/coverage/`) with ratchet thresholds just below the
+  measured baseline (statements 5.3%->5, branches 4.69%->4, functions
+  4.27%->4, lines 5.28%->5); CI web job now runs
+  `npm run test -- --run --coverage` and uploads `web/coverage` as
+  `web-coverage-<sha>` artifact (mirrors the Go coverage upload).
+- Verification: `npm run test -- --run --coverage` PASS at thresholds;
+  `npm run check` PASS (165 files, 1 pre-existing warning + 1 info).
