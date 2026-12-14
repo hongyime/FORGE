@@ -108,6 +108,24 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 	if err != nil {
 		return false, err
 	}
+	// H2: one pinned disposition per evaluation. A precise deny beats any
+	// broad allow and never falls through to the planner; only a miss may
+	// reserve planner budget downstream.
+	disp := DecideRules(e.ruleSet, st, t.Goal)
+	if disp.Disposition == "denied" {
+		log.Printf("[rules] task %s rule %s denied (pinned disposition); planner not consulted", t.ID, disp.RuleID)
+		meta, _ := json.Marshal(map[string]any{
+			"decision_source": "rule",
+			"rule_id":         disp.RuleID,
+			"disposition":     "denied",
+			"ruleset_sha256":  disp.RulesetSHA256,
+			"input_sha256":    disp.InputSHA256,
+		})
+		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "decision",
+			Summary:  fmt.Sprintf("Deterministic deny rule %s matched; no intent queued and planner not consulted", disp.RuleID),
+			Metadata: meta})
+		return true, nil
+	}
 	for _, match := range matchingRules(e.ruleSet, st) {
 		rule, score := match.rule, match.score
 		log.Printf("[rules] task %s matched %s score=%d", t.ID, rule.ID, score)
@@ -149,9 +167,36 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 		if ruleAlreadyApplied(intents, rule.ID) {
 			continue
 		}
+		anchors := ruleAnchors(rule, assets)
+		capability := rule.Action.Kind() + ":" + rule.Action.Name()
+		env := &IntentEnvelope{
+			Version:         1,
+			TaskRef:         fmt.Sprintf("task:%d", taskID),
+			IntentRef:       fmt.Sprintf("pending:%s:%d", rule.ID, taskID),
+			Source:          "rule",
+			RuleID:          rule.ID,
+			TargetRefSHA256: TargetRefHash(taskID, anchors),
+			Capability:      capability,
+			Args:            stringifyEnvelopeParams(rule.Action.Params),
+			EvidenceRefs:    []string{"rule:" + rule.ID},
+			IdempotencyKey:  fmt.Sprintf("rule-intent:%d:%s", taskID, rule.ID),
+		}
+		decision, reason, envHash, envRaw := ValidateIntentEnvelope(env, EnvelopePolicy{
+			Capabilities: map[string]bool{capability: true},
+			TaskRef:      env.TaskRef,
+		})
+		if e.m != nil && e.m.pg != nil {
+			_ = e.m.pg.RecordIntentEnvelope(ctx, "", env.IntentRef, envHash, envRaw, decision, reason)
+		}
+		if decision != "allow" {
+			log.Printf("[rules] task %s rule %s envelope denied (%s); intent not queued", t.ID, rule.ID, reason)
+			continue
+		}
 		extra := map[string]any{
-			"decision_source": "rule",
-			"rule_id":         rule.ID,
+			"decision_source":        "rule",
+			"rule_id":                rule.ID,
+			"intent_envelope":        json.RawMessage(envRaw),
+			"intent_envelope_sha256": envHash,
 			"action": map[string]any{
 				"kind":   rule.Action.Kind(),
 				"name":   rule.Action.Name(),
@@ -160,7 +205,7 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 		}
 		id, err := agent.EnqueueIntent(agent.IntentRequest{
 			Store: t.Store, Assets: e.assets(), TaskID: taskID,
-			Summary: rule.IntentSummary(), AssetIDs: ruleAnchors(rule, assets),
+			Summary: rule.IntentSummary(), AssetIDs: anchors,
 			Priority: ruleIntentPriority, Extra: extra, Origin: "rule",
 		})
 		if err != nil {

@@ -117,6 +117,11 @@ func (a Action) Name() string {
 	return ""
 }
 
+// ReadOnlyToolName reports whether name is in the read-only tool allowlist
+// enforced by LoadDir, so dispatch-time envelope validation (H1) applies the
+// same authority as rule loading.
+func ReadOnlyToolName(name string) bool { return readOnlyTools[name] }
+
 // ReadOnly reports whether the action explicitly opted into the non-destructive
 // contract enforced by LoadDir.
 func (a Action) ReadOnly() bool {

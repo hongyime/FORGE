@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -961,6 +962,7 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	budgetBlocked := e.llmBudgetExhausted(t.ID)
 	if budgetBlocked {
 		e.recordBudgetDecision(t, e.llmBudgetLimit(), e.TotalLLMCalls(t.ID))
+		e.recordPlannerDisabled(ectx, t)
 	}
 	triggers := t.drainTriggers()
 	// The seeded deterministic rule layer is evaluated BEFORE the planner: a
@@ -996,9 +998,21 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	if e.planFn != nil {
 		plan = e.planFn
 	}
+	reservationRunID, proceed := e.beginPlannerReservation(ectx, t)
+	if !proceed {
+		e.touch(t.ID)
+		return
+	}
 	e.BeginLLMCall(t.ID)
 	met, reason, err := plan(ectx, taskIDInt, e.m.assets, t.Store, t.Goal, triggers, emit)
 	e.EndLLMCall(t.ID)
+	settleOutcome := "succeeded"
+	if ectx.Err() != nil {
+		settleOutcome = "cancelled"
+	} else if err != nil {
+		settleOutcome = "failed"
+	}
+	e.endPlannerReservation(context.Background(), reservationRunID, settleOutcome)
 	switch {
 	case err != nil && ectx.Err() == nil:
 		log.Printf("[planner] task %s planner error: %v", t.ID, err)
@@ -1090,7 +1104,40 @@ func (e *Engine) runWorkerStep(ctx context.Context, t *Task, name string, worker
 		return false
 	}
 	log.Printf("[worker %s] task %s claimed intent #%d", name, t.ID, intent.ID)
+	// H1: revalidate the intent envelope deterministically at dispatch time.
+	// A policy deny settles the claimed intent failed with zero tool calls;
+	// intents without an envelope (planner path) keep existing behavior.
+	if raw, ok := intentEnvelopeRaw(intent); ok {
+		env, derr := DecodeIntentEnvelopeJSON(raw)
+		decision, reason := "deny", "bad_version"
+		if derr == nil {
+			decision, reason, _, _ = ValidateIntentEnvelope(env, EnvelopePolicy{
+				TaskRef: fmt.Sprintf("task:%s", t.ID),
+			})
+		}
+		if decision != "allow" {
+			log.Printf("[worker %s] task %s intent #%d envelope denied (%s); settled without dispatch", name, t.ID, intent.ID, reason)
+			if err := transitionIntentState(t.Store, intent.ID, "running", "failed"); err != nil {
+				log.Printf("[worker %s] task %s intent #%d deny-settle failed: %v", name, t.ID, intent.ID, err)
+			}
+			return true
+		}
+	}
 	return e.runIntent(ctx, t, name, worker, intent, "", "")
+}
+
+// intentEnvelopeRaw extracts the strict envelope JSON embedded at enqueue.
+func intentEnvelopeRaw(intent *db.Node) ([]byte, bool) {
+	if intent == nil || len(intent.Payload) == 0 {
+		return nil, false
+	}
+	var payload struct {
+		Envelope json.RawMessage `json:"intent_envelope"`
+	}
+	if err := json.Unmarshal(intent.Payload, &payload); err != nil || len(payload.Envelope) == 0 {
+		return nil, false
+	}
+	return payload.Envelope, true
 }
 
 // runIntent executes and fully settles one already-claimed (state=running) intent.
