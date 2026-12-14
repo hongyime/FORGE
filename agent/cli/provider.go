@@ -164,9 +164,14 @@ func New(opts Options) (*Codex, error) {
 	if strings.TrimSpace(opts.Model) == "" {
 		return nil, fmt.Errorf("cli: model is required for adapter %q", AdapterCodex)
 	}
-	exe, lead, err := opts.resolveLaunch()
-	if err != nil {
-		return nil, err
+	var exe string
+	var lead []string
+	if brokerSocketFor(AdapterCodex) == "" {
+		var err error
+		exe, lead, err = opts.resolveLaunch()
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &Codex{
 		opts:     opts,

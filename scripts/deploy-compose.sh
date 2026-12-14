@@ -12,6 +12,14 @@ version_tag="forge:combined-final-v${revision}"
 candidate_tag="forge:candidate-${revision}"
 rollback_tag="forge:rollback-$(date +%Y%m%d)-$(date +%H%M%S)"
 compose=(docker compose --project-directory "$compose_dir" -f "$compose_file")
+# Host-published port curl can fail under the O-01 host-to-bridge condition
+# (NordVPN tunnel) while the service is healthy in-container; fall back to an
+# in-container curl on the same loopback port.
+forge_http_get() {
+	local path=$1; shift
+	curl --fail --silent --show-error --max-time 15 "$@" "$url$path" 2>/dev/null ||
+		"${compose[@]}" exec -T forge curl --fail --silent --show-error --max-time 15 "$@" "http://127.0.0.1:8787$path"
+}
 # load_deploy_credentials sources the operator .env for credentials; keep an
 # explicit shell NORDVPN_GID ahead of that sourced value so precedence holds.
 forge_deploy_shell_gid=${NORDVPN_GID:-}
@@ -30,20 +38,22 @@ load_deploy_credentials() {
 	source "$compose_dir/.env"
 	set +a
 	[[ -n ${FORGE_ADMIN_PASSWORD:-} ]] || return 0
-	local response
-	response=$(curl --fail --silent --show-error --max-time 15 -H 'Content-Type: application/json' --data "$(jq -nc --arg password "$FORGE_ADMIN_PASSWORD" '{username:"FORGE",password:$password}')" "$url/api/auth/login") || die "could not obtain deployment verification token"
+	local response login_data
+	login_data=$(jq -nc --arg password "$FORGE_ADMIN_PASSWORD" '{username:"FORGE",password:$password}')
+	response=$(curl --fail --silent --show-error --max-time 15 -H 'Content-Type: application/json' --data "$login_data" "$url/api/auth/login" 2>/dev/null ||
+		printf '%s' "$login_data" | "${compose[@]}" exec -T forge curl --fail --silent --show-error --max-time 15 -X POST -H 'Content-Type: application/json' --data @- http://127.0.0.1:8787/api/auth/login) || die "could not obtain deployment verification token"
 	FORGE_DEPLOY_BEARER_TOKEN=$(jq -er '.token | strings | select(length > 0)' <<<"$response") || die "login returned no deployment verification token"
 	export FORGE_DEPLOY_BEARER_TOKEN
 }
 
 verify_live() {
 	local health tasks findings
-	curl --fail --silent --show-error --max-time 15 "$url/" >/dev/null
-	health=$(curl --fail --silent --show-error --max-time 15 "$url/api/health")
+	forge_http_get "/" >/dev/null
+	health=$(forge_http_get "/api/health")
 	jq -e --arg revision "$revision" '.ok == true and .version == $revision' <<<"$health" >/dev/null || return 1
 	if [[ -n ${FORGE_DEPLOY_BEARER_TOKEN:-} ]]; then
-		tasks=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/tasks")
-		findings=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN" "$url/api/exploration/findings")
+		tasks=$(forge_http_get "/api/tasks" -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN")
+		findings=$(forge_http_get "/api/exploration/findings" -H "Authorization: Bearer $FORGE_DEPLOY_BEARER_TOKEN")
 		jq -e '.tasks | arrays' <<<"$tasks" >/dev/null
 		jq -e 'arrays or (.items | arrays)' <<<"$findings" >/dev/null
 		return
@@ -57,7 +67,7 @@ rollback() {
 	echo "deploy: verification failed; restoring $rollback_tag" >&2
 	docker tag "$rollback_tag" forge:local
 	"${compose[@]}" up -d --force-recreate --no-build forge
-	curl --fail --silent --show-error --max-time 30 "$url/api/health" >/dev/null || die "rollback health check failed"
+	forge_http_get "/api/health" >/dev/null || die "rollback health check failed"
 }
 trap rollback ERR
 

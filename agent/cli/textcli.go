@@ -35,9 +35,14 @@ func NewText(opts Options) (*Text, error) {
 	if strings.TrimSpace(opts.Model) == "" {
 		return nil, fmt.Errorf("cli: model is required for adapter %q", opts.Adapter)
 	}
-	exe, lead, err := resolveAdapterLaunch(opts.ExePath, spec.Bin)
-	if err != nil {
-		return nil, err
+	var exe string
+	var lead []string
+	if brokerSocketFor(opts.Adapter) == "" {
+		var err error
+		exe, lead, err = resolveAdapterLaunch(opts.ExePath, spec.Bin)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &Text{
 		opts:    opts,

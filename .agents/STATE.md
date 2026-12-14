@@ -787,3 +787,21 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Verification: `go vet ./server ./server/geoip` PASS;
   `go test ./server/geoip -count=1` PASS (invalid IP, unconfigured,
   configured-placeholder); `go build ./cmd/forge` PASS.
+
+### 2026-12-14 — deploy-found fix (broker construction + verify fallback)
+- Base SHA: 6473fd6e (SRV-2, first deployed candidate)
+- Found at deploy: (1) brokered CLI profiles failed provider construction
+  because `NewText`/`Codex.New` resolved the local exe path eagerly
+  (container no longer mounts host CLI binaries; engine logged build
+  failures for profile 1417 every ~5s); (2) `deploy-compose.sh` verification
+  timed out on the host-published port (O-01 host-to-bridge) although the
+  new image was running and healthy in-container.
+- Delivered: `NewText` and Codex `New` skip exe resolution when a broker
+  socket is configured for the adapter (turn still routes via brokerTurn,
+  fail-closed if the broker is down); `deploy-compose.sh` gains
+  `forge_http_get` (host curl with in-container exec fallback) used by
+  login, verify_live, and rollback health checks.
+- Verification: `go vet ./agent/cli` PASS;
+  `go test ./agent/cli -run Broker` PASS incl.
+  TestNewTextBrokerSkipsExeResolution + TestCodexNewBrokerSkipsExeResolution;
+  `bash -n scripts/deploy-compose.sh` PASS. Redeploy follows this commit.

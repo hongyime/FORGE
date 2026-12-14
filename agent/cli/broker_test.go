@@ -144,3 +144,33 @@ func TestCheckStatusBrokerGate(t *testing.T) {
 		t.Fatalf("missing broker socket must fail closed with remediation: %+v", out)
 	}
 }
+
+func TestNewTextBrokerSkipsExeResolution(t *testing.T) {
+	t.Setenv("FORGE_OPENCODE_BROKER_SOCKET", "")
+	if _, err := NewText(Options{Adapter: "opencode", Model: "default", ExePath: "/nonexistent/opencode"}); err == nil {
+		t.Fatal("unbrokered NewText with missing exe must fail")
+	}
+	t.Setenv("FORGE_OPENCODE_BROKER_SOCKET", "/tmp/opencode.sock")
+	p, err := NewText(Options{Adapter: "opencode", Model: "default", ExePath: "/nonexistent/opencode"})
+	if err != nil {
+		t.Fatalf("brokered NewText must skip exe resolution: %v", err)
+	}
+	if p == nil {
+		t.Fatal("brokered NewText returned nil provider")
+	}
+}
+
+func TestCodexNewBrokerSkipsExeResolution(t *testing.T) {
+	t.Setenv("FORGE_CODEX_BROKER_SOCKET", "")
+	if _, err := New(Options{Adapter: AdapterCodex, Model: "default", ExePath: "/nonexistent/codex"}); err == nil {
+		t.Fatal("unbrokered Codex New with missing exe must fail")
+	}
+	t.Setenv("FORGE_CODEX_BROKER_SOCKET", "/tmp/codex.sock")
+	p, err := New(Options{Adapter: AdapterCodex, Model: "default", ExePath: "/nonexistent/codex"})
+	if err != nil {
+		t.Fatalf("brokered Codex New must skip exe resolution: %v", err)
+	}
+	if p == nil {
+		t.Fatal("brokered Codex New returned nil provider")
+	}
+}
