@@ -19,3 +19,4 @@
 - 2026-12-14 DECISION: WEB-2 tests target the request layer (http/401/sseUrl/createTask mapping) instead of shallow component coverage; branch floor raised to 5 with the measured gain.
 - 2026-12-14 DECISION: corpus classifier rules v2 lowers MIN_SCORE to 3 and expands specific English terms (measured 114 -> 172 classified, determinism preserved); the remaining 954 unclassified are mostly web SRC reports with no capability signal and stay honestly unclassified rather than force-fit.
 - 2026-12-14 DECISION: server package split proceeds pure-core-first (geoip lookup, then banner/ptr/storage cores) behind the existing phase/autopilot interface precedent; Server-coupled tool wrappers and campaign/task cores move last, one commit per cluster.
+- 2026-12-14 DECISION: geoip is the first SRV-2 extraction (lookup core to server/geoip, tool wrappers stay in root); remaining clusters move in the order recorded in docs/server-package-map.md, not in one big-bang refactor.

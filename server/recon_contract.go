@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"forge/db"
+	"forge/server/geoip"
 )
 
 // reconStepView is the slice of one recon step the contract builder keeps.
@@ -104,7 +105,7 @@ func buildReconContract(target, kind string, steps []reconStepView) reconContrac
 		}
 		seen[ip] = true
 		row := map[string]any{"ip": ip}
-		if looked, err := geoipLookup(ip); err == nil && looked != nil {
+		if looked, err := geoip.Lookup(ip); err == nil && looked != nil {
 			row["database"] = looked.DatabaseType
 			if looked.ASN != 0 {
 				row["asn"] = looked.ASN

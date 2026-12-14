@@ -774,3 +774,16 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   banner/ptr/storage cores, campaign/recipe/task last).
 - Verification: counts measured with `git ls-files` + `wc -l` at base
   2b55bc2a; no code moved in this unit.
+
+### 2026-12-14 — full-send SRV-2 completion (geoip extraction)
+- Base SHA: 5dcf0ddc (SRV-1)
+- Delivered: pure geoip lookup core extracted from `server/geoip.go` to new
+  package `server/geoip` (`GeoIPResult` + `Lookup`, placeholder semantics
+  unchanged, dead placeholder vars dropped); root `geoip.go` keeps only the
+  tool wrappers (`geoipTool`/`geoipTools`/`seedGeoIPTools`), which now call
+  `geoip.Lookup`; `recon_contract.go` updated to the qualified call. First
+  cluster move per the SRV-1 map; banner/ptr/storage cores are the next
+  ordered moves (documented, not yet moved).
+- Verification: `go vet ./server ./server/geoip` PASS;
+  `go test ./server/geoip -count=1` PASS (invalid IP, unconfigured,
+  configured-placeholder); `go build ./cmd/forge` PASS.
