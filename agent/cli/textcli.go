@@ -115,8 +115,8 @@ func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(ll
 	if strings.TrimSpace(prompt) == "" {
 		return "", ErrEmptyResponse
 	}
-	if p.spec.Name == "agy" && strings.TrimSpace(os.Getenv(AgyBrokerSocketEnv)) != "" {
-		text, err := agyBrokerTurn(ctx, os.Getenv(AgyBrokerSocketEnv), prompt)
+	if sock := brokerSocketFor(p.spec.Name); sock != "" {
+		text, err := brokerTurn(ctx, sock, prompt)
 		if err != nil {
 			return "", err
 		}

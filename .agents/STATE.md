@@ -644,3 +644,19 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Verification: `go test ./traffic -run 'TestMaybePassthrough|TestHostOnly|TestProxyCausedErr'`
   PASS incl. new TestMaybePassthroughPersistsHostRecord (persist, no-record on
   target error, repeat updates one row); `go vet ./traffic ./server` PASS.
+
+### 2026-12-14 — full-send BRK-0 completion
+- Base SHA: d7425326 (TRF-1)
+- Delivered: generalized host-broker framework in `agent/cli/broker.go`
+  (`ServeBroker`/`brokerTurn`/`brokerSocketFor`, adapters agy|claude|copilot|
+  opencode|kiro-cli, env `FORGE_<ADAPTER>_BROKER_SOCKET`, model "default"
+  sentinel so no --model flag is passed host-side); `agy_broker.go` reduced to
+  wrappers/aliases with identical behavior; `textcli.turn` now routes any
+  brokered adapter through its socket with no local-exec fallback; new
+  `forge cli-broker --cli <name> --exe <path> --socket <path>` subcommand
+  (agy-broker unchanged). Codex deliberately excluded here (bespoke provider;
+  BRK-1 item).
+- Verification: `go test ./agent/cli -run Broker` PASS (existing AgY suite
+  unchanged + new env-gating/round-trip/classification tests);
+  `go test ./cmd/forge -run 'CliBroker|DefaultBrokerSocket'` PASS;
+  `go vet ./agent/cli ./cmd/forge` PASS.
