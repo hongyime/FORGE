@@ -493,3 +493,19 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   (F0 runs/events + sync_runs/planner_reservations/phase_attempts/
   intent_envelopes); ladder event count 16->17 for report_terminal.
 - Status: pushed and deployed; 24h P0 observation remains operator-gated.
+
+### 2026-12-14 — autonomous-mode gate audit (no hard gates on detection)
+- Base SHA: 418dd6dd6204af26a8bb073a9c99b80ef2d5741a
+- Allowed files: `docs/cairn-autonomy.md`, `README.md`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`
+- Do-not-touch: product code, references/, AGENTS.md, target feeds, the running
+  P0 observation window (no redeploy)
+- Acceptance: operator directive reaffirmed and recorded — detection signals
+  (EDR presence, tripwire, objective-met) never hard-gate autonomous work;
+  they inform technique/noise selection only. Audit verified in code: EDR
+  detect has zero blocking callers; tripwire record-only by default
+  (`AllowTripwire()` default true); objective-met logged, never stops;
+  LLM budget unbounded; egress default `warn`. README tripwire sentence
+  corrected to match code. Only integrity refusals (envelope/pack/scope
+  validation) stop a single dispatch, never a run. P0 window restarted on
+  self-heal build 418dd6dd at 2026-12-14T14:10:42Z is unaffected (docs only).

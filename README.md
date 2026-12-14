@@ -288,7 +288,7 @@ The full reference is [`docs/capability-program.md`](docs/capability-program.md)
 
 **Recipe packs.** The shipped packs are `recon-recipes`, `service-attack-recipes`, `web-attack-recipes`, `cloud-recipes-aws`, `cloud-recipes-gcp`, `cloud-recipes-azure`, `cloud-recipes-k8s`, `lateral-recipes-ad`, `persistence-recipes`, `privesc-recipes`, `credential-recipes`, `cleanup-recipes`, and `exfil-recipes`. Each is deterministic and LLM-free until its explicit planner handoff.
 
-**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Operator-authorized operation gates default to `true`; set them to `false` to disable. Tripwire containment remains fail-closed by default.
+**OPSEC defaults.** Always on: human-emulation pacing (`behavior`), HTTP scanner realism and the canary guard, honeypot and honeytoken heuristics, and tripwire containment. Operator-authorized operation gates default to `true`; set them to `false` to disable. Tripwire state is record-only by default (`allow_tripwire=true`): suspect/excluded assets keep being probed and nothing halts autonomously; set `allow_tripwire=false` to restore halting containment.
 
 **Task authorization boundary.** Every task created in FORGE is operator-authorized by default. The task's persisted scope is the traffic boundary: speculative discovery, exploitation, lateral movement, privilege escalation, and destructive techniques may be considered within that scope. Phase 3 records a formal candidate node even when no known signature is confirmed, so Phase 4 can continue task-scoped speculative testing. No task may dispatch work outside its persisted scope.
 

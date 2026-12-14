@@ -123,6 +123,29 @@ discovery:
 No per-target approval was introduced: these loops only extend the auditable
 target record, and running tasks finish when the switch is turned off.
 
+## 5a. Detection signals never hard-gate autonomous work (reaffirmed 2026-12-14)
+
+Operator directive: **we never want hard gates.** Detection signals — EDR
+presence (Falcon, SentinelOne, Defender/`mdatp`, Wazuh, osquery, auditd),
+tripwire state, objective-met state — inform *technique and noise selection*
+only. They change how quiet/fast the work is, never whether it happens:
+
+- EDR inventory results are planner input (e.g. the `quiet-host-inventory`
+  handoff objective). No code path blocks, pauses, or fails a run because a
+  watcher was detected; defended hosts are the mission, not a stop condition.
+- Tripwire containment is record-only by default (`allow_tripwire=true`):
+  suspect/excluded assets keep being probed. Halting is opt-in operator config.
+- A met objective is logged, never stops the task (unbounded maximum effort);
+  the LLM budget is unlimited by operator directive.
+- Egress gating defaults to `warn`; `enforce` exists only as explicit
+  operator configuration. The campaign kill switch (`campaign_enabled`)
+  remains the operator's own brake, not a detection-driven gate.
+
+The only dispatch-level refusals are *integrity* refusals, and they stop one
+malformed/tampered dispatch, never the run: strict intent-envelope
+validation, hash-pinned recipe-pack checks, and dangling-scope checks in the
+ladder. Work continues around them.
+
 ## 6. Where to look
 
 - `db/schema.sql` -- exploration node kinds/states, edges, activity, target leases.
