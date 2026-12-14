@@ -805,3 +805,21 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   `go test ./agent/cli -run Broker` PASS incl.
   TestNewTextBrokerSkipsExeResolution + TestCodexNewBrokerSkipsExeResolution;
   `bash -n scripts/deploy-compose.sh` PASS. Redeploy follows this commit.
+
+### 2026-12-14 — full-send deploy completion
+- Base SHA: 7f1150d0 (deploy fix; wave pushed to main)
+- Delivered: production deploy via `scripts/deploy-compose.sh` adopted
+  7f1150d096ec3011ac758a373eb20b57d2adb7d9 (exit 0 with in-container verify
+  fallback; rollback retained as forge:rollback-20261215-014806).
+  In-container `/api/health` reports version 7f1150d0... ok=true;
+  forge-forge-1 healthy; providers for profiles 1413 (codex), 1416
+  (kiro-cli), 1417 (opencode) build without exe-resolution failures;
+  JWT fingerprint logged at boot. forge-observe 24h window observably
+  unaffected: sample34 pass at 17:52:43Z, pass=34 fail=0 through both
+  recreates of this deploy (window ends 2026-12-15T15:07Z).
+- Operator follow-up: start host brokers per CLI in use
+  (`./dist/amd64/forge cli-broker --cli <name> --exe <path>`); brokered
+  profiles fail closed until their socket exists. SRV-2+ continues per
+  docs/server-package-map.md (geoip extracted; banner/ptr/storage next).
+- Verification: deploy-compose exit 0; docker-exec health version == HEAD;
+  observe logs pass=34 fail=0.
