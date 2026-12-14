@@ -422,6 +422,23 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 		return 0, err
 	}
 
+	// Merge the full-file EPSS score blob (all ~426k rows) over the event
+	// carry-over above: every KEV CVE now has a real EPSS score, not just
+	// the first 5000 file rows the old cap let through.
+	if raw, err := s.m.pg.GetSchedState(epssScoresStateKey); err == nil && strings.TrimSpace(raw) != "" {
+		var scores map[string]float64
+		if json.Unmarshal([]byte(raw), &scores) == nil {
+			for cve, score := range scores {
+				meta := byCVE[cve]
+				if meta == nil {
+					meta = &cveMeta{cve: cve}
+					byCVE[cve] = meta
+				}
+				meta.epss = score
+			}
+		}
+	}
+
 	// Score formula: epss * (2.0 if KEV else 1.0) * (1.0 + cvss/40) * (1.2 if fresh else 1.0)
 	// Fresh = published within 30 days.
 	now := time.Now()
@@ -448,15 +465,12 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 		}
 		score *= (1.0 + meta.cvss/40.0) * fresh
 		if meta.kev && meta.epss == 0 {
-			// EPSS ingest is capped to the first rows of the file, so recent
-			// KEV CVEs often have no EPSS row: rank them by CVSS at epsilon
+			// No EPSS row (blob missing/stale): rank by CVSS at epsilon
 			// scale instead of a flat 0 that buries them under EPSS-only
 			// entries when the queue is truncated.
 			score = 1e-7 * (1.0 + meta.cvss/40.0) * fresh
 		}
 		scored = append(scored, scoredCVE{cve: cve, score: score, kev: meta.kev, due: meta.due})
-		// Persist per-CVE score for downstream consumers.
-		_ = s.m.pg.SetSchedState("kev:score:"+hashFeedTarget(cve), fmt.Sprintf("%.6f", score))
 	}
 	// KEV entries first (this queue feeds selfscan's "what to hunt"), then
 	// EPSS-only fill; score breaks ties within each class. Equal scores
@@ -491,6 +505,12 @@ func (s *Server) ingestKEVPrioritize(ctx context.Context, taskID int64) (int, er
 	}
 	if len(scored) == 0 {
 		return 0, nil
+	}
+
+	// Persist per-CVE scores for the surviving queue only (the full scored
+	// set can be ~426k entries now that every EPSS row merges in).
+	for _, entry := range scored {
+		_ = s.m.pg.SetSchedState("kev:score:"+hashFeedTarget(entry.cve), fmt.Sprintf("%.6f", entry.score))
 	}
 
 	// Persist queue as JSON array of CVE IDs.

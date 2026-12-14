@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
-// FetchEPSS reads the bounded daily EPSS CSV (cve,epss,percentile) and emits one
-// record per row up to MaxRecords.
+// FetchEPSS reads the daily EPSS CSV (cve,epss,percentile) and emits one
+// record per row up to MaxRecords; MaxRecords <= 0 means unlimited (whole
+// ~426k-row file).
 func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, error) {
 	if sink == nil {
 		return 0, fmt.Errorf("feedsource: nil sink")
@@ -24,6 +26,12 @@ func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, err
 	httpClient := c.HTTP
 	if httpClient == nil {
 		httpClient = NewClient().HTTP
+	}
+	if c.MaxRecords <= 0 && httpClient.Timeout < 5*time.Minute {
+		// Whole-file download over VPN egress can exceed the 30s default.
+		clone := *httpClient
+		clone.Timeout = 10 * time.Minute
+		httpClient = &clone
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -37,10 +45,7 @@ func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, err
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return 0, fmt.Errorf("feedsource: status %d", resp.StatusCode)
 	}
-	max := c.MaxRecords
-	if max <= 0 {
-		max = 5000
-	}
+	max := c.MaxRecords // <= 0 = unlimited
 	bodyReader := io.Reader(io.LimitReader(resp.Body, 64<<20))
 	buffered := bufio.NewReader(bodyReader)
 	if magic, err := buffered.Peek(2); err == nil && magic[0] == 0x1f && magic[1] == 0x8b {
@@ -56,7 +61,7 @@ func (c *Client) FetchEPSS(ctx context.Context, url string, sink Sink) (int, err
 	// FieldsPerRecord=-1 tolerates it (the row is skipped by the len check).
 	reader.FieldsPerRecord = -1
 	fetched := 0
-	for fetched < max {
+	for max <= 0 || fetched < max {
 		row, err := reader.Read()
 		if err == io.EOF {
 			break

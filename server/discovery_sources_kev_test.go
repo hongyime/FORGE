@@ -37,6 +37,11 @@ func TestIngestKEVPrioritizeScoresCVEs(t *testing.T) {
 	s.ingestThreatIntelRecords(taskID, "kev", kevRecords)
 	s.ingestThreatIntelRecords(taskID, "epss", epssRecords)
 
+	// Full-file EPSS blob: a CVE with no event row must still merge in.
+	if err := m.pg.SetSchedState(epssScoresStateKey, `{"CVE-2024-0009":0.9}`); err != nil {
+		t.Fatal(err)
+	}
+
 	// Run prioritization.
 	count, err := s.ingestKEVPrioritize(ctx, taskID)
 	if err != nil {
@@ -65,9 +70,10 @@ func TestIngestKEVPrioritizeScoresCVEs(t *testing.T) {
 
 	t.Logf("KEV queue: %d CVEs, top: %s", len(queue), queue[0])
 
-	// KEV entries sort before EPSS-only entries regardless of score.
-	if len(queue) >= 3 && (queue[0] != "CVE-2024-0001" || queue[1] != "CVE-2024-0002" || queue[2] != "CVE-2024-0003") {
-		t.Errorf("queue order = %v, want KEV CVEs first then EPSS-only", queue[:3])
+	// KEV entries sort before EPSS-only entries regardless of score; the
+	// EPSS-only tier is led by the blob-only CVE-2024-0009 (0.9 > 0.5).
+	if len(queue) >= 3 && (queue[0] != "CVE-2024-0001" || queue[1] != "CVE-2024-0002" || queue[2] != "CVE-2024-0009") {
+		t.Errorf("queue order = %v, want KEV CVEs first then blob EPSS, then event EPSS", queue[:3])
 	}
 
 	// Verify hot-tier.

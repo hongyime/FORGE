@@ -2,10 +2,19 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"forge/server/feedsources"
 )
+
+// epssScoresStateKey holds the full EPSS score map (CVE -> score) as one
+// JSON blob. The whole file is ~426k rows; storing one event row per score
+// (tx + outbox each) would crawl and bloat autopilot_events, and event
+// ingest silently drops everything when no task is active. One blob
+// upsert per pass instead; the prioritiser merges it over KEV events.
+const epssScoresStateKey = "epss:scores:v1"
 
 // ingestFeedsource fetches one external corpus and stores every record as the
 // threat_intel feed class. Nothing here can enqueue a live target; a failed
@@ -13,6 +22,9 @@ import (
 func (s *Server) ingestFeedsource(ctx context.Context, taskID int64, source, url string, client *feedsources.Client) (int, error) {
 	if client == nil {
 		client = feedsources.NewClient()
+	}
+	if source == "epss" {
+		return s.ingestEPSSScores(ctx, taskID, url, client)
 	}
 	var records []feedsources.Record
 	sink := func(rec feedsources.Record) error {
@@ -42,6 +54,40 @@ func (s *Server) ingestFeedsource(ctx context.Context, taskID int64, source, url
 		return fetched, err
 	}
 	s.ingestThreatIntelRecords(taskID, source, records)
+	return fetched, nil
+}
+
+// ingestEPSSScores fetches the whole EPSS file (unlimited) and stores every
+// positive score in one scheduler_state blob, plus one summary event.
+func (s *Server) ingestEPSSScores(ctx context.Context, taskID int64, url string, client *feedsources.Client) (int, error) {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return 0, fmt.Errorf("feedsource: epss persistence unavailable")
+	}
+	client.MaxRecords = 0 // whole file, not the first 5000 rows
+	scores := make(map[string]float64)
+	fetched, err := client.FetchEPSS(ctx, url, func(rec feedsources.Record) error {
+		if rec.EPSS > 0 {
+			scores[rec.CVE] = rec.EPSS
+		}
+		return nil
+	})
+	if err != nil {
+		s.recordFeedsourceFailure(taskID, "epss", err)
+		return fetched, err
+	}
+	raw, err := json.Marshal(scores)
+	if err != nil {
+		return fetched, fmt.Errorf("feedsource: epss encode: %w", err)
+	}
+	if err := s.m.pg.SetSchedState(epssScoresStateKey, string(raw)); err != nil {
+		return fetched, fmt.Errorf("feedsource: epss store: %w", err)
+	}
+	s.recordFeedClassEvent(taskID, "epss", feedClassEvent{
+		Kind: "feed_source", Class: feedClassThreatIntel, Source: "epss",
+		Provenance: "vendor_fetch", Status: "stored",
+		Reason:       fmt.Sprintf("epss_scores_stored:%d", len(scores)),
+		Extra:        map[string]string{"scores": strconv.Itoa(len(scores))},
+	})
 	return fetched, nil
 }
 
