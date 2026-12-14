@@ -74,6 +74,7 @@ else
 fi
 forge_deploy_gid=$(forge_compose_resolve_gid) || die "cannot resolve NORDVPN_GID; use scripts/forge-compose.sh"
 export NORDVPN_GID="$forge_deploy_gid"
+forge_compose_ensure_pg_password || die "POSTGRES_PASSWORD unavailable (see forge-compose message above)"
 docker image inspect forge:local >/dev/null 2>&1 || die "forge:local is required to create a rollback"
 echo "deploy: building $version_tag"
 (cd "$repo_dir/web" && npm ci && npm run build:static)

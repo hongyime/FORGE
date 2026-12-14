@@ -4,6 +4,8 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 ## Quick start (Docker Compose)
 
 > **Prerequisites:** Docker and Docker Compose are required. The database is **PostgreSQL**, started by compose. Reconnaissance features require an **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; it can also be set in the UI).
+>
+> **Database password:** On a fresh install with no `forge_forge-pgdata` volume, `scripts/forge-compose.sh` generates `POSTGRES_PASSWORD` into the gitignored `.env` (mode `0600`, generate-if-absent) and logs only a short fingerprint (`sha256[:8]`) at startup. Container recreates never rotate it; the secret lives in `.env` plus the `forge-pgdata` volume, so back those two up together.
 
 > **Image:** The `forge` service in `docker-compose.yml` is **built from the local `Dockerfile`** (it does not depend on an external image). First build the static frontend and the single binary, then run `docker compose up -d --build`:
 >
@@ -50,6 +52,17 @@ docker compose logs --tail 100
 FORGE retains guard audit records, backend logs, notification events, delivery history, and deleted-channel tombstones for seven days. Cleanup runs in bounded batches from the existing notification loop; pending and sending deliveries are never purged.
 
 `forge` is allowed 30 seconds to handle `SIGTERM`; its entrypoint forwards the signal to the server before Docker stops the container.
+
+### Lost POSTGRES_PASSWORD
+
+Postgres applies `POSTGRES_PASSWORD` only when initializing a fresh data volume; changing it in `.env` afterwards does not change the password Postgres expects, so FORGE fails closed instead of inventing a new one. Restarting or recreating containers does not rotate the password — data (`forge-pgdata` volume) and secret (`.env`) persist independently.
+
+Recovery, in order of preference:
+
+1. Restore the original `POSTGRES_PASSWORD=` line in `.env` from backup. Nothing else changes.
+2. Reset inside Postgres single-user mode (data intact): stop the stack (`scripts/forge-compose.sh down`), then
+   `docker run --rm -it -v forge_forge-pgdata:/var/lib/postgresql/data --user postgres postgres:16-alpine postgres --single -D /var/lib/postgresql/data forge`
+   and at the prompt run `ALTER USER forge PASSWORD '<new-password>';`, exit, write the same value to `.env`, and start the stack.
 
 ## Image and toolset
 

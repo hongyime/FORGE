@@ -606,3 +606,17 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   evidence. Commit+push main, deploy via `scripts/deploy-compose.sh`,
   verify health/version/data; forge-observe unaffected or window expired.
   No subagents (operator directive).
+
+### 2026-12-14 — full-send SEC-1 completion
+- Base SHA: 3cf93b75 (goal entry)
+- Delivered: `scripts/forge-compose.sh` generates `POSTGRES_PASSWORD` into the
+  gitignored `.env` (0600) only on a fresh install (no `forge_forge-pgdata`
+  volume); exported env > literal `.env` precedence; existing volume + missing
+  password fails closed with recovery instructions; startup logs only the
+  sha256[:8] fingerprint. `deploy-compose.sh` wired to the same provisioner;
+  `config` renders skip provisioning. README gained "Lost POSTGRES_PASSWORD"
+  (restore-from-backup, then single-user ALTER USER).
+- Verification: `bash scripts/test-forge-compose.sh` PASS (cases 8-11:
+  generate-once/stable/0600/no-leak, volume+missing fails closed inventing
+  nothing, existing/exported unchanged); live run against the real `.env`
+  printed fingerprint only and left `.env` byte-identical.

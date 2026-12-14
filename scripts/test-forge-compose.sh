@@ -21,6 +21,10 @@ EOF
 cat > "$tmp/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_DOCKER_LOG:?}"
+if [[ ${1:-} == volume && ${2:-} == inspect ]]; then
+	if [[ ${FAKE_VOLUME_EXISTS:-0} == 1 ]]; then exit 0; fi
+	exit 1
+fi
 if [[ ${1:-} == compose && ${2:-} == config ]]; then
 	printf 'group_add:\n  - "%s"\n' "${NORDVPN_GID:-<unset>}"
 fi
@@ -83,4 +87,43 @@ FAKE_GETENT_GID=777 env -u NORDVPN_GID "$wrapper" config > "$tmp/out" 2> "$tmp/e
 assert_not_invoked
 rm -f "$tmp/compose/.env"
 
-echo "PASS: forge-compose gid resolution"
+# 8. Fresh install (no .env entry, no volume): password generated once into
+# .env (0600), stable across invocations, never printed; fingerprint logged.
+rm -f "$tmp/compose/.env"
+reset_log
+FAKE_VOLUME_EXISTS=0 FAKE_GETENT_GID=777 env -u NORDVPN_GID -u POSTGRES_PASSWORD "$wrapper" up -d > "$tmp/out" 2> "$tmp/err" || fail "fresh install must provision a password"
+grep -q '^POSTGRES_PASSWORD=.\+' "$tmp/compose/.env" || fail "generated password missing from .env"
+first_pw=$(sed -n 's/^POSTGRES_PASSWORD=//p' "$tmp/compose/.env" | head -1)
+grep -q "$first_pw" "$tmp/out" "$tmp/err" && fail "password value leaked to output"
+expected_fp=$(printf '%s' "$first_pw" | sha256sum | cut -c1-8)
+grep -q "fingerprint $expected_fp" "$tmp/err" || fail "fingerprint not logged: $(cat "$tmp/err")"
+[[ $(stat -c %a "$tmp/compose/.env") == 600 ]] || fail ".env mode is not 0600: $(stat -c %a "$tmp/compose/.env")"
+reset_log
+FAKE_VOLUME_EXISTS=1 FAKE_GETENT_GID=777 env -u NORDVPN_GID -u POSTGRES_PASSWORD "$wrapper" up -d > "$tmp/out" 2> "$tmp/err" || fail "recreate with existing .env entry must succeed"
+second_pw=$(sed -n 's/^POSTGRES_PASSWORD=//p' "$tmp/compose/.env" | head -1)
+[[ "$first_pw" == "$second_pw" ]] || fail "password changed across invocations"
+[[ $(grep -c '^POSTGRES_PASSWORD=' "$tmp/compose/.env") == 1 ]] || fail "duplicate POSTGRES_PASSWORD lines generated"
+
+# 9. Existing volume + missing password: fail closed, invent nothing, no compose.
+printf 'OTHER=value\n' > "$tmp/compose/.env"
+reset_log
+FAKE_VOLUME_EXISTS=1 FAKE_GETENT_GID=777 env -u NORDVPN_GID -u POSTGRES_PASSWORD "$wrapper" up -d > "$tmp/out" 2> "$tmp/err" && fail "missing password with existing volume must fail closed"
+grep -q '^POSTGRES_PASSWORD=' "$tmp/compose/.env" && fail "a password was invented for an existing volume"
+grep -q '^compose' "$FAKE_DOCKER_LOG" && fail "docker compose was invoked when it must not be"
+grep -q 'refusing to invent' "$tmp/err" || fail "fail-closed message missing: $(cat "$tmp/err")"
+
+# 10. An existing .env password is used unchanged, even with the volume present.
+printf 'POSTGRES_PASSWORD=operator-chosen-pw\n' > "$tmp/compose/.env"
+reset_log
+FAKE_VOLUME_EXISTS=1 FAKE_GETENT_GID=777 env -u NORDVPN_GID -u POSTGRES_PASSWORD "$wrapper" up -d > "$tmp/out" 2> "$tmp/err" || fail "existing .env password must be accepted"
+grep -qx 'POSTGRES_PASSWORD=operator-chosen-pw' "$tmp/compose/.env" || fail ".env password was rewritten"
+grep -q "fingerprint $(printf '%s' 'operator-chosen-pw' | sha256sum | cut -c1-8)" "$tmp/err" || fail "fingerprint for existing password missing"
+
+# 11. Exported env wins and satisfies the check when the volume exists.
+rm -f "$tmp/compose/.env"
+reset_log
+FAKE_VOLUME_EXISTS=1 FAKE_GETENT_GID=777 POSTGRES_PASSWORD=exported-pw env -u NORDVPN_GID "$wrapper" up -d > "$tmp/out" 2> "$tmp/err" || fail "exported password must be accepted"
+[[ ! -f "$tmp/compose/.env" ]] || fail ".env was created despite exported password"
+rm -f "$tmp/compose/.env"
+
+echo "PASS: forge-compose gid resolution + POSTGRES_PASSWORD provisioning"
