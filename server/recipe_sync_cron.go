@@ -16,65 +16,92 @@ type CronJob struct {
 	Handler  func() error // Function to execute
 	LastRun  *time.Time   // Timestamp of last execution
 	NextRun  *time.Time   // Timestamp of next scheduled run
+	// LastOutcome, when set by the handler, is the terminal SyncRun manifest
+	// the runner persists for this execution (S2).
+	LastOutcome *SyncOutcome
 }
 
 // RecipeSyncCronJobs returns the predefined cron jobs for recipe synchronization.
 // Each source writes to its own pack: KEV/nuclei recipes to cveDir, GTFOBins
 // privilege-escalation recipes to privescDir, LOLBAS recipes to lolbinsDir.
 func RecipeSyncCronJobs(nucleiDir, cveDir, privescDir, lolbinsDir string) []*CronJob {
+	kevOut := &SyncOutcome{}
+	gtfoOut := &SyncOutcome{}
+	lolOut := &SyncOutcome{}
+	nucOut := &SyncOutcome{}
 	return []*CronJob{
 		{
-			Name:     "kev-recipe-sync",
-			Schedule: "0 * * * *", // Hourly
-			Handler:  kevRecipeSyncHandler(nucleiDir, cveDir),
+			Name:        "kev-recipe-sync",
+			Schedule:    "0 * * * *", // Hourly
+			Handler:     kevRecipeSyncHandler(nucleiDir, cveDir, kevOut),
+			LastOutcome: kevOut,
 		},
 		{
-			Name:     "gtfobins-sync",
-			Schedule: "0 * * * *", // Hourly
-			Handler:  gtfobinsSyncHandler(privescDir),
+			Name:        "gtfobins-sync",
+			Schedule:    "0 * * * *", // Hourly
+			Handler:     gtfobinsSyncHandler(privescDir, gtfoOut),
+			LastOutcome: gtfoOut,
 		},
 		{
-			Name:     "lolbas-sync",
-			Schedule: "0 * * * *", // Hourly
-			Handler:  lolbasSyncHandler(lolbinsDir),
+			Name:        "lolbas-sync",
+			Schedule:    "0 * * * *", // Hourly
+			Handler:     lolbasSyncHandler(lolbinsDir, lolOut),
+			LastOutcome: lolOut,
 		},
 		{
-			Name:     "nuclei-watch",
-			Schedule: "0 * * * *", // Hourly
-			Handler:  nucleiWatchHandler(nucleiDir, cveDir),
+			Name:        "nuclei-watch",
+			Schedule:    "0 * * * *", // Hourly
+			Handler:     nucleiWatchHandler(nucleiDir, cveDir, nucOut),
+			LastOutcome: nucOut,
 		},
 	}
 }
 
-// kevRecipeSyncHandler generates recipes from new KEV entries.
-func kevRecipeSyncHandler(nucleiDir, recipesDir string) func() error {
+// kevRecipeSyncHandler generates recipes from new KEV entries into a staged
+// candidate tree; only a validated tree is promoted (S1).
+func kevRecipeSyncHandler(nucleiDir, recipesDir string, out *SyncOutcome) func() error {
 	return func() error {
-		gen := NewRecipeGenerator(nucleiDir, recipesDir)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
-		_, err := gen.GenerateFromKEV(ctx)
+		outcome, err := runStagedSync(recipesDir, false, "kev", "kev-recipe-sync", "kev-recipe-generator-v1",
+			func(candidate string) (int64, error) {
+				gen := NewRecipeGenerator(nucleiDir, candidate)
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+				defer cancel()
+				n, gerr := gen.GenerateFromKEV(ctx)
+				return int64(n), gerr
+			})
+		*out = outcome
 		return err
 	}
 }
 
-// gtfobinsSyncHandler syncs the GTFOBins catalog.
-func gtfobinsSyncHandler(recipesDir string) func() error {
+// gtfobinsSyncHandler syncs the GTFOBins catalog through a staged candidate.
+func gtfobinsSyncHandler(recipesDir string, out *SyncOutcome) func() error {
 	return func() error {
-		sync := NewGTFOBinsSync(recipesDir)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		_, err := sync.Sync(ctx)
+		outcome, err := runStagedSync(recipesDir, false, "gtfobins", "gtfobins-sync", "gtfobins-sync-v1",
+			func(candidate string) (int64, error) {
+				sync := NewGTFOBinsSync(candidate)
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+				n, gerr := sync.Sync(ctx)
+				return int64(n), gerr
+			})
+		*out = outcome
 		return err
 	}
 }
 
-// lolbasSyncHandler syncs the LOLBAS catalog.
-func lolbasSyncHandler(recipesDir string) func() error {
+// lolbasSyncHandler syncs the LOLBAS catalog through a staged candidate.
+func lolbasSyncHandler(recipesDir string, out *SyncOutcome) func() error {
 	return func() error {
-		sync := NewLOLBASSync(recipesDir)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		_, err := sync.Sync(ctx)
+		outcome, err := runStagedSync(recipesDir, false, "lolbas", "lolbas-sync", "lolbas-sync-v1",
+			func(candidate string) (int64, error) {
+				sync := NewLOLBASSync(candidate)
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+				n, gerr := sync.Sync(ctx)
+				return int64(n), gerr
+			})
+		*out = outcome
 		return err
 	}
 }
@@ -82,11 +109,13 @@ func lolbasSyncHandler(recipesDir string) func() error {
 // nucleiWatchHandler live-updates the template catalog (nuclei -ut via the
 // refresher) and reports newly seen CVE templates. It is NOT dry-run: the
 // templates on disk are brought current every hour without an image rebuild.
-func nucleiWatchHandler(nucleiDir, recipesDir string) func() error {
+func nucleiWatchHandler(nucleiDir, recipesDir string, out *SyncOutcome) func() error {
 	watcher := NewNucleiWatcher(NucleiWatcherConfig{NucleiDir: nucleiDir, RecipesDir: recipesDir})
 	refresher, _ := NewTemplateRefresher(TemplateRefresherOptions{TemplatesDir: nucleiDir})
 	return func() error {
+		*out = SyncOutcome{FeedKind: "nuclei-templates", SourceID: "nuclei-watch", TransformerVersion: "nuclei-watch-v1", Outcome: "validated", RetryClass: "none"}
 		if nucleiDir == "" {
+			out.Outcome = "no_op"
 			return nil
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -199,19 +228,45 @@ func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time)
 			oldVal = v
 		}
 
+		r.recoverStaleClaim(ctx, job, oldVal, now)
+
 		claimVal := "running:" + now.Format(time.RFC3339)
 		ok, err := r.pg.CompareAndSwapSchedState(key, oldVal, claimVal)
 		if err != nil || !ok {
 			return nil // Another node claimed this interval
 		}
 
+		// The scheduler_state CAS remains the ownership authority. The run
+		// contract is an additive, queryable outcome record and must never make
+		// an otherwise runnable job fail closed when telemetry is unavailable.
+		run, runErr := r.pg.CreateRun(ctx, &db.Run{Kind: db.RunKindSync})
+		if runErr == nil {
+			_, runErr = r.pg.AppendRunEvent(ctx, db.RunEvent{
+				RunID: run.ID, Type: db.RunEventStarted, Actor: "cron",
+				IdempotencyKey: "started",
+			})
+		}
+		if runErr == nil {
+			_, runErr = r.pg.AppendRunEvent(ctx, db.RunEvent{
+				RunID: run.ID, Type: db.RunEventSyncClaimed, Actor: "cron",
+				IdempotencyKey: "claimed",
+				Payload:        db.SafeEventPayload{Attributes: map[string]string{"job_name": job.Name}},
+			})
+		}
+
 		if err := job.Handler(); err != nil {
 			_, _ = r.pg.CompareAndSwapSchedState(key, claimVal, "failed:"+now.Format(time.RFC3339))
+			if runErr == nil {
+				r.recordSyncOutcome(context.Background(), run.ID, job, err)
+			}
 			return err
 		}
 
 		newVal := now.Format(time.RFC3339)
 		_, _ = r.pg.CompareAndSwapSchedState(key, claimVal, newVal)
+		if runErr == nil {
+			r.recordSyncOutcome(context.Background(), run.ID, job, nil)
+		}
 	} else {
 		if err := job.Handler(); err != nil {
 			return err
@@ -219,6 +274,87 @@ func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time)
 	}
 
 	return nil
+}
+
+// recoverStaleClaim terminalizes an expired running: claim explicitly so a
+// stale claim is recovered/failed evidence, never a silent overwrite (S2).
+func (r *CronJobRunner) recoverStaleClaim(ctx context.Context, job *CronJob, oldVal string, now time.Time) {
+	oldVal = strings.TrimSpace(oldVal)
+	if !strings.HasPrefix(oldVal, "running:") {
+		return
+	}
+	tRun, err := time.Parse(time.RFC3339, strings.TrimPrefix(oldVal, "running:"))
+	if err != nil || now.Sub(tRun) < 30*time.Minute {
+		return
+	}
+	run, err := r.pg.CreateRun(ctx, &db.Run{Kind: db.RunKindSync})
+	if err != nil {
+		return
+	}
+	_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: run.ID, Type: db.RunEventStarted, Actor: "cron", IdempotencyKey: "started"})
+	_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: run.ID, Type: db.RunEventSyncClaimed, Actor: "cron", IdempotencyKey: "claimed",
+		Payload: db.SafeEventPayload{Attributes: map[string]string{"job_name": job.Name}}})
+	_ = r.pg.RecordSyncRun(ctx, db.SyncRun{RunID: run.ID, FeedKind: "cron", SourceID: job.Name,
+		Outcome: "failed", RetryClass: "recovery", ValidationRef: "stale_claim_recovered"})
+	_, _ = r.pg.AppendRunEvent(context.Background(), db.RunEvent{RunID: run.ID, Type: db.RunEventTerminal, Actor: "cron", Outcome: "failed", IdempotencyKey: "terminal"})
+}
+
+// recordSyncOutcome persists the handler's SyncOutcome manifest and emits
+// fetched/validated/promoted|quarantined plus the single terminal event.
+func (r *CronJobRunner) recordSyncOutcome(ctx context.Context, runID string, job *CronJob, handlerErr error) {
+	outcome := "validated"
+	terminal := "succeeded"
+	var man *SyncOutcome
+	if job.LastOutcome != nil && job.LastOutcome.Outcome != "" {
+		man = job.LastOutcome
+		outcome = man.Outcome
+	}
+	if handlerErr != nil {
+		if outcome == "quarantined" {
+			terminal = "quarantined"
+		} else {
+			outcome = "failed"
+			terminal = "failed"
+		}
+	} else if outcome == "promoted" || outcome == "no_op" {
+		terminal = outcome
+	}
+	row := db.SyncRun{RunID: runID, Outcome: outcome}
+	if man != nil {
+		row.FeedKind, row.SourceID, row.SourceSHA256, row.TransformerVersion = man.FeedKind, man.SourceID, man.SourceSHA256, man.TransformerVersion
+		row.InputCount, row.OutputCount = man.InputCount, man.OutputCount
+		row.CandidateSHA256, row.PriorSHA256, row.PromotedSHA256 = man.CandidateSHA256, man.PriorSHA256, man.PromotedSHA256
+		row.RetryClass, row.ValidationRef, row.DurationMS = man.RetryClass, man.ValidationRef, man.DurationMS
+	}
+	if row.FeedKind == "" {
+		row.FeedKind = "cron"
+		row.SourceID = job.Name
+	}
+	if handlerErr != nil && row.RetryClass == "" {
+		row.RetryClass = "transient"
+	}
+	if handlerErr != nil && outcome == "failed" && row.ValidationRef == "" {
+		row.ValidationRef = boundedSyncRef(handlerErr.Error())
+	}
+	_ = r.pg.RecordSyncRun(ctx, row)
+
+	attrs := map[string]string{"job_name": job.Name, "outcome": outcome}
+	counts := map[string]int64{"input_count": row.InputCount, "output_count": row.OutputCount}
+	payload := db.SafeEventPayload{Attributes: attrs, Counts: counts}
+	if row.CandidateSHA256 != "" {
+		payload.Attributes["candidate_sha256"] = row.CandidateSHA256
+	}
+	if man != nil {
+		_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventSourceFetched, Actor: "cron", IdempotencyKey: "fetched", Payload: payload})
+		_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventBundleValidated, Actor: "cron", Outcome: outcome, IdempotencyKey: "validated", Payload: payload})
+	}
+	if outcome == "promoted" {
+		_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventBundlePromoted, Actor: "cron", Outcome: outcome, IdempotencyKey: "promoted", Payload: payload})
+	}
+	if outcome == "quarantined" {
+		_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventBundleQuarantined, Actor: "cron", Outcome: outcome, IdempotencyKey: "quarantined", Payload: payload})
+	}
+	_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventTerminal, Actor: "cron", Outcome: terminal, IdempotencyKey: "terminal"})
 }
 
 // calculateNextRun computes the next run time from a cron expression.

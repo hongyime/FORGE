@@ -89,6 +89,34 @@ func TestCronJobRunnerCASRace(t *testing.T) {
 	}
 }
 
+func TestCronJobRunnerRecordsTerminalSyncRun(t *testing.T) {
+	dsn := db.TestDSN(t)
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("postgres unavailable: %v", err)
+	}
+	defer pg.Close()
+	job := &CronJob{Name: fmt.Sprintf("test-sync-run-%d", time.Now().UnixNano()), Schedule: "0 * * * *", Handler: func() error { return nil }}
+	runner := NewCronJobRunner(pg, []*CronJob{job})
+	if err := runner.runJob(context.Background(), job, time.Now().Truncate(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var runID, outcome string
+	if err := pg.QueryRow(`SELECT run_id, terminal_outcome FROM run_contract_runs WHERE kind='sync' ORDER BY created_at DESC LIMIT 1`).Scan(&runID, &outcome); err != nil {
+		t.Fatal(err)
+	}
+	if outcome != "succeeded" {
+		t.Fatalf("sync outcome=%q, want succeeded", outcome)
+	}
+	var events int
+	if err := pg.QueryRow(`SELECT count(*) FROM run_contract_events WHERE run_id=$1`, runID).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
+	if events != 3 { // started, claimed, terminal
+		t.Fatalf("sync events=%d, want 3", events)
+	}
+}
+
 func TestCronJobRunnerShouldRunRecoversFromDB(t *testing.T) {
 	dsn := db.TestDSN(t)
 	pg, err := db.Open(dsn)
