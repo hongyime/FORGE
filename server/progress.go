@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"forge/db"
@@ -23,6 +24,10 @@ type progressRunner struct {
 	t     *Task
 	inner autopilot.Runner
 	runID string
+	// attempts/versions track CAS phase-attempt rows (L1) across entries of
+	// one ladder run; initialized at construction (value receiver copies).
+	attempts map[phase.Phase]int
+	versions map[phase.Phase]int
 }
 
 func (r progressRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phase) ([]string, error) {
@@ -54,16 +59,82 @@ func (r progressRunner) recordPhaseEvent(ctx context.Context, p phase.Phase, sta
 	if r.runID == "" || r.s == nil || r.s.m == nil || r.s.m.PG() == nil {
 		return
 	}
+	pg := r.s.m.PG()
+	if status == "entered" {
+		r.recordPhaseAttemptEnter(ctx, pg, p)
+	} else {
+		r.recordPhaseAttemptTerminal(ctx, pg, p, status)
+	}
 	eventType := db.RunEventPhaseEntered
 	if status != "entered" {
 		eventType = db.RunEventPhaseTerminal
 	}
-	_, _ = r.s.m.PG().AppendRunEvent(ctx, db.RunEvent{
+	_, _ = pg.AppendRunEvent(ctx, db.RunEvent{
 		RunID: r.runID, Type: eventType, Actor: "ladder", Outcome: status,
 		Payload: db.SafeEventPayload{Attributes: map[string]string{"phase": p.String()}, Counts: map[string]int64{
 			"duration_ms": duration.Milliseconds(), "evidence_count": int64(evidence),
 		}},
 	})
+}
+
+func (r progressRunner) ladderTaskID() int64 {
+	if r.t == nil {
+		return 0
+	}
+	id, _ := strconv.ParseInt(r.t.ID, 10, 64)
+	return id
+}
+
+// recordPhaseAttemptEnter persists the immutable attempt row before tool
+// launch (L1). Attempt numbers increment per entry so resume/reenter creates
+// a new attempt instead of duplicating an accepted one.
+func (r progressRunner) recordPhaseAttemptEnter(ctx context.Context, pg *db.DB, p phase.Phase) {
+	attempt := 1
+	if r.attempts != nil {
+		r.attempts[p]++
+		attempt = r.attempts[p]
+	}
+	taskID := r.ladderTaskID()
+	created, err := pg.CreatePhaseAttempt(ctx, db.PhaseAttempt{
+		RunID: r.runID, TaskID: taskID, Phase: p.String(), AttemptNumber: attempt,
+		Capability: "ladder", TargetRefSHA256: TargetRefHash(taskID, nil),
+		Deadline: time.Now().Add(time.Hour), State: "running",
+		NextPhase:      nextPhaseName(p),
+		IdempotencyKey: fmt.Sprintf("phase:%s:attempt:%d:enter", p.String(), attempt),
+		EvidenceRefs:   []string{},
+	})
+	if err != nil {
+		return
+	}
+	if r.versions != nil {
+		r.versions[p] = created.Version
+	}
+}
+
+func (r progressRunner) recordPhaseAttemptTerminal(ctx context.Context, pg *db.DB, p phase.Phase, status string) {
+	attempt := 1
+	if r.attempts != nil && r.attempts[p] > 0 {
+		attempt = r.attempts[p]
+	}
+	version := 1
+	if r.versions != nil && r.versions[p] > 0 {
+		version = r.versions[p]
+	}
+	state := "failed"
+	switch status {
+	case "done":
+		state = "completed"
+	case "reenter":
+		state = "blocked"
+	}
+	_, _ = pg.TerminalizePhaseAttempt(ctx, r.runID, p.String(), attempt, version, state, status)
+}
+
+func nextPhaseName(p phase.Phase) string {
+	if p >= phase.PhaseReport {
+		return ""
+	}
+	return (p + 1).String()
 }
 
 func (s *Server) emitLadderPhase(t *Task, p phase.Phase, status string, duration time.Duration, evidence int) {

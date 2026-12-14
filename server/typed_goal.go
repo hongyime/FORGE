@@ -247,7 +247,8 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	}
 	runner := s.typedGoalRunner(t, kind)
 	if s.engine != nil {
-		runner = progressRunner{s: s, t: t, inner: runner, runID: runID}
+		runner = progressRunner{s: s, t: t, inner: runner, runID: runID,
+			attempts: map[phase.Phase]int{}, versions: map[phase.Phase]int{}}
 	}
 	loop := autopilot.New(
 		phase.NewEngine(store),

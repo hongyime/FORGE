@@ -220,6 +220,20 @@ func (e *Engine) tryRuleRecipeStatus(ctx context.Context, t *Task, rule rules.Ru
 			vars["targets_file"] = path
 		}
 	}
+	// L2: hash-pinned pack gate immediately before dispatch. A deny falls
+	// back to the pre-existing skill-intent path (no recipe tool calls).
+	if root := skillsDir(); root != "" {
+		if idx, ierr := recipes.BuildPackIndex(recipes.DirForSkill(root, rule.Action.Skill), nil); ierr != nil {
+			log.Printf("[recipe] task %s skill %s pack index: %v (falling back to intent)", t.ID, rule.Action.Skill, ierr)
+			return false, false, nil
+		} else {
+			evidence := append(append([]string(nil), st.PriorState...), e.monitoringTokensForTask(t)...)
+			if gerr := idx.Check(rec.ID, st.GoalType, "", evidence, packRecipeTimeout(rec)); gerr != nil {
+				log.Printf("[recipe] task %s skill %s recipe %s gate denied: %v (falling back to intent)", t.ID, rule.Action.Skill, rec.ID, gerr)
+				return false, false, nil
+			}
+		}
+	}
 	res, runErr := recipes.RunWithTransport(ctx, inv, recipeTargetTransport{inv: inv}, rec, vars)
 	for _, step := range res.Steps {
 		e.recordRecipeStep(t, rule, rec, step)
@@ -263,6 +277,16 @@ func ruleRecipe(set *recipes.Set, rule rules.Rule, st recipes.State) (recipes.Re
 		}
 	}
 	return set.MatchBest(st)
+}
+
+func packRecipeTimeout(r recipes.Recipe) int {
+	max := 0
+	for _, s := range r.Steps {
+		if s.TimeoutSeconds > max {
+			max = s.TimeoutSeconds
+		}
+	}
+	return max
 }
 
 func recipeDeclaresVar(r recipes.Recipe, name string) bool {
