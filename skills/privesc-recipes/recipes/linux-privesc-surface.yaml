@@ -5,7 +5,7 @@ match:
   prior_state:
     - target-authorization-confirmed
     - os-linux
-notes: "Read-only Linux privilege-escalation baseline on authorized {host}: records the current identity, kernel and OS, non-interactive sudo grants, SUID/SGID lists, capabilities and container markers. Every command only reads; the recipe changes no state and ends by handing ranking to the planner."
+notes: "Read-only Linux privilege-escalation baseline on authorized {host}: records the current identity, kernel and OS, non-interactive sudo grants, SUID/SGID lists, capabilities and container markers. Every command only reads; the recipe changes no state and ends by handing ranking to the planner. Loud step by design: run only after quiet-host-inventory has inventoried watchers (auditd/Falcon/SentinelOne/Wazuh/osquery/mdatp); the recursive find/getcap here is the known-noisy part and is justified only with that inventory in hand."
 steps:
   - tool: bash
     transport: target

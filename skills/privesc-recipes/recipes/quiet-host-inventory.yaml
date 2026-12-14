@@ -1,0 +1,62 @@
+id: quiet-host-inventory
+match:
+  goal_type: [post, exploit]
+  asset_type: [service, host]
+  prior_state:
+    - target-authorization-confirmed
+    - os-linux
+notes: "Quiet first-look inventory on authorized {host} before any loud enumeration: execless bash-builtin file reads, one procfs watcher pass, getent once, network state once, targeted stat only. Anti-patterns deliberately avoided: linpeas-first, recursive find /, reading /etc/shadow contents, history tampering. Analyze output locally in the session log; never run grep loops on the target. Watchers seen (auditd, Falcon, SentinelOne, Wazuh, osquery, mdatp) gate how loud later steps may be."
+steps:
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        for f in /etc/passwd /etc/group /etc/hosts /etc/nsswitch.conf; do echo "== $f"; while IFS= read -r line; do printf '%s\n' "$line"; done < "$f"; done
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        cat /proc/[0-9]*/comm 2>/dev/null | sort -u
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        getent passwd; echo ---; getent group
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        ip -brief addr; echo ---; ss -tulpn
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    transport: target
+    params:
+      command: |
+        stat -c '%a %U %n' /etc/shadow /etc/gshadow /etc/sudoers 2>/dev/null; stat -c '%a %U %n' "$(command -v sudo)" "$(command -v su)" 2>/dev/null
+    needs_llm: false
+    timeout_seconds: 30
+    continue_on_error: true
+  - tool: bash
+    params:
+      handoff: planner
+      payload: 'quiet inventory done; watcher presence gates loudness of next steps'
+      inverse: 'read-only inventory, no changes made'
+      objective: 'On {host}, pace any loud enumeration (SUID finds, linpeas-class tools, shadow reads) according to watchers observed in the quiet inventory (auditd/Falcon/SentinelOne/Wazuh/osquery/mdatp). Keep grep analysis local to the session log, never as target-side loops.'
+    needs_llm: true
+    timeout_seconds: 1
+noise: 1
+entry: none
+produces: [data]
+reversible: true
+preconditions: [target-authorization-confirmed, os-linux]

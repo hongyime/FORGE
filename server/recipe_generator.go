@@ -410,7 +410,9 @@ func (s *GTFOBinsSync) generateGTFOBinsRecipe(name, escapeType string, fn *GTFOB
 	}
 	discover := fmt.Sprintf("command -v %s; ls -l $(command -v %s) 2>/dev/null", name, name)
 	if escapeType == "suid" {
-		discover = fmt.Sprintf("find / -xdev -perm -4000 -type f 2>/dev/null | grep -E '(^|/)%s$' | head -10", name)
+		// Targeted stat of the resolved binary only: recursive find / is
+		// exactly the loud anti-pattern quiet-first recon avoids.
+		discover = fmt.Sprintf("command -v %s; ls -l \"$(command -v %s)\" 2>/dev/null; stat -c '%%a %%U %%n' \"$(command -v %s)\" 2>/dev/null", name, name, name)
 	}
 
 	return fmt.Sprintf(`id: gtfobins-%s-%s`, kebabSlug(name), kebabSlug(escapeType)) + fmt.Sprintf(`

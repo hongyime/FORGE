@@ -102,6 +102,10 @@ var knownEDRProducts = map[string]EDRProduct{
 	"sentinelone-agent": {Name: "SentinelOne", Vendor: "SentinelOne", Type: "EDR"},
 	"carbonblack":       {Name: "Carbon Black", Vendor: "VMware", Type: "EDR"},
 	"defender-endpoint": {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
+	"mdatp":             {Name: "Defender for Endpoint", Vendor: "Microsoft", Type: "EDR"},
+	"auditd":            {Name: "Linux Audit", Vendor: "Linux", Type: "EDR"},
+	"osqueryd":          {Name: "osquery", Vendor: "Meta", Type: "EDR"},
+	"wazuh-agentd":      {Name: "Wazuh Agent", Vendor: "Wazuh", Type: "EDR"},
 }
 
 // techniqueEDRDetection maps MITRE ATT&CK techniques to detection likelihood.

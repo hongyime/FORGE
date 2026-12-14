@@ -5,7 +5,7 @@ match:
   prior_state:
     - target-authorization-confirmed
     - os-linux
-notes: "Read-only SUID/SGID discovery on authorized {host}: enumerates setuid/setgid binaries and maps each base name to its canonical GTFOBins escape command. The escape itself is not executed; the final handoff names the one authorized escape and the inverse to record before use."
+notes: "Read-only SUID/SGID discovery on authorized {host}: enumerates setuid/setgid binaries and maps each base name to its canonical GTFOBins escape command. The escape itself is not executed; the final handoff names the one authorized escape and the inverse to record before use. Loud step by design: run only after quiet-host-inventory has inventoried watchers (auditd/Falcon/SentinelOne/Wazuh/osquery/mdatp); the recursive find/getcap here is the known-noisy part and is justified only with that inventory in hand."
 steps:
   - tool: bash
     transport: target

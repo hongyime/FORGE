@@ -245,7 +245,7 @@ func TestGTFOBinsSync_GenerateRecipe(t *testing.T) {
 		"os-linux",
 		"testbin",
 		"suid",
-		"find / -xdev -perm -4000",
+		"stat -c '%a %U %n'", // targeted stat of the resolved binary; never recursive find /
 	}
 
 	for _, field := range requiredFields {
