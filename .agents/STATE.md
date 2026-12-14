@@ -509,3 +509,21 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   corrected to match code. Only integrity refusals (envelope/pack/scope
   validation) stop a single dispatch, never a run. P0 window restarted on
   self-heal build 418dd6dd at 2026-12-14T14:10:42Z is unaffected (docs only).
+
+### 2026-12-14 — egress enforce (operator privacy directive)
+- Base SHA: 0e994d65
+- Allowed files: `docker-compose.yml`, `.omo/qa/run-contract/checkpoint-002.md`,
+  `.omo/qa/run-contract/samples-window2-aborted.log`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`; operator `.env`
+  (gitignored): `FORGE_EGRESS_GATE=enforce`, `FORGE_EGRESS_TUNNEL_OK=1`
+- Do-not-touch: host VPN state, routes/firewall/Tailscale/SSH/RDP configuration,
+  references/, AGENTS.md, target feeds. FORGE never manages the host VPN.
+- Acceptance: home IP never egresses during autonomous work. Compose passes
+  egress env with `warn`/`0` defaults; operator `.env` selects enforce +
+  attestation. Deployed 34f35f9a verified in-container (env present, health
+  ok, no refusals while tunnel up). Residual limit recorded: attestation-only
+  enforce blocks when the probe is unreachable but cannot detect a direct
+  leak when the home path is reachable; `FORGE_EGRESS_RESIDENTIAL_BASELINE`
+  in `.env` (operator-supplied home IP) completes leak detection and was
+  deliberately not measured by toggling the VPN. P0 window restarted
+  2026-12-14T15:07:39Z on this build (window2 aborted 12/12 ok, retained).

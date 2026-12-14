@@ -1,0 +1,13 @@
+observation_start window_start=2026-12-14T14:10:42Z window_end=2026-12-15T14:10:42Z build_sha=unknown base=http://forge-forge-1:8787 duration_s=86400 interval_s=300 source=inside-compose-network-or-published-port command=scripts/observe-run-contract.sh
+sample ts=2026-12-14T14:10:42Z sample=1 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=1 fail=0 skip=0
+sample ts=2026-12-14T14:15:42Z sample=2 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=2 fail=0 skip=0
+sample ts=2026-12-14T14:20:42Z sample=3 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=3 fail=0 skip=0
+sample ts=2026-12-14T14:25:42Z sample=4 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=4 fail=0 skip=0
+sample ts=2026-12-14T14:30:43Z sample=5 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=5 fail=0 skip=0
+sample ts=2026-12-14T14:35:43Z sample=6 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=6 fail=0 skip=0
+sample ts=2026-12-14T14:40:43Z sample=7 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=7 fail=0 skip=0
+sample ts=2026-12-14T14:45:43Z sample=8 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=8 fail=0 skip=0
+sample ts=2026-12-14T14:50:43Z sample=9 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=9 fail=0 skip=0
+sample ts=2026-12-14T14:55:49Z sample=10 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=10 fail=0 skip=0
+sample ts=2026-12-14T15:00:51Z sample=11 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=11 fail=0 skip=0
+sample ts=2026-12-14T15:05:52Z sample=12 health=ok run_metrics=ok expected_jobs=kev-recipe-sync,gtfobins-sync,lolbas-sync,nuclei-watch pass=12 fail=0 skip=0
