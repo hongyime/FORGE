@@ -763,3 +763,14 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   sandbox 3, edr 1, tunneling 2), unclassified 954; newly classified sample
   eyeballed plausible (越权 privesc, webshell payload, 设备指纹 sandbox);
   rerun sha256 identical (cd8a4a1f...), deterministic.
+
+### 2026-12-14 — full-send SRV-1 completion
+- Base SHA: 2b55bc2a (COR-1)
+- Delivered: `docs/server-package-map.md` — inventory of the 601-file
+  `server` root package (262 non-test / 339 test), existing subpackages,
+  largest files, prefix clusters with coupling and target packages, cycle
+  rules (subpackages never import root; move pure cores first behind the
+  phase/autopilot interface precedent), and move order (geoip first, then
+  banner/ptr/storage cores, campaign/recipe/task last).
+- Verification: counts measured with `git ls-files` + `wc -l` at base
+  2b55bc2a; no code moved in this unit.

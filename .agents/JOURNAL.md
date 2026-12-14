@@ -18,3 +18,4 @@
 - 2026-12-14 DECISION: web coverage gate is a ratchet at the measured baseline (S5.3/B4.69/F4.27/L5.28 -> thresholds 5/4/4/5), not an aspirational target; WEB-2 tests must raise the floor when they add coverage.
 - 2026-12-14 DECISION: WEB-2 tests target the request layer (http/401/sseUrl/createTask mapping) instead of shallow component coverage; branch floor raised to 5 with the measured gain.
 - 2026-12-14 DECISION: corpus classifier rules v2 lowers MIN_SCORE to 3 and expands specific English terms (measured 114 -> 172 classified, determinism preserved); the remaining 954 unclassified are mostly web SRC reports with no capability signal and stay honestly unclassified rather than force-fit.
+- 2026-12-14 DECISION: server package split proceeds pure-core-first (geoip lookup, then banner/ptr/storage cores) behind the existing phase/autopilot interface precedent; Server-coupled tool wrappers and campaign/task cores move last, one commit per cluster.
