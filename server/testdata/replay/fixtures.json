@@ -1,0 +1,309 @@
+[
+  {
+    "fixture_id": "sync-promote",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "6f0268c2a40ab233b47052cf6402da111ed2a6cb8a69ef45b7faefd7d6ebda6f",
+    "input_sha256": "7cff123dc5b57b228c9f28a2fd342a5e5b5055afeb2d1e8a8516e782cb2b0fff",
+    "expected_outcome": "promoted",
+    "expected_events": [
+      "run_started",
+      "sync_claimed",
+      "source_fetched",
+      "bundle_validated",
+      "bundle_promoted",
+      "run_terminal"
+    ],
+    "recipe_sha256": "cea6c55f66535e20f123077283c26c2f6cb94e053ed160d8c1a6bd38279f3869"
+  },
+  {
+    "fixture_id": "sync-noop",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "6ba54ee84fc7fce113351a7d343821acbbc0609c47251232d8ecb96e71876af4",
+    "input_sha256": "42d3274e62d8659c9c4ac92fdd8ec415e6695abcc54fd2cb667f15517ed7f387",
+    "expected_outcome": "no_op",
+    "expected_events": [
+      "run_started",
+      "sync_claimed",
+      "source_fetched",
+      "bundle_validated",
+      "run_terminal"
+    ],
+    "recipe_sha256": "db93393ad88f1131827257dffa50641e70f0cc072cb6b4d2bdb3d17691124a68"
+  },
+  {
+    "fixture_id": "sync-fail",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "19c08217b89e285cd63854b4294a3f23691d4b125011156f5922d756c706071c",
+    "input_sha256": "4080eb42b373aede365235d905d843c7c92bca7d6425accad003daf7b363f851",
+    "expected_outcome": "failed",
+    "expected_events": [
+      "run_started",
+      "sync_claimed",
+      "run_terminal"
+    ],
+    "recipe_sha256": "a6ca10f70cd19ce180fa1a085157c02753b67444a1b4d2770fac20327c05f2a9"
+  },
+  {
+    "fixture_id": "sync-quarantine",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "c5b36355a68311361a4d5caa5d4ce37fdcc7bf8764ea8f97fe4137648c3d807a",
+    "input_sha256": "db656ac13a664f9c9d2f3d801b5afaad0e0ca35e562d4980449074cf334f48bc",
+    "expected_outcome": "quarantined",
+    "expected_events": [
+      "run_started",
+      "sync_claimed",
+      "source_fetched",
+      "bundle_validated",
+      "bundle_quarantined",
+      "run_terminal"
+    ],
+    "recipe_sha256": "ab3a909fefaa47ed0c66612a42113c2deb3a73462689e31df9541f5946174e73"
+  },
+  {
+    "fixture_id": "sync-stale-recovery",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "b5e364388da1ec2f434b3396dee8e9b9607b030d1e5deda501ffb28609f6edde",
+    "input_sha256": "d6c86f5ec45c15968da2b43de14b1430bda503a64c3d2fafcd86357469aae097",
+    "expected_outcome": "failed",
+    "expected_events": [
+      "run_started",
+      "sync_claimed",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "ladder-completion",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "b5ec50c79f18f03567687cf6320e872b69df84755cab17108370bec5c01b5cb2",
+    "input_sha256": "ee03e973e62af40ec7b34232dc96aab5577b87017d2d259cefaff61ee3393bf8",
+    "expected_outcome": "completed",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "phase_terminal",
+      "phase_entered",
+      "phase_terminal",
+      "report_terminal",
+      "run_terminal"
+    ],
+    "recipe_sha256": "f40e9e9ccb4071c2aa40ab84442f392922b5653403de6e2b498cf91799b464db"
+  },
+  {
+    "fixture_id": "ladder-skip",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "4391d37fb3955c5800b6480d77156e94685e28594070c9d9d556a40105c4724f",
+    "input_sha256": "117850da13731a6c5c896dda66f94e5204cf2dc52738cf43fe1101942dd596e2",
+    "expected_outcome": "skipped",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "phase_terminal",
+      "report_terminal",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "ladder-block",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "40c97bfd783f5e26e72c5cb48eee6734faa63ce383db34b098de968c9f4e47dc",
+    "input_sha256": "e0dfb850caf8e7a3407556777e17976c0e6cbf33a1407bd0eedbeab7620d9896",
+    "expected_outcome": "blocked",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "phase_terminal",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "ladder-failed",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "67c1d474000e7b1da9e049ecb70f1252eb158637c9ede1449e6f4d922cce1289",
+    "input_sha256": "da0666c41c1fed27f51b55146480d201f6159b86546fa90381659a3eff53e0b8",
+    "expected_outcome": "failed",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "phase_terminal",
+      "run_terminal"
+    ],
+    "recipe_sha256": "cc5a3eb7fea056a72721ac3fc26672e39a4af348bf629ffbec1290e1d23510f6"
+  },
+  {
+    "fixture_id": "ladder-reenter",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "0acf73213ca7ede5a0cb96f1f2d330481663ab478596ac2d567f8d8453963cb7",
+    "input_sha256": "bd20ee63df552c074aff058415f1eca900eaad16f62b3c7b236b47d12f4d41c4",
+    "expected_outcome": "blocked",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "phase_terminal",
+      "phase_entered",
+      "phase_terminal",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "ladder-cancelled",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "200af02737532f5fd6576f072807d321d96134d493f42b4351cb56fbbdb45fe2",
+    "input_sha256": "778ee36ca1077494eb298da591e1a63a8d035f6d99332452441e4f6388b1303c",
+    "expected_outcome": "cancelled",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "rule-match",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "4790b4084486bf9f17fd9e75c61f26fd7f289998269ebf8e9d97e3504693c7a2",
+    "input_sha256": "6bdada7bafc5587c56c8f9c2680ef98cbee841ea996286bbc8ec4a425e16312b",
+    "expected_outcome": "matched",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "intent_validated",
+      "worker_dispatched",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "rule-match-skill",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "c981ca4a81be1477360e9c5d0a853ef2ac6fcb0ca879e8e24d65efaaced5abe2",
+    "input_sha256": "4404372fd383a0fe5e02c601bb5370b68b337e3582e4dbe156556b00c96bd940",
+    "expected_outcome": "matched",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "intent_validated",
+      "worker_dispatched",
+      "tool_terminal",
+      "run_terminal"
+    ],
+    "recipe_sha256": "2392f7c17c8e5641e8784028a8f1ff53cb500a17184a85f80fb636acfcf7de33"
+  },
+  {
+    "fixture_id": "rule-deny",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "8e7e5d85df4d182b05d46c81ea40a4560f9fd2c4412282fe587daa5cbd359810",
+    "input_sha256": "4a3cc43afc3fd1117d5202ab4a158b80466170f21ba75dd6308c0bc9b517c4c4",
+    "expected_outcome": "denied",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "rule-miss-planner-success",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "1af10550e4f09826c3f6793f3c2a5e7af8e7eb5f4eb827fb05582b92c31ac10d",
+    "input_sha256": "b810381bb78fc7e087d402219fecf5e928a3dbc966f9c54f1b819bd358e44b97",
+    "expected_outcome": "succeeded",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "intent_validated",
+      "planner_reserved",
+      "planner_settled",
+      "worker_dispatched",
+      "tool_terminal",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "budget-zero",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "fce42970bd59fa4a66c46ad190225ea9a054b7fd36a4313870881d4254bbb95c",
+    "input_sha256": "fb5dcc73a3ee01d793042fe2a3d3dfa81b86aa109005b4c0a1086ff3608a2d59",
+    "expected_outcome": "planner_disabled",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "planner_reserved",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "planner-timeout",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "cd650a56027ec5211695971707475c6118120e21c8d74ad3ea34cdbdc07ec440",
+    "input_sha256": "78f9442d769272385f9368973c713fdc82e6aa928cfc00249d13208266ae542c",
+    "expected_outcome": "failed",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "planner_reserved",
+      "planner_settled",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "planner-failed",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "ae02b30515489b1f8b7e271725bd39fd5343f76326b8d690f506bf169c5addca",
+    "input_sha256": "3e2e2b502a13336f5852df79175c9401d416aa7e900ba059b54b1bf08d177917",
+    "expected_outcome": "failed",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "planner_reserved",
+      "planner_settled",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "cancellation",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "19c8328f984f7824f62505f389f127323b1484974fb4f00f86fcb0340ac365da",
+    "input_sha256": "f385587c9dee47cfd1a7545cb28729110b629d716d7e7d0a36550d5dcdf71171",
+    "expected_outcome": "cancelled",
+    "expected_events": [
+      "run_started",
+      "rule_decided",
+      "planner_reserved",
+      "run_terminal"
+    ]
+  },
+  {
+    "fixture_id": "resume-completion",
+    "redaction_version": 1,
+    "provenance": "synthetic",
+    "ruleset_sha256": "c690276ff905b7d155ee0744a1ae6606317a05616a409f4f856533bc0b64045c",
+    "input_sha256": "d363b042845fa4bdef978f0fc0914117a3fba99abf42f4308421a1e888740705",
+    "expected_outcome": "succeeded",
+    "expected_events": [
+      "run_started",
+      "phase_entered",
+      "phase_terminal",
+      "phase_entered",
+      "phase_terminal",
+      "report_terminal",
+      "run_terminal"
+    ],
+    "recipe_sha256": "c15557d017483d94510f052dee620b9019b38bee5dfe863a3516eb731c213659"
+  }
+]
