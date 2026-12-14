@@ -1,0 +1,58 @@
+# Container-egress tunnel override (OPT-IN, not used by default).
+#
+# Enable with the operator's NordVPN WireGuard private key in .env:
+#   ./scripts/forge-compose.sh -f docker-compose.yml -f docker-compose.tunnel.yml up -d
+# Roll back by recreating from the base file only:
+#   ./scripts/forge-compose.sh up -d --force-recreate forge selfscan-scope-refresh
+#   docker rm -f forge-vpn-tunnel
+#
+# Effect: a Gluetun sidecar owns the network namespace and holds the VPN
+# tunnel. forge and selfscan-scope-refresh share that namespace, so their
+# egress fails closed when the tunnel is down (no route, no leak) and the
+# host NordVPN client, Tailscale, SSH, and RDP are untouched either way.
+# The published 8787 port moves to the tunnel container (same namespace).
+#
+# UNTESTED pending operator credentials: do not activate until
+# NORDVPN_WIREGUARD_PRIVATE_KEY is set in .env and the activation has been
+# live-verified (health, DB connectivity, egress probe, fail-closed check).
+# Known caveat: Gluetun replaces resolv.conf with its DNS; the default below
+# forwards via Docker's embedded DNS (127.0.0.11) so bridge service names
+# such as forge-postgres-1 keep resolving. If DB DNS breaks, adjust
+# FORGE_TUNNEL_DNS in .env.
+#
+# Binary updates in tunnel mode: do NOT use scripts/deploy-compose.sh (it
+# pins the base compose file and would recreate forge on host routing).
+# Use: ./scripts/forge-compose.sh -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build forge
+
+services:
+  vpn-tunnel:
+    image: qmcgaw/gluetun:latest
+    container_name: forge-vpn-tunnel
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      VPN_SERVICE_PROVIDER: nordvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: "${NORDVPN_WIREGUARD_PRIVATE_KEY:-}"
+      SERVER_COUNTRIES: "${NORDVPN_SERVER_COUNTRIES:-Singapore}"
+      FIREWALL: "on"
+      VPN_DNS_ADDRESS: "${FORGE_TUNNEL_DNS:-127.0.0.11}"
+    ports:
+      - "${FORGE_BIND:-127.0.0.1}:8787:8787"
+
+  forge:
+    network_mode: service:vpn-tunnel
+    networks: !override []
+    depends_on:
+      vpn-tunnel:
+        condition: service_started
+    ports: !override []
+
+  selfscan-scope-refresh:
+    network_mode: service:vpn-tunnel
+    depends_on:
+      vpn-tunnel:
+        condition: service_started

@@ -116,3 +116,34 @@ namespace owner and attach the egress services (`forge`,
 egress then fails closed by construction when the tunnel is down — no
 baseline needed, host VPN/Tailscale/SSH untouched either way. Until that
 key is supplied, enforce + baseline + auto-refresh is the deployed posture.
+
+A ready override ships at `docker-compose.tunnel.yml` (Gluetun sidecar,
+ports moved to the tunnel container, `FIREWALL=on`). It is **opt-in and
+untested pending credentials** — the base compose path is unchanged and
+`scripts/deploy-compose.sh` must not be used in tunnel mode (it pins the
+base file); update binaries with the two-file `forge-compose.sh` command
+documented in the override header.
+
+Getting a NordVPN WireGuard private key (operator-only, ~2 minutes):
+
+1. Log in at `my.nordaccount.com` → NordVPN dashboard → **Manual setup**
+   (Setup instructions → Manual setup → WireGuard).
+2. Pick a Singapore server; Nord generates a WireGuard config for it.
+   Copy the `PrivateKey = ...` line. (Gluetun's NordVPN wiki documents the
+   equivalent API method with a personal access token from the same
+   dashboard; the generated config is the simpler path.)
+3. Put it in the gitignored `.env` — never in chat, never in git:
+   `NORDVPN_WIREGUARD_PRIVATE_KEY=<key>` (optional:
+   `NORDVPN_SERVER_COUNTRIES=Singapore`, `FORGE_TUNNEL_DNS=127.0.0.11`).
+4. Activate: `./scripts/forge-compose.sh -f docker-compose.yml -f docker-compose.tunnel.yml up -d`
+   then verify: in-container `/api/health`, DB connectivity (postgres by
+   name), egress probe IP is a Nord exit, and stopping the tunnel
+   container makes egress fail closed. Roll back with the base-file
+   command in the override header.
+
+Auto-connect vs kill switch (separate NordVPN settings, often conflated):
+*auto-connect* only decides when the tunnel starts (boot/login); it does
+not enable the kill switch. *Kill switch* decides what happens when the
+tunnel drops unexpectedly: ON blocks host traffic (Tailscale/SSH/RDP
+included — the outage-incident class), OFF falls back to direct egress.
+With the container tunnel, neither host setting matters to FORGE.

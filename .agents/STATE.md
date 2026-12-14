@@ -568,6 +568,23 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   key/service credentials in `.env`; not built blind and not tested without
   credentials. P0 window3 (34f35f9a) unaffected: no redeploy.
 
+### 2026-12-14 — container tunnel override ready (pending operator key)
+- Base SHA: 34f35f9a3c990bc5abcf56a60e856dceb6e35d89
+- Allowed files: `docker-compose.tunnel.yml` (new, opt-in), `docs/egress-nordvpn.md`,
+  `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`
+- Do-not-touch: base `docker-compose.yml` behavior by default, running stack
+  (override not activated), host VPN settings, references/, AGENTS.md
+- Acceptance: operator clarified intent — NordVPN for container egress only.
+  Override ships Gluetun sidecar (`network_mode: service:vpn-tunnel` for
+  forge + selfscan-scope-refresh, ports moved to tunnel, FIREWALL=on,
+  Docker-DNS forwarding default), compose config renders clean with both
+  files. Explicitly UNTESTED live pending operator-supplied WireGuard
+  private key in `.env` (key acquisition steps documented; never chat/git).
+  Auto-connect vs kill-switch semantics documented (separate settings;
+  kill switch is the host-wide outage block, left off). Activation,
+  fail-closed verification, rollback, and the deploy-script incompatibility
+  are documented in the override header + egress doc. P0 window3 unaffected.
+
 ### 2026-12-14 — full-send specced plan (SEC/BRK/DB/SRV/WEB/COR/TRF)
 - Base SHA: b29568104d5526cb83d01aed9bd339f6c2fa830e (synced: ahead 1 egress unit, behind 0)
 - Allowed files: `scripts/forge-compose.sh`, `scripts/deploy-compose.sh`,
