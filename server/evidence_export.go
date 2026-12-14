@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"forge/traffic"
 )
 
 type evidenceFile struct {
@@ -22,11 +24,12 @@ type evidenceFile struct {
 }
 
 type evidenceManifest struct {
-	TaskID        string         `json:"task_id"`
-	GeneratedAt   string         `json:"generated_at"`
-	Files         []evidenceFile `json:"files"`
-	TotalBytes    int64          `json:"total_bytes"`
-	ActivityCount int            `json:"activity_count"`
+	TaskID           string                    `json:"task_id"`
+	GeneratedAt      string                    `json:"generated_at"`
+	Files            []evidenceFile            `json:"files"`
+	TotalBytes       int64                     `json:"total_bytes"`
+	ActivityCount    int                       `json:"activity_count"`
+	PassthroughHosts []traffic.PassthroughHost `json:"passthrough_hosts,omitempty"`
 }
 
 // maxEvidenceZipBytes caps one ZIP export. Above it the export is refused
@@ -176,6 +179,13 @@ func (s *Server) scanEvidence(t *Task) (evidenceManifest, []evidenceZipFile, err
 	if t.Store != nil {
 		if acts, _, err := t.Store.ActivityList(nil, 0, 10000); err == nil {
 			man.ActivityCount = len(acts)
+		}
+	}
+	if s.m != nil {
+		if tr := s.m.Traffic(); tr != nil {
+			if ph, err := tr.PassthroughHosts(); err == nil && len(ph) > 0 {
+				man.PassthroughHosts = ph
+			}
 		}
 	}
 	return man, files, nil

@@ -631,3 +631,16 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   TestJWTKeyLossInvalidatesOldTokenButReloginWorks PASS (old token fails after
   key deletion+regeneration, fresh token verifies, fingerprint stable and
   key-dependent). gopls unavailable on this host; go test is the diagnostic.
+
+### 2026-12-14 — full-send TRF-1 completion
+- Base SHA: a8616c00 (SEC-2)
+- Delivered: proxy-caused MITM failures now persist per-host in the traffic
+  SQLite index (`passthrough_hosts`: host, truncated reason, first/last seen)
+  via `maybePassthrough` upserts, exposed through `Traffic.PassthroughHosts()`,
+  surfaced in `GET /api/traffic/hosts` (`passthrough_hosts`) and in the task
+  evidence manifest (`passthrough_hosts,omitempty`). Scanning stays fail-open
+  (operator-accepted trade-off); only the former log-only blind spot is now
+  recorded and visible. Target-caused errors still never flag a host.
+- Verification: `go test ./traffic -run 'TestMaybePassthrough|TestHostOnly|TestProxyCausedErr'`
+  PASS incl. new TestMaybePassthroughPersistsHostRecord (persist, no-record on
+  target error, repeat updates one row); `go vet ./traffic ./server` PASS.

@@ -73,6 +73,13 @@ CREATE TABLE IF NOT EXISTS blob_refs (
   PRIMARY KEY (hash, exchange_id)
 );
 CREATE INDEX IF NOT EXISTS idx_blob_refs_ex ON blob_refs(exchange_id);
+
+CREATE TABLE IF NOT EXISTS passthrough_hosts (
+  host       TEXT PRIMARY KEY,
+  reason     TEXT NOT NULL DEFAULT '',
+  first_seen TEXT NOT NULL DEFAULT '',
+  last_seen  TEXT NOT NULL DEFAULT ''
+);
 `
 
 // ftsSchema is applied separately from indexSchema: a driver build without FTS5
@@ -490,6 +497,57 @@ func (t *Traffic) maybePassthrough(f *capFlow, err error) {
 	if _, loaded := t.pass.LoadOrStore(host, struct{}{}); !loaded {
 		log.Printf("[traffic] MITM with %s failed, falling back to passthrough (this host will connect directly to target and no longer be recorded, but requests proceed): %v", host, err)
 	}
+	t.recordPassthrough(host, err)
+}
+
+// PassthroughHost records one host exempted from MITM recording after a
+// proxy-caused interception failure (see maybePassthrough).
+type PassthroughHost struct {
+	Host      string `json:"host"`
+	Reason    string `json:"reason"`
+	FirstSeen string `json:"first_seen"`
+	LastSeen  string `json:"last_seen"`
+}
+
+func (t *Traffic) recordPassthrough(host string, err error) {
+	if t == nil || t.db == nil {
+		return
+	}
+	reason := err.Error()
+	if r := []rune(reason); len(r) > 200 {
+		reason = string(r[:200])
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, e := t.db.ExecContext(context.Background(), `
+		INSERT INTO passthrough_hosts(host, reason, first_seen, last_seen) VALUES(?,?,?,?)
+		ON CONFLICT(host) DO UPDATE SET last_seen=excluded.last_seen`,
+		host, reason, now, now)
+	if e != nil {
+		log.Printf("[traffic] record passthrough host %s: %v", host, e)
+	}
+}
+
+// PassthroughHosts returns every host currently exempted from recording,
+// ordered by host. Empty (non-nil) when none are recorded.
+func (t *Traffic) PassthroughHosts() ([]PassthroughHost, error) {
+	out := []PassthroughHost{}
+	if t == nil || t.db == nil {
+		return out, nil
+	}
+	rows, err := t.db.QueryContext(context.Background(),
+		`SELECT host, reason, first_seen, last_seen FROM passthrough_hosts ORDER BY host ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ph PassthroughHost
+		if err := rows.Scan(&ph.Host, &ph.Reason, &ph.FirstSeen, &ph.LastSeen); err != nil {
+			return nil, err
+		}
+		out = append(out, ph)
+	}
+	return out, rows.Err()
 }
 
 // proxyCausedErr reports whether err indicates the interception layer (not the

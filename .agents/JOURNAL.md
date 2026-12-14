@@ -9,3 +9,4 @@
 2026-12-14 — Container-only tunnel override ready (Gluetun sidecar, opt-in, compose-validated, untested pending operator WireGuard key in .env); autoconnect != killswitch documented. Host VPN/Tailscale untouched by design.
 - 2026-12-14 DECISION: POSTGRES_PASSWORD auto-provisioned generate-if-absent on fresh volumes only, because a password invented beside an existing volume locks FORGE out of its own DB while protecting nothing; fingerprint logging makes continuity across recreates auditable without printing the secret.
 - 2026-12-14 DECISION: jwt.key loss is a non-event for data (sessions only), so SEC-2 logs a sha256[:8] fingerprint instead of adding rotation machinery; a changed fingerprint means re-login, not recovery.
+- 2026-12-14 DECISION: passthrough exemptions stay fail-open for scanning but are now persisted per host in the traffic index; evidence must name its blind spots rather than imply capture that never happened.

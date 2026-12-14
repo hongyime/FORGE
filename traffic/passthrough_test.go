@@ -1,8 +1,11 @@
 package traffic
 
 import (
+	"database/sql"
 	"errors"
 	"net/url"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +65,55 @@ func TestMaybePassthroughFlagsHostOnce(t *testing.T) {
 	// port, so it must resolve to the same flagged key -> intercept=false (tunnel).
 	if _, tunnel := tr.pass.Load(hostOnly("target.test:443")); !tunnel {
 		t.Fatal("flagged host must be recognized for the CONNECT form with port")
+	}
+}
+
+func TestMaybePassthroughPersistsHostRecord(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "index.sqlite"))
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(indexSchema); err != nil {
+		t.Fatalf("apply indexSchema: %v", err)
+	}
+	tr := &Traffic{db: db}
+	f := &capFlow{URL: &url.URL{Host: "target.test:443"}}
+
+	tr.maybePassthrough(f, errors.New("connection refused"))
+	hosts, err := tr.PassthroughHosts()
+	if err != nil {
+		t.Fatalf("PassthroughHosts: %v", err)
+	}
+	if len(hosts) != 0 {
+		t.Fatalf("target-caused error must not persist a passthrough record, got %+v", hosts)
+	}
+
+	tr.maybePassthrough(f, errors.New("protocol error: received DATA on a HEAD request"))
+	hosts, err = tr.PassthroughHosts()
+	if err != nil {
+		t.Fatalf("PassthroughHosts: %v", err)
+	}
+	if len(hosts) != 1 {
+		t.Fatalf("want exactly 1 persisted passthrough host, got %+v", hosts)
+	}
+	if hosts[0].Host != "target.test" {
+		t.Fatalf("wrong host persisted: %s", hosts[0].Host)
+	}
+	if !strings.Contains(hosts[0].Reason, "protocol error") {
+		t.Fatalf("reason not persisted: %q", hosts[0].Reason)
+	}
+	if hosts[0].FirstSeen == "" || hosts[0].LastSeen == "" {
+		t.Fatalf("timestamps not persisted: %+v", hosts[0])
+	}
+
+	// A repeat failure updates the same row instead of duplicating it.
+	tr.maybePassthrough(f, errors.New("http2: server sent GOAWAY"))
+	hosts, err = tr.PassthroughHosts()
+	if err != nil {
+		t.Fatalf("PassthroughHosts: %v", err)
+	}
+	if len(hosts) != 1 {
+		t.Fatalf("repeat failure duplicated the record: %+v", hosts)
 	}
 }

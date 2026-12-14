@@ -3735,7 +3735,7 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getTrafficHosts(w http.ResponseWriter, r *http.Request) {
 	tr := s.m.Traffic()
 	if tr == nil {
-		writeJSON(w, 200, map[string]any{"hosts": []any{}})
+		writeJSON(w, 200, map[string]any{"hosts": []any{}, "passthrough_hosts": []any{}})
 		return
 	}
 	hosts, err := tr.Hosts()
@@ -3743,7 +3743,12 @@ func (s *Server) getTrafficHosts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"hosts": hosts})
+	passthrough, err := tr.PassthroughHosts()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"hosts": hosts, "passthrough_hosts": passthrough})
 }
 
 // deleteTraffic removes recorded traffic for every host containing the query's
