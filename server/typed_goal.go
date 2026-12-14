@@ -210,6 +210,27 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	}
 
 	store := s.m.PG()
+	runID := ""
+	runOutcome := "failed"
+	run, runErr := store.CreateRun(ctx, &db.Run{Kind: db.RunKindLadder, TaskID: &taskID})
+	if runErr != nil {
+		log.Printf("[run-contract] task %s: create ladder run: %v", t.ID, runErr)
+	} else {
+		runID = run.ID
+		if _, err := store.AppendRunEvent(ctx, db.RunEvent{RunID: run.ID, Type: db.RunEventStarted, Actor: "ladder", IdempotencyKey: "started"}); err != nil {
+			log.Printf("[run-contract] task %s: start ladder run: %v", t.ID, err)
+		}
+		defer func() {
+			outcome := runOutcome
+			if ctx.Err() != nil {
+				outcome = "cancelled"
+			}
+			_, err := store.AppendRunEvent(context.Background(), db.RunEvent{RunID: run.ID, Type: db.RunEventTerminal, Actor: "ladder", Outcome: outcome, IdempotencyKey: "terminal"})
+			if err != nil {
+				log.Printf("[run-contract] task %s: terminal ladder run: %v", t.ID, err)
+			}
+		}()
+	}
 	if err := s.bootstrapLadderIteration(store, t, taskID, kind); err != nil {
 		log.Printf("[phase] task %s: ladder iteration: %v", t.ID, err)
 		if s.engine != nil {
@@ -226,7 +247,7 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 	}
 	runner := s.typedGoalRunner(t, kind)
 	if s.engine != nil {
-		runner = progressRunner{s: s, t: t, inner: runner}
+		runner = progressRunner{s: s, t: t, inner: runner, runID: runID}
 	}
 	loop := autopilot.New(
 		phase.NewEngine(store),
@@ -301,6 +322,7 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 		}
 		if !cont {
 			// Exhausted queue or budget. The planner does not choose the next target.
+			runOutcome = "done"
 			s.finishLadderCampaign(t, taskID)
 			return true
 		}

@@ -22,6 +22,7 @@ type progressRunner struct {
 	s     *Server
 	t     *Task
 	inner autopilot.Runner
+	runID string
 }
 
 func (r progressRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phase) ([]string, error) {
@@ -30,6 +31,7 @@ func (r progressRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phas
 	}
 	start := time.Now()
 	r.s.emitLadderPhase(r.t, p, "entered", 0, 0)
+	r.recordPhaseEvent(ctx, p, "entered", 0, 0)
 	evidence, err := r.inner.RunPhase(ctx, taskID, p)
 	if err != nil {
 		status := "failed"
@@ -38,10 +40,30 @@ func (r progressRunner) RunPhase(ctx context.Context, taskID int64, p phase.Phas
 			status = "reenter"
 		}
 		r.s.emitLadderPhase(r.t, p, status, time.Since(start), len(evidence))
+		r.recordPhaseEvent(ctx, p, status, time.Since(start), len(evidence))
 		return evidence, err
 	}
 	r.s.emitLadderPhase(r.t, p, "done", time.Since(start), len(evidence))
+	r.recordPhaseEvent(ctx, p, "done", time.Since(start), len(evidence))
 	return evidence, nil
+}
+
+// recordPhaseEvent is observational only: task_phases remains the authoritative
+// phase state, so event storage failure cannot alter ladder execution.
+func (r progressRunner) recordPhaseEvent(ctx context.Context, p phase.Phase, status string, duration time.Duration, evidence int) {
+	if r.runID == "" || r.s == nil || r.s.m == nil || r.s.m.PG() == nil {
+		return
+	}
+	eventType := db.RunEventPhaseEntered
+	if status != "entered" {
+		eventType = db.RunEventPhaseTerminal
+	}
+	_, _ = r.s.m.PG().AppendRunEvent(ctx, db.RunEvent{
+		RunID: r.runID, Type: eventType, Actor: "ladder", Outcome: status,
+		Payload: db.SafeEventPayload{Attributes: map[string]string{"phase": p.String()}, Counts: map[string]int64{
+			"duration_ms": duration.Milliseconds(), "evidence_count": int64(evidence),
+		}},
+	})
 }
 
 func (s *Server) emitLadderPhase(t *Task, p phase.Phase, status string, duration time.Duration, evidence int) {

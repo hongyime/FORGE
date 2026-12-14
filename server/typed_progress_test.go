@@ -55,7 +55,7 @@ func ladderPhaseActivities(t *testing.T, task *Task) ladderProgress {
 }
 
 func TestTypedLadderEmitsPhaseProgress(t *testing.T) {
-	s, task, _, cleanup := typedGoalFixture(t, "203.0.113.91")
+	s, task, taskID, cleanup := typedGoalFixture(t, "203.0.113.91")
 	defer cleanup()
 
 	runner := &recordingPhaseRunner{}
@@ -100,6 +100,20 @@ drained:
 	}
 	if terminals := typedTerminalDecisions(t, task); len(terminals) != 1 || terminals[0]["reason"] != ladderCampaignExhaustedReason {
 		t.Fatalf("terminal decisions = %v", terminals)
+	}
+	var runID, outcome string
+	if err := s.m.PG().QueryRow(`SELECT run_id, terminal_outcome FROM run_contract_runs WHERE task_id=$1 AND kind='ladder' ORDER BY created_at DESC LIMIT 1`, taskID).Scan(&runID, &outcome); err != nil {
+		t.Fatalf("ladder run contract: %v", err)
+	}
+	if outcome != "done" {
+		t.Fatalf("ladder run outcome=%q, want done", outcome)
+	}
+	var events int
+	if err := s.m.PG().QueryRow(`SELECT count(*) FROM run_contract_events WHERE run_id=$1`, runID).Scan(&events); err != nil {
+		t.Fatalf("ladder run events: %v", err)
+	}
+	if events != 16 { // run_started + entered/done for seven phases + run_terminal
+		t.Fatalf("ladder run events=%d, want 16", events)
 	}
 }
 

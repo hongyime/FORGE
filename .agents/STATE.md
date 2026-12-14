@@ -438,6 +438,8 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   first acceptance unit F0 supplies additive `run_contract_runs`/`run_contract_events`
   with bounded payloads, monotonic event sequence, idempotency, and a single terminal
   event. Fresh/upgrade schema and isolated Compose-network DB tests must pass.
+- Progress: F0 committed as `f7efcc62`; typed ladder integration now creates a distinct
+  run, emits start/phase/terminal events, and retains `task_phases` as authoritative.
 - EPSS full ingest (83cab76b, operator-requested same day): whole
   ~426k-row file fetched unlimited every pass and stored as one
   scheduler_state blob (epss:scores:v1, 426,203 scores live-verified,
