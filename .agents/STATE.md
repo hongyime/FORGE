@@ -567,3 +567,25 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   docs/egress-nordvpn.md, gated on an operator-supplied NordVPN WireGuard
   key/service credentials in `.env`; not built blind and not tested without
   credentials. P0 window3 (34f35f9a) unaffected: no redeploy.
+
+### 2026-12-14 — full-send specced plan (SEC/BRK/DB/SRV/WEB/COR/TRF)
+- Base SHA: b29568104d5526cb83d01aed9bd339f6c2fa830e (synced: ahead 1 egress unit, behind 0)
+- Allowed files: `scripts/forge-compose.sh`, `scripts/deploy-compose.sh`,
+  `scripts/test-forge-compose.sh`, `docker-compose.yml`, `.env.example`,
+  `README.md`, `server/auth.go` (+tests), `traffic/` (+tests),
+  `agent/cli/`, `cmd/forge/`, `config/cli-credential-sources.json`,
+  `db/` (schema/migrations/tests), `server/` (package-split moves only,
+  SRV-2+), `web/` (vitest config, tests), `.github/workflows/build-and-test.yml`,
+  `scripts/classify-references/`, `.agents/STATE.md`, `.agents/JOURNAL.md`,
+  `policy/protected-files.sha256`
+- Do-not-touch: `references/`, `AGENTS.md`, `scripts/observe-run-contract.sh`
+  and the running `forge-observe` 24h window (started 2026-12-14T15:07Z,
+  samples health/run-metrics every 300s), target feeds, host networking/VPN
+- Acceptance: SEC-1/2 auto-provision + JWT continuity; BRK-0..5 broker-only
+  host CLIs (credential mounts removed); DB-1/2 versioned migrations with
+  upgrade/downgrade tests; SRV-1/2+ server package split (mechanical, green
+  per move); WEB-1/2 coverage gate + critical-path tests; COR-1 corpus
+  label + classifier improvement; TRF-1 passthrough hosts surfaced in
+  evidence. Commit+push main, deploy via `scripts/deploy-compose.sh`,
+  verify health/version/data; forge-observe unaffected or window expired.
+  No subagents (operator directive).
