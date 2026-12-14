@@ -156,4 +156,3 @@ func ValidateRunCompleteness(kind string, events []db.RunEvent) (bool, []string)
 	}
 	return len(missing) == 0, missing
 }
-

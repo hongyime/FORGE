@@ -29,4 +29,5 @@ docker exec "$container" sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "
 dsn="postgres://${user}:${password}@${container}:5432/forge_test?sslmode=disable"
 exec docker run --rm --network "$network" -v "$PWD:/work" -w /work \
 	-e FORGE_PG_DSN="$dsn" -e FORGE_TEST_PG_DSN="$dsn" -e HOME=/root \
+	-e FORGE_SKIP_VPN_CHECK=1 \
 	"$image" go test -p 1 -timeout 30m ./db/ ./server/ "$@"

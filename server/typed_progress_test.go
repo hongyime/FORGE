@@ -112,8 +112,8 @@ drained:
 	if err := s.m.PG().QueryRow(`SELECT count(*) FROM run_contract_events WHERE run_id=$1`, runID).Scan(&events); err != nil {
 		t.Fatalf("ladder run events: %v", err)
 	}
-	if events != 16 { // run_started + entered/done for seven phases + run_terminal
-		t.Fatalf("ladder run events=%d, want 16", events)
+	if events != 17 { // run_started + entered/done for seven phases + report_terminal + run_terminal
+		t.Fatalf("ladder run events=%d, want 17", events)
 	}
 }
 

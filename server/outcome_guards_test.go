@@ -27,7 +27,7 @@ import (
 const (
 	guardCVERecipeFileCount   = 55
 	guardNucleiTemplateCount  = 17
-	guardSchemaCreateTableN   = 72
+	guardSchemaCreateTableN   = 78 // 72 + run-contract tables (F0 runs/events, sync_runs, planner_reservations, phase_attempts, intent_envelopes)
 	guardComposeForgeMemLimit = "6g"
 	guardComposePGMemLimit    = "2g"
 )
