@@ -732,3 +732,16 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   `web-coverage-<sha>` artifact (mirrors the Go coverage upload).
 - Verification: `npm run test -- --run --coverage` PASS at thresholds;
   `npm run check` PASS (165 files, 1 pre-existing warning + 1 info).
+
+### 2026-12-14 — full-send WEB-2 completion
+- Base SHA: 301dbe30 (WEB-1)
+- Delivered: `web/src/lib/api-http.test.ts` (10 tests) covering the request
+  layer critical paths: http JSON success + /api prefix, JSON Content-Type
+  vs FormData omission, 204 handling, ApiError server-message and
+  non-JSON fallback, 401 logout+redirect on non-auth paths vs no-redirect on
+  auth paths, `sseUrl` env override, `auth.clearToken` logout shape, and
+  `api.createTask` camelCase->snake_case payload mapping. Branch coverage
+  floor raised 4 -> 5 with the gain.
+- Verification: targeted file PASS (10/10);
+  `npm run test -- --run --coverage` PASS at thresholds (S5.4/B5.01/F4.38/L5.39);
+  `npm run check` PASS (166 files, 1 pre-existing warning + 1 info).

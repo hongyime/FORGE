@@ -19,7 +19,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       thresholds: {
         statements: 5,
-        branches: 4,
+        branches: 5,
         functions: 4,
         lines: 5,
       },
