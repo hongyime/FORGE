@@ -1,2 +1,4 @@
 2026-12-14 — Started the run-contract foundation as an additive causal index so existing phase, activity, and scheduler tables remain authoritative.
 2026-12-14 — Attached deterministic ladder phase progress to the shared run contract without changing phase state-machine authority.
+2026-12-14 — Completed run-contract reliability slices S1/S2, H1-H3, L1/L2, O1/O2, O3, P1-P3, and R1 on top of F0: staged sync promotion, intent envelopes, pinned rule dispositions, planner reservations, CAS phase attempts, pack gate, timeline/metrics/denominators, fuzz lane, and 20/20 deterministic replay.
+2026-12-14 — Recorded run-contract verification honestly: in-network db/server suites pass except the known container-git TestOutcomeGuards artifact (host PASS); host clean-env server remains blocked by pre-existing O-01 disposable-DB dial; 24-hour P0 observation stays operator-gated unknown.

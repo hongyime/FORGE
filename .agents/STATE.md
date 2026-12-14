@@ -447,3 +447,49 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   per-record event rows abandoned for EPSS (tx+outbox per row, silently
   dropped with no active task). kev:score persistence now writes only
   the surviving queue.
+
+### 2026-12-14 — run-contract reliability completion (S1/S2/H1-H3/L1/L2/O1/O2/O3/P1-P3/R1)
+- Base SHA: 2c843349af5c89fce2e3fc4f12ee40af11dd620f (branch feat/run-contract-reliability)
+- Allowed files: db/schema.sql, db/run_contract_extra.go (+tests, fuzz),
+  server/sync_staging.go, server/recipe_sync_cron.go, server/intent_envelope.go,
+  server/rule_disposition.go, server/planner_reservation.go, server/rule_layer.go,
+  server/engine.go, server/budget.go (via planner reservation), server/progress.go,
+  server/typed_goal.go, server/recipe_layer.go, agent/recipes/pack_index.go,
+  agent/rules/rules.go (ReadOnlyToolName), server/run_metrics.go, server/run_timeline.go,
+  server/replay_fixtures.go, server/testdata/replay/fixtures.json,
+  scripts/test-innetwork-pg.sh, scripts/observe-run-contract.sh,
+  .omo/qa/run-contract/observation-template.md, .agents/STATE.md,
+  .agents/JOURNAL.md, policy/protected-files.sha256
+- Do-not-touch: references/, AGENTS.md, target feeds, raw production data,
+  Docker/VPN/host-network configuration
+- Acceptance: COMPLETE per docs/research/03-forge-run-contract-reliability-spec.md
+  dependency order, except the operator-gated 24-hour observation window (P0),
+  which ships as helper+template and reports unknown until run. Delivered:
+  S1 staged content-addressed promotion with quarantine and dry-run;
+  S2 terminal sync manifests (claimed/fetched/validated/promoted/no_op/
+  quarantined/failed, stale-claim recovery, retry classes);
+  H1 strict versioned IntentEnvelope revalidated at dispatch;
+  H2 pinned replayable rule disposition (deny beats broad allow, miss-only
+  planner route); H3 exactly-once planner reservation/settlement with
+  planner_disabled at budget zero; L1 CAS PhaseAttempt rows with deadlines
+  plus report_terminal events; L2 hash-pinned pack index gate in the rule
+  recipe path; O1 authenticated timeline + completeness validator;
+  O2 bounded allowlist metrics + observation helper/template;
+  P1/P2 exact denominators with unknown-on-empty-window;
+  O3 fuzz targets + in-network PG lane script;
+  P3 20 synthetic fixtures (fail-closed redaction validator);
+  R1 deterministic replay spike 20/20 byte-stable, zero network/tool/model
+  by construction (pure digest function).
+- Verification: go vet changed packages exit 0; go build ./cmd/forge exit 0;
+  in-network db suite PASS (61s); in-network server suite completes with only
+  TestOutcomeGuards failing on the known container-git exit-128 artifact
+  (same test PASS on host via test-clean-env.sh exit 0); host clean-env run:
+  54 packages ok, server package blocked by the pre-existing O-01
+  disposable-DB host-dial condition (newDisposableDB, untouched) and killed
+  after stack confirmation — in-network lane is the executed equivalent;
+  fuzz PASS (FuzzIntentEnvelopeDecode/FuzzSafeEventPayloadCanonical 10s,
+  FuzzRuleDispositionInput/FuzzNormalizeGoalInput/FuzzValidateRunID 5s).
+  Schema guard updated 72->78 CREATE TABLE for the six spec tables
+  (F0 runs/events + sync_runs/planner_reservations/phase_attempts/
+  intent_envelopes); ladder event count 16->17 for report_terminal.
+- Status: pushed and deployed; 24h P0 observation remains operator-gated.
