@@ -660,3 +660,20 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   unchanged + new env-gating/round-trip/classification tests);
   `go test ./cmd/forge -run 'CliBroker|DefaultBrokerSocket'` PASS;
   `go vet ./agent/cli ./cmd/forge` PASS.
+
+### 2026-12-14 — full-send BRK-1a/b completion (Codex broker + gating)
+- Base SHA: 90cf3331 (BRK-0)
+- Delivered: `codex` added to brokerAdapters; `ServeBroker` hosts Codex via
+  its bespoke provider (`New` with model "default" sentinel; host process
+  must not inherit FORGE_CODEX_BROKER_SOCKET or turns would self-broker);
+  `Codex.turn` routes via `brokerTurn` with a fresh full projection when the
+  socket env is set (stateless: no thread resume host-side, tool responses
+  still parsed via parseToolResponse). Readiness: `checkStatus` pre-check and
+  `discoverOne` broker bypass (socket present = verified, socket missing =
+  definitive remediation naming `forge cli-broker`, both before any local
+  exe/version probe); `ResolveCredentialSource` waived for brokered adapters
+  (auth is host-side). No local-exec fallback once a broker socket is set.
+- Verification: `go test ./agent/cli -count=1` PASS (11.3s, incl. new
+  TestCodexTurnViaBroker + TestCheckStatusBrokerGate);
+  `go test ./cmd/forge -run 'CliBroker|DefaultBrokerSocket'` PASS;
+  `go vet ./agent/cli ./cmd/forge` PASS.

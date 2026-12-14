@@ -35,9 +35,9 @@ type brokerResponse struct {
 
 type brokerComplete func(context.Context, string) (string, error)
 
-// brokerAdapters are the text-turn adapters a host broker can serve. Codex
-// has a bespoke streaming provider and is deliberately not listed here.
-var brokerAdapters = []string{"agy", "claude", "copilot", "opencode", "kiro-cli"}
+// brokerAdapters are the adapters a host broker can serve: text-turn
+// adapters via NewText, plus codex via its bespoke provider.
+var brokerAdapters = []string{"agy", "claude", "codex", "copilot", "opencode", "kiro-cli"}
 
 // BrokerAdapters returns the adapter names ServeBroker can host.
 func BrokerAdapters() []string {
@@ -81,6 +81,24 @@ func brokerSocketFor(adapter string) string {
 func ServeBroker(ctx context.Context, socket, adapter, exe string) error {
 	if !IsBrokerAdapter(adapter) {
 		return fmt.Errorf("cli: broker not supported for adapter %q (supported: %v)", adapter, brokerAdapters)
+	}
+	if strings.EqualFold(strings.TrimSpace(adapter), AdapterCodex) {
+		if strings.TrimSpace(exe) == "" {
+			exe = "codex"
+		}
+		// Host side only: the broker process must not inherit the container's
+		// FORGE_CODEX_BROKER_SOCKET, or Codex.turn would broker to itself.
+		cp, err := New(Options{Adapter: AdapterCodex, Model: "default", ExePath: exe, TurnTimeout: brokerTurnLimit})
+		if err != nil {
+			return err
+		}
+		return serveBroker(ctx, socket, adapter, func(ctx context.Context, prompt string) (string, error) {
+			msg, _, _, err := cp.Complete(ctx, llm.CompletionRequest{Messages: []llm.Message{llm.UserText(prompt)}})
+			if err != nil {
+				return "", err
+			}
+			return msg.Text(), nil
+		})
 	}
 	spec, _ := LookupAdapter(adapter)
 	if strings.TrimSpace(exe) == "" {

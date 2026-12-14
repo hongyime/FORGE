@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"forge/internal/norma/llm"
 )
 
 func TestBrokerSocketEnvFor(t *testing.T) {
@@ -35,8 +37,12 @@ func TestBrokerSocketForGating(t *testing.T) {
 	if got := brokerSocketFor("opencode"); got != "" {
 		t.Fatalf("unset env must disable brokering, got %q", got)
 	}
-	if got := brokerSocketFor("codex"); got != "" {
-		t.Fatalf("codex is not a broker adapter in BRK-0, got %q", got)
+	if got := brokerSocketFor("codex"); got != "/tmp/codex.sock" {
+		t.Fatalf("brokerSocketFor(codex)=%q want socket path", got)
+	}
+	t.Setenv("FORGE_GEMINI_BROKER_SOCKET", "/tmp/gemini.sock")
+	if got := brokerSocketFor("gemini"); got != "" {
+		t.Fatalf("gemini is not a broker adapter, got %q", got)
 	}
 }
 
@@ -93,8 +99,48 @@ func TestServeBrokerClassifiesProviderErrors(t *testing.T) {
 }
 
 func TestServeBrokerRejectsUnsupportedAdapter(t *testing.T) {
-	err := ServeBroker(context.Background(), filepath.Join(t.TempDir(), "b.sock"), "codex", "")
+	err := ServeBroker(context.Background(), filepath.Join(t.TempDir(), "b.sock"), "gemini", "")
 	if err == nil || !strings.Contains(err.Error(), "not supported") {
-		t.Fatalf("ServeBroker(codex) err=%v want not-supported", err)
+		t.Fatalf("ServeBroker(gemini) err=%v want not-supported", err)
+	}
+}
+
+func TestCodexTurnViaBroker(t *testing.T) {
+	socket, stop := startTestBroker(t, "codex", func(_ context.Context, prompt string) (string, error) {
+		return "brokered-ok", nil
+	})
+	defer stop()
+	t.Setenv("FORGE_CODEX_BROKER_SOCKET", socket)
+
+	p, err := New(Options{Adapter: AdapterCodex, Model: "default", ExePath: "/bin/true"})
+	if err != nil {
+		t.Fatalf("New codex: %v", err)
+	}
+	msg, finish, _, err := p.Complete(context.Background(), llm.CompletionRequest{Messages: []llm.Message{llm.UserText("hello")}})
+	if err != nil {
+		t.Fatalf("Complete via broker: %v", err)
+	}
+	if finish != "stop" {
+		t.Fatalf("finish=%q want stop", finish)
+	}
+	if !strings.Contains(msg.Text(), "brokered-ok") {
+		t.Fatalf("msg=%q want brokered-ok", msg.Text())
+	}
+}
+
+func TestCheckStatusBrokerGate(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "claude-broker.sock")
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
+		t.Fatalf("create socket placeholder: %v", err)
+	}
+	t.Setenv("FORGE_CLAUDE_BROKER_SOCKET", sock)
+	out := checkStatus(context.Background(), "claude", "claude", nil, discoverySeam{})
+	if !out.definitive || !out.loggedIn {
+		t.Fatalf("live broker socket must verify: %+v", out)
+	}
+	t.Setenv("FORGE_CLAUDE_BROKER_SOCKET", sock+"-missing")
+	out = checkStatus(context.Background(), "claude", "claude", nil, discoverySeam{})
+	if !out.definitive || out.loggedIn || !strings.Contains(out.note, "cli-broker") {
+		t.Fatalf("missing broker socket must fail closed with remediation: %+v", out)
 	}
 }

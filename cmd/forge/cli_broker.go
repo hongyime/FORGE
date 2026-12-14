@@ -12,7 +12,7 @@ import (
 
 func runCliBroker(args []string) int {
 	fs := flag.NewFlagSet("cli-broker", flag.ContinueOnError)
-	adapter := fs.String("cli", "", "adapter name (agy|claude|copilot|opencode|kiro-cli)")
+	adapter := fs.String("cli", "", "adapter name (agy|claude|codex|copilot|opencode|kiro-cli)")
 	exe := fs.String("exe", "", "host CLI executable (default: adapter binary)")
 	socket := fs.String("socket", "", "unix socket path (default $XDG_RUNTIME_DIR/forge/<cli>-broker.sock)")
 	if err := fs.Parse(args); err != nil {

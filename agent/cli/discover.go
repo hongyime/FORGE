@@ -167,6 +167,31 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		d.Remediation = remediationFor(name)
 	}
 
+	if sock := brokerSocketFor(name); sock != "" {
+		configure()
+		d.Present = true
+		d.Configured = true
+		if pathExists(sock) {
+			hint := name + " (broker)"
+			if name == "agy" {
+				hint = "Google / Antigravity (broker)"
+			}
+			d.AccountHint = hint
+			d.Verified = true
+			d.NeedsProbe = false
+			d.Remediation = ""
+			d.Hint = ""
+			d.ProbeNote = "broker socket verified; quota unproven"
+			d.QuotaStatus = "unproven"
+			d.Ready = true
+			return d
+		}
+		d.NeedsProbe = false
+		d.Remediation = fmt.Sprintf("start the host broker: forge cli-broker --cli %s --exe <path> (socket %s)", name, sock)
+		d.Hint = "broker configured but socket not found"
+		return d
+	}
+
 	exePath, sealedOut := seam.exePaths[name]
 	if seam.exePaths != nil && !sealedOut {
 		configure()

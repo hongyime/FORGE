@@ -9,8 +9,8 @@ func TestRunCliBrokerRejectsUnknownAdapter(t *testing.T) {
 	if got := runCliBroker(nil); got != 2 {
 		t.Fatalf("missing --cli exit=%d want 2", got)
 	}
-	if got := runCliBroker([]string{"--cli", "codex"}); got != 2 {
-		t.Fatalf("codex is not brokerable in BRK-0, exit=%d want 2", got)
+	if got := runCliBroker([]string{"--cli", "gemini"}); got != 2 {
+		t.Fatalf("gemini is not a broker adapter, exit=%d want 2", got)
 	}
 }
 

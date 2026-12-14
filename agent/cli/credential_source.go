@@ -116,6 +116,11 @@ func validateCredentialSource(s CredentialSource) error {
 // the fixed, adapter-owned environment. It never reads the auth file.
 func (m CredentialManifest) ResolveCredentialSource(id, adapter string) (CredentialSource, []string, error) {
 	id, adapter = strings.TrimSpace(id), strings.TrimSpace(adapter)
+	if brokerSocketFor(adapter) != "" {
+		// Brokered adapters authenticate host-side; no credential file is
+		// mounted in the container, so no source binding is required.
+		return CredentialSource{ID: id, Adapter: adapter}, nil, nil
+	}
 	if id == NativeCredentialSourceRef {
 		if !nativeHostMode() {
 			return CredentialSource{}, nil, fmt.Errorf("native credential source is unavailable in Docker")

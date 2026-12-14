@@ -230,6 +230,33 @@ func (p *Codex) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2
 func (p *Codex) turn(ctx context.Context, req llm.CompletionRequest, emit func(llm.StreamEvent)) (llm.Message, string, llm.Usage, error) {
 	ctx, cancel := boundedTurnContext(ctx, p.opts.TurnTimeout)
 	defer cancel()
+	if sock := brokerSocketFor(AdapterCodex); sock != "" {
+		prompt, _ := freshPrompt(joinSystem(req.System), req.Messages)
+		prompt, err := toolPrompt(prompt, req.Tools)
+		if err != nil {
+			return llm.Message{}, "", llm.Usage{}, err
+		}
+		if strings.TrimSpace(prompt) == "" {
+			return llm.Message{}, "", llm.Usage{}, ErrEmptyResponse
+		}
+		text, err := brokerTurn(ctx, sock, prompt)
+		if err != nil {
+			return llm.Message{}, "", llm.Usage{}, err
+		}
+		if emit != nil {
+			if err := emitToolAware(emit, text, req.Tools, llm.Usage{}); err != nil {
+				return llm.Message{}, "", llm.Usage{}, err
+			}
+		}
+		msg, isTool, err := parseToolResponse(text, req.Tools)
+		if err != nil {
+			return llm.Message{}, "", llm.Usage{}, err
+		}
+		if isTool {
+			return msg, "tool_use", llm.Usage{}, nil
+		}
+		return msg, "stop", llm.Usage{}, nil
+	}
 	// Per-request sampling knobs (Temperature/Stop/MaxTokens/request-level
 	// Thinking) have no argv representation in codex exec and are ignored;
 	// the noted-ignored-params marker is added by the llmrec layer.

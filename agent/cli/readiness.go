@@ -249,6 +249,16 @@ func remediationFor(name string) string {
 }
 
 func checkStatus(ctx context.Context, name, exe string, lead []string, seam discoverySeam) statusOutcome {
+	if sock := brokerSocketFor(name); sock != "" {
+		if pathExists(sock) {
+			hint := name + " (broker)"
+			if name == "agy" {
+				hint = "Google / Antigravity (broker)"
+			}
+			return statusOutcome{definitive: true, loggedIn: true, accountHint: hint, quotaStatus: "unproven", note: "broker socket verified; quota unproven"}
+		}
+		return statusOutcome{definitive: true, note: fmt.Sprintf("broker socket %s not found; start the host broker: forge cli-broker --cli %s --exe <path>", sock, name)}
+	}
 	var credEnv []string
 	if m, err := LoadCredentialManifest(""); err == nil {
 		if src, ok := m.SourceForAdapter(name); ok {
