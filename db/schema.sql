@@ -1142,6 +1142,98 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_run_contract_events_terminal
 CREATE INDEX IF NOT EXISTS idx_run_contract_events_timeline
     ON run_contract_events(run_id, sequence);
 
+-- J.2 SyncRun manifest: one row per sync run recording source/candidate hashes
+-- and the terminal promotion outcome (S1/S2). scheduler_state CAS remains the
+-- sole cron ownership mechanism; this table is the queryable outcome record.
+CREATE TABLE IF NOT EXISTS sync_runs (
+    run_id              TEXT PRIMARY KEY REFERENCES run_contract_runs(run_id) ON DELETE CASCADE,
+    feed_kind           TEXT NOT NULL DEFAULT '',
+    source_id           TEXT NOT NULL DEFAULT '',
+    source_sha256       TEXT NOT NULL DEFAULT '',
+    transformer_version TEXT NOT NULL DEFAULT '',
+    input_count         BIGINT NOT NULL DEFAULT 0,
+    output_count        BIGINT NOT NULL DEFAULT 0,
+    candidate_sha256    TEXT NOT NULL DEFAULT '',
+    prior_sha256        TEXT NOT NULL DEFAULT '',
+    promoted_sha256     TEXT NOT NULL DEFAULT '',
+    outcome             TEXT NOT NULL DEFAULT 'claimed' CHECK (outcome IN (
+        'claimed', 'fetched', 'validated', 'promoted', 'no_op',
+        'quarantined', 'failed', 'skipped')),
+    retry_class         TEXT NOT NULL DEFAULT 'none' CHECK (retry_class IN ('none', 'transient', 'validation', 'recovery')),
+    validation_ref      TEXT NOT NULL DEFAULT '',
+    duration_ms         BIGINT NOT NULL DEFAULT 0,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_sync_runs_outcome
+    ON sync_runs(outcome, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sync_runs_feed
+    ON sync_runs(feed_kind, created_at DESC);
+
+-- J.3 Planner reservation ledger (H3): exactly one reservation and settlement
+-- per (run_id, idempotency_key). Budget zero records planner_disabled and
+-- never starts a planner call.
+CREATE TABLE IF NOT EXISTS planner_reservations (
+    run_id          TEXT NOT NULL REFERENCES run_contract_runs(run_id) ON DELETE CASCADE,
+    idempotency_key TEXT NOT NULL,
+    budget_limit    INTEGER NOT NULL DEFAULT -1,
+    reserved_units  INTEGER NOT NULL DEFAULT 1 CHECK (reserved_units >= 0),
+    settled_units   INTEGER NOT NULL DEFAULT 0 CHECK (settled_units >= 0),
+    state           TEXT NOT NULL DEFAULT 'reserved' CHECK (state IN ('reserved', 'settled', 'expired', 'planner_disabled')),
+    outcome         TEXT NOT NULL DEFAULT '',
+    expires_at      TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    settled_at      TIMESTAMPTZ,
+    PRIMARY KEY (run_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_planner_reservations_state
+    ON planner_reservations(state, expires_at);
+
+-- J.4 Phase attempts (L1): immutable attempt rows with a version CAS so one
+-- accepted attempt terminalizes exactly once. task_phases remains the
+-- compatibility projection; this table is the causal attempt record.
+CREATE TABLE IF NOT EXISTS phase_attempts (
+    run_id            TEXT NOT NULL REFERENCES run_contract_runs(run_id) ON DELETE CASCADE,
+    task_id           BIGINT NOT NULL DEFAULT 0,
+    phase             TEXT NOT NULL,
+    attempt_number    INTEGER NOT NULL CHECK (attempt_number > 0),
+    recipe_ref        TEXT NOT NULL DEFAULT '',
+    recipe_sha256     TEXT NOT NULL DEFAULT '',
+    capability        TEXT NOT NULL DEFAULT '',
+    target_ref_sha256 TEXT NOT NULL DEFAULT '',
+    deadline          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    state             TEXT NOT NULL DEFAULT 'running' CHECK (state IN (
+        'running', 'completed', 'skipped', 'blocked', 'failed', 'cancelled', 'expired')),
+    outcome           TEXT NOT NULL DEFAULT '',
+    next_phase        TEXT NOT NULL DEFAULT '',
+    idempotency_key   TEXT NOT NULL,
+    version           INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    evidence_refs     JSONB NOT NULL DEFAULT '[]',
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (run_id, phase, attempt_number)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_phase_attempts_idempotency
+    ON phase_attempts(run_id, idempotency_key);
+CREATE INDEX IF NOT EXISTS idx_phase_attempts_task
+    ON phase_attempts(task_id, created_at DESC);
+
+-- J.5 Intent envelopes (H1): canonical hash + decision record for every
+-- validated or denied worker dispatch envelope. The envelope JSON is the
+-- allowlisted safe form only (refs/hashes, never raw targets or commands).
+CREATE TABLE IF NOT EXISTS intent_envelopes (
+    id               BIGSERIAL PRIMARY KEY,
+    run_id           TEXT REFERENCES run_contract_runs(run_id) ON DELETE CASCADE,
+    intent_ref       TEXT NOT NULL DEFAULT '',
+    canonical_sha256 TEXT NOT NULL UNIQUE,
+    envelope_json    JSONB NOT NULL DEFAULT '{}',
+    decision         TEXT NOT NULL DEFAULT '' CHECK (decision IN ('allow', 'deny', '')),
+    reason           TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_intent_envelopes_run
+    ON intent_envelopes(run_id, created_at DESC);
+
 -- Campaign work is a durable queue. scheduler_state remains for unrelated
 -- watermarks, but campaign admission and dispatch never write its JSON blob.
 CREATE TABLE IF NOT EXISTS campaign_work_items (
