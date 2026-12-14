@@ -1091,6 +1091,57 @@ CREATE TABLE IF NOT EXISTS scheduler_state (
     value TEXT NOT NULL DEFAULT ''
 );
 
+-- =====================================================================
+-- J.1 Run contract: one bounded causal timeline per sync or execution run.
+-- =====================================================================
+-- This is deliberately an additive index, not a replacement for task phases,
+-- activity rows, findings, or reports. Domain tables remain authoritative; the
+-- run contract joins their safe references under one opaque run id.
+CREATE TABLE IF NOT EXISTS run_contract_runs (
+    run_id           TEXT PRIMARY KEY,
+    kind             TEXT NOT NULL CHECK (kind IN ('sync', 'ladder', 'free_text')),
+    parent_run_id    TEXT REFERENCES run_contract_runs(run_id) ON DELETE SET NULL,
+    task_id          BIGINT,
+    intent_id        BIGINT,
+    contract_version SMALLINT NOT NULL DEFAULT 1 CHECK (contract_version = 1),
+    terminal_outcome TEXT NOT NULL DEFAULT '',
+    completed_at     TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK ((completed_at IS NULL) = (terminal_outcome = ''))
+);
+CREATE INDEX IF NOT EXISTS idx_run_contract_runs_task ON run_contract_runs(task_id, created_at DESC)
+    WHERE task_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_run_contract_runs_parent ON run_contract_runs(parent_run_id)
+    WHERE parent_run_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS run_contract_events (
+    run_id          TEXT NOT NULL REFERENCES run_contract_runs(run_id) ON DELETE CASCADE,
+    sequence        BIGINT NOT NULL CHECK (sequence > 0),
+    event_type      TEXT NOT NULL CHECK (event_type IN (
+        'run_started', 'sync_claimed', 'source_fetched', 'bundle_validated',
+        'bundle_promoted', 'bundle_quarantined', 'rule_decided',
+        'intent_validated', 'planner_reserved', 'planner_settled',
+        'phase_entered', 'phase_terminal', 'worker_dispatched', 'tool_terminal',
+        'finding_recorded', 'report_terminal', 'run_terminal',
+        'telemetry_degraded'
+    )),
+    occurred_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    actor           TEXT NOT NULL DEFAULT '',
+    outcome         TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT,
+    safe_payload    JSONB NOT NULL DEFAULT '{}',
+    payload_sha256  TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (run_id, sequence)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_run_contract_events_idempotency
+    ON run_contract_events(run_id, idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_run_contract_events_terminal
+    ON run_contract_events(run_id)
+    WHERE event_type = 'run_terminal';
+CREATE INDEX IF NOT EXISTS idx_run_contract_events_timeline
+    ON run_contract_events(run_id, sequence);
+
 -- Campaign work is a durable queue. scheduler_state remains for unrelated
 -- watermarks, but campaign admission and dispatch never write its JSON blob.
 CREATE TABLE IF NOT EXISTS campaign_work_items (

@@ -425,6 +425,19 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   also 0); emission is statistical over the full scope pass, not a
   pipeline fault. Relaxing the confirm-only contract is an operator
   decision, not taken.
+
+### 2026-12-14 — run-contract reliability implementation
+- Base SHA: 2c843349af5c89fce2e3fc4f12ee40af11dd620f
+- Allowed files: `db/schema.sql`, `db/run_contract.go`,
+  `db/run_contract_test.go`, later files named by
+  `docs/research/03-forge-run-contract-reliability-spec.md`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`.
+- Do-not-touch: `references/`, `AGENTS.md`, target feeds, raw production data,
+  Docker/VPN/host-network configuration.
+- Acceptance: implement the approved run-contract specification in dependency order;
+  first acceptance unit F0 supplies additive `run_contract_runs`/`run_contract_events`
+  with bounded payloads, monotonic event sequence, idempotency, and a single terminal
+  event. Fresh/upgrade schema and isolated Compose-network DB tests must pass.
 - EPSS full ingest (83cab76b, operator-requested same day): whole
   ~426k-row file fetched unlimited every pass and stored as one
   scheduler_state blob (epss:scores:v1, 426,203 scores live-verified,
