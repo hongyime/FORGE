@@ -527,3 +527,25 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   in `.env` (operator-supplied home IP) completes leak detection and was
   deliberately not measured by toggling the VPN. P0 window restarted
   2026-12-14T15:07:39Z on this build (window2 aborted 12/12 ok, retained).
+
+### 2026-12-14 — residential baseline measured; NordVPN auto-connect findings
+- Base SHA: 34f35f9a3c990bc5abcf56a60e856dceb6e35d89
+- Allowed files: `docker-compose.yml`, `.agents/STATE.md`, `.agents/JOURNAL.md`,
+  `policy/protected-files.sha256`; operator `.env` (gitignored):
+  `FORGE_EGRESS_RESIDENTIAL_BASELINE` (value not recorded here)
+- Do-not-touch: NordVPN settings changes (kill switch/autoconnect left as-is),
+  routes/firewall/Tailscale, references/, AGENTS.md, target feeds
+- Acceptance: leak-proof enforce. Found live 2026-12-14: tunnel was DOWN
+  (connected at 13:09Z, disconnected by ~15:xxZ) with client Auto-connect
+  disabled, Kill Switch disabled, no cron/user unit (only the enabled
+  `nordvpnd` daemon service + GUI config dir) — so nothing auto-reconnects
+  the tunnel; drops persist until manual connect. Measured home IP during
+  the outage (host == container egress, confirming direct leak path),
+  reconnected to Singapore #682 and verified public IP differs. Baseline
+  written to `.env`, compose passthrough added, forge service recreated
+  only (same image/version 34f35f9a; P0 window3 samples continuous 5-7 ok,
+  no restart). Caveat: if the ISP rotates the home IP the baseline goes
+  stale and must be re-measured; baseline match refuses admission even
+  without attestation. Kill-switch enablement deliberately NOT changed:
+  it would also block Tailscale/SSH/RDP during tunnel outages (the earlier
+  incident class) — operator decision pending.
