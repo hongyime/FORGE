@@ -41,12 +41,19 @@ func (e *Engine) beginPlannerReservation(ctx context.Context, t *Task) (string, 
 		Payload: db.SafeEventPayload{Attributes: map[string]string{"ruleset_sha256": RulesetHash(e.ruleSet)}}})
 	res, err := pg.ReservePlanner(ctx, run.ID, "planner", e.llmBudgetLimit(), 5*time.Minute)
 	if err != nil {
+		incRunMetric("telemetry_degraded")
 		log.Printf("[planner-reservation] task %s reserve: %v (proceeding unreserved)", t.ID, err)
 		_, _ = pg.AppendRunEvent(ctx, db.RunEvent{RunID: run.ID, Type: db.RunEventTelemetryDegraded, Actor: "planner", Outcome: "reserve_failed", IdempotencyKey: "telemetry:reserve"})
 		return run.ID, true
 	}
 	_, _ = pg.AppendRunEvent(ctx, db.RunEvent{RunID: run.ID, Type: db.RunEventPlannerReserved, Actor: "planner", Outcome: res.State, IdempotencyKey: "planner:reserved",
 		Payload: db.SafeEventPayload{Attributes: map[string]string{"state": res.State}, Counts: map[string]int64{"budget_limit": int64(res.BudgetLimit)}}})
+	if res.State == "reserved" {
+		incRunMetric("planner_reserved")
+	}
+	if res.State == "planner_disabled" {
+		incRunMetric("planner_disabled")
+	}
 	if res.State != "reserved" {
 		terminal := res.State
 		_, _ = pg.AppendRunEvent(context.Background(), db.RunEvent{RunID: run.ID, Type: db.RunEventTerminal, Actor: "planner", Outcome: terminal, IdempotencyKey: "terminal"})
@@ -76,6 +83,7 @@ func (e *Engine) recordPlannerDisabled(ctx context.Context, t *Task) {
 		return
 	}
 	_, _ = pg.AppendRunEvent(ctx, db.RunEvent{RunID: run.ID, Type: db.RunEventPlannerReserved, Actor: "planner", Outcome: res.State, IdempotencyKey: "planner:reserved"})
+	incRunMetric("planner_disabled")
 	_, _ = pg.AppendRunEvent(context.Background(), db.RunEvent{RunID: run.ID, Type: db.RunEventTerminal, Actor: "planner", Outcome: "planner_disabled", IdempotencyKey: "terminal"})
 }
 
@@ -86,6 +94,7 @@ func (e *Engine) endPlannerReservation(ctx context.Context, runID, outcome strin
 	if pg == nil || runID == "" {
 		return
 	}
+	incRunMetric("planner_settled")
 	if _, err := pg.SettlePlanner(ctx, runID, "planner", outcome); err != nil {
 		log.Printf("[planner-reservation] run %s settle: %v", runID, err)
 	}

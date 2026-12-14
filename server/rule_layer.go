@@ -112,6 +112,7 @@ func (e *Engine) tryRuleIntent(ctx context.Context, t *Task, triggers []agent.Tr
 	// broad allow and never falls through to the planner; only a miss may
 	// reserve planner budget downstream.
 	disp := DecideRules(e.ruleSet, st, t.Goal)
+	incRunMetric("rule_disposition:" + disp.Disposition)
 	if disp.Disposition == "denied" {
 		log.Printf("[rules] task %s rule %s denied (pinned disposition); planner not consulted", t.ID, disp.RuleID)
 		meta, _ := json.Marshal(map[string]any{

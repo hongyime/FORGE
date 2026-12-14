@@ -297,6 +297,8 @@ func (r *CronJobRunner) recoverStaleClaim(ctx context.Context, job *CronJob, old
 	_ = r.pg.RecordSyncRun(ctx, db.SyncRun{RunID: run.ID, FeedKind: "cron", SourceID: job.Name,
 		Outcome: "failed", RetryClass: "recovery", ValidationRef: "stale_claim_recovered"})
 	_, _ = r.pg.AppendRunEvent(context.Background(), db.RunEvent{RunID: run.ID, Type: db.RunEventTerminal, Actor: "cron", Outcome: "failed", IdempotencyKey: "terminal"})
+	incRunMetric("sync_outcome:failed")
+	incRunMetric("run_terminal:failed")
 }
 
 // recordSyncOutcome persists the handler's SyncOutcome manifest and emits
@@ -355,6 +357,8 @@ func (r *CronJobRunner) recordSyncOutcome(ctx context.Context, runID string, job
 		_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventBundleQuarantined, Actor: "cron", Outcome: outcome, IdempotencyKey: "quarantined", Payload: payload})
 	}
 	_, _ = r.pg.AppendRunEvent(ctx, db.RunEvent{RunID: runID, Type: db.RunEventTerminal, Actor: "cron", Outcome: terminal, IdempotencyKey: "terminal"})
+	incRunMetric("sync_outcome:" + outcome)
+	incRunMetric("run_terminal:" + terminal)
 }
 
 // calculateNextRun computes the next run time from a cron expression.

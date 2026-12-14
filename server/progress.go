@@ -75,6 +75,13 @@ func (r progressRunner) recordPhaseEvent(ctx context.Context, p phase.Phase, sta
 			"duration_ms": duration.Milliseconds(), "evidence_count": int64(evidence),
 		}},
 	})
+	if p == phase.PhaseReport && status == "done" {
+		_, _ = pg.AppendRunEvent(ctx, db.RunEvent{
+			RunID: r.runID, Type: db.RunEventReportTerminal, Actor: "ladder", Outcome: "done",
+			IdempotencyKey: "report_terminal",
+			Payload:        db.SafeEventPayload{Counts: map[string]int64{"evidence_count": int64(evidence)}},
+		})
+	}
 }
 
 func (r progressRunner) ladderTaskID() int64 {
@@ -127,6 +134,7 @@ func (r progressRunner) recordPhaseAttemptTerminal(ctx context.Context, pg *db.D
 	case "reenter":
 		state = "blocked"
 	}
+	incRunMetric("phase_terminal:" + state)
 	_, _ = pg.TerminalizePhaseAttempt(ctx, r.runID, p.String(), attempt, version, state, status)
 }
 

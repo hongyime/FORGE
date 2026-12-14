@@ -225,6 +225,7 @@ func (s *Server) runTypedGoalEngine(ctx context.Context, t *Task) bool {
 			if ctx.Err() != nil {
 				outcome = "cancelled"
 			}
+			incRunMetric("run_terminal:" + outcome)
 			_, err := store.AppendRunEvent(context.Background(), db.RunEvent{RunID: run.ID, Type: db.RunEventTerminal, Actor: "ladder", Outcome: outcome, IdempotencyKey: "terminal"})
 			if err != nil {
 				log.Printf("[run-contract] task %s: terminal ladder run: %v", t.ID, err)
