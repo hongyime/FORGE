@@ -710,3 +710,13 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Verification: `go vet ./db ./server` PASS;
   `./scripts/test-innetwork-pg.sh -run 'TestSchemaHashGatesReapply|TestApplySchemaRetriesOnlyDeadlocks'`
   PASS in-network; host unit retry test PASS.
+
+### 2026-12-14 — full-send DB-2 completion
+- Base SHA: 81cfe671 (DB-1)
+- Delivered: N-1 -> N upgrade drill `TestMigrationLegacyLedgerBackfills`
+  (legacy version=2 ledger row backfills to v1, legacy row removed, sentinel
+  setting survives) and `db/migrations/README.md` documenting forward-only
+  migrations (downgrade = restore pre-upgrade pg_dump; legacy up/down pairs
+  ignored). `scripts/test-with-pg.sh` / in-network lane unchanged.
+- Verification: `./scripts/test-innetwork-pg.sh -run 'TestMigrationLegacyLedgerBackfills|TestSchemaHashGatesReapply|TestApplySchemaRetriesOnlyDeadlocks'`
+  PASS in-network (db 7.8s).
