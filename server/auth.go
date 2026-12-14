@@ -550,11 +550,15 @@ func extractToken(r *http.Request) string {
 }
 
 // requireAuth wraps h with JWT validation.
-// /api/auth/* and /api/health are exempt.
+// /api/auth/* and /api/health are exempt. GET /api/system/run-metrics is
+// also exempt (operator decision, local deployment): it serves only bounded
+// aggregate counters and window denominators — no per-run, per-task, or
+// target data — so the tokenless observation helper can probe it in-network.
+// The per-run timeline endpoint stays authenticated.
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" {
+		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || (p == "/api/system/run-metrics" && r.Method == http.MethodGet) {
 			h.ServeHTTP(w, r)
 			return
 		}
