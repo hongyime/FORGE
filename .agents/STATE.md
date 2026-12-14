@@ -694,3 +694,19 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   rendered config, broker mount + six socket envs present);
   `scripts/forge-compose.sh config` renders clean with zero credential
   paths matched.
+
+### 2026-12-14 — full-send DB-1 completion
+- Base SHA: f2624e87 (BRK-1c)
+- Delivered: `db/schema.sql` moved verbatim to `db/migrations/0001_initial.sql`;
+  `db.Open` now applies numbered migrations (`db/migrations/NNNN_*.sql`,
+  contiguous from 1, embedded via `embed.FS`) with a per-migration ledger in
+  `schema_version(version, hash)` under the existing advisory lock. Legacy
+  whole-file databases (single version=2 hash row) backfill to the v1 row
+  when the 0001 hash matches, without re-applying DDL; a hash mismatch
+  re-applies only that migration (idempotent DDL) as before. The pre-existing
+  legacy `*.up.sql`/`*.down.sql` pairs in the directory (no runner, folded
+  into 0001) are explicitly skipped by the loader and the outcome-guard
+  schema scan.
+- Verification: `go vet ./db ./server` PASS;
+  `./scripts/test-innetwork-pg.sh -run 'TestSchemaHashGatesReapply|TestApplySchemaRetriesOnlyDeadlocks'`
+  PASS in-network; host unit retry test PASS.

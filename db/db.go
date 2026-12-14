@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,8 +22,62 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx database/sql driver ("pgx")
 )
 
-//go:embed schema.sql
-var schemaSQL string
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
+
+type migration struct {
+	version int
+	name    string
+	sql     string
+	hash    string
+}
+
+func loadMigrations() ([]migration, error) {
+	entries, err := fs.ReadDir(migrationsFS, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("read embedded migrations: %w", err)
+	}
+	var migs []migration
+	seen := map[int]bool{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".sql") {
+			continue
+		}
+		// Legacy incremental up/down pairs predate this ledger; their DDL is
+		// folded into 0001_initial.sql, so they are not migrations to apply.
+		if strings.HasSuffix(e.Name(), ".up.sql") || strings.HasSuffix(e.Name(), ".down.sql") {
+			continue
+		}
+		idx := strings.Index(e.Name(), "_")
+		if idx <= 0 {
+			return nil, fmt.Errorf("migration %q: missing numeric version prefix", e.Name())
+		}
+		v, err := strconv.Atoi(e.Name()[:idx])
+		if err != nil {
+			return nil, fmt.Errorf("migration %q: bad version: %w", e.Name(), err)
+		}
+		if seen[v] {
+			return nil, fmt.Errorf("migration %q: duplicate version %d", e.Name(), v)
+		}
+		seen[v] = true
+		data, err := fs.ReadFile(migrationsFS, "migrations/"+e.Name())
+		if err != nil {
+			return nil, fmt.Errorf("read migration %q: %w", e.Name(), err)
+		}
+		sum := sha256.Sum256(data)
+		migs = append(migs, migration{version: v, name: e.Name(), sql: string(data), hash: hex.EncodeToString(sum[:])})
+	}
+	sort.Slice(migs, func(i, j int) bool { return migs[i].version < migs[j].version })
+	if len(migs) == 0 {
+		return nil, fmt.Errorf("no embedded migrations")
+	}
+	for i, m := range migs {
+		if m.version != i+1 {
+			return nil, fmt.Errorf("migration %q: versions must be contiguous from 1 (got %d at position %d)", m.name, m.version, i+1)
+		}
+	}
+	return migs, nil
+}
 
 const schemaMigrationLockKey int64 = 7337741001
 
@@ -42,46 +99,101 @@ func isPostgresDeadlock(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "40P01"
 }
 
-// schemaVersion records which schema.sql revision a database has applied.
-// Open skips the full DDL only when the stored SHA-256 of schema.sql matches
-// the embedded text, so editing schema.sql can never be silently skipped by
-// a forgotten version bump -- a hash mismatch re-applies the (idempotent) DDL
-// once and updates the record. The version table is created here, not in
-// schema.sql, so the outcome-guard CREATE TABLE count is unaffected.
-const schemaVersion = 2
+// schemaVersion is the highest shipped migration version; the ledger table
+// schema_version holds one (version, hash) row per applied migration.
+// Pre-migration databases carry a single legacy row (version 2) holding the
+// SHA-256 of the old whole-file schema; because 0001_initial.sql is that
+// exact file moved verbatim, applySchemaOnce backfills it into the v1 ledger
+// row instead of re-applying DDL. A hash mismatch on an applied migration
+// re-applies that migration (DDL stays idempotent) and updates the record,
+// preserving the previous self-healing behavior. The ledger table is created
+// here, not in a migration, so the outcome-guard CREATE TABLE count over the
+// migration files is unaffected.
+const schemaVersion = 1
 
-var schemaSQLHash = func() string {
-	sum := sha256.Sum256([]byte(schemaSQL))
-	return hex.EncodeToString(sum[:])
-}()
+const legacySchemaVersion = 2
+
+func readAppliedMigrations(ctx context.Context, conn *sql.Conn) (map[int]string, error) {
+	rows, err := conn.QueryContext(ctx, `SELECT version, hash FROM schema_version`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	applied := map[int]string{}
+	for rows.Next() {
+		var v int
+		var h string
+		if err := rows.Scan(&v, &h); err != nil {
+			return nil, err
+		}
+		applied[v] = h
+	}
+	return applied, rows.Err()
+}
 
 func schemaIsCurrent(ctx context.Context, conn *sql.Conn) bool {
-	var hash string
-	err := conn.QueryRowContext(ctx, `SELECT COALESCE((SELECT hash FROM schema_version WHERE version = $1), '')`, schemaVersion).Scan(&hash)
-	return err == nil && hash == schemaSQLHash
+	migs, err := loadMigrations()
+	if err != nil {
+		return false
+	}
+	applied, err := readAppliedMigrations(ctx, conn)
+	if err != nil {
+		return false
+	}
+	if _, legacy := applied[legacySchemaVersion]; legacy {
+		return false
+	}
+	for _, m := range migs {
+		if applied[m.version] != m.hash {
+			return false
+		}
+	}
+	return true
 }
 
 func applySchemaOnce(ctx context.Context, conn *sql.Conn) error {
-	if schemaIsCurrent(ctx, conn) {
-		return nil
-	}
-	if err := applySchemaWithRetry(ctx, conn, time.Sleep); err != nil {
-		return err
-	}
 	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version(version int PRIMARY KEY, hash text NOT NULL DEFAULT '')`); err != nil {
 		return err
 	}
 	if _, err := conn.ExecContext(ctx, `ALTER TABLE schema_version ADD COLUMN IF NOT EXISTS hash text NOT NULL DEFAULT ''`); err != nil {
 		return err
 	}
-	_, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version, hash) VALUES($1, $2)
-ON CONFLICT (version) DO UPDATE SET hash = EXCLUDED.hash`, schemaVersion, schemaSQLHash)
-	return err
+	migs, err := loadMigrations()
+	if err != nil {
+		return err
+	}
+	applied, err := readAppliedMigrations(ctx, conn)
+	if err != nil {
+		return err
+	}
+	if legacyHash, ok := applied[legacySchemaVersion]; ok && len(migs) == 1 && migs[0].version == 1 && legacyHash == migs[0].hash {
+		if _, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version, hash) VALUES(1, $1) ON CONFLICT(version) DO NOTHING`, migs[0].hash); err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, `DELETE FROM schema_version WHERE version = $1`, legacySchemaVersion); err != nil {
+			return err
+		}
+		applied[1] = migs[0].hash
+		delete(applied, legacySchemaVersion)
+	}
+	for _, m := range migs {
+		if applied[m.version] == m.hash {
+			continue
+		}
+		if err := applySchemaWithRetry(ctx, conn, m.sql, time.Sleep); err != nil {
+			return err
+		}
+		if _, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version, hash) VALUES($1, $2)
+ON CONFLICT (version) DO UPDATE SET hash = EXCLUDED.hash`, m.version, m.hash); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func applySchemaWithRetry(ctx context.Context, execer schemaExecer, sleep func(time.Duration)) error {
+func applySchemaWithRetry(ctx context.Context, execer schemaExecer, sqlText string, sleep func(time.Duration)) error {
 	for attempt := 0; ; attempt++ {
-		if _, err := execer.ExecContext(ctx, schemaSQL); err != nil {
+		if _, err := execer.ExecContext(ctx, sqlText); err != nil {
 			if !isPostgresDeadlock(err) || attempt >= len(schemaDeadlockRetryDelays) {
 				return err
 			}
@@ -299,8 +411,8 @@ ON CONFLICT (name) DO NOTHING`,
 		return fmt.Errorf("seed browser mcp: %w", err)
 	}
 	// NOTE: the placeholder ScopeSentry data-source MCP (empty URL + empty X-API-Key,
-	// disabled) is seeded directly in schema.sql section F so a raw `psql < schema.sql` init
-	// also gets it. schema.sql is Exec'd on every startup, so it stays idempotent.
+	// disabled) is seeded directly in migrations/0001_initial.sql section F so a raw `psql < migrations/0001_initial.sql` init
+	// also gets it. migrations/0001_initial.sql is Exec'd on every startup, so it stays idempotent.
 	if err := d.seedBuiltinSkillVisibility(); err != nil {
 		return fmt.Errorf("seed skill visibility: %w", err)
 	}

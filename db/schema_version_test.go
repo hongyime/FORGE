@@ -8,6 +8,11 @@ import (
 func TestSchemaHashGatesReapply(t *testing.T) {
 	d := isolatedOutcomeDB(t)
 	ctx := context.Background()
+	migs, err := loadMigrations()
+	if err != nil || len(migs) != 1 {
+		t.Fatalf("loadMigrations: migs=%v err=%v", migs, err)
+	}
+	wantHash := migs[0].hash
 
 	readHash := func() string {
 		t.Helper()
@@ -17,7 +22,7 @@ func TestSchemaHashGatesReapply(t *testing.T) {
 		}
 		return hash
 	}
-	if got := readHash(); got != schemaSQLHash {
+	if got := readHash(); got != wantHash {
 		t.Fatalf("fresh DB stored hash = %q, want current schema hash", got)
 	}
 
@@ -35,7 +40,7 @@ func TestSchemaHashGatesReapply(t *testing.T) {
 	if err := applySchemaOnce(ctx, conn); err != nil {
 		t.Fatalf("applySchemaOnce after hash corruption: %v", err)
 	}
-	if got := readHash(); got != schemaSQLHash {
+	if got := readHash(); got != wantHash {
 		t.Fatalf("hash after re-apply = %q, want current schema hash", got)
 	}
 	if !schemaIsCurrent(ctx, conn) {

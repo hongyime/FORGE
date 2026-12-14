@@ -8,7 +8,7 @@ import (
 // Tool is one row of the built-in tool catalog. key + handler live in code; this
 // row carries only the page-editable surface: description, parameter schema
 // (structure read-only, per-param description/default editable), agent binding,
-// and the on/off switch. See schema.sql section H and agent/toolcatalog.go.
+// and the on/off switch. See migrations/0001_initial.sql section H and agent/toolcatalog.go.
 type Tool struct {
 	Key         string          `json:"key"`
 	System      bool            `json:"system"`

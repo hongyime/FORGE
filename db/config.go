@@ -214,7 +214,7 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 
 // cliAdapterAllow is the DB-level allow-set for kind='cli' profiles. It must
 // stay in sync with the CLI adapter registry (agent/cli) and the CHECK in
-// schema.sql -- a row is storable only when all three agree.
+// migrations/0001_initial.sql -- a row is storable only when all three agree.
 var cliAdapterAllow = map[string]bool{
 	"codex": true, "claude": true, "gemini": true,
 	"opencode": true, "pi": true, "agy": true, "copilot": true,

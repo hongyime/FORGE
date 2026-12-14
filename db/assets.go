@@ -313,7 +313,7 @@ RETURNING id`, taskIDsUpdate), domain, icpVal, companyID, taskIDs).Scan(&id)
 var ErrAssetIPInvalid = errors.New("invalid asset ip")
 
 // ValidateAssetIP keeps hostnames out of assets.ip. Network attribution casts
-// that column to inet (see try_inet in schema.sql), so a hostname stored here is
+// that column to inet (see try_inet in migrations/0001_initial.sql), so a hostname stored here is
 // silently invisible to every IP/CIDR scope rule -- the asset simply never gets
 // attributed and nobody can tell why. The message states the fix rather than
 // just the fault, so an agent can correct the item on its next turn. An empty

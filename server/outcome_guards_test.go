@@ -95,9 +95,20 @@ func TestOutcomeGuards(t *testing.T) {
 	})
 
 	t.Run("schema adds no table", func(t *testing.T) {
-		raw, err := os.ReadFile(filepath.Join(root, "db", "schema.sql"))
+		entries, err := os.ReadDir(filepath.Join(root, "db", "migrations"))
 		if err != nil {
 			t.Fatal(err)
+		}
+		var raw []byte
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".sql") || strings.HasSuffix(e.Name(), ".up.sql") || strings.HasSuffix(e.Name(), ".down.sql") {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(root, "db", "migrations", e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw = append(raw, b...)
 		}
 		n := 0
 		for _, line := range strings.Split(string(raw), "\n") {
