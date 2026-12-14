@@ -31,7 +31,7 @@ python scripts/classify-references/classify.py \
 Output is UTF-8 without BOM, LF line endings, `sort_keys=True`, and documents
 sorted by `file`. No timestamps or machine-specific values are recorded.
 
-## Rules (rules_version 1)
+## Rules (rules_version 2)
 
 Areas: `evasion`, `edr-interference`, `sandbox-detection`,
 `payload-generation`, `credential-export`, `privilege-escalation`, `tunneling`.
@@ -44,14 +44,15 @@ Areas: `evasion`, `edr-interference`, `sandbox-detection`,
    worth **3** points. A term found in the body is worth **1** point per
    occurrence, capped at **2** occurrences per term. Repeated occurrences of a
    single word therefore cannot classify a document on their own.
-3. The winner must score at least **4** and be **strictly higher** than the
+3. The winner must score at least **3** and be **strictly higher** than the
    runner-up. Otherwise the row is `unclassified` (`below-threshold` or
-   `ambiguous`). A path-only single term (3 points) is intentionally not
-   enough; a body-only win needs at least two distinct terms (2 + 2).
+   `ambiguous`). A path-only single term (3 points) therefore classifies on
+   its own when no other area scores; a body-only win needs at least two
+   distinct terms (2 + 1), since one body term alone caps at 2.
 4. Every manifest row appears exactly once. `failed`/`skipped` rows and rows
    whose text file is missing/empty are scored from the path only. A missing
    text file is recorded as `text_chars: 0` and never aborts the run.
-5. A non-`unclassified` row always has `score >= 4` and a non-empty `matched`
+5. A non-`unclassified` row always has `score >= 3` and a non-empty `matched`
    list. `unclassified` rows keep the best candidate score for diagnostics but
    have an empty `matched` list.
 
@@ -60,8 +61,8 @@ Reasons in the output:
 - `path+body keyword match`, `path keyword match`, `body keyword match`
 - `no-keyword-signal` -- body read, no term matched
 - `no-text-no-path-signal` -- no text (failed/skipped/missing) and no path term
-- `below-threshold` -- signals existed but best score < 4
-- `ambiguous` -- best score >= 4 but tied with the runner-up
+- `below-threshold` -- signals existed but best score < 3
+- `ambiguous` -- best score >= 3 but tied with the runner-up
 
 ## Deliberate term choices
 

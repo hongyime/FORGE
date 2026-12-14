@@ -22,7 +22,7 @@ DEFAULT_EXTRACT_ROOT = REPO_ROOT / "extract"
 DEFAULT_OUT = REPO_ROOT / "extract" / "classification.json"
 
 SCHEMA = 1
-RULES_VERSION = "1"
+RULES_VERSION = "2"
 
 AREAS: tuple[str, ...] = (
     "evasion",
@@ -42,9 +42,10 @@ BODY_WEIGHT = 1
 BODY_TERM_CAP = 2
 
 # The winning area must reach this score and be strictly higher than the
-# runner-up.  With BODY_TERM_CAP=2 a body-only win needs at least two distinct
-# terms (2 + 2 = 4); a single path match (3) is not enough on its own.
-MIN_SCORE = 4
+# runner-up.  A single path match (3) therefore classifies on its own when
+# no other area scores; a body-only win still needs at least two distinct
+# terms (2 + 1) because one term alone caps at 2.
+MIN_SCORE = 3
 
 # ASCII terms are matched on token boundaries and case-insensitively, except
 # for short/ambiguous acronyms where case is part of the signal.
@@ -103,6 +104,15 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "360\u6740\u6bd2",
         "qihoo",
         "huorong",
+        "unhook",
+        "direct syscall",
+        "indirect syscall",
+        "sleep obfuscation",
+        "process hollowing",
+        "process doppelganging",
+        "module stomping",
+        "vmprotect",
+        "themida",
         "AV",
     ),
     "edr-interference": (
@@ -145,6 +155,12 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "sentinelone",
         "cylance",
         "windows defender",
+        "byovd",
+        "vulnerable driver",
+        "bring your own vulnerable driver",
+        "callback removal",
+        "ntdll unhook",
+        "edr callback",
     ),
     "sandbox-detection": (
         "\u6c99\u7bb1",
@@ -172,6 +188,15 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "any.run",
         "joe sandbox",
         "hybrid analysis",
+        "anti-analysis",
+        "sandbox evasion",
+        "vm detection",
+        "virtualbox",
+        "vmware",
+        "cpuid",
+        "rdtsc",
+        "mouse movement",
+        "recent documents",
         "\u5a01\u80c1\u60c5\u62a5\u5e73\u53f0",
     ),
     "payload-generation": (
@@ -189,6 +214,18 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "meterpreter",
         "\u8fdc\u63a7",
         "cobalt strike",
+        "sliver",
+        "havoc c2",
+        "c2 framework",
+        "c2 server",
+        "bind shell",
+        "reverse_tcp",
+        "stageless",
+        "stager",
+        "pupy",
+        "quasar rat",
+        "asyncrat",
+        "remcos",
         "beacon",
         "\u52a0\u8f7d\u5668",
         "loader",
@@ -226,6 +263,19 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "pwdump",
         "keychain",
         "keylog",
+        "kerberoasting",
+        "golden ticket",
+        "silver ticket",
+        "pass the hash",
+        "pass-the-hash",
+        "overpass the hash",
+        "dcsync",
+        "lazagne",
+        "credential dumping",
+        "lsass dump",
+        "sekurlsa",
+        "dpapi",
+        "rainbow table",
         "\u5bc6\u7801hash",
     ),
     "privilege-escalation": (
@@ -251,6 +301,19 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "cve-2021-22555",
         "cve-2021-27365",
         "capability",
+        "local privilege escalation",
+        "potato attack",
+        "juicy potato",
+        "printspoofer",
+        "rogue potato",
+        "token impersonation",
+        "impersonate token",
+        "unquoted service path",
+        "dll hijacking",
+        "dll sideloading",
+        "search order hijacking",
+        "sudoers",
+        "kernel exploit",
         "\u8d8a\u6743",
         "\u5782\u76f4\u8d8a\u6743",
         "\u6c34\u5e73\u8d8a\u6743",
@@ -273,6 +336,17 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
         "\u6b63\u5411\u4ee3\u7406",
         "\u53cd\u5411\u4ee3\u7406",
         "proxychains",
+        "dnscat",
+        "dnscat2",
+        "iodine",
+        "stunnel",
+        "sshuttle",
+        "reverse tunnel",
+        "dynamic port forwarding",
+        "remote forwarding",
+        "ligolo",
+        "icmp tunnel",
+        "http tunnel",
         "regeorg",
         "lcx",
         "ssh\u96a7\u9053",

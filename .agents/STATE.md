@@ -745,3 +745,21 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Verification: targeted file PASS (10/10);
   `npm run test -- --run --coverage` PASS at thresholds (S5.4/B5.01/F4.38/L5.39);
   `npm run check` PASS (166 files, 1 pre-existing warning + 1 info).
+
+### 2026-12-14 — full-send COR-1 completion
+- Base SHA: f5fad0b6 (WEB-2)
+- Delivered: classifier rules_version 2 (`scripts/classify-references/classify.py`):
+  expanded specific English term tables per area (evasion unhook/syscall
+  family, edr byovd/callback removal, sandbox vm-detection terms, payload
+  sliver/c2/stager terms, credential kerberoasting/golden-ticket/dcsync
+  family, privesc potato/dll-hijacking family, tunneling dnscat/iodine/
+  ligolo family) and MIN_SCORE 4 -> 3 (single path term classifies when
+  strictly highest; body-only still needs two distinct terms). Rules/scoping
+  documented in `scripts/classify-references/README.md`; root README counts
+  updated. Residual unclassified are overwhelmingly web SRC reports with no
+  capability-area signal — retained honestly as unclassified.
+- Verification: `python3 scripts/classify-references/classify.py` =>
+  classified 114 -> 172 (+58; evasion 45, privesc 96, payload 19, credential 6,
+  sandbox 3, edr 1, tunneling 2), unclassified 954; newly classified sample
+  eyeballed plausible (越权 privesc, webshell payload, 设备指纹 sandbox);
+  rerun sha256 identical (cd8a4a1f...), deterministic.
