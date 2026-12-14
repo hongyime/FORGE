@@ -142,25 +142,59 @@ func decodeJSON(body []byte, out any) error {
 }
 
 // fetch performs one GET request and returns the response body for streaming.
-// The caller must close the returned ReadCloser.
+// The caller must close the returned ReadCloser. Transient failures (network
+// errors, 429, 5xx) retry with the same bounded backoff as getJSON: streaming
+// callers (tarball/JSON catalogs) previously got a single attempt under a
+// flat 30s client timeout, so one slow VPN download failed the whole sync.
+// The flat timeout is dropped when the caller's ctx carries a deadline (the
+// ctx bounds the download); without one, a bounded 2-minute client timeout
+// applies instead of hanging forever.
 func (c *Client) fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 	httpClient := c.HTTP
 	if httpClient == nil {
 		httpClient = NewClient().HTTP
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
+	hc := *httpClient
+	if _, hasDeadline := ctx.Deadline(); hasDeadline {
+		hc.Timeout = 0
+	} else {
+		hc.Timeout = 2 * time.Minute
 	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, err
+	retries := c.MaxRetries
+	if retries < 0 {
+		retries = 0
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		_ = resp.Body.Close()
-		return nil, fmt.Errorf("feedsource: status %d", resp.StatusCode)
+	var lastErr error
+	for attempt := 0; attempt <= retries; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := hc.Do(req)
+		if err != nil {
+			lastErr = err
+		} else if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return resp.Body, nil
+		} else if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			_ = resp.Body.Close()
+			lastErr = fmt.Errorf("feedsource: status %d", resp.StatusCode)
+		} else {
+			_ = resp.Body.Close()
+			return nil, fmt.Errorf("feedsource: status %d", resp.StatusCode)
+		}
+		if attempt < retries {
+			if err := c.sleep(ctx, backoffDelay(attempt)); err != nil {
+				return nil, err
+			}
+		}
 	}
-	return resp.Body, nil
+	if lastErr == nil {
+		lastErr = fmt.Errorf("feedsource: fetch failed")
+	}
+	return nil, lastErr
 }
 
 // Fetch performs one GET request and returns the response body for streaming.

@@ -117,6 +117,80 @@ func TestCronJobRunnerRecordsTerminalSyncRun(t *testing.T) {
 	}
 }
 
+func TestCronFailedStateRetryHelpers(t *testing.T) {
+	ts, n, ok := parseFailedCronState("failed:2026-12-14T13:00:34Z:2")
+	if !ok || n != 2 || ts.Hour() != 13 {
+		t.Fatalf("parse attempts state = %v,%d,%v", ts, n, ok)
+	}
+	_, n, ok = parseFailedCronState("failed:2026-12-14T13:00:34Z")
+	if !ok || n != 1 {
+		t.Fatalf("parse legacy state n=%d ok=%v, want 1/true", n, ok)
+	}
+	if _, _, ok := parseFailedCronState("2026-12-14T13:00:34Z"); ok {
+		t.Fatal("plain timestamp parsed as failed state")
+	}
+	if cronRetryBackoff(1) != 2*time.Minute || cronRetryBackoff(2) != 4*time.Minute || cronRetryBackoff(9) != 15*time.Minute {
+		t.Fatal("backoff schedule wrong")
+	}
+	if formatFailedCronState(ts, 3) != "failed:2026-12-14T13:00:34Z:3" {
+		t.Fatalf("format = %s", formatFailedCronState(ts, 3))
+	}
+}
+
+// Self-healing at the runner level: a failing job retries on the runner tick
+// after a short backoff (cap 3 attempts per interval), then succeeds without
+// waiting for the next hourly schedule.
+func TestCronJobRunnerSelfHealsWithinInterval(t *testing.T) {
+	dsn := db.TestDSN(t)
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Fatalf("db.Open err: %v", err)
+	}
+	defer pg.Close()
+
+	var calls atomic.Int32
+	job := &CronJob{
+		Name:     fmt.Sprintf("test-selfheal-%d", time.Now().UnixNano()),
+		Schedule: "0 * * * *",
+		Handler: func() error {
+			if calls.Add(1) < 3 {
+				return fmt.Errorf("transient boom")
+			}
+			return nil
+		},
+	}
+	runner := NewCronJobRunner(pg, []*CronJob{job})
+	t0 := time.Now().Truncate(time.Hour)
+
+	if err := runner.runJob(context.Background(), job, t0); err == nil {
+		t.Fatal("first attempt should fail")
+	}
+	if runner.shouldRun(job, t0.Add(1*time.Minute)) {
+		t.Fatal("retry fired before 2m backoff elapsed")
+	}
+	if !runner.shouldRun(job, t0.Add(3*time.Minute)) {
+		t.Fatal("retry not due at +3m after first failure")
+	}
+	if err := runner.runJob(context.Background(), job, t0.Add(3*time.Minute)); err == nil {
+		t.Fatal("second attempt should fail")
+	}
+	if runner.shouldRun(job, t0.Add(6*time.Minute)) {
+		t.Fatal("second retry fired before 4m backoff elapsed")
+	}
+	if !runner.shouldRun(job, t0.Add(8*time.Minute)) {
+		t.Fatal("second retry not due at +8m (+4m backoff)")
+	}
+	if err := runner.runJob(context.Background(), job, t0.Add(8*time.Minute)); err != nil {
+		t.Fatalf("third attempt should succeed: %v", err)
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("handler calls = %d, want 3", calls.Load())
+	}
+	if runner.shouldRun(job, t0.Add(30*time.Minute)) {
+		t.Fatal("job reran inside the same hourly interval after healing")
+	}
+}
+
 func TestCronJobRunnerShouldRunRecoversFromDB(t *testing.T) {
 	dsn := db.TestDSN(t)
 	pg, err := db.Open(dsn)

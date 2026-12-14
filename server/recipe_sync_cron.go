@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -182,6 +183,54 @@ func (r *CronJobRunner) Run(ctx context.Context) error {
 	return nil
 }
 
+const (
+	cronMaxAttempts = 3
+	cronRetryBase   = 2 * time.Minute
+)
+
+// cronRetryBackoff returns the delay before retry attempt n (1-based failures
+// so far): 2m, 4m, capped at 15m.
+func cronRetryBackoff(failures int) time.Duration {
+	if failures < 1 {
+		failures = 1
+	}
+	d := cronRetryBase << (failures - 1)
+	if d > 15*time.Minute || d <= 0 {
+		d = 15 * time.Minute
+	}
+	return d
+}
+
+// parseFailedCronState parses "failed:<rfc3339>" (legacy, 1 attempt) and
+// "failed:<rfc3339>:<attempts>" scheduler states.
+func parseFailedCronState(val string) (time.Time, int, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(val), "failed:")
+	if !ok {
+		return time.Time{}, 0, false
+	}
+	attempts := 1
+	tsText := rest
+	if i := strings.LastIndex(rest, ":"); i > 0 {
+		if n, err := strconv.Atoi(rest[i+1:]); err == nil && n >= 1 && n <= 99 {
+			// RFC3339 itself contains colons; only treat the suffix as an
+			// attempt count when the head still parses as a timestamp.
+			if _, terr := time.Parse(time.RFC3339, rest[:i]); terr == nil {
+				tsText = rest[:i]
+				attempts = n
+			}
+		}
+	}
+	ts, err := time.Parse(time.RFC3339, tsText)
+	if err != nil {
+		return time.Time{}, 0, false
+	}
+	return ts, attempts, true
+}
+
+func formatFailedCronState(ts time.Time, attempts int) string {
+	return fmt.Sprintf("failed:%s:%d", ts.Format(time.RFC3339), attempts)
+}
+
 // shouldRun checks if a job is due based on its schedule.
 func (r *CronJobRunner) shouldRun(job *CronJob, now time.Time) bool {
 	// Parse cron expression and determine if job should run
@@ -197,6 +246,17 @@ func (r *CronJobRunner) shouldRun(job *CronJob, now time.Time) bool {
 							return false
 						}
 					}
+				}
+				if tFail, attempts, isFailed := parseFailedCronState(val); isFailed {
+					job.LastRun = &tFail
+					if attempts < cronMaxAttempts {
+						retryAt := tFail.Add(cronRetryBackoff(attempts))
+						job.NextRun = &retryAt
+						return !now.Before(retryAt)
+					}
+					next := r.calculateNextRun(job.Schedule, tFail)
+					job.NextRun = &next
+					return !now.Before(next)
 				}
 				ts := strings.TrimPrefix(strings.TrimPrefix(val, "running:"), "failed:")
 				if tLast, err := time.Parse(time.RFC3339, ts); err == nil {
@@ -255,7 +315,18 @@ func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time)
 		}
 
 		if err := job.Handler(); err != nil {
-			_, _ = r.pg.CompareAndSwapSchedState(key, claimVal, "failed:"+now.Format(time.RFC3339))
+			failures := 1
+			if _, n, isFailed := parseFailedCronState(oldVal); isFailed {
+				failures = n + 1
+			}
+			_, _ = r.pg.CompareAndSwapSchedState(key, claimVal, formatFailedCronState(now, failures))
+			if failures < cronMaxAttempts {
+				retryAt := now.Add(cronRetryBackoff(failures))
+				job.NextRun = &retryAt
+			} else {
+				next := r.calculateNextRun(job.Schedule, now)
+				job.NextRun = &next
+			}
 			if runErr == nil {
 				r.recordSyncOutcome(context.Background(), run.ID, job, err)
 			}
