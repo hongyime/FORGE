@@ -95,7 +95,9 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 		}
 	}
 	if data, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) >= 32 {
-		return []byte(strings.TrimSpace(string(data))), nil
+		loaded := []byte(strings.TrimSpace(string(data)))
+		log.Printf("[auth] JWT key fingerprint %s (source: %s)", jwtKeyFingerprint(loaded), filepath.Base(path))
+		return loaded, nil
 	}
 	key, err := randomToken(32)
 	if err != nil {
@@ -104,8 +106,17 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if err := os.WriteFile(path, []byte(key), 0600); err != nil {
 		return nil, fmt.Errorf("write jwt key: %w", err)
 	}
-	log.Printf("[auth] wrote a new JWT key to %s", filepath.Base(path))
+	log.Printf("[auth] wrote a new JWT key to %s (fingerprint %s)", filepath.Base(path), jwtKeyFingerprint([]byte(key)))
 	return []byte(key), nil
+}
+
+// jwtKeyFingerprint identifies the loaded signing key without exposing it:
+// first 8 hex chars of sha256(key). A changed fingerprint across restarts
+// means the key file was replaced or lost (sessions invalidated; the stored
+// password hash is unaffected, so operators simply log in again).
+func jwtKeyFingerprint(key []byte) string {
+	sum := sha256.Sum256(key)
+	return fmt.Sprintf("%x", sum[:4])
 }
 
 func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {

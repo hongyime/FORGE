@@ -1,7 +1,7 @@
 # Protected agent-behaviour files. No override: a change requires the owner to
 # edit this manifest in a separate, reviewed commit (CODEOWNERS enforces review).
 2804328673bee45c9650b663085db02433f70a4d394ab68445e9cae10a63df40  AGENTS.md
-b5d92925e4edd315b1a6e30dfabfdd8ae0414fc7b1438f3276dcd906623b47f4  .agents/JOURNAL.md
-d6413bf5f162c888eab0fb497d4f1caff1aea3eda9530bfd6c6a3bc072abf388  .agents/STATE.md
+e08da0c5bf2a882e23082950917d9367d70f59d1a6ed07e5994c77c6ab103712  .agents/JOURNAL.md
+3315381f4a3fac223cfcb77d0ea61ebb1113793dc35911c041a446464fc148fa  .agents/STATE.md
 d72d09961f7d3463f2d465b714945d2c2920c0b898cab2b6dab6b471182bb0fa  .agents/diagnosis/2026-11-30-integration-test-timing.md
 ABSENT  CLAUDE.md

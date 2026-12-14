@@ -620,3 +620,14 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   generate-once/stable/0600/no-leak, volume+missing fails closed inventing
   nothing, existing/exported unchanged); live run against the real `.env`
   printed fingerprint only and left `.env` byte-identical.
+
+### 2026-12-14 — full-send SEC-2 completion
+- Base SHA: 9a552e46 (SEC-1)
+- Delivered: `server/auth.go` logs a `jwt.key` fingerprint (sha256[:8], never
+  the key) on both load and generate paths in `loadOrCreateJWTKey`, so key
+  replacement/loss is auditable across restarts. No behavior change: signing
+  remains HMAC(jwt.key, passwordHash).
+- Verification: `server/auth_jwt_key_test.go`
+  TestJWTKeyLossInvalidatesOldTokenButReloginWorks PASS (old token fails after
+  key deletion+regeneration, fresh token verifies, fingerprint stable and
+  key-dependent). gopls unavailable on this host; go test is the diagnostic.
