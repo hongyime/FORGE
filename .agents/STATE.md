@@ -549,3 +549,21 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   without attestation. Kill-switch enablement deliberately NOT changed:
   it would also block Tailscale/SSH/RDP during tunnel outages (the earlier
   incident class) — operator decision pending.
+
+### 2026-12-14 — automatic baseline refresh; container-tunnel endgame recorded
+- Base SHA: 34f35f9a3c990bc5abcf56a60e856dceb6e35d89
+- Allowed files: `scripts/refresh-egress-baseline.sh`, `docs/egress-nordvpn.md`,
+  `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`;
+  user crontab (operator host): one `*/15` entry for the refresh script
+- Do-not-touch: NordVPN settings (kill switch/autoconnect unchanged), routes/
+  firewall/Tailscale, references/, AGENTS.md, target feeds, deployed binary
+- Acceptance: baseline staleness automated — refresh script no-ops while the
+  tunnel is connected (verified live), measures + updates `.env` + recreates
+  forge only on change while disconnected; never toggles VPN or touches
+  host networking; never prints the IP. Kill-switch-off semantics documented
+  (host-wide block when on — prior Tailscale/SSH incident class — so it stays
+  operator-opt-in). Container-tunnel sidecar (fail-closed egress namespace,
+  baseline obsolete) recorded as the structural endgame in
+  docs/egress-nordvpn.md, gated on an operator-supplied NordVPN WireGuard
+  key/service credentials in `.env`; not built blind and not tested without
+  credentials. P0 window3 (34f35f9a) unaffected: no redeploy.

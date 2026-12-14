@@ -92,3 +92,27 @@ Never add a Docker bridge CIDR allowlist to make a host health check pass
 without an explicit operator decision: that bypasses VPN protection for the
 matching traffic. See `.omo/qa/pipeline-audit/networking.md` for the
 2026-12-13 diagnosis of the host-to-bridge failure.
+
+## Automatic baseline + container-egress endgame (2026-12-14)
+
+Host kill switch semantics: with the NordVPN kill switch **off**, a dropped
+tunnel falls back to direct egress — including container traffic, which
+shares host routing (no separate network namespace). Kill switch **on**
+blocks host-wide during outages, Tailscale/SSH/RDP included; that tradeoff
+is an explicit operator decision, not a default.
+
+`scripts/refresh-egress-baseline.sh` (user cron, every 15 min) keeps
+`FORGE_EGRESS_RESIDENTIAL_BASELINE` in `.env` current: while the tunnel is
+down it measures the public IP and, only on change, updates `.env` and
+recreates the forge service (same image). While connected it no-ops — the
+home IP cannot be measured through the tunnel. Residual stale window: ISP
+rotation during a long continuous tunnel session.
+
+Structural endgame (operator decision, needs a NordVPN WireGuard private
+key or OpenVPN service credentials placed in `.env` by the operator — never
+in chat or git): run a tunnel sidecar (e.g. Gluetun) as the network
+namespace owner and attach the egress services (`forge`,
+`selfscan-scope-refresh`) with `network_mode: service:<tunnel>`. Container
+egress then fails closed by construction when the tunnel is down — no
+baseline needed, host VPN/Tailscale/SSH untouched either way. Until that
+key is supplied, enforce + baseline + auto-refresh is the deployed posture.
