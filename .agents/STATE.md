@@ -425,3 +425,10 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   also 0); emission is statistical over the full scope pass, not a
   pipeline fault. Relaxing the confirm-only contract is an operator
   decision, not taken.
+- EPSS full ingest (83cab76b, operator-requested same day): whole
+  ~426k-row file fetched unlimited every pass and stored as one
+  scheduler_state blob (epss:scores:v1, 426,203 scores live-verified,
+  CVE-2021-44228=0.99999), merged by the prioritiser over KEV events;
+  per-record event rows abandoned for EPSS (tx+outbox per row, silently
+  dropped with no active task). kev:score persistence now writes only
+  the surviving queue.
