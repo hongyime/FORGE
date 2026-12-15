@@ -1043,3 +1043,18 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   run-metrics / geoip — API + DB evidence suffice for operator monitoring;
   brokers already surface in the existing System > LLM discover page.
   UI additions deferred until an operator workflow actually needs them.
+
+### 2026-12-15 — post-verdict deploy automated (one-shot cron)
+- Base SHA: f416bed1
+- Allowed files: `scripts/post-verdict-deploy.sh`,
+  `.omo/qa/run-contract/checkpoint-007.md`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`; user crontab
+  one-shot 2026-12-16 13:30 +08
+- Do-not-touch: deployed binary until that cron fires, references/, AGENTS.md
+- Acceptance: operator forgetting-proofing. Dry-run verified: script
+  fast-forwards main only, aborts on dirty tree or missing verdict draft,
+  runs tunnel-aware deploy, verifies deployed version == HEAD, writes
+  result file, self-removes cron line. Chain: 04:47Z close-out harvest +
+  draft -> 05:30Z deploy (GeoIP binary activates) -> human verdict commit.
+  Deploy script rollback protects failed adoption; failures surface as
+  CHECK_MANUALLY in the result file, stack left as-is.

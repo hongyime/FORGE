@@ -35,3 +35,4 @@
 2026-12-15 — GeoIP DBs auto-refresh monthly via cron; P0 close-out automated (one-shot cron harvests + drafts verdict at window end, self-removes). Early window4 signal: all feeds 11/11, gtfobins healed.
 2026-12-15 — GeoIP refresh now pulls official MaxMind (tar.gz endpoint) with .env license key, mirror fallback retained; verified live both editions.
 2026-12-15 — GeoIP refresh weekly (Mondays); hosted API rejected (leaks queried target IPs, caps, latency — local DB strictly better). No dashboard surface for timeline/metrics by design; API+DB evidence suffice.
+2026-12-15 — Post-verdict deploy automated via one-shot cron (05:30Z Dec16): ff-main, requires verdict draft, tunnel-aware deploy, version verify, self-removing. Dry-run verified.
