@@ -1026,3 +1026,20 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   accepted the risk; rotation remains an operator option (regenerate in
   MaxMind dashboard, swap .env value, rerun script). Monthly cron from
   checkpoint-006 now unofficially-official with no further changes.
+
+### 2026-12-15 — GeoIP weekly cadence; hosted API rejected; no dashboard surface needed
+- Base SHA: f416bed1
+- Allowed files: `.agents/STATE.md`, `.agents/JOURNAL.md`,
+  `policy/protected-files.sha256`; user crontab geoip line (monthly -> weekly)
+- Do-not-touch: deployed binary (window4 freeze), references/, AGENTS.md
+- Acceptance: refresh cadence weekly (Mondays 03:17 local) matching
+  MaxMind's weekly GeoLite2 revision cycle; ~58MB/week via tunnel is
+  negligible. Hosted GeoLite Web Service API deliberately not used despite
+  1,000 lookups/day being ample: per-query egress leaks queried target IPs
+  to a third party, adds latency/rate-cap failure modes, and contradicts
+  $0/no-external-API local-data design — official local DB downloads are
+  strictly better here. Mirror (P3TERX weekly) retained only as fallback
+  if official endpoint fails. Dashboard: no UI built for run timeline /
+  run-metrics / geoip — API + DB evidence suffice for operator monitoring;
+  brokers already surface in the existing System > LLM discover page.
+  UI additions deferred until an operator workflow actually needs them.
