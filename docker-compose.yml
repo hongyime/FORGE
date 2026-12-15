@@ -86,6 +86,8 @@ services:
       # attested (FORGE_EGRESS_TUNNEL_OK=1) or a residential baseline is set.
       # Default warn preserves prior behavior when unset in .env.
       FORGE_EGRESS_GATE: "${FORGE_EGRESS_GATE:-warn}"
+      FORGE_GEOIP_CITY_PATH: "${FORGE_GEOIP_CITY_PATH:-}"
+      FORGE_GEOIP_ASN_PATH: "${FORGE_GEOIP_ASN_PATH:-}"
       FORGE_EGRESS_TUNNEL_OK: "${FORGE_EGRESS_TUNNEL_OK:-0}"
       FORGE_EGRESS_RESIDENTIAL_BASELINE: "${FORGE_EGRESS_RESIDENTIAL_BASELINE:-}"
       FORGE_SELFSCAN_INTERVAL_MINUTES: "${FORGE_SELFSCAN_INTERVAL_MINUTES:-60}"

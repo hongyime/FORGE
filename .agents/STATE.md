@@ -974,3 +974,23 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   (jwt.key + pgdata); GeoIP optional item skipped (no DB found). Host
   NordVPN deliberately NOT uninstalled: idle daemon, manual fallback,
   avoids firewall cleanup on the Tailscale/SSH host.
+
+### 2026-12-15 — GeoIP real lookup implemented; brokers unitized
+- Base SHA: a9b0939231a611fed28c799251e7c3ea1f86a6a6 (deployed binary unchanged this unit)
+- Allowed files: `server/geoip/geoip.go`, `server/geoip/geoip_test.go`,
+  `go.mod`, `go.sum`, `docker-compose.yml`, `scripts/forge-brokers/*.service`,
+  `.omo/qa/run-contract/checkpoint-005.md`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`; gitignored runtime:
+  `data/geoip/*.mmdb`, operator `.env` geoip paths; host systemd user units
+  `forge-broker-{claude,codex,copilot,opencode,kiro-cli,agy}`
+- Do-not-touch: deployed binary until P0 window4 verdict (2026-12-16T04:42:21Z),
+  host NordVPN settings, references/, AGENTS.md, target feeds
+- Acceptance: placeholder geoip Lookup replaced with real geoip2 reader
+  (lazy path-keyed cache, city+ASN, missing-configured-file errors);
+  unit tests PASS incl. gated real-DB test (8.8.8.8 -> US / AS15169);
+  GeoLite2 City+ASN DBs fetched to gitignored data/geoip, env wired via
+  compose passthrough, forge recreated same-image with env live (binary
+  activates at post-verdict deploy). Brokers: systemd user units
+  enabled+active (Linger=yes), 0600 sockets verified in-container;
+  verification turns remain operator UI steps. Window4 samples continuous
+  ok across recreates (132 at checkpoint). Deploy freeze honored.

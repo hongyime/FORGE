@@ -1,0 +1,13 @@
+[Unit]
+Description=FORGE agy CLI broker
+After=network.target
+
+[Service]
+ExecStartPre=/usr/bin/install -d -m 0700 %t/forge
+Environment=PATH=/home/bryan/.local/share/fnm/node-versions/v26.11.1/installation/bin:/home/bryan/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/bryan/Projects/FORGE/dist/amd64/forge agy-broker --exe /home/bryan/.local/bin/agy
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
