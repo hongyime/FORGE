@@ -27,3 +27,4 @@
 - 2026-12-15 DECISION: banner parsing/candidate core moves to server/banner behind a Search seam (root wrapper preserves corpusSearch/clamp behavior); tool/file wrappers stay in root until typed-phase interfaces move.
 - 2026-12-15 DECISION: compose-rendering tests must set every fail-closed compose variable (NORDVPN_GID, POSTGRES_PASSWORD) in their own env, never inherit operator shell state, so CI clean-env runs match local runs.
 - 2026-12-15 DECISION: ptr correlation core moves to server/ptr (Correlator behind Resolver seam, ValidPayloadHost relocated with a root wrapper); tool seeding and typed-recon decoding stay in root.
+- 2026-12-15 DECISION: canary storage clients/validation move to server/storage (signAWSV4 and hash/hmac helpers relocate with them, root retains its copies); Server wrappers, credential checks and tool registration stay in root, tests stay root-qualified.

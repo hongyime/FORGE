@@ -14,6 +14,7 @@ import (
 
 	"forge/db"
 	actool "forge/internal/norma/tool"
+	"forge/server/storage"
 )
 
 func TestCanaryStorage_CredentialPresence(t *testing.T) {
@@ -64,13 +65,13 @@ func TestCanaryStorage_CredentialPresence(t *testing.T) {
 
 func TestS3CanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
 	rec := &mockCapabilityRecorder{}
-	req := S3CanaryRequest{
+	req := storage.S3CanaryRequest{
 		CheckID: "s3-canary-check-unsupported",
 		Bucket:  "target-s3-bucket",
 	}
 
-	client := NewMemoryStorageClient()
-	res, capRow, err := ExecuteS3CanaryValidation(context.Background(), rec, false, req, client)
+	client := storage.NewMemoryStorageClient()
+	res, capRow, err := storage.ExecuteS3CanaryValidation(context.Background(), rec, false, req, client)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -88,16 +89,16 @@ func TestS3CanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
 	}
 
 	// Verify no objects were written to storage
-	if len(client.objects) != 0 {
-		t.Fatalf("storage client objects = %v, want empty", client.objects)
+	if client.ObjectCount() != 0 {
+		t.Fatalf("storage client object count = %d, want empty", client.ObjectCount())
 	}
 
 	// Verify recorded CapabilityCheck row
 	if capRow == nil {
 		t.Fatal("capRow is nil")
 	}
-	if capRow.Technique != TechniqueStorageCanaryS3 {
-		t.Fatalf("technique = %q, want %q", capRow.Technique, TechniqueStorageCanaryS3)
+	if capRow.Technique != storage.TechniqueStorageCanaryS3 {
+		t.Fatalf("technique = %q, want %q", capRow.Technique, storage.TechniqueStorageCanaryS3)
 	}
 	if capRow.Status != db.CapabilityCheckUnsupported {
 		t.Fatalf("row status = %q", capRow.Status)
@@ -110,14 +111,14 @@ func TestS3CanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
 func TestS3CanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 	rec := &mockCapabilityRecorder{}
 	bucket := "acme-corp-s3-audit"
-	req := S3CanaryRequest{
+	req := storage.S3CanaryRequest{
 		CheckID: "s3-canary-cycle-1",
 		Bucket:  bucket,
 		Prefix:  "test-canaries",
 	}
 
-	client := NewMemoryStorageClient()
-	res, capRow, err := ExecuteS3CanaryValidation(context.Background(), rec, true, req, client)
+	client := storage.NewMemoryStorageClient()
+	res, capRow, err := storage.ExecuteS3CanaryValidation(context.Background(), rec, true, req, client)
 	if err != nil {
 		t.Fatalf("canary validation failed: %v", err)
 	}
@@ -154,7 +155,7 @@ func TestS3CanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 	if capRow == nil {
 		t.Fatal("capRow is nil")
 	}
-	if capRow.Technique != TechniqueStorageCanaryS3 {
+	if capRow.Technique != storage.TechniqueStorageCanaryS3 {
 		t.Fatalf("technique = %q", capRow.Technique)
 	}
 	if capRow.Status != db.CapabilityCheckTested {
@@ -168,16 +169,16 @@ func TestS3CanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 func TestS3CanaryStorage_DeleteRunsOnFailure(t *testing.T) {
 	rec := &mockCapabilityRecorder{}
 	bucket := "acme-corp-s3-failtest"
-	req := S3CanaryRequest{
+	req := storage.S3CanaryRequest{
 		CheckID: "s3-canary-fail-delete",
 		Bucket:  bucket,
 		Prefix:  "test-canaries",
 	}
 
-	client := NewMemoryStorageClient()
+	client := storage.NewMemoryStorageClient()
 	client.FailGet = errors.New("simulated read error on canary object")
 
-	res, capRow, err := ExecuteS3CanaryValidation(context.Background(), rec, true, req, client)
+	res, capRow, err := storage.ExecuteS3CanaryValidation(context.Background(), rec, true, req, client)
 	if err == nil {
 		t.Fatal("expected canary validation to return error on read failure")
 	}
@@ -212,13 +213,13 @@ func TestS3CanaryStorage_DeleteRunsOnFailure(t *testing.T) {
 
 func TestGCSCanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
 	rec := &mockCapabilityRecorder{}
-	req := GCSCanaryRequest{
+	req := storage.GCSCanaryRequest{
 		CheckID: "gcs-canary-check-unsupported",
 		Bucket:  "target-gcs-bucket",
 	}
 
-	client := NewMemoryStorageClient()
-	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, false, req, client)
+	client := storage.NewMemoryStorageClient()
+	res, capRow, err := storage.ExecuteGCSCanaryValidation(context.Background(), rec, false, req, client)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -236,16 +237,16 @@ func TestGCSCanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
 	}
 
 	// Verify no objects were written to storage
-	if len(client.objects) != 0 {
-		t.Fatalf("storage client objects = %v, want empty", client.objects)
+	if client.ObjectCount() != 0 {
+		t.Fatalf("storage client object count = %d, want empty", client.ObjectCount())
 	}
 
 	// Verify recorded CapabilityCheck row
 	if capRow == nil {
 		t.Fatal("capRow is nil")
 	}
-	if capRow.Technique != TechniqueStorageCanaryGCS {
-		t.Fatalf("technique = %q, want %q", capRow.Technique, TechniqueStorageCanaryGCS)
+	if capRow.Technique != storage.TechniqueStorageCanaryGCS {
+		t.Fatalf("technique = %q, want %q", capRow.Technique, storage.TechniqueStorageCanaryGCS)
 	}
 	if capRow.Status != db.CapabilityCheckUnsupported {
 		t.Fatalf("row status = %q", capRow.Status)
@@ -255,14 +256,14 @@ func TestGCSCanaryStorage_UnsupportedWhenNoCreds(t *testing.T) {
 func TestGCSCanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 	rec := &mockCapabilityRecorder{}
 	bucket := "acme-corp-gcs-audit"
-	req := GCSCanaryRequest{
+	req := storage.GCSCanaryRequest{
 		CheckID: "gcs-canary-cycle-1",
 		Bucket:  bucket,
 		Prefix:  "test-canaries",
 	}
 
-	client := NewMemoryStorageClient()
-	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
+	client := storage.NewMemoryStorageClient()
+	res, capRow, err := storage.ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
 	if err != nil {
 		t.Fatalf("canary validation failed: %v", err)
 	}
@@ -299,7 +300,7 @@ func TestGCSCanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 	if capRow == nil {
 		t.Fatal("capRow is nil")
 	}
-	if capRow.Technique != TechniqueStorageCanaryGCS {
+	if capRow.Technique != storage.TechniqueStorageCanaryGCS {
 		t.Fatalf("technique = %q", capRow.Technique)
 	}
 	if capRow.Status != db.CapabilityCheckTested {
@@ -310,16 +311,16 @@ func TestGCSCanaryStorage_WriteVerifyDeleteCycle(t *testing.T) {
 func TestGCSCanaryStorage_DeleteRunsOnFailure(t *testing.T) {
 	rec := &mockCapabilityRecorder{}
 	bucket := "acme-corp-gcs-failtest"
-	req := GCSCanaryRequest{
+	req := storage.GCSCanaryRequest{
 		CheckID: "gcs-canary-fail-delete",
 		Bucket:  bucket,
 		Prefix:  "test-canaries",
 	}
 
-	client := NewMemoryStorageClient()
+	client := storage.NewMemoryStorageClient()
 	client.FailGet = errors.New("simulated read error on canary object")
 
-	res, capRow, err := ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
+	res, capRow, err := storage.ExecuteGCSCanaryValidation(context.Background(), rec, true, req, client)
 	if err == nil {
 		t.Fatal("expected canary validation to return error on read failure")
 	}
@@ -399,7 +400,7 @@ func TestS3StorageClient_RealProviderOperations(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client, err := NewS3StorageClient("AKIAMOCKTEST12345678", "secretkey1234567890", "", "us-east-1", srv.URL)
+	client, err := storage.NewS3StorageClient("AKIAMOCKTEST12345678", "secretkey1234567890", "", "us-east-1", srv.URL)
 	if err != nil {
 		t.Fatalf("NewS3StorageClient failed: %v", err)
 	}
@@ -494,7 +495,7 @@ func TestGCSStorageClient_RealProviderOperations(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client, err := NewGCSStorageClient("mock-gcs-token-xyz", srv.URL)
+	client, err := storage.NewGCSStorageClient("mock-gcs-token-xyz", srv.URL)
 	if err != nil {
 		t.Fatalf("NewGCSStorageClient failed: %v", err)
 	}
@@ -566,7 +567,7 @@ func TestValidateS3Canary_ConstructsRealClientWhenNil(t *testing.T) {
 	t.Setenv("S3_BUCKET", "audit-auto-s3-bucket")
 
 	s := &Server{}
-	req := S3CanaryRequest{
+	req := storage.S3CanaryRequest{
 		CheckID: "s3-canary-auto-construct",
 		Bucket:  "audit-auto-s3-bucket",
 	}
@@ -639,7 +640,7 @@ func TestValidateGCSCanary_ConstructsRealClientWhenNil(t *testing.T) {
 	t.Setenv("GCS_BUCKET", "audit-auto-gcs-bucket")
 
 	s := &Server{}
-	req := GCSCanaryRequest{
+	req := storage.GCSCanaryRequest{
 		CheckID: "gcs-canary-auto-construct",
 		Bucket:  "audit-auto-gcs-bucket",
 	}
@@ -699,7 +700,7 @@ func TestStorageCanaryTools_RegistrationAndExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tool run error: %v", err)
 	}
-	var out StorageCanaryResult
+	var out storage.StorageCanaryResult
 	if err := json.Unmarshal([]byte(res.Flatten()), &out); err != nil {
 		t.Fatalf("unmarshal tool output: %v, text: %s", err, res.Flatten())
 	}
@@ -805,7 +806,7 @@ func TestStorageCanaryTools_RealExecutionWithConfiguredCreds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("s3Tool call failed: %v", err)
 	}
-	var s3Out StorageCanaryResult
+	var s3Out storage.StorageCanaryResult
 	if err := json.Unmarshal([]byte(s3Res.Flatten()), &s3Out); err != nil {
 		t.Fatalf("unmarshal s3 tool out: %v", err)
 	}
@@ -825,7 +826,7 @@ func TestStorageCanaryTools_RealExecutionWithConfiguredCreds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gcsTool call failed: %v", err)
 	}
-	var gcsOut StorageCanaryResult
+	var gcsOut storage.StorageCanaryResult
 	if err := json.Unmarshal([]byte(gcsRes.Flatten()), &gcsOut); err != nil {
 		t.Fatalf("unmarshal gcs tool out: %v", err)
 	}
@@ -841,16 +842,16 @@ func TestStorageCanary_DBPersistenceWhenConfigured(t *testing.T) {
 	_, pg, _ := newVaultTestServer(t)
 	t.Cleanup(func() {
 		_, _ = pg.Exec(`DELETE FROM capability_checks WHERE technique IN ($1,$2)`,
-			TechniqueStorageCanaryS3, TechniqueStorageCanaryGCS)
+			storage.TechniqueStorageCanaryS3, storage.TechniqueStorageCanaryGCS)
 	})
 
 	// S3 validation against real DB
-	client := NewMemoryStorageClient()
-	s3Req := S3CanaryRequest{
+	client := storage.NewMemoryStorageClient()
+	s3Req := storage.S3CanaryRequest{
 		CheckID: "db-test-s3-cycle",
 		Bucket:  "db-test-bucket",
 	}
-	res, row, err := ExecuteS3CanaryValidation(context.Background(), pg, true, s3Req, client)
+	res, row, err := storage.ExecuteS3CanaryValidation(context.Background(), pg, true, s3Req, client)
 	if err != nil {
 		t.Fatalf("ExecuteS3CanaryValidation: %v", err)
 	}
@@ -858,7 +859,7 @@ func TestStorageCanary_DBPersistenceWhenConfigured(t *testing.T) {
 		t.Fatalf("res = %#v, row = %#v", res, row)
 	}
 
-	latest, err := pg.LatestCapabilityCheck(TechniqueStorageCanaryS3, "db-test-s3-cycle")
+	latest, err := pg.LatestCapabilityCheck(storage.TechniqueStorageCanaryS3, "db-test-s3-cycle")
 	if err != nil {
 		t.Fatalf("LatestCapabilityCheck: %v", err)
 	}
@@ -867,11 +868,11 @@ func TestStorageCanary_DBPersistenceWhenConfigured(t *testing.T) {
 	}
 
 	// GCS unsupported validation against real DB
-	gcsReq := GCSCanaryRequest{
+	gcsReq := storage.GCSCanaryRequest{
 		CheckID: "db-test-gcs-unsupported",
 		Bucket:  "db-test-gcs-bucket",
 	}
-	gcsRes, gcsRow, err := ExecuteGCSCanaryValidation(context.Background(), pg, false, gcsReq, client)
+	gcsRes, gcsRow, err := storage.ExecuteGCSCanaryValidation(context.Background(), pg, false, gcsReq, client)
 	if err != nil {
 		t.Fatalf("ExecuteGCSCanaryValidation: %v", err)
 	}
@@ -879,7 +880,7 @@ func TestStorageCanary_DBPersistenceWhenConfigured(t *testing.T) {
 		t.Fatalf("gcsRes = %#v, gcsRow = %#v", gcsRes, gcsRow)
 	}
 
-	latestGCS, err := pg.LatestCapabilityCheck(TechniqueStorageCanaryGCS, "db-test-gcs-unsupported")
+	latestGCS, err := pg.LatestCapabilityCheck(storage.TechniqueStorageCanaryGCS, "db-test-gcs-unsupported")
 	if err != nil {
 		t.Fatalf("LatestCapabilityCheck: %v", err)
 	}

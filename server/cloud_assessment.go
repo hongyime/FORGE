@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -155,100 +154,6 @@ func hmacSHA256(key, data []byte) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write(data)
 	return h.Sum(nil)
-}
-
-// signAWSV4 applies standard AWS Signature Version 4 authentication to an HTTP request.
-func signAWSV4(req *http.Request, body []byte, service, region, accessKeyID, secretAccessKey, sessionToken string, now time.Time) error {
-	amzDate := now.UTC().Format("20060102T150405Z")
-	dateStamp := now.UTC().Format("20060102")
-	payloadHash := hashSHA256(body)
-
-	req.Header.Set("X-Amz-Date", amzDate)
-	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
-	if sessionToken != "" {
-		req.Header.Set("X-Amz-Security-Token", sessionToken)
-	}
-	if req.Host != "" {
-		req.Header.Set("Host", req.Host)
-	} else if req.URL != nil && req.URL.Host != "" {
-		req.Header.Set("Host", req.URL.Host)
-	}
-
-	canonicalURI := req.URL.EscapedPath()
-	if canonicalURI == "" {
-		canonicalURI = "/"
-	}
-
-	var canonicalQuery string
-	if query := req.URL.Query(); len(query) > 0 {
-		keys := make([]string, 0, len(query))
-		for k := range query {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		var parts []string
-		for _, k := range keys {
-			vals := query[k]
-			sort.Strings(vals)
-			for _, v := range vals {
-				parts = append(parts, url.QueryEscape(k)+"="+url.QueryEscape(v))
-			}
-		}
-		canonicalQuery = strings.Join(parts, "&")
-	}
-
-	headersToSign := []string{"host", "x-amz-content-sha256", "x-amz-date"}
-	if sessionToken != "" {
-		headersToSign = append(headersToSign, "x-amz-security-token")
-	}
-	if req.Header.Get("Content-Type") != "" {
-		headersToSign = append(headersToSign, "content-type")
-	}
-	sort.Strings(headersToSign)
-
-	var canonicalHeaders strings.Builder
-	for _, h := range headersToSign {
-		val := req.Header.Get(h)
-		if h == "host" && val == "" {
-			val = req.Host
-			if val == "" && req.URL != nil {
-				val = req.URL.Host
-			}
-		}
-		canonicalHeaders.WriteString(strings.ToLower(h))
-		canonicalHeaders.WriteString(":")
-		canonicalHeaders.WriteString(strings.TrimSpace(val))
-		canonicalHeaders.WriteString("\n")
-	}
-	signedHeaders := strings.Join(headersToSign, ";")
-
-	canonicalRequest := fmt.Sprintf("%s\n%s\n%s\n%s\n%s\n%s",
-		req.Method,
-		canonicalURI,
-		canonicalQuery,
-		canonicalHeaders.String(),
-		signedHeaders,
-		payloadHash,
-	)
-
-	credentialScope := fmt.Sprintf("%s/%s/%s/aws4_request", dateStamp, region, service)
-	stringToSign := fmt.Sprintf("AWS4-HMAC-SHA256\n%s\n%s\n%s",
-		amzDate,
-		credentialScope,
-		hashSHA256([]byte(canonicalRequest)),
-	)
-
-	kSecret := []byte("AWS4" + secretAccessKey)
-	kDate := hmacSHA256(kSecret, []byte(dateStamp))
-	kRegion := hmacSHA256(kDate, []byte(region))
-	kService := hmacSHA256(kRegion, []byte(service))
-	kSigning := hmacSHA256(kService, []byte("aws4_request"))
-
-	signature := hex.EncodeToString(hmacSHA256(kSigning, []byte(stringToSign)))
-	authHeader := fmt.Sprintf("AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		accessKeyID, credentialScope, signedHeaders, signature)
-	req.Header.Set("Authorization", authHeader)
-	return nil
 }
 
 func resolveAWSCredsFromEnv() (awsCreds, bool) {

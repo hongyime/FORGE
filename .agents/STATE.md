@@ -894,3 +894,21 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   go test ./server/ptr PASS (sink DB test skips without DSN);
   targeted root ptr/rule tests PASS (TestIPDomainCorrelateRuleMatchesAssetState;
   asset-graph DB test skips without a DSN in clean env, as before).
+
+### 2026-12-15 — SRV-2c storage core extraction
+- Base SHA: c8550db9 (SRV-2b)
+- Delivered: canary object-storage clients and validation cycles extracted
+  from server/canary_storage.go to new package server/storage
+  (StorageClient, Memory/S3/GCS clients, signAWSV4 + hash/hmac helpers
+  moved from cloud_assessment.go with root copies retained there,
+  RecordUnsupported*, ExecuteS3/GCSCanaryValidation, exported
+  NewS3/GCSStorageClientFromEnv, MemoryStorageClient.ObjectCount for root
+  test assertions); root keeps Has*Credentials, capabilityRecorder,
+  Server client constructors, Validate wrappers, tools and init, with
+  qualified storage.* calls. Tests stay in root (qualified names) because
+  client/tool/DB tests share fakes there. Root canary_storage.go
+  944 -> 219 lines; cloud_assessment.go loses signAWSV4 + sort import.
+- Verification: go vet ./server ./server/storage PASS;
+  go test ./server/storage (no test files; clients exercised via root
+  canary tests); targeted root canary tests PASS (13 tests, DB persistence
+  test skips without DSN).
