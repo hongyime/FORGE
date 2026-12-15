@@ -932,3 +932,24 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   samples continuous ok. Verdict must segment by SHA or restart after the
   parallel session lands — not single-SHA evidence. Tunnel not destructively
   kill-tested in prod.
+
+### 2026-12-15 — SRV wave redeploy completion (tunnel mode)
+- Base SHA: a9b09392 (tunnel docs; includes SRV-2a/b/c)
+- Delivered: redeployed a9b09392 through docker-compose.tunnel.yml
+  (forge-compose.sh -f docker-compose.yml -f docker-compose.tunnel.yml
+  up -d --build forge) after base-compose deploy-compose.sh failed with
+  bind 127.0.0.1:8787 already allocated (tunnel container owns the
+  published port in tunnel mode) and service was restored via the same
+  override. In-container /api/health reports version a9b09392... ok=true;
+  forge-forge-1 + forge-vpn-tunnel healthy; providers 1413/1416/1417
+  built; JWT fingerprint logged. CI run 49452112535 (a9b09392) all green:
+  go 5m7s, web 58s, image 1m54s. Observe window: samples 145-147
+  unavailable since the tunnel-swap netns move (observer stranded in the
+  pre-swap forge netns; forge healthy in tunnel ns), pass=144 fail=3 at
+  sample147 -- verdict segments by SHA per checkpoint-003; restarting
+  forge-observe attached to the tunnel netns is the operator option.
+- Operator follow-up: start host brokers per CLI in use
+  (./dist/amd64/forge cli-broker --cli <name> --exe <path>); brokered
+  profiles fail closed until their socket exists.
+- Verification: tunnel-mode up exit 0; docker-exec health version ==
+  a9b09392...; observe logs sampled above.
