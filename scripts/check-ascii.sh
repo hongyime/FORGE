@@ -7,6 +7,7 @@ offenders="$(git grep -IPl --perl-regexp '[^\x00-\x7F]' -- \
   . \
   ':(exclude)AGENTS.md' \
   ':(exclude).agents/STATE.md' \
+  ':(exclude).agents/JOURNAL.md' \
   ':(exclude).omo/**' \
   ':(exclude)references/**' \
   ':(exclude)capabilities/vendor/**' \

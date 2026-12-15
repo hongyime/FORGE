@@ -823,3 +823,17 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   docs/server-package-map.md (geoip extracted; banner/ptr/storage next).
 - Verification: deploy-compose exit 0; docker-exec health version == HEAD;
   observe logs pass=34 fail=0.
+
+### 2026-12-15 — CI ASCII gate repair (skipped-item execution)
+- Base SHA: f8b0fbc0 (deploy completion docs)
+- Delivered: scripts/check-ascii.sh now excludes .agents/JOURNAL.md
+  (append-only ledger, same rationale as STATE.md); transliterated
+  em-dashes/arrows to ASCII in README.md, config/config.go,
+  docs/cairn-autonomy.md, docs/egress-nordvpn.md, server/auth.go,
+  server/recipe_generator.go, server/replay_fixtures.go; replaced literal
+  U+202F chars in server/rule_disposition_test.go with unicode escapes
+  (same runes at runtime). Root cause: CI go job red at the ASCII step on
+  offenders predating the SRV work (except the README SEC-1 lines).
+- Verification: bash scripts/check-ascii.sh PASS (ascii-exit=0);
+  git diff: 9 files, comment/docs text only except the test escape.
+  Full local go test + CI recheck follow in this unit.

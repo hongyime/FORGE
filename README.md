@@ -20,9 +20,9 @@ FORGE is an automated penetration-testing system built around a deterministic 7-
 > bare `docker compose`. The `forge` service needs the host `nordvpn` group
 > gid (`NORDVPN_GID`); Compose interpolation cannot run `getent`, and there is
 > intentionally no numeric default. The wrapper resolves the gid by
-> precedence — exported `NORDVPN_GID`, then a literal decimal assignment in
+> precedence -- exported `NORDVPN_GID`, then a literal decimal assignment in
 > the compose directory's `.env` (parsed, never sourced), then the host
-> `nordvpn` group — validates it, and fails closed before Compose applies
+> `nordvpn` group -- validates it, and fails closed before Compose applies
 > anything when no gid can be resolved. Check the effective value with
 > `scripts/forge-compose.sh config` and look for `group_add`. Direct
 > `docker compose` invocations without an exported gid fail by design.
@@ -55,7 +55,7 @@ FORGE retains guard audit records, backend logs, notification events, delivery h
 
 ### Lost POSTGRES_PASSWORD
 
-Postgres applies `POSTGRES_PASSWORD` only when initializing a fresh data volume; changing it in `.env` afterwards does not change the password Postgres expects, so FORGE fails closed instead of inventing a new one. Restarting or recreating containers does not rotate the password — data (`forge-pgdata` volume) and secret (`.env`) persist independently.
+Postgres applies `POSTGRES_PASSWORD` only when initializing a fresh data volume; changing it in `.env` afterwards does not change the password Postgres expects, so FORGE fails closed instead of inventing a new one. Restarting or recreating containers does not rotate the password -- data (`forge-pgdata` volume) and secret (`.env`) persist independently.
 
 Recovery, in order of preference:
 
@@ -224,7 +224,7 @@ ls skills/*-recipes/recipes/*.yaml
 }
 ```
 
-Unbounded (operator directive, maximum effort): the configured value no longer caps model calls — the effective limit is always unlimited (`-1`). The setting is still stored and displayed for compatibility, but neither LLM escalation nor deterministic work is ever budget-gated.
+Unbounded (operator directive, maximum effort): the configured value no longer caps model calls -- the effective limit is always unlimited (`-1`). The setting is still stored and displayed for compatibility, but neither LLM escalation nor deterministic work is ever budget-gated.
 
 The hunt loop feeds each round's findings back to the next round's planner and deduplicates by finding: the same finding is injected only once, and repeats are not injected again. Credential facts enter the planner context, the exploration graph, and the activity log only in masked form; raw values are never leaked.
 

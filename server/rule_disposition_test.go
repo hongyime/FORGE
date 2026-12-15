@@ -65,8 +65,8 @@ func TestRuleDispositionByteStable(t *testing.T) {
 		a.RulesetSHA256 != b.RulesetSHA256 || a.InputSHA256 != b.InputSHA256 {
 		t.Fatalf("unstable disposition:\n%+v\n%+v", a, b)
 	}
-	if NormalizeGoalInput("  A  B\tC ") != "a b c" {
-		t.Fatalf("normalize = %q", NormalizeGoalInput("  A  B\tC "))
+	if NormalizeGoalInput("  A\u202f B\tC ") != "a b c" {
+		t.Fatalf("normalize = %q", NormalizeGoalInput("  A\u202f B\tC "))
 	}
 	if strings.TrimSpace(RulesetHash(set)) == "" || len(RulesetHash(set)) != 64 {
 		t.Fatalf("ruleset hash = %q", RulesetHash(set))

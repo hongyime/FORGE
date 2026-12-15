@@ -273,7 +273,7 @@ type GTFOBinsFunction struct {
 }
 
 // gtfobinsSourceURL is the canonical GTFOBins catalog: the upstream git repo
-// tarball (the old gtfobins.github.io/gtfobins.json endpoint is gone — the
+// tarball (the old gtfobins.github.io/gtfobins.json endpoint is gone -- the
 // domain moved and the JSON file 404s). Each _gtfobins/<binary> file carries
 // YAML front matter with functions.<type>[].code + contexts.
 const gtfobinsSourceURL = "https://codeload.github.com/GTFOBins/GTFOBins.github.io/tar.gz/refs/heads/master"
@@ -394,7 +394,7 @@ func kebabSlug(s string) string {
 
 var placeholderPattern = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 
-// escapePlaceholders prefixes upstream {name} tokens with '%' — the loader's
+// escapePlaceholders prefixes upstream {name} tokens with '%' -- the loader's
 // escape hatch (placeholderSpans skips %-prefixed tokens), so payloads stay
 // verbatim for the planner instead of failing validation/substitution.
 func escapePlaceholders(s string) string {

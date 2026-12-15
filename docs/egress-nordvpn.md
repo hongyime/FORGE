@@ -77,7 +77,7 @@ The `forge` service runs with the host `nordvpn` group added
 (`group_add`) so it can open the NordVPN socket for the connectivity probe.
 The gid is host-specific: use `scripts/forge-compose.sh` (the only supported
 Compose entrypoint) which resolves and validates `NORDVPN_GID` before
-Compose interpolation — exported environment first, then a literal decimal
+Compose interpolation -- exported environment first, then a literal decimal
 in the compose `.env`, then `getent group nordvpn`. There is no numeric
 default in `docker-compose.yml`; a direct `docker compose` run without a gid
 fails closed. At boot, FORGE logs one sanitized VPN probe line
@@ -96,7 +96,7 @@ matching traffic. See `.omo/qa/pipeline-audit/networking.md` for the
 ## Automatic baseline + container-egress endgame (2026-12-14)
 
 Host kill switch semantics: with the NordVPN kill switch **off**, a dropped
-tunnel falls back to direct egress — including container traffic, which
+tunnel falls back to direct egress -- including container traffic, which
 shares host routing (no separate network namespace). Kill switch **on**
 blocks host-wide during outages, Tailscale/SSH/RDP included; that tradeoff
 is an explicit operator decision, not a default.
@@ -104,35 +104,35 @@ is an explicit operator decision, not a default.
 `scripts/refresh-egress-baseline.sh` (user cron, every 15 min) keeps
 `FORGE_EGRESS_RESIDENTIAL_BASELINE` in `.env` current: while the tunnel is
 down it measures the public IP and, only on change, updates `.env` and
-recreates the forge service (same image). While connected it no-ops — the
+recreates the forge service (same image). While connected it no-ops -- the
 home IP cannot be measured through the tunnel. Residual stale window: ISP
 rotation during a long continuous tunnel session.
 
 Structural endgame (operator decision, needs a NordVPN WireGuard private
-key or OpenVPN service credentials placed in `.env` by the operator — never
+key or OpenVPN service credentials placed in `.env` by the operator -- never
 in chat or git): run a tunnel sidecar (e.g. Gluetun) as the network
 namespace owner and attach the egress services (`forge`,
 `selfscan-scope-refresh`) with `network_mode: service:<tunnel>`. Container
-egress then fails closed by construction when the tunnel is down — no
+egress then fails closed by construction when the tunnel is down -- no
 baseline needed, host VPN/Tailscale/SSH untouched either way. Until that
 key is supplied, enforce + baseline + auto-refresh is the deployed posture.
 
 A ready override ships at `docker-compose.tunnel.yml` (Gluetun sidecar,
 ports moved to the tunnel container, `FIREWALL=on`). It is **opt-in and
-untested pending credentials** — the base compose path is unchanged and
+untested pending credentials** -- the base compose path is unchanged and
 `scripts/deploy-compose.sh` must not be used in tunnel mode (it pins the
 base file); update binaries with the two-file `forge-compose.sh` command
 documented in the override header.
 
 Getting a NordVPN WireGuard private key (operator-only, ~2 minutes):
 
-1. Log in at `my.nordaccount.com` → NordVPN dashboard → **Manual setup**
-   (Setup instructions → Manual setup → WireGuard).
+1. Log in at `my.nordaccount.com` -> NordVPN dashboard -> **Manual setup**
+   (Setup instructions -> Manual setup -> WireGuard).
 2. Pick a Singapore server; Nord generates a WireGuard config for it.
    Copy the `PrivateKey = ...` line. (Gluetun's NordVPN wiki documents the
    equivalent API method with a personal access token from the same
    dashboard; the generated config is the simpler path.)
-3. Put it in the gitignored `.env` — never in chat, never in git:
+3. Put it in the gitignored `.env` -- never in chat, never in git:
    `NORDVPN_WIREGUARD_PRIVATE_KEY=<key>` (optional:
    `NORDVPN_SERVER_COUNTRIES=Singapore`, `FORGE_TUNNEL_DNS=127.0.0.11`).
 4. Activate: `./scripts/forge-compose.sh -f docker-compose.yml -f docker-compose.tunnel.yml up -d`
@@ -145,5 +145,5 @@ Auto-connect vs kill switch (separate NordVPN settings, often conflated):
 *auto-connect* only decides when the tunnel starts (boot/login); it does
 not enable the kill switch. *Kill switch* decides what happens when the
 tunnel drops unexpectedly: ON blocks host traffic (Tailscale/SSH/RDP
-included — the outage-incident class), OFF falls back to direct egress.
+included -- the outage-incident class), OFF falls back to direct egress.
 With the container tunnel, neither host setting matters to FORGE.

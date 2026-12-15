@@ -11,7 +11,7 @@ import (
 )
 
 // ReplayFixture is one synthetic, redacted deterministic-replay record (P3).
-// Fixtures carry only labels and content hashes — never real targets, URLs,
+// Fixtures carry only labels and content hashes -- never real targets, URLs,
 // credentials, commands, bodies, local paths, or provider output.
 type ReplayFixture struct {
 	FixtureID        string   `json:"fixture_id"`
@@ -111,7 +111,7 @@ var kebabFixtureRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // ReplayFixtureDigests runs the deterministic replay spike (R1) for one
 // fixture: pure canonicalization of the expected outcome, event sequence,
 // and pinned hashes. It performs no network, subprocess, database, or model
-// calls by construction — the function takes no I/O handles.
+// calls by construction -- the function takes no I/O handles.
 func ReplayFixtureDigest(fx ReplayFixture) (string, []string, error) {
 	if err := ValidateReplayFixture(fx); err != nil {
 		return "", nil, err

@@ -125,9 +125,9 @@ target record, and running tasks finish when the switch is turned off.
 
 ## 5a. Detection signals never hard-gate autonomous work (reaffirmed 2026-12-14)
 
-Operator directive: **we never want hard gates.** Detection signals — EDR
+Operator directive: **we never want hard gates.** Detection signals -- EDR
 presence (Falcon, SentinelOne, Defender/`mdatp`, Wazuh, osquery, auditd),
-tripwire state, objective-met state — inform *technique and noise selection*
+tripwire state, objective-met state -- inform *technique and noise selection*
 only. They change how quiet/fast the work is, never whether it happens:
 
 - EDR inventory results are planner input (e.g. the `quiet-host-inventory`

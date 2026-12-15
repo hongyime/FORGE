@@ -305,7 +305,7 @@ func AllowTakeoverActions() bool {
 }
 
 // Tripwire containment defaults OFF (operator directive: unbounded maximum
-// effort — suspected honeypots/canaries are still recorded as facts, but they
+// effort -- suspected honeypots/canaries are still recorded as facts, but they
 // never halt autonomous action). Set allow_tripwire=false to restore halting.
 func AllowTripwire() bool { return boolDefault(Load().AllowTripwire, true) }
 
