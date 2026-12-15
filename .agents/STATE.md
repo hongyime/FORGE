@@ -912,3 +912,23 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   go test ./server/storage (no test files; clients exercised via root
   canary tests); targeted root canary tests PASS (13 tests, DB persistence
   test skips without DSN).
+
+### 2026-12-14 — container tunnel activated (egress fail-closed)
+- Base SHA: 34f35f9a3c990bc5abcf56a60e856dceb6e35d89 (deployed binary at activation: 7f1150d0, see below)
+- Allowed files: `docker-compose.tunnel.yml`, `.omo/qa/run-contract/checkpoint-003.md`,
+  `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`;
+  operator `.env` (gitignored): `NORDVPN_WIREGUARD_PRIVATE_KEY`,
+  `NORDVPN_SERVER_HOSTNAMES=sg642.nordvpn.com` (values never recorded here;
+  operator pasted key in chat and explicitly accepted the risk / no rotation)
+- Do-not-touch: host NordVPN settings, routes/firewall/Tailscale, references/,
+  AGENTS.md, target feeds, the parallel session's in-flight work
+- Acceptance: FORGE egress fails closed by construction. Gluetun sidecar
+  activated via two-file compose override (sg642 primary; sg706/sg697
+  documented fallbacks, unused): tunnel public IP Singapore exit verified,
+  FORGE health + DB-by-name + egress-inside-namespace verified, observer
+  samples continuous. Host VPN state no longer affects FORGE egress;
+  baseline retained as belt-and-braces. MID-WINDOW BINARY SWAP: parallel
+  full-send session deployed 7f1150d0 during window3 (started 34f35f9a);
+  samples continuous ok. Verdict must segment by SHA or restart after the
+  parallel session lands — not single-SHA evidence. Tunnel not destructively
+  kill-tested in prod.

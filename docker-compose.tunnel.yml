@@ -12,9 +12,11 @@
 # host NordVPN client, Tailscale, SSH, and RDP are untouched either way.
 # The published 8787 port moves to the tunnel container (same namespace).
 #
-# UNTESTED pending operator credentials: do not activate until
-# NORDVPN_WIREGUARD_PRIVATE_KEY is set in .env and the activation has been
-# live-verified (health, DB connectivity, egress probe, fail-closed check).
+# ACTIVATED + live-verified 2026-12-15 with operator-supplied key
+# (sg642 primary): tunnel public IP Singapore exit, FORGE health + DB by
+# service name + egress IP inside tunnel namespace all verified. Fail-closed
+# is by construction (shared netns, no route when tunnel down) and was not
+# destructively tested by killing the tunnel in production.
 # Known caveat: Gluetun replaces resolv.conf with its DNS; the default below
 # forwards via Docker's embedded DNS (127.0.0.11) so bridge service names
 # such as forge-postgres-1 keep resolving. If DB DNS breaks, adjust
@@ -37,6 +39,7 @@ services:
       VPN_SERVICE_PROVIDER: nordvpn
       VPN_TYPE: wireguard
       WIREGUARD_PRIVATE_KEY: "${NORDVPN_WIREGUARD_PRIVATE_KEY:-}"
+      SERVER_HOSTNAMES: "${NORDVPN_SERVER_HOSTNAMES:-}"
       SERVER_COUNTRIES: "${NORDVPN_SERVER_COUNTRIES:-Singapore}"
       FIREWALL: "on"
       VPN_DNS_ADDRESS: "${FORGE_TUNNEL_DNS:-127.0.0.11}"
