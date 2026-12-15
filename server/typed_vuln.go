@@ -10,6 +10,7 @@ import (
 
 	"forge/agent/recipes"
 	"forge/db"
+	bannerpkg "forge/server/banner"
 	"forge/server/phase"
 )
 
@@ -208,7 +209,7 @@ func typedVulnCandidates(host string, facts []*db.Node, assets []*db.Asset) []ty
 		if banner == "" {
 			banner = typedVulnBannerFor(facts, p.Port)
 		}
-		parsed := parseServiceBanner(banner)
+		parsed := bannerpkg.ParseServiceBanner(banner)
 		candidates, _, _ := bannerCandidates(parsed, bannerCorpusK)
 		if len(candidates) == 0 && !isTypedVulnWebCandidate(p, parsed) {
 			continue
@@ -223,7 +224,7 @@ func typedVulnCandidates(host string, facts []*db.Node, assets []*db.Asset) []ty
 	return out
 }
 
-func isTypedVulnWebCandidate(p typedOpenPort, parsed parsedBanner) bool {
+func isTypedVulnWebCandidate(p typedOpenPort, parsed bannerpkg.ParsedBanner) bool {
 	if parsed.Product == "nginx" || parsed.Product == "apache" {
 		return true
 	}

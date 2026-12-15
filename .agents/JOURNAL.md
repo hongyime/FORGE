@@ -24,3 +24,4 @@
 - 2026-12-14 DECISION: full-send wave deployed at 7f1150d0 with in-container verification authoritative under O-01; host brokers are operator-started processes (deploy does not spawn them), and remaining SRV-2 clusters move in map order after this deploy.
 - 2026-12-15 DECISION: ASCII gate excludes only the append-only ledgers (STATE/JOURNAL); product text transliterates em-dashes/arrows to ASCII and the test-only narrow NBSP becomes a Go unicode escape so runtime runes are unchanged.
 - 2026-12-15 DECISION: host clean-env server timeouts are the pre-existing O-01 disposable-DB dial, not product regressions; authoritative server verification is CI/in-network, and local full runs must report the classification instead of claiming green.
+- 2026-12-15 DECISION: banner parsing/candidate core moves to server/banner behind a Search seam (root wrapper preserves corpusSearch/clamp behavior); tool/file wrappers stay in root until typed-phase interfaces move.

@@ -11,6 +11,7 @@ import (
 
 	"forge/agent/recipes"
 	"forge/db"
+	"forge/server/banner"
 )
 
 const (
@@ -172,7 +173,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 			} else if id > 0 {
 				s.recordTypedReconAnchor(t, id)
 			}
-			if parseServiceBanner(banners[p.key()]).Product == "" {
+			if banner.ParseServiceBanner(banners[p.key()]).Product == "" {
 				if sv := extractServerHeaderBanner(step.Output); sv != "" {
 					banners[p.key()] = sv
 					p.Banner = sv
@@ -208,7 +209,7 @@ func (s *Server) runTypedEnumerate(ctx context.Context, t *Task, kind string) ([
 		if nucleiRuns >= typedEnumMaxNuclei {
 			break
 		}
-		parsed := parseServiceBanner(banners[p.key()])
+		parsed := banner.ParseServiceBanner(banners[p.key()])
 		if parsed.Product == "" {
 			continue
 		}

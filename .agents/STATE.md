@@ -852,3 +852,19 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   assertion failure. All other packages incl. server subpackages and
   traffic passed. Server package authoritative verification is the
   CI postgres service / in-network lane.
+
+### 2026-12-15 — SRV-2a banner core extraction
+- Base SHA: 37a9b51a (CI format fix)
+- Delivered: pure banner parsing/candidate core extracted from
+  server/bannercve.go to new package server/banner (ParsedBanner,
+  ParseServiceBanner, CorpusQuery, Hit/SearchFunc seam, Candidates);
+  root keeps bannerCandidates wrapper + init seam adapter over
+  bannerCorpusSearch/clampCorpusK, bannerCVETool, resolveToolPath,
+  readBoundedFile, seed wrappers. typed_enumerate.go and typed_vuln.go
+  (alias bannerpkg due to local banner variable) rewired. Tests split:
+  parsing/candidate tests moved to server/banner/banner_test.go via the
+  Search seam; root retains stubBannerCorpus + tool file I/O test.
+- Verification: go vet ./server ./server/banner PASS;
+  go test ./server/banner PASS; targeted root tool test PASS
+  (TestBannerCVEToolReadsFileAndWritesCandidates). Root bannercve.go
+  393 -> 189 lines.
