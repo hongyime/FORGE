@@ -85,8 +85,8 @@ func (s *Server) ingestEPSSScores(ctx context.Context, taskID int64, url string,
 	s.recordFeedClassEvent(taskID, "epss", feedClassEvent{
 		Kind: "feed_source", Class: feedClassThreatIntel, Source: "epss",
 		Provenance: "vendor_fetch", Status: "stored",
-		Reason:       fmt.Sprintf("epss_scores_stored:%d", len(scores)),
-		Extra:        map[string]string{"scores": strconv.Itoa(len(scores))},
+		Reason: fmt.Sprintf("epss_scores_stored:%d", len(scores)),
+		Extra:  map[string]string{"scores": strconv.Itoa(len(scores))},
 	})
 	return fetched, nil
 }

@@ -52,7 +52,7 @@ const (
 	// ~200 templates takes tens of minutes); 10m truncated coverage to the
 	// lexicographically-first hosts and silently matched nothing.
 	selfscanNucleiTimeout = 55 * time.Minute
-	selfscanSYNTimeout      = 10 * time.Minute
+	selfscanSYNTimeout    = 10 * time.Minute
 )
 
 // selfscanNucleiRunner runs nuclei and returns raw JSONL output; overridable in

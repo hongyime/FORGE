@@ -837,3 +837,18 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Verification: bash scripts/check-ascii.sh PASS (ascii-exit=0);
   git diff: 9 files, comment/docs text only except the test escape.
   Full local go test + CI recheck follow in this unit.
+
+### 2026-12-15 — CI format gate repair + full local suite result
+- Base SHA: 9bc20248 (ASCII repair)
+- Delivered: gofmt applied to server/feedsource_sink.go and
+  server/selfscan_source.go (whitespace only); scripts/check-fmt.sh
+  PASS locally. With the ASCII repair pushed, CI go job progresses
+  past ASCII+format to vet/test (recheck follows this push).
+- Full local suite: ./scripts/test-clean-env.sh over all tracked
+  packages finished 55 ok / 1 fail: forge/server FAIL by 30m test
+  timeout, every shown failure the pre-existing O-01 host-to-bridge
+  disposable-DB dial (~270s per test, 172.21.0.2:5432 connect timeout
+  in newDisposableDB) -- environment classification, not a code
+  assertion failure. All other packages incl. server subpackages and
+  traffic passed. Server package authoritative verification is the
+  CI postgres service / in-network lane.
