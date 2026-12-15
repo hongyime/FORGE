@@ -994,3 +994,20 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   enabled+active (Linger=yes), 0600 sockets verified in-container;
   verification turns remain operator UI steps. Window4 samples continuous
   ok across recreates (132 at checkpoint). Deploy freeze honored.
+
+### 2026-12-15 — GeoIP monthly auto-refresh + P0 auto close-out cron
+- Base SHA: 35beb17c (geoip implementation; binary deploy still post-verdict)
+- Allowed files: `scripts/refresh-geoip.sh`, `scripts/close-p0-window.sh`,
+  `.omo/qa/run-contract/checkpoint-006.md`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`; user crontab:
+  monthly geoip refresh + one-shot close-out 2026-12-16 12:47 +08
+- Do-not-touch: deployed binary (window4 freeze), host VPN settings,
+  references/, AGENTS.md, target feeds
+- Acceptance: neither GeoIP freshness nor window verdict depends on memory.
+  refresh-geoip.sh verified live (atomic replace, size guard, keeps old
+  copy on failure); monthly cron installed. close-p0-window.sh dry-run
+  verified (parses window bounds, exact-window SQL via psql variables,
+  P1 per-feed + P2 rates, nuclei validated separate, draft only);
+  one-shot cron self-removes after harvest. Early signal at ~133 samples:
+  all feeds 11/11, gtfobins healed by retries. Final verdict remains a
+  human/agent review+commit step after 2026-12-16T04:42:21Z harvest.

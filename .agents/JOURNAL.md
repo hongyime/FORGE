@@ -32,3 +32,4 @@
 - 2026-12-15 DECISION: SRV-2 wave deployed at a9b09392 through the tunnel override (base deploy-compose.sh cannot bind 8787 while the tunnel owns it); observe verdict segments by SHA across swaps, and restarting forge-observe into the tunnel netns is an operator decision, not done unilaterally.
 2026-12-15 — All 3 Nord endpoints stored (Gluetun multi-hostname verified), P0 window4 running inside tunnel netns on a9b09392, 6 CLI brokers live with in-container sockets, deploy script tunnel-aware. Host NordVPN kept installed (idle fallback).
 2026-12-15 — GeoIP lookup is real now (geoip2 reader, DBs in data/geoip, activates on post-verdict deploy); 6 CLI brokers unitized under systemd user (linger on). Window4 single-SHA intact.
+2026-12-15 — GeoIP DBs auto-refresh monthly via cron; P0 close-out automated (one-shot cron harvests + drafts verdict at window end, self-removes). Early window4 signal: all feeds 11/11, gtfobins healed.
