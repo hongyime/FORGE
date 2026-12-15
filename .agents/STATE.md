@@ -953,3 +953,24 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   profiles fail closed until their socket exists.
 - Verification: tunnel-mode up exit 0; docker-exec health version ==
   a9b09392...; observe logs sampled above.
+
+### 2026-12-15 — endpoints stored, window4 in tunnel netns, brokers running
+- Base SHA: a9b0939231a611fed28c799251e7c3ea1f86a6a6 (deployed binary; parallel session finished)
+- Allowed files: `scripts/deploy-compose.sh`, `.omo/qa/run-contract/checkpoint-004.md`,
+  `.omo/qa/run-contract/samples-window3-stranded.log`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`; operator `.env`:
+  `NORDVPN_SERVER_HOSTNAMES` now lists sg642,sg706,sg697 (hostnames only)
+- Do-not-touch: host NordVPN install/settings, routes/firewall/Tailscale,
+  references/, AGENTS.md, running tunnel/forge containers beyond the
+  verified recreates, target feeds
+- Acceptance: all 3 endpoints stored with Gluetun multi-hostname failover
+  verified live (tunnel recreated, fresh Singapore exit); observer restarted
+  into tunnel netns (window4 2026-12-15T04:42:21Z on a9b09392, window3
+  stranded samples retained); 6 host CLI brokers running with 0600 sockets
+  visible in-container (root-owned runtime dir from Dec 13 replaced;
+  setsid persistence caveat + per-profile verification turns remain
+  operator steps); deploy-compose.sh auto-layers tunnel override when key
+  present so deploys cannot revert to host routing; backup pair verified
+  (jwt.key + pgdata); GeoIP optional item skipped (no DB found). Host
+  NordVPN deliberately NOT uninstalled: idle daemon, manual fallback,
+  avoids firewall cleanup on the Tailscale/SSH host.
