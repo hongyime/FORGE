@@ -868,3 +868,14 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   go test ./server/banner PASS; targeted root tool test PASS
   (TestBannerCVEToolReadsFileAndWritesCandidates). Root bannercve.go
   393 -> 189 lines.
+
+### 2026-12-15 — CI compose-test env fix
+- Base SHA: 2aae33a2 (SRV-2a)
+- Delivered: cmd/forge/docker_compose_test.go composeForgeService now sets
+  NORDVPN_GID=999 in the rendered-compose environment (like
+  POSTGRES_PASSWORD). Root cause of CI Test-step failures on 37a9b51a and
+  2aae33a2: clean CI env lacks NORDVPN_GID, so `docker compose config`
+  interpolation failed closed and both compose tests failed fast; local
+  runs passed only because the operator shell exported the gid.
+- Verification: env -u NORDVPN_GID go test ./cmd/forge -run TestCompose
+  PASS (both tests, 0.885s). CI recheck follows this push.

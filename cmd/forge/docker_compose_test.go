@@ -118,6 +118,7 @@ func composeForgeService(t *testing.T, extraEnv []string) composeService {
 		"UID=1000",
 		"GID=1000",
 		"POSTGRES_PASSWORD=test-password",
+		"NORDVPN_GID=999",
 	}, extraEnv...)
 	out, err := cmd.Output()
 	if err != nil {

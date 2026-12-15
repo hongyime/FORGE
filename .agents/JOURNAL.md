@@ -25,3 +25,4 @@
 - 2026-12-15 DECISION: ASCII gate excludes only the append-only ledgers (STATE/JOURNAL); product text transliterates em-dashes/arrows to ASCII and the test-only narrow NBSP becomes a Go unicode escape so runtime runes are unchanged.
 - 2026-12-15 DECISION: host clean-env server timeouts are the pre-existing O-01 disposable-DB dial, not product regressions; authoritative server verification is CI/in-network, and local full runs must report the classification instead of claiming green.
 - 2026-12-15 DECISION: banner parsing/candidate core moves to server/banner behind a Search seam (root wrapper preserves corpusSearch/clamp behavior); tool/file wrappers stay in root until typed-phase interfaces move.
+- 2026-12-15 DECISION: compose-rendering tests must set every fail-closed compose variable (NORDVPN_GID, POSTGRES_PASSWORD) in their own env, never inherit operator shell state, so CI clean-env runs match local runs.
