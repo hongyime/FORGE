@@ -879,3 +879,18 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   runs passed only because the operator shell exported the gid.
 - Verification: env -u NORDVPN_GID go test ./cmd/forge -run TestCompose
   PASS (both tests, 0.885s). CI recheck follows this push.
+
+### 2026-12-15 — SRV-2b ptr core extraction
+- Base SHA: 226e0529 (compose-test env fix)
+- Delivered: PTR/A/AAAA correlation core extracted from
+  server/ptr_correlate.go to new package server/ptr (Resolver, Pair,
+  Correlation, Correlator + New, Correlate, ValidPayloadHost moved from
+  payloadtool.go with root wrapper kept for payloadtool/typed_recon
+  callers). Root ptr_correlate.go keeps ptrAssets/tool wrappers/seed
+  (now ptr.New + Correlate); typed_recon.go decodes ptr.Correlation.
+  Correlate/sink tests moved to server/ptr/ptr_test.go; root retains the
+  asset-graph tool test (fake resolver) and rules test.
+- Verification: go vet ./server ./server/ptr PASS;
+  go test ./server/ptr PASS (sink DB test skips without DSN);
+  targeted root ptr/rule tests PASS (TestIPDomainCorrelateRuleMatchesAssetState;
+  asset-graph DB test skips without a DSN in clean env, as before).

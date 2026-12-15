@@ -6,11 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"net"
 	"strconv"
 	"strings"
 
 	actool "forge/internal/norma/tool"
+	"forge/server/ptr"
 )
 
 // This file implements the bounded payload template generator (todo 36,
@@ -30,10 +30,7 @@ import (
 // for a complete one. All shipped templates render far below this limit.
 const MaxPayloadBytes = 2048
 
-const (
-	maxPayloadHostLen  = 253
-	maxPayloadLabelLen = 63
-)
+const ()
 
 // payloadTemplate is one entry in the curated template set. Body is a
 // single-line text template containing at most the {lhost} and {lport}
@@ -97,41 +94,11 @@ func payloadTemplateNames() []string {
 	return out
 }
 
-// validPayloadHost accepts a bare IPv4/IPv6 literal or a DNS hostname. It
-// rejects whitespace and shell metacharacters so a hostile model-supplied host
-// cannot change the meaning of the rendered template.
+// validPayloadHost delegates to the ptr package validator (moved with the
+// PTR correlation core in SRV-2b); payloadtool and typed_recon keep using
+// this root-local name.
 func validPayloadHost(h string) bool {
-	if h == "" || len(h) > maxPayloadHostLen {
-		return false
-	}
-	if strings.ContainsAny(h, " \t\r\n'\"`$;&|<>(){}[]\\/") {
-		return false
-	}
-	if net.ParseIP(h) != nil {
-		return true
-	}
-	for _, label := range strings.Split(h, ".") {
-		if !validPayloadHostLabel(label) {
-			return false
-		}
-	}
-	return true
-}
-
-func validPayloadHostLabel(label string) bool {
-	if label == "" || len(label) > maxPayloadLabelLen {
-		return false
-	}
-	if label[0] == '-' || label[len(label)-1] == '-' {
-		return false
-	}
-	for _, r := range label {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' {
-			continue
-		}
-		return false
-	}
-	return true
+	return ptr.ValidPayloadHost(h)
 }
 
 // renderPayloadTemplate substitutes only the declared placeholders and enforces

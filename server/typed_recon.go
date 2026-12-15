@@ -14,6 +14,7 @@ import (
 	"forge/db"
 	"forge/server/evidence"
 	"forge/server/phase"
+	"forge/server/ptr"
 )
 
 // typedReconSkill is the deterministic pack the typed ladder loads for recon.
@@ -351,7 +352,7 @@ func (s *Server) recordTypedReconAssets(t *Task, rec recipes.Recipe, step recipe
 	}
 	switch strings.ToLower(step.Tool) {
 	case "ptr_correlate":
-		var correl ptrCorrelation
+		var correl ptr.Correlation
 		if err := json.Unmarshal([]byte(step.Output), &correl); err != nil {
 			return nil
 		}
