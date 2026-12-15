@@ -33,3 +33,4 @@
 2026-12-15 — All 3 Nord endpoints stored (Gluetun multi-hostname verified), P0 window4 running inside tunnel netns on a9b09392, 6 CLI brokers live with in-container sockets, deploy script tunnel-aware. Host NordVPN kept installed (idle fallback).
 2026-12-15 — GeoIP lookup is real now (geoip2 reader, DBs in data/geoip, activates on post-verdict deploy); 6 CLI brokers unitized under systemd user (linger on). Window4 single-SHA intact.
 2026-12-15 — GeoIP DBs auto-refresh monthly via cron; P0 close-out automated (one-shot cron harvests + drafts verdict at window end, self-removes). Early window4 signal: all feeds 11/11, gtfobins healed.
+2026-12-15 — GeoIP refresh now pulls official MaxMind (tar.gz endpoint) with .env license key, mirror fallback retained; verified live both editions.

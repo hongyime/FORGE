@@ -1011,3 +1011,18 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   one-shot cron self-removes after harvest. Early signal at ~133 samples:
   all feeds 11/11, gtfobins healed by retries. Final verdict remains a
   human/agent review+commit step after 2026-12-16T04:42:21Z harvest.
+
+### 2026-12-15 — official MaxMind source wired (license key in .env only)
+- Base SHA: 35beb17c
+- Allowed files: `scripts/refresh-geoip.sh`, `.agents/STATE.md`,
+  `.agents/JOURNAL.md`, `policy/protected-files.sha256`; operator `.env`:
+  `FORGE_MAXMIND_LICENSE_KEY` (value never recorded in repo/logs)
+- Do-not-touch: deployed binary (window4 freeze), references/, AGENTS.md
+- Acceptance: refresh-geoip.sh prefers official MaxMind download
+  (`suffix=tar.gz`, archive extraction, atomic replace) when the license
+  key is present in .env, mirror fallback retained. Verified live: both
+  editions refreshed from official MaxMind, gated real-DB test PASS
+  (8.8.8.8 -> US/AS15169). Key custody: operator pasted in chat and
+  accepted the risk; rotation remains an operator option (regenerate in
+  MaxMind dashboard, swap .env value, rerun script). Monthly cron from
+  checkpoint-006 now unofficially-official with no further changes.
