@@ -41,14 +41,14 @@
   - Steps: record `docker ps`; `scripts/forge-compose.sh stop forge selfscan-scope-refresh`; keep `forge-postgres-1` and `forge-vpn-tunnel`; checksum `feed/scope.txt feed/targets.txt skills/` before and after; never `down -v`.
   - Acceptance: app + selfscan stopped, Postgres healthy, checksums unchanged; restart instructions in evidence.
 
-- [ ] **W0-03 - CI speedup** (Codex #10)
+- [x] **W0-03 - CI speedup** (Codex #10)
   - Current: `.github/workflows/build-and-test.yml` runs `go test -p 1 -count=1 -coverprofile` with a 90-min timeout, a web job (`npm ci`, test, check, build:static) and 13 other workflows (codeql, semgrep, mutation, bandit, trufflehog, sbom, scorecard...).
   - Steps: baseline durations from `gh run list`; add `concurrency: cancel-in-progress`; path filters (web job only on `web/**`, security workflows PR-path-gated or nightly); split Go unit vs DB-backed; measure `-p 4` where safe; cache Go build + npm; upload coverage once.
   - Trigger-path matrix (required): for each gated workflow list the paths that must still trigger it - workflow files themselves, `docker-compose*.yml`, `Dockerfile`, `go.mod/go.sum`, `web/package*.json`, `scripts/**` - and prove one pushed commit per row runs the required checks.
   - Acceptance: PR wall-clock drops with the same required checks green and the same package/test list (record before/after lists).
   - Evidence: before/after timing table + trigger matrix.
 
-- [ ] **W0-04 - Deploy speedup** (Codex v2 #6)
+- [x] **W0-04 - Deploy speedup** (Codex v2 #6)
   - Steps: time `scripts/deploy-compose.sh` end-to-end; add buildx cache export/import; skip web rebuild when `web/` hash is unchanged; keep only-Forge recreate and the rollback path.
   - The rollback drill runs on a disposable Compose project (separate project name/port) or before W0-02 pauses the stack - never a production deploy before Wave 4.
   - Acceptance: warm-cache deploy faster; failed-adoption rollback verified in the disposable drill.
