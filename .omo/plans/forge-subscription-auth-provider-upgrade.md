@@ -161,7 +161,8 @@
 - [ ] **W3-02 - R-302 Fresh-context per intent**
   - Each worker intent starts a clean session with only objective, scope, RoE and relevant facts; measure token drop. Files: `agent/worker.go`.
 
-- [ ] **W3-03 - R-303 Conclude fallback**
+- [x] **W3-03 - R-303 Conclude fallback**
+  - Verified already present 2026-12-16: SDK wrap-up settlement on MaxTurns/MaxDuration with tool-less conclusion turns (`agent/wrapup.go`, `agent/worker.go`). No code needed.
   - Timeout/unparseable output -> one bounded summarize phase in the same session; persist partial. Source: Cairn `*_conclude.md` + `tasks/common.py`.
 
 - [ ] **W3-04 - R-304 Worker-proposed intents**
