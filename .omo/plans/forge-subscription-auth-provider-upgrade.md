@@ -94,7 +94,7 @@
 
 ## Wave 1 - Sign-in
 
-- [ ] **W1-01 - S-404 Provider replay-fixture harness (first)** (Codex #8)
+- [x] **W1-01 - S-404 Provider replay-fixture harness (first)** (Codex #8)
   - Record real frames once, replay through the real adapter in CI (zero credits); used by every auth task in Waves 1-4. Source: t3code provider testing doctrine.
   - Mandatory sanitization (Codex v2 #4): a documented substitution procedure (deterministic fake bearer/refresh tokens, authorization codes, account ids) runs before any fixture is committed; a scanner rejects real-looking secrets; fixtures are reviewed like code.
   - Acceptance: at least one recorded fixture per direct adapter; CI runs offline.

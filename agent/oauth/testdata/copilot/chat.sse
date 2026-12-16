@@ -1,0 +1,4 @@
+data: {"choices":[{"delta":{"content":"copilot ok"}}]}
+
+data: {"choices":[{"finish_reason":"stop"}]}
+
