@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -16,6 +17,20 @@ type discoveryCacheKey struct {
 	home             string
 	profileID        int64
 	sourceID         string
+	credStamp        string
+}
+
+// fileStamp identifies a credential file by modification time AND size, so a
+// host-side login/logout invalidates cached readiness even on coarse mtimes.
+func fileStamp(p string) string {
+	if p == "" {
+		return ""
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		return ""
+	}
+	return strconv.FormatInt(st.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(st.Size(), 10)
 }
 
 type discoveryCacheEntry struct {

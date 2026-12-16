@@ -169,6 +169,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		Auth:         AuthState{Status: "unknown"},
 	}
 	home, withAppData := discoveryHome(seam)
+	var credPath string
 	configure := func() {
 		if configPresent(name, home, withAppData) {
 			d.Configured = true
@@ -177,6 +178,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 			if src, ok := m.SourceForAdapter(name); ok {
 				if pathExists(src.Path) || !nativeHostMode() {
 					d.CredentialSourceRef = src.ID
+					credPath = src.Path
 				} else if d.Configured {
 					d.CredentialSourceRef = NativeCredentialSourceRef
 				}
@@ -255,6 +257,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		home:      home,
 		profileID: seam.profileID,
 		sourceID:  d.CredentialSourceRef,
+		credStamp: fileStamp(credPath),
 	}
 	if cacheOn {
 		if row, ok := discoveryCacheGet(key); ok {

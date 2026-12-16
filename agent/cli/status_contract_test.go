@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -35,6 +36,33 @@ func TestKiroAuthFromWhoami(t *testing.T) {
 	}
 }
 
+func TestDiscoveryCacheKeyIsolatesCredentialStamp(t *testing.T) {
+	first := discoveryCacheKey{name: "claude", credStamp: "1:10"}
+	discoveryCachePut(first, Discovery{Name: "claude", Verified: true})
+	if _, ok := discoveryCacheGet(discoveryCacheKey{name: "claude", credStamp: "2:10"}); ok {
+		t.Fatal("cached readiness survived a credential-file change")
+	}
+	if _, ok := discoveryCacheGet(first); !ok {
+		t.Fatal("same-credential cache row missing")
+	}
+}
+
+func TestFileStampTracksContentChanges(t *testing.T) {
+	path := t.TempDir() + "/creds.json"
+	if err := os.WriteFile(path, []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := fileStamp(path)
+	if err := os.WriteFile(path, []byte("bb"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if fileStamp(path) == before {
+		t.Fatal("file stamp did not change after a credential write")
+	}
+	if fileStamp("") != "" {
+		t.Fatal("empty path must have an empty stamp")
+	}
+}
 func TestDiscoveryCacheKeyIsolatesProfiles(t *testing.T) {
 	first := discoveryCacheKey{name: "claude", profileID: 91001, sourceID: "claude-main"}
 	discoveryCachePut(first, Discovery{Name: "claude", Verified: true})

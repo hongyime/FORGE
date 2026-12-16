@@ -119,7 +119,7 @@
   - Files: `agent/provider.go`, `server/provider_oauth.go`, `server/task_llm.go`.
   - Tests: each class, no-key chain, all-exhausted, breaker open/half-open, exact retry delay, restart recovery.
 
-- [ ] **W1-06 - A-205 Live credential reload**
+- [x] **W1-06 - A-205 Live credential reload**
   - Every credential source uses the mtime+size `FileBackedCache` (`agent/oauth/store.go`); atomic 0600 writes on refresh; race test host-write vs container-read. Source idea: Decepticon `config/oauth_token_store.py`.
 
 ---
