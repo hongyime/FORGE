@@ -95,10 +95,9 @@ type discoverySeam struct {
 	homeDir   string
 	ghPath    string
 	noCache   bool
-	// profileID and sourceID scope the readiness cache to one provider
-	// instance; leaving them empty keeps the host-wide report.
+	// profileID scopes the readiness cache to one provider instance;
+	// leaving it zero keeps the host-wide report.
 	profileID int64
-	sourceID  string
 }
 
 // Discover keeps the original bool API: deep=true now means the cheap status
@@ -245,6 +244,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 	}
 
 	cacheOn := seam.exePaths == nil && !seam.noCache
+	configure()
 	key := discoveryCacheKey{
 		name:      name,
 		exe:       exe,
@@ -254,7 +254,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		level:     opts.level(),
 		home:      home,
 		profileID: seam.profileID,
-		sourceID:  seam.sourceID,
+		sourceID:  d.CredentialSourceRef,
 	}
 	if cacheOn {
 		if row, ok := discoveryCacheGet(key); ok {

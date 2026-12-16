@@ -27,7 +27,7 @@ func (d *DB) codec() SecretCodec {
 }
 
 func (d *DB) sealSecret(plain string) (string, error) {
-	if plain == "" || strings.HasPrefix(plain, SealedSecretPrefix) {
+	if plain == "" {
 		return plain, nil
 	}
 	c := d.codec()

@@ -75,3 +75,37 @@ func TestOpenSealedWithoutCodecFails(t *testing.T) {
 		t.Fatal("opening a sealed credential without a codec must fail")
 	}
 }
+
+func TestAPIKeyWithSealedPrefixStillSealed(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer d.Close()
+	d.SetSecretCodec(testSecretCodec())
+
+	plain := SealedSecretPrefix + "looks-sealed-but-is-not"
+	p := &LLMProfile{
+		Name:   "sealed-prefix-collision",
+		Format: "openai",
+		Model:  fmt.Sprintf("gpt-collision-%d", time.Now().UnixNano()),
+		APIKey: plain,
+	}
+	id, err := d.SaveProfile(p)
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	defer d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id)
+
+	var stored string
+	if err := d.QueryRow(`SELECT api_key FROM llm_profiles WHERE id=$1`, id).Scan(&stored); err != nil {
+		t.Fatalf("read raw: %v", err)
+	}
+	if stored == plain {
+		t.Fatal("a plaintext key with the sealed prefix was stored unsealed")
+	}
+	got, err := d.ProfileByID(id)
+	if err != nil || got == nil || got.APIKey != plain {
+		t.Fatalf("collision key did not round-trip: err=%v profile=%+v", err, got)
+	}
+}

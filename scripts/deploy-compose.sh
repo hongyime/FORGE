@@ -108,7 +108,7 @@ echo "deploy: building $version_tag"
 web_stamp="$repo_dir/dist/.deploy-web.sha256"
 web_hash=$(
 	cd "$repo_dir"
-	{ git ls-files -z web | xargs -0 sha256sum; git status --porcelain web; } 2>/dev/null | sha256sum | cut -d' ' -f1
+	{ git ls-files -z web | xargs -0 -r sha256sum; git ls-files -o --exclude-standard -z web | xargs -0 -r sha256sum; } 2>/dev/null | sha256sum | cut -d' ' -f1
 )
 if [[ -f "$web_stamp" && "$(cat "$web_stamp")" == "$web_hash" && -d "$repo_dir/web/out" && -d "$repo_dir/server/webui/dist" ]]; then
 	echo "deploy: web/ unchanged since last build; reusing server/webui/dist"
