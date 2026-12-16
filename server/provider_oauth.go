@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"forge/agent/oauth"
+	"forge/agent/provider"
 	"forge/db"
 	"forge/internal/norma/llm"
 )
@@ -47,19 +48,14 @@ func (s *Server) oauthProviderForProfile(p *db.LLMProfile) (llm.Provider, error)
 	if err != nil {
 		return nil, err
 	}
-	store := s.oauthStore(p.ID)
-	switch p.CredentialSourceRef {
-	case "claude":
-		return oauth.NewClaude(oauth.ClaudeConfig{Model: p.Model, ThinkingType: p.ThinkingType, ReasoningEffort: p.ReasoningEffort, APIBase: p.BaseURL, HTTPClient: client, Store: store})
-	case "codex":
-		return oauth.NewCodex(oauth.CodexConfig{Model: p.Model, ReasoningEffort: p.ReasoningEffort, APIBase: p.BaseURL, HTTPClient: client, Store: store})
-	case "gemini":
-		return oauth.NewGemini(oauth.GeminiConfig{Model: p.Model, APIBase: p.BaseURL, HTTPClient: client, Store: store})
-	case "copilot":
-		return oauth.NewCopilot(oauth.CopilotConfig{Model: p.Model, APIBase: p.BaseURL, HTTPClient: client, Store: store})
-	default:
+	desc, ok := provider.Lookup(p.CredentialSourceRef)
+	if !ok || desc.NewOAuth == nil {
 		return nil, db.ErrOAuthReLoginRequired
 	}
+	return desc.NewOAuth(provider.OAuthConfig{
+		Model: p.Model, ThinkingType: p.ThinkingType, ReasoningEffort: p.ReasoningEffort,
+		BaseURL: p.BaseURL, HTTPClient: client, Store: s.oauthStore(p.ID),
+	})
 }
 
 func oauthHTTPClient(proxy string) (*http.Client, error) {
@@ -167,8 +163,9 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	provider := r.PathValue("provider")
-	if provider != "claude" && provider != "codex" && provider != "gemini" && provider != "copilot" {
+	name := r.PathValue("provider")
+	desc, ok := provider.Lookup(name)
+	if !ok || desc.NewOAuth == nil || desc.ValidateBundle == nil {
 		writeErr(w, 404, "unknown OAuth provider")
 		return
 	}
@@ -184,34 +181,18 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "OAuth token bundle is required")
 		return
 	}
-	var valid error
-	switch provider {
-	case "claude":
-		valid = oauth.ValidateClaudeBundle(req.TokenBundle)
-	case "codex":
-		valid = oauth.ValidateCodexAuthJSON(req.TokenBundle)
-	case "gemini":
-		valid = oauth.ValidateGeminiBundle(req.TokenBundle)
-	case "copilot":
-		valid = oauth.ValidateCopilotBundle(req.TokenBundle)
-	}
-	if valid != nil {
+	if err := desc.ValidateBundle(req.TokenBundle); err != nil {
 		writeErr(w, 400, "OAuth token bundle requires re-login")
 		return
 	}
-	p := &db.LLMProfile{ID: req.ID, Name: strings.TrimSpace(req.Name), Model: strings.TrimSpace(req.Model), BaseURL: strings.TrimSpace(req.BaseURL), Kind: "oauth", CredentialSourceRef: provider, CredentialVerificationState: "ready", Streaming: true}
-	if provider == "claude" {
-		p.Format = "anthropic"
-	} else {
-		p.Format = "openai-responses"
-	}
+	p := &db.LLMProfile{ID: req.ID, Name: strings.TrimSpace(req.Name), Model: strings.TrimSpace(req.Model), BaseURL: strings.TrimSpace(req.BaseURL), Kind: "oauth", CredentialSourceRef: desc.Name, Format: desc.Format, CredentialVerificationState: "ready", Streaming: true}
 	if p.Name == "" || p.Model == "" {
 		writeErr(w, 400, "OAuth profile name and model are required")
 		return
 	}
 	if p.ID > 0 {
 		existing, err := pg.ProfileByID(p.ID)
-		if err != nil || existing == nil || existing.Kind != "oauth" || existing.CredentialSourceRef != provider {
+		if err != nil || existing == nil || existing.Kind != "oauth" || existing.CredentialSourceRef != desc.Name {
 			writeErr(w, 404, "OAuth profile not found")
 			return
 		}
@@ -226,7 +207,7 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 	s.invalidateProfileAgents()
 	s.reapplyActiveProfile()
-	writeJSON(w, http.StatusOK, map[string]any{"id": id, "state": "ready", "provider": provider})
+	writeJSON(w, http.StatusOK, map[string]any{"id": id, "state": "ready", "provider": desc.Name})
 }
 
 func (s *Server) pgOAuthCredentialAction(w http.ResponseWriter, r *http.Request) {

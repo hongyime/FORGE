@@ -58,7 +58,7 @@
   - Steps: add `scripts/backup-forge-state.sh` (pg_dump + `vault.key` + `.env` pointer, mode 0600), document restore in README or `docs/portability.md`, add a Go test that seals a bundle, moves the key file, and re-opens it.
   - Acceptance: documented triplet backup and a passing restore test.
 
-- [ ] **W0-06 - F-001 Provider descriptor registry**
+- [x] **W0-06 - F-001 Provider descriptor registry**
   - Goal: one registry; adding a provider = one descriptor file + one line.
   - Current: three registries - `agent/cli/spec.go` map, the switch in `server/provider_oauth.go`, `config/cli-credential-sources.json`.
   - Steps: add `agent/provider/descriptor.go` + `registry.go`; `Descriptor{Name, Kind(direct_oauth|cli_broker|cli_local|manifest), Capabilities, Probe, NewText, NewOAuth}`; migrate 4 OAuth adapters + 6 broker adapters + 8 manifest sources; delete the switch.
