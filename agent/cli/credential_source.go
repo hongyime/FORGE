@@ -98,6 +98,17 @@ func (m CredentialManifest) SourceForAdapter(adapter string) (CredentialSource, 
 	return CredentialSource{}, false
 }
 
+// SourceByID finds one manifest source by its id.
+func (m CredentialManifest) SourceByID(id string) (CredentialSource, bool) {
+	id = strings.TrimSpace(id)
+	for _, s := range m.Sources {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return CredentialSource{}, false
+}
+
 func validateCredentialSource(s CredentialSource) error {
 	s.ID, s.Adapter, s.Path = strings.TrimSpace(s.ID), strings.TrimSpace(s.Adapter), strings.TrimSpace(s.Path)
 	if s.ID == "" || s.Adapter == "" || s.Path == "" {

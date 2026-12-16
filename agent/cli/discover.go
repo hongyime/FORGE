@@ -98,6 +98,24 @@ type discoverySeam struct {
 	// profileID scopes the readiness cache to one provider instance;
 	// leaving it zero keeps the host-wide report.
 	profileID int64
+	// credSourceID selects the profile's own credential source instead of the
+	// first source registered for the adapter.
+	credSourceID string
+}
+
+// manifestSource prefers the requested source id (when it belongs to the
+// adapter) and falls back to the adapter's first registered source.
+func manifestSource(name, sourceID string) (CredentialSource, bool) {
+	m, err := LoadCredentialManifest("")
+	if err != nil {
+		return CredentialSource{}, false
+	}
+	if sourceID != "" {
+		if src, ok := m.SourceByID(sourceID); ok && strings.EqualFold(src.Adapter, name) {
+			return src, true
+		}
+	}
+	return m.SourceForAdapter(name)
 }
 
 // Discover keeps the original bool API: deep=true now means the cheap status
@@ -174,14 +192,12 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		if configPresent(name, home, withAppData) {
 			d.Configured = true
 		}
-		if m, err := LoadCredentialManifest(""); err == nil {
-			if src, ok := m.SourceForAdapter(name); ok {
-				if pathExists(src.Path) || !nativeHostMode() {
-					d.CredentialSourceRef = src.ID
-					credPath = src.Path
-				} else if d.Configured {
-					d.CredentialSourceRef = NativeCredentialSourceRef
-				}
+		if src, ok := manifestSource(name, seam.credSourceID); ok {
+			if pathExists(src.Path) || !nativeHostMode() {
+				d.CredentialSourceRef = src.ID
+				credPath = src.Path
+			} else if d.Configured {
+				d.CredentialSourceRef = NativeCredentialSourceRef
 			}
 		}
 		d.Remediation = remediationFor(name)
@@ -247,6 +263,10 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 
 	cacheOn := seam.exePaths == nil && !seam.noCache
 	configure()
+	sourceID := seam.credSourceID
+	if sourceID == "" {
+		sourceID = d.CredentialSourceRef
+	}
 	key := discoveryCacheKey{
 		name:      name,
 		exe:       exe,
@@ -256,7 +276,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		level:     opts.level(),
 		home:      home,
 		profileID: seam.profileID,
-		sourceID:  d.CredentialSourceRef,
+		sourceID:  sourceID,
 		credStamp: fileStamp(credPath),
 	}
 	if cacheOn {

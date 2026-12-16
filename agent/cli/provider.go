@@ -109,6 +109,9 @@ type Options struct {
 	// CredentialSourceEnv is produced only by ResolveCredentialSource. Keeping
 	// it as a slice avoids profiles ever carrying a path or arbitrary env map.
 	CredentialSourceEnv []string
+	// CredentialSourceRef names the manifest source this profile is bound to,
+	// so readiness probes the same account as dispatch.
+	CredentialSourceRef string
 	// RootDir is the base for per-turn scratch directories. Empty falls back
 	// to os.TempDir(). Each turn gets its own subdirectory, removed on return.
 	RootDir string

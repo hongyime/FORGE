@@ -274,8 +274,8 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 		return statusOutcome{definitive: true, note: fmt.Sprintf("broker socket %s not found; start the host broker: forge cli-broker --cli %s --exe <path>", sock, name)}
 	}
 	var credEnv []string
-	if m, err := LoadCredentialManifest(""); err == nil {
-		if src, ok := m.SourceForAdapter(name); ok {
+	if src, ok := manifestSource(name, seam.credSourceID); ok {
+		if m, err := LoadCredentialManifest(""); err == nil {
 			if pathExists(src.Path) {
 				_, env, err := m.ResolveCredentialSource(src.ID, name)
 				if err != nil {
@@ -585,6 +585,7 @@ func usableWith(opts Options, seam discoverySeam) (Discovery, bool) {
 		seam.codexHome = opts.CodexHome
 	}
 	seam.profileID = opts.ProfileID
+	seam.credSourceID = opts.CredentialSourceRef
 	d := discoverOne(context.Background(), name, DiscoverOptions{Deep: 1}, seam)
 	return d, d.Usable()
 }

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -63,6 +64,28 @@ func TestFileStampTracksContentChanges(t *testing.T) {
 		t.Fatal("empty path must have an empty stamp")
 	}
 }
+func TestManifestSourceSelectionByID(t *testing.T) {
+	dir := t.TempDir()
+	manifest := fmt.Sprintf(`{"sources":[
+		{"id":"claude-main","adapter":"claude","path":%q},
+		{"id":"claude-work","adapter":"claude","path":%q}]}`, dir+"/main/.claude.json", dir+"/work/.claude.json")
+	path := dir + "/manifest.json"
+	if err := os.WriteFile(path, []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FORGE_CLI_CREDENTIAL_MANIFEST", path)
+
+	if src, ok := manifestSource("claude", ""); !ok || src.ID != "claude-main" {
+		t.Fatalf("default source = %+v %v", src, ok)
+	}
+	if src, ok := manifestSource("claude", "claude-work"); !ok || src.ID != "claude-work" {
+		t.Fatalf("selected source = %+v %v", src, ok)
+	}
+	if _, ok := manifestSource("codex", "claude-work"); ok {
+		t.Fatal("a source was accepted for the wrong adapter")
+	}
+}
+
 func TestDiscoveryCacheKeyIsolatesProfiles(t *testing.T) {
 	first := discoveryCacheKey{name: "claude", profileID: 91001, sourceID: "claude-main"}
 	discoveryCachePut(first, Discovery{Name: "claude", Verified: true})

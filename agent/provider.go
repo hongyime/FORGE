@@ -104,6 +104,7 @@ func (c Config) cliOptions() (cli.Options, error) {
 	if c.ProfileID == 0 && strings.TrimSpace(c.CredentialSourceRef) == "" {
 		return opts, nil // direct package users/tests have no persisted profile.
 	}
+	opts.CredentialSourceRef = c.CredentialSourceRef
 	m, err := cli.LoadCredentialManifest("")
 	if err != nil {
 		return cli.Options{}, err
