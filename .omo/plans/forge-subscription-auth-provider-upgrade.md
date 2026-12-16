@@ -53,7 +53,7 @@
   - The rollback drill runs on a disposable Compose project (separate project name/port) or before W0-02 pauses the stack - never a production deploy before Wave 4.
   - Acceptance: warm-cache deploy faster; failed-adoption rollback verified in the disposable drill.
 
-- [ ] **W0-05 - Vault & machine portability**
+- [x] **W0-05 - Vault & machine portability**
   - Facts: `server/vault.go` keeps `vault.key` under the data dir; OAuth ciphertext is in Postgres; DB password is in `.env`. Moving the DB without `vault.key` makes every OAuth bundle unrecoverable.
   - Steps: add `scripts/backup-forge-state.sh` (pg_dump + `vault.key` + `.env` pointer, mode 0600), document restore in README or `docs/portability.md`, add a Go test that seals a bundle, moves the key file, and re-opens it.
   - Acceptance: documented triplet backup and a passing restore test.
