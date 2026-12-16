@@ -101,7 +101,7 @@ lines.append("")
 lines.append(f"- tasks_now={dict(tasks)}")
 lines.append("")
 if unknown_feeds:
-    lines.append(f"STATUS: unknown — Needs Seam for feeds with zero terminal outcomes: {', '.join(unknown_feeds)}")
+    lines.append(f"STATUS: unknown - Needs Seam for feeds with zero terminal outcomes: {', '.join(unknown_feeds)}")
 else:
     lines.append("STATUS: computable for all feeds (reviewer: confirm sample coverage before claiming healthy-observed)")
 with open(draft, "w") as f:
