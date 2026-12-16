@@ -84,7 +84,7 @@
   - Deliverable: short design in the plan evidence + a table type in `agent/provider` used by W1-05 and W2-05.
   - Acceptance: every later stateful feature names this key.
 
-- [ ] **W0-10 - Generic encrypted credential model** (Codex v2 #3)
+- [x] **W0-10 - Generic encrypted credential model** (Codex v2 #3)
   - Goal: one vault path for every stored secret - OAuth bundles (exists), API keys (today plaintext `llm_profiles.api_key`, verified in `db/config.go`), and per-role endpoint/key overrides - before AgY direct keys or W4-02 exist.
   - Steps: extend `server/vault.go` to API keys with a migration from plaintext, keep `api_key_hint` for display, seal/open only at the provider boundary, never log or return plaintext.
   - Tests: migration round-trip, seal/open, redaction on every API response, rotation.

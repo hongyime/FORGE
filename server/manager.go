@@ -425,6 +425,14 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
+	v := newVault(dir)
+	pg.SetSecretCodec(pgdb.SecretCodec{Seal: v.seal, Open: v.open})
+	if n, err := pg.SealLegacyAPIKeys(); err != nil {
+		pg.Close()
+		return nil, fmt.Errorf("seal legacy api keys: %w", err)
+	} else if n > 0 {
+		log.Printf("[vault] sealed %d legacy API key(s)", n)
+	}
 	if err := pg.RecoverFindingRetests(); err != nil {
 		pg.Close()
 		return nil, fmt.Errorf("recover finding retests: %w", err)
