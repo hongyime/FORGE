@@ -99,7 +99,8 @@
   - Mandatory sanitization (Codex v2 #4): a documented substitution procedure (deterministic fake bearer/refresh tokens, authorization codes, account ids) runs before any fixture is committed; a scanner rejects real-looking secrets; fixtures are reviewed like code.
   - Acceptance: at least one recorded fixture per direct adapter; CI runs offline.
 
-- [ ] **W1-02 - A-101 In-app PKCE login (Claude, Codex, Gemini, Copilot)** (Codex #1, #2)
+- [x] **W1-02 - A-101 In-app PKCE login (Claude, Codex, Gemini, Copilot)** (Codex #1, #2)
+  - Delivered 2026-12-16: Codex in-app login (PKCE + session-bound single-use state). Claude/Gemini/Copilot deliberately unsupported - no verified authorize contract in-repo; they keep bundle import and host brokers. See `.omo/qa/subscription-upgrade/W1-02.md`.
   - Current: `pgOAuthEnroll` imports a completed bundle only; `flow` is a label.
   - Discovery step first: for each provider record authorization URL, client_id/registration source, scopes, redirect URI and code-exchange bundle shape (from Decepticon handlers / t3code adapters / CLI constants), and test them as fixtures.
   - Steps: `agent/oauth/login.go` (`BeginPKCE` S256, `ExchangeCode` -> `Validate*Bundle`); endpoints `POST /api/llm/oauth/{provider}/login|complete`; pending state row bound to a server-side browser-session nonce (HttpOnly cookie) + intended profile id - the existing auth has one shared `FORGE` JWT subject, so user identity alone is not a CSRF boundary (Codex v2 #1) - single use, short TTL, rate limited; define the redirect URI/callback contract per provider; callback rejects a different session/profile; keep `import`.

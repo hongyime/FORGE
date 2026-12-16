@@ -185,6 +185,10 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "OAuth token bundle requires re-login")
 		return
 	}
+	s.saveOAuthProfile(w, pg, req, desc)
+}
+
+func (s *Server) saveOAuthProfile(w http.ResponseWriter, pg *db.DB, req oauthEnrollRequest, desc provider.Descriptor) {
 	p := &db.LLMProfile{ID: req.ID, Name: strings.TrimSpace(req.Name), Model: strings.TrimSpace(req.Model), BaseURL: strings.TrimSpace(req.BaseURL), Kind: "oauth", CredentialSourceRef: desc.Name, Format: desc.Format, CredentialVerificationState: "ready", Streaming: true}
 	if p.Name == "" || p.Model == "" {
 		writeErr(w, 400, "OAuth profile name and model are required")
@@ -208,6 +212,143 @@ func (s *Server) pgOAuthEnroll(w http.ResponseWriter, r *http.Request) {
 	s.invalidateProfileAgents()
 	s.reapplyActiveProfile()
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "state": "ready", "provider": desc.Name})
+}
+
+const oauthSessionCookie = "forge_oauth_session"
+
+const codexOAuthTokenURL = "https://auth.openai.com/oauth/token"
+
+// codexExchange is swapped in tests to avoid the live token endpoint.
+var codexExchange = oauth.ExchangeCodexCode
+
+func oauthSessionNonce(w http.ResponseWriter, r *http.Request) (string, error) {
+	if c, err := r.Cookie(oauthSessionCookie); err == nil && len(c.Value) >= 16 {
+		return c.Value, nil
+	}
+	nonce, err := randomToken(32)
+	if err != nil {
+		return "", err
+	}
+	http.SetCookie(w, &http.Cookie{Name: oauthSessionCookie, Value: nonce, Path: "/api/llm/oauth", MaxAge: 600, HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode})
+	return nonce, nil
+}
+
+func (s *Server) pgOAuthLogin(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	name := r.PathValue("provider")
+	if name != "codex" {
+		writeErr(w, 404, "in-app OAuth login is not supported for this provider")
+		return
+	}
+	var req struct {
+		ProfileID   int64  `json:"profile_id"`
+		RedirectURI string `json:"redirect_uri"`
+		ClientID    string `json:"client_id"`
+	}
+	if !decodeLLMManagementRequest(w, r, &req) {
+		return
+	}
+	if req.RedirectURI == "" {
+		req.RedirectURI = "http://127.0.0.1:1455/auth/callback"
+	}
+	if req.ClientID == "" {
+		req.ClientID = "dynamic_agent_client"
+	}
+	pkce, err := oauth.NewPKCE()
+	if err != nil {
+		writeErr(w, 500, "could not start OAuth login")
+		return
+	}
+	state, err := oauth.NewLoginState()
+	if err != nil {
+		writeErr(w, 500, "could not start OAuth login")
+		return
+	}
+	authURL, err := oauth.CodexAuthorizeURL(pkce.Challenge, state, req.RedirectURI, req.ClientID)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	nonce, err := oauthSessionNonce(w, r)
+	if err != nil {
+		writeErr(w, 500, "could not start OAuth login")
+		return
+	}
+	if err := pg.CreateOAuthLoginState(state, db.OAuthLoginState{Provider: name, ProfileID: req.ProfileID, SessionNonce: nonce, CodeVerifier: pkce.Verifier, RedirectURI: req.RedirectURI, ClientID: req.ClientID}, 10*time.Minute, 5); err != nil {
+		writeErr(w, 500, "could not start OAuth login")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"authorize_url": authURL, "state": state, "expires_in": 600})
+}
+
+// pgOAuthComplete exchanges the authorization code and enrolls the profile. The
+// pending state is bound to the browser-session cookie and is single use.
+func (s *Server) pgOAuthComplete(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	name := r.PathValue("provider")
+	if name != "codex" {
+		writeErr(w, 404, "in-app OAuth login is not supported for this provider")
+		return
+	}
+	var req struct {
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		Model   string `json:"model"`
+		BaseURL string `json:"base_url"`
+		State   string `json:"state"`
+		Code    string `json:"code"`
+	}
+	if !decodeLLMManagementRequest(w, r, &req) {
+		return
+	}
+	if req.State == "" || req.Code == "" {
+		writeErr(w, 400, "state and code are required")
+		return
+	}
+	cookie, err := r.Cookie(oauthSessionCookie)
+	if err != nil || cookie.Value == "" {
+		writeErr(w, 400, "OAuth session cookie is missing; restart the sign-in")
+		return
+	}
+	pending, err := pg.ConsumeOAuthLoginState(req.State, name, cookie.Value)
+	if err != nil {
+		writeErr(w, 400, "OAuth login state is invalid or expired; restart the sign-in")
+		return
+	}
+	if pending.ProfileID != 0 && req.ID != 0 && pending.ProfileID != req.ID {
+		writeErr(w, 400, "OAuth login profile mismatch")
+		return
+	}
+	if req.ID == 0 {
+		req.ID = pending.ProfileID
+	}
+	client, err := oauthHTTPClient("")
+	if err != nil {
+		writeErr(w, 500, "could not complete OAuth login")
+		return
+	}
+	token, err := codexExchange(r.Context(), client, codexOAuthTokenURL, req.Code, pending.CodeVerifier, pending.RedirectURI, pending.ClientID)
+	if err != nil {
+		writeErr(w, 400, "OAuth token exchange failed; restart the sign-in")
+		return
+	}
+	bundle, err := oauth.CodexAuthBundle(token)
+	if err != nil {
+		writeErr(w, 400, "OAuth token exchange returned an unusable bundle")
+		return
+	}
+	desc, ok := provider.Lookup(name)
+	if !ok || desc.NewOAuth == nil {
+		writeErr(w, 404, "unknown OAuth provider")
+		return
+	}
+	s.saveOAuthProfile(w, pg, oauthEnrollRequest{ID: req.ID, Name: req.Name, Model: req.Model, BaseURL: req.BaseURL, Flow: "browser-pkce", TokenBundle: bundle}, desc)
 }
 
 func (s *Server) pgOAuthCredentialAction(w http.ResponseWriter, r *http.Request) {

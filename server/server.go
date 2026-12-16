@@ -1263,6 +1263,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/llm/cli-probe", s.pgCliProbe)
 	mux.HandleFunc("POST /api/llm/profiles/{id}/credential/{action}", s.pgCLICredentialAction)
 	mux.HandleFunc("POST /api/llm/oauth/{provider}/enroll", s.pgOAuthEnroll)
+	mux.HandleFunc("POST /api/llm/oauth/{provider}/login", s.pgOAuthLogin)
+	mux.HandleFunc("POST /api/llm/oauth/{provider}/complete", s.pgOAuthComplete)
 	mux.HandleFunc("POST /api/llm/profiles/{id}/oauth/{action}", s.pgOAuthCredentialAction)
 	// Host-wide installed-CLI discovery: default deep=0 never spends a model
 	// turn; deep=1 opts into readiness probing.
