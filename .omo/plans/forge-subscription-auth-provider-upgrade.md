@@ -78,7 +78,7 @@
   - Interview complete: audience (b) mixed operator + client; direction (a) operations console; density (a) compact; theme (c) both, system preference; motion (b) none - instant; must-not-change (a) backend API contracts and routes only (nav labels, IA and brand are in scope).
   - Acceptance: approved plan + implemented changes verified by lint/typecheck/existing unit tests only.
 
-- [ ] **W0-09 - Provider instance key model** (Codex v1 #4, #11; v2 #2)
+- [x] **W0-09 - Provider instance key model** (Codex v1 #4, #11; v2 #2)
   - Goal: one identity for all persisted per-provider state (cooldown, breaker, free-model pool, status cache, leases) before any of it is written.
   - Key: `(profile_id, credential_source_ref, account_id, role)` with an opaque account id minted by FORGE - NOT `cli_home`. Verified: `db/migrations/0001_initial.sql` scrubs it (`UPDATE llm_profiles SET credential_source_ref='unbound', cli_home=''`) because no host path may be part of a profile. Broker readiness is keyed separately from CLI identity.
   - Deliverable: short design in the plan evidence + a table type in `agent/provider` used by W1-05 and W2-05.
