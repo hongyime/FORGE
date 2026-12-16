@@ -14,6 +14,7 @@ import (
 
 	"forge/agent"
 	"forge/agent/oauth"
+	"forge/agent/providererr"
 	"forge/db"
 	"forge/internal/norma/llm"
 	"forge/internal/norma/transcript"
@@ -83,6 +84,9 @@ func isTaskLLMChainExhausted(err error) bool {
 // network failure, or 5xx does not rotate providers; the response must explicitly
 // identify quota, credits, billing balance, or payment exhaustion.
 func isQuotaExhaustedError(err error) bool {
+	if class, ok := providererr.ClassOf(err); ok {
+		return class == providererr.ClassQuota
+	}
 	return err != nil && agent.IsQuotaExhaustedMessage(err.Error())
 }
 
@@ -478,6 +482,9 @@ func isRetryableStreamError(err error) bool {
 	if isQuotaExhaustedError(err) {
 		return false
 	}
+	if class, ok := providererr.ClassOf(err); ok && (class == providererr.ClassAuth || class == providererr.ClassTerminal) {
+		return false
+	}
 	s := strings.ToLower(err.Error())
 	if strings.Contains(s, "too long") || strings.Contains(s, "context length") ||
 		strings.Contains(s, "context_length") || strings.Contains(s, "maximum context") ||
@@ -498,6 +505,9 @@ func isRetryableStreamError(err error) bool {
 func isTaskFailoverTransientError(err error) bool {
 	if err == nil || isQuotaExhaustedError(err) || errors.Is(err, context.Canceled) {
 		return false
+	}
+	if class, ok := providererr.ClassOf(err); ok {
+		return class == providererr.ClassTransient
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true

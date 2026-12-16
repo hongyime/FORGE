@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"iter"
 	"net/http"
 	"strings"
 	"time"
 
+	"forge/agent/providererr"
 	"forge/internal/norma/llm"
 )
 
@@ -197,7 +197,7 @@ func (p *Gemini) send(ctx context.Context, request llm.CompletionRequest, stream
 		}
 		if resp.StatusCode/100 != 2 {
 			resp.Body.Close()
-			return nil, fmt.Errorf("Gemini OAuth request failed (%d)", resp.StatusCode)
+			return nil, providererr.FromResponse(resp, "gemini")
 		}
 		return resp, nil
 	}

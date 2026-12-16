@@ -113,7 +113,7 @@
 - [ ] **W1-04 - A-103 Sign-in UI**
   - New LLM providers page (`web/src`): provider cards from W0-07, Sign in / Verify / Revoke / Add account, model picker, re-login banner. Vitest with mocked API; no secret rendered. Uses W0-08's design tokens.
 
-- [ ] **W1-05 - A-208 Subscription-first fallback chain** (Codex #6)
+- [x] **W1-05 - A-208 Subscription-first fallback chain** (Codex #6)
   - First: typed provider errors carrying HTTP status, class and `Retry-After` (current adapter errors lose headers - verified no Retry-After handling exists).
   - Policy: `401/403` -> expired profile, no fallback, re-login remediation; `429/quota` -> cooldown that provider, try the next available; `5xx/network` -> bounded retry then next; none available -> explicit terminal state + remediation. Never assume a paid API key exists. Circuit breaker + persisted cooldown keyed per W0-09.
   - Files: `agent/provider.go`, `server/provider_oauth.go`, `server/task_llm.go`.
