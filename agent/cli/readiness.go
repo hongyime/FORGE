@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -99,6 +100,19 @@ type statusOutcome struct {
 	accountHint string
 	quotaStatus string
 	note        string
+	authType    string
+}
+
+func authStateFromOutcome(st statusOutcome) AuthState {
+	a := AuthState{Status: "unknown", Type: st.authType, Label: st.accountHint}
+	if st.definitive {
+		if st.loggedIn {
+			a.Status = "authenticated"
+		} else {
+			a.Status = "unauthenticated"
+		}
+	}
+	return a
 }
 
 var ansiRe = regexp.MustCompile(`(?:\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9:;<=>?]*[ -/]*[@-~]|\x1b[ -~])`)
@@ -414,10 +428,59 @@ func ghStatus(ctx context.Context, gh, codexHome string, extraEnv ...string) sta
 }
 
 func kiroStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
-	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "whoami"), codexHome, extraEnv...)
+	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "whoami", "--format", "json"), codexHome, extraEnv...)
 	if timedOut {
 		return statusOutcome{note: "kiro-cli whoami probe timed out; not verified"}
 	}
+	if strings.Contains(out, "{") {
+		_, apiKeyEnv := os.LookupEnv("KIRO_API_KEY")
+		return kiroAuthFromWhoami(out, ok, apiKeyEnv)
+	}
+	out, ok, timedOut = runStatusCmd(ctx, exe, append(append([]string{}, lead...), "whoami"), codexHome, extraEnv...)
+	if timedOut {
+		return statusOutcome{note: "kiro-cli whoami probe timed out; not verified"}
+	}
+	return kiroTextAuth(out, ok)
+}
+
+// kiroAuthFromWhoami reads the first line of `kiro-cli whoami --format json`;
+// an Identity Center login appends a plain-text Profile block after it.
+func kiroAuthFromWhoami(out string, ok, apiKeyEnv bool) statusOutcome {
+	first := strings.TrimSpace(out)
+	if i := strings.IndexByte(first, '\n'); i >= 0 {
+		first = first[:i]
+	}
+	var who struct {
+		AccountType *string `json:"accountType"`
+		Email       *string `json:"email"`
+		Account     *string `json:"account"`
+	}
+	decoded := json.Unmarshal([]byte(first), &who) == nil
+	switch {
+	case !ok && strings.Contains(out, `"account":null`):
+		return statusOutcome{definitive: true, note: "kiro-cli reports it is not logged in"}
+	case !ok || !decoded:
+		return statusOutcome{note: "kiro-cli whoami gave no definitive answer"}
+	case who.AccountType == nil && who.Email == nil:
+		return statusOutcome{note: "kiro-cli whoami JSON had no account fields"}
+	case apiKeyEnv || strings.EqualFold(deref(who.AccountType), "ApiKey"):
+		return statusOutcome{definitive: true, loggedIn: true, authType: "api_key", accountHint: "AWS / Kiro", quotaStatus: "unproven", note: "API key verified; quota unproven"}
+	}
+	hint := "AWS / Kiro"
+	if email := strings.TrimSpace(deref(who.Email)); email != "" {
+		hint = maskAccountHint(email)
+	}
+	return statusOutcome{definitive: true, loggedIn: true, authType: "oauth", accountHint: hint, quotaStatus: "unproven", note: "login verified; quota unproven"}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func kiroTextAuth(out string, ok bool) statusOutcome {
 	low := strings.ToLower(out)
 	switch {
 	case ok && (strings.Contains(low, "logged in with") || strings.Contains(low, "email:")):
@@ -521,6 +584,7 @@ func usableWith(opts Options, seam discoverySeam) (Discovery, bool) {
 	if opts.CodexHome != "" && seam.codexHome == "" {
 		seam.codexHome = opts.CodexHome
 	}
+	seam.profileID = opts.ProfileID
 	d := discoverOne(context.Background(), name, DiscoverOptions{Deep: 1}, seam)
 	return d, d.Usable()
 }

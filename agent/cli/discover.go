@@ -38,6 +38,20 @@ type Discovery struct {
 	Hint                string `json:"hint"`
 	CredentialSourceRef string `json:"credential_source_ref,omitempty"`
 	AccountHint         string `json:"account_hint,omitempty"`
+	// BrokerReady says the host broker socket exists. It is never an identity:
+	// the broker holds the account host-side, so Auth stays unknown for it.
+	BrokerReady bool `json:"broker_ready"`
+	// Auth is the provider identity view, separate from dispatch readiness.
+	Auth AuthState `json:"auth"`
+}
+
+// AuthState is the non-secret identity view of one provider instance. Label and
+// Email are always masked before they leave the probe.
+type AuthState struct {
+	Status string `json:"status"`         // authenticated | unauthenticated | unknown
+	Type   string `json:"type,omitempty"` // oauth | api_key | broker
+	Label  string `json:"label,omitempty"`
+	Email  string `json:"email,omitempty"`
 }
 
 // Usable is the dispatch gate: an unverified CLI is never routed to.
@@ -81,6 +95,10 @@ type discoverySeam struct {
 	homeDir   string
 	ghPath    string
 	noCache   bool
+	// profileID and sourceID scope the readiness cache to one provider
+	// instance; leaving them empty keeps the host-wide report.
+	profileID int64
+	sourceID  string
 }
 
 // Discover keeps the original bool API: deep=true now means the cheap status
@@ -149,6 +167,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 	d = Discovery{
 		Name:         name,
 		KnownAdapter: isSpec || name == AdapterCodex || isUnsupported,
+		Auth:         AuthState{Status: "unknown"},
 	}
 	home, withAppData := discoveryHome(seam)
 	configure := func() {
@@ -177,6 +196,8 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 				hint = "Google / Antigravity (broker)"
 			}
 			d.AccountHint = hint
+			d.BrokerReady = true
+			d.Auth = AuthState{Status: "unknown", Type: "broker"}
 			d.Verified = true
 			d.NeedsProbe = false
 			d.Remediation = ""
@@ -232,6 +253,8 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		fromMtime: fileMtime(from),
 		level:     opts.level(),
 		home:      home,
+		profileID: seam.profileID,
+		sourceID:  seam.sourceID,
 	}
 	if cacheOn {
 		if row, ok := discoveryCacheGet(key); ok {
@@ -278,6 +301,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		d.NeedsProbe = d.Configured
 		d.Remediation = remediationFor(name)
 	}
+	d.Auth = authStateFromOutcome(st)
 
 	if !d.Verified && d.Configured && d.KnownAdapter && opts.level() >= 2 && name != AdapterCodex {
 		probe := Probe(ctx, Options{Adapter: name, ExePath: exePath, CodexHome: seam.codexHome})

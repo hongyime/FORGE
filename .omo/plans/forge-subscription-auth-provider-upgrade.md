@@ -65,7 +65,7 @@
   - Tests: registry completeness, golden status JSON, no-secret-in-status.
   - Acceptance: `go test ./agent/...`; a fake provider in a test touches one file. Owner T2, Verifier oracle.
 
-- [ ] **W0-07 - F-002 Unified provider status contract** (Codex #7)
+- [x] **W0-07 - F-002 Unified provider status contract** (Codex #7)
   - Goal: `installed, version, auth{status,type,label,email}, models, remediation` per provider **instance**.
   - Steps: extend `agent/cli/discover.go` + `readiness.go` and `/api/system/cli/discover`; cache key = `(adapter, source_id, profile_id)` - never host-wide; separate `broker_ready` (socket exists) from `cli_identity` (auth state). Kiro probe = `kiro-cli whoami --format json` (signed out = `{"account":null}` exit 1; Identity Center prints a Profile block after line 1 - decode first line only, per t3code `provider-kiro/src/server/status.ts`); other stores read via the manifest.
   - Tests: fake CLI fixtures for signed-out / api-key / account / Identity-Center; cache-key isolation test with two profiles.

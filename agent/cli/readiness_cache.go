@@ -14,6 +14,8 @@ type discoveryCacheKey struct {
 	mtime, fromMtime int64
 	level            int
 	home             string
+	profileID        int64
+	sourceID         string
 }
 
 type discoveryCacheEntry struct {
