@@ -13,6 +13,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'web/**'
+            docker:
+              - 'Dockerfile'
+              - 'docker-compose*.yml'
+              - '.github/workflows/build-and-test.yml'
+
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -38,7 +57,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
-          check-latest: true
       - name: ASCII-only source check
         run: bash scripts/check-ascii.sh
       - name: Format check
@@ -59,7 +77,10 @@ jobs:
         run: go build ./...
 
   web:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: web
@@ -81,14 +102,15 @@ jobs:
       - run: npm run build:static
 
   image:
-    needs: [go, web]
+    needs: [changes, go, web]
+    if: always() && (github.event_name == 'push' || needs.changes.outputs.docker == 'true') && needs.go.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
-          check-latest: true
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
