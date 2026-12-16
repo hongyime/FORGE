@@ -103,10 +103,22 @@ export NORDVPN_GID="$forge_deploy_gid"
 forge_compose_ensure_pg_password || die "POSTGRES_PASSWORD unavailable (see forge-compose message above)"
 docker image inspect forge:local >/dev/null 2>&1 || die "forge:local is required to create a rollback"
 echo "deploy: building $version_tag"
-(cd "$repo_dir/web" && npm ci && npm run build:static)
-rm -rf "$repo_dir/server/webui/dist"
-mkdir -p "$repo_dir/server/webui/dist" "$repo_dir/dist/amd64"
-cp -r "$repo_dir/web/out/." "$repo_dir/server/webui/dist/"
+# Rebuild the embedded UI only when web/ content actually changed. The stamp
+# lives in dist/ (not committed); a dirty web tree also invalidates it.
+web_stamp="$repo_dir/dist/.deploy-web.sha256"
+web_hash=$(
+	cd "$repo_dir"
+	{ git ls-files -z web | xargs -0 sha256sum; git status --porcelain web; } 2>/dev/null | sha256sum | cut -d' ' -f1
+)
+if [[ -f "$web_stamp" && "$(cat "$web_stamp")" == "$web_hash" && -d "$repo_dir/web/out" && -d "$repo_dir/server/webui/dist" ]]; then
+	echo "deploy: web/ unchanged since last build; reusing server/webui/dist"
+else
+	(cd "$repo_dir/web" && npm ci && npm run build:static)
+	rm -rf "$repo_dir/server/webui/dist"
+	mkdir -p "$repo_dir/server/webui/dist" "$repo_dir/dist/amd64"
+	cp -r "$repo_dir/web/out/." "$repo_dir/server/webui/dist/"
+	printf '%s' "$web_hash" >"$web_stamp"
+fi
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags embedui -trimpath -ldflags "-X main.version=$revision" -o "$repo_dir/dist/amd64/forge" "$repo_dir/cmd/forge"
 docker build --label "org.opencontainers.image.revision=$revision" --build-arg "WITH_METASPLOIT=${FORGE_WITH_METASPLOIT:-1}" -t "$version_tag" -t "$candidate_tag" "$repo_dir"
 docker run --rm --entrypoint /app/forge "$candidate_tag" -h >/dev/null
