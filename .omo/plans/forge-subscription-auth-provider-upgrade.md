@@ -193,7 +193,16 @@
 Everything in scope incl. Wave 4; Kiro both (ACP first); AgY both; quota-only fallback; multi-account now; Postgres vault; OpenCode free pool; S-403 XL; no worktrees; subagent delegation with smaller models; orchestrator vets per task and per wave; Codex + Momus reviews; frontend revamp (W0-08) runs in parallel with the Go-side work; deploy only at Wave 4 close; Codex reviews every wave; the plan file is committed only after operator approval.
 
 ## Open decisions for the operator
-None blocking. Frontend interview complete; the plan awaits operator approval.
+None blocking. Frontend interview complete; the plan awaits operator approval for the frontend track.
+
+## Run checkpoint 2026-12-16 (autonomous full-send run)
+
+Delivered and pushed (all green): W0-01..W0-07, W0-09, W0-10 (Wave 0 gate record `5591d01f`), W1-01, W1-02 (Codex login; Claude/Gemini/Copilot unsupported by design), W1-05, W1-06, W2-01, W3-03 (verified already present).
+
+Deferred, with reasons:
+- W0-08 / W1-04 (frontend + sign-in UI): needs the operator for the interactive design phases (`web/` only).
+- W1-03 (device code), W2-02/W2-03 (Kiro direct), W2-06 (AgY direct), W2-07 (Pi): no verifiable authorize/API/auth contract in the repo or research clones; `~/.pi/agent` has no auth store. Supply constants or keep the broker paths.
+- W2-04/W2-05 (OpenCode adapter + free-model pool), W3-01/W3-02/W3-04/W3-05, W4-01/W4-02/W4-03: integration-heavy; resume with `go run ./cmd/forge-work resume` in a fresh session.
 
 ## Review trace
 - Codex v1 REVISE (11 findings) -> mapped: #1 W1-02, #2 W1-02, #3 W2-06, #4 W0-09 + W2-01, #5 W2-05, #6 W1-05, #7 W0-07, #8 W1-01, #9 W2-03, #10 W0-03, #11 W0-09 + W4-02.
