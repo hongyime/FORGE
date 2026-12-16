@@ -29,7 +29,7 @@
 
 ## Wave 0 - Housekeeping, foundation, design track
 
-- [ ] **W0-01 - Resolve the CHECK_MANUALLY post-verdict deploy and commit evidence**
+- [x] **W0-01 - Resolve the CHECK_MANUALLY post-verdict deploy and commit evidence**
   - Goal: `main` HEAD is actually deployed (or the deviation is documented and accepted) before we change anything.
   - Current: `.omo/qa/run-contract/post-verdict-deploy-result.md` = deploy_exit 1, deployed `a9b09392` vs expected `fb88b384`, rollback may have restored the previous image. Verdict draft `verdict-draft-window4.md` is unreviewed.
   - Steps: read `.omo/qa/run-contract/post-verdict-deploy.log`; check the live version (`curl -fsS http://127.0.0.1:8787/api/health` and the version endpoint); if the rollback image is live, rerun `scripts/deploy-compose.sh` tunnel-aware and verify version == HEAD; review the verdict draft with the operator; commit the evidence.
@@ -37,7 +37,7 @@
   - Acceptance: deployed version == `fb88b384` or an operator-signed deviation note; result file updated; verdict evidence committed.
   - Owner T2, Verifier Codex.
 
-- [ ] **W0-02 - Pause live FORGE services for the build**
+- [x] **W0-02 - Pause live FORGE services for the build**
   - Steps: record `docker ps`; `scripts/forge-compose.sh stop forge selfscan-scope-refresh`; keep `forge-postgres-1` and `forge-vpn-tunnel`; checksum `feed/scope.txt feed/targets.txt skills/` before and after; never `down -v`.
   - Acceptance: app + selfscan stopped, Postgres healthy, checksums unchanged; restart instructions in evidence.
 
