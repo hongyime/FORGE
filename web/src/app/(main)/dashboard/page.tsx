@@ -18,6 +18,8 @@ import { useTranslations } from "next-intl";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ForgeMark } from "@/components/brand/forge-mark";
+import { PageHeader } from "@/components/page-header";
+import { SeverityChip } from "@/components/severity-chip";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -131,7 +133,6 @@ function SectionTitle({
 
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
-  const tStatus = useTranslations("status");
   const rel = (ts?: string | number) => {
     const v = fmtRel(ts);
     return v === null ? "--" : t("ago", { value: v });
@@ -604,15 +605,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 pb-6">
       {/* -- Header -- */}
-      <div>
-        <div>
-          <div className="flex items-center gap-2">
-            <ForgeMark className="size-6" />
-            <h1 className="font-semibold text-lg tracking-tight">{t("title")}</h1>
-          </div>
-          <p className="text-muted-foreground text-xs">{t("subtitle")}</p>
-        </div>
-      </div>
+      <PageHeader title={t("title")} description={t("subtitle")} actions={<ForgeMark className="size-6" />} />
 
       {(
         [
@@ -683,18 +676,18 @@ export default function DashboardPage() {
               {operationsPoll.lastSuccess ? findings.length : "--"}
             </div>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2.5 text-2xs">
-            <span className="text-rose-700 dark:text-rose-300">
-              {tStatus("severity.critical")} {operationsPoll.lastSuccess ? findingsBySev.critical : "--"}
+          <CardContent className="flex flex-wrap items-center gap-2.5 text-2xs">
+            <span className="flex items-center gap-1">
+              <SeverityChip severity="critical" /> {operationsPoll.lastSuccess ? findingsBySev.critical : "--"}
             </span>
-            <span className="text-red-700 dark:text-red-300">
-              {tStatus("severity.high")} {operationsPoll.lastSuccess ? findingsBySev.high : "--"}
+            <span className="flex items-center gap-1">
+              <SeverityChip severity="high" /> {operationsPoll.lastSuccess ? findingsBySev.high : "--"}
             </span>
-            <span className="text-amber-700 dark:text-amber-300">
-              {tStatus("severity.medium")} {operationsPoll.lastSuccess ? findingsBySev.medium : "--"}
+            <span className="flex items-center gap-1">
+              <SeverityChip severity="medium" /> {operationsPoll.lastSuccess ? findingsBySev.medium : "--"}
             </span>
-            <span className="text-muted-foreground">
-              {tStatus("severity.low")} {operationsPoll.lastSuccess ? findingsBySev.low : "--"}
+            <span className="flex items-center gap-1">
+              <SeverityChip severity="low" /> {operationsPoll.lastSuccess ? findingsBySev.low : "--"}
             </span>
           </CardContent>
         </Card>
