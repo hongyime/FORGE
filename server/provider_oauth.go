@@ -218,8 +218,13 @@ const oauthSessionCookie = "forge_oauth_session"
 
 const codexOAuthTokenURL = "https://auth.openai.com/oauth/token"
 
-// codexExchange is swapped in tests to avoid the live token endpoint.
-var codexExchange = oauth.ExchangeCodexCode
+// The exchange and metadata functions are swapped in tests so no test reaches
+// a live token endpoint.
+var (
+	codexExchange       = oauth.ExchangeCodexCode
+	claudeExchange      = oauth.ExchangeClaudeCode
+	claudeClientIDFetch = oauth.FetchClaudeClientID
+)
 
 func oauthSessionNonce(w http.ResponseWriter, r *http.Request) (string, error) {
 	if c, err := r.Cookie(oauthSessionCookie); err == nil && len(c.Value) >= 16 {
@@ -239,7 +244,7 @@ func (s *Server) pgOAuthLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("provider")
-	if name != "codex" {
+	if name != "codex" && name != "claude" {
 		writeErr(w, 404, "in-app OAuth login is not supported for this provider")
 		return
 	}
@@ -251,12 +256,6 @@ func (s *Server) pgOAuthLogin(w http.ResponseWriter, r *http.Request) {
 	if !decodeLLMManagementRequest(w, r, &req) {
 		return
 	}
-	if req.RedirectURI == "" {
-		req.RedirectURI = "http://127.0.0.1:1455/auth/callback"
-	}
-	if req.ClientID == "" {
-		req.ClientID = "dynamic_agent_client"
-	}
 	pkce, err := oauth.NewPKCE()
 	if err != nil {
 		writeErr(w, 500, "could not start OAuth login")
@@ -267,10 +266,37 @@ func (s *Server) pgOAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "could not start OAuth login")
 		return
 	}
-	authURL, err := oauth.CodexAuthorizeURL(pkce.Challenge, state, req.RedirectURI, req.ClientID)
-	if err != nil {
-		writeErr(w, 400, err.Error())
-		return
+	var authURL string
+	switch name {
+	case "codex":
+		if req.RedirectURI == "" {
+			req.RedirectURI = "http://127.0.0.1:1455/auth/callback"
+		}
+		if req.ClientID == "" {
+			req.ClientID = "dynamic_agent_client"
+		}
+		authURL, err = oauth.CodexAuthorizeURL(pkce.Challenge, state, req.RedirectURI, req.ClientID)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	case "claude":
+		req.RedirectURI = oauth.ClaudeLoginRedirect
+		client, cerr := oauthHTTPClient("")
+		if cerr != nil {
+			writeErr(w, 500, "could not start OAuth login")
+			return
+		}
+		req.ClientID, err = claudeClientIDFetch(r.Context(), client, oauth.ClaudeClientMetadataURL)
+		if err != nil {
+			writeErr(w, 502, "could not fetch claude client metadata")
+			return
+		}
+		authURL, err = oauth.ClaudeAuthorizeURL(req.ClientID, pkce.Challenge, state)
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
 	}
 	nonce, err := oauthSessionNonce(w, r)
 	if err != nil {
@@ -292,7 +318,7 @@ func (s *Server) pgOAuthComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("provider")
-	if name != "codex" {
+	if name != "codex" && name != "claude" {
 		writeErr(w, 404, "in-app OAuth login is not supported for this provider")
 		return
 	}
@@ -333,12 +359,23 @@ func (s *Server) pgOAuthComplete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "could not complete OAuth login")
 		return
 	}
-	token, err := codexExchange(r.Context(), client, codexOAuthTokenURL, req.Code, pending.CodeVerifier, pending.RedirectURI, pending.ClientID)
-	if err != nil {
-		writeErr(w, 400, "OAuth token exchange failed; restart the sign-in")
-		return
+	var bundle []byte
+	switch name {
+	case "codex":
+		token, xerr := codexExchange(r.Context(), client, codexOAuthTokenURL, req.Code, pending.CodeVerifier, pending.RedirectURI, pending.ClientID)
+		if xerr != nil {
+			writeErr(w, 400, "OAuth token exchange failed; restart the sign-in")
+			return
+		}
+		bundle, err = oauth.CodexAuthBundle(token)
+	case "claude":
+		token, xerr := claudeExchange(r.Context(), client, oauth.ClaudeTokenURL, req.Code, pending.CodeVerifier, pending.ClientID)
+		if xerr != nil {
+			writeErr(w, 400, "OAuth token exchange failed; restart the sign-in")
+			return
+		}
+		bundle, err = oauth.ClaudeAuthBundle(token)
 	}
-	bundle, err := oauth.CodexAuthBundle(token)
 	if err != nil {
 		writeErr(w, 400, "OAuth token exchange returned an unusable bundle")
 		return

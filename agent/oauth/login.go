@@ -32,6 +32,7 @@ const (
 	ClaudeAuthorizeBase     = "https://claude.com/cai/oauth/authorize"
 	ClaudeClientMetadataURL = "https://claude.ai/oauth/claude-code-client-metadata"
 	ClaudeLoginRedirect     = "https://platform.claude.com/oauth/code/callback"
+	ClaudeTokenURL          = "https://platform.claude.com/v1/oauth/token"
 	ClaudeLoginScope        = "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
 )
 
