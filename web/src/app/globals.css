@@ -51,12 +51,19 @@
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --text-2xs: 0.6875rem;
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-sev-info: var(--sev-info);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 /* Default theme styles (used when no data-theme-preset is set or when 'default' is selected).
 These serve as the fallback; there is no separate default.css file. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.375rem;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -92,6 +99,15 @@ These serve as the fallback; there is no separate default.css file. */
   --font-mono: var(--font-geist-mono);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+
+  /* data semantics: severity and operational state, never decoration */
+  --sev-critical: oklch(0.577 0.245 27.325);
+  --sev-high: oklch(0.646 0.222 41.116);
+  --sev-medium: oklch(0.769 0.188 70.08);
+  --sev-low: oklch(0.723 0.219 149.579);
+  --sev-info: oklch(0.685 0.169 237.323);
+  --success: oklch(0.723 0.219 149.579);
+  --warning: oklch(0.769 0.188 70.08);
 }
 
 .dark {
@@ -126,6 +142,18 @@ These serve as the fallback; there is no separate default.css file. */
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.64 0.17 36.44);
+}
+
+/* Operator choice: no motion. State changes are instant. */
+@media (prefers-reduced-motion: no-preference) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer base {
