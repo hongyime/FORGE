@@ -4,8 +4,9 @@ import * as React from "react";
 
 import Link from "next/link";
 
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import type { Task } from "@/lib/types";
 
@@ -26,40 +27,54 @@ export default function TasksPage() {
   React.useEffect(load, [load]);
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div>
-        <h1 className="font-semibold text-xl tracking-tight">Tasks</h1>
-        <p className="text-muted-foreground text-sm">
-          Task execution is activated programmatically. This dashboard is read-only.
-        </p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Task inventory</CardTitle>
-          <CardDescription>
-            {tasks.length} task{tasks.length === 1 ? "" : "s"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {error && <p className="text-destructive text-sm">{error}</p>}
-          {tasks.map((task) => (
-            <div key={task.id} className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">
-              <Link
-                className="min-w-0 flex-1 font-medium hover:underline"
-                href={`/function/tasks/detail?id=${encodeURIComponent(task.id)}`}
-              >
-                {task.name || task.description || task.id}
-              </Link>
-              <span className="font-mono text-muted-foreground text-xs">{task.id}</span>
-              <span className="rounded border px-2 py-0.5 text-xs">{task.status}</span>
-            </div>
-          ))}
-          {!error && tasks.length === 0 && <p className="text-muted-foreground text-sm">No tasks found.</p>}
+    <div className="flex flex-1 flex-col gap-4">
+      <PageHeader
+        title="Tasks"
+        description="Task execution is activated programmatically. This view is read-only."
+        actions={
           <Button variant="outline" size="sm" onClick={load}>
             Refresh
           </Button>
-        </CardContent>
-      </Card>
+        }
+      />
+      {error && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive text-xs">
+          {error}
+        </p>
+      )}
+      {!error && tasks.length === 0 ? (
+        <EmptyState title="No tasks found" hint="Tasks appear here once a campaign or intake creates them." />
+      ) : (
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50 text-left text-2xs text-muted-foreground uppercase tracking-wide">
+                <th className="px-3 py-2 font-medium">Task</th>
+                <th className="px-3 py-2 font-medium">ID</th>
+                <th className="px-3 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((task) => (
+                <tr key={task.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <td className="max-w-0 truncate px-3 py-1.5">
+                    <Link
+                      className="font-medium hover:underline"
+                      href={`/function/tasks/detail?id=${encodeURIComponent(task.id)}`}
+                    >
+                      {task.name || task.description || task.id}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-1.5 font-mono text-muted-foreground text-xs">{task.id}</td>
+                  <td className="px-3 py-1.5">
+                    <span className="rounded-sm border px-1.5 py-0.5 font-mono text-2xs uppercase">{task.status}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
