@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPKCEAndStateShape(t *testing.T) {
@@ -98,6 +99,88 @@ func TestExchangeCodexCode(t *testing.T) {
 	}
 	if err := ValidateCodexAuthJSON(bundle); err != nil {
 		t.Fatalf("bundle does not validate: %v", err)
+	}
+}
+
+func TestClaudeAuthorizeURL(t *testing.T) {
+	pkce, _ := NewPKCE()
+	state, _ := NewLoginState()
+	raw, err := ClaudeAuthorizeURL("fixture-client", pkce.Challenge, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Scheme != "https" || u.Host != "claude.com" || u.Path != "/cai/oauth/authorize" {
+		t.Fatalf("wrong endpoint: %s", raw)
+	}
+	q := u.Query()
+	for key, want := range map[string]string{
+		"client_id": "fixture-client", "response_type": "code", "redirect_uri": ClaudeLoginRedirect,
+		"scope": ClaudeLoginScope, "code_challenge": pkce.Challenge, "code_challenge_method": "S256", "state": state,
+	} {
+		if got := q.Get(key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	if _, err := ClaudeAuthorizeURL("", pkce.Challenge, state); err == nil {
+		t.Error("empty client id accepted")
+	}
+	if _, err := ClaudeAuthorizeURL("fixture-client", "short", state); err == nil {
+		t.Error("short challenge accepted")
+	}
+}
+
+func TestFetchClaudeClientID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"client_id":"fixture-metadata-client"}`))
+	}))
+	defer srv.Close()
+	got, err := FetchClaudeClientID(context.Background(), srv.Client(), srv.URL)
+	if err != nil || got != "fixture-metadata-client" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	srv.Close()
+	if _, err := FetchClaudeClientID(context.Background(), srv.Client(), srv.URL); err == nil {
+		t.Fatal("expected an error for an unreachable metadata endpoint")
+	}
+}
+
+func TestExchangeClaudeCode(t *testing.T) {
+	var body map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		if ct := r.Header.Get("content-type"); ct != "application/json" {
+			t.Errorf("content-type = %q", ct)
+		}
+		_, _ = w.Write([]byte(`{"access_token":"fixture-access","refresh_token":"fixture-refresh","expires_in":600}`))
+	}))
+	defer srv.Close()
+	tok, err := ExchangeClaudeCode(context.Background(), srv.Client(), srv.URL+"/token", "the-code", "the-verifier", "fixture-client")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tok.AccessToken != "fixture-access" || tok.RefreshToken != "fixture-refresh" || tok.ExpiresAt <= time.Now().Unix() {
+		t.Fatalf("token = %+v", tok)
+	}
+	for k, want := range map[string]string{
+		"grant_type": "authorization_code", "code": "the-code", "client_id": "fixture-client",
+		"code_verifier": "the-verifier", "redirect_uri": ClaudeLoginRedirect,
+	} {
+		if body[k] != want {
+			t.Errorf("%s = %q, want %q", k, body[k], want)
+		}
+	}
+	bundle, err := ClaudeAuthBundle(tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateClaudeBundle(bundle); err != nil {
+		t.Fatalf("bundle invalid: %v", err)
 	}
 }
 
