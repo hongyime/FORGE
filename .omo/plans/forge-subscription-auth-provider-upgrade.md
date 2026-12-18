@@ -136,8 +136,9 @@
   - Tests: fake whoami outputs; signed-out remediation; turn timeout/cancel.
   - Delivered 2026-12-18: broker turn prefers the ACP transport (handshake verified against the real binary), chat stays as a startup-only fallback; permissions always refused; timeout/cancel covered. Evidence: `.omo/qa/subscription-upgrade/W2-02.md`.
 
-- [ ] **W2-03 - A-201b Kiro sqlite direct path (second)** (Codex #9)
+- [x] **W2-03 - A-201b Kiro sqlite direct path (second)** (Codex #9)
   - Today only the broker socket is mounted. Specify: a read-only mount of `~/.local/share/kiro-cli/data.sqlite3` (compose optional-auth file or manifest), WAL-consistent reads (immutable/snapshot copy, never write), token shape mapping, and broker-vs-direct selection tests. Re-login states never silently fall back.
+  - Delivered 2026-12-18: bounded snapshot-copy reader, redacted token mapping, readiness integration, opt-in compose mount; broker > direct > whoami with no fallback on re-login. Evidence: `.omo/qa/subscription-upgrade/W2-03.md`.
 
 - [ ] **W2-04 - A-202 OpenCode adapter upgrade**
   - Parse `auth.json` entries by type, non-interactive probe, expose models. Reference: t3code `packages/provider-opencode/src/server/v2/`.

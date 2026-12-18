@@ -316,6 +316,9 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 		}
 		return ghStatus(ctx, gh, seam.codexHome, credEnv...)
 	case "kiro-cli":
+		if out, ok := kiroStoreStatus(credPath); ok {
+			return out
+		}
 		return kiroStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	}
 	return statusOutcome{}
