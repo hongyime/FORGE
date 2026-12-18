@@ -130,10 +130,11 @@
 - [ ] **W2-01 - A-206 Multi-account provider instances (first in wave)** (Codex v1 #4; v2 #2)
   - Per-profile config dirs (`CLAUDE_CONFIG_DIR`, `CODEX_HOME` shadow homes) resolved at runtime from the opaque account id (W0-09) - `cli_home` stays scrubbed in the DB; per-instance probes (W0-07 keys); UI account switcher; persisted state keyed per W0-09.
 
-- [ ] **W2-02 - A-201a Kiro ACP/broker path**
+- [x] **W2-02 - A-201a Kiro ACP/broker path**
   - Probe `kiro-cli whoami --format json`; long-lived `kiro-cli acp --agent-engine=v3 --auth-method=cli` subprocess (one turn at a time, bounded), or extend the existing broker. Kiro owns its tokens; nothing stored.
   - Reference: t3code `packages/provider-kiro/src/server/{status,acpSupport}.ts`.
   - Tests: fake whoami outputs; signed-out remediation; turn timeout/cancel.
+  - Delivered 2026-12-18: broker turn prefers the ACP transport (handshake verified against the real binary), chat stays as a startup-only fallback; permissions always refused; timeout/cancel covered. Evidence: `.omo/qa/subscription-upgrade/W2-02.md`.
 
 - [ ] **W2-03 - A-201b Kiro sqlite direct path (second)** (Codex #9)
   - Today only the broker socket is mounted. Specify: a read-only mount of `~/.local/share/kiro-cli/data.sqlite3` (compose optional-auth file or manifest), WAL-consistent reads (immutable/snapshot copy, never write), token shape mapping, and broker-vs-direct selection tests. Re-login states never silently fall back.

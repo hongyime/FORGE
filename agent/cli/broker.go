@@ -104,6 +104,27 @@ func ServeBroker(ctx context.Context, socket, adapter, exe string) error {
 	if strings.TrimSpace(exe) == "" {
 		exe = spec.Bin
 	}
+	if strings.EqualFold(strings.TrimSpace(adapter), "kiro-cli") {
+		return serveBroker(ctx, socket, adapter, func(ctx context.Context, prompt string) (string, error) {
+			text, err := kiroACPComplete(ctx, exe, prompt)
+			if err == nil {
+				return text, nil
+			}
+			if !errors.Is(err, errACPStart) {
+				return "", err
+			}
+			// kiro-cli without a usable ACP engine keeps the chat transport.
+			chat, cerr := NewText(Options{Adapter: adapter, Model: "default", ExePath: exe, TurnTimeout: brokerTurnLimit})
+			if cerr != nil {
+				return "", err
+			}
+			msg, _, _, cerr := chat.Complete(ctx, llm.CompletionRequest{Messages: []llm.Message{llm.UserText(prompt)}})
+			if cerr != nil {
+				return "", cerr
+			}
+			return msg.Text(), nil
+		})
+	}
 	provider, err := NewText(Options{Adapter: adapter, Model: "default", ExePath: exe, TurnTimeout: brokerTurnLimit})
 	if err != nil {
 		return err
