@@ -24,6 +24,7 @@ import (
 	"forge/agent"
 	"forge/agent/creds"
 	"forge/agent/oauth"
+	"forge/agent/provider"
 	"forge/agent/recipes"
 	"forge/config"
 	"forge/db"
@@ -742,7 +743,11 @@ func (s *Server) profileConfig(p *db.LLMProfile) agent.Config {
 			CredentialSourceRef: p.CredentialSourceRef,
 			ProfileID:           p.ID,
 
-			Threads: s.m.pg,
+			Threads:   s.m.pg,
+			ModelPool: s.m.pg,
+		}
+		if key, err := provider.NewInstanceKey(p.ID, p.CredentialSourceRef, ""); err == nil {
+			cfg.InstanceKey = key.String()
 		}
 	} else {
 		cfg = agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy)

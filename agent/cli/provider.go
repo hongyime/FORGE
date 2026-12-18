@@ -137,6 +137,10 @@ type Options struct {
 	MaxPromptBytes int
 	MaxStdoutBytes int
 	MaxStderrBytes int
+	// ModelPool rotates across a provider's free models when set; InstanceKey
+	// scopes the pool to one provider instance.
+	ModelPool   ModelPool
+	InstanceKey string
 }
 
 // Codex implements llm.Provider by driving `codex exec` subprocesses.

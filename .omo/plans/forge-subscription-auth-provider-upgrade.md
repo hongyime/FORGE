@@ -144,10 +144,11 @@
   - Parse `auth.json` entries by type, non-interactive probe, expose models. Reference: t3code `packages/provider-opencode/src/server/v2/`.
   - Delivered 2026-12-16: auth-store probe (provider names only) with fallback to the bounded `auth list`. Delivered 2026-12-18: model catalog exposure (`opencode models`). Pool rotation is W2-05. Evidence: `.omo/qa/subscription-upgrade/W2-04-W2-07.md`.
 
-- [ ] **W2-05 - A-207 OpenCode free-model pool rotation** (Codex #5)
+- [x] **W2-05 - A-207 OpenCode free-model pool rotation** (Codex #5)
   - Persisted pool `{model, state, cooldown_until, last_error_class, consecutive_failures}`; selection healthy -> priority -> LRU; 429 honors `Retry-After` else exponential cooldown; single in-flight per model enforced by a fenced lease table (owner, expires_at, fencing token - not an advisory lock, which is not persisted state; Codex v2 #5) with stale-lease recovery; state survives restart; exposed in the provider status API/UI.
   - Tests: concurrent workers, crash/restart, stale lease, cooldown math.
   - Context: Codex/ChatGPT limits are shared across models; OpenCode free-model limits are per-model and undocumented - react, never predict.
+  - Delivered 2026-12-18: fenced-lease pool table, selection/cooldown/rotation wired through the CLI adapter, pool exposed in the discover API; UI rendering remains in the operator-gated frontend track. Evidence: `.omo/qa/subscription-upgrade/W2-05.md`.
 
 - [ ] **W2-06 - A-203 AgY direct API-key/Vertex path** (Codex #3)
   - Keep the secret-service broker for Google-account sign-in; add a direct provider for API key / Vertex (no keyring). Direct keys go through the vault (not plaintext `api_key`): seal on save, migration for existing rows if any, redaction + rotation tests. Docs: t3code `docs/user/providers-antigravity.md`.

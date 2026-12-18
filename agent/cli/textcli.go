@@ -138,7 +138,9 @@ func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(ll
 	}
 	defer os.RemoveAll(dir) // best-effort scratch cleanup; never blocks teardown
 
-	text, err := p.attempt(ctx, dir, prompt)
+	model, lease := p.acquirePoolModel(ctx)
+	text, err := p.attempt(ctx, dir, prompt, model)
+	p.releasePoolModel(lease, err)
 	if err != nil {
 		return "", err
 	}
@@ -152,8 +154,8 @@ func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(ll
 
 // attempt runs the spawn-retry ladder: only a failed Start is retried, and
 // classified process failures are terminal (same policy as codex turns).
-func (p *Text) attempt(ctx context.Context, dir, prompt string) (string, error) {
-	argv := turnArgv(p.spec, p.lead, p.opts.Model, prompt)
+func (p *Text) attempt(ctx context.Context, dir, prompt, model string) (string, error) {
+	argv := turnArgv(p.spec, p.lead, model, prompt)
 	stdinPrompt := ""
 	if p.spec.Prompt == PromptStdin {
 		stdinPrompt = prompt

@@ -80,6 +80,9 @@ type Config struct {
 	CredentialSourceRef string
 	ProfileID           int64
 	Threads             cli.ThreadStore
+	// ModelPool rotates a CLI provider's free models; InstanceKey scopes it.
+	ModelPool   cli.ModelPool
+	InstanceKey string
 }
 
 // cliOptions maps the shared config onto the cli adapter surface. Spawn-retry
@@ -100,6 +103,8 @@ func (c Config) cliOptions() (cli.Options, error) {
 		TurnTimeout:     120 * time.Second,
 		Threads:         c.Threads,
 		Proxy:           c.Proxy,
+		ModelPool:       c.ModelPool,
+		InstanceKey:     c.InstanceKey,
 	}
 	if c.ProfileID == 0 && strings.TrimSpace(c.CredentialSourceRef) == "" {
 		return opts, nil // direct package users/tests have no persisted profile.

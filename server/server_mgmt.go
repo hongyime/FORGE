@@ -26,6 +26,7 @@ import (
 	"forge/agent"
 	"forge/agent/cli"
 	"forge/agent/creds"
+	"forge/agent/provider"
 	"forge/config"
 	"forge/db"
 	"forge/internal/norma/llm"
@@ -2262,24 +2263,78 @@ func (s *Server) pgCliDiscoverProbe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) writeCLIDiscovery(w http.ResponseWriter, r *http.Request, opts cli.DiscoverOptions) {
 	rows := cli.DiscoverWithOptions(r.Context(), opts)
 	_, hasEnvKey := agent.FromEnv()
-	profileCount := 0
+	var profiles []*db.LLMProfile
 	if s.m != nil && s.m.PG() != nil {
-		if profiles, err := s.m.PG().ListProfiles(); err == nil {
-			profileCount = len(profiles)
-		}
+		profiles, _ = s.m.PG().ListProfiles()
 	}
 	writeJSON(w, 200, map[string]any{
-		"count":      len(rows),
-		"discovered": rows,
+		"count":       len(rows),
+		"discovered":  rows,
+		"model_pools": s.cliModelPools(r.Context(), rows, profiles),
 		// Optional cloud-enumerator binaries share this readiness surface so an
 		// operator sees present/supported/ready next to the agent CLIs.
 		"cloud_enumerators": s.cloudEnumProbes(),
 		"auto_provision": autoProvisionInfo(
 			strings.TrimSpace(os.Getenv("FORGE_AUTO_PROVISION")) == "0",
 			hasEnvKey,
-			profileCount,
+			len(profiles),
 		),
 	})
+}
+
+// cliModelPools syncs each OpenCode CLI profile's free-model pool with the
+// discovered catalog and returns its state. Free models are the ones the
+// provider itself names "-free"; limits are per model and undocumented, so the
+// pool only reacts to failures it actually sees.
+func (s *Server) cliModelPools(ctx context.Context, rows []cli.Discovery, profiles []*db.LLMProfile) []map[string]any {
+	out := []map[string]any{}
+	var free []string
+	for _, row := range rows {
+		if row.Name != "opencode" {
+			continue
+		}
+		for _, m := range row.Models {
+			if strings.HasSuffix(m, "-free") {
+				free = append(free, m)
+			}
+		}
+	}
+	for _, p := range profiles {
+		if p == nil || p.Kind != "cli" || !strings.EqualFold(p.CLIAdapter, "opencode") {
+			continue
+		}
+		key, err := provider.NewInstanceKey(p.ID, p.CredentialSourceRef, "")
+		if err != nil {
+			continue
+		}
+		entries, err := s.m.pg.ModelPool(ctx, key.String())
+		if err != nil {
+			continue
+		}
+		if len(free) > 0 && !sameModelSet(entries, free) {
+			if err := s.m.pg.SeedModelPool(ctx, key.String(), free); err == nil {
+				entries, _ = s.m.pg.ModelPool(ctx, key.String())
+			}
+		}
+		out = append(out, map[string]any{"profile_id": p.ID, "account": key.AccountID, "models": entries})
+	}
+	return out
+}
+
+func sameModelSet(entries []db.ModelPoolEntry, models []string) bool {
+	if len(entries) != len(models) {
+		return false
+	}
+	have := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		have[e.Model] = true
+	}
+	for _, m := range models {
+		if !have[m] {
+			return false
+		}
+	}
+	return true
 }
 
 func cliDiscoverOptions(r *http.Request, allowProbe bool) (cli.DiscoverOptions, error) {
