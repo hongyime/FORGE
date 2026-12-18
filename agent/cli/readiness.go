@@ -254,6 +254,13 @@ func pathExists(p string) bool {
 	return err == nil
 }
 
+// socketExists requires a real Unix socket: a stale regular file at the
+// broker path must never be reported as a ready broker.
+func socketExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && info.Mode()&os.ModeSocket != 0
+}
+
 func remediationFor(name string) string {
 	if name == "copilot" {
 		if _, err := exec.LookPath("gh"); err != nil {
@@ -265,7 +272,7 @@ func remediationFor(name string) string {
 
 func checkStatus(ctx context.Context, name, exe string, lead []string, seam discoverySeam) statusOutcome {
 	if sock := brokerSocketFor(name); sock != "" {
-		if pathExists(sock) {
+		if socketExists(sock) {
 			hint := name + " (broker)"
 			if name == "agy" {
 				hint = "Google / Antigravity (broker)"

@@ -138,7 +138,10 @@ func (p *Text) turn(ctx context.Context, req llm.CompletionRequest, emit func(ll
 	}
 	defer os.RemoveAll(dir) // best-effort scratch cleanup; never blocks teardown
 
-	model, lease := p.acquirePoolModel(ctx)
+	model, lease, err := p.acquirePoolModel(ctx)
+	if err != nil {
+		return "", err
+	}
 	text, err := p.attempt(ctx, dir, prompt, model)
 	p.releasePoolModel(lease, err)
 	if err != nil {

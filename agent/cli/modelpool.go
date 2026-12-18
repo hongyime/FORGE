@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	"forge/agent/providererr"
@@ -27,6 +28,9 @@ type ModelPool interface {
 	AcquireModel(ctx context.Context, instanceKey, owner string, lease time.Duration) (ModelLease, bool, error)
 	ReleaseModel(ctx context.Context, lease ModelLease, errorClass string, cooldown time.Duration) error
 }
+
+// ErrModelPoolExhausted means the pool has models but none is eligible now.
+var ErrModelPoolExhausted = errors.New("every pooled model is leased or cooling down")
 
 const (
 	ModelCooldownBase = 30 * time.Second
@@ -64,17 +68,23 @@ func newLeaseOwner() string {
 	return "forge-" + hex.EncodeToString(raw)
 }
 
-// acquirePoolModel leases the next healthy free model when the pool is wired,
-// otherwise it keeps the configured model.
-func (p *Text) acquirePoolModel(ctx context.Context) (string, *ModelLease) {
+// acquirePoolModel leases the next healthy free model when the pool is wired.
+// An exhausted pool is terminal (quota-like) instead of silently running a
+// cooling model; a pool error (DB down) keeps dispatch available.
+func (p *Text) acquirePoolModel(ctx context.Context) (string, *ModelLease, error) {
 	if p.opts.ModelPool == nil || p.opts.InstanceKey == "" {
-		return p.opts.Model, nil
+		return p.opts.Model, nil, nil
 	}
 	lease, ok, err := p.opts.ModelPool.AcquireModel(ctx, p.opts.InstanceKey, newLeaseOwner(), modelLeaseTTL)
-	if err != nil || !ok {
-		return p.opts.Model, nil
+	switch {
+	case errors.Is(err, ErrModelPoolExhausted):
+		return "", nil, fmt.Errorf("%w: every pooled free model is leased or cooling down", ErrQuotaExhausted)
+	case err != nil:
+		return p.opts.Model, nil, nil
+	case !ok:
+		return p.opts.Model, nil, nil
 	}
-	return lease.Model, &lease
+	return lease.Model, &lease, nil
 }
 
 // releasePoolModel records the turn outcome: a quota failure cools the model

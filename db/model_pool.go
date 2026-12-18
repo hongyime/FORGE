@@ -47,7 +47,10 @@ func (d *DB) SeedModelPool(ctx context.Context, instanceKey string, models []str
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM provider_model_pool WHERE instance_key=$1 AND NOT (model = ANY($2))`, instanceKey, clean); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM provider_model_pool
+WHERE instance_key=$1 AND NOT (model = ANY($2))
+  AND (lease_expires_at IS NULL OR lease_expires_at <= now())
+  AND (cooldown_until IS NULL OR cooldown_until <= now())`, instanceKey, clean); err != nil {
 		return fmt.Errorf("model pool seed delete: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO provider_model_pool(instance_key, model)
@@ -85,6 +88,13 @@ WHERE (p.instance_key, p.model) = (
 RETURNING p.model, p.fencing_token, p.consecutive_failures`,
 		instanceKey, owner, time.Now().Add(lease)).Scan(&l.Model, &l.Token, &l.Failures)
 	if errors.Is(err, sql.ErrNoRows) {
+		var exists bool
+		if qerr := d.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM provider_model_pool WHERE instance_key=$1)`, instanceKey).Scan(&exists); qerr != nil {
+			return cli.ModelLease{}, false, fmt.Errorf("model pool acquire: %w", qerr)
+		}
+		if exists {
+			return cli.ModelLease{}, false, cli.ErrModelPoolExhausted
+		}
 		return cli.ModelLease{}, false, nil
 	}
 	if err != nil {

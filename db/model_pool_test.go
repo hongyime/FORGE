@@ -2,9 +2,12 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
+
+	"forge/agent/cli"
 )
 
 func modelPoolKey(t *testing.T, d *DB) string {
@@ -135,4 +138,97 @@ func TestModelPoolSurvivesRestart(t *testing.T) {
 	if entries[0].LastErrorClass != "quota" || entries[0].ConsecutiveFailures != 1 || entries[0].CooldownUntil.IsZero() {
 		t.Fatalf("pool state lost across restart: %+v", entries[0])
 	}
+}
+
+func TestModelPoolConcurrentAcquiresAreExclusive(t *testing.T) {
+	dsn := testDSN(t)
+	key := fmt.Sprintf("pool-conc-%d", time.Now().UnixNano())
+	setup, err := Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	models := []string{"provider/a-free", "provider/b-free", "provider/c-free"}
+	if err := setup.SeedModelPool(ctx, key, models); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = setup.Exec(`DELETE FROM provider_model_pool WHERE instance_key=$1`, key) }()
+
+	const workers = 6
+	results := make(chan string, workers)
+	for i := 0; i < workers; i++ {
+		go func(i int) {
+			d, err := Open(dsn)
+			if err != nil {
+				results <- "open-error"
+				return
+			}
+			defer d.Close()
+			lease, ok, err := d.AcquireModel(ctx, key, fmt.Sprintf("w%d", i), time.Minute)
+			switch {
+			case errors.Is(err, cli.ErrModelPoolExhausted):
+				results <- ""
+			case err != nil:
+				results <- "acquire-error"
+			case ok:
+				results <- lease.Model
+			default:
+				results <- ""
+			}
+		}(i)
+	}
+	seen := map[string]int{}
+	for i := 0; i < workers; i++ {
+		seen[<-results]++
+	}
+	if seen["open-error"] > 0 || seen["acquire-error"] > 0 {
+		t.Fatalf("concurrent acquire errors: %v", seen)
+	}
+	for _, m := range models {
+		if seen[m] != 1 {
+			t.Fatalf("model %s leased %d times, want exactly 1 (all: %v)", m, seen[m], seen)
+		}
+	}
+	if seen[""] != workers-len(models) {
+		t.Fatalf("expected %d empty results, got %v", workers-len(models), seen)
+	}
+}
+
+func TestModelPoolRecoversCrashedLeaseAfterRestart(t *testing.T) {
+	dsn := testDSN(t)
+	key := fmt.Sprintf("pool-crash-%d", time.Now().UnixNano())
+	ctx := context.Background()
+	d1, err := Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d1.SeedModelPool(ctx, key, []string{"provider/a-free"}); err != nil {
+		t.Fatal(err)
+	}
+	crashed, ok, err := d1.AcquireModel(ctx, key, "crashed-worker", 80*time.Millisecond)
+	if err != nil || !ok {
+		t.Fatalf("acquire = %+v ok=%v err=%v", crashed, ok, err)
+	}
+	if err := d1.Close(); err != nil { // no release: simulates a killed worker
+		t.Fatal(err)
+	}
+	d2, err := Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2.Close()
+	defer func() { _, _ = d2.Exec(`DELETE FROM provider_model_pool WHERE instance_key=$1`, key) }()
+	time.Sleep(100 * time.Millisecond)
+	fresh, ok, err := d2.AcquireModel(ctx, key, "new-worker", time.Minute)
+	if err != nil || !ok || fresh.Model != crashed.Model || fresh.Token != crashed.Token+1 {
+		t.Fatalf("stale lease not recovered after restart: crashed=%+v fresh=%+v ok=%v err=%v", crashed, fresh, ok, err)
+	}
+	if err := d2.ReleaseModel(ctx, crashed, "quota", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := d2.ModelPool(ctx, key)
+	if err != nil || len(entries) != 1 || !entries[0].Leased || entries[0].CooldownUntil.After(time.Now()) {
+		t.Fatalf("stale release after restart clobbered the lease: %+v err=%v", entries, err)
+	}
+	_ = d2.ReleaseModel(ctx, fresh, "", 0)
 }

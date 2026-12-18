@@ -147,11 +147,7 @@ func TestKiroStoreNeedsNoWhoami(t *testing.T) {
 
 func TestKiroBrokerPrecedesStore(t *testing.T) {
 	setKiroManifest(t, writeKiroStore(t, kiroTokenJSON(time.Now().Add(-time.Hour), ""), false))
-	sock := filepath.Join(t.TempDir(), "kiro.sock")
-	if err := os.WriteFile(sock, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("FORGE_KIRO_CLI_BROKER_SOCKET", sock)
+	t.Setenv("FORGE_KIRO_CLI_BROKER_SOCKET", testBrokerSocket(t))
 	out := checkStatus(context.Background(), "kiro-cli", "kiro-cli", nil, discoverySeam{})
 	if !out.definitive || !out.loggedIn || !strings.Contains(out.accountHint, "broker") {
 		t.Fatalf("broker socket must win for dispatch: %+v", out)

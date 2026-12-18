@@ -209,7 +209,7 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		configure()
 		d.Present = true
 		d.Configured = true
-		if pathExists(sock) {
+		if socketExists(sock) {
 			hint := name + " (broker)"
 			if name == "agy" {
 				hint = "Google / Antigravity (broker)"

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,11 +129,19 @@ func TestCodexTurnViaBroker(t *testing.T) {
 	}
 }
 
-func TestCheckStatusBrokerGate(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "claude-broker.sock")
-	if err := os.WriteFile(sock, nil, 0o600); err != nil {
-		t.Fatalf("create socket placeholder: %v", err)
+func testBrokerSocket(t *testing.T) string {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "broker.sock")
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatalf("listen unix socket: %v", err)
 	}
+	t.Cleanup(func() { _ = l.Close() })
+	return sock
+}
+
+func TestCheckStatusBrokerGate(t *testing.T) {
+	sock := testBrokerSocket(t)
 	t.Setenv("FORGE_CLAUDE_BROKER_SOCKET", sock)
 	out := checkStatus(context.Background(), "claude", "claude", nil, discoverySeam{})
 	if !out.definitive || !out.loggedIn {

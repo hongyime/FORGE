@@ -6,4 +6,6 @@ services:
     volumes:
       - ${HOME:-/home/bryan}/.gemini/oauth_creds.json:/run/forge-cli/gemini/.gemini/oauth_creds.json:ro
       - ${HOME:-/home/bryan}/.pi/agent:/run/forge-cli/pi/.pi/agent:ro
-      - ${HOME:-/home/bryan}/.local/share/kiro-cli/data.sqlite3:/run/forge-cli/kiro/.local/share/kiro-cli/data.sqlite3:ro
+      # The directory (read-only) rather than the file: a live WAL store needs
+      # its -wal sidecar next to data.sqlite3 to stay consistent.
+      - ${HOME:-/home/bryan}/.local/share/kiro-cli:/run/forge-cli/kiro/.local/share/kiro-cli:ro
