@@ -754,7 +754,7 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 
 		t.searchAllWorkerTraces(), t.getWorkerTrace(),
 
-		t.nodeDetail(),
+		t.nodeDetail(), t.addHint(),
 	}
 }
 

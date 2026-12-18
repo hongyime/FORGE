@@ -1682,6 +1682,11 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if strings.TrimSpace(it.Text) == "" {
 		return 0, fmt.Errorf("text cannot be empty")
 	}
+	if exists, err := t.ts.HintTextExists(it.Text); err != nil {
+		return 0, err
+	} else if exists {
+		return 0, fmt.Errorf("an identical hint already exists; do not repeat it")
+	}
 	var anchors []int64
 	for _, raw := range it.AssetIDs {
 		if tid := pid(raw); tid > 0 {
@@ -1942,7 +1947,7 @@ func (t *ToolSet) setConstraints() actool.CoreTool {
 }
 
 func (t *ToolSet) addHint() actool.CoreTool {
-	return t.writeExpTool("add_hint", "Attach a strategic hint from a human/the main agent to the exploration graph; the planner reads it the next time it generates intents.\n"+
+	return t.writeExpTool("add_hint", "Attach a strategic hint (from a human, the main agent, or a worker) to the exploration graph; the planner reads it the next time it generates intents and duplicates are refused.\n"+
 		"*Prefer batches: put several hints in the hints array and submit once (saves round trips). Returns an ids array of the same length/order (failed items have id=0; see errors). For a single hint omit hints and use top-level text.",
 		obj(map[string]any{
 			"hints":        map[string]any{"type": "array", "description": "[Prefer this] Array of hints to add, processed in order. Each element has the same fields as the top level below (text/asset_ids/traffic_refs). Returns ids of the same length/order.", "items": obj(map[string]any{"text": str("Hint content"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": HintTrafficSchema()})},

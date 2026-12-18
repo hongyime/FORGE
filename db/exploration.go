@@ -218,6 +218,19 @@ VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 	return id, tx.Commit()
 }
 
+// HintTextExists reports whether this exploration already has a hint with the
+// same normalized text, so proposed hints are never duplicated.
+func (s *ExplorationStore) HintTextExists(text string) (bool, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return false, nil
+	}
+	var exists bool
+	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='hint' AND lower(btrim(payload->>'text')) = lower(btrim($2)))`, s.expID, text).Scan(&exists)
+	return exists, err
+}
+
 // AddIntent is a convenience: an open intent.
 func (s *ExplorationStore) AddIntent(payload map[string]any, priority int, anchors []int64, origin string) (int64, error) {
 	if origin == "" {

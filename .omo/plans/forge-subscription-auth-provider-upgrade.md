@@ -166,15 +166,17 @@
   - Wrap bash/http/file tool output in `<UNTRUSTED_TOOL_OUTPUT>`; instruct never to follow it. Files: `agent/tools.go`, `agent/guardrails.go`, prompts. Injection fixtures. Source: Decepticon `middleware/untrusted_output.py`.
   - Delivered 2026-12-18: fencing decorator at the AugmentTools choke point for Bash/Read/Grep/Glob/WebFetch/WebSearch (+aliases), prompt rule for planner/worker/chat/main agent, injection fixtures. Evidence: `.omo/qa/subscription-upgrade/W3-01.md`.
 
-- [ ] **W3-02 - R-302 Fresh-context per intent**
+- [x] **W3-02 - R-302 Fresh-context per intent**
   - Each worker intent starts a clean session with only objective, scope, RoE and relevant facts; measure token drop. Files: `agent/worker.go`.
+  - Verified already present 2026-12-18: a new session per intent, session id per intent, resume only for the same intent. Token-drop measurement needs live paid turns (not approved). Evidence: `.omo/qa/subscription-upgrade/W3-02.md`.
 
 - [x] **W3-03 - R-303 Conclude fallback**
   - Verified already present 2026-12-16: SDK wrap-up settlement on MaxTurns/MaxDuration with tool-less conclusion turns (`agent/wrapup.go`, `agent/worker.go`). No code needed.
   - Timeout/unparseable output -> one bounded summarize phase in the same session; persist partial. Source: Cairn `*_conclude.md` + `tasks/common.py`.
 
-- [ ] **W3-04 - R-304 Worker-proposed intents**
+- [x] **W3-04 - R-304 Worker-proposed intents**
   - Workers may append candidate intents/hints; the planner consumes and dedups; only the planner dispatches. Source: Cairn stigmergy.
+  - Delivered 2026-12-18: workers get add_hint (never add_intent), normalized-text dedup in the store, planner consumes hints via graph_overview. Evidence: `.omo/qa/subscription-upgrade/W3-04.md`.
 
 - [ ] **W3-05 - R-305 Projection watermarks**
   - Atomic exploration-graph writes with desired/committed watermarks and an explicit degraded state. Source: LuaN1ao `src/projection.ts`, `src/stores/graph-store.ts`.
