@@ -438,6 +438,44 @@ func ghStatus(ctx context.Context, gh, codexHome string, extraEnv ...string) sta
 	return statusOutcome{definitive: true, note: "gh reports it is not logged in"}
 }
 
+// modelIDRe accepts one provider-qualified model id token and nothing that
+// could be prose or a secret.
+var modelIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:+@-]*(/[A-Za-z0-9._:+@-]+)+$`)
+
+// listModels runs the adapter's catalog command under the usual short bound and
+// keeps only well-formed, provider-qualified ids (deduplicated, capped).
+func listModels(ctx context.Context, exe string, args []string, codexHome string) []string {
+	out, _, timedOut := runStatusCmd(ctx, exe, args, codexHome)
+	if timedOut {
+		return nil
+	}
+	return parseModelList(out)
+}
+
+// parseModelList keeps the first token of each line when it is a
+// provider-qualified model id; banners, descriptions and errors are dropped.
+func parseModelList(out string) []string {
+	out = stripANSI(out)
+	seen := map[string]bool{}
+	var models []string
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		id := fields[0]
+		if len(id) > 128 || seen[id] || !modelIDRe.MatchString(id) {
+			continue
+		}
+		seen[id] = true
+		models = append(models, id)
+		if len(models) == 200 {
+			break
+		}
+	}
+	return models
+}
+
 func kiroStatus(ctx context.Context, exe string, lead []string, codexHome string, extraEnv ...string) statusOutcome {
 	out, ok, timedOut := runStatusCmd(ctx, exe, append(append([]string{}, lead...), "whoami", "--format", "json"), codexHome, extraEnv...)
 	if timedOut {

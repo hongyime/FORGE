@@ -43,6 +43,8 @@ type Discovery struct {
 	BrokerReady bool `json:"broker_ready"`
 	// Auth is the provider identity view, separate from dispatch readiness.
 	Auth AuthState `json:"auth"`
+	// Models is the provider's model catalog when the CLI lists it cheaply.
+	Models []string `json:"models,omitempty"`
 }
 
 // AuthState is the non-secret identity view of one provider instance. Label and
@@ -325,6 +327,9 @@ func discoverOne(ctx context.Context, name string, opts DiscoverOptions, seam di
 		d.Remediation = remediationFor(name)
 	}
 	d.Auth = authStateFromOutcome(st)
+	if isSpec && len(spec.ModelsArgs) > 0 {
+		d.Models = listModels(ctx, exe, append(append([]string{}, lead...), spec.ModelsArgs...), seam.codexHome)
+	}
 
 	if !d.Verified && d.Configured && d.KnownAdapter && opts.level() >= 2 && name != AdapterCodex {
 		probe := Probe(ctx, Options{Adapter: name, ExePath: exePath, CodexHome: seam.codexHome})

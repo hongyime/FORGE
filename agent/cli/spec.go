@@ -35,6 +35,8 @@ type AdapterSpec struct {
 	// Strip drops adapter-specific banner lines (e.g. opencode's status header)
 	// so they never contaminate model output.
 	Strip *regexp.Regexp
+	// ModelsArgs lists the model catalog when the CLI supports it cheaply.
+	ModelsArgs []string
 }
 
 // adapterSpecs holds the six extended adapters. codex is intentionally absent:
@@ -43,8 +45,8 @@ type AdapterSpec struct {
 var adapterSpecs = map[string]AdapterSpec{
 	"claude":   {Name: "claude", Bin: "claude", VersionRe: regexp.MustCompile(`(?i)claude\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print"}, ModelFlag: "--model", Prompt: PromptStdin},
 	"gemini":   {Name: "gemini", Bin: "gemini", VersionRe: regexp.MustCompile(`(?i)gemini\D{0,16}(\d+\.\d+\.\d+)`), ModelFlag: "-m", Prompt: PromptFlag, PromptFlag: "-p"},
-	"opencode": {Name: "opencode", Bin: "opencode", VersionRe: regexp.MustCompile(`(?i)opencode\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"run"}, ModelFlag: "-m", Prompt: PromptPositional, Strip: regexp.MustCompile(`^>\s.*.`)},
-	"pi":       {Name: "pi", Bin: "pi", VersionRe: regexp.MustCompile(`(?i)\bpi\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print", "--mode", "text", "-t", ""}, ModelFlag: "--model", Prompt: PromptStdin},
+	"opencode": {Name: "opencode", Bin: "opencode", VersionRe: regexp.MustCompile(`(?i)opencode\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"run"}, ModelFlag: "-m", Prompt: PromptPositional, Strip: regexp.MustCompile(`^>\s.*.`), ModelsArgs: []string{"models"}},
+	"pi":       {Name: "pi", Bin: "pi", VersionRe: regexp.MustCompile(`(?i)\bpi\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--print", "--mode", "text", "-t", ""}, ModelFlag: "--model", Prompt: PromptStdin, ModelsArgs: []string{"--list-models"}},
 	"agy":      {Name: "agy", Bin: "agy", VersionRe: regexp.MustCompile(`(?i)\bagy\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"--output-format", "text"}, ModelFlag: "--model", Prompt: PromptFlag, PromptFlag: "-p"},
 	"copilot":  {Name: "copilot", Bin: "copilot", VersionRe: regexp.MustCompile(`(?i)copilot\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{}, ModelFlag: "--model", Prompt: PromptFlag, PromptFlag: "-p"},
 	"kiro-cli": {Name: "kiro-cli", Bin: "kiro-cli", VersionRe: regexp.MustCompile(`(?i)kiro-cli\D{0,16}(\d+\.\d+\.\d+)`), TurnArgs: []string{"chat", "--no-interactive", "--trust-tools="}, ModelFlag: "--model", Prompt: PromptPositional},

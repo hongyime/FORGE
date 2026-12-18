@@ -140,9 +140,9 @@
   - Today only the broker socket is mounted. Specify: a read-only mount of `~/.local/share/kiro-cli/data.sqlite3` (compose optional-auth file or manifest), WAL-consistent reads (immutable/snapshot copy, never write), token shape mapping, and broker-vs-direct selection tests. Re-login states never silently fall back.
   - Delivered 2026-12-18: bounded snapshot-copy reader, redacted token mapping, readiness integration, opt-in compose mount; broker > direct > whoami with no fallback on re-login. Evidence: `.omo/qa/subscription-upgrade/W2-03.md`.
 
-- [ ] **W2-04 - A-202 OpenCode adapter upgrade**
+- [x] **W2-04 - A-202 OpenCode adapter upgrade**
   - Parse `auth.json` entries by type, non-interactive probe, expose models. Reference: t3code `packages/provider-opencode/src/server/v2/`.
-  - Delivered 2026-12-16: auth-store probe (provider names only) with fallback to the bounded `auth list`; models/pool still open. Evidence: `.omo/qa/subscription-upgrade/W2-04-W2-07.md`.
+  - Delivered 2026-12-16: auth-store probe (provider names only) with fallback to the bounded `auth list`. Delivered 2026-12-18: model catalog exposure (`opencode models`). Pool rotation is W2-05. Evidence: `.omo/qa/subscription-upgrade/W2-04-W2-07.md`.
 
 - [ ] **W2-05 - A-207 OpenCode free-model pool rotation** (Codex #5)
   - Persisted pool `{model, state, cooldown_until, last_error_class, consecutive_failures}`; selection healthy -> priority -> LRU; 429 honors `Retry-After` else exponential cooldown; single in-flight per model enforced by a fenced lease table (owner, expires_at, fencing token - not an advisory lock, which is not persisted state; Codex v2 #5) with stale-lease recovery; state survives restart; exposed in the provider status API/UI.
@@ -152,9 +152,9 @@
 - [ ] **W2-06 - A-203 AgY direct API-key/Vertex path** (Codex #3)
   - Keep the secret-service broker for Google-account sign-in; add a direct provider for API key / Vertex (no keyring). Direct keys go through the vault (not plaintext `api_key`): seal on save, migration for existing rows if any, redaction + rotation tests. Docs: t3code `docs/user/providers-antigravity.md`.
 
-- [ ] **W2-07 - A-204 Pi adapter**
+- [x] **W2-07 - A-204 Pi adapter**
   - Parse the Pi agent dir via manifest, non-interactive probe. Reference: t3code `docs/user/providers-pi.md`.
-  - Delivered 2026-12-16: auth-store probe at `<agent dir>/auth.json` (provider names only); model discovery still open. Evidence: `.omo/qa/subscription-upgrade/W2-04-W2-07.md`.
+  - Delivered 2026-12-16: auth-store probe at `<agent dir>/auth.json` (provider names only). Delivered 2026-12-18: model discovery via `pi --list-models`. Evidence: `.omo/qa/subscription-upgrade/W2-04-W2-07.md`.
 
 ---
 

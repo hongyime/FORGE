@@ -430,6 +430,7 @@ func statusFakeEntry(a []string) int {
 		}
 		fmt.Fprintln(os.Stdout, "Fetching available models...")
 		fmt.Fprintln(os.Stdout, "gemini-3.8-flash-high\tGemini 3.8 Flash (High)")
+		fmt.Fprintln(os.Stdout, "opencode/big-pickle")
 		return 0
 	}
 	return 0
