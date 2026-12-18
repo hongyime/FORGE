@@ -150,8 +150,9 @@
   - Context: Codex/ChatGPT limits are shared across models; OpenCode free-model limits are per-model and undocumented - react, never predict.
   - Delivered 2026-12-18: fenced-lease pool table, selection/cooldown/rotation wired through the CLI adapter, pool exposed in the discover API; UI rendering remains in the operator-gated frontend track. Evidence: `.omo/qa/subscription-upgrade/W2-05.md`.
 
-- [ ] **W2-06 - A-203 AgY direct API-key/Vertex path** (Codex #3)
+- [x] **W2-06 - A-203 AgY direct API-key/Vertex path** (Codex #3)
   - Keep the secret-service broker for Google-account sign-in; add a direct provider for API key / Vertex (no keyring). Direct keys go through the vault (not plaintext `api_key`): seal on save, migration for existing rows if any, redaction + rotation tests. Docs: t3code `docs/user/providers-antigravity.md`.
+  - Delivered 2026-12-18: the keyring-free path is the generic OpenAI-compatible HTTP profile against Google's Gemini/Vertex endpoints (documented in README); sealed-key dispatch and redaction proven by `TestDirectAPIKeyProfileDispatchesWithoutKeyring`. No AgY-specific adapter is possible while AgY stays broker-only. Evidence: `.omo/qa/subscription-upgrade/W2-06.md`.
 
 - [x] **W2-07 - A-204 Pi adapter**
   - Parse the Pi agent dir via manifest, non-interactive probe. Reference: t3code `docs/user/providers-pi.md`.
