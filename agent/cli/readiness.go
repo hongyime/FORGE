@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -274,9 +275,11 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 		return statusOutcome{definitive: true, note: fmt.Sprintf("broker socket %s not found; start the host broker: forge cli-broker --cli %s --exe <path>", sock, name)}
 	}
 	var credEnv []string
+	var credPath string
 	if src, ok := manifestSource(name, seam.credSourceID); ok {
 		if m, err := LoadCredentialManifest(""); err == nil {
 			if pathExists(src.Path) {
+				credPath = src.Path
 				_, env, err := m.ResolveCredentialSource(src.ID, name)
 				if err != nil {
 					return statusOutcome{definitive: true, note: fmt.Sprintf("credential source check failed: %v", err)}
@@ -293,7 +296,12 @@ func checkStatus(ctx context.Context, name, exe string, lead []string, seam disc
 	case "claude":
 		return claudeStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	case "opencode":
+		if out, ok := opencodeAuthFileStatus(credPath); ok {
+			return out
+		}
 		return opencodeStatus(ctx, exe, lead, seam.codexHome, credEnv...)
+	case "pi":
+		return piAuthFileStatus(credPath)
 	case "agy":
 		return agyStatus(ctx, exe, lead, seam.codexHome, credEnv...)
 	case "copilot":
@@ -499,6 +507,62 @@ func kiroTextAuth(out string, ok bool) statusOutcome {
 		return statusOutcome{definitive: true, note: "kiro-cli reports it is not logged in"}
 	}
 	return statusOutcome{note: "kiro-cli gave no definitive answer"}
+}
+
+// parseAuthProviders returns the provider names in an auth store, never values.
+func parseAuthProviders(raw []byte) ([]string, bool) {
+	var entries map[string]struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return nil, false
+	}
+	names := make([]string, 0, len(entries))
+	for name := range entries {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names, true
+}
+
+func authStoreOutcome(raw []byte, label string) statusOutcome {
+	providers, ok := parseAuthProviders(raw)
+	if !ok {
+		return statusOutcome{note: label + " auth store is unreadable; not verified"}
+	}
+	if len(providers) == 0 {
+		return statusOutcome{definitive: true, note: label + " reports no credentials"}
+	}
+	return statusOutcome{
+		definitive: true, loggedIn: true, authType: "oauth",
+		accountHint: label + ": " + strings.Join(providers, ", "),
+		quotaStatus: "unproven", note: "login verified; quota unproven",
+	}
+}
+
+// opencodeAuthFileStatus reads opencode's auth.json when the deployment mounts
+// it; ok=false falls back to the bounded `auth list` probe.
+func opencodeAuthFileStatus(path string) (statusOutcome, bool) {
+	if path == "" {
+		return statusOutcome{}, false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return statusOutcome{}, false
+	}
+	return authStoreOutcome(raw, "opencode"), true
+}
+
+// piAuthFileStatus reads Pi's agent-dir auth.json (provider names only).
+func piAuthFileStatus(agentDir string) statusOutcome {
+	if agentDir == "" {
+		return statusOutcome{note: "pi credential source is not configured"}
+	}
+	raw, err := os.ReadFile(filepath.Join(agentDir, "auth.json"))
+	if err != nil {
+		return statusOutcome{note: "pi auth store not readable; not verified"}
+	}
+	return authStoreOutcome(raw, "pi")
 }
 
 func runStatusCmd(ctx context.Context, exe string, argv []string, codexHome string, extraEnv ...string) (out string, ok, timedOut bool) {

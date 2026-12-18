@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -64,6 +65,48 @@ func TestFileStampTracksContentChanges(t *testing.T) {
 		t.Fatal("empty path must have an empty stamp")
 	}
 }
+func TestParseAuthProviders(t *testing.T) {
+	names, ok := parseAuthProviders([]byte(`{"openai":{"type":"api"},"anthropic":{"type":"oauth"}}`))
+	if !ok || len(names) != 2 || names[0] != "anthropic" || names[1] != "openai" {
+		t.Fatalf("names=%v ok=%v", names, ok)
+	}
+	if _, ok := parseAuthProviders([]byte(`not json`)); ok {
+		t.Fatal("invalid JSON accepted")
+	}
+	if names, ok := parseAuthProviders([]byte(`{}`)); !ok || len(names) != 0 {
+		t.Fatalf("empty store = %v %v", names, ok)
+	}
+}
+
+func TestPiAuthFileStatus(t *testing.T) {
+	dir := t.TempDir()
+	if got := piAuthFileStatus(dir); got.definitive || got.loggedIn {
+		t.Fatalf("missing store = %+v", got)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "auth.json"), []byte(`{"anthropic":{"type":"oauth"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := piAuthFileStatus(dir)
+	if !got.definitive || !got.loggedIn || !strings.Contains(got.accountHint, "anthropic") {
+		t.Fatalf("store = %+v", got)
+	}
+}
+
+func TestOpenCodeAuthFileStatus(t *testing.T) {
+	dir := t.TempDir()
+	if _, ok := opencodeAuthFileStatus(dir); ok {
+		t.Fatal("a directory must not be read as an auth file")
+	}
+	path := filepath.Join(dir, "auth.json")
+	if err := os.WriteFile(path, []byte(`{"opencode":{"type":"api"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, ok := opencodeAuthFileStatus(path)
+	if !ok || !out.loggedIn || !strings.Contains(out.accountHint, "opencode") {
+		t.Fatalf("out=%+v ok=%v", out, ok)
+	}
+}
+
 func TestManifestSourceSelectionByID(t *testing.T) {
 	dir := t.TempDir()
 	manifest := fmt.Sprintf(`{"sources":[
