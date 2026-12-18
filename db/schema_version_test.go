@@ -9,7 +9,7 @@ func TestSchemaHashGatesReapply(t *testing.T) {
 	d := isolatedOutcomeDB(t)
 	ctx := context.Background()
 	migs, err := loadMigrations()
-	if err != nil || len(migs) != 1 {
+	if err != nil || len(migs) == 0 {
 		t.Fatalf("loadMigrations: migs=%v err=%v", migs, err)
 	}
 	wantHash := migs[0].hash
@@ -60,13 +60,13 @@ func TestMigrationLegacyLedgerBackfills(t *testing.T) {
 	d := isolatedOutcomeDB(t)
 	ctx := context.Background()
 	migs, err := loadMigrations()
-	if err != nil || len(migs) != 1 {
+	if err != nil || len(migs) == 0 {
 		t.Fatalf("loadMigrations: migs=%v err=%v", migs, err)
 	}
 	if err := d.SetSetting("migration_sentinel_v1", "alive"); err != nil {
 		t.Fatalf("SetSetting sentinel: %v", err)
 	}
-	if _, err := d.Exec(`DELETE FROM schema_version WHERE version = $1`, 1); err != nil {
+	if _, err := d.Exec(`DELETE FROM schema_version`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Exec(`INSERT INTO schema_version(version, hash) VALUES($1, $2)`, legacySchemaVersion, migs[0].hash); err != nil {
@@ -91,11 +91,11 @@ func TestMigrationLegacyLedgerBackfills(t *testing.T) {
 		t.Fatalf("backfilled hash = %q, want %q", hash, migs[0].hash)
 	}
 	var legacyRows int
-	if err := d.QueryRow(`SELECT count(*) FROM schema_version WHERE version = $1`, legacySchemaVersion).Scan(&legacyRows); err != nil {
+	if err := d.QueryRow(`SELECT count(*) FROM schema_version WHERE hash = $1 AND version <> 1`, migs[0].hash).Scan(&legacyRows); err != nil {
 		t.Fatal(err)
 	}
 	if legacyRows != 0 {
-		t.Fatalf("legacy row not removed after backfill: %d rows", legacyRows)
+		t.Fatalf("legacy whole-file hash still present after backfill: %d rows", legacyRows)
 	}
 	if !schemaIsCurrent(ctx, conn) {
 		t.Fatal("upgraded ledger must classify as current")

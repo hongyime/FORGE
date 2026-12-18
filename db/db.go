@@ -100,8 +100,8 @@ func isPostgresDeadlock(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "40P01"
 }
 
-// schemaVersion is the highest shipped migration version; the ledger table
-// schema_version holds one (version, hash) row per applied migration.
+// schemaVersion is the version of the initial whole-file migration; the ledger
+// table schema_version holds one (version, hash) row per applied migration.
 // Pre-migration databases carry a single legacy row (version 2) holding the
 // SHA-256 of the old whole-file schema; because 0001_initial.sql is that
 // exact file moved verbatim, applySchemaOnce backfills it into the v1 ledger
@@ -141,7 +141,7 @@ func schemaIsCurrent(ctx context.Context, conn *sql.Conn) bool {
 	if err != nil {
 		return false
 	}
-	if _, legacy := applied[legacySchemaVersion]; legacy {
+	if h, legacy := applied[legacySchemaVersion]; legacy && len(migs) > 0 && h == migs[0].hash {
 		return false
 	}
 	for _, m := range migs {
@@ -167,7 +167,7 @@ func applySchemaOnce(ctx context.Context, conn *sql.Conn) error {
 	if err != nil {
 		return err
 	}
-	if legacyHash, ok := applied[legacySchemaVersion]; ok && len(migs) == 1 && migs[0].version == 1 && legacyHash == migs[0].hash {
+	if legacyHash, ok := applied[legacySchemaVersion]; ok && len(migs) > 0 && migs[0].version == 1 && legacyHash == migs[0].hash {
 		if _, err := conn.ExecContext(ctx, `INSERT INTO schema_version(version, hash) VALUES(1, $1) ON CONFLICT(version) DO NOTHING`, migs[0].hash); err != nil {
 			return err
 		}
