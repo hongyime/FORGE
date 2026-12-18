@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"forge/db"
+	"forge/internal/norma/llm"
 	acperm "forge/internal/norma/permission"
 	actool "forge/internal/norma/tool"
 )
@@ -46,6 +47,45 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 		out = append(out, m)
 	}
 	return out
+}
+
+// untrustedOutputOpen/Close fence raw tool output so the model can tell data
+// from instructions; untrustedOutputRule states the matching prompt rule.
+const (
+	untrustedOutputOpen  = "<UNTRUSTED_TOOL_OUTPUT>\n"
+	untrustedOutputClose = "\n</UNTRUSTED_TOOL_OUTPUT>"
+)
+
+// untrustedOutputTools produce raw content from targets, files or the web.
+// Names are normalized (lowercase, no underscores) so aliases match too.
+var untrustedOutputTools = map[string]bool{
+	"bash": true, "read": true, "grep": true, "glob": true, "webfetch": true, "websearch": true,
+}
+
+func normalizedToolName(name string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "_", "")
+}
+
+// quarantineToolOutput fences the text output of tools that return external
+// content. Non-text blocks (images) and FORGE's own structured tools pass
+// through untouched.
+func quarantineToolOutput(t actool.CoreTool) actool.CoreTool {
+	if !untrustedOutputTools[normalizedToolName(t.Name())] {
+		return t
+	}
+	return &quarantinedTool{CoreTool: t}
+}
+
+type quarantinedTool struct{ actool.CoreTool }
+
+func (q *quarantinedTool) Call(ctx context.Context, in json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
+	res, err := q.CoreTool.Call(ctx, in, tc)
+	for i, b := range res.Content {
+		if b.Type == llm.BlockText && !strings.HasPrefix(b.Text, untrustedOutputOpen) {
+			res.Content[i].Text = untrustedOutputOpen + b.Text + untrustedOutputClose
+		}
+	}
+	return res, err
 }
 
 // ToolSet exposes the PG-backed dual graph (asset + exploration) to an LLM agent.

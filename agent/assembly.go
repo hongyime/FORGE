@@ -67,7 +67,7 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 	// seeing only the official names. See issue #19.
 	out, def.Deferred = addToolAliases(out, def.Deferred)
 	for i, t := range out {
-		out[i] = guardPanic(t)
+		out[i] = guardPanic(quarantineToolOutput(t))
 	}
 	return out, def, cleanup
 }

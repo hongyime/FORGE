@@ -162,8 +162,9 @@
 
 ## Wave 3 - Agent runtime
 
-- [ ] **W3-01 - R-301 Untrusted-output quarantine**
+- [x] **W3-01 - R-301 Untrusted-output quarantine**
   - Wrap bash/http/file tool output in `<UNTRUSTED_TOOL_OUTPUT>`; instruct never to follow it. Files: `agent/tools.go`, `agent/guardrails.go`, prompts. Injection fixtures. Source: Decepticon `middleware/untrusted_output.py`.
+  - Delivered 2026-12-18: fencing decorator at the AugmentTools choke point for Bash/Read/Grep/Glob/WebFetch/WebSearch (+aliases), prompt rule for planner/worker/chat/main agent, injection fixtures. Evidence: `.omo/qa/subscription-upgrade/W3-01.md`.
 
 - [ ] **W3-02 - R-302 Fresh-context per intent**
   - Each worker intent starts a clean session with only objective, scope, RoE and relevant facts; measure token drop. Files: `agent/worker.go`.
