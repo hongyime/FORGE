@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -156,8 +157,13 @@ func TestModelPoolConcurrentAcquiresAreExclusive(t *testing.T) {
 
 	const workers = 6
 	results := make(chan string, workers)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
+		wg.Add(1)
 		go func(i int) {
+			defer wg.Done()
+			<-start
 			d, err := Open(dsn)
 			if err != nil {
 				results <- "open-error"
@@ -173,10 +179,12 @@ func TestModelPoolConcurrentAcquiresAreExclusive(t *testing.T) {
 			case ok:
 				results <- lease.Model
 			default:
-				results <- ""
+				results <- "unexpected-empty"
 			}
 		}(i)
 	}
+	close(start)
+	wg.Wait()
 	seen := map[string]int{}
 	for i := 0; i < workers; i++ {
 		seen[<-results]++

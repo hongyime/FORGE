@@ -71,6 +71,12 @@ func isDirWritable(dir string) bool {
 	return true
 }
 
+// isSQLiteFile matches a database and its -wal/-shm/-journal sidecars: a
+// symlinked sidecar would point at the read-only source and break the CLI.
+func isSQLiteFile(name string) bool {
+	return strings.Contains(name, ".sqlite3")
+}
+
 func mirrorDirContents(srcDir, dstDir string) error {
 	entries, err := os.ReadDir(srcDir)
 	if err != nil {
@@ -85,7 +91,7 @@ func mirrorDirContents(srcDir, dstDir string) error {
 				continue
 			}
 			_ = mirrorDirContents(srcPath, dstPath)
-		} else if strings.HasSuffix(entry.Name(), ".sqlite3") {
+		} else if isSQLiteFile(entry.Name()) {
 			data, err := os.ReadFile(srcPath)
 			if err != nil {
 				continue

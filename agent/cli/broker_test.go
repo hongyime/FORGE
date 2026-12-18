@@ -152,6 +152,21 @@ func TestCheckStatusBrokerGate(t *testing.T) {
 	if !out.definitive || out.loggedIn || !strings.Contains(out.note, "cli-broker") {
 		t.Fatalf("missing broker socket must fail closed with remediation: %+v", out)
 	}
+	regular := filepath.Join(t.TempDir(), "not-a-socket")
+	if err := os.WriteFile(regular, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "socket-link")
+	if err := os.Symlink(regular, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{regular, link} {
+		t.Setenv("FORGE_CLAUDE_BROKER_SOCKET", bad)
+		out = checkStatus(context.Background(), "claude", "claude", nil, discoverySeam{})
+		if out.loggedIn {
+			t.Fatalf("non-socket %q must never verify a broker: %+v", bad, out)
+		}
+	}
 }
 
 func TestNewTextBrokerSkipsExeResolution(t *testing.T) {
