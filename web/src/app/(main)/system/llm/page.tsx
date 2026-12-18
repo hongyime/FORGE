@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { ProviderSignIn } from "@/components/llm/provider-sign-in";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,15 +75,20 @@ export default function LLMPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div>
-        <h1 className="font-semibold text-xl tracking-tight">LLM providers</h1>
-        <p className="text-muted-foreground text-sm">Provider inventory and automatic host CLI selection</p>
-      </div>
+      <PageHeader title="LLM providers" description="Provider inventory and automatic host CLI selection" />
       {error && (
         <p role="alert" className="text-destructive text-sm">
           Unable to load LLM state: {error}
         </p>
       )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Subscription sign-in</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ProviderSignIn onSignedIn={load} />
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Pool status</CardTitle>

@@ -1093,6 +1093,10 @@ export const api = {
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
   activateLLMProfile: (id: string) => post<{ ok: boolean }>("/llm/profiles/active", { id: Number(id) }),
   useAutomaticLLMCLI: () => post<LLMPoolStatus>("/llm/profiles/automatic", {}),
+  oauthLogin: (provider: string) =>
+    post<{ authorize_url: string; state: string; expires_in: number }>(`/llm/oauth/${provider}/login`, {}),
+  oauthComplete: (provider: string, body: { state: string; code: string; name: string; model: string; id?: number }) =>
+    post<{ id: number; state: string; provider: string }>(`/llm/oauth/${provider}/complete`, body),
 
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
 
