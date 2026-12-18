@@ -107,8 +107,9 @@
   - Tests: challenge/verifier, state TTL + reuse rejection, user/profile mismatch, concurrent logins, exchange error classes, re-login never leaks.
   - Acceptance: Claude and Codex enroll end-to-end from the API. Owner T2, Verifier Codex.
 
-- [ ] **W1-03 - A-102 Device-code flow**
+- [x] **W1-03 - A-102 Device-code flow**
   - `BeginDeviceCode` -> `user_code`/`verification_uri`; poll with `interval`/`slow_down`/`expired`/`denied`; cancel. Same user/profile binding as W1-02. Tests for all four states + cancellation.
+  - Delivered 2026-12-18: generic RFC 8628 flow + session/profile-bound start/poll/cancel endpoints; no provider has a verified device contract yet, so all answer 404 until one is. Evidence: `.omo/qa/subscription-upgrade/W1-03.md`.
 
 - [ ] **W1-04 - A-103 Sign-in UI**
   - New LLM providers page (`web/src`): provider cards from W0-07, Sign in / Verify / Revoke / Add account, model picker, re-login banner. Vitest with mocked API; no secret rendered. Uses W0-08's design tokens.

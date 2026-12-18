@@ -21,6 +21,8 @@ type OAuthLoginState struct {
 	CodeVerifier string
 	RedirectURI  string
 	ClientID     string
+	// DeviceCode is the RFC 8628 polling secret for device sign-ins; it is never exposed to the browser.
+	DeviceCode string
 }
 
 func hashOAuthState(state string) string {
@@ -49,12 +51,40 @@ ORDER BY created_at DESC OFFSET $2)`, s.SessionNonce, maxPerSession-1); err != n
 		return err
 	}
 	if _, err := tx.Exec(`INSERT INTO oauth_login_states
-(state_hash, provider, profile_id, session_nonce, code_verifier, redirect_uri, client_id, expires_at)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-		hashOAuthState(state), s.Provider, s.ProfileID, s.SessionNonce, s.CodeVerifier, s.RedirectURI, s.ClientID, time.Now().Add(ttl)); err != nil {
+(state_hash, provider, profile_id, session_nonce, code_verifier, redirect_uri, client_id, device_code, expires_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		hashOAuthState(state), s.Provider, s.ProfileID, s.SessionNonce, s.CodeVerifier, s.RedirectURI, s.ClientID, s.DeviceCode, time.Now().Add(ttl)); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// PeekOAuthLoginState returns a pending state without consuming it, for
+// multi-step flows such as device-code polling.
+func (d *DB) PeekOAuthLoginState(state, providerName, sessionNonce string) (OAuthLoginState, error) {
+	var s OAuthLoginState
+	err := d.QueryRow(`SELECT provider, profile_id, session_nonce, code_verifier, redirect_uri, client_id, device_code
+FROM oauth_login_states
+WHERE state_hash=$1 AND provider=$2 AND session_nonce=$3 AND consumed_at IS NULL AND expires_at > now()`,
+		hashOAuthState(state), providerName, sessionNonce).
+		Scan(&s.Provider, &s.ProfileID, &s.SessionNonce, &s.CodeVerifier, &s.RedirectURI, &s.ClientID, &s.DeviceCode)
+	if errors.Is(err, sql.ErrNoRows) {
+		return OAuthLoginState{}, ErrOAuthLoginState
+	}
+	if err != nil {
+		return OAuthLoginState{}, fmt.Errorf("peek oauth login state: %w", err)
+	}
+	return s, nil
+}
+
+// CancelOAuthLoginState drops a pending state; a missing row is not an error.
+func (d *DB) CancelOAuthLoginState(state, providerName, sessionNonce string) error {
+	_, err := d.Exec(`DELETE FROM oauth_login_states WHERE state_hash=$1 AND provider=$2 AND session_nonce=$3 AND consumed_at IS NULL`,
+		hashOAuthState(state), providerName, sessionNonce)
+	if err != nil {
+		return fmt.Errorf("cancel oauth login state: %w", err)
+	}
+	return nil
 }
 
 // ConsumeOAuthLoginState atomically marks a state used and returns it only when
@@ -63,9 +93,9 @@ func (d *DB) ConsumeOAuthLoginState(state, providerName, sessionNonce string) (O
 	var s OAuthLoginState
 	err := d.QueryRow(`UPDATE oauth_login_states SET consumed_at=now()
 WHERE state_hash=$1 AND provider=$2 AND session_nonce=$3 AND consumed_at IS NULL AND expires_at > now()
-RETURNING provider, profile_id, session_nonce, code_verifier, redirect_uri, client_id`,
+RETURNING provider, profile_id, session_nonce, code_verifier, redirect_uri, client_id, device_code`,
 		hashOAuthState(state), providerName, sessionNonce).
-		Scan(&s.Provider, &s.ProfileID, &s.SessionNonce, &s.CodeVerifier, &s.RedirectURI, &s.ClientID)
+		Scan(&s.Provider, &s.ProfileID, &s.SessionNonce, &s.CodeVerifier, &s.RedirectURI, &s.ClientID, &s.DeviceCode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OAuthLoginState{}, ErrOAuthLoginState
 	}

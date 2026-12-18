@@ -49,6 +49,39 @@ func TestOAuthLoginStateLifecycle(t *testing.T) {
 	}
 }
 
+func TestOAuthLoginStatePeekAndCancel(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer d.Close()
+
+	nonce := fmt.Sprintf("peek-%d", time.Now().UnixNano())
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM oauth_login_states WHERE session_nonce=$1`, nonce) })
+	state := "peek-state-" + nonce
+	if err := d.CreateOAuthLoginState(state, OAuthLoginState{Provider: "kiro-cli", SessionNonce: nonce, DeviceCode: "device-secret"}, time.Hour, 5); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		got, err := d.PeekOAuthLoginState(state, "kiro-cli", nonce)
+		if err != nil || got.DeviceCode != "device-secret" {
+			t.Fatalf("peek %d = %+v, %v", i, got, err)
+		}
+	}
+	if _, err := d.PeekOAuthLoginState(state, "codex", nonce); !errors.Is(err, ErrOAuthLoginState) {
+		t.Fatalf("wrong provider peek: %v", err)
+	}
+	if err := d.CancelOAuthLoginState(state, "kiro-cli", nonce); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	if _, err := d.PeekOAuthLoginState(state, "kiro-cli", nonce); !errors.Is(err, ErrOAuthLoginState) {
+		t.Fatalf("peek after cancel: %v", err)
+	}
+	if err := d.CancelOAuthLoginState(state, "kiro-cli", nonce); err != nil {
+		t.Fatalf("cancel of a missing row must not fail: %v", err)
+	}
+}
+
 func TestOAuthLoginStateCapsPerSession(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {

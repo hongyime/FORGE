@@ -226,6 +226,181 @@ var (
 	claudeClientIDFetch = oauth.FetchClaudeClientID
 )
 
+// deviceAuthProviders holds only verified RFC 8628 contracts; it stays empty until one is verified.
+type deviceAuthProvider struct {
+	DeviceAuthURL string
+	TokenURL      string
+	ClientID      string
+	Scope         string
+	Bundle        func(oauth.DeviceToken) ([]byte, error)
+}
+
+var deviceAuthProviders = map[string]deviceAuthProvider{}
+
+func (s *Server) pgOAuthDeviceStart(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	name := r.PathValue("provider")
+	cfg, ok := deviceAuthProviders[name]
+	if !ok {
+		writeErr(w, 404, "in-app device sign-in is not supported for this provider")
+		return
+	}
+	var req struct {
+		ProfileID int64 `json:"profile_id"`
+	}
+	if !decodeLLMManagementRequest(w, r, &req) {
+		return
+	}
+	client, err := oauthHTTPClient("")
+	if err != nil {
+		writeErr(w, 500, "could not start device sign-in")
+		return
+	}
+	dc, err := oauth.BeginDeviceCode(r.Context(), client, cfg.DeviceAuthURL, cfg.ClientID, cfg.Scope)
+	if err != nil {
+		writeErr(w, 502, "could not start device sign-in")
+		return
+	}
+	nonce, err := oauthSessionNonce(w, r)
+	if err != nil {
+		writeErr(w, 500, "could not start device sign-in")
+		return
+	}
+	state, err := oauth.NewLoginState()
+	if err != nil {
+		writeErr(w, 500, "could not start device sign-in")
+		return
+	}
+	ttl := time.Duration(dc.ExpiresIn) * time.Second
+	if ttl > 15*time.Minute {
+		ttl = 15 * time.Minute
+	}
+	if err := pg.CreateOAuthLoginState(state, db.OAuthLoginState{Provider: name, ProfileID: req.ProfileID, SessionNonce: nonce, ClientID: cfg.ClientID, DeviceCode: dc.DeviceCode}, ttl, 5); err != nil {
+		writeErr(w, 500, "could not start device sign-in")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"state": state, "user_code": dc.UserCode, "verification_uri": dc.VerificationURI,
+		"verification_uri_complete": dc.VerificationURIComplete, "expires_in": int(ttl.Seconds()), "interval": dc.Interval,
+	})
+}
+
+// pgOAuthDevicePoll performs one RFC 8628 poll; the device code stays server-side.
+func (s *Server) pgOAuthDevicePoll(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	name := r.PathValue("provider")
+	cfg, ok := deviceAuthProviders[name]
+	if !ok {
+		writeErr(w, 404, "in-app device sign-in is not supported for this provider")
+		return
+	}
+	var req struct {
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		Model   string `json:"model"`
+		BaseURL string `json:"base_url"`
+		State   string `json:"state"`
+	}
+	if !decodeLLMManagementRequest(w, r, &req) {
+		return
+	}
+	if req.State == "" {
+		writeErr(w, 400, "state is required")
+		return
+	}
+	cookie, err := r.Cookie(oauthSessionCookie)
+	if err != nil || cookie.Value == "" {
+		writeErr(w, 400, "OAuth session cookie is missing; restart the sign-in")
+		return
+	}
+	pending, err := pg.PeekOAuthLoginState(req.State, name, cookie.Value)
+	if err != nil {
+		writeErr(w, 400, "OAuth login state is invalid or expired; restart the sign-in")
+		return
+	}
+	if pending.DeviceCode == "" {
+		writeErr(w, 400, "OAuth login state is not a device sign-in")
+		return
+	}
+	if pending.ProfileID != 0 && req.ID != 0 && pending.ProfileID != req.ID {
+		writeErr(w, 400, "OAuth login profile mismatch")
+		return
+	}
+	if req.ID == 0 {
+		req.ID = pending.ProfileID
+	}
+	client, err := oauthHTTPClient("")
+	if err != nil {
+		writeErr(w, 500, "could not complete device sign-in")
+		return
+	}
+	token, err := oauth.PollDeviceToken(r.Context(), client, cfg.TokenURL, cfg.ClientID, pending.DeviceCode)
+	switch {
+	case errors.Is(err, oauth.ErrDevicePending):
+		writeJSON(w, http.StatusOK, map[string]any{"status": "pending"})
+		return
+	case errors.Is(err, oauth.ErrDeviceSlowDown):
+		writeJSON(w, http.StatusOK, map[string]any{"status": "slow_down"})
+		return
+	case errors.Is(err, oauth.ErrDeviceExpired), errors.Is(err, oauth.ErrDeviceDenied):
+		_ = pg.CancelOAuthLoginState(req.State, name, cookie.Value)
+		status := "expired"
+		if errors.Is(err, oauth.ErrDeviceDenied) {
+			status = "denied"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"status": status})
+		return
+	case err != nil:
+		writeErr(w, 502, "device sign-in failed")
+		return
+	}
+	bundle, err := cfg.Bundle(token)
+	if err != nil {
+		writeErr(w, 400, "device sign-in returned an unusable bundle")
+		return
+	}
+	if _, err := pg.ConsumeOAuthLoginState(req.State, name, cookie.Value); err != nil {
+		writeErr(w, 400, "OAuth login state is invalid or expired; restart the sign-in")
+		return
+	}
+	desc, ok := provider.Lookup(name)
+	if !ok || desc.NewOAuth == nil {
+		writeErr(w, 404, "unknown OAuth provider")
+		return
+	}
+	s.saveOAuthProfile(w, pg, oauthEnrollRequest{ID: req.ID, Name: req.Name, Model: req.Model, BaseURL: req.BaseURL, Flow: "device-code", TokenBundle: bundle}, desc)
+}
+
+func (s *Server) pgOAuthDeviceCancel(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	name := r.PathValue("provider")
+	var req struct {
+		State string `json:"state"`
+	}
+	if !decodeLLMManagementRequest(w, r, &req) {
+		return
+	}
+	cookie, err := r.Cookie(oauthSessionCookie)
+	if err != nil || cookie.Value == "" {
+		writeErr(w, 400, "OAuth session cookie is missing; restart the sign-in")
+		return
+	}
+	if err := pg.CancelOAuthLoginState(req.State, name, cookie.Value); err != nil {
+		writeErr(w, 500, "could not cancel device sign-in")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "cancelled"})
+}
+
 func oauthSessionNonce(w http.ResponseWriter, r *http.Request) (string, error) {
 	if c, err := r.Cookie(oauthSessionCookie); err == nil && len(c.Value) >= 16 {
 		return c.Value, nil
@@ -345,6 +520,10 @@ func (s *Server) pgOAuthComplete(w http.ResponseWriter, r *http.Request) {
 	pending, err := pg.ConsumeOAuthLoginState(req.State, name, cookie.Value)
 	if err != nil {
 		writeErr(w, 400, "OAuth login state is invalid or expired; restart the sign-in")
+		return
+	}
+	if pending.DeviceCode != "" {
+		writeErr(w, 400, "device sign-in must be completed through the device poll endpoint")
 		return
 	}
 	if pending.ProfileID != 0 && req.ID != 0 && pending.ProfileID != req.ID {
