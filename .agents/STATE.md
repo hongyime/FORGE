@@ -1085,4 +1085,4 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 - Status: IN PROGRESS. Added sealed per-role HTTP endpoint/key overlays and profile-wide FIFO request admission keyed by the W0-09 provider identity. Focused DB/agent/server tests pass; full PostgreSQL suite rerun completed after fixing test cleanup isolation. Next: independent review, evidence, commit, push; then W4-03.
 
 ### 2026-12-19 — subscription upgrade W4-03 egress replay
-- Status: IN PROGRESS. Safe flow replay, task-scope checks, header/body/credential refusal, Host validation, bounded response capture, and passthrough refusal are implemented. Focused traffic/server checks and the full PostgreSQL suite pass. The final independent review must be rerun after the last Proxy-Authorization fix before evidence, commit, and push; next task remains W4-03.
+- Status: COMPLETE. Safe flow replay has task-scope URL/Host checks, body and credential refusal, bounded capture, and passthrough refusal; focused traffic/server checks and the full PostgreSQL suite pass. Final independent read-only review approved. Next: W4-04 preflight, restart, deploy, and version verification.
