@@ -59,7 +59,8 @@ const (
 // untrustedOutputTools produce raw content from targets, files or the web.
 // Names are normalized (lowercase, no underscores) so aliases match too.
 var untrustedOutputTools = map[string]bool{
-	"bash": true, "read": true, "grep": true, "glob": true, "webfetch": true, "websearch": true,
+	"bash": true, "read": true, "grep": true, "glob": true, "ls": true, "shellread": true,
+	"taskoutput": true, "webfetch": true, "websearch": true,
 }
 
 func normalizedToolName(name string) string {
@@ -81,7 +82,7 @@ type quarantinedTool struct{ actool.CoreTool }
 func (q *quarantinedTool) Call(ctx context.Context, in json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
 	res, err := q.CoreTool.Call(ctx, in, tc)
 	for i, b := range res.Content {
-		if b.Type == llm.BlockText && !strings.HasPrefix(b.Text, untrustedOutputOpen) {
+		if b.Type == llm.BlockText {
 			res.Content[i].Text = untrustedOutputOpen + b.Text + untrustedOutputClose
 		}
 	}
@@ -1682,11 +1683,6 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if strings.TrimSpace(it.Text) == "" {
 		return 0, fmt.Errorf("text cannot be empty")
 	}
-	if exists, err := t.ts.HintTextExists(it.Text); err != nil {
-		return 0, err
-	} else if exists {
-		return 0, fmt.Errorf("an identical hint already exists; do not repeat it")
-	}
 	var anchors []int64
 	for _, raw := range it.AssetIDs {
 		if tid := pid(raw); tid > 0 {
@@ -1702,7 +1698,14 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 		payload["traffic_refs"] = refs
 	}
 
-	return t.ts.AddNode(db.KindHint, payload, 0, "active", "human", anchors)
+	id, created, err := t.ts.AddHint(payload, anchors, "human")
+	if err != nil {
+		return 0, err
+	}
+	if !created {
+		return 0, fmt.Errorf("an identical hint already exists; do not repeat it")
+	}
+	return id, nil
 }
 
 type goalItem struct {

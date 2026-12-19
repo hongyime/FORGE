@@ -218,17 +218,49 @@ VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 	return id, tx.Commit()
 }
 
-// HintTextExists reports whether this exploration already has a hint with the
-// same normalized text, so proposed hints are never duplicated.
-func (s *ExplorationStore) HintTextExists(text string) (bool, error) {
+// AddHint inserts a normalized-text-unique active hint. The advisory lock makes
+// the duplicate check and insert atomic for all hint writers in an exploration.
+func (s *ExplorationStore) AddHint(payload map[string]any, anchors []int64, origin string) (id int64, created bool, err error) {
+	text, _ := payload["text"].(string)
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return false, nil
+		return 0, false, fmt.Errorf("hint text cannot be empty")
 	}
-	var exists bool
-	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM exploration_nodes
-WHERE exploration_id=$1 AND kind='hint' AND lower(btrim(payload->>'text')) = lower(btrim($2)))`, s.expID, text).Scan(&exists)
-	return exists, err
+	raw, _ := json.Marshal(payload)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, false, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock($1)`, s.expID); err != nil {
+		return 0, false, err
+	}
+	var existing int64
+	err = tx.QueryRow(`SELECT id FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='hint' AND lower(btrim(payload->>'text')) = lower(btrim($2))
+LIMIT 1`, s.expID, text).Scan(&existing)
+	if err == nil {
+		return 0, false, tx.Commit()
+	}
+	if err != sql.ErrNoRows {
+		return 0, false, err
+	}
+	if err := tx.QueryRow(`
+INSERT INTO exploration_nodes(exploration_id, kind, payload, priority, state, origin)
+VALUES ($1, 'hint', $2, 0, 'active', $3) RETURNING id`, s.expID, string(raw), origin).Scan(&id); err != nil {
+		return 0, false, err
+	}
+	for _, a := range anchors {
+		if _, err := tx.Exec(`INSERT INTO exploration_anchors(node_id, asset_id)
+			SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM assets WHERE id=$2)
+			ON CONFLICT DO NOTHING`, id, a); err != nil {
+			return 0, false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, false, err
+	}
+	return id, true, nil
 }
 
 // AddIntent is a convenience: an open intent.

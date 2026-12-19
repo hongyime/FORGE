@@ -439,6 +439,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		Temperature:     freeSpiritTemperature(),
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
+		TransformTool:   protectSessionTool,
 		Tools:           tools,
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,

@@ -38,6 +38,9 @@ type Options struct {
 
 	// Tools the agent may call. Defaults to tool.DefaultTools().
 	Tools []tool.CoreTool
+	// TransformTool is applied to every tool after the session has added optional
+	// tools such as WebFetch and background-task readers. Nil leaves tools unchanged.
+	TransformTool func(tool.CoreTool) tool.CoreTool
 
 	// DeferredTools names tools whose schemas are withheld from the model (only
 	// their names surface, e.g. via tool.RenderDeferredToolsBlock placed in the
@@ -310,6 +313,11 @@ func NewSession(opts Options) *Session {
 		if mgr, err := tool.NewManager(s.sessionID); err == nil {
 			s.tasks = mgr
 			tools = append(tools, tool.NewTaskOutput(), tool.NewTaskStop(), tool.NewTaskList(), tool.NewMonitor())
+		}
+	}
+	if opts.TransformTool != nil {
+		for i, t := range tools {
+			tools[i] = opts.TransformTool(t)
 		}
 	}
 	s.registry = tool.NewRegistry(tools...)

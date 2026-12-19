@@ -66,10 +66,13 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 	// model-conventional spelling still hits the handler while the model keeps
 	// seeing only the official names. See issue #19.
 	out, def.Deferred = addToolAliases(out, def.Deferred)
-	for i, t := range out {
-		out[i] = guardPanic(quarantineToolOutput(t))
-	}
 	return out, def, cleanup
+}
+
+// protectSessionTool runs after agentcore has injected optional tools, so every
+// external-output source is fenced at the final registry boundary.
+func protectSessionTool(t actool.CoreTool) actool.CoreTool {
+	return guardPanic(quarantineToolOutput(t))
 }
 
 // guardPanic turns a panicking tool handler into an ordinary tool error. The

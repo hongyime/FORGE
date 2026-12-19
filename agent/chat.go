@@ -133,6 +133,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		Temperature:     freeSpiritTemperature(),
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
+		TransformTool:   protectSessionTool,
 		Tools:           tools,
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,

@@ -36,3 +36,6 @@
 2026-12-15 — GeoIP refresh now pulls official MaxMind (tar.gz endpoint) with .env license key, mirror fallback retained; verified live both editions.
 2026-12-15 — GeoIP refresh weekly (Mondays); hosted API rejected (leaks queried target IPs, caps, latency — local DB strictly better). No dashboard surface for timeline/metrics by design; API+DB evidence suffice.
 2026-12-15 — Post-verdict deploy automated via one-shot cron (05:30Z Dec16): ff-main, requires verdict draft, tunnel-aware deploy, version verify, self-removing. Dry-run verified.
+2026-12-19 — Stored W3-05 graph projection state on the existing exploration row because the outcome guard forbids a new derived-state table; transactional triggers preserve atomic desired watermarks while planner commits remain snapshot-bounded.
+2026-12-19 — Wave 3 review remediation uses unconditional output fencing and one exploration-scoped PostgreSQL advisory lock around hint deduplication; this closes forged-fence and concurrent duplicate paths without adding a fragile global expression index.
+2026-12-19 — Fencing is now a final-session transform so agentcore-injected web/background outputs cannot bypass it; cancelled planner calls retain their watermark for a later complete projection.

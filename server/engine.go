@@ -816,7 +816,9 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	}
 	e.startDeadlineCoordinator(ctx, t)
 
-	if has, _ := t.Store.HasActiveIntent(); !has {
+	if projection, err := t.Store.ProjectionWatermarks(); err == nil && projection.Committed < projection.Desired {
+		t.Notify() // resume a graph projection interrupted before its commit
+	} else if has, _ := t.Store.HasActiveIntent(); !has {
 		t.Notify() // kick the first planning round (acted on once LLM is ready)
 	}
 }
@@ -945,6 +947,23 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	if ectx.Err() != nil || e.IsDeleting(t.ID) {
 		return
 	}
+	projection, projectionErr := t.Store.ProjectionWatermarks()
+	if projectionErr != nil {
+		log.Printf("[planner] task %s read projection watermark: %v", t.ID, projectionErr)
+	}
+	commitProjection := func() {
+		e.execMu.Lock()
+		defer e.execMu.Unlock()
+		if projectionErr != nil {
+			return
+		}
+		if ectx.Err() != nil {
+			return
+		}
+		if _, err := t.Store.CommitProjection(projection.Desired); err != nil {
+			log.Printf("[planner] task %s commit projection watermark: %v", t.ID, err)
+		}
+	}
 	if met, reason := e.objectiveSatisfied(t); met {
 		// Unbounded (operator directive): a met objective is logged but never
 		// stops the task, runs cleanup, or closes it. Work continues until
@@ -971,6 +990,7 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 	if matched, err := e.tryRuleIntent(ectx, t, triggers); err != nil {
 		log.Printf("[rules] task %s: %v (falling back to planner)", t.ID, err)
 	} else if matched {
+		commitProjection()
 		e.touch(t.ID)
 		return
 	}
@@ -1013,8 +1033,16 @@ func (e *Engine) runPlannerRound(ctx context.Context, t *Task, planner *agent.Pl
 		settleOutcome = "failed"
 	}
 	e.endPlannerReservation(context.Background(), reservationRunID, settleOutcome)
+	if err == nil {
+		commitProjection()
+	}
 	switch {
 	case err != nil && ectx.Err() == nil:
+		if projectionErr == nil {
+			if _, markErr := t.Store.DegradeProjection(projection.Desired, db.ProjectionReasonPlannerError); markErr != nil {
+				log.Printf("[planner] task %s degrade projection watermark: %v", t.ID, markErr)
+			}
+		}
 		log.Printf("[planner] task %s planner error: %v", t.ID, err)
 		if e.typedLadderFinished(t) {
 			// The deterministic ladder already produced the final report; a

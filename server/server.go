@@ -4586,7 +4586,7 @@ func (s *Server) fallbackChat(t *Task, msg string) string {
 		_, _ = t.Store.AddIntent(map[string]any{"summary": text}, 9, nil, "human")
 		return fallbackIntentInjected + text
 	case "hint":
-		_, _ = t.Store.AddNode(db.KindHint, map[string]any{"text": text}, 0, "active", "human", nil)
+		_, _, _ = t.Store.AddHint(map[string]any{"text": text}, nil, "human")
 		return fallbackHintRecorded + text
 	default:
 		assetCounts, _ := s.m.Assets().CountsByType()

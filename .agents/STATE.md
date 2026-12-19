@@ -1058,3 +1058,25 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
   draft -> 05:30Z deploy (GeoIP binary activates) -> human verdict commit.
   Deploy script rollback protects failed adoption; failures surface as
   CHECK_MANUALLY in the result file, stack left as-is.
+
+### 2026-12-19 — subscription upgrade W3-05 projection watermarks
+- Base SHA: 26e53581bb1bdfe868cac53a05c2cb76a8df36c9
+- Allowed files: `db/exploration_projection.go`, `db/exploration_projection_test.go`, `db/migrations/0005_exploration_projection_watermarks.sql`, `server/engine.go`, `server/engine_projection_test.go`, `.omo/qa/subscription-upgrade/W3-05.md`, `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`.
+- Do-not-touch: `feed/scope.txt`, `feed/targets.txt`, `skills/`, `data/`, `.env`, `references/`.
+- Status: COMPLETE. Durable desired/committed graph watermarks and redacted degraded state live on `explorations`; graph triggers advance desired atomically, planner success commits its snapshot, failures degrade safely, and startup resumes pending projections.
+- Verification: `go vet ./db ./server`, `go build ./cmd/forge`, focused DB/server tests, and `./scripts/test-with-pg.sh -count=1` all passed. Next task: W4-02.
+
+### 2026-12-19 — subscription upgrade Wave 3 review remediation
+- Base SHA: 26e53581bb1bdfe868cac53a05c2cb76a8df36c9
+- Allowed files: `agent/tools.go`, `agent/tools_quarantine_test.go`, `agent/worker_hints_db_test.go`, `db/exploration.go`, `db/exploration_projection_test.go`, `db/migrations/0005_exploration_projection_watermarks.sql`, `server/server.go`, `.omo/qa/subscription-upgrade/W3-05.md`, `.omo/qa/subscription-upgrade/WAVE3-GATE.md`, `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`.
+- Do-not-touch: `feed/scope.txt`, `feed/targets.txt`, `skills/`, `data/`, `.env`, `references/`.
+- Status: IN PROGRESS. Address the independent Wave 3 review: unconditional untrusted-output fencing, transactional hint deduplication for all current hint writers, and non-destructive idempotent projection-trigger migration creation. Re-review and record the wave verdict before committing.
+
+### 2026-12-19 — subscription upgrade Wave 3 review remediation follow-up
+- Base SHA: 26e53581bb1bdfe868cac53a05c2cb76a8df36c9
+- Allowed files: `agent/assembly.go`, `agent/chat.go`, `agent/goals.go`, `agent/mainagent.go`, `agent/planner.go`, `agent/worker.go`, `internal/norma/agentcore/agentcore.go`, `internal/norma/agentcore/session_transform_test.go`, `server/engine.go`, `server/engine_projection_test.go`, `.omo/qa/subscription-upgrade/W3-05.md`, `.omo/qa/subscription-upgrade/WAVE3-GATE.md`, `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`.
+- Do-not-touch: `feed/scope.txt`, `feed/targets.txt`, `skills/`, `data/`, `.env`, `references/`.
+- Status: IN PROGRESS. Apply the final independent-review fixes: transform tools only after agentcore session injection, and keep a cancelled planner round's graph projection pending. Re-review and record the Wave 3 gate verdict before committing.
+
+### 2026-12-19 — subscription upgrade Wave 3 gate
+- Status: COMPLETE. The final independent review approved unconditional post-injection fencing, atomic hint insertion, non-destructive idempotent watermark migration, and cancellation-safe projection commits. `./scripts/test-with-pg.sh -count=1` passed. Next task: W4-02.

@@ -137,6 +137,7 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		Temperature:     freeSpiritTemperature(),
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
+		TransformTool:   protectSessionTool,
 		Tools:           tools,
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,

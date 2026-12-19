@@ -443,6 +443,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		Temperature:     freeSpiritTemperature(),
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
+		TransformTool:   protectSessionTool,
 		Tools:           tools,
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,
