@@ -42,3 +42,4 @@
 2026-12-19 — W4-02 keeps role overrides as sealed rows tied to the selected HTTP profile and uses the profile-wide W0-09 key for FIFO admission, so role-specific endpoints cannot bypass shared concurrency limits.
 2026-12-19 — W4-03 replays only credential-free, body-free safe requests within the live task scope and rejects passthrough routes, preserving the egress boundary and avoiding cross-task secret reuse.
 2026-12-20 — W4-03 retained strict replay refusal instead of adding task-attribution headers to every proxy client; it bounds the new surface without changing existing capture callers.
+2026-12-20 — W4-04 stopped before restart/deploy because the mandatory live-QA gate failed without approved-runner attestation and required binaries, preserving the paused production posture.

@@ -1086,3 +1086,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-19 — subscription upgrade W4-03 egress replay
 - Status: COMPLETE. Safe flow replay has task-scope URL/Host checks, body and credential refusal, bounded capture, and passthrough refusal; focused traffic/server checks and the full PostgreSQL suite pass. Final independent read-only review approved. Next: W4-04 preflight, restart, deploy, and version verification.
+
+### 2026-12-20 — subscription upgrade W4-04 final integration
+- Status: BLOCKED. Mandatory `live-qa-preflight.sh` failed: this host is not an approved live-QA runner and lacks `nuclei`, `ffuf`, and `masscan`. Forge and selfscan remain stopped; VPN tunnel and PostgreSQL are healthy. Do not restart or deploy until preflight passes on an approved runner.
