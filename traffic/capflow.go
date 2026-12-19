@@ -26,6 +26,9 @@ type capFlow struct {
 	Status     int
 	RespHeader http.Header
 	RespBody   []byte
+	// RespTruncated records an internal replay response cap. Regular captures
+	// retain their existing full-body behavior.
+	RespTruncated bool
 }
 
 // reqHost returns the Host to record: the explicit net/http Host when present,

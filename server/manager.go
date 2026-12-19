@@ -486,6 +486,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		}
 		if tr != nil {
 			m.traffic = tr
+			tr.SetReplayAuthorizer(m.authorizeTrafficReplay)
 			go func() {
 				log.Printf("[traffic] recording proxy on %s (set HTTP_PROXY=%s + trust _ca CA)", proxyAddr, tr.ProxyAddr())
 				if err := tr.Start(); err != nil {
@@ -540,6 +541,24 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.eventMirror.Start()
 	m.AddTerminalHook(func(taskID int64, _ string) { go func() { _ = m.eventMirror.Drain(taskID) }() })
 	return m, nil
+}
+
+func (m *Manager) authorizeTrafficReplay(ctx context.Context, rawURL string) error {
+	taskID := agent.RunInfoFrom(ctx).TaskID
+	if taskID <= 0 {
+		return errors.New("a task context is required")
+	}
+	if m == nil || m.assets == nil {
+		return errors.New("task scope is unavailable")
+	}
+	allowed, err := m.assets.TargetContained(taskID, rawURL)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return fmt.Errorf("%s is not in the current task scope", rawURL)
+	}
+	return nil
 }
 
 // secureWorkspace migrates existing runtime artifacts as well as securing new

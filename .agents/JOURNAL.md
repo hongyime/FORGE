@@ -40,3 +40,4 @@
 2026-12-19 — Wave 3 review remediation uses unconditional output fencing and one exploration-scoped PostgreSQL advisory lock around hint deduplication; this closes forged-fence and concurrent duplicate paths without adding a fragile global expression index.
 2026-12-19 — Fencing is now a final-session transform so agentcore-injected web/background outputs cannot bypass it; cancelled planner calls retain their watermark for a later complete projection.
 2026-12-19 — W4-02 keeps role overrides as sealed rows tied to the selected HTTP profile and uses the profile-wide W0-09 key for FIFO admission, so role-specific endpoints cannot bypass shared concurrency limits.
+2026-12-19 — W4-03 replays only credential-free, body-free safe requests within the live task scope and rejects passthrough routes, preserving the egress boundary and avoiding cross-task secret reuse.

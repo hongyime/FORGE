@@ -45,6 +45,12 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 	// so the request still reaches the target, unrecorded, instead of dying.
 	tlsConfig := goproxy.TLSConfigFromCA(ca)
 	p.OnRequest().HandleConnectFunc(func(host string, ctx *goproxy.ProxyCtx) (*goproxy.ConnectAction, string) {
+		if ctx != nil && ctx.Req != nil && ctx.Req.Header.Get(replayLimitHeader) == "1" {
+			ctx.Req.Header.Del(replayLimitHeader)
+			if _, tunnel := t.pass.Load(hostOnly(host)); tunnel {
+				return goproxy.RejectConnect, host
+			}
+		}
 		if _, tunnel := t.pass.Load(hostOnly(host)); tunnel {
 			return goproxy.OkConnect, host // plain tunnel, no MITM, no record
 		}
@@ -64,9 +70,16 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 	// old go-mitmproxy RequestError hook did; a plain target-down error is
 	// returned unchanged (fails loudly, stays MITM'd+recorded on retry).
 	rt := goproxy.RoundTripperFunc(func(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Response, error) {
+		if _, replay := ctx.UserData.(int); replay {
+			return tr.RoundTrip(req)
+		}
 		return t.failOpenRoundTrip(tr, req)
 	})
 	p.OnRequest().DoFunc(func(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Request, *http.Response) {
+		if req.Header.Get(replayLimitHeader) == "1" {
+			req.Header.Del(replayLimitHeader) // never forward internal replay control to targets
+			ctx.UserData = replayMaxBody
+		}
 		ctx.RoundTripper = rt
 		return req, nil
 	})
@@ -82,8 +95,15 @@ func newMITMProxy(t *Traffic, dir, addr string) (*mitmProxy, error) {
 		if resp == nil || ctx == nil || ctx.Req == nil {
 			return resp
 		}
-		if cf := flowFromGoproxy(ctx.Req, resp); cf != nil {
+		limit, _ := ctx.UserData.(int)
+		if cf := flowFromGoproxy(ctx.Req, resp, limit); cf != nil {
 			t.enqueueCapture(cf)
+			if cf.RespTruncated {
+				resp.ContentLength = int64(len(cf.RespBody))
+				resp.Header.Del("Content-Length")
+				resp.TransferEncoding = []string{"chunked"}
+				resp.Header.Set(replayTruncatedHeader, "1")
+			}
 		}
 		return resp
 	})
@@ -193,7 +213,7 @@ func dialViaHTTPProxy(ctx context.Context, proxyURL *url.URL, addr string) (net.
 // flowFromGoproxy builds a capFlow from a goproxy request/response pair, reading
 // the request and response bodies without consuming them downstream. It is the
 // single seam that reads goproxy types (mirrors the old flowFromMproxy).
-func flowFromGoproxy(req *http.Request, resp *http.Response) *capFlow {
+func flowFromGoproxy(req *http.Request, resp *http.Response, responseLimit int) *capFlow {
 	if req == nil || req.URL == nil {
 		return nil
 	}
@@ -213,31 +233,40 @@ func flowFromGoproxy(req *http.Request, resp *http.Response) *capFlow {
 		Status:       resp.StatusCode,
 		RespHeader:   respHeader,
 	}
-	cf.ReqBody = drainAndRestore(&req.Body)
-	cf.RespBody = drainAndRestore(&resp.Body)
+	cf.ReqBody, _ = drainAndRestore(&req.Body, 0)
+	cf.RespBody, cf.RespTruncated = drainAndRestore(&resp.Body, responseLimit)
 	return cf
 }
 
-// drainAndRestore reads a body fully and replaces it with a fresh reader so the
-// caller (and goproxy's downstream write to the client) still sees the bytes. A
-// nil body yields nil.
+// drainAndRestore reads a body and replaces it with a fresh reader so the caller
+// (and goproxy's downstream write to the client) sees the same bytes. A positive
+// limit keeps at most that prefix for bounded internal replays; a nil body yields
+// nil.
 //
 // shortcut: the whole body is buffered in memory before the client write
 // continues (the recording layer's spill/clip bounds storage, not this read).
 // Matches the prior go-mitmproxy behaviour. Upgrade to a streaming tee with a
 // read-time cap if large-artifact targets OOM the recorder.
-func drainAndRestore(body *io.ReadCloser) []byte {
+func drainAndRestore(body *io.ReadCloser, limit int) ([]byte, bool) {
 	if body == nil || *body == nil {
-		return nil
+		return nil, false
 	}
-	data, err := io.ReadAll(*body)
+	r := io.Reader(*body)
+	if limit > 0 {
+		r = io.LimitReader(r, int64(limit)+1)
+	}
+	data, err := io.ReadAll(r)
 	_ = (*body).Close()
 	if err != nil {
 		*body = io.NopCloser(bytes.NewReader(nil))
-		return nil
+		return nil, false
+	}
+	truncated := limit > 0 && len(data) > limit
+	if truncated {
+		data = data[:limit]
 	}
 	*body = io.NopCloser(bytes.NewReader(data))
-	return data
+	return data, truncated
 }
 
 // loadMITMCA loads the CA cert+key the proxy signs leaf certs with. It reuses

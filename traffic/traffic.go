@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -36,6 +38,14 @@ import (
 	"forge/traffic/impersonate"
 	_ "modernc.org/sqlite"
 )
+
+const (
+	replayMaxBody         = 1 << 20
+	replayLimitHeader     = "X-Forge-Internal-Replay-Limit"
+	replayTruncatedHeader = "X-Forge-Replay-Truncated"
+)
+
+var replaySafeMethods = map[string]bool{"GET": true, "HEAD": true, "OPTIONS": true}
 
 const indexSchema = `
 CREATE TABLE IF NOT EXISTS exchanges (
@@ -148,6 +158,10 @@ type Traffic struct {
 	wmu   sync.Mutex // serializes record() vs DeleteHost (incl. blob GC)
 	seq   atomic.Int64
 	proxy *mitmProxy
+	// replayAuthorizer binds a replay to the current task's live scope. It is
+	// installed by Manager before traffic tools are exposed.
+	replayMu         sync.RWMutex
+	replayAuthorizer func(context.Context, string) error
 	// fts reports whether the full-text index is available. False on a driver
 	// build without FTS5: recording and metadata search still work, body search
 	// degrades to unsupported rather than erroring.
@@ -1118,6 +1132,162 @@ FROM exchange_bodies b JOIN exchanges e ON e.id=b.id WHERE b.id=?`, id).
 	rb, _ := os.ReadFile(filepath.Join(t.dir, rel, "request.http"))
 	pb, _ := os.ReadFile(filepath.Join(t.dir, rel, "response.http"))
 	return string(rb), string(pb), nil
+}
+
+// ReplayResult is the bounded observation from a single safe retest of a
+// captured exchange. It deliberately contains no response body.
+type ReplayResult struct {
+	ID        string `json:"id"`
+	Method    string `json:"method"`
+	URL       string `json:"url"`
+	Status    int    `json:"status"`
+	RespLen   int    `json:"resp_len"`
+	Truncated bool   `json:"truncated,omitempty"`
+	SHA256    string `json:"sha256"`
+	Location  string `json:"location,omitempty"`
+}
+
+// Replay sends one previously captured safe request back through this recording
+// proxy. Routing through the proxy preserves its configured upstream/VPN egress
+// boundary and records the retest as a new exchange. Unsafe methods are refused
+// because the recorder does not retain an idempotency contract for writes.
+func (t *Traffic) Replay(ctx context.Context, id string) (ReplayResult, error) {
+	if t == nil || t.db == nil || t.proxy == nil {
+		return ReplayResult{}, errors.New("traffic replay unavailable")
+	}
+	var method, rawURL, head string
+	var reqLen int
+	if err := t.db.QueryRow(`SELECT e.method,e.url,b.req_head,e.req_len FROM exchanges e JOIN exchange_bodies b ON b.id=e.id WHERE e.id=?`, id).
+		Scan(&method, &rawURL, &head, &reqLen); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ReplayResult{}, fmt.Errorf("exchange %s has no replayable stored request", id)
+		}
+		return ReplayResult{}, err
+	}
+	method = strings.ToUpper(strings.TrimSpace(method))
+	if !replaySafeMethods[method] {
+		return ReplayResult{}, fmt.Errorf("traffic replay refuses unsafe method %s", method)
+	}
+	if reqLen > 0 {
+		return ReplayResult{}, errors.New("traffic replay refuses requests with a body")
+	}
+	t.replayMu.RLock()
+	authorize := t.replayAuthorizer
+	t.replayMu.RUnlock()
+	if authorize == nil {
+		return ReplayResult{}, errors.New("traffic replay is not authorized")
+	}
+	if err := authorize(ctx, rawURL); err != nil {
+		return ReplayResult{}, fmt.Errorf("traffic replay not authorized: %w", err)
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ReplayResult{}, fmt.Errorf("parse replay URL: %w", err)
+	}
+	if u.User != nil || replayURLHasCredentials(u) {
+		return ReplayResult{}, errors.New("traffic replay refuses credential-bearing URL")
+	}
+	if _, passthrough := t.pass.Load(hostOnly(u.Host)); passthrough {
+		return ReplayResult{}, errors.New("traffic replay refuses a passthrough host")
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
+	if err != nil {
+		return ReplayResult{}, fmt.Errorf("build replay request: %w", err)
+	}
+	for _, line := range strings.Split(head, "\n") {
+		name, value, ok := strings.Cut(line, ":")
+		name = strings.TrimSpace(name)
+		if !ok {
+			continue
+		}
+		if isReplayCredentialHeader(name) {
+			return ReplayResult{}, fmt.Errorf("traffic replay refuses credential-bearing header %s", name)
+		}
+		if isReplayUnsafeHeader(name) {
+			continue
+		}
+		if strings.EqualFold(name, "Host") {
+			req.Host = strings.TrimSpace(value)
+			if err := authorize(ctx, req.Host); err != nil {
+				return ReplayResult{}, fmt.Errorf("traffic replay host not authorized: %w", err)
+			}
+			continue
+		}
+		req.Header.Add(name, strings.TrimSpace(value))
+	}
+	req.Header.Set(replayLimitHeader, "1")
+	client, err := t.replayClient()
+	if err != nil {
+		return ReplayResult{}, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return ReplayResult{}, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, replayMaxBody+1))
+	if err != nil {
+		return ReplayResult{}, err
+	}
+	truncated := resp.Header.Get(replayTruncatedHeader) == "1"
+	if len(body) > replayMaxBody {
+		body = body[:replayMaxBody]
+		truncated = true
+	}
+	sum := sha256.Sum256(body)
+	return ReplayResult{ID: id, Method: method, URL: rawURL, Status: resp.StatusCode, RespLen: len(body), Truncated: truncated, SHA256: hex.EncodeToString(sum[:]), Location: resp.Header.Get("Location")}, nil
+}
+
+// SetReplayAuthorizer installs the server-owned task/scope check for replays.
+func (t *Traffic) SetReplayAuthorizer(authorize func(context.Context, string) error) {
+	if t == nil {
+		return
+	}
+	t.replayMu.Lock()
+	t.replayAuthorizer = authorize
+	t.replayMu.Unlock()
+}
+
+func isReplayUnsafeHeader(name string) bool {
+	if strings.EqualFold(strings.TrimSpace(name), "Host") {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "x-http-method", "x-http-method-override", "x-method-override":
+		return true
+	}
+	return false
+}
+
+func isReplayCredentialHeader(name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	return name == "cookie" || strings.Contains(name, "auth") || strings.Contains(name, "token") || strings.Contains(name, "key") || strings.Contains(name, "secret") || strings.Contains(name, "credential") || strings.Contains(name, "password") || strings.Contains(name, "session")
+}
+
+func replayURLHasCredentials(u *url.URL) bool {
+	for key := range u.Query() {
+		key = strings.ToLower(key)
+		if strings.Contains(key, "auth") || strings.Contains(key, "token") || strings.Contains(key, "key") || strings.Contains(key, "secret") || strings.Contains(key, "credential") || strings.Contains(key, "password") || strings.Contains(key, "session") {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *Traffic) replayClient() (*http.Client, error) {
+	proxyURL, err := url.Parse(t.ProxyAddr())
+	if err != nil {
+		return nil, fmt.Errorf("parse recording proxy address: %w", err)
+	}
+	pem, err := os.ReadFile(t.CACertPath())
+	if err != nil {
+		return nil, fmt.Errorf("read recording proxy CA: %w", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, errors.New("parse recording proxy CA")
+	}
+	return &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL), ProxyConnectHeader: http.Header{replayLimitHeader: {"1"}}, TLSClientConfig: &tls.Config{RootCAs: pool}}, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
 }
 
 // assembleRaw rebuilds one side's raw HTTP text: head, blank line, body. A body
@@ -2284,7 +2454,29 @@ func (t *Traffic) Tools() []actool.CoreTool {
 		},
 	})
 
-	return []actool.CoreTool{search, get, blob}
+	replay := actool.Build(actool.Spec{
+		Name:        "traffic_replay",
+		Description: "Retest one captured GET, HEAD, or OPTIONS exchange by id through the recording proxy and current task scope. The replay is captured as a new flow; POST, PUT, PATCH, DELETE, and method-override headers are refused.",
+		Schema: map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"id": map[string]any{"type": "string", "description": "id returned by traffic_search"}},
+			"required":   []any{"id"},
+		},
+		ReadOnly:    func(json.RawMessage) bool { return false },
+		Permissions: allow,
+		Run: func(ctx context.Context, in json.RawMessage, _ *actool.ToolContext) (actool.Result, error) {
+			var a struct{ ID string }
+			_ = json.Unmarshal(in, &a)
+			out, err := t.Replay(ctx, strings.TrimSpace(a.ID))
+			if err != nil {
+				return actool.Errorf(err.Error()), nil
+			}
+			b, _ := json.Marshal(out)
+			return actool.Text(string(b)), nil
+		},
+	})
+
+	return []actool.CoreTool{search, get, blob, replay}
 }
 
 // SeedToolMetas returns the traffic tools built on a ZERO receiver, for seeding the
