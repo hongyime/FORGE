@@ -26,6 +26,9 @@ type LLMProfile struct {
 	APIKeyHint    string  `json:"api_key_hint,omitempty"`
 	RatePerSecond float64 `json:"rate_per_second"`
 	RatePerMinute float64 `json:"rate_per_minute"`
+	// MaxConcurrent caps in-flight requests for this provider instance. Zero
+	// retains the historical unlimited behavior.
+	MaxConcurrent int `json:"max_concurrent"`
 	// ContextWindowK is the model's context window in K tokens, used to size
 	// compaction thresholds. 0 = use a 200K default; capped at 1000 (1M).
 	ContextWindowK int `json:"context_window_k"`
@@ -106,8 +109,8 @@ type RetryOverride struct {
 // profileCols is the read column list (hint variant, no api key) shared by the
 // list query; profileColsKey is the same with api_key for the single-row loads.
 const profileRetryCols = `COALESCE(retry_connect_attempts,0),COALESCE(retry_connect_interval_ms,0),COALESCE(retry_empty_attempts,0),COALESCE(retry_empty_interval_ms,0),COALESCE(retry_stream_attempts,0),COALESCE(retry_stream_interval_ms,0)`
-const profileCols = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key_hint,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_source_ref,''),COALESCE(allow_unverified_dispatch,false),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
-const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key,''),rate_per_second,rate_per_minute,context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_source_ref,''),COALESCE(allow_unverified_dispatch,false),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
+const profileCols = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key_hint,''),rate_per_second,rate_per_minute,COALESCE(max_concurrent,0),context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_source_ref,''),COALESCE(allow_unverified_dispatch,false),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
+const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),model,COALESCE(api_key,''),rate_per_second,rate_per_minute,COALESCE(max_concurrent,0),context_window_k,COALESCE(reasoning_effort,''),is_default,priority,pool_exclude,COALESCE(thinking_type,''),COALESCE(streaming,true),COALESCE(max_tokens,0),COALESCE(max_tokens_field,''),COALESCE(session_header_key,''),` + profileRetryCols + `,COALESCE(kind,'http'),COALESCE(cli_adapter,''),COALESCE(cli_exe_path,''),COALESCE(cli_home,''),COALESCE(credential_source,''),COALESCE(credential_source_ref,''),COALESCE(allow_unverified_dispatch,false),COALESCE(credential_account_hint,''),COALESCE(credential_verification_state,'unverified'),credential_verified_at,COALESCE(credential_last_error,'')`
 
 // scanProfile reads one row in the profileCols / profileColsKey column order. The
 // 7th column lands in APIKeyHint or APIKey depending on which list the caller used.
@@ -119,7 +122,7 @@ const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),
 // 2026-10-22). Keep both sorts of positions in sync when touching either side.
 func scanProfile(sc interface{ Scan(...any) error }, into *string, p *LLMProfile) error {
 	return sc.Scan(&p.ID, &p.Name, &p.Format, &p.BaseURL, &p.Proxy, &p.Model, into,
-		&p.RatePerSecond, &p.RatePerMinute, &p.ContextWindowK, &p.ReasoningEffort, &p.IsDefault, &p.Priority, &p.PoolExclude, &p.ThinkingType, &p.Streaming,
+		&p.RatePerSecond, &p.RatePerMinute, &p.MaxConcurrent, &p.ContextWindowK, &p.ReasoningEffort, &p.IsDefault, &p.Priority, &p.PoolExclude, &p.ThinkingType, &p.Streaming,
 		&p.MaxTokens, &p.MaxTokensField, &p.SessionHeaderKey,
 		&p.Retry.Connect.Attempts, &p.Retry.Connect.IntervalMS,
 		&p.Retry.Empty.Attempts, &p.Retry.Empty.IntervalMS,
@@ -284,6 +287,9 @@ func normalizeBaseURL(raw string) string {
 
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
+	if p.MaxConcurrent < 0 {
+		return 0, errors.New("max_concurrent must not be negative")
+	}
 
 	switch p.Kind {
 	case "":
@@ -358,7 +364,10 @@ VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, storedKey, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
 			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch).Scan(&id)
-		return id, err
+		if err != nil {
+			return 0, err
+		}
+		return id, d.saveProfileMaxConcurrent(id, p.MaxConcurrent)
 	}
 	// CLI/OAuth rows must not take the "empty key preserves old value" branch:
 	// an HTTP-to-credential-owned transition must overwrite any old API key.
@@ -367,13 +376,24 @@ VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
 			p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch, p.ID)
-		return p.ID, err
+		if err != nil {
+			return p.ID, err
+		}
+		return p.ID, d.saveProfileMaxConcurrent(p.ID, p.MaxConcurrent)
 	}
 	_, err = d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,api_key=$6,api_key_hint=$7,rate_per_second=$8,rate_per_minute=$9,context_window_k=$10,reasoning_effort=$11,priority=$12,pool_exclude=$13,thinking_type=$14,streaming=$15,max_tokens=$16,max_tokens_field=$17,session_header_key=$18,kind=$19,cli_adapter=$20,cli_exe_path=$21,cli_home=$22,retry_connect_attempts=$23,retry_connect_interval_ms=$24,retry_empty_attempts=$25,retry_empty_interval_ms=$26,retry_stream_attempts=$27,retry_stream_interval_ms=$28,fingerprint=$29,credential_source=$30,credential_account_hint=$31,credential_verification_state=$32,credential_verified_at=$33,credential_last_error=$34,credential_source_ref=$35,allow_unverified_dispatch=$36 WHERE id=$37`,
 		p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, storedKey, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey, p.Kind, p.CLIAdapter, p.CLIExePath, p.CLIHome,
 		r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, fingerprint,
 		p.CredentialSource, p.CredentialAccountHint, p.CredentialVerificationState, p.CredentialVerifiedAt, p.CredentialLastError, p.CredentialSourceRef, p.AllowUnverifiedDispatch, p.ID)
-	return p.ID, err
+	if err != nil {
+		return p.ID, err
+	}
+	return p.ID, d.saveProfileMaxConcurrent(p.ID, p.MaxConcurrent)
+}
+
+func (d *DB) saveProfileMaxConcurrent(id int64, limit int) error {
+	_, err := d.Exec(`UPDATE llm_profiles SET max_concurrent=$1 WHERE id=$2`, limit, id)
+	return err
 }
 
 func (d *DB) applyCredentialMetadata(p *LLMProfile) error {

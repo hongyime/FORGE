@@ -39,3 +39,4 @@
 2026-12-19 — Stored W3-05 graph projection state on the existing exploration row because the outcome guard forbids a new derived-state table; transactional triggers preserve atomic desired watermarks while planner commits remain snapshot-bounded.
 2026-12-19 — Wave 3 review remediation uses unconditional output fencing and one exploration-scoped PostgreSQL advisory lock around hint deduplication; this closes forged-fence and concurrent duplicate paths without adding a fragile global expression index.
 2026-12-19 — Fencing is now a final-session transform so agentcore-injected web/background outputs cannot bypass it; cancelled planner calls retain their watermark for a later complete projection.
+2026-12-19 — W4-02 keeps role overrides as sealed rows tied to the selected HTTP profile and uses the profile-wide W0-09 key for FIFO admission, so role-specific endpoints cannot bypass shared concurrency limits.

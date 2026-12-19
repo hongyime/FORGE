@@ -1080,3 +1080,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-19 — subscription upgrade Wave 3 gate
 - Status: COMPLETE. The final independent review approved unconditional post-injection fencing, atomic hint insertion, non-destructive idempotent watermark migration, and cancellation-safe projection commits. `./scripts/test-with-pg.sh -count=1` passed. Next task: W4-02.
+
+### 2026-12-19 — subscription upgrade W4-02 provider admission
+- Status: IN PROGRESS. Added sealed per-role HTTP endpoint/key overlays and profile-wide FIFO request admission keyed by the W0-09 provider identity. Focused DB/agent/server tests pass; full PostgreSQL suite rerun completed after fixing test cleanup isolation. Next: independent review, evidence, commit, push; then W4-03.

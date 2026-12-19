@@ -12,11 +12,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"forge/agent/cli"
@@ -47,6 +49,9 @@ type Config struct {
 	// using the provider (0 = that window unlimited).
 	RatePerSecond float64
 	RatePerMinute float64
+	// MaxConcurrent bounds in-flight requests for this provider instance. Zero
+	// leaves admission unlimited. The server shares this admission across roles.
+	MaxConcurrent int
 	// ContextWindowK is the model's context window in K tokens (user-configured),
 	// used to size compaction thresholds. 0 = default; see CompactionWindow.
 	ContextWindowK int
@@ -83,6 +88,152 @@ type Config struct {
 	// ModelPool rotates a CLI provider's free models; InstanceKey scopes it.
 	ModelPool   cli.ModelPool
 	InstanceKey string
+}
+
+// RoleOverride changes only the endpoint credentials for one runtime role. An
+// empty field inherits the selected profile's value; it is deliberately not a
+// second provider configuration.
+type RoleOverride struct {
+	BaseURL string
+	APIKey  string
+}
+
+// WithRoleOverride returns a copy of c with the non-empty role fields applied.
+// Endpoint normalization matches ConfigFrom so an override may use either an
+// API base or the full provider endpoint.
+func (c Config) WithRoleOverride(override RoleOverride) Config {
+	if baseURL := strings.TrimSpace(override.BaseURL); baseURL != "" {
+		c.BaseURL = normalizeProviderBaseURL(c.Format, baseURL)
+	}
+	if apiKey := strings.TrimSpace(override.APIKey); apiKey != "" {
+		c.APIKey = apiKey
+	}
+	return c
+}
+
+func normalizeProviderBaseURL(format llm.Format, baseURL string) string {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	switch format {
+	case llm.FormatOpenAI:
+		return strings.TrimRight(strings.TrimSuffix(baseURL, "/chat/completions"), "/")
+	case llm.FormatOpenAIResponses:
+		return strings.TrimRight(strings.TrimSuffix(baseURL, "/responses"), "/")
+	default:
+		return strings.TrimRight(strings.TrimSuffix(baseURL, "/v1/messages"), "/")
+	}
+}
+
+// ProviderAdmissions shares FIFO admission gates by opaque provider-instance
+// key. It has no secret material and is owned by the server process.
+type ProviderAdmissions struct {
+	mu    sync.Mutex
+	gates map[string]*providerAdmission
+}
+
+// NewProviderAdmissions creates an empty provider admission registry.
+func NewProviderAdmissions() *ProviderAdmissions {
+	return &ProviderAdmissions{gates: make(map[string]*providerAdmission)}
+}
+
+// Wrap applies the instance's shared FIFO bound. A blank key or a non-positive
+// limit deliberately preserves the historical unlimited behavior.
+func (a *ProviderAdmissions) Wrap(instanceKey string, limit int, p llm.Provider) llm.Provider {
+	if a == nil || instanceKey == "" || limit <= 0 || p == nil {
+		return p
+	}
+	a.mu.Lock()
+	gate := a.gates[instanceKey]
+	if gate == nil || gate.limit != limit {
+		gate = &providerAdmission{limit: limit}
+		a.gates[instanceKey] = gate
+	}
+	a.mu.Unlock()
+	return admittedProvider{Provider: p, gate: gate}
+}
+
+type admissionWaiter struct{ ready chan struct{} }
+
+// providerAdmission is a cancellation-safe FIFO semaphore. active includes a
+// slot handed to a waiter but not yet observed by that waiter.
+type providerAdmission struct {
+	mu      sync.Mutex
+	limit   int
+	active  int
+	waiters []*admissionWaiter
+}
+
+func (a *providerAdmission) acquire(ctx context.Context) (func(), error) {
+	a.mu.Lock()
+	if a.active < a.limit && len(a.waiters) == 0 {
+		a.active++
+		a.mu.Unlock()
+		return a.release, nil
+	}
+	w := &admissionWaiter{ready: make(chan struct{})}
+	a.waiters = append(a.waiters, w)
+	a.mu.Unlock()
+
+	select {
+	case <-w.ready:
+		return a.release, nil
+	case <-ctx.Done():
+		a.mu.Lock()
+		for i, candidate := range a.waiters {
+			if candidate == w {
+				a.waiters = append(a.waiters[:i], a.waiters[i+1:]...)
+				a.mu.Unlock()
+				return nil, ctx.Err()
+			}
+		}
+		// The slot was already transferred to this waiter. Return it before
+		// reporting cancellation so a canceled caller cannot leak capacity.
+		a.mu.Unlock()
+		a.release()
+		return nil, ctx.Err()
+	}
+}
+
+func (a *providerAdmission) release() {
+	a.mu.Lock()
+	if len(a.waiters) > 0 {
+		w := a.waiters[0]
+		a.waiters = a.waiters[1:]
+		close(w.ready)
+		a.mu.Unlock()
+		return
+	}
+	a.active--
+	a.mu.Unlock()
+}
+
+type admittedProvider struct {
+	llm.Provider
+	gate *providerAdmission
+}
+
+func (p admittedProvider) Stream(ctx context.Context, request llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
+	return func(yield func(llm.StreamEvent, error) bool) {
+		release, err := p.gate.acquire(ctx)
+		if err != nil {
+			yield(llm.StreamEvent{}, err)
+			return
+		}
+		defer release()
+		for event, err := range p.Provider.Stream(ctx, request) {
+			if !yield(event, err) {
+				return
+			}
+		}
+	}
+}
+
+func (p admittedProvider) Complete(ctx context.Context, request llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
+	release, err := p.gate.acquire(ctx)
+	if err != nil {
+		return llm.Message{}, "", llm.Usage{}, err
+	}
+	defer release()
+	return p.Provider.Complete(ctx, request)
 }
 
 // cliOptions maps the shared config onto the cli adapter surface. Spawn-retry
@@ -250,26 +401,21 @@ func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
 	switch strings.TrimSpace(provider) {
 	case "openai":
 		c.Format = llm.FormatOpenAI
-		// provider appends "/chat/completions"; tolerate a full endpoint URL.
-		c.BaseURL = strings.TrimRight(strings.TrimSuffix(c.BaseURL, "/chat/completions"), "/")
 		if c.Model == "" {
 			c.Model = "gpt-4o"
 		}
 	case "openai-responses":
 		c.Format = llm.FormatOpenAIResponses
-		// provider appends "/responses"; tolerate a full endpoint URL.
-		c.BaseURL = strings.TrimRight(strings.TrimSuffix(c.BaseURL, "/responses"), "/")
 		if c.Model == "" {
 			c.Model = "gpt-5"
 		}
 	default:
 		c.Format = llm.FormatAnthropic
-		// provider appends "/v1/messages".
-		c.BaseURL = strings.TrimRight(strings.TrimSuffix(c.BaseURL, "/v1/messages"), "/")
 		if c.Model == "" {
 			c.Model = "claude-opus-4-8"
 		}
 	}
+	c.BaseURL = normalizeProviderBaseURL(c.Format, c.BaseURL)
 	return c
 }
 

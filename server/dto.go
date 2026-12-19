@@ -625,6 +625,7 @@ type LLMProfileDTO struct {
 	CredentialLastError         string     `json:"credential_last_error,omitempty"`
 	RatePerSecond               float64    `json:"rate_per_second"`
 	RatePerMinute               float64    `json:"rate_per_minute"`
+	MaxConcurrent               int        `json:"max_concurrent"`
 	ContextWindowK              int        `json:"context_window_k"`
 	ThinkingType                string     `json:"thinking_type"`
 	ReasoningEffort             string     `json:"reasoning_effort"`
@@ -641,6 +642,8 @@ type LLMProfileDTO struct {
 	SessionHeaderKey string `json:"session_header_key"`
 
 	Retry db.RetryOverride `json:"retry"`
+
+	RoleOverrides []db.LLMRoleOverride `json:"role_overrides,omitempty"`
 }
 
 func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
@@ -664,6 +667,7 @@ func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
 		CredentialLastError:         p.CredentialLastError,
 		RatePerSecond:               p.RatePerSecond,
 		RatePerMinute:               p.RatePerMinute,
+		MaxConcurrent:               p.MaxConcurrent,
 		ContextWindowK:              p.ContextWindowK,
 		ThinkingType:                p.ThinkingType,
 		ReasoningEffort:             p.ReasoningEffort,

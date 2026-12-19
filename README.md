@@ -177,6 +177,15 @@ Both endpoints take the token as the OpenAI bearer key (`google/<model-id>`
 selects a model on Vertex, a bare model id on the Gemini API). No AgY CLI,
 broker, or keyring access is involved.
 
+### Role-specific HTTP routing
+
+An HTTP LLM profile may set `role_overrides` for a task role (`goals`,
+`planner`, `worker`, or `mainagent`) through `POST /api/llm/profiles`. Each
+override may replace the endpoint, API key, or both; omitted fields inherit the
+profile. Override keys are sealed at rest and profile reads return only their
+masked hints. `max_concurrent` on the profile is a FIFO in-flight request limit
+shared by every role using that provider instance; `0` leaves it unlimited.
+
 ### AgY host broker
 
 AgY keeps its signed-in session in the desktop secret service, not in its
@@ -218,7 +227,7 @@ curl -s -X PUT -H "Authorization: Bearer $FORGE_TOKEN" -H 'Content-Type: applica
 curl -s -X POST -H "Authorization: Bearer $FORGE_TOKEN" -H 'Content-Type: application/json' -d '{"value_hash":"<handle>","name":"found","provider":"openai","model":"gpt-4o"}' http://127.0.0.1:8787/api/system/creds/profile
 ```
 
-`POST /api/system/creds/profile` exchanges a vault handle (`value_hash`) for an LLM profile; the raw key is never echoed. Recognised discovered LLM keys also create profiles automatically; when no profile is active, FORGE activates the first recognised key and reapplies the engine/provider pool. Discovery endpoints return only masked hints, but LLM profile API keys are stored in plaintext in PostgreSQL so the operator can view and use them; restrict database access accordingly. An unrecognised browser encryption scheme (such as Chrome's app-bound v20) is reported explicitly as unsupported rather than guessed at.
+`POST /api/system/creds/profile` exchanges a vault handle (`value_hash`) for an LLM profile; the raw key is never echoed. Recognised discovered LLM keys also create profiles automatically; when no profile is active, FORGE activates the first recognised key and reapplies the engine/provider pool. Discovery endpoints return only masked hints, and profile API keys are sealed in PostgreSQL; an unrecognised browser encryption scheme (such as Chrome's app-bound v20) is reported explicitly as unsupported rather than guessed at.
 
 ## Deterministic rules, recipes, and budget
 

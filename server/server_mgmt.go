@@ -2006,7 +2006,16 @@ func (s *Server) pgListProfiles(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"profiles": llmProfileDTOs(ps)})
+	dtos := llmProfileDTOs(ps)
+	for i, p := range ps {
+		overrides, err := pg.ListRoleOverrides(p.ID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		dtos[i].RoleOverrides = overrides
+	}
+	writeJSON(w, 200, map[string]any{"profiles": dtos})
 }
 
 func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
@@ -2021,8 +2030,13 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	// would get wrong -- legacy/partial clients that never send it stay streaming.
 	var body struct {
 		db.LLMProfile
-		APIKey    string `json:"api_key"`
-		Streaming *bool  `json:"streaming"`
+		APIKey        string `json:"api_key"`
+		Streaming     *bool  `json:"streaming"`
+		RoleOverrides *[]struct {
+			Role    string `json:"role"`
+			BaseURL string `json:"base_url"`
+			APIKey  string `json:"api_key"`
+		} `json:"role_overrides"`
 	}
 	if !decodeLLMManagementRequest(w, r, &body) {
 		return
@@ -2068,6 +2082,21 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if p.Kind != "" && p.Kind != "http" && body.RoleOverrides != nil && len(*body.RoleOverrides) > 0 {
+		writeErr(w, 400, "role overrides require an HTTP profile")
+		return
+	}
+	var roleOverrides []db.LLMRoleOverride
+	if body.RoleOverrides != nil {
+		roleOverrides = make([]db.LLMRoleOverride, 0, len(*body.RoleOverrides))
+		for _, raw := range *body.RoleOverrides {
+			roleOverrides = append(roleOverrides, db.LLMRoleOverride{Role: raw.Role, BaseURL: raw.BaseURL, APIKey: raw.APIKey})
+		}
+		if err := db.ValidateRoleOverrides(roleOverrides); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
 	// Construct before persistence so a malformed local profile (for example a
 	// proxy without a scheme) cannot replace an active runtime configuration.
 	if p.Kind != "cli" {
@@ -2085,6 +2114,12 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		writeErr(w, 500, err.Error())
 		return
+	}
+	if body.RoleOverrides != nil {
+		if err := pg.ReplaceRoleOverrides(id, roleOverrides); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
 	}
 	// Manually (re-)enrolling a cli profile clears any suppression from a prior
 	// disable, so the operator's explicit enable is honored and future auto-enroll

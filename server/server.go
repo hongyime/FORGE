@@ -274,9 +274,10 @@ type Server struct {
 	// limiter. applyLLM also resolves the persisted global-active profile through this
 	// cache, so global fallback and task chains do not accidentally double the
 	// configured request rate. Cleared on profile edits, then repopulated by active reapply.
-	provCacheMu   sync.Mutex
-	provByProfile map[int64]*provEntry
-	provCacheGen  uint64
+	provCacheMu        sync.Mutex
+	provByProfile      map[int64]*provEntry
+	provCacheGen       uint64
+	providerAdmissions *agent.ProviderAdmissions
 
 	// roleCatalog is the non-secret, deterministic model-capability cache used
 	// only after explicit agent and task bindings have been considered.
@@ -351,7 +352,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
-		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg), roleCatalog: oauth.NewCatalog(),
+		provByProfile:  map[int64]*provEntry{}, providerAdmissions: agent.NewProviderAdmissions(), llmHealth: newLLMHealthRegistry(m.pg), roleCatalog: oauth.NewCatalog(),
 		credsVault: creds.NewVault(),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	m.adoptStarter = s.startAdmittedTask
@@ -754,7 +755,15 @@ func (s *Server) profileConfig(p *db.LLMProfile) agent.Config {
 	} else {
 		cfg = agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy)
 	}
+	instanceSource := p.CredentialSourceRef
+	if instanceSource == "" {
+		instanceSource = p.CredentialSource
+	}
+	if key, err := provider.NewInstanceKey(p.ID, instanceSource, ""); err == nil {
+		cfg.InstanceKey = key.String()
+	}
 	cfg.RatePerSecond, cfg.RatePerMinute = p.RatePerSecond, p.RatePerMinute
+	cfg.MaxConcurrent = p.MaxConcurrent
 	cfg.ContextWindowK = p.ContextWindowK
 	cfg.ThinkingType = p.ThinkingType
 	cfg.ReasoningEffort = p.ReasoningEffort
@@ -842,6 +851,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 	var poolExclude bool
 	streaming := true
 	var maxTokens int
+	var maxConcurrent int
 	var maxTokensField string
 	var sessionHeaderKey string
 	var retry db.RetryOverride
@@ -849,7 +859,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 		for _, p := range profs {
 			if p.Name == "default" {
 				id, priority, poolExclude, streaming = p.ID, p.Priority, p.PoolExclude, p.Streaming
-				maxTokens, maxTokensField = p.MaxTokens, p.MaxTokensField
+				maxTokens, maxTokensField, maxConcurrent = p.MaxTokens, p.MaxTokensField, p.MaxConcurrent
 				sessionHeaderKey = p.SessionHeaderKey
 				retry = p.Retry
 				break
@@ -861,7 +871,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 		APIKey: cfg.APIKey, RatePerSecond: cfg.RatePerSecond, RatePerMinute: cfg.RatePerMinute,
 		ContextWindowK: cfg.ContextWindowK, ThinkingType: cfg.ThinkingType, ReasoningEffort: cfg.ReasoningEffort, IsDefault: true,
 		Priority: priority, PoolExclude: poolExclude, Streaming: streaming,
-		MaxTokens: maxTokens, MaxTokensField: maxTokensField, SessionHeaderKey: sessionHeaderKey,
+		MaxTokens: maxTokens, MaxTokensField: maxTokensField, MaxConcurrent: maxConcurrent, SessionHeaderKey: sessionHeaderKey,
 		Retry: retry,
 	})
 	if err != nil {
@@ -1083,6 +1093,7 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 		}
 		prov = bindSideProvider(prov, cfg, id, p.Name)
 	}
+	prov = s.providerAdmission(cfg, prov)
 	s.provCacheMu.Lock()
 	if generation != s.provCacheGen {
 		s.provCacheMu.Unlock()
@@ -1096,6 +1107,44 @@ func (s *Server) providerForProfile(id int64) (llm.Provider, agent.Config, bool)
 	}
 	s.provCacheMu.Unlock()
 	return prov, cfg, true
+}
+
+func (s *Server) providerAdmission(cfg agent.Config, prov llm.Provider) llm.Provider {
+	if s.providerAdmissions == nil {
+		s.providerAdmissions = agent.NewProviderAdmissions()
+	}
+	return s.providerAdmissions.Wrap(cfg.InstanceKey, cfg.MaxConcurrent, prov)
+}
+
+// providerForProfileRole applies a persisted endpoint/key overlay after the
+// base profile is resolved. The admission key intentionally stays provider-wide
+// (the role is empty in Config.InstanceKey), so roles cannot bypass its limit.
+func (s *Server) providerForProfileRole(id int64, role string) (llm.Provider, agent.Config, bool) {
+	prov, cfg, ok := s.providerForProfile(id)
+	if !ok || s.m == nil || s.m.pg == nil {
+		return prov, cfg, ok
+	}
+	override, err := s.m.pg.RoleOverride(id, role)
+	if err != nil {
+		log.Printf("[engine] load role override for LLM profile %d role %s failed: %v", id, role, err)
+		return nil, agent.Config{}, false
+	}
+	if override == nil {
+		return prov, cfg, true
+	}
+	profile, err := s.m.pg.ProfileByID(id)
+	if err != nil || profile == nil || (profile.Kind != "" && profile.Kind != "http") {
+		return nil, agent.Config{}, false
+	}
+	cfg = cfg.WithRoleOverride(agent.RoleOverride{BaseURL: override.BaseURL, APIKey: override.APIKey})
+	prov, err = cfg.NewProvider()
+	if err != nil {
+		log.Printf("[engine] build role override provider for LLM profile %d role %s failed: %v", id, role, err)
+		return nil, agent.Config{}, false
+	}
+	prov = llmrec.Wrap(prov, s.m.PG(), cfg.Model, profile.Name, cfg.ThinkingType, cfg.ReasoningEffort, s.m.LLMRecordEnabled)
+	prov = bindSideProvider(prov, cfg, id, profile.Name)
+	return s.providerAdmission(cfg, prov), cfg, true
 }
 
 // chatAgentForProfile returns a ChatAgent built from a specific LLM profile, cached
@@ -1871,6 +1920,7 @@ func (s *Server) getLLM(w http.ResponseWriter, r *http.Request) {
 		"key_set":          s.llmCfg.APIKey != "",
 		"rate_per_second":  s.llmCfg.RatePerSecond,
 		"rate_per_minute":  s.llmCfg.RatePerMinute,
+		"max_concurrent":   s.llmCfg.MaxConcurrent,
 		"context_window_k": s.llmCfg.ContextWindowK,
 		"thinking_type":    s.llmCfg.ThinkingType,
 		"reasoning_effort": s.llmCfg.ReasoningEffort,

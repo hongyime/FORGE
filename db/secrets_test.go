@@ -109,3 +109,45 @@ func TestAPIKeyWithSealedPrefixStillSealed(t *testing.T) {
 		t.Fatalf("collision key did not round-trip: err=%v profile=%+v", err, got)
 	}
 }
+
+func TestRoleOverridesSealKeysAndProfileAdmission(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer d.Close()
+	d.SetSecretCodec(testSecretCodec())
+	id, err := d.SaveProfile(&LLMProfile{
+		Name:          "role-admission",
+		Format:        "openai",
+		Model:         fmt.Sprintf("gpt-role-%d", time.Now().UnixNano()),
+		APIKey:        "base-key-1234",
+		MaxConcurrent: 2,
+	})
+	if err != nil {
+		t.Fatalf("save profile: %v", err)
+	}
+	defer d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id)
+	if err := d.ReplaceRoleOverrides(id, []LLMRoleOverride{{Role: "worker", BaseURL: "https://worker.example/v1", APIKey: "worker-key-5678"}}); err != nil {
+		t.Fatalf("replace role overrides: %v", err)
+	}
+	var stored string
+	if err := d.QueryRow(`SELECT api_key FROM llm_role_overrides WHERE profile_id=$1 AND role='worker'`, id).Scan(&stored); err != nil {
+		t.Fatalf("read raw override: %v", err)
+	}
+	if !strings.HasPrefix(stored, SealedSecretPrefix) || strings.Contains(stored, "worker-key-5678") {
+		t.Fatalf("role key not sealed at rest: %q", stored)
+	}
+	override, err := d.RoleOverride(id, "worker")
+	if err != nil || override == nil || override.APIKey != "worker-key-5678" || override.BaseURL != "https://worker.example/v1" {
+		t.Fatalf("opened override=%+v err=%v", override, err)
+	}
+	profile, err := d.ProfileByID(id)
+	if err != nil || profile == nil || profile.MaxConcurrent != 2 {
+		t.Fatalf("profile admission=%+v err=%v", profile, err)
+	}
+	listed, err := d.ListRoleOverrides(id)
+	if err != nil || len(listed) != 1 || listed[0].APIKey != "" || listed[0].APIKeyHint != "...5678" {
+		t.Fatalf("safe override list=%+v err=%v", listed, err)
+	}
+}

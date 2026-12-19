@@ -27,7 +27,7 @@ import (
 const (
 	guardCVERecipeFileCount   = 55
 	guardNucleiTemplateCount  = 17
-	guardSchemaCreateTableN   = 80 // 72 + run-contract tables (F0 runs/events, sync_runs, planner_reservations, phase_attempts, intent_envelopes) + oauth_login_states + provider_model_pool
+	guardSchemaCreateTableN   = 81 // 80 prior tables + llm_role_overrides (W4-02 sealed role endpoint/key overlays)
 	guardComposeForgeMemLimit = "6g"
 	guardComposePGMemLimit    = "2g"
 )

@@ -151,7 +151,7 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 			return sel, &taskLLMError{taskID: r.taskID, chainExhausted: pt.LLMFailoverState == "chain_exhausted", cause: cause}
 		}
 		sel.profileID = *pt.ActiveLLMProfileID
-		prov, cfg, ok := r.s.providerForProfile(sel.profileID)
+		prov, cfg, ok := r.s.providerForProfileRole(sel.profileID, r.agentKey)
 		if !ok {
 			return sel, fmt.Errorf("LLM profile #%d is missing or invalid", sel.profileID)
 		}
@@ -165,7 +165,7 @@ func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 		sel.provider, sel.retry = prov, cfg.Retry
 		return sel, nil
 	}
-	prov, cfg, ok := r.s.globalProvider()
+	prov, cfg, ok := r.s.globalProviderForRole(r.agentKey)
 	if !ok {
 		return sel, fmt.Errorf("task %s has no available fallback LLM provider", r.taskID)
 	}
@@ -192,7 +192,7 @@ func (r *taskLLMRuntime) activeCfg() (agent.Config, bool) {
 		return applyRoleBudget(r.agentKey, cfg), true
 	}
 	if len(pt.LLMProfileIDs) > 0 && pt.ActiveLLMProfileID != nil {
-		if _, cfg, ok := r.s.providerForProfile(*pt.ActiveLLMProfileID); ok {
+		if _, cfg, ok := r.s.providerForProfileRole(*pt.ActiveLLMProfileID, r.agentKey); ok {
 			return applyRoleBudget(r.agentKey, cfg), true
 		}
 	}
@@ -201,7 +201,7 @@ func (r *taskLLMRuntime) activeCfg() (agent.Config, bool) {
 	} else if ok {
 		return cfg, true
 	}
-	if _, cfg, ok := r.s.globalProvider(); ok {
+	if _, cfg, ok := r.s.globalProviderForRole(r.agentKey); ok {
 		return applyRoleBudget(r.agentKey, cfg), true
 	}
 	return agent.Config{}, false
@@ -572,7 +572,7 @@ func (s *Server) agentBindingProvider(agentKey string) (llm.Provider, agent.Conf
 	if id == nil {
 		return nil, agent.Config{}, false
 	}
-	prov, cfg, ok := s.providerForProfile(*id)
+	prov, cfg, ok := s.providerForProfileRole(*id, agentKey)
 	if !ok {
 		return nil, agent.Config{}, false
 	}
@@ -646,7 +646,7 @@ func (s *Server) rolePoolProvider(agentKey string) (llm.Provider, agent.Config, 
 	if !ok {
 		return nil, agent.Config{}, false, nil
 	}
-	provider, cfg, ok := s.providerForProfile(id)
+	provider, cfg, ok := s.providerForProfileRole(id, agentKey)
 	if !ok {
 		return nil, agent.Config{}, false, nil
 	}
@@ -671,6 +671,26 @@ func (s *Server) globalProvider() (llm.Provider, agent.Config, bool) {
 	return s.llmProv, s.llmCfg, true
 }
 
+func (s *Server) globalProviderForRole(agentKey string) (llm.Provider, agent.Config, bool) {
+	if s.m != nil && s.m.pg != nil {
+		if active, err := s.m.pg.ActiveProfile(); err == nil && active != nil {
+			if active.Kind == "oauth" && active.CredentialVerificationState != "ready" {
+				return reloginProvider{}, s.profileConfig(active), true
+			}
+			// Tests and direct callers may install an in-memory global provider
+			// without making this database row active. Only route through the
+			// persisted role overlay when applyLLM selected this active profile.
+			s.cfgMu.Lock()
+			activeName, configured := s.llmProf, s.llmOn
+			s.cfgMu.Unlock()
+			if configured && activeName == active.Name {
+				return s.providerForProfileRole(active.ID, agentKey)
+			}
+		}
+	}
+	return s.globalProvider()
+}
+
 // taskRuntimeAvailable reports whether every listed role can resolve a provider
 // under the runtime precedence in current(): the role's own binding first, then
 // the task chain, then global. An exhausted chain is a hard stop for unbound
@@ -680,19 +700,15 @@ func (s *Server) taskRuntimeAvailable(t *Task, agentKeys ...string) bool {
 		return false
 	}
 	state := t.llmStateSnapshot()
-	unboundReady := false
-	if len(state.ProfileIDs) > 0 {
-		if state.ActiveID != nil {
-			_, _, unboundReady = s.providerForProfile(*state.ActiveID)
-		}
-	}
 	for _, key := range agentKeys {
 		if _, _, ok := s.agentBindingProvider(key); ok {
 			continue
 		}
 		if len(state.ProfileIDs) > 0 {
-			if unboundReady {
-				continue
+			if state.ActiveID != nil {
+				if _, _, ready := s.providerForProfileRole(*state.ActiveID, key); ready {
+					continue
+				}
 			}
 			return false
 		}
@@ -701,7 +717,7 @@ func (s *Server) taskRuntimeAvailable(t *Task, agentKeys ...string) bool {
 		} else if ok {
 			continue
 		}
-		if _, _, ok := s.globalProvider(); !ok {
+		if _, _, ok := s.globalProviderForRole(key); !ok {
 			return false
 		}
 	}
