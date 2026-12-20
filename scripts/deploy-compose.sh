@@ -19,18 +19,23 @@ compose=(docker compose --project-directory "$compose_dir" -f "$compose_file")
 tunnel_override="$compose_dir/docker-compose.tunnel.yml"
 if [[ -f "$tunnel_override" ]]; then
 	_tunnel_env=${FORGE_VPN_ENV_FILE:-}
+	_tunnel_env_configured=0
+	[[ -n "$_tunnel_env" ]] && _tunnel_env_configured=1
 	if [[ -z "$_tunnel_env" && -f "$compose_dir/.env" ]]; then
 		_tunnel_env=$(sed -n 's/^FORGE_VPN_ENV_FILE=//p' "$compose_dir/.env" | head -n 1)
+		[[ -n "$_tunnel_env" ]] && _tunnel_env_configured=1
 	fi
+	if [[ ${#_tunnel_env} -ge 2 && ${_tunnel_env:0:1} == '"' && ${_tunnel_env: -1} == '"' ]]; then _tunnel_env=${_tunnel_env:1:${#_tunnel_env}-2}; fi
+	if [[ ${#_tunnel_env} -ge 2 && ${_tunnel_env:0:1} == "'" && ${_tunnel_env: -1} == "'" ]]; then _tunnel_env=${_tunnel_env:1:${#_tunnel_env}-2}; fi
 	_tunnel_env=${_tunnel_env:-"$HOME/.config/forge/vpn/wireguard.env"}
 	if [[ -f "$_tunnel_env" ]] && [[ $(stat -c %a "$_tunnel_env") == 600 ]] && [[ $(stat -c %u "$_tunnel_env") == $(id -u) ]] && grep -qE '^WIREGUARD_PRIVATE_KEY=.+$' "$_tunnel_env"; then
 		compose+=( -f "$tunnel_override" )
 		export FORGE_VPN_ENV_FILE="$_tunnel_env"
 		echo "deploy: container tunnel override active (external key present, value not shown)"
-	elif [[ -f "$_tunnel_env" ]]; then
+	elif [[ $_tunnel_env_configured -eq 1 || -f "$_tunnel_env" ]]; then
 		die "external VPN environment must be mode 0600, owned by $(id -un), and contain WIREGUARD_PRIVATE_KEY"
 	fi
-	unset _tunnel_env
+	unset _tunnel_env _tunnel_env_configured
 fi
 # Host-published port curl can fail under the O-01 host-to-bridge condition
 # (NordVPN tunnel) while the service is healthy in-container; fall back to an

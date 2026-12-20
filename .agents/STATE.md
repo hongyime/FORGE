@@ -1110,3 +1110,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-21 — W4-04 catalog test isolation
 - Status: COMPLETE. The shipped-catalog assertion now prefers the repository top-level `skills/` tree over an ignored `server/skills/` test artifact, so preceding sync tests cannot shadow the fixture under full-suite ordering.
+
+### 2026-12-21 — W4-04 quoted VPN path remediation
+- Status: IN PROGRESS. Independent rereview found quoted `FORGE_VPN_ENV_FILE` values could silently select base Compose. Deployment now strips matching quotes and fails closed for any explicitly configured invalid file; focused shell and Compose-wrapper checks pass. Next: commit, fresh review, then deployment.
