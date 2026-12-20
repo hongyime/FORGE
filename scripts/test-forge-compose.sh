@@ -126,4 +126,16 @@ FAKE_VOLUME_EXISTS=1 FAKE_GETENT_GID=777 POSTGRES_PASSWORD=exported-pw env -u NO
 [[ ! -f "$tmp/compose/.env" ]] || fail ".env was created despite exported password"
 rm -f "$tmp/compose/.env"
 
+# 12. Tunnel Compose refuses a readable-by-others external WireGuard file.
+vpn_env="$tmp/wireguard.env"
+printf 'WIREGUARD_PRIVATE_KEY=test-key\n' > "$vpn_env"
+chmod 600 "$vpn_env"
+reset_log
+FAKE_GETENT_GID=777 FORGE_VPN_ENV_FILE="$vpn_env" "$wrapper" -f docker-compose.yml -f docker-compose.tunnel.yml config > "$tmp/out" || fail "secure external VPN environment must be accepted"
+grep -q '^compose -f docker-compose.yml -f docker-compose.tunnel.yml config$' "$FAKE_DOCKER_LOG" || fail "tunnel Compose was not invoked"
+chmod 644 "$vpn_env"
+reset_log
+FAKE_GETENT_GID=777 FORGE_VPN_ENV_FILE="$vpn_env" "$wrapper" -f docker-compose.yml -f docker-compose.tunnel.yml config > "$tmp/out" 2> "$tmp/err" && fail "insecure external VPN environment must fail"
+assert_not_invoked
+
 echo "PASS: forge-compose gid resolution + POSTGRES_PASSWORD provisioning"

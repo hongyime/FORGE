@@ -1104,3 +1104,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-21 — W4-04 independent review remediation
 - Status: IN PROGRESS. Paid read-only Codex review rejected the first runner implementation for same-process cron duplicate execution, custom external VPN-path deploy selection, host resolver inheritance by namespace tools, and missing VPN-file permission enforcement. The shared runner/deploy paths and CronJobRunner have been corrected with focused tests; next: full verification, rerun review, deploy, and bounded authorized scan wave.
+
+### 2026-12-21 — W4-04 Compose VPN regression coverage
+- Status: COMPLETE. The Compose-wrapper regression test now proves tunnel mode accepts only a mode-0600, runner-owned external WireGuard file and fails before invoking Docker when its mode is insecure.
