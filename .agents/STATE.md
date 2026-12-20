@@ -1089,3 +1089,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-20 — subscription upgrade W4-04 final integration
 - Status: BLOCKED. Mandatory `live-qa-preflight.sh` failed: this host is not an approved live-QA runner and lacks `nuclei`, `ffuf`, and `masscan`. Forge and selfscan remain stopped; VPN tunnel and PostgreSQL are healthy. Do not restart or deploy until preflight passes on an approved runner.
+
+### 2026-12-20 — W4-04 preflight diagnosis
+- Status: CONFIRMED. The current host/user is not an approved runner (`FORGE_LIVE_QA_RUNNER` absent) and `nuclei`, `ffuf`, and `masscan` are absent from PATH and standard host locations. The gate is working as designed; evidence and minimum remediation are in `.agents/diagnosis/2026-12-20-live-qa-preflight.md`. No gate, tool, service, or deployment change was made.
