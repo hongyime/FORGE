@@ -35,10 +35,11 @@ services:
       - NET_ADMIN
     devices:
       - /dev/net/tun:/dev/net/tun
+    env_file:
+      - ${FORGE_VPN_ENV_FILE:-${HOME}/.config/forge/vpn/wireguard.env}
     environment:
       VPN_SERVICE_PROVIDER: nordvpn
       VPN_TYPE: wireguard
-      WIREGUARD_PRIVATE_KEY: "${NORDVPN_WIREGUARD_PRIVATE_KEY:-}"
       SERVER_HOSTNAMES: "${NORDVPN_SERVER_HOSTNAMES:-}"
       SERVER_COUNTRIES: "${NORDVPN_SERVER_COUNTRIES:-Singapore}"
       FIREWALL: "on"
@@ -49,6 +50,8 @@ services:
   forge:
     network_mode: service:vpn-tunnel
     networks: !override []
+    environment:
+      FORGE_VPN_TUNNEL_INTERFACE: tun0
     depends_on:
       vpn-tunnel:
         condition: service_started

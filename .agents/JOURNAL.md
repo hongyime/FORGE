@@ -43,3 +43,4 @@
 2026-12-19 — W4-03 replays only credential-free, body-free safe requests within the live task scope and rejects passthrough routes, preserving the egress boundary and avoiding cross-task secret reuse.
 2026-12-20 — W4-03 retained strict replay refusal instead of adding task-attribution headers to every proxy client; it bounds the new surface without changing existing capture callers.
 2026-12-20 — W4-04 stopped before restart/deploy because the mandatory live-QA gate failed without approved-runner attestation and required binaries, preserving the paused production posture.
+2026-12-20 — W4-04 uses the existing Gluetun network namespace rather than device-wide NordVPN: strict sidecar health/interface/local-DNS/distinct-egress proof plus a kill-switch drill preserves host management traffic while making QA commands fail closed.

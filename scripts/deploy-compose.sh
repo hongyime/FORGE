@@ -13,20 +13,18 @@ candidate_tag="forge:candidate-${revision}"
 rollback_tag="forge:rollback-$(date +%Y%m%d)-$(date +%H%M%S)"
 compose=(docker compose --project-directory "$compose_dir" -f "$compose_file")
 # Container-egress tunnel mode: when an operator WireGuard key is configured
-# (shell env or .env; the value is never printed), layer the tunnel override
+# in the mode-0600 external VPN environment file (the value is never printed), layer the tunnel override
 # so deploys recreate forge inside the tunnel netns instead of silently
 # reverting to host routing. Opt-in by key presence only.
 tunnel_override="$compose_dir/docker-compose.tunnel.yml"
 if [[ -f "$tunnel_override" ]]; then
-	_tunnel_key=${NORDVPN_WIREGUARD_PRIVATE_KEY:-}
-	if [[ -z "$_tunnel_key" && -f "$compose_dir/.env" ]]; then
-		_tunnel_key=$(sed -n 's/^NORDVPN_WIREGUARD_PRIVATE_KEY=//p' "$compose_dir/.env" | head -n 1)
-	fi
-	if [[ -n "$_tunnel_key" ]]; then
+	_tunnel_env=${FORGE_VPN_ENV_FILE:-"$HOME/.config/forge/vpn/wireguard.env"}
+	if [[ -f "$_tunnel_env" ]] && grep -qE '^WIREGUARD_PRIVATE_KEY=.+$' "$_tunnel_env"; then
 		compose+=( -f "$tunnel_override" )
-		echo "deploy: container tunnel override active (key present, value not shown)"
+		export FORGE_VPN_ENV_FILE="$_tunnel_env"
+		echo "deploy: container tunnel override active (external key present, value not shown)"
 	fi
-	unset _tunnel_key
+	unset _tunnel_env
 fi
 # Host-published port curl can fail under the O-01 host-to-bridge condition
 # (NordVPN tunnel) while the service is healthy in-container; fall back to an

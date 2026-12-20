@@ -1092,3 +1092,9 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-20 — W4-04 preflight diagnosis
 - Status: CONFIRMED. The current host/user is not an approved runner (`FORGE_LIVE_QA_RUNNER` absent) and `nuclei`, `ffuf`, and `masscan` are absent from PATH and standard host locations. The gate is working as designed; evidence and minimum remediation are in `.agents/diagnosis/2026-12-20-live-qa-preflight.md`. No gate, tool, service, or deployment change was made.
+
+### 2026-12-20 — W4-04 isolated live-QA runner
+- Base SHA: df6f47602093cbc02270e12b2e05b18de9ddf4e5
+- Allowed files: `internal/vpn/`, `cmd/forge-work/`, `docker-compose.tunnel.yml`, `scripts/live-qa-on-runner.sh`, `scripts/forge-vpn-qa.sh`, `scripts/test-forge-vpn-qa.sh`, `scripts/deploy-compose.sh`, `docs/live-qa-runner.md`, `.omo/qa/subscription-upgrade/W4-04.md`, `.agents/STATE.md`, `.agents/JOURNAL.md`, `policy/protected-files.sha256`; external runner files under `~/.config/forge/`.
+- Do-not-touch: `feed/scope.txt`, `feed/targets.txt`, `skills/`, `data/`, `.env`, `references/`.
+- Status: IN PROGRESS. The host-side runner now requires a mode-0600 attestation and proves the Gluetun sidecar is healthy, has `tun0`, uses local namespace DNS, and has distinct public egress. Target-facing tools enter only that namespace as user `bryan`; the verified kill-switch drill drops `tun0`, blocks egress, restarts only the sidecar, and rechecks the gate. Host default route, SSH listener, and PostgreSQL remained healthy. Next: full checks, final runner gate, controlled deploy, and scope-limited live QA.
