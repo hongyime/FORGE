@@ -1101,3 +1101,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-20 — W4-04 live-QA scope block
 - Status: BLOCKED. The strict final runner gate is green and the full race-enabled PostgreSQL suite passed, but scope validation produced zero eligible targets: the documented historical owner target is absent from `feed/targets.txt`; the owner-controlled DVWA lab is intentionally absent and loopback-bound; all 1,407 feed entries are excluded. The hard no-edit rule for `feed/targets.txt`/`feed/scope.txt` prevents remediation. Forge and selfscan remain stopped; no deployment or target traffic occurred. Evidence: `.omo/qa/subscription-upgrade/W4-04.md`.
+
+### 2026-12-21 — W4-04 independent review remediation
+- Status: IN PROGRESS. Paid read-only Codex review rejected the first runner implementation for same-process cron duplicate execution, custom external VPN-path deploy selection, host resolver inheritance by namespace tools, and missing VPN-file permission enforcement. The shared runner/deploy paths and CronJobRunner have been corrected with focused tests; next: full verification, rerun review, deploy, and bounded authorized scan wave.

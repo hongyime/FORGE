@@ -45,3 +45,4 @@
 2026-12-20 — W4-04 stopped before restart/deploy because the mandatory live-QA gate failed without approved-runner attestation and required binaries, preserving the paused production posture.
 2026-12-20 — W4-04 uses the existing Gluetun network namespace rather than device-wide NordVPN: strict sidecar health/interface/local-DNS/distinct-egress proof plus a kill-switch drill preserves host management traffic while making QA commands fail closed.
 2026-12-20 — CronJobRunner serializes local access to each job as well as retaining its database CAS, because same-process callers otherwise raced on LastRun/NextRun and could execute one interval twice.
+2026-12-21 — W4-04 remediation serializes whole runner ticks, validates external VPN files before either supported Compose path, and gives namespace tools a private resolver mount so their DNS traffic follows Gluetun too.

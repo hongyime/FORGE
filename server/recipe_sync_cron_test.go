@@ -63,14 +63,12 @@ func TestCronJobRunnerCASRace(t *testing.T) {
 	}
 
 	runner := NewCronJobRunner(pg, []*CronJob{job})
-	now := time.Now().Truncate(time.Hour)
-
 	var wg sync.WaitGroup
 	wg.Add(2)
 	for i := 0; i < 2; i++ {
 		go func() {
 			defer wg.Done()
-			_ = runner.runJob(context.Background(), job, now)
+			_ = runner.Run(context.Background())
 		}()
 	}
 	wg.Wait()
@@ -83,7 +81,7 @@ func TestCronJobRunnerCASRace(t *testing.T) {
 	if job.NextRun == nil {
 		t.Fatal("expected job.NextRun to be populated after run attempt")
 	}
-	oneMinuteLater := now.Add(1 * time.Minute)
+	oneMinuteLater := time.Now().Add(1 * time.Minute)
 	if runner.shouldRun(job, oneMinuteLater) {
 		t.Fatal("expected runner.shouldRun to be false 1 minute after run attempt")
 	}

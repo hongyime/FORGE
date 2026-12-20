@@ -8,6 +8,7 @@ runner_uid=$(id -u)
 runner_gid=$(id -g)
 runner_home=$HOME
 runner_config=${XDG_CONFIG_HOME:-"$HOME/.config"}
+runner_resolv=${XDG_RUNTIME_DIR:-"/run/user/$runner_uid"}/forge-vpn-resolv.conf
 
 preflight() {
 	"$repo/scripts/live-qa-on-runner.sh"
@@ -32,6 +33,23 @@ wait_healthy() {
 	return 1
 }
 
+run_in_tunnel() {
+	pid=$1
+	shift
+	install -d -m 0700 "$(dirname "$runner_resolv")"
+	printf 'nameserver 127.0.0.1\noptions ndots:0\n' >"$runner_resolv"
+	chmod 0600 "$runner_resolv"
+	exec sudo env HOME="$runner_home" XDG_CONFIG_HOME="$runner_config" unshare --mount sh -ceu '
+		mount --make-rprivate /
+		mount --bind "$1" /etc/resolv.conf
+		pid=$2
+		uid=$3
+		gid=$4
+		shift 4
+		exec nsenter -t "$pid" -n --setuid "$uid" --setgid "$gid" -- "$@"
+	' sh "$runner_resolv" "$pid" "$runner_uid" "$runner_gid" "$@"
+}
+
 case ${1:-status} in
 	up)
 		cd "$repo"
@@ -47,7 +65,7 @@ case ${1:-status} in
 		shift
 		[ "$#" -gt 0 ] || { echo "usage: forge-vpn-qa.sh exec <command> [args...]" >&2; exit 2; }
 		preflight
-		exec sudo env HOME="$runner_home" XDG_CONFIG_HOME="$runner_config" nsenter -t "$(tunnel_pid)" -n --setuid "$runner_uid" --setgid "$runner_gid" -- "$@"
+		run_in_tunnel "$(tunnel_pid)" "$@"
 		;;
 	kill-switch-test)
 		preflight
@@ -55,7 +73,7 @@ case ${1:-status} in
 		restore() { docker restart "$container" >/dev/null 2>&1 || true; }
 		trap restore EXIT HUP INT TERM
 		docker exec "$container" /sbin/ip link set tun0 down
-		if sudo env HOME="$runner_home" XDG_CONFIG_HOME="$runner_config" nsenter -t "$pid" -n --setuid "$runner_uid" --setgid "$runner_gid" -- /usr/bin/wget -q -T 10 -O - https://api.ipify.org >/dev/null 2>&1; then
+		if run_in_tunnel "$pid" /usr/bin/wget -q -T 10 -O - https://api.ipify.org >/dev/null 2>&1; then
 			echo "forge-vpn-qa: tunnel-down namespace egress unexpectedly succeeded" >&2
 			exit 1
 		fi

@@ -142,6 +142,7 @@ func nucleiWatchHandler(nucleiDir, recipesDir string, out *SyncOutcome) func() e
 // CronJobRunner executes cron jobs on their schedule using the existing
 // scheduler_state table for persistence.
 type CronJobRunner struct {
+	mu   sync.Mutex
 	pg   *db.DB
 	jobs []*CronJob
 }
@@ -173,6 +174,8 @@ func (r *CronJobRunner) Start(ctx context.Context) {
 // It uses the same guarded update pattern as the interval scheduler
 // to ensure exactly-once execution across multiple nodes.
 func (r *CronJobRunner) Run(ctx context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	now := time.Now()
 	for _, job := range r.jobs {
 		if r.shouldRun(job, now) {

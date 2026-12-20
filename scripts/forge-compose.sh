@@ -134,10 +134,35 @@ forge_compose_resolve_gid() {
 	printf '%s\n' "$gid"
 }
 
+forge_compose_uses_tunnel() {
+	for arg in "$@"; do
+		case "$arg" in
+			*docker-compose.tunnel.yml) return 0 ;;
+		esac
+	done
+	return 1
+}
+
+forge_compose_validate_vpn_env() {
+	local vpn_env=${FORGE_VPN_ENV_FILE:-}
+	if [[ -z "$vpn_env" ]]; then
+		vpn_env=$(forge_compose_env_value FORGE_VPN_ENV_FILE) || return 1
+	fi
+	vpn_env=${vpn_env:-"$HOME/.config/forge/vpn/wireguard.env"}
+	if [[ ! -f "$vpn_env" ]] || [[ $(stat -c %a "$vpn_env") != 600 ]] || [[ $(stat -c %u "$vpn_env") != $(id -u) ]] || ! grep -qE '^WIREGUARD_PRIVATE_KEY=.+$' "$vpn_env"; then
+		echo "forge-compose: external VPN environment must be mode 0600, owned by $(id -un), and contain WIREGUARD_PRIVATE_KEY" >&2
+		return 1
+	fi
+	export FORGE_VPN_ENV_FILE="$vpn_env"
+}
+
 forge_compose_main() {
 	local gid
 	gid=$(forge_compose_resolve_gid) || exit 1
 	export NORDVPN_GID="$gid"
+	if forge_compose_uses_tunnel "$@"; then
+		forge_compose_validate_vpn_env || exit 1
+	fi
 	# Provisioning is skipped for read-only `config` renders, which must not
 	# create or fail on a missing password.
 	if [[ ${1:-} != "config" ]]; then

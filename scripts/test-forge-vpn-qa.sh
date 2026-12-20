@@ -33,7 +33,9 @@ printf 'FORGE_LIVE_QA_RUNNER=1\n' >"$HOME/.config/forge/live-qa-runner.env"
 chmod 600 "$HOME/.config/forge/live-qa-runner.env"
 "$repo/scripts/forge-vpn-qa.sh" exec nuclei -version
 grep -qx 'preflight runner=1 container=forge-vpn-tunnel' "$log" || fail "preflight did not receive strict runner environment"
-grep -qx "sudo env HOME=$HOME XDG_CONFIG_HOME=$HOME/.config nsenter -t 4242 -n --setuid $(id -u) --setgid $(id -g) -- nuclei -version" "$log" || fail "tool did not enter tunnel namespace"
+grep -q "^sudo env HOME=$HOME XDG_CONFIG_HOME=$HOME/.config unshare --mount sh -ceu" "$log" || fail "tool did not enter a private resolver mount namespace"
+grep -q 'nsenter -t .* -n --setuid .* --setgid' "$log" || fail "tool did not enter tunnel network namespace"
+grep -q 'nuclei -version' "$log" || fail "tool command did not reach namespace runner"
 if [[ $(grep -n '^preflight' "$log" | cut -d: -f1) -ge $(grep -n '^sudo ' "$log" | cut -d: -f1) ]]; then
 	fail "namespace execution was not gated by preflight"
 fi
