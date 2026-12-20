@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"forge/db"
@@ -12,6 +13,7 @@ import (
 
 // CronJob represents a scheduled task with cron-style scheduling.
 type CronJob struct {
+	mu       sync.Mutex
 	Name     string       // Unique identifier for the job
 	Schedule string       // Cron expression (e.g., "0 6 * * *" for daily at 6am)
 	Handler  func() error // Function to execute
@@ -233,6 +235,8 @@ func formatFailedCronState(ts time.Time, attempts int) string {
 
 // shouldRun checks if a job is due based on its schedule.
 func (r *CronJobRunner) shouldRun(job *CronJob, now time.Time) bool {
+	job.mu.Lock()
+	defer job.mu.Unlock()
 	// Parse cron expression and determine if job should run
 	if job.NextRun == nil {
 		if r.pg != nil {
@@ -276,6 +280,11 @@ func (r *CronJobRunner) shouldRun(job *CronJob, now time.Time) bool {
 
 // runJob executes a job and records the result.
 func (r *CronJobRunner) runJob(ctx context.Context, job *CronJob, now time.Time) error {
+	job.mu.Lock()
+	defer job.mu.Unlock()
+	if job.LastRun != nil && job.LastRun.Equal(now) {
+		return nil
+	}
 	next := r.calculateNextRun(job.Schedule, now)
 	job.LastRun = &now
 	job.NextRun = &next
