@@ -104,7 +104,7 @@ func TestOSSelectionIsNotFileOrderTruncation(t *testing.T) {
 
 func TestPrivescCatalogSelectorCoversShippedRecipes(t *testing.T) {
 	root := ""
-	for _, candidate := range []string{"skills", "../skills"} {
+	for _, candidate := range []string{"../skills", "skills"} {
 		if _, err := os.Stat(filepath.Join(candidate, "privesc-recipes", "recipes")); err == nil {
 			root = candidate
 			break

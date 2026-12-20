@@ -1107,3 +1107,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-21 — W4-04 Compose VPN regression coverage
 - Status: COMPLETE. The Compose-wrapper regression test now proves tunnel mode accepts only a mode-0600, runner-owned external WireGuard file and fails before invoking Docker when its mode is insecure.
+
+### 2026-12-21 — W4-04 catalog test isolation
+- Status: COMPLETE. The shipped-catalog assertion now prefers the repository top-level `skills/` tree over an ignored `server/skills/` test artifact, so preceding sync tests cannot shadow the fixture under full-suite ordering.
