@@ -1113,3 +1113,6 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-21 — W4-04 quoted VPN path remediation
 - Status: IN PROGRESS. Independent rereview found quoted `FORGE_VPN_ENV_FILE` values could silently select base Compose. Deployment now strips matching quotes and fails closed for any explicitly configured invalid file; focused shell and Compose-wrapper checks pass. Next: commit, fresh review, then deployment.
+
+### 2026-12-21 — W4-04 VPN parser follow-up
+- Status: IN PROGRESS. Follow-up review found optional `export` parsing and an early fail-closed helper ordering defect; both are corrected and the invalid custom path now exits 1 before deployment.

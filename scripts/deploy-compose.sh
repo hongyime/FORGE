@@ -12,6 +12,7 @@ version_tag="forge:combined-final-v${revision}"
 candidate_tag="forge:candidate-${revision}"
 rollback_tag="forge:rollback-$(date +%Y%m%d)-$(date +%H%M%S)"
 compose=(docker compose --project-directory "$compose_dir" -f "$compose_file")
+die() { echo "deploy: $*" >&2; exit 1; }
 # Container-egress tunnel mode: when an operator WireGuard key is configured
 # in the mode-0600 external VPN environment file (the value is never printed), layer the tunnel override
 # so deploys recreate forge inside the tunnel netns instead of silently
@@ -22,7 +23,7 @@ if [[ -f "$tunnel_override" ]]; then
 	_tunnel_env_configured=0
 	[[ -n "$_tunnel_env" ]] && _tunnel_env_configured=1
 	if [[ -z "$_tunnel_env" && -f "$compose_dir/.env" ]]; then
-		_tunnel_env=$(sed -n 's/^FORGE_VPN_ENV_FILE=//p' "$compose_dir/.env" | head -n 1)
+		_tunnel_env=$(sed -n 's/^[[:space:]]*\(export[[:space:]]\+\)\?FORGE_VPN_ENV_FILE=//p' "$compose_dir/.env" | head -n 1)
 		[[ -n "$_tunnel_env" ]] && _tunnel_env_configured=1
 	fi
 	if [[ ${#_tunnel_env} -ge 2 && ${_tunnel_env:0:1} == '"' && ${_tunnel_env: -1} == '"' ]]; then _tunnel_env=${_tunnel_env:1:${#_tunnel_env}-2}; fi
@@ -50,7 +51,6 @@ forge_http_get() {
 forge_deploy_shell_gid=${NORDVPN_GID:-}
 adopt_started=0
 
-die() { echo "deploy: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"; }
 for command in docker curl jq git npm go; do need "$command"; done
 [[ -f "$compose_file" ]] || die "compose file not found: $compose_file"
