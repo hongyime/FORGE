@@ -1116,3 +1116,11 @@ Implement APT/TTP catalog + DVWA lab environment with scoped lab-target VPN/egre
 
 ### 2026-12-21 — W4-04 VPN parser follow-up
 - Status: IN PROGRESS. Follow-up review found optional `export` parsing and an early fail-closed helper ordering defect; both are corrected and the invalid custom path now exits 1 before deployment.
+
+### 2026-12-28 — resume ledger (Codex session 01a28cb3 recovery)
+- Base SHA: 2913df65 (clean tree; prior session ended after 56c40dac with the final Codex re-review, deploy, and live-QA wave pending).
+- Status: repository-side work COMPLETE except the items below. Verified done against code+evidence (plan checkboxes W1-04/W3-05/W4-02/W4-03 corrected): Wave 0 (except W0-08), Wave 1, W2-02..W2-07, Wave 3, W4-02, W4-03 (WAVE4-GATE APPROVE).
+- Delivered this resume: W1-04 completion — OAuth Verify/Revoke + re-login banner on the LLM providers page (`web/src/components/llm/oauth-profile-actions.tsx`, `api.oauthProfileAction`, `"expired"` added to the verification-state TS union), component test added. Evidence: `.omo/qa/subscription-upgrade/W1-04.md`.
+- W4-04: independent Codex re-review of df6f4760..2913df65 attempted; Codex usage limit hit before review — verdict INCONCLUSIVE (never a pass). Resuming-agent diff read found no fail-open path. Baseline re-run PASS (build, vet, cmd/forge, cmd/forge-work, vpn/compose shell tests, focused traffic/broker; web 101 tests + check + build:static). Full PG suite not re-run: paused stack's postgres is down and this resume does not start production services.
+- BLOCKED (not faked): (1) W4-04 deploy + service restart + live scan wave — resume limits forbid touching production and preflight cannot pass in this shell (no runner attestation, stack paused); (2) W0-08 frontend revamp — plan gate requires operator-approved design proposal (interview done, approval pending); (3) W2-01 UI account switcher + live two-account probe — frontend track / operator logins; (4) W4-01 in-runtime fail-closed wiring — documented operator decision (FORGE runs tools in its own container; posture gate delivered instead).
+- Next: operator go-ahead to start the stack, rerun the Codex review when quota recovers, deploy HEAD, then scope-limited live QA.

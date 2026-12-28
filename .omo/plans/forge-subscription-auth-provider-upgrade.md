@@ -111,7 +111,7 @@
   - `BeginDeviceCode` -> `user_code`/`verification_uri`; poll with `interval`/`slow_down`/`expired`/`denied`; cancel. Same user/profile binding as W1-02. Tests for all four states + cancellation.
   - Delivered 2026-12-18: generic RFC 8628 flow + session/profile-bound start/poll/cancel endpoints; no provider has a verified device contract yet, so all answer 404 until one is. Evidence: `.omo/qa/subscription-upgrade/W1-03.md`.
 
-- [ ] **W1-04 - A-103 Sign-in UI**
+- [x] **W1-04 - A-103 Sign-in UI**
   - New LLM providers page (`web/src`): provider cards from W0-07, Sign in / Verify / Revoke / Add account, model picker, re-login banner. Vitest with mocked API; no secret rendered. Uses W0-08's design tokens.
 
 - [x] **W1-05 - A-208 Subscription-first fallback chain** (Codex #6)
@@ -178,7 +178,7 @@
   - Workers may append candidate intents/hints; the planner consumes and dedups; only the planner dispatches. Source: Cairn stigmergy.
   - Delivered 2026-12-18: workers get add_hint (never add_intent), normalized-text dedup in the store, planner consumes hints via graph_overview. Evidence: `.omo/qa/subscription-upgrade/W3-04.md`.
 
-- [ ] **W3-05 - R-305 Projection watermarks**
+- [x] **W3-05 - R-305 Projection watermarks**
   - Atomic exploration-graph writes with desired/committed watermarks and an explicit degraded state. Source: LuaN1ao `src/projection.ts`, `src/stores/graph-store.ts`.
 
 ---
@@ -188,10 +188,10 @@
 - [ ] **W4-01 - S-401 Sandbox posture self-check**
   - Inspect every tool container before use: non-privileged, caps dropped, pids/memory limits, readonly rootfs or explicit tmpfs; fail closed. Source: LuaN1ao `src/executor-sandbox-docker.ts`. Inspect-JSON violation fixtures.
 
-- [ ] **W4-02 - S-402 Per-role endpoint/key + provider admission**
+- [x] **W4-02 - S-402 Per-role endpoint/key + provider admission**
   - Per-role base URL/key overrides and a FIFO concurrency limit shared by roles on one provider, keyed per W0-09 (design settled there per Codex #11). Files: `agent/provider.go`, `server/task_llm.go`. Source: LuaN1ao `src/llm-config.ts`.
 
-- [ ] **W4-03 - S-403 Egress flow index + replay (XL)**
+- [x] **W4-03 - S-403 Egress flow index + replay (XL)**
   - Persist recording-proxy flows into a queryable index; replay one flow for retest. Source: LuaN1ao `network-image/` + `src/connectivity/`. Do not break existing egress gate/VPN behavior.
 
 - [ ] **W4-04 - Final integration**

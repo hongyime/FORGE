@@ -1078,7 +1078,7 @@ export interface LLMProfile {
   credential_source_ref?: string;
   allow_unverified_dispatch?: boolean;
   credential_account_hint?: string;
-  credential_verification_state?: "unverified" | "ready" | "failed" | "unbound";
+  credential_verification_state?: "unverified" | "ready" | "failed" | "expired" | "unbound";
   credential_verified_at?: string;
   credential_last_error?: string;
   rate_per_second: number;

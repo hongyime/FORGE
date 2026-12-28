@@ -1097,6 +1097,8 @@ export const api = {
     post<{ authorize_url: string; state: string; expires_in: number }>(`/llm/oauth/${provider}/login`, {}),
   oauthComplete: (provider: string, body: { state: string; code: string; name: string; model: string; id?: number }) =>
     post<{ id: number; state: string; provider: string }>(`/llm/oauth/${provider}/complete`, body),
+  oauthProfileAction: (id: string, action: "verify" | "revoke" | "status") =>
+    post<{ state: string }>(`/llm/profiles/${id}/oauth/${action}`, {}),
 
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
 

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { OAuthProfileActions, ReloginBanner } from "@/components/llm/oauth-profile-actions";
 import { ProviderSignIn } from "@/components/llm/provider-sign-in";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -137,6 +138,7 @@ export default function LLMPage() {
           </Table>
         </CardContent>
       </Card>
+      <ReloginBanner profiles={profiles} />
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -147,6 +149,7 @@ export default function LLMPage() {
                 <TableHead>Type</TableHead>
                 <TableHead>State</TableHead>
                 <TableHead>Priority</TableHead>
+                <TableHead>OAuth</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -162,11 +165,14 @@ export default function LLMPage() {
                     <Badge variant="outline">{poolMembers.get(profile.id)?.state ?? "unknown"}</Badge>
                   </TableCell>
                   <TableCell>{profile.priority}</TableCell>
+                  <TableCell>
+                    <OAuthProfileActions profile={profile} onDone={load} />
+                  </TableCell>
                 </TableRow>
               ))}
               {!profiles.length && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                     No LLM profiles configured.
                   </TableCell>
                 </TableRow>
