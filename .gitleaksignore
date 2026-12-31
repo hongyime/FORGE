@@ -1,0 +1,15 @@
+# Docs/example/other historical false positives; fingerprints only, future commits still scanned.
+0034d86eea218f19910bac8abf9805c078e80509:.omo/qa/mutation-salvage-20261130/forge-mut-fix/fullsuite_68488c4b.jsonl:jwt:16374
+0bbd6fe41663efb81cc4c294b6897713ddf67b0b:docs/claude_continue_checklist.md:generic-api-key:5383
+0bbd6fe41663efb81cc4c294b6897713ddf67b0b:docs/engagement_overhaul_tasklist.md:generic-api-key:8146
+0bbd6fe41663efb81cc4c294b6897713ddf67b0b:docs/history/AUDIT.md:generic-api-key:119
+100f31c06d57985aec37a249b08a493ba0d9130a:docs/engagement_overhaul_tasklist.md:generic-api-key:13077
+100f31c06d57985aec37a249b08a493ba0d9130a:docs/engagement_overhaul_tasklist.md:generic-api-key:3644
+10b8f4e75e9bf6b295fd56b0b23d5d8da46a42c0:docs/engagement_overhaul_tasklist.md:generic-api-key:1045
+a35398e66f3d2a002bdf89be430d2927645df79c:.claude/handoffs/2026-07-24-well-known-privacy-kill-chain-e2e-parity.md:generic-api-key:34
+a55d5e61f143ddba812a0f4f7375aeb37d8ab2f6:.omo/plans/reference-deep-integration.md:generic-api-key:309
+b58633e4f226564e81e575e368c912433f1c114e:docker/helm/forge/values.production-example.yaml:generic-api-key:46
+b58633e4f226564e81e575e368c912433f1c114e:docs/engagement_overhaul_tasklist.md:generic-api-key:15190
+b58633e4f226564e81e575e368c912433f1c114e:docs/engagement_overhaul_tasklist.md:generic-api-key:5757
+d482e736265082041878a00bca0a39c1300c097a:.omo/plans/reference-deep-integration.md:generic-api-key:309
+ed2a786c88aa1cc00c01bb36d3bd32dac1bc09c0:native/xtask/src/api_verify.rs:generic-api-key:106

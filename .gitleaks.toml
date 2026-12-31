@@ -1,0 +1,15 @@
+title = "FORGE gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Secret-scanner test fixtures, migration contracts, vendored nuclei-templates, testdata"
+paths = [
+  '''native/migration/.*''',
+  '''nuclei-templates/.*''',
+  '''server/testdata/.*''',
+  '''(^|/)tests/.*''',
+  '''_test\.go$''',
+  '''fixtures/.*''',
+]
