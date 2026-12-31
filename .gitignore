@@ -154,7 +154,7 @@ node_modules/
 .omo/qa/jwt.key
 .omo/qa/_*.py
 
-# AI / editor dot directories (managed via sourcerepo)
+# AI / editor dot directories (managed via theprawnsource)
 .*
 !.github/
 !.agents/
@@ -188,4 +188,5 @@ node_modules/
 skills/
 skills-lock.json
 docs/
-# End AI / editor dot directories (managed via sourcerepo)
+# End AI / editor dot directories (managed via theprawnsource)
+lefthook-local.yml
