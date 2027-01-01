@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       commit_sha:
-        description: Full 40-hex SHA on main to promote to green
+        description: Full 40-hex SHA on the default branch to promote to green
         type: string
         required: true
       reason:
