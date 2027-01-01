@@ -33,7 +33,7 @@ type DeviceToken struct {
 	ExpiresIn    int
 }
 
-// RFC 8628 §3.5 poll outcomes. A pending or slow-down poll is retried; expired
+// RFC 8628 section 3.5 poll outcomes. A pending or slow-down poll is retried; expired
 // and denied are terminal.
 var (
 	ErrDevicePending  = errors.New("device authorization is still pending")
@@ -48,7 +48,7 @@ const (
 	deviceSlowDownIncrement = 5
 )
 
-// DevicePollInterval returns the wait between polls, adding the RFC 8628 §3.5
+// DevicePollInterval returns the wait between polls, adding the RFC 8628 section 3.5
 // slow-down increment when the last poll asked for it.
 func DevicePollInterval(interval int, slowDown bool) int {
 	if interval <= 0 {

@@ -19,7 +19,7 @@ export function ReloginBanner({ profiles }: { profiles: LLMProfile[] }) {
   if (!stale.length) return null;
   return (
     <p role="alert" className="text-destructive text-sm">
-      Re-login required: {stale.map((profile) => profile.name).join(", ")} — sign in again or revoke the profile.
+      Re-login required: {stale.map((profile) => profile.name).join(", ")} - sign in again or revoke the profile.
     </p>
   );
 }
